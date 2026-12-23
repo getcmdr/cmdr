@@ -97,6 +97,8 @@ pub(crate) mod outage_volume_test_support;
 #[cfg(test)]
 mod self_collision_tests;
 #[cfg(test)]
+pub(crate) mod silent_server_test_support;
+#[cfg(test)]
 mod unknown_identity_tests;
 /// A local copy or move carries a Windows link as the same kind of link (#1376, #1394).
 #[cfg(all(test, windows))]

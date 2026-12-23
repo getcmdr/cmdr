@@ -13,7 +13,6 @@ use super::test_support::make_state;
 use super::*;
 use crate::testing::TestOperations;
 use crate::transfer::recovered_name::LandingAftermath;
-use crate::transfer::retry;
 use crate::transfer::transfer_driver::LeafProgressLedger;
 use cmdr_fs::app_path;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -23,6 +22,10 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+
+/// How often a landing step runs in all where no server is behind the volume:
+/// the first run, and two quick ones after it.
+const PHONE_RUNS: usize = 3;
 
 const PAYLOAD: &[u8] = b"the-bytes-that-must-arrive-whole";
 
@@ -233,7 +236,7 @@ async fn a_rename_whose_reply_was_lost_counts_as_landed_and_names_no_missing_tem
 }
 
 /// The landing's retry is the write's: capped. A rename that never stops
-/// blipping fails the file after `MAX_ATTEMPTS` tries.
+/// blipping fails the file after two quick tries more.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_landing_that_never_stops_blipping_fails_at_the_attempt_cap() {
     let engine = TestOperations::new();
@@ -248,7 +251,7 @@ async fn a_landing_that_never_stops_blipping_fails_at_the_attempt_cap() {
         matches!(failed.error, VolumeError::ConnectionTimeout(_)),
         "got {failed:?}"
     );
-    assert_eq!(dest.renames_onto_the_name(), retry::MAX_ATTEMPTS as usize);
+    assert_eq!(dest.renames_onto_the_name(), PHONE_RUNS);
     assert_eq!(dest.read("/a.txt").await, None, "nothing wears the name");
 }
 
@@ -267,7 +270,7 @@ async fn a_cleared_name_that_never_takes_the_rename_rescues_the_bytes_after_the_
         .await
         .expect_err("a landing that never answers must surface");
 
-    assert_eq!(dest.renames_onto_the_name(), retry::MAX_ATTEMPTS as usize);
+    assert_eq!(dest.renames_onto_the_name(), PHONE_RUNS);
     assert_eq!(
         failed.aftermath.map(|aftermath| *aftermath),
         Some(LandingAftermath::NewDataKeptAt(

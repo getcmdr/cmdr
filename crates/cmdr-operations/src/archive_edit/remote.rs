@@ -52,11 +52,11 @@ use super::super::journal;
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
-use super::super::transfer::retry::after_a_cut_off_landing_wait;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::staged_write::{LandingError, LandingSource, Resumed};
 use super::super::transfer::volume::{ListedName, PathRole, label_of};
-use super::super::transfer::volume_outage::{OutageEnd, StartedOn, lost_connection, wait_after_failure};
+use super::super::transfer::volume_outage::{OutageEnd, StartedOn, lost_connection, wait_to_run_again};
 use super::super::types::WriteOperationError;
 use super::edit_error::EditError;
 use super::outage_wait::{Next, StepError, landing_failure, rerun_through_outages, wait_out};
@@ -231,7 +231,7 @@ async fn place_local_file(
     let local: Arc<dyn Volume> =
         crate::local_disk::folder_volume("archive-upload", "/", state.scope().host().volume_host().clone());
     let volumes = [parent];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         if state.intent().is_cancelled() {
             return Err(EditError::Cancelled);
@@ -274,7 +274,7 @@ async fn place_local_file(
         )
         .await
         {
-            let next = wait_out(state, failed, &volumes, &started_on, &mut outages, remote_path).await;
+            let next = wait_out(state, failed, &volumes, &started_on, &budget, remote_path).await;
             // The partial upload goes once the share can take the delete, so
             // after the wait; one it can't take stays recorded for the sweep.
             staged.abandon(parent).await;
@@ -299,7 +299,7 @@ async fn place_local_file(
             volume: &local,
             path: &local_app,
         };
-        match swap_into_place(parent, staged, size, source, remote_path, state, &mut outages).await {
+        match swap_into_place(parent, staged, size, source, remote_path, state, &budget).await {
             Swapped::Landed => return Ok(()),
             Swapped::UploadAgain => continue,
             Swapped::Ended(ended) => return Err(ended),
@@ -461,7 +461,7 @@ async fn swap_into_place(
     source: LandingSource<'_>,
     archive_path: &AppPath,
     state: &Arc<WriteOperationState>,
-    outages: &mut u32,
+    budget: &WaitBudget,
 ) -> Swapped {
     let volumes = [parent];
     let mut started_on = StartedOn::now(&volumes);
@@ -470,10 +470,8 @@ async fn swap_into_place(
         Err(LandingError::Failed(failure)) => return Swapped::Ended(landing_failure(archive_path, failure, None)),
         Err(LandingError::CutOff(cut_off)) => cut_off,
     };
-    let mut attempt = 1;
     loop {
-        let ended = wait_after_failure(state, cut_off.error(), &volumes, &started_on, outages).await;
-        let ended = after_a_cut_off_landing_wait(ended, cut_off.error(), &mut attempt, state).await;
+        let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, budget).await;
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
             return match cut_off.give_up(parent).await {

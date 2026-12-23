@@ -7,9 +7,10 @@ use super::*;
 use crate::outage_slot::OutagePolicy;
 use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
+use crate::transfer::retry::MAX_FRUITLESS_RUNS;
 use crate::types::TransferWaitReason;
 use cmdr_fs::testing::wait_until_async;
-use cmdr_fs::volume::InMemoryVolume;
+use cmdr_fs::volume::{BackendKind, InMemoryVolume};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 /// A policy that runs a whole outage in well under a second.
@@ -321,14 +322,14 @@ async fn a_draining_sibling_starts_no_wait() {
     let (nas, volume) = nas("outage-drain-gate");
     nas.go_away();
     op.state().stop_work_after_failure();
-    let mut outages = 0;
+    let budget = WaitBudget::new();
 
     let ended = wait_after_failure(
         op.state(),
         &lost_session(),
         &[&volume],
         &StartedOn::now(&[&volume]),
-        &mut outages,
+        &budget,
     )
     .await;
 
@@ -348,14 +349,14 @@ async fn a_transport_fault_after_a_cancel_reads_as_the_cancel() {
     let (nas, volume) = nas("outage-after-cancel");
     nas.go_away();
     engine.cancel_write_operation(op.id(), false);
-    let mut outages = 0;
+    let budget = WaitBudget::new();
 
     let ended = wait_after_failure(
         op.state(),
         &lost_session(),
         &[&volume],
         &StartedOn::now(&[&volume]),
-        &mut outages,
+        &budget,
     )
     .await;
 
@@ -659,8 +660,8 @@ async fn an_error_from_before_someone_elses_reconnect_is_waited_past_at_once() {
     nas.reconnected_elsewhere();
     assert_eq!(nas.generation(), 1, "the reconnect installed the next session");
 
-    let mut outages = 0;
-    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &mut outages).await;
+    let budget = WaitBudget::new();
+    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &budget).await;
 
     assert_eq!(ended, OutageEnd::Back);
     assert_eq!(
@@ -668,24 +669,43 @@ async fn an_error_from_before_someone_elses_reconnect_is_waited_past_at_once() {
         0,
         "nothing to dial: the volume is already back"
     );
-    assert_eq!(outages, 1, "it still counts against the file's outage cap");
+    assert_eq!(budget.runs_again(), 1, "it still counts as one of the item's runs");
 }
 
-/// The negative: a live volume on the SAME session the call ran on means the
-/// error is that session's own, real failure.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn an_error_from_the_current_session_is_not_waited_past() {
+/// A server that didn't answer while its session still reads live: nothing to
+/// dial, so the call is run again after a wait. A drop never fails a file only
+/// because the session bookkeeping looks healthy (#2119).
+#[tokio::test(start_paused = true)]
+async fn a_live_server_that_did_not_answer_is_given_time_and_asked_again() {
     let engine = TestOperations::new();
     let op = engine.register_state("outage-same-session", quick_state(&engine));
     let (nas, volume) = nas("outage-same-session");
     let started_on = StartedOn::now(&[&volume]);
+    let budget = WaitBudget::new();
+    let began = crate::rt::time::now();
 
-    let mut outages = 0;
-    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &mut outages).await;
+    let ended = wait_after_failure(op.state(), &lost_session(), &[&volume], &started_on, &budget).await;
 
-    assert_eq!(ended, OutageEnd::NotWaitable);
-    assert_eq!(outages, 0);
-    assert_eq!(nas.reconnect_attempts(), 0);
+    assert_eq!(ended, OutageEnd::Back);
+    assert!(began.elapsed() > Duration::ZERO, "it waited first");
+    assert_eq!(nas.reconnect_attempts(), 0, "nothing to dial");
+}
+
+/// The same failure from a phone's side has nobody to wait for: an unplugged
+/// cable, beside a NAS that's fine.
+#[tokio::test(start_paused = true)]
+async fn a_live_phone_is_not_given_a_servers_patience() {
+    let engine = TestOperations::new();
+    let op = engine.register_state("outage-phone", quick_state(&engine));
+    let (_, server) = nas("outage-phone-nas");
+    let (phone_double, phone) = nas("outage-phone");
+    phone_double.serve_as(BackendKind::Adb);
+
+    for volumes in [vec![&phone], vec![&phone, &server]] {
+        let started_on = StartedOn::now(&volumes);
+        let ended = wait_after_failure(op.state(), &lost_session(), &volumes, &started_on, &WaitBudget::new()).await;
+        assert_eq!(ended, OutageEnd::NotWaitable);
+    }
 }
 
 /// A flapping link that keeps answering late errors is still bounded: each one
@@ -708,7 +728,7 @@ async fn late_errors_are_waited_past_only_up_to_the_outage_cap() {
     .await;
 
     assert!(matches!(result, Err(VolumeError::DeviceDisconnected(_))));
-    assert_eq!(calls.load(Ordering::SeqCst) as u32, MAX_OUTAGES_PER_ITEM + 1);
+    assert_eq!(calls.load(Ordering::SeqCst) as u32, MAX_FRUITLESS_RUNS + 1);
     assert_eq!(nas.reconnect_attempts(), 0, "every reconnect was someone else's");
 }
 
@@ -807,7 +827,7 @@ async fn through_outages_stops_after_its_outage_cap() {
     assert!(matches!(result, Err(VolumeError::DeviceDisconnected(_))));
     assert_eq!(
         calls.load(Ordering::SeqCst) as u32,
-        MAX_OUTAGES_PER_ITEM + 1,
+        MAX_FRUITLESS_RUNS + 1,
         "a flapping link is ridden out a bounded number of times"
     );
 }
@@ -881,7 +901,7 @@ fn the_server_that_is_out_is_the_one_named() {
 #[test]
 fn a_phone_over_adb_is_not_a_server() {
     let (phone, volume) = nas("lost-adb");
-    phone.serve_as(cmdr_fs::volume::BackendKind::Adb);
+    phone.serve_as(BackendKind::Adb);
     phone.go_away();
 
     let lost = lost_connection(

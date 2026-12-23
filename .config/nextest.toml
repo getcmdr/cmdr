@@ -384,6 +384,14 @@ filter = 'test(smb_outage_test::)'
 slow-timeout = { period = "120s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The silent-share cells (`smb_silent_server_test.rs`): the share says nothing for
+# 45 s, past smb2's own 30 s deadline, which a real client can't be hurried
+# through. Their own waits end within 120 s; nextest is the hang backstop.
+# Precedes the general block so it wins.
+filter = 'test(smb_silent_server_test::)'
+slow-timeout = { period = "150s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # SMB integration tests (`#[ignore]`-gated, only run by the
 # `desktop-rust-integration-tests` check, which boots a real Docker Samba stack).
 # Each test pays the SMB session setup + auth + network round-trip cost; the

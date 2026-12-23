@@ -22,6 +22,7 @@ use super::super::super::put_back::put_back_on_volume;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
+use super::super::retry::WaitBudget;
 use super::super::staged_paths::aside_sibling;
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
@@ -135,7 +136,7 @@ pub(crate) async fn displace_destination(
     };
     let displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
     let volumes = [volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
         let mut error = match volume
@@ -156,7 +157,7 @@ pub(crate) async fn displace_destination(
         let mut started_on = started_on;
         // The server may have performed it: wait, then ask the aside.
         let ended = loop {
-            match wait_after_failure(state, &error, &volumes, &started_on, &mut outages).await {
+            match wait_after_failure(state, &error, &volumes, &started_on, &budget).await {
                 OutageEnd::Back => {}
                 ended => break ended,
             }

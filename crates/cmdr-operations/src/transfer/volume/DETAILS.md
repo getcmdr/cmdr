@@ -37,21 +37,21 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   (`copy_single_path`, `resolve_source_is_directory`, `pull_path_to_local`); `stream_pipe.rs` moves one file's bytes
   (`stream_pipe_file`: staging, retry, outages, the auto-yield tuning, both cancel tiers) and calls neither half back.
   It's a step runner: `stream_pipe.rs` holds the runner and its one fault decision, `stream_pipe_steps.rs` the steps
-  (settle an unanswered create, open, write or carry a write on, land), `stream_pipe_measure.rs` a source of unknown
-  length's progress basis and measuring pass (§ "A source of unknown length"), with `remembered_source.rs` replaying the
-  first stream's metadata to a carried-on one (`../DETAILS.md` § "Carrying a file on after a long outage"). What a
-  landed file reports (`PipedFile`, `landed_at_final_name`) is a leaf, `piped_file.rs`, shared with
-  `server_side_copy.rs` and `sequential_extract.rs`, so the server-side copy never imports `stream_pipe.rs` back (it
-  would close a module cycle). The vocabulary both halves and both drivers speak (`FileWindow`, `MergeCtx`,
-  `MergeProbe`, `CreatedPaths`) sits beside them in `merge_ctx.rs`. `merge.rs` walks a tree (`copy_directory_streaming`,
-  `resolve_merge_child`): a directory child is a level the walk descends into (§ "The walk keeps its depth on the
-  heap"), a file child goes to `stream_pipe.rs` through `merge_leaves.rs` (the walker's `LeafPool`, its one-file leaves
-  `copy_leaf` and `copy_link_leaf`, and the refused-name half: a name the destination won't take is asked about on the
-  walker, ❌ never in a leaf). `sequential_extract.rs` reuses the same walk in plan mode, which is why the
-  merge/conflict/rollback code is not reimplemented for one-pass archives; `sequential_batch.rs` gives several selected
-  top-level files of one such archive one decode pass (§ "One-pass sequential extract"). `folder_metadata.rs` holds what
-  the walk notes about the folders it created, stamped once the subtree landed, and `landed_flags.rs` the flags a FILE
-  waits to wear until its landing (both § "Copies keep the source's metadata").
+  (open, write or carry a write on, land), `stream_pipe_cut_off.rs` the two that settle what a cut-off call did,
+  `stream_pipe_measure.rs` a source of unknown length's progress basis and measuring pass (§ "A source of unknown
+  length"), with `remembered_source.rs` replaying the first stream's metadata to a carried-on one (`../DETAILS.md` §
+  "Carrying a file on after a long outage"). What a landed file reports (`PipedFile`, `landed_at_final_name`) is a leaf,
+  `piped_file.rs`, shared with `server_side_copy.rs` and `sequential_extract.rs`, so the server-side copy never imports
+  `stream_pipe.rs` back (it would close a module cycle). The vocabulary both halves and both drivers speak
+  (`FileWindow`, `MergeCtx`, `MergeProbe`, `CreatedPaths`) sits beside them in `merge_ctx.rs`. `merge.rs` walks a tree
+  (`copy_directory_streaming`, `resolve_merge_child`): a directory child is a level the walk descends into (§ "The walk
+  keeps its depth on the heap"), a file child goes to `stream_pipe.rs` through `merge_leaves.rs` (the walker's
+  `LeafPool`, its one-file leaves `copy_leaf` and `copy_link_leaf`, and the refused-name half: a name the destination
+  won't take is asked about on the walker, ❌ never in a leaf). `sequential_extract.rs` reuses the same walk in plan
+  mode, which is why the merge/conflict/rollback code is not reimplemented for one-pass archives; `sequential_batch.rs`
+  gives several selected top-level files of one such archive one decode pass (§ "One-pass sequential extract").
+  `folder_metadata.rs` holds what the walk notes about the folders it created, stamped once the subtree landed, and
+  `landed_flags.rs` the flags a FILE waits to wear until its landing (both § "Copies keep the source's metadata").
 - **The move is three files, and the dependency runs ONE way.** `r#move` is the DISPATCHER and nothing else: it picks
   both-local with no new names (`local_move_start`, one level up) FIRST, then same-volume (`move_same`), then
   cross-volume (`move_cross`), and owns the managed-op lifecycle around whichever it picked. Local goes first because
@@ -1412,14 +1412,14 @@ the zip holds all of an original: `../../archive_edit/DETAILS.md`.
 
 **A source share that drops under the sweep is waited for, then swept again from the top.** `sweep_carried_source` runs
 inside `through_outages` (`../volume_outage.rs`, the wait every transfer step takes), with the whole sweep as the item
-(`MAX_OUTAGES_PER_ITEM` outages per top-level source). ❗ The re-run is what makes it safe to run twice: it lists every
-level again and compares every entry with its stamp again, so a file someone saved over while the share was out no
-longer matches and stays, and a file the first run deleted isn't listed. ❌ Never retry a single delete blind after a
-wait: the path may hold someone else's new file by then. The top-level item's own delete is the one a listing can't
-re-check, so after a wait its `NotFound` reads as the delete the drop swallowed (the server performed it) and the item
-is done; a `NotFound` on the first run keeps its meaning (`SourceNotRemoved`). A refusal from a share that stayed up is
-a refusal, reported at once. Pinned by `move_outage_tests.rs` (a folder's drop with a save over a carried file during
-the outage, a swallowed delete, a top-level file saved over during the outage, and a live share's refusal).
+(one `WaitBudget` per top-level source). ❗ The re-run is what makes it safe to run twice: it lists every level again
+and compares every entry with its stamp again, so a file someone saved over while the share was out no longer matches
+and stays, and a file the first run deleted isn't listed. ❌ Never retry a single delete blind after a wait: the path
+may hold someone else's new file by then. The top-level item's own delete is the one a listing can't re-check, so after
+a wait its `NotFound` reads as the delete the drop swallowed (the server performed it) and the item is done; a
+`NotFound` on the first run keeps its meaning (`SourceNotRemoved`). A refusal from a share that stayed up is a refusal,
+reported at once. Pinned by `move_outage_tests.rs` (a folder's drop with a save over a carried file during the outage, a
+swallowed delete, a top-level file saved over during the outage, and a live share's refusal).
 
 **A Cancel stops the sweep at its next request that removes a file, however deep** (#2277,
 `source_sweep.rs::Sweep::halts`; both callers, this move's held sweeps and an into-zip move's). A request is one file,
@@ -2538,7 +2538,7 @@ The pieces, in the order a copy meets them:
 - **A destination that finds out it needs the length** (a WebDAV server that refuses such an upload or can't show that
   it stored all of it, `crates/cmdr-webdav/DETAILS.md` § "An upload of unknown length") answers
   `VolumeError::LengthRequired`. `write_failed` drops the attempt's temp and runs the file again, measured first, with
-  the attempt count untouched and no backoff (`retry::resends_measured`). ❗ **Once per file, by the file's own memory**
+  its budget untouched and no backoff (`retry::resends_measured`). ❗ **Once per file, by the file's own memory**
   (`FileRun::measures_first`), ❌ never by asking the volume again: a WebDAV volume forgets what its server showed on a
   reconnect, so a volume's answer alone could send the file round forever. A second `LengthRequired`, to a write that
   named its length, ends the file.

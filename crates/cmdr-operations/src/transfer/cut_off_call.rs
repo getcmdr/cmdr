@@ -19,8 +19,8 @@
 //! - [`Settled::RunAgain`]: nothing shows it happened, and the caller has made
 //!   sure a second run can only do what the first didn't (a `force = false`
 //!   rename, a create that refuses a taken name), or say truthfully why not.
-//! - A look the share cuts off again: wait again, within the item's
-//!   [`MAX_OUTAGES_PER_ITEM`](super::volume_outage::MAX_OUTAGES_PER_ITEM).
+//! - A look the share cuts off again: wait again, within the call's one
+//!   [`WaitBudget`].
 //! - A look the share answers with a refusal: nothing proves the call either
 //!   way, so it ends with that answer, ❌ never a guess.
 //!
@@ -30,6 +30,7 @@ use std::future::Future;
 use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
+use super::retry::WaitBudget;
 use super::volume_outage::{OutageAnnounce, OutageEnd, StartedOn, wait_after_failure, wait_after_failure_announced};
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -69,7 +70,7 @@ where
     SF: Future<Output = Result<Settled, VolumeError>>,
 {
     let volumes = [volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let mut started_on = StartedOn::now(&volumes);
         let mut error = match call().await {
@@ -86,9 +87,9 @@ where
         let ended = loop {
             let waited = match announce {
                 Some(announce) => {
-                    wait_after_failure_announced(state, &error, &volumes, &started_on, &mut outages, announce).await
+                    wait_after_failure_announced(state, &error, &volumes, &started_on, &budget, announce).await
                 }
-                None => wait_after_failure(state, &error, &volumes, &started_on, &mut outages).await,
+                None => wait_after_failure(state, &error, &volumes, &started_on, &budget).await,
             };
             match waited {
                 OutageEnd::Back => {}

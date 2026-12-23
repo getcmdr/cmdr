@@ -177,7 +177,14 @@ impl OperationProbe {
         if self.state.outage.waiting_for().is_some() && !self.awaiting_human() && !self.state.pause_gate.is_paused() {
             watchdog.still_since = now;
             self.still_for_seconds.store(0, Ordering::Relaxed);
-            self.restart_task_stillness(now);
+            // ❗ A server that still reads connected may hold a file that runs
+            // again on a dead connection, and this is the one thing that ends
+            // that wait, so its clock keeps running.
+            if self.state.outage.only_retries_wait() {
+                self.track_and_abort_wedged_tasks(now);
+            } else {
+                self.restart_task_stillness(now);
+            }
             watchdog.inbound.clear();
             self.publish_inbound_rate(None);
             self.emit_heartbeat();

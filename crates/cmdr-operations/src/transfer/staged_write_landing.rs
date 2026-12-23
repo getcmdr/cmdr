@@ -12,7 +12,7 @@ use std::sync::Arc;
 use super::super::super::in_flight_temps::{self, TrackedRecord};
 use super::super::super::journal;
 use super::super::super::state::WriteOperationState;
-use super::super::interrupted_landing::NameHeld;
+use super::super::interrupted_landing::{NameHeld, unless_cut_off};
 use super::super::recovered_name::{
     AfterARefusedDelete, FinalizeFailure, LandingAftermath, discard_unplaced_temp, rescue_out_of_temp_space,
     what_a_refused_delete_left,
@@ -663,10 +663,13 @@ async fn rescue(dest_volume: &Arc<dyn Volume>, mut landing: Landing, error: Volu
     }
 }
 
-/// Whether `final_path` holds a file of exactly `size` bytes.
-pub(super) async fn holds_our_size(dest_volume: &Arc<dyn Volume>, final_path: &AppPath, size: u64) -> bool {
-    matches!(
-        dest_volume.get_metadata(final_path).await,
-        Ok(entry) if !entry.is_directory && !entry.is_symlink && entry.size == Some(size)
-    )
+/// Whether `final_path` holds a file of exactly `size` bytes. `Err` when the
+/// transport cut the question off, which is no answer.
+pub(super) async fn holds_our_size(
+    dest_volume: &Arc<dyn Volume>,
+    final_path: &AppPath,
+    size: u64,
+) -> Result<bool, VolumeError> {
+    let entry = unless_cut_off(dest_volume.get_metadata(final_path).await)?;
+    Ok(entry.is_some_and(|entry| !entry.is_directory && !entry.is_symlink && entry.size == Some(size)))
 }

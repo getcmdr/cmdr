@@ -7,7 +7,7 @@
 
 use std::sync::Arc;
 
-use super::super::super::interrupted_landing::{NameHeld, holds_the_source};
+use super::super::super::interrupted_landing::{CompareEnded, NameHeld, holds_the_source};
 use super::super::super::recovered_name::FinalizeFailure;
 use super::aside::{
     after_a_refused_aside, give_up_onto_aside, rename_onto_aside, resume_setting_aside,
@@ -85,9 +85,9 @@ impl CutOffLanding {
             Err(VolumeError::NotFound(_)) => {
                 let proof = match (&at, source) {
                     _ if landing.discard_asked => Ok(false),
-                    (CutOffAt::FirstRename, _) => {
-                        Ok(holds_our_size(dest_volume, &landing.final_path, landing.size).await)
-                    }
+                    (CutOffAt::FirstRename, _) => holds_our_size(dest_volume, &landing.final_path, landing.size)
+                        .await
+                        .map_err(CompareEnded::CutOff),
                     (_, Some(source)) => {
                         holds_the_source(
                             source.volume,
@@ -101,14 +101,20 @@ impl CutOffLanding {
                     }
                     (_, None) => Ok(false),
                 };
-                let Ok(landed) = proof else {
-                    log::info!(
-                        target: "copy",
-                        "landing: the work stopped while {} was compared against its source; leaving it for the volume's next arrival",
-                        LogPrivate::file_path(landing.final_path()),
-                    );
-                    landing.stopped_unproven();
-                    return Resumed::Stopped;
+                let landed = match proof {
+                    Ok(landed) => landed,
+                    Err(CompareEnded::CutOff(error)) => {
+                        return Resumed::CutOff(Box::new(Self { landing, at, error }));
+                    }
+                    Err(CompareEnded::Stopped) => {
+                        log::info!(
+                            target: "copy",
+                            "landing: the work stopped while {} was compared against its source; leaving it for the volume's next arrival",
+                            LogPrivate::file_path(landing.final_path()),
+                        );
+                        landing.stopped_unproven();
+                        return Resumed::Stopped;
+                    }
                 };
                 // The temp is gone either way: nothing left to protect.
                 landing.settled();
@@ -183,7 +189,10 @@ async fn give_up_onto_cleared(
     match dest_volume.get_metadata(landing.temp.app()).await {
         Ok(_) => Err(rescue(dest_volume, landing, error).await),
         Err(VolumeError::NotFound(_)) if !landing.discard_asked => {
-            let landed = holds_our_size(dest_volume, &landing.final_path, landing.size).await;
+            // Cut off again: the share can't say after all, so it stays recorded.
+            let Ok(landed) = holds_our_size(dest_volume, &landing.final_path, landing.size).await else {
+                return Err(error.into());
+            };
             landing.settled();
             if landed { Ok(()) } else { Err(error.into()) }
         }
