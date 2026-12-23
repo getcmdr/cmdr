@@ -17,6 +17,7 @@
 //!   user approves or rejects it there; the bridge renames on approval, with its live drift
 //!   check. Rows that aren't ready are left out and counted.
 
+use cmdr_fs::volume::VolumeId;
 use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -571,7 +572,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         })
         .collect::<Result<_, _>>()?;
     let siblings = crate::listing_host::listings()
-        .cached_entries(&volume_id, &folder)
+        .cached_entries(&VolumeId::from_wire(volume_id.as_str()), &folder)
         .ok_or_else(|| ToolError::internal("The pane's listing isn't available yet"))?;
     let compiled = compile(&request.spec)?;
     let refused = RefusedReads::default();

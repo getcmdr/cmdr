@@ -228,7 +228,7 @@ fn phone_has_other_storage(volume_id: &str, volumes: &[LocationInfo]) -> bool {
     };
     volumes
         .iter()
-        .any(|volume| mtp_ids::device_id_of_volume(volume.id.as_str()) == Some(device))
+        .any(|volume| mtp_ids::device_id_of_volume(&volume.id) == Some(device))
 }
 
 #[cfg(test)]

@@ -25,7 +25,7 @@ use cmdr_fs::volume::friendly_error::{
     ListingError, archive_needs_password_listing_error, archive_unreadable_listing_error, enrich_with_provider_at,
     listing_error_at, listing_error_for_restricted_empty_root_at,
 };
-use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
+use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError, VolumeId};
 use cmdr_listing::ListingId;
 use cmdr_listing::StalledOn;
 use cmdr_listing::host::{ListingEnd, ListingEvents};
@@ -302,7 +302,7 @@ pub(crate) trait ListingEndEffects: Send + Sync {
     fn record_recent_error(
         &self,
         listing_id: &str,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         message: &str,
         error: &ListingError,
@@ -312,26 +312,26 @@ pub(crate) trait ListingEndEffects: Send + Sync {
     /// Drops `path` from the TCC-restricted set.
     fn clear_restricted(&self, path: &AppPath);
     /// Hands a listing's error to the volume's stale-mount check.
-    fn note_root_failure(&self, volume_id: &str, error: &VolumeError);
+    fn note_root_failure(&self, volume_id: &VolumeId, error: &VolumeError);
     /// Where `..` leads out of the SMB share behind `volume_id`, for a listing of its
     /// top folder. ❗ Memory and the cached mount table only: it runs on the listing's
     /// way out.
-    fn share_parent(&self, volume_id: &str) -> Option<ShareParent>;
+    fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent>;
     /// Where `..` leads from `path` on `volume_id` when it isn't the folder above
     /// (`network::top_folder_parent::top_folder_parent_of`), `share` being what
     /// [`Self::share_parent`] said. ❗ Memory, the stores, and the mount table only.
     fn top_folder_parent(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         at_volume_top: bool,
         share: Option<&ShareParent>,
     ) -> Option<TopFolderParent>;
     /// The root of the volume `volume_id`, for a failed listing that carries none. Memory only.
-    fn volume_root(&self, volume_id: &str) -> Option<AppPathBuf>;
+    fn volume_root(&self, volume_id: &VolumeId) -> Option<AppPathBuf>;
     /// The account the share list at `path` on `volume_id` signed in as, or `None` when
     /// it's no share list. ❗ Memory only: it runs on every listing's way out.
-    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount>;
+    fn share_list_account(&self, volume_id: &VolumeId, path: &AppPath) -> Option<ShareListAccount>;
 }
 
 /// The app's answers to [`ListingEndEffects`].
@@ -341,12 +341,12 @@ impl ListingEndEffects for AppListingEndEffects {
     fn record_recent_error(
         &self,
         listing_id: &str,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         message: &str,
         error: &ListingError,
     ) {
-        crate::ui_state::listing_errors::record(listing_id, volume_id, &path.wire(), message, Some(error));
+        crate::ui_state::listing_errors::record(listing_id, volume_id.as_str(), &path.wire(), message, Some(error));
     }
 
     // The TCC-restricted set is the OS's, keyed by native paths: a path with no
@@ -364,31 +364,31 @@ impl ListingEndEffects for AppListingEndEffects {
         }
     }
 
-    fn note_root_failure(&self, volume_id: &str, error: &VolumeError) {
-        crate::file_system::volume::note_root_failure(volume_id, error);
+    fn note_root_failure(&self, volume_id: &VolumeId, error: &VolumeError) {
+        crate::file_system::volume::note_root_failure(volume_id.as_str(), error);
     }
 
-    fn share_parent(&self, volume_id: &str) -> Option<ShareParent> {
-        crate::network::smb_share_parent::share_parent_of(volume_id)
+    fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent> {
+        crate::network::smb_share_parent::share_parent_of(volume_id.as_str())
     }
 
     fn top_folder_parent(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         at_volume_top: bool,
         share: Option<&ShareParent>,
     ) -> Option<TopFolderParent> {
-        crate::network::top_folder_parent::top_folder_parent_of(volume_id, &path.wire(), at_volume_top, share)
+        crate::network::top_folder_parent::top_folder_parent_of(volume_id.as_str(), &path.wire(), at_volume_top, share)
     }
 
-    fn volume_root(&self, volume_id: &str) -> Option<AppPathBuf> {
+    fn volume_root(&self, volume_id: &VolumeId) -> Option<AppPathBuf> {
         let volume = crate::file_system::volume::manager::get_volume_manager().get(volume_id)?;
         Some(volume.root().to_owned())
     }
 
-    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
-        crate::network::share_list_volume::listed_account(volume_id, path)
+    fn share_list_account(&self, volume_id: &VolumeId, path: &AppPath) -> Option<ShareListAccount> {
+        crate::network::share_list_volume::listed_account(volume_id.as_str(), path)
     }
 }
 
@@ -469,7 +469,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
 
     /// A failed read: classified into a `listing-error`, with the app bookkeeping
     /// around it.
-    fn failed(&self, listing_id: &str, volume_id: &str, path: &AppPath, e: VolumeError) {
+    fn failed(&self, listing_id: &str, volume_id: &VolumeId, path: &AppPath, e: VolumeError) {
         // A failed `.zip` browse gets the dedicated "this archive can't be
         // opened" copy only when the archive itself is the problem
         // ([`reads_as_unreadable_archive`]). A faulted read (a timeout, a cloud
@@ -572,7 +572,7 @@ fn targets_archive_file(path: &AppPath) -> bool {
 
 /// The parts of a [`ListingEnd::Complete`] the wire needs.
 struct Completed<'a> {
-    volume_id: &'a str,
+    volume_id: &'a VolumeId,
     /// The directory as listed: the stored spelling when there was one.
     listed_path: &'a AppPath,
     total_count: usize,

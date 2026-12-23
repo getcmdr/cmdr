@@ -241,7 +241,7 @@ impl MultiRename {
             .host()
             .operations()
             .map_or((NameRules::POSIX, cmdr_fs::app_path::Namer::HOST), |engine| {
-                engine.naming_in_folder(&volume_id, Some(&listed))
+                engine.naming_in_folder(volume_id.as_str(), Some(&listed))
             });
         let mut sessions = self.inner.sessions.lock_ignore_poison();
         evict_to(&mut sessions, rt::now(), self.inner.max_sessions);
@@ -249,7 +249,7 @@ impl MultiRename {
             session_id.clone(),
             Session {
                 listing_id: listing_id.to_string(),
-                volume_id,
+                volume_id: volume_id.into_unswept(),
                 folder: listed.clone(),
                 name_rules,
                 namer,

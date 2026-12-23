@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ShownSizes};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{DirectoryChange, HeldAt, InMemoryVolume, SubtreeTotals};
+use cmdr_fs::volume::{DirectoryChange, HeldAt, InMemoryVolume, SubtreeTotals, VolumeId};
 use cmdr_listing::host::ListingIndex;
 use cmdr_listing::{IndexSizes, Listings};
 use cmdr_operation_log::types::SearchCoverageReason;
@@ -163,7 +163,7 @@ impl FolderSizes {
     /// then one `listing-index-sizes-changed` with them and the pane's own
     /// folder (the `..` row), so the rows, the status bar, and the `..` row
     /// move with no re-read. Call AFTER the panes heard the changes.
-    pub fn publish_moved(&self, listings: &Listings, sink: &dyn EventSink, volume_id: &str) {
+    pub fn publish_moved(&self, listings: &Listings, sink: &dyn EventSink, volume_id: &VolumeId) {
         let parents = std::mem::take(&mut *self.moved.lock_ignore_poison());
         if parents.is_empty() {
             return;
@@ -213,7 +213,7 @@ impl FolderSizes {
             let on_volume = listings
                 .listings_for_local_path(&open)
                 .into_iter()
-                .filter(|id| listings.location(id).is_some_and(|(at, _)| at == volume_id));
+                .filter(|id| listings.location(id).is_some_and(|(at, _)| at == *volume_id));
             for id in on_volume {
                 // Into the cache BEFORE the event, so the status bar's re-read sees it.
                 let _ = listings.update_index_sizes(&id, &written);
@@ -310,7 +310,7 @@ impl DirStats {
 impl ListingIndex for FolderSizes {
     /// Writes the seven `recursive_*` fields on folders that aren't symlinks,
     /// and nothing else: the seam's contract.
-    fn enrich(&self, _volume_id: &str, entries: &mut [FileEntry]) {
+    fn enrich(&self, _volume_id: &VolumeId, entries: &mut [FileEntry]) {
         let folders: Vec<usize> = (0..entries.len())
             .filter(|&i| entries[i].is_directory && !entries[i].is_symlink)
             .collect();
@@ -334,7 +334,7 @@ impl ListingIndex for FolderSizes {
     }
 
     /// Nothing to verify: the fold is the store.
-    fn verify_directory(&self, _volume_id: &str, _path: &AppPath) {}
+    fn verify_directory(&self, _volume_id: &VolumeId, _path: &AppPath) {}
 }
 
 impl OperationIndex for FolderSizes {

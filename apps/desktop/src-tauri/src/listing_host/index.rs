@@ -2,6 +2,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::VolumeId;
 
 use cmdr_listing::host::ListingIndex;
 
@@ -11,11 +12,11 @@ use cmdr_listing::host::ListingIndex;
 pub(crate) struct AppListingIndex;
 
 impl ListingIndex for AppListingIndex {
-    fn enrich(&self, volume_id: &str, entries: &mut [FileEntry]) {
-        crate::index_host::index().enrich(volume_id, entries);
+    fn enrich(&self, volume_id: &VolumeId, entries: &mut [FileEntry]) {
+        crate::index_host::index().enrich(volume_id.as_str(), entries);
     }
 
-    fn verify_directory(&self, volume_id: &str, path: &AppPath) {
-        crate::index_host::index().verify_directory(volume_id, &path.wire());
+    fn verify_directory(&self, volume_id: &VolumeId, path: &AppPath) {
+        crate::index_host::index().verify_directory(volume_id.as_str(), &path.wire());
     }
 }

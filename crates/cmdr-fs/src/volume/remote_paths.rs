@@ -33,6 +33,7 @@
 //! root (`cmdr-webdav`'s `query.rs` does, from `is_root` and
 //! `get_space_info_impl`).
 
+use crate::volume::VolumeId;
 use std::borrow::Cow;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -572,7 +573,7 @@ pub struct ServerPath {
     /// The id that account mints ([`sftp_volume_id`], [`webdav_volume_id`],
     /// [`s3_volume_id`](super::s3_volume_id) for the bucket the path is in, or
     /// [`nfs_volume_id`] for the export).
-    pub volume_id: String,
+    pub volume_id: VolumeId,
 }
 
 /// The server account an `sftp://`, `webdav://`, or
@@ -624,10 +625,7 @@ pub fn server_of_path(path: &str) -> Option<ServerPath> {
         super::BackendKind::Webdav => webdav_volume_id(host, port, username),
         _ => sftp_volume_id(host, port, username),
     };
-    Some(ServerPath {
-        kind,
-        volume_id: volume_id.into_unswept(),
-    })
+    Some(ServerPath { kind, volume_id })
 }
 
 /// [`server_of_path`]'s NFS half, for what follows `nfs://`.
@@ -641,7 +639,7 @@ fn nfs_server_of_path(rest: &str) -> Option<ServerPath> {
     }
     Some(ServerPath {
         kind: super::BackendKind::Nfs,
-        volume_id: nfs_volume_id(host, port, &export).into_unswept(),
+        volume_id: nfs_volume_id(host, port, &export),
     })
 }
 

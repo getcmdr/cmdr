@@ -137,7 +137,7 @@ decisions — is `crates/cmdr-smb/DETAILS.md`. What stays on this side is the au
 The local backend's decisions (durable landings, the `lstat` overrides, the AppleDouble filter, the required host, and
 where the mount probes live) are its crate's: `crates/cmdr-local/DETAILS.md` § "Decisions".
 
-**Decision**: `SmbVolume` and `MtpVolume` store `volume_id: String` for listing cache lookups
+**Decision**: `SmbVolume` and `MtpVolume` store `volume_id: VolumeId` for listing cache lookups
 **Why**: `notify_mutation` needs to call `host.listings().directory_changed(volume_id, ...)` to find the right cached listings. The volume_id is computed at creation time (`smb_volume_id(server, port, share)` for SMB so two same-named shares on different servers don't collide — see `volumes/CLAUDE.md` § "Volume IDs"; `"{device_id}:{storage_id}"` for MTP) and stored on the struct rather than recomputed on every mutation.
 
 **Decision**: MTP is `crates/cmdr-mtp`, and the three things that once read as permanent refusals each got an answer

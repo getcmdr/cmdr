@@ -11,7 +11,7 @@
 use std::sync::Arc;
 
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::volume::{ListingPhase, ListingProgress};
+use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeId};
 use cmdr_sort::SortColumn;
 use serde::{Deserialize, Serialize};
 
@@ -83,7 +83,7 @@ impl TagSweepState {
 /// What a planned sweep needs to run, taken under the cache lock.
 pub(crate) struct SweepLaunch {
     id: u64,
-    volume_id: String,
+    volume_id: VolumeId,
     paths: Vec<String>,
 }
 
@@ -109,7 +109,7 @@ pub(crate) enum ChunkEnd {
 /// the cached listing. ❌ A second copy of this loop.
 pub(crate) async fn read_tags_in_chunks(
     reader: &dyn TagReader,
-    volume_id: &str,
+    volume_id: &VolumeId,
     paths: &[String],
     cancelled: impl Fn() -> bool,
     mut on_chunk: impl FnMut(Vec<(String, Vec<TagRef>)>),
@@ -138,7 +138,7 @@ pub(crate) async fn read_tags_in_chunks(
 /// `cancelled` said stop, before the read or after it (the answers then go nowhere).
 async fn read_chunk(
     reader: &dyn TagReader,
-    volume_id: &str,
+    volume_id: &VolumeId,
     chunk: &[String],
     cancelled: &impl Fn() -> bool,
     failed: &mut Vec<String>,
@@ -180,7 +180,7 @@ impl crate::cached_listing::CachedListing {
     /// Decides what the wants imply, under the cache lock. Starts a sweep (state
     /// `Sweeping`) when tags are wanted, readable, and not read; calls one off (state
     /// `NotWanted`) when they stopped being wanted. `None` unless a task must spawn.
-    pub(crate) fn plan_tag_sweep(&mut self, volume_id: &str) -> Option<SweepLaunch> {
+    pub(crate) fn plan_tag_sweep(&mut self, volume_id: &VolumeId) -> Option<SweepLaunch> {
         let wanted = self.wants_tags() && self.tag_reads() == TagReads::Readable;
         match (wanted, self.tag_sweep.state) {
             (true, TagsState::NotWanted) => {
@@ -193,7 +193,7 @@ impl crate::cached_listing::CachedListing {
                 self.tag_sweep.notify();
                 Some(SweepLaunch {
                     id: self.tag_sweep.sweep_id,
-                    volume_id: volume_id.to_string(),
+                    volume_id: volume_id.clone(),
                     paths,
                 })
             }

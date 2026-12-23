@@ -17,6 +17,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::server_meta::{ServerStatus, ShareListAccount};
+use crate::volume::VolumeId;
 
 /// The facts a server publishes about one of its shares, for the share's row.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -35,7 +36,9 @@ pub struct ShareMeta {
 #[serde(rename_all = "camelCase")]
 pub struct SavedShareMeta {
     /// The saved place's volume id: what Enter, Pin, and Forget share act on.
-    pub volume_id: String,
+    #[serde(with = "crate::volume::stored_volume_id")]
+    #[specta(type = String)]
+    pub volume_id: VolumeId,
     /// [`ServerStatus::Connected`] while the share is mounted (Cmdr's mount or the OS's),
     /// else [`ServerStatus::Saved`].
     pub status: ServerStatus,
@@ -44,4 +47,33 @@ pub struct SavedShareMeta {
     pub account: Option<ShareListAccount>,
     /// Whether the place is pinned to the switcher.
     pub pinned: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::volume::smb_volume_id;
+
+    /// A row's `volumeId` is the id's own text on the wire, and reads back as it stood: a
+    /// saved share can carry an id no scheme mints today.
+    #[test]
+    fn a_saved_shares_volume_id_crosses_the_wire_as_plain_text() {
+        for id in [
+            smb_volume_id("testnas.local", 445, "Media"),
+            VolumeId::from_wire("volumesTestShare "),
+        ] {
+            let meta = SavedShareMeta {
+                volume_id: id.clone(),
+                status: ServerStatus::Saved,
+                account: None,
+                pinned: false,
+            };
+            let wire = serde_json::to_value(&meta).expect("the row serializes");
+            assert_eq!(wire["volumeId"], id.as_str());
+            assert_eq!(
+                serde_json::from_value::<SavedShareMeta>(wire).expect("and reads back"),
+                meta
+            );
+        }
+    }
 }

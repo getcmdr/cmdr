@@ -8,6 +8,7 @@
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::app_path::{AppName, AppPath, PathArithmetic};
+use cmdr_fs::testing::test_volume_id;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::future::Future;
 use std::pin::Pin;
@@ -250,7 +251,11 @@ pub(super) fn spawn_full_refresh(
 ) -> tokio::task::JoinHandle<()> {
     let inner = Arc::clone(&engine.inner);
     let (volume_id, dir, listings) = (volume_id.to_string(), dir.to_owned(), sort_of(listing_id));
-    tokio::spawn(async move { inner.notify_full_refresh(volume_id, dir, listings).await })
+    tokio::spawn(async move {
+        inner
+            .notify_full_refresh(test_volume_id(&volume_id), dir, listings)
+            .await
+    })
 }
 
 pub(super) fn names(entries: Vec<FileEntry>) -> Vec<String> {
@@ -267,7 +272,7 @@ fn refresh_queued(engine: &Listings, volume_id: &str, dir: &AppPath) -> bool {
         .inner
         .refresh_slots
         .read_ignore_poison()
-        .get(&(volume_id.to_string(), dir.to_owned()))
+        .get(&(test_volume_id(volume_id), dir.to_owned()))
         .is_some_and(|slot| slot.queued.lock_ignore_poison().is_some())
 }
 
@@ -343,7 +348,7 @@ async fn a_queued_full_refresh_still_lands_after_a_refresh_that_published_while_
         .entries(Vec::new())
         .insert(&engine, "gen-queued");
 
-    let turn = engine.inner.refresh_turn(&volume_id, &dir).await;
+    let turn = engine.inner.refresh_turn(&test_volume_id(&volume_id), &dir).await;
     let queued = spawn_full_refresh(&engine, &volume_id, &dir, listing.id());
     wait_until_async(
         Duration::from_secs(5),

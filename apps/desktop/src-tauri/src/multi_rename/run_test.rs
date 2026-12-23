@@ -1,6 +1,7 @@
 //! A session against a real folder: the pane's selection goes in, renamed files
 //! come out on disk, through the bulk-rename executor.
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -67,7 +68,7 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
         .find(|e| e.name == name)
         .expect("the new file lists");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Added(entry),
     );
@@ -82,7 +83,7 @@ fn land_file_on_top(listing: &TestListingGuard, dir: &Path, name: &str) {
 fn remove_file(listing: &TestListingGuard, dir: &Path, name: &str) {
     std::fs::remove_file(dir.join(name)).expect("the file removes");
     listing.engine().directory_changed(
-        "root",
+        &test_volume_id("root"),
         &crate::test_support::native_app_path(dir),
         DirectoryChange::Removed(name.to_string()),
     );

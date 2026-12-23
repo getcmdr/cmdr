@@ -28,7 +28,7 @@ use crate::visible_rows::{ScratchProjection, VisibleRows, VisibleRowsCache};
 use cmdr_collation::NameCollator;
 use cmdr_fs::entry::{FileEntry, TagRef};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::{SupportedDates, UnicodeForms};
+use cmdr_fs::volume::{SupportedDates, UnicodeForms, VolumeId};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 impl Inner {
@@ -90,7 +90,7 @@ impl ListingPath {
     /// when `volumes` serves nothing under that id.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn on_volume(volumes: &dyn ListingVolumes, volume_id: &str, path: &AppPath) -> Self {
+    pub(crate) fn on_volume(volumes: &dyn ListingVolumes, volume_id: &VolumeId, path: &AppPath) -> Self {
         let volume = volumes.get(volume_id);
         Self(volume.map_or_else(|| path.to_owned(), |volume| volume.listing_path(path)))
     }
@@ -104,7 +104,7 @@ impl ListingPath {
 /// Cached directory listing for on-demand virtual scrolling.
 pub(crate) struct CachedListing {
     /// Volume ID this listing belongs to (like "root", "dropbox")
-    pub(crate) volume_id: String,
+    pub(crate) volume_id: VolumeId,
     /// The directory, in its volume's one spelling. See [`ListingPath`].
     pub(crate) path: ListingPath,
     /// Cached file entries, exactly what's on disk. What the PANE shows is a
@@ -220,7 +220,7 @@ impl CachedListing {
     )]
     pub(crate) fn new(
         engine: &Inner,
-        volume_id: String,
+        volume_id: VolumeId,
         path: AppPathBuf,
         prepared: Prepared,
         include_hidden: bool,

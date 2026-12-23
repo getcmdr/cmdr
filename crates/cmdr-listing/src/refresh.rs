@@ -3,6 +3,7 @@
 //! listings a rewritten archive re-reads.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::volume::VolumeId;
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
@@ -33,7 +34,7 @@ impl Inner {
     /// Same rule as `file_system::watcher` and `cmdr_archive::watch`.
     pub(crate) fn spawn_full_refresh(
         self: &Arc<Self>,
-        volume_id: String,
+        volume_id: VolumeId,
         parent_path: AppPathBuf,
         listings: Vec<String>,
     ) {
@@ -44,8 +45,8 @@ impl Inner {
     }
 
     /// Hands out (creating on first use) the turnstile for one directory.
-    fn refresh_slot(&self, volume_id: &str, parent_path: &AppPath) -> RefreshSlot {
-        let key = (volume_id.to_string(), parent_path.to_owned());
+    fn refresh_slot(&self, volume_id: &VolumeId, parent_path: &AppPath) -> RefreshSlot {
+        let key = (volume_id.clone(), parent_path.to_owned());
         if let Some(slot) = self.refresh_slots.read_ignore_poison().get(&key) {
             return RefreshSlot {
                 lock: slot.lock.clone(),
@@ -74,7 +75,7 @@ impl Inner {
     /// interleave with one either.
     pub(crate) async fn refresh_turn(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         parent_path: &AppPath,
     ) -> tokio::sync::OwnedMutexGuard<()> {
         self.refresh_slot(volume_id, parent_path).lock.lock_owned().await
@@ -103,7 +104,7 @@ impl Inner {
     /// `pub(super)` so a test can await one directly rather than through the spawn.
     pub(crate) async fn notify_full_refresh(
         self: &Arc<Self>,
-        volume_id: String,
+        volume_id: VolumeId,
         parent_path: AppPathBuf,
         listings: Vec<String>,
     ) {
@@ -168,7 +169,7 @@ impl Inner {
     /// to settle once it released the turn.
     async fn notify_full_refresh_locked(
         self: &Arc<Self>,
-        volume_id: String,
+        volume_id: VolumeId,
         parent_path: AppPathBuf,
         listings: Vec<String>,
     ) -> (Option<ReadInFlight>, Vec<(String, Recheck)>) {
@@ -221,12 +222,14 @@ impl Inner {
     /// `AppPath::starts_with` is name-wise, so `/a/foo.zip` matches the archive
     /// root listing (`/a/foo.zip`) and any inner listing (`/a/foo.zip/sub`) but never
     /// a prefix-similar sibling (`/a/foo.zipper`) or the containing directory (`/a`).
-    fn find_listings_under_path_on_volume(&self, volume_id: &str, root: &AppPath) -> Vec<(String, AppPathBuf)> {
+    fn find_listings_under_path_on_volume(&self, volume_id: &VolumeId, root: &AppPath) -> Vec<(String, AppPathBuf)> {
         let root = self.listing_path(volume_id, root);
         let cache = self.cache.read_ignore_poison();
         cache
             .iter()
-            .filter(|(_, listing)| listing.volume_id == volume_id && listing.path.as_path().starts_with(root.as_path()))
+            .filter(|(_, listing)| {
+                listing.volume_id == *volume_id && listing.path.as_path().starts_with(root.as_path())
+            })
             .map(|(id, listing)| (id.clone(), listing.path.as_path().to_owned()))
             .collect()
     }
@@ -250,12 +253,12 @@ impl Inner {
     /// rather than blanking the pane, and the next change event retries. The FE only
     /// surfaces the damaged-archive banner at navigation time, never from this
     /// refresh path.
-    pub(crate) async fn refresh_archive_listings(self: &Arc<Self>, volume_id: &str, archive_path: &AppPath) {
+    pub(crate) async fn refresh_archive_listings(self: &Arc<Self>, volume_id: &VolumeId, archive_path: &AppPath) {
         let listings = self.find_listings_under_path_on_volume(volume_id, archive_path);
         for (listing_id, path) in listings {
             // Each inner listing lives at its own path, so refresh per listing path
             // (two panes on the same inner dir share a path and coalesce naturally).
-            self.notify_full_refresh(volume_id.to_string(), path, vec![listing_id])
+            self.notify_full_refresh(volume_id.clone(), path, vec![listing_id])
                 .await;
         }
     }

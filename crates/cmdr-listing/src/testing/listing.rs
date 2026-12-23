@@ -2,6 +2,7 @@
 //! reads it back and ends it.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::atomic::Ordering;
 
 use cmdr_fs::entry::FileEntry;
@@ -216,7 +217,7 @@ impl TestListing {
         let listing_id = unique_test_id(tag);
         let listing = CachedListing::new(
             inner,
-            self.volume_id,
+            test_volume_id(&self.volume_id),
             self.path,
             Prepared::for_test(self.entries, OverlayRows::Recounted(self.overlay_rows))
                 .claiming(ListedDates::Claimed(self.supported_dates))

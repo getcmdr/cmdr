@@ -1,6 +1,7 @@
 //! Directory listing cache for on-demand virtual scrolling.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
@@ -19,7 +20,7 @@ pub struct ListingSummary {
     /// The listing.
     pub listing_id: ListingId,
     /// The volume it reads through.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The directory, in the volume's spelling.
     pub path: AppPathBuf,
     /// How many entries it holds, hidden ones included.
@@ -63,7 +64,7 @@ impl Inner {
     /// listing is the one holder of its sort.
     pub(crate) fn find_listings_for_path_on_volume(
         &self,
-        volume_id: Option<&str>,
+        volume_id: Option<&VolumeId>,
         parent_path: &AppPath,
     ) -> Vec<String> {
         let key = volume_id.map(|vid| (vid, self.listing_path(vid, parent_path)));
@@ -72,7 +73,7 @@ impl Inner {
         cache
             .iter()
             .filter(|(_, listing)| match &key {
-                Some((vid, key)) => listing.volume_id == *vid && listing.path == *key,
+                Some((vid, key)) => listing.volume_id == **vid && listing.path == *key,
                 None => listing.path.as_path() == parent_path,
             })
             .map(|(id, _)| id.clone())
@@ -83,12 +84,12 @@ impl Inner {
     ///
     /// Unlike `try_get_authoritative_listing`, this doesn't require a watcher: SMB, MTP, and
     /// other virtual panes still have a UI listing cache. No filesystem call happens here.
-    pub(crate) fn get_cached_listing(&self, volume_id: &str, path: &AppPath) -> Option<Vec<FileEntry>> {
+    pub(crate) fn get_cached_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
         let key = self.listing_path(volume_id, path);
         let cache = self.cache.read_ignore_poison();
         let listing = cache
             .values()
-            .filter(|listing| listing.volume_id == volume_id && listing.path == key)
+            .filter(|listing| listing.volume_id == *volume_id && listing.path == key)
             .max_by_key(|listing| (listing.sequence.load(Ordering::Relaxed), listing.created_at))?;
         listing.touch();
         Some(listing.entries().to_vec())
@@ -99,12 +100,12 @@ impl Inner {
     /// Used by `FullRefresh` when the SMB watcher emits `STATUS_NOTIFY_ENUM_DIR` for
     /// the share root but no listing matches that exact path (the user may be browsing
     /// a subdirectory).
-    pub(crate) fn find_listings_on_volume(&self, volume_id: &str) -> Vec<(String, AppPathBuf)> {
+    pub(crate) fn find_listings_on_volume(&self, volume_id: &VolumeId) -> Vec<(String, AppPathBuf)> {
         let cache = self.cache.read_ignore_poison();
 
         cache
             .iter()
-            .filter(|(_, listing)| listing.volume_id == volume_id)
+            .filter(|(_, listing)| listing.volume_id == *volume_id)
             .map(|(id, listing)| (id.clone(), listing.path.as_path().to_owned()))
             .collect()
     }
@@ -113,7 +114,7 @@ impl Inner {
     ///
     /// Used by `refresh_listing` so the short-circuit check can ask the volume
     /// `listing_watch_coverage(path)` without two separate cache reads.
-    pub(crate) fn get_listing_volume_id_and_path(&self, listing_id: &str) -> Option<(String, AppPathBuf)> {
+    pub(crate) fn get_listing_volume_id_and_path(&self, listing_id: &str) -> Option<(VolumeId, AppPathBuf)> {
         let cache = self.cache.read_ignore_poison();
         cache
             .get(listing_id)
@@ -135,7 +136,7 @@ impl Inner {
     /// from here.
     pub(crate) fn notify_directory_changed(
         self: &Arc<Self>,
-        volume_id: &str,
+        volume_id: &VolumeId,
         parent_path: &AppPath,
         change: DirectoryChange,
     ) {
@@ -208,7 +209,7 @@ impl Inner {
                     }
                     // An overlay applies here, and this arm can't wait on it: re-read
                     // the directory the way a `FullRefresh` does, which decorates.
-                    None => self.spawn_full_refresh(volume_id.to_string(), parent_path.to_owned(), listings),
+                    None => self.spawn_full_refresh(volume_id.clone(), parent_path.to_owned(), listings),
                 }
             }
             DirectoryChange::FullRefresh => {
@@ -218,10 +219,10 @@ impl Inner {
                     // Refresh all listings on this volume instead.
                     let volume_listings = self.find_listings_on_volume(volume_id);
                     for (lid, path) in volume_listings {
-                        self.spawn_full_refresh(volume_id.to_string(), path, vec![lid]);
+                        self.spawn_full_refresh(volume_id.clone(), path, vec![lid]);
                     }
                 } else {
-                    self.spawn_full_refresh(volume_id.to_string(), parent_path.to_owned(), listings);
+                    self.spawn_full_refresh(volume_id.clone(), parent_path.to_owned(), listings);
                 }
             }
         }
