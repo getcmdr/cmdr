@@ -57,7 +57,7 @@ impl Credited {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, unix))] // the write cells place real paths under `/`
 impl Host {
     /// This host with `seam` hearing its credits, for the cells whose host another module builds.
     pub(crate) fn crediting(mut self, seam: Arc<dyn OperationCredit>) -> Self {
