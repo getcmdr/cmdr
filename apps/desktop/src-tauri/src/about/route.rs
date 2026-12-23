@@ -17,6 +17,7 @@ use cmdr_about::card::{AboutFact, OsCaps, PlanInput, VolumeCaps, VolumeLimit, pl
 use cmdr_about::fact::{AboutTarget, FactKind, UnknownWhy};
 use cmdr_about::owner::OwnerQuestion;
 use cmdr_about::text::ItemText;
+use cmdr_agent_tools::place::VolumeKind;
 use cmdr_fs::file_extension::is_listed_package;
 use cmdr_fs::volume::{RoutedKind, Volume};
 
@@ -36,7 +37,6 @@ use crate::location::Location;
 use crate::location::miss::{LocationMissResult, MissToken, volume_not_connected};
 use crate::location::resolve::{LocationInput, LocationMiss, ResolvedLocation, VolumeFacts, resolve};
 use crate::location::store_path::to_store_path;
-use crate::tools::resources::volumes::VolumeKind;
 
 /// The id a search-results pane gives its rows' volume. Its rows are real files on
 /// whatever drive holds them, so the card places the bare path instead (the

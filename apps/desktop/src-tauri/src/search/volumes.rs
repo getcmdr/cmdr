@@ -376,7 +376,7 @@ pub(crate) fn has_searchable_index(volume_id: &str) -> bool {
 
 /// A non-root volume's mount root, needed to prefix its mount-relative index paths.
 ///
-/// The one root function's answer (`location::resolve::volume_root`), so search
+/// The one root function's answer (`cmdr_agent_tools::place::volume_root`), so search
 /// strips and prefixes the same root every agent tool checks a location against:
 /// the LIVE registry's root while the volume is mounted, else the persisted
 /// `volume_path` meta. Live first, because a remounted share (`/Volumes/testshare-1`)
@@ -397,7 +397,7 @@ fn read_mount_root(pool: &ReadPool, volume_id: &str) -> Option<String> {
         .flatten()
         .and_then(usable_mount_root);
     let live = registry_mount_root(volume_id);
-    crate::location::resolve::volume_root(crate::location::resolve::RootSources {
+    cmdr_agent_tools::place::volume_root(cmdr_agent_tools::place::RootSources {
         live: live.as_deref(),
         index_meta: recorded.as_deref(),
         saved: None,

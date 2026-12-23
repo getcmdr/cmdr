@@ -4,7 +4,7 @@
 
 use crate::file_system::volume::friendly_error::ErrorCategory;
 use crate::file_system::volume::{BackendKind, ConnectionState};
-use crate::tools::resources::volumes::VolumeKind;
+use cmdr_agent_tools::place::VolumeKind;
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use serde::{Deserialize, Serialize};
 
