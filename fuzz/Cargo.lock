@@ -489,6 +489,7 @@ dependencies = [
  "brotli-decompressor",
  "bzip2",
  "cbc 0.2.1",
+ "chardetng",
  "cmdr-fs",
  "compcol",
  "crc32fast",

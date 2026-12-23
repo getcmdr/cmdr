@@ -1603,6 +1603,7 @@ dependencies = [
  "brotli-decompressor",
  "bzip2",
  "cbc 0.2.1",
+ "chardetng",
  "cmdr-archive",
  "cmdr-fs",
  "cmdr-smb",

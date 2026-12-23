@@ -5,9 +5,10 @@
 //!
 //! An archive's writer used one encoding for all its names, so the choice is
 //! made once per archive ([`ByteEncoding::shared_by`] or
-//! [`ByteEncoding::plainly_shared_by`]) and every name reads in it: decoding names one by one would let a single archive mix UTF-8 and
-//! Shift_JIS readings of the same bytes. Best-effort and total: every byte
-//! string decodes to something.
+//! [`ByteEncoding::plainly_shared_by`]) and every name reads in it: decoding
+//! names one by one would let a single archive mix UTF-8 and Shift_JIS readings
+//! of the same bytes. Best-effort and total: every byte string decodes to
+//! something.
 
 /// A byte encoding a name can be decoded from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,6 +17,8 @@ pub(super) enum ByteEncoding {
     ShiftJis,
     Cp437,
     Windows1252,
+    /// One a tar's names were recognized as ([`super::name_detect`]).
+    Detected(&'static encoding_rs::Encoding),
 }
 
 impl ByteEncoding {
@@ -79,6 +82,7 @@ impl ByteEncoding {
                 .decode_without_bom_handling(bytes)
                 .0
                 .into_owned(),
+            ByteEncoding::Detected(encoding) => encoding.decode_without_bom_handling(bytes).0.into_owned(),
             ByteEncoding::Cp437 => {
                 oem_cp::decode_string_complete_table(bytes, &oem_cp::code_table::DECODING_TABLE_CP437)
             }

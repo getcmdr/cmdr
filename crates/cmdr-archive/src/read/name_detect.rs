@@ -1,0 +1,115 @@
+//! Recognizes a Cyrillic, Chinese, Korean, or EUC-JP encoding from an archive's
+//! undecoded names alone, for a tar, which doesn't say (#2216).
+//!
+//! `chardetng` makes the guess, but it was built for web pages: on a few short
+//! names it takes `ñu` for Big5 and `öççü` for GBK. A wrong guess is what an
+//! extract writes to disk, so it counts only when the names hold a word no
+//! Western European language explains, and no word that one plainly does.
+//! `DETAILS.md` § "Filename encoding" has what each rule was measured on.
+
+use chardetng::EncodingDetector;
+use encoding_rs::{BIG5, EUC_JP, EUC_KR, Encoding, GBK, IBM866, ISO_8859_5, KOI8_U, WINDOWS_1251, WINDOWS_1252};
+
+/// The most name bytes the detector reads. It takes some 0.2 s per MiB at its
+/// slowest, and an archive may hold 256 MiB of names; a few names settle it.
+const MAX_DETECTOR_BYTES: usize = 1024 * 1024;
+
+/// The shortest stretch of non-ASCII bytes that says "another script": two
+/// two-byte characters, or a four-letter Cyrillic word.
+const MIN_FOREIGN_RUN: usize = 4;
+
+/// The accented letters each Western European language writes, Hungarian's and
+/// Turkish's as Windows-1252 shows them. One set per language, not one for all:
+/// most Cyrillic words are Windows-1252 letters too, of no single language.
+const ACCENTED_LETTERS: [&str; 11] = [
+    "äöüßé",             // German
+    "åäöæøéü",           // Danish, Finnish, Norwegian, Swedish
+    "áðéíóúýþæö",        // Icelandic, Faroese
+    "àâäçéèêëîïôöœùûüÿ", // French
+    "áéíóúñüç",          // Spanish
+    "àçèéíïòóúü",        // Catalan
+    "àáâãçéêíóôõúü",     // Portuguese
+    "àèéìíòóùúî",        // Italian
+    "áéíóöúüõû",         // Hungarian (`ő` and `ű` show as `õ` and `û`)
+    "çöüðýþâîû",         // Turkish (`ğ`, `ı`, and `ş` show as `ð`, `ý`, and `þ`)
+    "ëïéèöüóáç",         // Dutch
+];
+
+/// The encoding `names` are in, when it's plainly one of [`recognized`] and every
+/// name reads cleanly in it. `None` when unsure.
+pub(super) fn detect<B: AsRef<[u8]>>(names: impl Iterator<Item = B> + Clone) -> Option<&'static Encoding> {
+    if !names.clone().any(|name| holds_foreign_word(name.as_ref())) {
+        return None;
+    }
+    let guess = guess(names.clone());
+    let fits = |name: &[u8]| {
+        guess
+            .decode_without_bom_handling_and_without_replacement(name)
+            .is_some_and(|text| !(holds_western_word(name) && mixes_ascii_letters(&text)))
+    };
+    (recognized(guess) && names.clone().all(|name| fits(name.as_ref()))).then_some(guess)
+}
+
+/// Whether a guess may be taken. ❗ Any other answer (a Central European, Greek,
+/// or Turkish code page) loses more than it gains on short names: `Tromsø`
+/// becomes `Tromsų`, `Þingvellir` `Ţingvellir`.
+fn recognized(encoding: &'static Encoding) -> bool {
+    [WINDOWS_1251, KOI8_U, IBM866, ISO_8859_5, GBK, BIG5, EUC_KR, EUC_JP].contains(&encoding)
+}
+
+/// `chardetng`'s answer for the names as one text, a name per line.
+fn guess<B: AsRef<[u8]>>(names: impl Iterator<Item = B>) -> &'static Encoding {
+    let mut detector = EncodingDetector::new();
+    let mut fed = 0;
+    for name in names {
+        let name = name.as_ref();
+        detector.feed(name, false);
+        detector.feed(b"\n", false);
+        fed += name.len();
+        if fed >= MAX_DETECTOR_BYTES {
+            break;
+        }
+    }
+    detector.feed(b"", true);
+    detector.guess(None, false)
+}
+
+/// Whether `name` holds a run of non-ASCII bytes too long for a Western word, as
+/// one byte repeated (`××××`) or one language's accents (`öççü`) isn't.
+fn holds_foreign_word(name: &[u8]) -> bool {
+    name.split(u8::is_ascii).any(|run| {
+        run.len() >= MIN_FOREIGN_RUN && run.iter().any(|byte| *byte != run[0]) && !is_one_languages_accents(run)
+    })
+}
+
+/// Whether `name` holds accented letters of one Western language next to an ASCII
+/// letter, as `Tromsø` does.
+fn holds_western_word(name: &[u8]) -> bool {
+    let runs: Vec<&[u8]> = name.chunk_by(|a, b| a.is_ascii() == b.is_ascii()).collect();
+    runs.windows(2).any(|pair| {
+        let (accents, neighbor) = if pair[0][0].is_ascii() {
+            (pair[1], pair[0].last())
+        } else {
+            (pair[0], pair[1].first())
+        };
+        neighbor.is_some_and(u8::is_ascii_alphabetic) && is_one_languages_accents(accents)
+    })
+}
+
+/// Whether `text` puts an ASCII letter next to a character of another script. A
+/// Big5 or GBK character's second byte can be an ASCII letter, so a name in one
+/// looks like a Western word by its bytes ([`holds_western_word`]) but not here.
+fn mixes_ascii_letters(text: &str) -> bool {
+    text.chars()
+        .zip(text.chars().skip(1))
+        .any(|(a, b)| (a.is_ascii_alphabetic() && !b.is_ascii()) || (!a.is_ascii() && b.is_ascii_alphabetic()))
+}
+
+/// Whether every byte of `run` is, in Windows-1252, an accented letter of the
+/// same Western language.
+fn is_one_languages_accents(run: &[u8]) -> bool {
+    let text = WINDOWS_1252.decode_without_bom_handling(run).0.to_lowercase();
+    ACCENTED_LETTERS
+        .iter()
+        .any(|letters| text.chars().all(|letter| letters.contains(letter)))
+}

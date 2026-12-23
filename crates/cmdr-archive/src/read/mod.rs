@@ -49,6 +49,7 @@ mod lha;
 mod lha_codec;
 mod lha_header;
 mod name;
+mod name_detect;
 mod name_encoding;
 mod rar;
 mod raw;
@@ -76,6 +77,8 @@ mod name_memory_test;
 mod sequential_producers_test;
 #[cfg(test)]
 mod stream_position_test;
+#[cfg(test)]
+mod tar_encodings_test;
 #[cfg(test)]
 mod tar_names_test;
 #[cfg(test)]

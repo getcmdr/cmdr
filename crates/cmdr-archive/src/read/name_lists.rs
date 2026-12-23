@@ -108,6 +108,81 @@ pub(super) const JAPANESE: &[&str] = &[
 /// Latin-1 letters and signs: alone in an archive they read as those.
 pub(super) const JAPANESE_READ_AS_LATIN: &[&str] = &["ﾃｽﾄ.TXT", "ﾖﾐﾃﾞﾈ.DOC"];
 
+/// Names Windows-1252 has the letters for that a statistical detector takes for
+/// Cyrillic, Chinese, or Japanese when they're alone (`chardetng` 0.1.17 reads
+/// all but `äöüß.txt` and `áéíóú.txt` so): short words, words of accents, and
+/// the runs of accents people name test files after.
+pub(super) const TAKEN_FOR_ANOTHER_SCRIPT: &[&str] = &[
+    "ñu.txt",
+    "ñáñigo.txt",
+    "µm.txt",
+    "óþæg.txt",
+    "öççü.txt",
+    "ôi.txt",
+    "××××.txt",
+    "äöüß.txt",
+    "ÄÖÜäöüß.txt",
+    "åäöÅÄÖ.txt",
+    "æøåÆØÅ.txt",
+    "ñáéíóú.txt",
+    "áéíóú.txt",
+    "çöüÇÖÜ.txt",
+];
+
+/// More names Windows-1252 has the letters for, in the languages [`EUROPEAN`]
+/// lacks or has few of: Hungarian, Polish, Turkish, and Vietnamese.
+pub(super) const MORE_LATIN: &[&str] = &[
+    "fotó.jpg",
+    "számla.pdf",
+    "önéletrajz.doc",
+    "fényképek",
+    "születésnap.jpg",
+    "riportázs.txt",
+    "ÁRVÍZ.TXT",
+    "Kraków.jpg",
+    "góra.jpg",
+    "umówienie.doc",
+    "ogród",
+    "müzik.mp3",
+    "Türkçe.txt",
+    "üçüncü.doc",
+    "GÜZEL.JPG",
+    "ôtô.jpg",
+    "bánh mì.jpg",
+    "cà phê.doc",
+    "Hà.jpg",
+    "cô bé.jpg",
+];
+
+/// One archive's worth of names in each of the other code pages of Europe and
+/// Vietnam, by the code page's label. A tar shows them in Windows-1252 letters.
+pub(super) const OTHER_CODE_PAGES: &[(&str, &[&str])] = &[
+    (
+        "windows-1250",
+        &["árvíztűrő tükörfúrógép.txt", "esküvő.jpg", "fűszerek.doc", "Győr.jpg"],
+    ),
+    (
+        "windows-1250",
+        &["Wrocław.jpg", "Kraków.jpg", "zdjęcia", "Łódź.jpg", "święta.doc"],
+    ),
+    (
+        "iso-8859-2",
+        &["Wrocław.jpg", "zażółć gęślą jaźń.txt", "zdjęcia", "Łódź.jpg"],
+    ),
+    (
+        "windows-1254",
+        &["fotoğraf.jpg", "İstanbul.jpg", "çalışma.doc", "ışığım.txt", "üşüş.txt"],
+    ),
+    (
+        "windows-1253",
+        &["φωτογραφία.jpg", "μουσική.mp3", "έγγραφο.doc", "Αθήνα.jpg"],
+    ),
+    (
+        "windows-1258",
+        &["đa\u{309}nh.jpg", "đươ\u{300}ng.txt", "sư\u{309} tư\u{309}.doc"],
+    ),
+];
+
 /// `text` in `encoding`, which must have every character of it.
 pub(super) fn encoded(text: &str, encoding: &'static encoding_rs::Encoding) -> Vec<u8> {
     let (bytes, _, unmappable) = encoding.encode(text);

@@ -1,0 +1,263 @@
+//! A tar's names in an encoding that's neither UTF-8 nor Western European, told
+//! apart by their bytes alone (#2216), and the names that must never be taken
+//! for one: a wrong guess is what an extract writes to disk.
+//!
+//! The fixtures are GNU tar 1.35's (`tar --format=gnu --sort=name -cf - …`,
+//! gzipped, Linux, 2026-12-23), one per encoding: a folder and a few files whose
+//! names are raw bytes in it, each file holding its own path in UTF-8, beside one
+//! name that is UTF-8 (`naïve.txt`).
+
+use std::io::Read;
+use std::sync::Arc;
+
+use cmdr_fs::rt::Runtime;
+use encoding_rs::{EUC_JP, EUC_KR, Encoding, GBK, KOI8_R, SHIFT_JIS, WINDOWS_1251, WINDOWS_1252};
+
+use super::name_lists::{
+    EUROPEAN, EUROPEAN_READ_AS_JAPANESE, JAPANESE, JAPANESE_READ_AS_LATIN, MORE_LATIN, OTHER_CODE_PAGES,
+    TAKEN_FOR_ANOTHER_SCRIPT, encoded,
+};
+use super::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, TarCodec};
+
+struct Fixture {
+    encoding: &'static Encoding,
+    tar_gz: &'static [u8],
+    folder: &'static str,
+    /// The files at the root; the folder holds one more with the first's name.
+    files: &'static [&'static str],
+}
+
+fn fixtures() -> [Fixture; 5] {
+    [
+        Fixture {
+            encoding: WINDOWS_1251,
+            tar_gz: include_bytes!("../../test-fixtures/tar-names/cp1251.tar.gz"),
+            folder: "Документы",
+            files: &["Привет.txt", "Фото.jpg", "Музыка.mp3"],
+        },
+        Fixture {
+            encoding: KOI8_R,
+            tar_gz: include_bytes!("../../test-fixtures/tar-names/koi8-r.tar.gz"),
+            folder: "Документы",
+            files: &["Привет.txt", "Фото.jpg", "Музыка.mp3"],
+        },
+        Fixture {
+            encoding: GBK,
+            tar_gz: include_bytes!("../../test-fixtures/tar-names/gbk.tar.gz"),
+            folder: "文件",
+            files: &["照片.jpg", "文档.doc", "音乐.mp3"],
+        },
+        Fixture {
+            encoding: EUC_KR,
+            tar_gz: include_bytes!("../../test-fixtures/tar-names/euc-kr.tar.gz"),
+            folder: "문서함",
+            files: &["사진.jpg", "음악.mp3", "문서.doc"],
+        },
+        Fixture {
+            encoding: EUC_JP,
+            tar_gz: include_bytes!("../../test-fixtures/tar-names/euc-jp.tar.gz"),
+            folder: "書類",
+            files: &["日本語.txt", "写真.jpg", "テスト.txt", "はじめに.txt", "説明書.doc"],
+        },
+    ]
+}
+
+/// `tar_gz` as it is, and as the plain tar inside it.
+fn both_codecs(tar_gz: &[u8]) -> [(TarCodec, Vec<u8>); 2] {
+    let mut plain = Vec::new();
+    flate2::read::GzDecoder::new(tar_gz)
+        .read_to_end(&mut plain)
+        .expect("gunzip");
+    [(TarCodec::Plain, plain), (TarCodec::Gzip, tar_gz.to_vec())]
+}
+
+fn parse(codec: TarCodec, bytes: Vec<u8>) -> (ArchiveIndex, Arc<dyn ArchiveByteSource>) {
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes));
+    let index = ArchiveIndex::parse(Arc::clone(&source), ArchiveFormat::Tar(codec), None).expect("parse the tar");
+    (index, source)
+}
+
+fn listed(index: &ArchiveIndex, dir: &str) -> Vec<String> {
+    let nodes = index.list(dir).expect("the folder lists");
+    sorted(nodes.into_iter().map(|node| node.name))
+}
+
+fn sorted(names: impl IntoIterator<Item = impl Into<String>>) -> Vec<String> {
+    let mut names: Vec<String> = names.into_iter().map(Into::into).collect();
+    names.sort();
+    names
+}
+
+/// How a plain tar holding empty files named `names` lists.
+fn listed_together(names: &[Vec<u8>]) -> Vec<String> {
+    let mut builder = ::tar::Builder::new(Vec::new());
+    for name in names {
+        let mut header = ::tar::Header::new_ustar();
+        // The raw field: the `tar` crate's own setter wants a `Path`.
+        header.as_old_mut().name[..name.len()].copy_from_slice(name);
+        header.set_mode(0o644);
+        header.set_size(0);
+        header.set_cksum();
+        builder.append(&header, &[][..]).expect("append the member");
+    }
+    listed(&parse(TarCodec::Plain, builder.into_inner().expect("finish")).0, "")
+}
+
+/// How `name`, encoded in `encoding`, lists when it's alone in a tar.
+fn listed_alone(name: &str, encoding: &'static Encoding) -> String {
+    listed_together(&[encoded(name, encoding)]).concat()
+}
+
+fn all_encoded(names: &[&str], encoding: &'static Encoding) -> Vec<Vec<u8>> {
+    names.iter().map(|name| encoded(name, encoding)).collect()
+}
+
+#[test]
+fn each_encoding_gnu_tar_recorded_lists_its_own_names() {
+    for fixture in fixtures() {
+        for (codec, bytes) in both_codecs(fixture.tar_gz) {
+            let (index, _) = parse(codec, bytes);
+            let expected = fixture.files.iter().copied().chain([fixture.folder, "naïve.txt"]);
+            assert_eq!(
+                listed(&index, ""),
+                sorted(expected),
+                "{} {codec:?}",
+                fixture.encoding.name()
+            );
+            assert_eq!(
+                listed(&index, fixture.folder),
+                [fixture.files[0]],
+                "{} {codec:?}",
+                fixture.encoding.name()
+            );
+        }
+    }
+}
+
+/// Each file holds its own path, so a row that reads another's bytes shows.
+#[tokio::test]
+async fn each_recognized_name_reads_its_own_bytes() {
+    for fixture in fixtures() {
+        for (codec, bytes) in both_codecs(fixture.tar_gz) {
+            let (index, source) = parse(codec, bytes);
+            let nested = format!("{}/{}", fixture.folder, fixture.files[0]);
+            for path in fixture.files.iter().copied().chain([nested.as_str(), "naïve.txt"]) {
+                let mut reader = index
+                    .open_read(path, Arc::clone(&source), None, &Runtime::current())
+                    .expect("the member opens");
+                let mut read = Vec::new();
+                while let Some(chunk) = reader.next_chunk().await {
+                    read.extend_from_slice(&chunk.expect("a chunk"));
+                }
+                assert_eq!(String::from_utf8_lossy(&read), format!("{path}\n"), "{codec:?}");
+            }
+        }
+    }
+}
+
+/// What a copy of a folder out of a `.tar.gz` writes: the recognized names, each
+/// with its own bytes.
+#[tokio::test]
+async fn the_one_pass_extract_delivers_the_recognized_names() {
+    for fixture in fixtures() {
+        let (index, source) = parse(TarCodec::Gzip, fixture.tar_gz.to_vec());
+        let mut extract = index.open_subtree_extract(fixture.folder, source, None, &Runtime::current());
+        let mut delivered = Vec::new();
+        while let Some(member) = extract.next_member().await.expect("a member") {
+            let mut bytes = Vec::new();
+            while let Some(chunk) = extract.next_chunk().await.expect("a chunk") {
+                bytes.extend_from_slice(&chunk);
+            }
+            delivered.push((member.inner_path, String::from_utf8(bytes).expect("UTF-8")));
+        }
+        let path = format!("{}/{}", fixture.folder, fixture.files[0]);
+        assert_eq!(delivered, [(path.clone(), format!("{path}\n"))]);
+    }
+}
+
+/// Every list of #2216, each name alone, and what still reads wrong: nothing
+/// that read right before the detector may join it.
+#[test]
+fn names_that_read_right_without_the_detector_still_do_each_alone() {
+    for (list, encoding, misread) in [
+        (EUROPEAN, WINDOWS_1252, EUROPEAN_READ_AS_JAPANESE),
+        (MORE_LATIN, WINDOWS_1252, &[]),
+        (TAKEN_FOR_ANOTHER_SCRIPT, WINDOWS_1252, &[]),
+        (JAPANESE, SHIFT_JIS, JAPANESE_READ_AS_LATIN),
+    ] {
+        let wrong: Vec<&str> = list
+            .iter()
+            .copied()
+            .filter(|name| listed_alone(name, encoding) != *name)
+            .collect();
+        assert_eq!(wrong, misread, "{}", encoding.name());
+    }
+}
+
+/// The issue's names of each new encoding, alone, where the detector has the
+/// least to go on.
+#[test]
+fn a_name_alone_in_its_encoding_reads_right_but_for_the_known_ones() {
+    let misread: [&[&str]; 5] = [&[], &[], &[], &["사진.jpg"], &["写真.jpg"]];
+    for (fixture, misread) in fixtures().iter().zip(misread) {
+        let wrong: Vec<&str> = fixture
+            .files
+            .iter()
+            .copied()
+            .filter(|name| listed_alone(name, fixture.encoding) != *name)
+            .collect();
+        assert_eq!(wrong, misread, "{}", fixture.encoding.name());
+    }
+}
+
+/// Polish, Hungarian, Turkish, Greek, and Vietnamese code pages aren't
+/// recognized: their names keep the Windows-1252 reading they had.
+#[test]
+fn names_in_an_unrecognized_code_page_keep_their_windows_1252_reading() {
+    for (label, names) in OTHER_CODE_PAGES {
+        let encoding = Encoding::for_label(label.as_bytes()).expect("a known label");
+        let names = all_encoded(names, encoding);
+        let kept = names
+            .iter()
+            .map(|name| WINDOWS_1252.decode_without_bom_handling(name).0);
+        assert_eq!(listed_together(&names), sorted(kept), "{label}");
+    }
+}
+
+/// A tar put together from two systems: the Western name read right before, and
+/// a guess that fits the others would break it.
+#[test]
+fn one_plainly_western_name_keeps_the_whole_tar_windows_1252() {
+    for fixture in fixtures() {
+        let mut names = all_encoded(fixture.files, fixture.encoding);
+        names.push(encoded("Tromsø.jpg", WINDOWS_1252));
+        assert!(
+            listed_together(&names).contains(&"Tromsø.jpg".to_string()),
+            "{}",
+            fixture.encoding.name()
+        );
+    }
+}
+
+/// In Big5 and GBK the second byte of a character can be an ASCII letter, which
+/// isn't a Latin letter next to an accented one.
+#[test]
+fn a_two_byte_character_ending_in_an_ascii_letter_is_no_western_name() {
+    let names = [
+        "台灣.txt",
+        "照片.jpg",
+        "音樂.mp3",
+        "文件.doc",
+        "國語.txt",
+        "我的電腦.txt",
+    ];
+    assert_eq!(listed_together(&all_encoded(&names, encoding_rs::BIG5)), sorted(names));
+}
+
+/// A name that's valid UTF-8 stays as it is, whatever the others are, and a short
+/// EUC-JP one can be: `表` is `C9 BD`, also UTF-8's `ɽ`. A known limit.
+#[test]
+fn a_short_name_whose_bytes_are_also_utf8_stays_utf8() {
+    let names = all_encoded(&["表.txt", "日本語.txt", "説明書.doc"], EUC_JP);
+    assert_eq!(listed_together(&names), sorted(["ɽ.txt", "日本語.txt", "説明書.doc"]));
+}

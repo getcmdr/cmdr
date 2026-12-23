@@ -363,23 +363,61 @@ have their own rules (§ "LZH", § "Cabinets").
 without erroring and preserves its ASCII parts.
 
 **Tar**: a tar doesn't say which encoding its names are in. A name that's valid UTF-8 stays exactly as it is. The rest
-share one encoding, chosen after the scan has seen every header (`tar::decode_names`, over `name_encoding.rs`):
-Shift_JIS if every one of them decodes cleanly and at least one holds a character Latin-1 can't explain
-(`ByteEncoding::only_japanese`), else Windows-1252. So `a\xE9` and `a\xE8` list as `aé` and `aè`, each with its own
-bytes.
+share one encoding, chosen after the scan has seen every header (`tar::decode_names`):
+
+1. Shift_JIS if every one of them decodes cleanly and at least one holds a character Latin-1 can't explain
+   (`ByteEncoding::plainly_shared_by`, which cabinets use too).
+2. Else a Cyrillic (windows-1251, KOI8, IBM866, ISO-8859-5), Chinese (GBK, Big5), Korean, or EUC-JP encoding the names
+   are recognized in (`name_detect.rs`).
+3. Else Windows-1252. So `a\xE9` and `a\xE8` list as `aé` and `aè`, each with its own bytes.
 
 - **Only the names that aren't UTF-8 vote**, so one Latin-1 name never turns an archive's UTF-8 names into mojibake.
 - **Why decode rather than keep the raw bytes**: macOS disks refuse a name that isn't UTF-8, so such a file would list
   but couldn't be extracted.
 - The scan still has to spot a folder's trailing `/` and a `._` sidecar as it passes, before the encoding is known. It
-  checks a lossy stand-in, which keeps every ASCII byte in place; neither `/` nor `.` is ever a Shift_JIS trail byte.
+  checks a lossy stand-in, which keeps every ASCII byte in place; neither `/` nor `.` is ever a trail byte in the
+  encodings above.
 - **Why clean Shift_JIS isn't enough here, as it is for LZH**: an accented byte with a letter after it usually is clean
   Shift_JIS, so `bokm\xE5l` would read as `bokm虱`, a letter short. All four GNU aspell 0.50 dictionaries found with a
   name that isn't UTF-8 (`es`, `is`, `nb`, `pt`) hold exactly one, and all four read wrong on that rule (verified
   2026-12-23 on the tarballs from ftp.gnu.org). LZH was above all the Japanese archiver; a tar has no such tie.
-- **Known limits of the choice**: a tar whose only Japanese names are half-width katakana or rarer kanji reads as
-  Windows-1252, a Windows-1252 curly quote before a letter (`Don\x92t`) can still read as Shift_JIS, and names in any
-  other encoding (EUC-JP, KOI8-R) read as Windows-1252 mojibake, each still its own row.
+- **Why `chardetng`'s answer isn't enough on its own**: a wrong guess is what an extract writes to disk, and on a few
+  short names it guesses `雝` for `ñu`, `鲧琰` for `öççü`, and windows-1251 for `ñáñigo`. So `name_detect.rs` takes its
+  answer only when all of these hold (#2216):
+  - It's one of the encodings above. Taking every answer turns `Tromsø` into `Tromsų` and `Þingvellir` into
+    `Ţingvellir`.
+  - One name holds four or more non-ASCII bytes in a row that aren't one language's accents: no Western European word
+    does.
+  - No name holds one language's accents next to an ASCII letter (`Tromsø`), so a tar of mixed encodings keeps the names
+    that read right.
+  - Every name decodes cleanly, so no two rows merge under U+FFFD.
+- **Measured** with `chardetng` 0.1.17 on 2026-12-23, over the word lists of Ubuntu 24.04 (`w*` and `hunspell-*`
+  packages, 12 Western European languages plus Hungarian, Polish, Czech, Turkish, and Vietnamese), alone and in tars of
+  two and four, some three million tars: none that read right without the detector reads wrong with it. `chardetng`
+  alone lost about 150 of them, and most made-up strings of accents. Tars that share one encoding read right this often
+  (sampled lists; "10 names" is a tar of ten):
+
+  | Encoding                | 1 name | 4 names | 10 names |
+  | ----------------------- | ------ | ------- | -------- |
+  | windows-1251, Russian   | 87%    | 99.9%   | 100%     |
+  | windows-1251, Ukrainian | 92%    | 100%    | 100%     |
+  | KOI8-R, Russian         | 74%    | 98%     | 100%     |
+  | IBM866, Russian         | 91%    | 99.9%   | 100%     |
+  | EUC-KR, Korean          | 91%    | 99.9%   | 100%     |
+  | GBK, Chinese            | 50%    | 96%     | 99.8%    |
+  | Big5, Chinese           | 19%    | 70%     | 95%      |
+  | EUC-JP, Japanese        | 68%    | 100%    | 100%     |
+
+- **Known limits of the choice**, each name still its own row:
+  - A tar whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252, and a Windows-1252
+    curly quote before a letter (`Don\x92t`) can still read as Shift_JIS.
+  - The Shift_JIS check runs first, so names that use bytes `81` to `9F` can read as Japanese when they all happen to be
+    clean Shift_JIS: rarer GBK characters, or DOS Cyrillic capitals (about a quarter of capitalized Russian words in
+    IBM866 when alone, under 1% of tars of four, none of ten).
+  - One or two names alone can be taken for the wrong one of the recognized encodings (`각색`, EUC-KR, reads as `唖事`),
+    and so can a lone Greek one (`έγγραφο`, windows-1253, reads as `нууёсія`).
+  - Names in any other encoding (Polish, Hungarian, Turkish, Greek, and Vietnamese code pages) read as Windows-1252.
+  - A short EUC-JP name can be valid UTF-8, and stays that: `表` is `C9 BD`, also `ɽ`.
 - **Known limit**: a tar holding both a UTF-8 `é` and a raw byte that decodes to `é` collapses the two into one row.
 
 ## Entry times (zip): a DOS-only time is the writer's wall clock (`zip_times.rs`)
@@ -773,7 +811,9 @@ subtree's files, and round-trips a later chunk-spanning member.
 `tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
 own bytes, UTF-8 names unchanged beside one, a folder's children, a lone Latin-1 name never read as Japanese, one
 plainly Japanese name settling the rest, a Shift_JIS trail byte that's a `\`, GNU long-name and pax `path` records,
-sidecar pairing, and a traversal still quarantined.
+sidecar pairing, and a traversal still quarantined. `tar_encodings_test.rs` pins the recognized encodings on tars GNU
+tar wrote (`test-fixtures/tar-names/`, listing, reads, and the one-pass extract), and that no name in `name_lists.rs`
+that reads right without the detector reads wrong with it.
 
 `format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
 `test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad
