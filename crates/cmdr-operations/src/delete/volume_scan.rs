@@ -12,7 +12,7 @@ use super::super::scan_preview::entry_in_parent_listing;
 use super::super::state::WriteOperationState;
 use super::super::types::{WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::outage::{Listed, read_through_outages};
-use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volume_error};
+use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volume_error, take_out_unreached};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
@@ -335,32 +335,33 @@ impl DeleteScan<'_> {
         // reuse the cached entries and skip the volume round-trip entirely.
         // Falls through to `volume.list_directory` on miss, preserving the
         // per-entry progress callback for slow MTP listings.
-        Ok(
-            match state.scope().host().listings().authoritative_listing(volume_id, path) {
-                Some(cached) => {
-                    // The cached listing is already complete, so synthesize a
-                    // single end-of-listing progress tick (with the tally we'd
-                    // have built incrementally) to keep the FE counter climbing
-                    // during the cache-fed pass too.
-                    let mut tally = cmdr_fs::volume::ListingProgress::default();
-                    for e in &cached {
-                        if e.is_directory {
-                            tally.dirs += 1;
-                        } else {
-                            tally.files += 1;
-                            tally.bytes += e.size.unwrap_or(0);
-                        }
+        let mut entries = match state.scope().host().listings().authoritative_listing(volume_id, path) {
+            Some(cached) => {
+                // The cached listing is already complete, so synthesize a
+                // single end-of-listing progress tick (with the tally we'd
+                // have built incrementally) to keep the FE counter climbing
+                // during the cache-fed pass too.
+                let mut tally = cmdr_fs::volume::ListingProgress::default();
+                for e in &cached {
+                    if e.is_directory {
+                        tally.dirs += 1;
+                    } else {
+                        tally.files += 1;
+                        tally.bytes += e.size.unwrap_or(0);
                     }
-                    on_progress(tally);
-                    cached
                 }
-                None => read_through_outages(volume, state, || {
-                    volume.list_directory_with_cancel(path, Some(&on_progress), Some(&state.backend_cancel))
-                })
-                .await
-                .map_err(|stop| stop.into_error(path))?,
-            },
-        )
+                on_progress(tally);
+                cached
+            }
+            None => read_through_outages(volume, state, || {
+                volume.list_directory_with_cancel(path, Some(&on_progress), Some(&state.backend_cancel))
+            })
+            .await
+            .map_err(|stop| stop.into_error(path))?,
+        };
+        // What no path reaches stays, and every folder above it (`out_of_reach.rs`).
+        take_out_unreached(volume, &mut entries).await.note(state);
+        Ok(entries)
     }
 
     /// The final snapshot for the subtree at `path`, which just ended

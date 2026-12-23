@@ -10,14 +10,17 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{PlayedTwin, TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::Initiator;
 
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, CollectorScanPreviewSink};
 use crate::testing::{TestOperations, app_path_buf, app_path_of};
 use crate::transfer::move_op::test_support::run_cross_fs_move;
-use crate::types::{ConflictResolution, VolumeCopyConfig, WriteCompleteEvent};
+use crate::types::{
+    ConflictResolution, ScanPreviewPurpose, VolumeCopyConfig, WriteCompleteEvent, WriteOperationConfig,
+};
 
 /// What the mount lists for a server's `café.txt`, in either form.
 const ROW: &str = "cafe\u{301}.txt";
@@ -297,7 +300,139 @@ async fn a_move_to_another_server_takes_the_reachable_twin_once_and_leaves_the_o
     }
 }
 
+// Delete.
+
+/// Both walkers: the local disk's, and the volume one a share registered on its own takes.
+const DELETES: [&str; 2] = ["root", "smb-1"];
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_leaves_the_other_twin_and_says_so() {
+    for volume in DELETES {
+        let share = Share::twins("deep-twins-delete");
+        let events = share.delete_picked(volume, None).await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{volume}: the rest went");
+        assert_says(&events, ROW, 1, 0, 0);
+        share.assert_not_reported_gone(&events);
+        assert_eq!(
+            completed(&events).files_processed,
+            2,
+            "{volume}: plain.txt and the reachable one"
+        );
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_goes_on_past_two_folders_under_one_name() {
+    for volume in DELETES {
+        let share = Share::twin_folders("deep-twins-delete-folders");
+        let events = share.delete_picked(volume, None).await;
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{volume}");
+        assert_eq!(really_in(&share.old().join(HIDDEN)), ["inside.txt"], "{volume}: whole");
+        assert_says(&events, FOLDER_ROW, 1, 0, 0);
+        share.assert_not_reported_gone(&events);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_goes_on_past_a_file_no_lookup_finds() {
+    for volume in DELETES {
+        let share = Share::unreachable("deep-twins-delete-alone");
+        let events = share.delete_picked(volume, None).await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{volume}: the rest went");
+        assert_says(&events, ROW, 1, 0, 0);
+        share.assert_not_reported_gone(&events);
+    }
+}
+
+/// The dialog's scan ran first and the delete works off its list.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_off_its_dialogs_scan_says_so_too() {
+    for volume in DELETES {
+        let share = Share::twins("deep-twins-delete-preview");
+        let preview = share.previewed(volume, ScanPreviewPurpose::Delete).await;
+        let events = share.delete_picked(volume, Some(preview)).await;
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{volume}: the rest went");
+        assert_says(&events, ROW, 1, 0, 0);
+    }
+}
+
+/// Any folder that stays is said, whatever keeps it: here a file that arrived after the scan.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_delete_never_says_done_over_a_folder_that_stayed() {
+    let share = Share::new("deep-twins-delete-newcomer");
+    let preview = share.previewed("root", ScanPreviewPurpose::Delete).await;
+    std::fs::write(share.old().join("arrived.txt"), b"new").expect("a newcomer");
+    let events = share.delete_picked("root", Some(preview)).await;
+    assert_eq!(really_in(&share.old()), ["arrived.txt"]);
+    assert!(events.complete.lock_ignore_poison().is_empty(), "not done");
+    let errors = events.errors.lock_ignore_poison();
+    let error = format!("{:?}", errors.first().expect("it says which folder").error);
+    assert!(error.contains("old"), "{error}");
+}
+
 impl Share {
+    fn assert_not_reported_gone(&self, events: &CollectorEventSink) {
+        let picked = app_path_of(&self.picked()).wire().into_owned();
+        let reported = events.source_items_done.lock_ignore_poison();
+        let last = reported.iter().rfind(|item| item.source_path == picked);
+        assert!(last.is_some_and(|item| !item.source_removed), "{last:?}");
+    }
+
+    async fn previewed(&self, volume: &str, purpose: ScanPreviewPurpose) -> String {
+        self.register_own_volume();
+        let preview = format!("preview-{volume}");
+        let events = Arc::new(CollectorScanPreviewSink::new());
+        (self.engine)
+            .start_scan_preview(
+                Arc::clone(&events) as _,
+                preview.clone(),
+                vec![app_path_of(&self.picked())],
+                volume.into(),
+                50,
+                purpose,
+                OsJunkFiles::Include,
+            )
+            .await
+            .expect("it starts");
+        wait_until_async(PATIENCE, "the preview's scan", move || {
+            !events.complete.lock_ignore_poison().is_empty()
+        })
+        .await;
+        preview
+    }
+
+    /// The share as a volume of its own, `smb-1`.
+    fn register_own_volume(&self) {
+        let host = cmdr_fs::volume::host::VolumeHost::detached();
+        let volume = crate::local_disk::folder_volume("Share", self.root.join("share"), host);
+        self.engine.volumes().register("smb-1", volume);
+    }
+
+    async fn delete_picked(&self, volume: &str, preview_id: Option<String>) -> Arc<CollectorEventSink> {
+        self.register_own_volume();
+        let events = Arc::new(CollectorEventSink::new());
+        let config = WriteOperationConfig {
+            preview_id,
+            ..WriteOperationConfig::default()
+        };
+        (self.engine)
+            .delete_files_start(
+                Arc::clone(&events) as _,
+                vec![app_path_of(&self.picked())],
+                config,
+                Some(volume.into()),
+                Initiator::User,
+                None,
+            )
+            .await
+            .expect("it starts");
+        settled(&events).await;
+        events
+    }
+
     /// Another server, which keeps names byte for byte.
     fn server(&self) -> Arc<InMemoryVolume> {
         let server = Arc::new(InMemoryVolume::new("server").with_space_info(10_000_000, 10_000_000));
