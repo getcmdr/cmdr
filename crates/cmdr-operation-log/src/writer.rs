@@ -563,10 +563,7 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
             }
             let _ = reply.send(());
         }
-        WriteMessage::BackFromPrivateName { back, reply } => {
-            private_names::apply(conn, &back);
-            let _ = reply.send(());
-        }
+        WriteMessage::BackFromPrivateName { back, reply } => private_names::apply(conn, &back, &reply),
         WriteMessage::EndInterrupted {
             op_id,
             eligibility,
