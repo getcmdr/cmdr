@@ -9,7 +9,7 @@ use super::{
     AWAITS_REVERSAL_SQL, ITEM_COLUMNS, OperationItemRow, OperationLogStoreError, awaits_reversal, fold_name,
     map_item_row,
 };
-use crate::types::{ItemOutcome, SkipReason};
+use crate::types::{ItemOutcome, RowRole, SkipReason};
 
 /// The item a name went back to, by the row of the rename that had freed it.
 pub(crate) struct FirstOwner {
@@ -81,6 +81,24 @@ pub(crate) fn awaits_leaving(conn: &Connection, op_id: &str, name: &str) -> Resu
         rusqlite::params![
             fold_name(name),
             op_id,
+            ItemOutcome::Done.as_token(),
+            ItemOutcome::Skipped.as_token()
+        ],
+        |row| row.get(0),
+    )?)
+}
+
+/// Whether any row of `op_id` still awaits its reversal: the rows
+/// [`super::read_rollback_rows_page`] streams, asked for one.
+pub(crate) fn items_awaiting_reversal(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+    let sql = format!(
+        "SELECT EXISTS (SELECT 1 FROM operation_items WHERE op_id = ?1 AND row_role = ?2 AND {AWAITS_REVERSAL_SQL})"
+    );
+    Ok(conn.query_row(
+        &sql,
+        rusqlite::params![
+            op_id,
+            RowRole::RollbackUnit.as_token(),
             ItemOutcome::Done.as_token(),
             ItemOutcome::Skipped.as_token()
         ],

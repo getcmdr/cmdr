@@ -264,6 +264,10 @@ enum WriteMessage {
         eligibility: Option<(RollbackState, Option<NotRollbackableReason>)>,
         reply: mpsc::Sender<()>,
     },
+    BackFromPrivateName {
+        back: BackFromPrivateName,
+        reply: mpsc::Sender<()>,
+    },
     FillSelfDirs {
         op_id: String,
         seqs: Vec<i64>,
@@ -552,6 +556,12 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
             }
             let _ = reply.send(());
         }
+        WriteMessage::BackFromPrivateName { back, reply } => {
+            if let Err(e) = apply_back_from_private_name(conn, &back) {
+                log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
+            }
+            let _ = reply.send(());
+        }
         WriteMessage::EndInterrupted {
             op_id,
             eligibility,
@@ -766,6 +776,11 @@ use originals::{OriginalHeldBy, OriginalsBatch, apply_note_original_held_by, app
 mod retract;
 pub(crate) use retract::SourceItem;
 use retract::{RetractedRows, apply_retract_source};
+
+/// Where an item is that was stuck under a batch rename's private name.
+mod private_names;
+pub use private_names::BackFromPrivateName;
+use private_names::apply_back_from_private_name;
 
 /// The writes a tree-summary backfill hands the writer: own folders, then the result.
 mod backfill;

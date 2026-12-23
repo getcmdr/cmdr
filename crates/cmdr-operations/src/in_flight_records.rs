@@ -343,7 +343,9 @@ impl TrackedItem {
     /// volume's namer reads ([`RecordPath::PreFlip`]).
     pub(crate) fn holds_pre_flip_text(&self) -> bool {
         let pre_flip = |path: &RecordPath| matches!(path, RecordPath::PreFlip(_));
-        pre_flip(&self.path) || self.kind.destination().is_some_and(pre_flip)
+        pre_flip(&self.path)
+            || self.kind.destination().is_some_and(pre_flip)
+            || self.kind.onward().is_some_and(pre_flip)
     }
 }
 
@@ -402,9 +404,20 @@ pub(crate) enum ItemKind<P = RecordPath> {
     DirOverwriteAside { destination: P },
     /// The destination a same-volume Overwrite renamed aside to free the name
     /// for the rename that replaces it
-    /// (`transfer/volume/displaced_destination.rs`). Also the one whole file a batch rename
-    /// left under a name of its own ([`BULK_RENAME_TEMP_PREFIX`](cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX)) when its server went.
+    /// (`transfer/volume/displaced_destination.rs`).
     VolumeAside { destination: P },
+    /// The item a batch rename, or its undo, parked under a name of Cmdr's own for a moment
+    /// ([`BULK_RENAME_TEMP_PREFIX`](cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX)), so names could
+    /// swap or change only their case. ❗ A whole file or folder of the person's, with nothing
+    /// replacing it, so ❌ no sweep ever deletes one, or takes another file for it: it only gets
+    /// a name back (`in_flight_parked.rs`). Both names are in the record, since after a crash
+    /// the history has neither.
+    Parked {
+        /// The name it was parked from.
+        destination: P,
+        /// The name it was on its way to.
+        onward: P,
+    },
     /// A cross-filesystem move's `.cmdr-staging-<op>` folder. ❗ The sweep only
     /// ever `remove_dir`s one: a destination that left before Phase 3 leaves a
     /// whole staged tree in here, and it can be the only copy.
@@ -421,6 +434,7 @@ impl<P> ItemKind<P> {
             | Self::DisplacedFile { .. }
             | Self::DirOverwriteAside { .. }
             | Self::VolumeAside { .. }
+            | Self::Parked { .. }
             | Self::Landing { .. } => true,
             Self::Temp | Self::StagingDir => false,
         }
@@ -435,40 +449,62 @@ impl<P> ItemKind<P> {
             | Self::Landing { destination, .. }
             | Self::DisplacedFile { destination }
             | Self::DirOverwriteAside { destination }
-            | Self::VolumeAside { destination } => Some(destination),
+            | Self::VolumeAside { destination }
+            | Self::Parked { destination, .. } => Some(destination),
         }
     }
 
-    /// The same kind with its destination stated in another path space, for the
-    /// hop from a producer's absolute paths into a record's.
-    pub(crate) fn map_destination<Q>(self, moved: impl FnOnce(P) -> Q) -> ItemKind<Q> {
+    /// The other name an item may go to, for the one kind that has two.
+    pub(crate) fn onward(&self) -> Option<&P> {
         match self {
+            Self::Parked { onward, .. } => Some(onward),
+            _ => None,
+        }
+    }
+
+    /// The same kind with its names stated in another path space, for the hop from a
+    /// producer's absolute paths into a record's.
+    pub(crate) fn map_destination<Q>(self, mut moved: impl FnMut(P) -> Q) -> ItemKind<Q> {
+        let mapped = self.try_map_destination(|path| Ok::<Q, std::convert::Infallible>(moved(path)));
+        match mapped {
+            Ok(kind) => kind,
+            Err(never) => match never {},
+        }
+    }
+
+    /// [`Self::map_destination`] for a hop that can refuse a name.
+    pub(crate) fn try_map_destination<Q, E>(self, mut moved: impl FnMut(P) -> Result<Q, E>) -> Result<ItemKind<Q>, E> {
+        Ok(match self {
             Self::FileAside {
                 destination,
                 expected_size,
             } => ItemKind::FileAside {
-                destination: moved(destination),
+                destination: moved(destination)?,
                 expected_size,
             },
             Self::Landing {
                 destination,
                 expected_size,
             } => ItemKind::Landing {
-                destination: moved(destination),
+                destination: moved(destination)?,
                 expected_size,
             },
             Self::DisplacedFile { destination } => ItemKind::DisplacedFile {
-                destination: moved(destination),
+                destination: moved(destination)?,
             },
             Self::DirOverwriteAside { destination } => ItemKind::DirOverwriteAside {
-                destination: moved(destination),
+                destination: moved(destination)?,
             },
             Self::VolumeAside { destination } => ItemKind::VolumeAside {
-                destination: moved(destination),
+                destination: moved(destination)?,
+            },
+            Self::Parked { destination, onward } => ItemKind::Parked {
+                destination: moved(destination)?,
+                onward: moved(onward)?,
             },
             Self::Temp => ItemKind::Temp,
             Self::StagingDir => ItemKind::StagingDir,
-        }
+        })
     }
 }
 

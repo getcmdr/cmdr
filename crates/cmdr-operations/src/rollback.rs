@@ -27,7 +27,7 @@
 //! pause (the op's `PauseGate`), and progress (`write-progress` frames).
 
 use crate::rt::Instant;
-use cmdr_fs::app_path::{AppPath, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
@@ -42,8 +42,8 @@ use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
-    ActRefusal, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal, RollbackReport,
-    RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
+    ActRefusal, HiddenItem, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal,
+    RollbackReport, RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
     rollback_operation_with_selection,
 };
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -51,6 +51,7 @@ use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
 use cmdr_operation_log::writer::OperationLogWriter;
 
 use super::event_sinks::OperationEventSink;
+use super::in_flight_temps::{Parked, ParkedItems};
 use super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::state::{StopMeans, WriteOperationState};
 use super::transfer::volume::move_file_across_volumes;
@@ -149,6 +150,10 @@ pub struct ReversalRunner {
     state: Arc<WriteOperationState>,
     events: Arc<dyn OperationEventSink>,
     stand: std::sync::Mutex<FrameStand>,
+    /// The ledger's records of what a rename's undo hides for a moment.
+    parked: ParkedItems,
+    /// The one it has under a private name right now, with that name.
+    hidden: std::sync::Mutex<Option<(AppPathBuf, Parked)>>,
 }
 
 impl ReversalRunner {
@@ -158,13 +163,41 @@ impl ReversalRunner {
         state: Arc<WriteOperationState>,
         events: Arc<dyn OperationEventSink>,
     ) -> Self {
+        let parked = ParkedItems::of(state.scope());
         ReversalRunner {
             operation_id,
             operation_type,
             state,
             events,
             stand: std::sync::Mutex::new(FrameStand::default()),
+            parked,
+            hidden: std::sync::Mutex::new(None),
         }
+    }
+
+    /// An item moved off `from`: if that was its private name, there's nothing to remember.
+    fn note_moved(&self, from: &AppPath) {
+        let mut hidden = self.hidden.lock_ignore_poison();
+        if hidden.as_ref().is_some_and(|(private, _)| **private == *from)
+            && let Some((_, parked)) = hidden.take()
+        {
+            self.parked.landed(parked);
+        }
+    }
+
+    /// Hands an item that may still be hidden to the leftover sweep, which finds nothing to do
+    /// for one that never moved.
+    fn leave_hidden(&self) {
+        if let Some((_, parked)) = self.hidden.lock_ignore_poison().take() {
+            self.parked.leave(parked);
+        }
+    }
+
+    /// The reversal is over and its journal closed: whatever it had to leave hidden gets a
+    /// name from the leftover sweep.
+    fn release_hidden(&self) {
+        self.leave_hidden();
+        self.parked.release();
     }
 
     /// Send a frame if the throttle allows it, or if it's one that must go out:
@@ -266,7 +299,10 @@ impl RollbackRunner for ReversalRunner {
                         // A same-FS move / rename-back / trash-restore: one rename,
                         // atomic, nothing to stream.
                         true => match from.rename(from_path, to_path, force).await {
-                            Ok(()) => true,
+                            Ok(()) => {
+                                self.note_moved(from_path);
+                                true
+                            }
                             // `root`'s row onto a drive under it (`/Volumes/USB`): the
                             // kernel refuses the rename back (`EXDEV`), so it goes back
                             // the cross-volume way. ❌ Never forced (DETAILS § "Renames
@@ -326,6 +362,26 @@ impl RollbackRunner for ReversalRunner {
                     target,
                 } => write_attributes(volume.as_ref(), volume_id, path, target).await,
             }
+        })
+    }
+
+    fn about_to_hide<'a>(&'a self, item: HiddenItem<'a>) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(async move {
+            // Rotations run one after the other, so an earlier one is over.
+            self.leave_hidden();
+            let parked = self
+                .parked
+                .park_on(
+                    item.volume_id,
+                    item.volume.as_ref(),
+                    item.private,
+                    item.before,
+                    item.home,
+                )
+                .await;
+            let Ok(parked) = parked else { return false };
+            *self.hidden.lock_ignore_poison() = Some((item.private.to_owned(), parked));
+            true
         })
     }
 
@@ -618,6 +674,7 @@ impl crate::Operations {
                 ops.host()
                     .events()
                     .rollback_settled(initiator, selection.is_some(), &outcome);
+                runner.release_hidden();
                 guard.disarm();
                 ops.manager().on_settled(&inverse_op_id);
                 // Hand the tally to a caller awaiting it (a multi-operation undo), ❗ only

@@ -41,7 +41,9 @@ pub(crate) use dirs::{find_dir, intern_child_dir, intern_dir, join_leaf_text};
 #[cfg(test)]
 pub(crate) use dirs::{find_dir_as, intern_dir_as};
 pub use migrations::{MIGRATIONS, Migration, run_migrations};
-pub(crate) use rename_names::{FirstOwner, awaits_leaving, half_undone_pairs, name_given_back, row_leading_to};
+pub(crate) use rename_names::{
+    FirstOwner, awaits_leaving, half_undone_pairs, items_awaiting_reversal, name_given_back, row_leading_to,
+};
 pub use rollback_unit::RollbackUnit;
 pub(crate) use rollback_unit::{UnitReader, UnitReading};
 pub(crate) use tree_indexes::{build_tree_item_indexes, tree_item_indexes_exist};

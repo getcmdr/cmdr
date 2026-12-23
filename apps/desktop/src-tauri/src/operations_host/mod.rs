@@ -33,6 +33,7 @@ mod index;
 pub(crate) mod name_order;
 mod own_writes;
 mod pacing;
+mod renamed_items_back;
 mod sinks;
 mod source_item_batch;
 pub(crate) mod terminal_effects;
@@ -68,6 +69,7 @@ use tauri::AppHandle;
 use cmdr_operations::host::ProtectedEntries;
 use cmdr_operations::{OperationEventSink, Operations, OperationsBuilder};
 pub(crate) use events::VolumesBusyChanged;
+pub(crate) use renamed_items_back::{RenamedItemsBackQueued, take_queued as take_renamed_items_back};
 pub use sinks::{TauriEventSink, TauriScanPreviewSink};
 pub(crate) use volumes::{AppOperationVolumes, announce_folder_listed};
 

@@ -334,8 +334,8 @@ pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, Reversi
 pub use types::{
     ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId, ConflictInfo,
     ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize, LeftoversKeptEvent,
-    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RetryOutcome,
-    ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
+    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RenamedItemBack,
+    RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
     ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome,
     SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig, WriteCancelledEvent,
     WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
@@ -456,11 +456,11 @@ pub(crate) struct EngineStores {
 }
 
 impl EngineStores {
-    fn new() -> Self {
+    fn new(operation_log: cmdr_operation_log::OperationLog) -> Self {
         Self {
             previews: Arc::new(scan_cache::ScanPreviews::new()),
             conflict_checks: Arc::default(),
-            ledger: in_flight_temps::Ledger::new(),
+            ledger: in_flight_temps::Ledger::new(operation_log),
             ledger_claimed: std::sync::atomic::AtomicBool::new(false),
             outages: Arc::new(transfer::volume_outage::Outages::new()),
             probes: Arc::new(transfer::transfer_probe::Probes::new()),
