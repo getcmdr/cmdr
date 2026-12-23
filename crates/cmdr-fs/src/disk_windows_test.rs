@@ -17,6 +17,7 @@ fn a_path_with_no_such_name_is_the_path_given() {
         "C:/Users/x/report.txt",
         &long,
         r"\\testnas.local\share\x",
+        r"\\testnas.local.\share\x",
         r"\\?\C:\x\notes.",
         "relative.txt",
     ] {

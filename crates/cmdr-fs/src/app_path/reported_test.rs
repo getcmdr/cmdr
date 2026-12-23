@@ -65,6 +65,9 @@ fn only_a_name_win32_rewrites_needs_the_verbatim_form() {
         r"C:\x\..\y\.",
         r"C:\x\ leading",
         r"\\nas\media\x",
+        // The server is a host, so a share's path reaches Windows as it's typed.
+        r"\\nas.local.\media\x",
+        "//con/media/x",
         r"\\?\C:\x\notes.",
         r"\\?\UNC\nas\media\a.",
         r"\??\C:\x\notes.",

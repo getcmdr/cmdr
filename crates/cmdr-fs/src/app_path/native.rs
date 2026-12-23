@@ -142,7 +142,10 @@ pub fn plain_form_names_another(native: &[u8]) -> bool {
     }
     let is_separator = |byte: &u8| matches!(byte, b'\\' | b'/');
     let is_device_path = matches!(native, [a, b, b'?' | b'.', c, ..] if [a, b, c].into_iter().all(is_separator));
-    native.split(is_separator).any(|name| {
+    // A share's server is a host, no file name: `nas.local.` is a full DNS name, and a PC can be `con`.
+    let is_unc = !is_device_path && matches!(native, [a, b, ..] if is_separator(a) && is_separator(b));
+    let mut names = native.split(is_separator).skip(if is_unc { 3 } else { 0 });
+    names.any(|name| {
         if matches!(name, b"" | b"." | b"..") {
             return false;
         }
