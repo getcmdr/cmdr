@@ -28077,6 +28077,14 @@ export type TabContextAction = {
   action: string
 }
 
+// The two places a tab's history leads to from here.
+export type TabHistory = {
+  // Where Back goes, `None` at the oldest entry.
+  back: string | null
+  // Where Forward goes, `None` at the newest.
+  forward: string | null
+}
+
 // Represents a tab in a pane (for MCP state reporting).
 export type TabInfo = {
   id: string
@@ -28098,6 +28106,12 @@ export type TabInfo = {
    *  frontend's push) reads as [`ColumnTrack::DEFAULT_ORDER`].
    */
   columnOrder?: ColumnTrack[]
+  /**
+   *  Where Back and Forward would take this tab: what lets an agent working under a grant be refused before
+   *  the pane moves. `None` from a frontend that didn't say, which no check may read as "nowhere". Never in
+   *  `cmdr://state`.
+   */
+  history?: TabHistory | null
 }
 
 // Why the tag editor's apply refused before touching anything.

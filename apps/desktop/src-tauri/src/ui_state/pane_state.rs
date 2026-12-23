@@ -31,6 +31,21 @@ pub struct TabInfo {
     /// frontend's push) reads as [`ColumnTrack::DEFAULT_ORDER`].
     #[serde(default)]
     pub column_order: Vec<ColumnTrack>,
+    /// Where Back and Forward would take this tab: what lets an agent working under a grant be refused before
+    /// the pane moves. `None` from a frontend that didn't say, which no check may read as "nowhere". Never in
+    /// `cmdr://state`.
+    #[serde(default)]
+    pub history: Option<TabHistory>,
+}
+
+/// The two places a tab's history leads to from here.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct TabHistory {
+    /// Where Back goes, `None` at the oldest entry.
+    pub back: Option<String>,
+    /// Where Forward goes, `None` at the newest.
+    pub forward: Option<String>,
 }
 
 fn default_visible_columns() -> FullColumnSet {

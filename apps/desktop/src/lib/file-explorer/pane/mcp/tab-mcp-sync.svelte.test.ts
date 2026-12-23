@@ -121,6 +121,7 @@ describe('initTabMcpSync', () => {
         manualColumnWidths: false,
         visibleColumns: ['size', 'date'],
         columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
+        history: { back: null, forward: null },
       },
       {
         id: leftPinned.id,
@@ -130,6 +131,7 @@ describe('initTabMcpSync', () => {
         manualColumnWidths: false,
         visibleColumns: ['size', 'date'],
         columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
+        history: { back: null, forward: null },
       },
     ])
     expect(callArgsFor('right')).toEqual([
@@ -141,8 +143,26 @@ describe('initTabMcpSync', () => {
         manualColumnWidths: false,
         visibleColumns: ['size', 'date'],
         columnOrder: ['git', 'ext', 'tags', 'size', 'date', 'attributes'],
+        history: { back: null, forward: null },
       },
     ])
+  })
+
+  it('says where Back and Forward lead from where the tab stands, and pushes again when that changes', () => {
+    const entry = (path: string) => ({ volumeId: 'root', path })
+    const stack = [entry('/oldest'), entry('/before'), entry('/here'), entry('/after')]
+    const left = managerWith([makeTab({ path: '/here', history: { stack, currentIndex: 2 } })])
+    const { setInitialized } = setup({ left, right: managerWith([makeTab()]) })
+    setInitialized(true)
+    vi.advanceTimersByTime(100)
+    expect(callArgsFor('left')).toMatchObject([{ history: { back: '/before', forward: '/after' } }])
+
+    updatePaneTabs.mockClear()
+    // A new visit from the same folder's point of view: only what Forward leads to is gone.
+    left.tabs[0].history = { stack: stack.slice(0, 3), currentIndex: 2 }
+    flushSync()
+    vi.advanceTimersByTime(100)
+    expect(callArgsFor('left')).toMatchObject([{ history: { back: '/before', forward: null } }])
   })
 
   it('syncTabsNow pushes both panes at once and resolves when the backend has them', async () => {
