@@ -86,7 +86,7 @@ impl IndexManager {
         since_event_id: u64,
         heal_after_replay: bool,
         budget: ReplayBudget,
-    ) -> Result<(), String> {
+    ) -> Result<(), ScanStartError> {
         // Unbounded: a slow replay drain must never backpressure the FSEvents
         // forward task into dropping events (Fix 2). Memory is bounded by the
         // ingestion hard cap in `run_replay_event_loop`, not by the channel.
@@ -116,9 +116,7 @@ impl IndexManager {
                     RescanReason::WatcherStartFailed,
                     format!("DriveWatcher failed to start for replay: {e}"),
                 );
-                return self
-                    .start_scan("watcher failed to start for replay")
-                    .map_err(|e| e.to_string());
+                return self.start_scan("watcher failed to start for replay");
             }
         }
 
@@ -592,6 +590,7 @@ impl IndexManager {
             self.volume_id.clone(),
             partial_agg_source,
         )
+        .ending_with(self.work.cancel.clone())
         .logging_pulse(if reconcile {
             PulseWalk::Reconcile
         } else {

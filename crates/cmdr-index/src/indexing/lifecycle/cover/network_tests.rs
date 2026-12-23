@@ -479,6 +479,50 @@ fn a_truncating_rescan_of_a_share_refuses_while_a_cover_walk_is_live() {
     );
 }
 
+/// A share turned off and back on during its first scan keeps the new index (#2085). The
+/// old scan's ending used to throw away "its" partial index by volume id, which by then
+/// named the index the user had just asked for.
+#[test]
+fn a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan() {
+    use crate::indexing::lifecycle::freshness::Freshness;
+    use crate::indexing::lifecycle::state;
+
+    let volume_id = "cover-share-off-on-test";
+    let (share, volume) = Share::instrumented(
+        volume_id,
+        |t| vec![t.dir("scope"), t.file("scope/found.txt", 2)],
+        Some("scope"),
+    );
+    let turn_on = || {
+        state::start_indexing_for_smb_inner(volume_id, app_path(&share.path("")))
+            .expect("turning indexing on is not an error");
+    };
+    let gate = finish_gate::arm(volume_id);
+    turn_on();
+    // Stopped halfway through a listing, so the scan ends cancelled, which is the ending
+    // that throws a partial index away.
+    volume.wait_for_the_gate();
+    state::stop_indexing(volume_id).expect("the share stops");
+    volume.release_the_gate();
+    gate.wait_until_parked();
+
+    turn_on();
+    assert!(state::is_active(volume_id), "an index is registered while it waits");
+    assert_ne!(state::get_freshness(volume_id), Some(Freshness::Fresh));
+
+    gate.release();
+    cmdr_fs::testing::wait_until(
+        std::time::Duration::from_secs(6),
+        "the share to get its scan and finish it",
+        || {
+            // The new scan stops at the same listing.
+            volume.release_the_gate();
+            state::get_freshness(volume_id) == Some(Freshness::Fresh)
+        },
+    );
+    assert_eq!(share.child_ids(&share.path("scope")).len(), 1, "with its rows");
+}
+
 /// The THIRD question the local truncate door asks, asked on this half too: a
 /// volume the phase machine still owes work to is being walked whole, in pieces,
 /// and a whole-volume rescan over the top races the machine for every row.

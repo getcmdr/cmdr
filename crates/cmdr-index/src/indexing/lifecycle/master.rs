@@ -155,6 +155,17 @@ pub(crate) fn branch_watch_allowed(master_on: bool, db_path: &Path) -> bool {
     master_on && !IndexStore::user_disabled(db_path)
 }
 
+/// Stop every drive because the master switch went off, one after another.
+///
+/// Each stop drains for up to seconds, so the switch can be back ON before the last drive's
+/// turn. The rest are then left running: the switch going on skipped them as already
+/// indexing. A drive whose stop was under way at that moment was skipped too, or found
+/// stopping and started again by the switch, so it is asked for once more here; a start on
+/// a drive that is already indexing does nothing.
+pub(crate) fn stop_every_drive() {
+    super::state::stop_all_indexing_while(|| !master_enabled());
+}
+
 /// Every drive that should be indexing now that the master switch is back on,
 /// and isn't already: the boot disk plus every registered volume whose persisted
 /// per-drive intent says yes.
@@ -183,7 +194,9 @@ pub(crate) fn drives_to_resume() -> Vec<String> {
             .filter(|id| id != crate::ROOT_VOLUME_ID),
     );
     ids.retain(|id| {
-        if super::state::is_active(id) {
+        // ❌ Not `is_active`: a drive whose stop is claimed but not carried out yet still
+        // reads active, and skipping it here left it off for the session.
+        if super::state::is_active_and_staying(id) {
             return false;
         }
         match super::state::resolved_index_db_path(id) {
