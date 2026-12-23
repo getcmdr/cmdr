@@ -630,8 +630,13 @@ answer rides on `EjectError::UnmountRefused`, and the MCP `eject` tool repeats i
   lines in `holders/scan.rs`; ❌ no `libproc` crate for two functions. It sees SAME-UID processes only (`CHECK_SAME_USER`,
   `xnu/bsd/kern/proc_info.c:2196-2211`) and misses a memory-mapped-only holder, so a root-owned dissenter leaves a
   refusal naming nobody. That's the residual the deferred DA teardown would close.
+- **The walk costs what the machine has open, ❌ not what the drive has.** `libproc` asks every process for its files and
+  threads, then about each one (`check_process_fds`, `check_process_threads` in `proc_listpidspath.c`), so one idle file
+  takes as long as a whole drive: past 8 s beside a full test run on a busy Mac (#2273, not yet timed alone against the
+  number of open files). The default-lane tests therefore ask about one process group (`scan::Among`); the walk over
+  everyone is pinned in the disk-image lane.
 - **Bounded and abandonable.** `proc_listpidspath` `stat`s its path before it walks the process list (142 ms to 9.4 s
-  under load, and forever on a wedged mount), so the walk runs on ONE plain std thread nobody joins, under
+  under load together, and forever on a wedged mount), so the walk runs on ONE plain std thread nobody joins, under
   `HOLDER_BUDGET` (1.5 s, injected so the real-image lane can give a loaded machine more room). ❌ Never
   `spawn_blocking`: a wedged scan would hold one of the pool's threads for as long as the mount stays wedged. Past the
   budget the thread is left to end on its own.

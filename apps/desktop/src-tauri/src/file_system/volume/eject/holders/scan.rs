@@ -20,7 +20,7 @@ pub(super) fn scan_path(path: &std::path::Path) -> super::PathScan {
 }
 
 #[cfg(all(test, target_os = "macos"))]
-pub(super) use macos::{FILE_FLAGS, pids_holding};
+pub(super) use macos::{Among, FILE_FLAGS, pids_holding};
 #[cfg(target_os = "macos")]
 pub(super) use macos::{executable_path, scan_path};
 
@@ -35,6 +35,34 @@ mod macos {
     /// `PROC_ALL_PIDS` (`libproc.h:52`): every process, rather than one user's or one
     /// process group's.
     const PROC_ALL_PIDS: u32 = 1;
+
+    /// `PROC_PGRP_ONLY` (`sys/proc_info.h`): the processes of one process group.
+    #[cfg(test)]
+    const PROC_PGRP_ONLY: u32 = 2;
+
+    /// Whose processes the walk goes through.
+    #[derive(Debug, Clone, Copy)]
+    pub(in crate::file_system::volume::eject::holders) enum Among {
+        /// Every process, the only answer an eject can use. ❗ `libproc` asks each one about
+        /// every file and thread it has, a system call apiece, so the cost is the machine's:
+        /// seconds on a busy Mac, whatever the path.
+        Everyone,
+        /// The process group a test started, so the real call answers in no time however busy
+        /// the Mac is (#2273).
+        #[cfg(test)]
+        ProcessGroup(u32),
+    }
+
+    impl Among {
+        /// `proc_listpidspath`'s `type` and `typeinfo`.
+        fn selector(self) -> (u32, u32) {
+            match self {
+                Self::Everyone => (PROC_ALL_PIDS, 0),
+                #[cfg(test)]
+                Self::ProcessGroup(group) => (PROC_PGRP_ONLY, group),
+            }
+        }
+    }
 
     /// `PROC_LISTPIDSPATH_PATH_IS_VOLUME` (`sys/proc_info.h:51`): match anything open on
     /// the path's whole VOLUME, not just that one path.
@@ -84,14 +112,23 @@ mod macos {
     /// Who holds `path`, its own mount root read before and after so a mount that changed
     /// under the scan discards the answer.
     pub(in crate::file_system::volume::eject::holders) fn scan_path(path: &Path) -> PathScan {
-        scan_path_with(|| root_device(path), || pids_holding(path, VOLUME_FLAGS), name_of)
+        scan_path_with(
+            || root_device(path),
+            || pids_holding(path, VOLUME_FLAGS, Among::Everyone),
+            name_of,
+        )
     }
 
-    /// Every same-uid process holding `path`, `None` when the walk itself couldn't run.
+    /// Every same-uid process of `among` holding `path`, `None` when the walk itself couldn't run.
     ///
     /// `flags` is a parameter so a test can ask about one FILE instead of a whole drive,
     /// which it can hold open without a real volume anywhere.
-    pub(in crate::file_system::volume::eject::holders) fn pids_holding(path: &Path, flags: u32) -> Option<Vec<u32>> {
+    pub(in crate::file_system::volume::eject::holders) fn pids_holding(
+        path: &Path,
+        flags: u32,
+        among: Among,
+    ) -> Option<Vec<u32>> {
+        let (kind, typeinfo) = among.selector();
         let path = CString::new(path.as_os_str().as_bytes()).ok()?;
         let mut room = FIRST_GUESS;
         for _ in 0..MAX_DOUBLINGS {
@@ -102,8 +139,8 @@ mod macos {
             // only writes `pid_t`s into. Nothing unwinds across the boundary.
             let written = unsafe {
                 proc_listpidspath(
-                    PROC_ALL_PIDS,
-                    0,
+                    kind,
+                    typeinfo,
                     path.as_ptr(),
                     flags,
                     pids.as_mut_ptr().cast::<c_void>(),
