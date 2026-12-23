@@ -152,10 +152,9 @@ pub(crate) struct PathedVolumeError {
 /// A cause that outranks a failure's errno in what the user is told.
 #[derive(Debug, Clone)]
 pub(crate) enum FailureCause {
-    /// An outage wait ENDED the item's work on a server whose connection is
-    /// gone (`volume_outage::lost_connection`): the connection is the cause the
-    /// user needs (`WriteOperationError::ServerConnectionLost`), and only the
-    /// wait knows it.
+    /// An outage wait ENDED the item's work on a server whose connection is gone
+    /// (`volume_outage::lost_connection`): the connection is the cause the user needs
+    /// (`WriteOperationError::ServerConnectionLost`), and only the wait knows it.
     LostConnection(LostConnection),
     /// A refusal made before any volume call failed (a drive mounted inside a
     /// folder an Overwrite would set aside, `PathedVolumeError::refused`): it
@@ -168,12 +167,10 @@ pub(crate) enum FailureCause {
     /// name and an overlong one with `STATUS_OBJECT_NAME_INVALID`, so the errno
     /// alone can't tell them apart (cmdr-reports#83).
     NameTooLong,
-    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`):
-    /// the `VolumeError::NoContent` beside it is a skip that says so
-    /// (`refused_item.rs::no_content_reason`).
+    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`): the
+    /// `VolumeError::NoContent` beside it is a skip that says so (`refused_item.rs::no_content_reason`).
     LeadsNowhere,
-    /// The source is a link the destination's file system can't hold
-    /// (`link_carry.rs::not_held`): a skip like the one above, under its own reason.
+    /// The same skip for a link the destination can't hold (`link_carry.rs::not_held`).
     LinkNotHeld,
 }
 
