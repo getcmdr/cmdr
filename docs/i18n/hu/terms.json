@@ -2887,7 +2887,10 @@
     "accept": ["elérési út"],
     "forms": "a runtime path sits after a colon or in a neutral slot (A legközelebbi hely, ahová ugorhatsz: {dir}.), never suffixed",
     "confidence": "high",
-    "sources": "ms (path → útvonal)"
+    "sources": "ms (path → útvonal)",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+    }
   },
   "pattern": {
     "chosen": "minta",

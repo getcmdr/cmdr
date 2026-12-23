@@ -4003,7 +4003,7 @@
     "accept": ["zip-arkiv", "zip-arkivet", "zip-fil", "zip-filen", "zip-filer"],
     "confidence": "high",
     "forms": "a bare zip in prose → en zip; zip archive → zip-arkiv; the file itself → zip-filen; lowercase in running text (catalog: 17 zip-filen, four zip-arkiv) even though Finder writes Zip-arkiv",
-    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveEntryNameRefused.title Det här namnet kan inte ligga i en zip, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
+    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveDuplicateEntryName.title Den här zip-filen innehåller två objekt med samma namn, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
   },
   "reasoning-effort": {
     "chosen": "Ansträngning för resonemang",

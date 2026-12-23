@@ -1640,41 +1640,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "这个名称不能放进 zip",
+  "errors.write.archiveEntryNameRefused.title": "这个名称不能放进压缩文件",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名称一旦把反斜杠当作文件夹分隔符，就会指向 zip 之外，而 zip 工具正是这样读取的。打开这个 zip 时，这个项目会被隐藏，有些工具还会把这个项目放到解压目标文件夹之外。",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名称一旦把反斜杠当作文件夹分隔符，就会指向压缩文件之外，而压缩工具正是这样读取的。打开这个压缩文件时，这个项目会被隐藏，有些工具还会把这个项目放到解压目标文件夹之外。",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的文件夹层级超过了 zip 能安全容纳的深度，所以打开这个 zip 时，这个项目会被隐藏。",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的文件夹层级超过了压缩文件能安全容纳的深度，所以打开这个压缩文件时，这个项目会被隐藏。",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} 的路径太长，超过了 zip 能容纳的长度。",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} 的路径太长，超过了压缩文件能容纳的长度。",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名称在 zip 里会变成空的，所以打开这个 zip 时，这个项目会被隐藏。",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名称在压缩文件里会变成空的，所以打开这个压缩文件时，这个项目会被隐藏。",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "给这个项目改名，或者取消选中它，然后重新压缩。",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "两个项目在 zip 里会重名",
+  "errors.write.archiveEntryNamesCollide.title": "两个项目在压缩文件里会重名",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在 zip 里都会占用 {archivePath}，因为 zip 工具会把反斜杠读作文件夹分隔符。打开这个 zip 时只会显示其中一个。",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在压缩文件里都会占用 {archivePath}，因为压缩工具会把反斜杠读作文件夹分隔符。打开这个压缩文件时只会显示其中一个。",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "给其中一个改名，或者取消选中其中一个，然后重新压缩。",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "内容太多，一个压缩文件放不下",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr 只能打开项目少于 {max} 个的压缩文件（文件夹也算在内），所以就算创建了这个压缩文件，Cmdr 也无法打开它。",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "所选项目的名称和文件夹路径加起来，超过了 Cmdr 打开一个压缩文件时的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "列出这个 7z 里的内容所需的内存，会超过 Cmdr 为此使用的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "每次少选择一些项目，分别压缩成多个压缩文件。",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "这个 zip 里有两个同名项目",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2075,6 +2095,30 @@
   "errors.write.archiveMissingPart.suggestion": "把 {part} 放回其他分卷旁边，然后再试一次。",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "这个压缩文件里有一个文件已损坏",
   "@errors.write.archiveEntryDamaged.title": {

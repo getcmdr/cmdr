@@ -152,15 +152,18 @@ parser holds before there is a tree, and the rest bound decoders:
   takes every path a zip can hold and is 16 times Linux's `PATH_MAX`, so nothing it hides could be extracted at its own
   path.
 - **Total node count** (`raw::MAX_TREE_NODES`, 2,000,000): the many-entries backstop. Exceeding it fails the whole parse
-  with `ArchiveError::TooLarge` rather than risking an OOM. Checked once per seed in `build_tree` (a seed adds at most
-  `MAX_COMPONENT_DEPTH` nodes, so the overshoot is bounded). Well beyond real archives (Linux kernel ~90k files,
+  with `ArchiveError::TooManyItems` rather than risking an OOM. Checked once per seed in `build_tree` (a seed adds at
+  most `MAX_COMPONENT_DEPTH` nodes, so the overshoot is bounded). Well beyond real archives (Linux kernel ~90k files,
   Chromium ~400k). Tested via `build_tree`'s injectable cap (`tree_building_fails_when_node_count_exceeds_the_cap`)
   rather than a multi-million-node fixture.
-- **Total path bytes** (`raw::MAX_PATH_BYTES`, 256 MiB): fails the parse `TooLarge`, like the node count. It counts
+- **Total path bytes** (`raw::MAX_PATH_BYTES`, 256 MiB): fails the parse `PathsTooLong`, like the node count. It counts
   twice over, each time against the whole budget (`raw::PathBudget`): the names a parser collects (tar, 7z, and RAR as
   they go, every format in `build_index`), and the tree's paths, folders included. The per-entry caps don't replace it:
   entries that each fit still add up. At the node cap it leaves 134 bytes a path, so an ordinary archive meets the node
   cap first.
+
+- **Compress asks first** (`ArchiveIndex::check_names`, `MAX_ITEMS`, `MAX_PATH_BYTES`): the same `build_index` pass over
+  a plan's names, so a compress refuses exactly the archives a read would. ❌ Never a second count of either total.
 
 **A path is one shared string.** `Tree` keys its nodes, its child lists, and the format's handle map with one
 `Arc<str>`, and `ArchiveNode` (which owns its `name` and `path`) is built when a caller asks, so a node's path costs one

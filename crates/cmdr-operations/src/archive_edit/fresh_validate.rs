@@ -7,11 +7,12 @@ use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use cmdr_archive::read::{QuarantineReason, SanitizedName, sanitize_entry_name};
-use cmdr_archive::{ArchiveFormat, ArchiveIndex, ArchiveVolume};
+use cmdr_archive::{ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveVolume};
 use cmdr_fs::volume::host::VolumeHost;
 
-use super::super::types::{ArchiveNameRefusal, CompressFormat, WriteOperationError};
+use super::super::types::{ArchiveNameRefusal, ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
 use super::edit_error::EditError;
+use super::fresh_7z;
 use super::fresh_plan::FreshPlan;
 use super::outage_wait::StepError;
 use crate::transfer::volume::failed_path_text;
@@ -102,6 +103,52 @@ impl ExpectedIndex {
             quarantined: index.quarantined().len(),
         }
     }
+}
+
+/// Refuses a plan whose archive Cmdr's reader wouldn't open, before the producer
+/// spawns: otherwise the whole compress (and any upload) runs only for
+/// [`validate_stage`] to reject it.
+///
+/// ❗ Never stricter than the reader: a refusal here is of an archive it would have
+/// turned down. The names go through the reader's own pass (`ArchiveIndex::check_names`),
+/// and a 7z's header is added up the way its parser charges it
+/// (`fresh_7z::header_bytes`). What the plan can't know, the AppleDouble sidecars a
+/// Mac's xattrs add to a zip, is left to the read-back: they're no items, only names.
+pub(super) fn check_readable_size(
+    plan: &FreshPlan,
+    format: CompressFormat,
+    limits: ReadLimits,
+) -> Result<(), WriteOperationError> {
+    let refused = |limit, max: usize| WriteOperationError::ArchiveTooBigToOpen { limit, max: max as u64 };
+    // As each writer spells them: only a zip marks a folder with a trailing slash.
+    let checked = match format {
+        CompressFormat::Zip => ArchiveIndex::check_names(
+            plan.entries
+                .iter()
+                .map(|entry| (entry.name.as_str(), entry.is_directory)),
+            ArchiveFormat::Zip,
+            limits.items,
+            limits.path_bytes,
+        ),
+        CompressFormat::SevenZ => ArchiveIndex::check_names(
+            plan.entries
+                .iter()
+                .map(|entry| (fresh_7z::entry_name(&entry.name), entry.is_directory)),
+            ArchiveFormat::SevenZ,
+            limits.items,
+            limits.path_bytes,
+        ),
+    };
+    match checked {
+        Err(ArchiveError::TooManyItems { max }) => return Err(refused(ArchiveReadLimit::Items, max)),
+        Err(ArchiveError::PathsTooLong { max }) => return Err(refused(ArchiveReadLimit::PathBytes, max)),
+        // The pass has no other answer; a new one is the read-back's to give.
+        Err(_) | Ok(()) => {}
+    }
+    if format == CompressFormat::SevenZ && fresh_7z::header_bytes(&plan.entries) > limits.sevenz_header_bytes {
+        return Err(refused(ArchiveReadLimit::ListMemory, limits.sevenz_header_bytes));
+    }
+    Ok(())
 }
 
 /// Refuses a plan whose entry names the archive reader would quarantine or

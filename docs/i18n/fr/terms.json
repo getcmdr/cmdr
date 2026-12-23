@@ -4037,7 +4037,7 @@
     "accept": ["zip", "ZIP"],
     "chosen": "archive zip",
     "confidence": "high",
-    "forms": "prose → archive zip or the short masculine le zip / un zip / du zip (errors.write.archiveEntryNameRefused.title); the format NAME → Archive ZIP (Finder)",
+    "forms": "prose → archive zip or the short masculine le zip / un zip / du zip (errors.write.archiveDuplicateEntryName.title); the format NAME → Archive ZIP (Finder)",
     "sources": "macOS fr (Archive ZIP, Fichier ZIP, Format d’archive ZIP); catalog (le zip, un zip, du zip)"
   },
   "zoom": {

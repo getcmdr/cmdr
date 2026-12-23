@@ -351,8 +351,8 @@ and the fixtures, verified 2026-11-29).
 
 ## Caps
 
-- Entries: `raw::MAX_TREE_NODES` file headers, `TooLarge` past it (`parse_capped` takes a smaller cap in tests).
-- Names: `raw::MAX_PATH_BYTES` over all of them, `TooLarge` past it. One name can run to its header's 2 MiB; past
+- Entries: `raw::MAX_TREE_NODES` file headers, `TooManyItems` past it (`parse_capped` takes a smaller cap in tests).
+- Names: `raw::MAX_PATH_BYTES` over all of them, `PathsTooLong` past it. One name can run to its header's 2 MiB; past
   `name::MAX_ENTRY_PATH_BYTES` its entry quarantines.
 - Header size: three-byte vint, so under 2 MiB, which also bounds the read-ahead's one oversized fetch.
 - Every header advances the walk by at least seven bytes, so no header can make it spin.

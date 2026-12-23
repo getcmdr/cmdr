@@ -60,6 +60,7 @@ async fn every_run_from_one_settings_encrypts_with_its_password() {
             password: ArchivePassword::new("test-password-1".into()).expect("non-empty"),
             encrypt_filenames: false,
         }),
+        ..CompressSettings::default()
     };
     for _run in 0..2 {
         let output = spawn_fresh_zip_with_progress(

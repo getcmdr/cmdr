@@ -43,6 +43,7 @@ mod compressed;
 mod damage;
 mod error;
 mod extract;
+mod fits;
 mod format;
 mod index;
 mod lha;

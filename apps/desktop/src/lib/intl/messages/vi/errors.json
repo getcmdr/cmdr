@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Tên này không thể nằm trong tệp zip",
+  "errors.write.archiveEntryNameRefused.title": "Tên này không thể nằm trong tệp nén",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} có tên trỏ ra ngoài tệp zip khi dấu gạch chéo ngược được tính là dấu phân cách thư mục, và các công cụ zip đọc theo đúng cách đó. Khi mở tệp zip, mục này sẽ bị ẩn, và một số công cụ sẽ đặt mục này ra ngoài thư mục mà chúng giải nén vào.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} có tên trỏ ra ngoài tệp nén khi dấu gạch chéo ngược được tính là dấu phân cách thư mục, và các công cụ nén đọc theo đúng cách đó. Khi mở tệp nén, mục này sẽ bị ẩn, và một số công cụ sẽ đặt mục này ra ngoài thư mục mà chúng giải nén vào.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} nằm sâu trong nhiều thư mục hơn mức một tệp zip chứa được an toàn, nên khi mở tệp zip, mục này sẽ bị ẩn.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} nằm sâu trong nhiều thư mục hơn mức một tệp nén chứa được an toàn, nên khi mở tệp nén, mục này sẽ bị ẩn.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} có đường dẫn dài hơn mức một tệp zip chứa được.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} có đường dẫn dài hơn mức một tệp nén chứa được.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} có tên trở thành rỗng bên trong tệp zip, nên khi mở tệp zip, mục này sẽ bị ẩn.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} có tên trở thành rỗng bên trong tệp nén, nên khi mở tệp nén, mục này sẽ bị ẩn.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Hãy đổi tên mục này hoặc bỏ chọn nó, rồi nén lại.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Hai mục sẽ trùng tên trong tệp zip",
+  "errors.write.archiveEntryNamesCollide.title": "Hai mục sẽ trùng tên trong tệp nén",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} và {other} sẽ cùng chiếm {archivePath} trong tệp zip, vì các công cụ zip đọc dấu gạch chéo ngược là dấu phân cách thư mục. Khi mở tệp zip, chỉ một trong hai mục được hiển thị.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} và {other} sẽ cùng chiếm {archivePath} trong tệp nén, vì các công cụ nén đọc dấu gạch chéo ngược là dấu phân cách thư mục. Khi mở tệp nén, chỉ một trong hai mục được hiển thị.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Hãy đổi tên một trong hai mục hoặc bỏ chọn một mục, rồi nén lại.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Chừng này là quá nhiều cho một tệp nén",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr chỉ mở được tệp nén chứa ít hơn {max} mục, tính cả thư mục, nên sẽ không mở được tệp nén này sau khi tạo.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Tên và đường dẫn thư mục của các mục đã chọn cộng lại vượt quá {max}, mức tối đa mà Cmdr mở được trong một tệp nén.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Để liệt kê nội dung của tệp 7z này, Cmdr sẽ cần hơn {max} bộ nhớ, mức tối đa mà Cmdr dùng cho việc đó.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Hãy chọn ít mục hơn, rồi nén thành nhiều tệp nén.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Tệp zip này có hai mục trùng tên",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Hãy đưa {part} trở lại cạnh các phần khác rồi thử lại.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Một tệp trong tệp nén này bị hỏng",
   "@errors.write.archiveEntryDamaged.title": {

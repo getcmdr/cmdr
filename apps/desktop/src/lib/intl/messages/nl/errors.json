@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Deze naam kan niet in een zip",
+  "errors.write.archiveEntryNameRefused.title": "Deze naam kan niet in een archief",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} heeft een naam die buiten de zip wijst zodra een backslash als mapscheidingsteken telt, en zo lezen zip-programma's hem. Bij het openen van de zip zou het onderdeel verborgen blijven, en sommige programma's zouden het buiten de map zetten waarin ze uitpakken.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} heeft een naam die buiten het archief wijst zodra een backslash als mapscheidingsteken telt, en zo lezen archiefprogramma's hem. Bij het openen van het archief zou het onderdeel verborgen blijven, en sommige programma's zouden het buiten de map zetten waarin ze uitpakken.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} zit in meer mappen dan een zip veilig aankan, dus bij het openen van de zip zou het onderdeel verborgen blijven.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} zit in meer mappen dan een archief veilig aankan, dus bij het openen van het archief zou het onderdeel verborgen blijven.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} heeft een langer pad dan een zip aankan.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} heeft een langer pad dan een archief aankan.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} heeft een naam die in een zip op niets uitkomt, dus bij het openen van de zip zou het onderdeel verborgen blijven.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} heeft een naam die in een archief op niets uitkomt, dus bij het openen van het archief zou het onderdeel verborgen blijven.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Wijzig de naam van het onderdeel, of laat het weg uit de selectie, en comprimeer daarna opnieuw.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Twee onderdelen zouden in de zip dezelfde naam krijgen",
+  "errors.write.archiveEntryNamesCollide.title": "Twee onderdelen zouden in het archief dezelfde naam krijgen",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} en {other} zouden in de zip allebei op {archivePath} terechtkomen, omdat zip-programma's een backslash als mapscheidingsteken lezen. Bij het openen van de zip zou je maar één onderdeel zien.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} en {other} zouden in het archief allebei op {archivePath} terechtkomen, omdat archiefprogramma's een backslash als mapscheidingsteken lezen. Bij het openen van het archief zou je maar één onderdeel zien.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Wijzig de naam van een ervan, of laat er een weg uit de selectie, en comprimeer daarna opnieuw.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Dit is te veel voor één archief",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kan alleen archieven openen met minder dan {max} onderdelen, mappen inbegrepen, dus dit archief zou Cmdr niet kunnen openen.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "De paden van de geselecteerde onderdelen (hun mappen en namen) zijn samen langer dan {max}, het maximum dat Cmdr in één archief kan openen.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "De inhoud van dit 7z-archief op een rij zetten zou meer dan {max} geheugen kosten, het maximum dat Cmdr daarvoor gebruikt.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Selecteer minder onderdelen tegelijk en comprimeer ze in meer dan één archief.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Deze zip bevat twee onderdelen met dezelfde naam",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Zet {part} terug bij de andere delen en probeer het opnieuw.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Een bestand in dit archief is beschadigd",
   "@errors.write.archiveEntryDamaged.title": {

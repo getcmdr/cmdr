@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Det här namnet kan inte ligga i en zip",
+  "errors.write.archiveEntryNameRefused.title": "Det här namnet kan inte ligga i ett arkiv",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} har ett namn som pekar ut ur zip-filen när ett bakstreck räknas som mappavgränsare, och det är så zip-program läser det. När zip-filen öppnas skulle objektet gömmas, och vissa program skulle lägga det utanför mappen de extraherar till.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} har ett namn som pekar ut ur arkivet när ett bakstreck räknas som mappavgränsare, och det är så arkivprogram läser det. När arkivet öppnas skulle objektet gömmas, och vissa program skulle lägga det utanför mappen de extraherar till.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} ligger i fler mappar än en zip säkert klarar av, så när zip-filen öppnas skulle objektet gömmas.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} ligger i fler mappar än ett arkiv säkert klarar av, så när arkivet öppnas skulle objektet gömmas.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} har en längre sökväg än en zip klarar av.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} har en längre sökväg än ett arkiv klarar av.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} har ett namn som blir ingenting i en zip, så när zip-filen öppnas skulle objektet gömmas.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} har ett namn som blir ingenting i ett arkiv, så när arkivet öppnas skulle objektet gömmas.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Byt namn på objektet eller lämna det utanför markeringen, och komprimera sedan igen.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Två objekt skulle få samma namn i zip-filen",
+  "errors.write.archiveEntryNamesCollide.title": "Två objekt skulle få samma namn i arkivet",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} och {other} skulle båda hamna på {archivePath} i zip-filen, eftersom zip-program läser ett bakstreck som mappavgränsare. När zip-filen öppnas skulle bara det ena objektet visas.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} och {other} skulle båda hamna på {archivePath} i arkivet, eftersom arkivprogram läser ett bakstreck som mappavgränsare. När arkivet öppnas skulle bara det ena objektet visas.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Byt namn på ett av objekten eller lämna ett utanför markeringen, och komprimera sedan igen.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Det här är för mycket för ett enda arkiv",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kan bara öppna arkiv som innehåller färre än {max} objekt, mappar inräknade, så Cmdr skulle inte kunna öppna det här arkivet.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Sökvägarna till de markerade objekten (deras mappar och namn) blir tillsammans längre än {max}, vilket är det mesta som Cmdr kan öppna i ett arkiv.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Att lista innehållet i det här 7z-arkivet skulle kräva mer än {max} minne, vilket är det mesta som Cmdr använder till det.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Markera färre objekt åt gången och komprimera dem till mer än ett arkiv.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Den här zip-filen innehåller två objekt med samma namn",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Lägg tillbaka {part} bredvid de andra delarna och försök igen.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "En fil i det här arkivet är skadad",
   "@errors.write.archiveEntryDamaged.title": {

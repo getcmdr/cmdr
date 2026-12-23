@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Ce nom ne peut pas figurer dans un zip",
+  "errors.write.archiveEntryNameRefused.title": "Ce nom ne peut pas figurer dans une archive",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} porte un nom qui pointe hors du zip dès que la barre oblique inverse sert de séparateur de dossiers, et c’est ainsi que les outils zip la lisent. À l’ouverture du zip, l’élément serait masqué, et certains outils le placeraient hors du dossier d’extraction.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} porte un nom qui pointe hors de l’archive dès que la barre oblique inverse sert de séparateur de dossiers, et c’est ainsi que les outils d’archivage la lisent. À l’ouverture de l’archive, l’élément serait masqué, et certains outils le placeraient hors du dossier d’extraction.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} se trouve dans plus de dossiers qu’un zip ne peut en contenir sans risque, donc l’élément serait masqué à l’ouverture du zip.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} se trouve dans plus de dossiers qu’une archive ne peut en contenir sans risque, donc l’élément serait masqué à l’ouverture de l’archive.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} a un chemin plus long que ce qu’un zip peut contenir.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} a un chemin plus long que ce qu’une archive peut contenir.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} porte un nom qui se réduit à rien dans un zip, donc l’élément serait masqué à l’ouverture du zip.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} porte un nom qui se réduit à rien dans une archive, donc l’élément serait masqué à l’ouverture de l’archive.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Renommez l’élément ou retirez-le de la sélection, puis relancez la compression.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Deux éléments auraient le même nom dans le zip",
+  "errors.write.archiveEntryNamesCollide.title": "Deux éléments auraient le même nom dans l’archive",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} et {other} occuperaient le même chemin dans le zip, {archivePath}, car les outils zip lisent la barre oblique inverse comme un séparateur de dossiers. À l’ouverture du zip, un seul des deux éléments serait affiché.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} et {other} occuperaient le même chemin dans l’archive, {archivePath}, car les outils d’archivage lisent la barre oblique inverse comme un séparateur de dossiers. À l’ouverture de l’archive, un seul des deux éléments serait affiché.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Renommez l’un des deux éléments ou retirez-en un de la sélection, puis relancez la compression.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "C’est trop pour une seule archive",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr ne peut ouvrir que des archives dont le nombre d’éléments, dossiers compris, est inférieur à {max}. Il ne pourrait donc pas ouvrir celle-ci.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Les chemins des éléments sélectionnés (leurs dossiers et leurs noms) totalisent plus de {max}, le maximum que Cmdr peut ouvrir dans une seule archive.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Lister le contenu de cette archive 7z demanderait plus de {max} de mémoire, le maximum que Cmdr utilise pour cela.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Sélectionnez moins d’éléments à la fois et compressez-les dans plusieurs archives.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Ce zip contient deux éléments portant le même nom",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Remettez {part} à côté des autres parties, puis réessayez.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Un fichier de cette archive est endommagé",
   "@errors.write.archiveEntryDamaged.title": {

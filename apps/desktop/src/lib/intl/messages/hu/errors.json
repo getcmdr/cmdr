@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Ez a név nem kerülhet zip archívumba",
+  "errors.write.archiveEntryNameRefused.title": "Ez a név nem kerülhet archívumba",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} neve kimutat az archívumból, ha a fordított perjel mappaelválasztónak számít, márpedig a zipkezelő programok így olvassák. A zip megnyitásakor az elem rejtve maradna, és egyes programok azon a mappán kívülre tennék, ahová kicsomagolnak.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} neve kimutat az archívumból, ha a fordított perjel mappaelválasztónak számít, márpedig az archívumkezelő programok így olvassák. Az archívum megnyitásakor az elem rejtve maradna, és egyes programok azon a mappán kívülre tennék, ahová kicsomagolnak.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} több mappa mélyén van, mint amennyit egy zip biztonságosan kezelni tud, ezért a zip megnyitásakor az elem rejtve maradna.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} több mappa mélyén van, mint amennyit egy archívum biztonságosan kezelni tud, ezért az archívum megnyitásakor az elem rejtve maradna.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} útvonala hosszabb, mint amennyit egy zip tárolni tud.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} útvonala hosszabb, mint amennyit egy archívum tárolni tud.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} neve a zipben semmivé válik, ezért a zip megnyitásakor az elem rejtve maradna.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} neve az archívumban semmivé válik, ezért az archívum megnyitásakor az elem rejtve maradna.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Nevezd át az elemet, vagy hagyd ki a kijelölésből, aztán tömöríts újra.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Két elemnek ugyanaz lenne a neve a zipben",
+  "errors.write.archiveEntryNamesCollide.title": "Két elemnek ugyanaz lenne a neve az archívumban",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} és {other} a zipben ugyanarra a helyre kerülne ({archivePath}), mert a zipkezelő programok a fordított perjelet mappaelválasztónak olvassák. A zip megnyitásakor csak az egyik elem látszana.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} és {other} az archívumban ugyanarra a helyre kerülne ({archivePath}), mert az archívumkezelő programok a fordított perjelet mappaelválasztónak olvassák. Az archívum megnyitásakor csak az egyik elem látszana.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Nevezd át az egyik elemet, vagy hagyd ki az egyiket a kijelölésből, aztán tömöríts újra.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Ez túl sok egyetlen archívumhoz",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "A Cmdr csak olyan archívumot tud megnyitni, amelyben {max} elemnél kevesebb van, a mappákat is beleszámítva, ezért ezt az elkészítése után nem tudná megnyitni.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "A kijelölt elemek és a mappáik neve együtt több helyet foglal, mint {max}, pedig a Cmdr legfeljebb ennyit tud megnyitni egy archívumban.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Ennek a 7z-archívumnak a listázásához több mint {max} memória kellene, pedig a Cmdr legfeljebb ennyit használ erre.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Jelölj ki egyszerre kevesebb elemet, és tömörítsd őket több archívumba.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Ebben a zipben két azonos nevű elem van",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Helyezd vissza a többi rész mellé ezt a fájlt: {part}, aztán próbáld újra.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Sérült fájl van ebben az archívumban",
   "@errors.write.archiveEntryDamaged.title": {

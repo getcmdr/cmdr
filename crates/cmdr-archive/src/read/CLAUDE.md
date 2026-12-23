@@ -10,8 +10,8 @@ the `Volume` trait, capability flags, and any write path.
 ## Module map
 
 - `index.rs`: `ArchiveIndex` (tree + query surface), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`,
-  the per-format dispatcher. `raw.rs`: the parser contract, `RawEntry` + the tree's caps. Nothing imports back from
-  `index` (DETAILS § Layering).
+  the per-format dispatcher. `fits.rs`: would a plan open? `raw.rs`: the parser contract, caps. Nothing imports back
+  from `index` (DETAILS § Layering).
 - `format.rs`: `open_decoder` (every codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
@@ -47,8 +47,8 @@ the `Volume` trait, capability flags, and any write path.
   the copy engine puts it on what an extract writes. Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **Index cache key: `(path, size, mtime)`**, plus a RAR set's later parts; `index_for_local` blocks.
 - **DoS caps**: an entry too deep or too long (`name.rs`) quarantines. Total nodes and path bytes (`raw.rs`), a tar
-  member's metadata, a 7z's header, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF caps fail as
-  `TooLarge`; xattrs past theirs drop. ❌ Don't remove any. DETAILS § "Resource caps".
+  member's metadata, a 7z's header, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF caps fail typed;
+  xattrs past theirs drop. ❌ Don't remove any. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 

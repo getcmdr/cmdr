@@ -187,7 +187,8 @@
       "command-line tools",
       "the tool is installed",
       "disk tool",
-      "backup tool"
+      "backup tool",
+      "archive tools"
     ],
     "sense": "A function the AI can call (list a folder, search), and its status lines."
   },

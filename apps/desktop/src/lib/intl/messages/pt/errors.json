@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Este nome não pode ir para um zip",
+  "errors.write.archiveEntryNameRefused.title": "Este nome não pode ir para um arquivo compactado",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} tem um nome que aponta para fora do zip quando a barra invertida conta como separador de pastas, que é como as ferramentas de zip a leem. Ao abrir o zip, o item ficaria oculto, e algumas ferramentas o extrairiam fora da pasta de destino.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} tem um nome que aponta para fora do arquivo compactado quando a barra invertida conta como separador de pastas, que é como as ferramentas de arquivos compactados a leem. Ao abrir o arquivo compactado, o item ficaria oculto, e algumas ferramentas o extrairiam fora da pasta de destino.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} está dentro de mais pastas do que um zip consegue guardar com segurança, então, ao abrir o zip, o item ficaria oculto.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} está dentro de mais pastas do que um arquivo compactado consegue guardar com segurança, então, ao abrir o arquivo compactado, o item ficaria oculto.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} tem um caminho mais longo do que um zip consegue guardar.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} tem um caminho mais longo do que um arquivo compactado consegue guardar.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} tem um nome que vira nada dentro de um zip, então, ao abrir o zip, o item ficaria oculto.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} tem um nome que vira nada dentro de um arquivo compactado, então, ao abrir o arquivo compactado, o item ficaria oculto.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Renomeie o item, ou tire-o da seleção, e depois comprima de novo.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Dois itens ficariam com o mesmo nome no zip",
+  "errors.write.archiveEntryNamesCollide.title": "Dois itens ficariam com o mesmo nome no arquivo compactado",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} e {other} iriam parar em {archivePath} dentro do zip, porque as ferramentas de zip leem a barra invertida como separador de pastas. Ao abrir o zip, só um dos itens apareceria.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} e {other} iriam parar em {archivePath} dentro do arquivo compactado, porque as ferramentas de arquivos compactados leem a barra invertida como separador de pastas. Ao abrir o arquivo compactado, só um dos itens apareceria.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Renomeie um dos itens, ou tire um deles da seleção, e depois comprima de novo.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Isso é demais para um único arquivo compactado",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "O Cmdr só consegue abrir arquivos compactados em que o total de itens, contando as pastas, seja menor que {max}, então não conseguiria abrir este.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Os caminhos dos itens selecionados (suas pastas e nomes) somam ao todo mais de {max}, o máximo que o Cmdr consegue abrir em um arquivo compactado.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Listar o conteúdo deste arquivo compactado 7z exigiria mais de {max} de memória, o máximo que o Cmdr usa para isso.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Selecione menos itens por vez e comprima tudo em mais de um arquivo compactado.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Este zip tem dois itens com o mesmo nome",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Coloque {part} de volta junto às outras partes e tente de novo.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Há um arquivo danificado neste arquivo compactado",
   "@errors.write.archiveEntryDamaged.title": {

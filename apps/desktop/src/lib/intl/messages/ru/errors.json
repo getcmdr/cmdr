@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Это имя нельзя использовать в zip",
+  "errors.write.archiveEntryNameRefused.title": "Это имя нельзя использовать в архиве",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Имя объекта {entry} указывает за пределы zip, если считать обратную косую черту разделителем папок, а именно так ее читают инструменты для zip. При открытии zip объект будет скрыт, а некоторые инструменты распакуют его за пределы папки назначения.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Имя объекта {entry} указывает за пределы архива, если считать обратную косую черту разделителем папок, а именно так ее читают инструменты для архивов. При открытии архива объект будет скрыт, а некоторые инструменты распакуют его за пределы папки назначения.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Объект {entry} находится глубже, чем zip может безопасно хранить, поэтому при открытии zip он будет скрыт.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Объект {entry} находится глубже, чем архив может безопасно хранить, поэтому при открытии архива объект будет скрыт.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "Путь к объекту {entry} длиннее, чем может хранить zip.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Путь к объекту {entry} длиннее, чем может хранить архив.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Имя объекта {entry} превращается в пустое имя внутри zip, поэтому при открытии zip объект будет скрыт.",
+  "errors.write.archiveEntryNameRefused.message.empty": "Имя объекта {entry} превращается в пустое имя внутри архива, поэтому при открытии архива объект будет скрыт.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Переименуйте объект или исключите из выделения и повторите сжатие.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Два объекта получат одно имя в zip",
+  "errors.write.archiveEntryNamesCollide.title": "Два объекта получат одно имя в архиве",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Объекты {entry} и {other} займут один и тот же путь {archivePath} внутри zip, потому что инструменты для zip читают обратную косую черту как разделитель папок. При открытии zip будет показан только один из них.",
+  "errors.write.archiveEntryNamesCollide.message": "Объекты {entry} и {other} займут один и тот же путь {archivePath} внутри архива, потому что инструменты для архивов читают обратную косую черту как разделитель папок. При открытии архива будет показан только один из них.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Переименуйте один объект или исключите из выделения и повторите сжатие.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Для одного архива это слишком много",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr может открывать только архивы, в которых меньше {max} объектов, считая папки, поэтому этот архив после создания открыть не получилось бы.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Имена выделенных объектов и их папок вместе занимают больше {max} — максимума, который Cmdr может открыть в одном архиве.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Чтобы прочитать список файлов в этом архиве 7z, понадобилось бы больше {max} памяти — максимума, который Cmdr на это отводит.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Выделяйте меньше объектов за раз и сжимайте их в несколько архивов.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "В этом zip два объекта с одинаковым именем",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Верните файл {part} к остальным частям и повторите попытку.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Файл в этом архиве поврежден",
   "@errors.write.archiveEntryDamaged.title": {

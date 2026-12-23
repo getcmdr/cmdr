@@ -307,6 +307,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   archive_entry_name_refused: { category: 'needs_action', retryHint: false },
   // No Retry, for the same reason: one of the two has to be renamed or left out.
   archive_entry_names_collide: { category: 'needs_action', retryHint: false },
+  // No Retry: the same selection is as big again. The way out is splitting it.
+  archive_too_big_to_open: { category: 'needs_action', retryHint: false },
   // No Retry: the zip still holds both entries. The way out is renaming one
   // in a tool that shows both.
   archive_duplicate_entry_name: { category: 'needs_action', retryHint: false },
@@ -727,6 +729,7 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
       return destinationNotWritableMessage(error)
     case 'archive_entry_name_refused':
     case 'archive_entry_names_collide':
+    case 'archive_too_big_to_open':
     case 'archive_duplicate_entry_name':
     case 'archive_encrypted_entry':
     case 'archive_entry_under_file':

@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Dieser Name passt nicht in ein Zip",
+  "errors.write.archiveEntryNameRefused.title": "Dieser Name passt nicht in ein Archiv",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} hat einen Namen, der aus dem Zip hinauszeigt, sobald ein Backslash als Ordnertrennzeichen gilt, und so lesen Zip-Programme ihn. Beim Öffnen des Zips wäre das Objekt ausgeblendet, und manche Programme würden es außerhalb des Ordners ablegen, in den sie entpacken.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} hat einen Namen, der aus dem Archiv hinauszeigt, sobald ein Backslash als Ordnertrennzeichen gilt, und so lesen Archivprogramme ihn. Beim Öffnen des Archivs wäre das Objekt ausgeblendet, und manche Programme würden es außerhalb des Ordners ablegen, in den sie entpacken.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} liegt in mehr Ordnerebenen, als ein Zip sicher fassen kann. Beim Öffnen des Zips wäre das Objekt deshalb ausgeblendet.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} liegt in mehr Ordnerebenen, als ein Archiv sicher fassen kann. Beim Öffnen des Archivs wäre das Objekt deshalb ausgeblendet.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} hat einen längeren Pfad, als ein Zip fassen kann.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} hat einen längeren Pfad, als ein Archiv fassen kann.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} hat einen Namen, von dem in einem Zip nichts übrig bleibt. Beim Öffnen des Zips wäre das Objekt deshalb ausgeblendet.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} hat einen Namen, von dem in einem Archiv nichts übrig bleibt. Beim Öffnen des Archivs wäre das Objekt deshalb ausgeblendet.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Benenne das Objekt um, oder nimm es aus der Auswahl. Komprimiere danach noch einmal.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Zwei Objekte hätten im Zip denselben Namen",
+  "errors.write.archiveEntryNamesCollide.title": "Zwei Objekte hätten im Archiv denselben Namen",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} und {other} würden im Zip beide auf {archivePath} landen, weil Zip-Programme einen Backslash als Ordnertrennzeichen lesen. Beim Öffnen des Zips wäre nur eines der beiden Objekte sichtbar.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} und {other} würden im Archiv beide auf {archivePath} landen, weil Archivprogramme einen Backslash als Ordnertrennzeichen lesen. Beim Öffnen des Archivs wäre nur eines der beiden Objekte sichtbar.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Benenne eines der beiden Objekte um, oder nimm eines aus der Auswahl. Komprimiere danach noch einmal.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Das ist zu viel für ein einziges Archiv",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kann nur Archive öffnen, die weniger als {max} Objekte enthalten, Ordner mitgezählt. Dieses Archiv könnte Cmdr also nicht öffnen.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Die Pfade der ausgewählten Objekte (ihre Ordner und Namen) ergeben zusammen mehr als {max}. Das ist das Maximum, das Cmdr in einem Archiv öffnen kann.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Um den Inhalt dieses 7z-Archivs aufzulisten, bräuchte Cmdr mehr als {max} Arbeitsspeicher. Das ist das Maximum, das Cmdr dafür nutzt.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Wähle jeweils weniger Objekte aus, und komprimiere sie in mehrere Archive.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Dieses Zip enthält zwei Objekte mit demselben Namen",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Lege {part} zurück in den Ordner mit den anderen Teilen und versuche es dann erneut.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Eine Datei in diesem Archiv ist beschädigt",
   "@errors.write.archiveEntryDamaged.title": {

@@ -226,6 +226,15 @@ pub enum WriteOperationError {
         /// Where both would land inside the archive.
         archive_path: String,
     },
+    /// A fresh archive would hold more than Cmdr's own reader takes, so it could
+    /// be made but never opened here. Refused from the plan, before a byte is
+    /// compressed: packing millions of files first only to fail the read-back
+    /// cost hours. `limit` is which of the reader's limits it runs into, `max`
+    /// that limit, in items or bytes.
+    ArchiveTooBigToOpen {
+        limit: ArchiveReadLimit,
+        max: u64,
+    },
     /// The zip being edited holds two entries under one name. The rewrite
     /// copies through a library that keeps only the later one, so the earlier
     /// copy would silently go (Cmdr's reader shows only the later one too, but

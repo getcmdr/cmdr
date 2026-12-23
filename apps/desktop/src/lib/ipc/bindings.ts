@@ -1624,6 +1624,14 @@ export const commands = {
           archivePath: string
         }
       /**
+       *  A fresh archive would hold more than Cmdr's own reader takes, so it could
+       *  be made but never opened here. Refused from the plan, before a byte is
+       *  compressed: packing millions of files first only to fail the read-back
+       *  cost hours. `limit` is which of the reader's limits it runs into, `max`
+       *  that limit, in items or bytes.
+       */
+      | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
+      /**
        *  The zip being edited holds two entries under one name. The rewrite
        *  copies through a library that keeps only the later one, so the earlier
        *  copy would silently go (Cmdr's reader shows only the later one too, but
@@ -9138,6 +9146,21 @@ export type ArchiveNameRefusal =
   | 'tooLong'
   // Nothing left once separators and `.` components go.
   | 'empty'
+
+/**
+ *  Which limit of the archive reader a fresh archive would run into, for
+ *  [`super::WriteOperationError::ArchiveTooBigToOpen`].
+ */
+export type ArchiveReadLimit =
+  /**
+   *  The number of items, folders and the archive's own root included, so an
+   *  archive opens with fewer than `max` of them.
+   */
+  | 'items'
+  // The bytes every item's path adds up to.
+  | 'pathBytes'
+  // The memory a 7z's list of files takes to read, in bytes.
+  | 'listMemory'
 
 // The live archive-password prompt, as the frontend raised it.
 export type ArchivePasswordPrompt = {
@@ -32221,6 +32244,14 @@ export type WriteOperationError =
       // Where both would land inside the archive.
       archivePath: string
     }
+  /**
+   *  A fresh archive would hold more than Cmdr's own reader takes, so it could
+   *  be made but never opened here. Refused from the plan, before a byte is
+   *  compressed: packing millions of files first only to fail the read-back
+   *  cost hours. `limit` is which of the reader's limits it runs into, `max`
+   *  that limit, in items or bytes.
+   */
+  | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
   /**
    *  The zip being edited holds two entries under one name. The rewrite
    *  copies through a library that keeps only the later one, so the earlier

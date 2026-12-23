@@ -35,7 +35,7 @@ mod source_items;
 mod start_answers;
 mod transfer_leaves;
 pub use archive_password::{ArchivePassword, CompressEncryption};
-pub(crate) use archive_password::{CompressFormat, CompressSettings};
+pub(crate) use archive_password::{CompressFormat, CompressSettings, ReadLimits};
 pub(crate) use attribute_skips::AttributeSkips;
 pub use conflict_compare::*;
 pub use errors::*;

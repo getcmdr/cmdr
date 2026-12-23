@@ -613,10 +613,7 @@ impl Collector {
         }
         self.entries.push(entry);
         if self.entries.len() > self.max_entries {
-            return Err(ArchiveError::TooLarge(format!(
-                "RAR exceeds the {}-entry limit",
-                self.max_entries
-            )));
+            return Err(ArchiveError::TooManyItems { max: self.max_entries });
         }
         Ok(())
     }

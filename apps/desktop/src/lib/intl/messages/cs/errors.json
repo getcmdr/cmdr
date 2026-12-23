@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Tento název nejde uložit do zipu",
+  "errors.write.archiveEntryNameRefused.title": "Tento název nejde uložit do archivu",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Položka {entry} má název, který vede mimo zip, když se zpětné lomítko čte jako oddělovač složek (tak ho nástroje pro zip čtou). Při otevření zipu by se položka skryla a některé nástroje by ji při rozbalování uložily mimo cílovou složku.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Položka {entry} má název, který vede mimo archiv, když se zpětné lomítko čte jako oddělovač složek (tak ho nástroje pro archivy čtou). Při otevření archivu by se položka skryla a některé nástroje by ji při rozbalování uložily mimo cílovou složku.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Položka {entry} je vnořená do více složek, než zip dokáže bezpečně pojmout, takže by se při otevření zipu skryla.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Položka {entry} je vnořená do více složek, než archiv dokáže bezpečně pojmout, takže by se při otevření archivu skryla.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "Položka {entry} má delší cestu, než jakou zip dokáže pojmout.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Položka {entry} má delší cestu, než jakou archiv dokáže pojmout.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Položka {entry} má název, ze kterého uvnitř zipu nic nezbude, takže by se při otevření zipu skryla.",
+  "errors.write.archiveEntryNameRefused.message.empty": "Položka {entry} má název, ze kterého uvnitř archivu nic nezbude, takže by se při otevření archivu skryla.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Přejmenujte ji, nebo ji vynechte z výběru a pak komprimujte znovu.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Dvě položky by v zipu měly stejný název",
+  "errors.write.archiveEntryNamesCollide.title": "Dvě položky by v archivu měly stejný název",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Položky {entry} a {other} by v zipu obě obsadily cestu {archivePath}, protože nástroje pro zip čtou zpětné lomítko jako oddělovač složek. Při otevření zipu by se zobrazila jen jedna z nich.",
+  "errors.write.archiveEntryNamesCollide.message": "Položky {entry} a {other} by v archivu obě obsadily cestu {archivePath}, protože nástroje pro archivy čtou zpětné lomítko jako oddělovač složek. Při otevření archivu by se zobrazila jen jedna z nich.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Jednu z nich přejmenujte, nebo ji vynechte z výběru a pak komprimujte znovu.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Na jeden archiv je toho příliš",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr umí otevřít jen archivy, které obsahují méně než {max} položek včetně složek, takže tento by po vytvoření otevřít nedokázal.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Názvy vybraných položek a jejich složek zabírají dohromady více než {max}, což je nejvíc, kolik Cmdr dokáže v jednom archivu otevřít.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Načtení seznamu obsahu tohoto archivu 7z by zabralo více než {max} paměti, což je nejvíc, kolik na to Cmdr používá.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Vyberte najednou méně položek a komprimujte je do více archivů.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Tento zip obsahuje dvě položky se stejným názvem",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Vraťte soubor {part} zpět k ostatním částem a zkuste to znovu.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Jeden soubor v tomto archivu je poškozený",
   "@errors.write.archiveEntryDamaged.title": {

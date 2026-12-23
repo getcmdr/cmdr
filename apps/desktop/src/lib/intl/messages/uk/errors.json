@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Така назва не підходить для zip-архіву",
+  "errors.write.archiveEntryNameRefused.title": "Така назва не підходить для архіву",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Назва елемента «{entry}» вказує за межі zip-архіву, якщо зворотну скісну риску вважати роздільником папок, а саме так її читають програми для zip-архівів. Якщо відкрити архів, цей елемент буде приховано, а деякі програми розпакують його поза папкою, яку для цього вибрано.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Назва елемента «{entry}» вказує за межі архіву, якщо зворотну скісну риску вважати роздільником папок, а саме так її читають програми для архівів. Якщо відкрити архів, цей елемент буде приховано, а деякі програми розпакують його поза папкою, яку для цього вибрано.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Елемент «{entry}» вкладено в більше папок, ніж zip-архів може безпечно вмістити, тож якщо відкрити архів, цей елемент буде приховано.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Елемент «{entry}» вкладено в більше папок, ніж архів може безпечно вмістити, тож якщо відкрити архів, цей елемент буде приховано.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "Шлях до елемента «{entry}» довший, ніж може вмістити zip-архів.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Шлях до елемента «{entry}» довший, ніж може вмістити архів.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Назва елемента «{entry}» у zip-архіві стає порожньою, тож якщо відкрити архів, цей елемент буде приховано.",
+  "errors.write.archiveEntryNameRefused.message.empty": "Назва елемента «{entry}» в архіві стає порожньою, тож якщо відкрити архів, цей елемент буде приховано.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Перейменуйте його або приберіть із вибраного, а тоді створіть архів ще раз.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Два елементи отримали б одну назву в zip-архіві",
+  "errors.write.archiveEntryNamesCollide.title": "Два елементи отримали б одну назву в архіві",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Елементи «{entry}» і «{other}» обидва потрапили б у zip-архіві за шляхом «{archivePath}», бо програми для zip-архівів читають зворотну скісну риску як роздільник папок. Якщо відкрити архів, буде показано лише один із них.",
+  "errors.write.archiveEntryNamesCollide.message": "Елементи «{entry}» і «{other}» обидва потрапили б в архіві за шляхом «{archivePath}», бо програми для архівів читають зворотну скісну риску як роздільник папок. Якщо відкрити архів, буде показано лише один із них.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Перейменуйте один із них або приберіть один із вибраного, а тоді створіть архів ще раз.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Для одного архіву цього забагато",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr може відкривати лише архіви, у яких менше ніж {max} елементів разом із папками, тому цей архів після створення відкрити не вдалося б.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Назви вибраних елементів і їхніх папок разом займають більше ніж {max} — максимум, який Cmdr може відкрити в одному архіві.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Щоб прочитати список файлів у цьому архіві 7z, знадобилося б більше ніж {max} памʼяті — максимум, який Cmdr для цього використовує.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Вибирайте менше елементів за раз і стискайте їх у кілька архівів.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "У цьому zip-архіві є два елементи з однаковою назвою",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Поверніть файл {part} назад до інших частин і спробуйте ще раз.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Один із файлів у цьому архіві пошкоджено",
   "@errors.write.archiveEntryDamaged.title": {

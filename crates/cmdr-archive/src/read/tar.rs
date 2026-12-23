@@ -217,9 +217,7 @@ pub(super) fn parse(
         // a hostile number of members can't balloon memory before `build_tree`
         // catches it.
         if out.len() > MAX_TREE_NODES {
-            return Err(ArchiveError::TooLarge(format!(
-                "tar exceeds the {MAX_TREE_NODES}-entry limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: MAX_TREE_NODES });
         }
     }
 

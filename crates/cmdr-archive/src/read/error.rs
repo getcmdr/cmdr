@@ -51,6 +51,22 @@ pub enum ArchiveError {
     /// Browsing is refused rather than risking an out-of-memory abort.
     TooLarge(String),
 
+    /// The archive holds more items than one tree may: `max` of them, folders its
+    /// paths imply and the root included (`raw::MAX_TREE_NODES`). Refused like
+    /// [`Self::TooLarge`], and apart from it so Compress can say which limit a
+    /// selection would run into.
+    TooManyItems {
+        /// The most the tree may hold.
+        max: usize,
+    },
+
+    /// The archive's paths add up to more than `max` bytes (`raw::MAX_PATH_BYTES`),
+    /// refused like [`Self::TooManyItems`].
+    PathsTooLong {
+        /// The most bytes the paths may take.
+        max: usize,
+    },
+
     /// No entry exists at the requested inner path.
     NotFound(String),
 
@@ -93,6 +109,8 @@ impl ErrorLogText for ArchiveError {
             Self::WrongPassword => out.write_str("archive password is incorrect"),
             Self::Unsupported(msg) => write!(out, "unsupported archive feature: {msg}"),
             Self::TooLarge(msg) => write!(out, "archive is too large to browse: {msg}"),
+            Self::TooManyItems { max } => write!(out, "archive exceeds the {max}-item limit"),
+            Self::PathsTooLong { max } => write!(out, "archive's paths exceed the {max}-byte limit"),
             Self::NotFound(path) => {
                 out.write_str("no such entry: ")?;
                 out.value(LogPrivate::path(path))

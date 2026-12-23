@@ -31,7 +31,7 @@ use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
 use super::name::{QuarantineReason, SanitizedName, sanitize_entry_name};
-use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, held_name};
+use super::raw::{PathBudget, RawEntry, TreeLimits, held_name};
 use super::reader::ArchiveEntryReader;
 use super::sidecars::{self, EntryRole, HeldXattrs, LazySidecar, SidecarLayout};
 use super::source::ArchiveByteSource;
@@ -753,11 +753,20 @@ pub(super) fn build_index<H>(
     entries: Vec<(RawEntry, H)>,
     layout: SidecarLayout,
 ) -> Result<BuiltIndex<H>, ArchiveError> {
+    build_index_within(entries, layout, TreeLimits::READER)
+}
+
+/// [`build_index`] under `limits`: a parse's own, or a check's (`fits.rs`).
+pub(super) fn build_index_within<H>(
+    entries: Vec<(RawEntry, H)>,
+    layout: SidecarLayout,
+    limits: TreeLimits,
+) -> Result<BuiltIndex<H>, ArchiveError> {
     let mut quarantined: Vec<(String, QuarantineReason)> = Vec::new();
     let mut has_encrypted = false;
 
     // Pass 1: sanitize every name once and say what it is.
-    let mut names = PathBudget::new(MAX_PATH_BYTES);
+    let mut names = PathBudget::new(limits.path_bytes);
     let mut accepted: Vec<(Arc<str>, EntryRole, RawEntry, H)> = Vec::with_capacity(entries.len());
     for (mut raw, handle) in entries {
         has_encrypted |= raw.encrypted;
@@ -828,7 +837,7 @@ pub(super) fn build_index<H>(
         }
     }
 
-    let (nodes, children) = build_tree(seeds, MAX_TREE_NODES, PathBudget::new(MAX_PATH_BYTES))?;
+    let (nodes, children) = build_tree(seeds, limits.nodes, PathBudget::new(limits.path_bytes))?;
     // A file the tree dropped (shadowed by a directory, or blocked by a file
     // ancestor) must not stay readable via `open_read`: keep a handle only for
     // paths that ended up as real file nodes.
@@ -860,7 +869,8 @@ type BuiltTree = (HashMap<Arc<str>, NodeFacts>, HashMap<Arc<str>, Vec<Arc<str>>>
 
 /// Builds the directory tree from accepted entry seeds. Pure — no I/O — so the
 /// synthetic-dir logic (implied ancestors, explicit-vs-implied, collisions) is
-/// unit-tested directly. `TooLarge` past `max_nodes` nodes or past `paths`.
+/// unit-tested directly. `TooManyItems` past `max_nodes` nodes, `PathsTooLong`
+/// past `paths`.
 fn build_tree(seeds: Vec<NodeSeed>, max_nodes: usize, mut paths: PathBudget) -> Result<BuiltTree, ArchiveError> {
     let mut tree = Tree::default();
     tree.nodes.insert(Arc::from(""), NodeFacts::dir(None));
@@ -874,9 +884,7 @@ fn build_tree(seeds: Vec<NodeSeed>, max_nodes: usize, mut paths: PathBudget) -> 
         // MAX_COMPONENT_DEPTH nodes, each path within MAX_ENTRY_PATH_BYTES, so we
         // overshoot a cap by a bounded margin before catching it here.
         if tree.nodes.len() > max_nodes {
-            return Err(ArchiveError::TooLarge(format!(
-                "directory tree exceeds the {max_nodes}-node limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: max_nodes });
         }
         paths.take(tree.path_bytes - held)?;
     }

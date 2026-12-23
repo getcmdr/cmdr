@@ -56,6 +56,9 @@ pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {
         // Fine, but past what Cmdr spends on one archive: typed, so the pane says
         // that and never "damaged".
         ArchiveError::TooLarge(message) => VolumeError::ArchiveTooLarge(message.into()),
+        limit @ (ArchiveError::TooManyItems { .. } | ArchiveError::PathsTooLong { .. }) => {
+            VolumeError::ArchiveTooLarge(cmdr_fs::error_detail::ErrorDetail::of(limit))
+        }
         // The rejection family — "this backend can't serve this archive":
         // not-a-zip, or an unsupported codec. Both collapse to `NotSupported`.
         ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) => VolumeError::NotSupported,

@@ -260,6 +260,7 @@ impl WriteOperationError {
             | Self::HomeFolder { .. }
             | Self::ArchiveEntryNameRefused { .. }
             | Self::ArchiveEntryNamesCollide { .. }
+            | Self::ArchiveTooBigToOpen { .. }
             | Self::ArchiveDuplicateEntryName { .. }
             | Self::ArchiveEncryptedEntry { .. }
             | Self::ArchiveEntryUnderFile { .. }

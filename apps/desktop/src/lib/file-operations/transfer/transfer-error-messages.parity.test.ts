@@ -38,6 +38,9 @@ const BIG_FILE = 5368709120
 const fatMaxSize = colorizeSize(formatByteSizeTiered(FAT_MAX))
 const bigFileSize = colorizeSize(formatByteSizeTiered(BIG_FILE))
 
+// archive_too_big_to_open too, for the two limits that are sizes.
+const sizeSpan = (bytes: number) => colorizeSize(formatByteSizeTiered(bytes))
+
 // server_connection_lost interpolates the wait, formatted by the one duration
 // formatter: derived like the sizes above, since only the template is copy.
 const fifteenMinutes = formatDuration(seconds(900))
@@ -388,9 +391,9 @@ const cases: Case[] = [
     error: { type: 'archive_entry_name_refused', entry: 'docs/..\\notes.txt', reason: 'parentTraversal' },
     op: 'compress',
     expected: {
-      title: 'This name can’t go in a zip',
+      title: 'This name can’t go in an archive',
       message:
-        'docs/..\\notes.txt has a name that points outside the zip once a backslash counts as a folder separator, which is how zip tools read it. Opening the zip would hide it, and some tools would put it outside the folder they extract to.',
+        'docs/..\\notes.txt has a name that points outside the archive once a backslash counts as a folder separator, which is how archive tools read it. Opening the archive would hide it, and some tools would put it outside the folder they extract to.',
       suggestion: 'Rename it, or leave it out of the selection, then compress again.',
     },
   },
@@ -399,8 +402,9 @@ const cases: Case[] = [
     error: { type: 'archive_entry_name_refused', entry: 'a/<b>.txt', reason: 'tooDeep' },
     op: 'compress',
     expected: {
-      title: 'This name can’t go in a zip',
-      message: 'a/&lt;b&gt;.txt sits inside more folders than a zip can safely hold, so opening the zip would hide it.',
+      title: 'This name can’t go in an archive',
+      message:
+        'a/&lt;b&gt;.txt sits inside more folders than an archive can safely hold, so opening the archive would hide it.',
       suggestion: 'Rename it, or leave it out of the selection, then compress again.',
     },
   },
@@ -409,8 +413,8 @@ const cases: Case[] = [
     error: { type: 'archive_entry_name_refused', entry: 'a/b.txt', reason: 'tooLong' },
     op: 'compress',
     expected: {
-      title: 'This name can’t go in a zip',
-      message: 'a/b.txt has a longer path than a zip can hold.',
+      title: 'This name can’t go in an archive',
+      message: 'a/b.txt has a longer path than an archive can hold.',
       suggestion: 'Rename it, or leave it out of the selection, then compress again.',
     },
   },
@@ -424,10 +428,41 @@ const cases: Case[] = [
     },
     op: 'compress',
     expected: {
-      title: 'Two items would share one name in the zip',
+      title: 'Two items would share one name in the archive',
       message:
-        'a\\b.txt and a/b.txt would both claim a/b.txt inside the zip, because zip tools read a backslash as a folder separator. Opening the zip would show only one of them.',
+        'a\\b.txt and a/b.txt would both claim a/b.txt inside the archive, because archive tools read a backslash as a folder separator. Opening the archive would show only one of them.',
       suggestion: 'Rename one of them, or leave one out of the selection, then compress again.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (items)',
+    error: { type: 'archive_too_big_to_open', limit: 'items', max: 2_000_000 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message:
+        'Cmdr can only open archives that hold fewer than 2,000,000 items, folders included, so it couldn’t open this one.',
+      suggestion: 'Select fewer items at a time, and make more than one archive.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (pathBytes)',
+    error: { type: 'archive_too_big_to_open', limit: 'pathBytes', max: 268_435_456 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message: `The paths of the selected items (their folders and names) add up to more than ${sizeSpan(268_435_456)}, the most Cmdr can open in one archive.`,
+      suggestion: 'Select fewer items at a time, and make more than one archive.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (listMemory)',
+    error: { type: 'archive_too_big_to_open', limit: 'listMemory', max: 1_073_741_824 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message: `Listing what’s in this 7z would take more than ${sizeSpan(1_073_741_824)} of memory, the most Cmdr uses for that.`,
+      suggestion: 'Select fewer items at a time, and make more than one archive.',
     },
   },
   {

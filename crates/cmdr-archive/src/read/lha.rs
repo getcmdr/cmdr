@@ -113,9 +113,7 @@ pub(super) fn parse_in(
             .ok_or_else(|| ArchiveError::Corrupt("LHA member size overflows".to_string()))?;
         headers.push((header, data_offset));
         if headers.len() > MAX_TREE_NODES {
-            return Err(ArchiveError::TooLarge(format!(
-                "LHA exceeds the {MAX_TREE_NODES}-entry limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: MAX_TREE_NODES });
         }
         // A member whose bytes run past the file's end is the last one there is:
         // it lists, and its read fails as truncated, so a cut-off download still

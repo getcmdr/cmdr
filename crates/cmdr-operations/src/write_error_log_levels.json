@@ -45,6 +45,14 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_too_big_to_open",
+        "limit": "items",
+        "max": 2000000
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "archive_entry_under_file",
         "path": "/Users/test_user_11/Downloads/project.zip",
         "entry": "notes/a.txt",

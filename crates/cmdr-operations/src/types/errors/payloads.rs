@@ -148,6 +148,20 @@ pub enum ArchiveNameRefusal {
     Empty,
 }
 
+/// Which limit of the archive reader a fresh archive would run into, for
+/// [`super::WriteOperationError::ArchiveTooBigToOpen`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ArchiveReadLimit {
+    /// The number of items, folders and the archive's own root included, so an
+    /// archive opens with fewer than `max` of them.
+    Items,
+    /// The bytes every item's path adds up to.
+    PathBytes,
+    /// The memory a 7z's list of files takes to read, in bytes.
+    ListMemory,
+}
+
 /// Why a transfer that names its items one by one refused to start, for
 /// [`super::WriteOperationError::NamedLeavesRefused`]. Every one is checked before the
 /// operation is admitted, so nothing was written (`transfer/DETAILS.md` §

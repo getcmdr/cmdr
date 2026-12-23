@@ -1641,41 +1641,61 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Este nombre no puede ir en un zip",
+  "errors.write.archiveEntryNameRefused.title": "Este nombre no puede ir en un archivo comprimido",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} tiene un nombre que apunta fuera del zip cuando la barra invertida cuenta como separador de carpetas, que es como la leen las herramientas de zip. Al abrir el zip, el elemento quedaría oculto, y algunas herramientas lo sacarían de la carpeta en la que extraen.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} tiene un nombre que apunta fuera del archivo comprimido cuando la barra invertida cuenta como separador de carpetas, que es como la leen las herramientas de archivos comprimidos. Al abrir el archivo comprimido, el elemento quedaría oculto, y algunas herramientas lo sacarían de la carpeta en la que extraen.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} está dentro de más carpetas de las que un zip admite con seguridad, así que al abrir el zip el elemento quedaría oculto.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} está dentro de más carpetas de las que un archivo comprimido admite con seguridad, así que al abrir el archivo comprimido el elemento quedaría oculto.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} tiene una ruta más larga de lo que admite un zip.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} tiene una ruta más larga de lo que admite un archivo comprimido.",
   "@errors.write.archiveEntryNameRefused.message.tooLong": {
-    "sourceHash": "597db27"
+    "sourceHash": "db24ff0"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} tiene un nombre que se queda en nada dentro de un zip, así que al abrir el zip el elemento quedaría oculto.",
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} tiene un nombre que se queda en nada dentro de un archivo comprimido, así que al abrir el archivo comprimido el elemento quedaría oculto.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Renombra el elemento, o quítalo de la selección, y luego vuelve a comprimir.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Dos elementos tendrían el mismo nombre en el zip",
+  "errors.write.archiveEntryNamesCollide.title": "Dos elementos tendrían el mismo nombre en el archivo comprimido",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} y {other} irían a parar a {archivePath} dentro del zip, porque las herramientas de zip leen la barra invertida como separador de carpetas. Al abrir el zip, solo se mostraría un elemento.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} y {other} irían a parar a {archivePath} dentro del archivo comprimido, porque las herramientas de archivos comprimidos leen la barra invertida como separador de carpetas. Al abrir el archivo comprimido, solo se mostraría un elemento.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Renombra uno de los elementos, o quita uno de la selección, y luego vuelve a comprimir.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Esto es demasiado para un solo archivo comprimido",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr solo puede abrir archivos comprimidos en los que el total de elementos, carpetas incluidas, sea menor de {max}, así que no podría abrir este.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Las rutas de los elementos seleccionados (sus carpetas y nombres) suman en total más de {max}, el máximo que Cmdr puede abrir en un archivo comprimido.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Listar el contenido de este archivo comprimido 7z requeriría más de {max} de memoria, el máximo que Cmdr usa para eso.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Selecciona menos elementos cada vez y repártelos en más de un archivo comprimido.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
   },
   "errors.write.archiveDuplicateEntryName.title": "Este zip contiene dos elementos con el mismo nombre",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2076,6 +2096,30 @@
   "errors.write.archiveMissingPart.suggestion": "Devuelve {part} a la carpeta de las demás partes y vuelve a intentarlo.",
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
+  },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "fa7fea1"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "c67fcab"
   },
   "errors.write.archiveEntryDamaged.title": "Hay un archivo dañado en este archivo comprimido",
   "@errors.write.archiveEntryDamaged.title": {

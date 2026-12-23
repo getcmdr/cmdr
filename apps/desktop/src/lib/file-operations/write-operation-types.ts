@@ -10,6 +10,7 @@
 
 import type {
   ArchiveNameRefusal,
+  ArchiveReadLimit,
   AttributesUnavailable,
   FilesystemKind,
   HomeFolderAction,
@@ -271,12 +272,15 @@ export type WriteOperationError =
   // A delete, trash, move, or rename of the person's own home folder, or a folder
   // holding it. Refused before anything happens, whoever asked.
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
-  // A fresh zip would hold an entry the archive reader hides: a macOS `..\x`
+  // A fresh archive would hold an entry the archive reader hides: a macOS `..\x`
   // reads as `../x`. Refused from the plan, before anything is compressed.
   | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
-  // Two fresh-zip entries read back as one path (`a\b.txt` beside `a/b.txt`),
+  // Two entries of a fresh archive read back as one path (`a\b.txt` beside `a/b.txt`),
   // so one would hide the other. Refused from the plan.
   | { type: 'archive_entry_names_collide'; entry: string; other: string; archivePath: string }
+  // A fresh archive would be past one of the limits Cmdr's own reader sets, so it
+  // could be made but never opened here. Refused from the plan.
+  | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
   // The zip being edited holds two entries under one name, and a rewrite would
   // drop the earlier one. Refused before anything is written.
   | { type: 'archive_duplicate_entry_name'; path: string; name: string | null }

@@ -14,7 +14,7 @@ use super::name::MAX_ENTRY_PATH_BYTES;
 /// per-entry `MAX_COMPONENT_DEPTH` cap (in `name.rs`) bounds each entry's cost,
 /// but a central directory with a huge number of deep-ish
 /// entries could still sum to an oversized tree from a modest input. Exceeding
-/// this fails the whole parse with a typed error rather than risking an OOM.
+/// this fails the whole parse (`TooManyItems`) rather than risking an OOM.
 ///
 /// 2,000,000 is well beyond real archives (the Linux kernel source is ~90k
 /// files, a Chromium checkout ~400k), so a legitimate archive never trips it; it
@@ -24,7 +24,7 @@ pub(super) const MAX_TREE_NODES: usize = 2_000_000;
 
 /// The most bytes of paths one archive may hold: its entries' names as a parser
 /// collects them, and separately its tree's paths, where every folder on the way
-/// to an entry has one of its own. Past it the parse fails `TooLarge`, like
+/// to an entry has one of its own. Past it the parse fails `PathsTooLong`, like
 /// [`MAX_TREE_NODES`]. No format bounds this itself: a tar's or 7z's names are
 /// compressed, and even a zip's 64 KB names multiply by the folders in them.
 ///
@@ -32,6 +32,23 @@ pub(super) const MAX_TREE_NODES: usize = 2_000_000;
 /// archive of ordinary paths meets that one first (a Chromium checkout's paths
 /// sum to some 30 MB).
 pub(super) const MAX_PATH_BYTES: usize = 256 * 1024 * 1024;
+
+/// What one archive's tree may take: the reader's own limits, or a test's smaller ones.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct TreeLimits {
+    /// Nodes, folders the paths imply and the root included.
+    pub(super) nodes: usize,
+    /// Path bytes, for the entries' names and for the tree's paths each.
+    pub(super) path_bytes: usize,
+}
+
+impl TreeLimits {
+    /// What every read holds an archive to.
+    pub(super) const READER: Self = Self {
+        nodes: MAX_TREE_NODES,
+        path_bytes: MAX_PATH_BYTES,
+    };
+}
 
 /// Counts path bytes against [`MAX_PATH_BYTES`].
 pub(super) struct PathBudget {
@@ -45,14 +62,11 @@ impl PathBudget {
         Self { max, used: 0 }
     }
 
-    /// Takes `bytes`, or `TooLarge` once more than the budget is taken.
+    /// Takes `bytes`, or `PathsTooLong` once more than the budget is taken.
     pub(super) fn take(&mut self, bytes: usize) -> Result<(), ArchiveError> {
         self.used = self.used.saturating_add(bytes);
         if self.used > self.max {
-            return Err(ArchiveError::TooLarge(format!(
-                "its paths exceed the {}-byte limit",
-                self.max
-            )));
+            return Err(ArchiveError::PathsTooLong { max: self.max });
         }
         Ok(())
     }
@@ -171,6 +185,25 @@ pub(super) struct RawEntry {
     /// if it pairs with a sibling, they're that sibling's. `None` for every other
     /// entry, and for one past [`crate::apple_double::MAX_SIDECAR_BYTES`].
     pub sidecar_xattrs: Option<Vec<Xattr>>,
+}
+
+impl RawEntry {
+    /// An entry known by its name alone, for a count of what an archive holding it
+    /// would take ([`super::ArchiveIndex::check_names`]).
+    pub(super) fn named(name: &str, is_dir: bool) -> Self {
+        Self {
+            name: name.to_string(),
+            is_dir,
+            is_symlink: false,
+            size: None,
+            compressed_size: 0,
+            modified: None,
+            encrypted: false,
+            mode: None,
+            xattrs: Vec::new(),
+            sidecar_xattrs: None,
+        }
+    }
 }
 
 #[cfg(test)]

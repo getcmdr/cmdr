@@ -196,6 +196,10 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       archivePath: 'Reports/a/b.txt',
     },
   },
+  archive_too_big_to_open: {
+    operationType: 'compress',
+    error: { type: 'archive_too_big_to_open', limit: 'items', max: 2_000_000 },
+  },
   archive_duplicate_entry_name: {
     operationType: 'copy',
     error: {

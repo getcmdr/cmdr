@@ -122,7 +122,7 @@ fn tree_building_fails_when_node_count_exceeds_the_cap() {
     // Six single-node files plus the root is 7 nodes; a cap of 5 must fail.
     let seeds: Vec<NodeSeed> = (0..6).map(|i| file_seed(&format!("f{i}.txt"), 1)).collect();
     let err = build_tree(seeds.clone(), 5, PathBudget::new(usize::MAX)).unwrap_err();
-    assert!(matches!(err, ArchiveError::TooLarge(_)), "got {err:?}");
+    assert!(matches!(err, ArchiveError::TooManyItems { max: 5 }), "got {err:?}");
     // The same seeds fit comfortably under a generous cap.
     assert!(build_tree(seeds, 1_000, PathBudget::new(usize::MAX)).is_ok());
 }
@@ -134,7 +134,7 @@ fn tree_building_fails_when_its_paths_exceed_the_budget() {
     // `aa`, `aa/bb`, and `aa/bb/c1` are 2 + 5 + 8 bytes; `aa/bb/c2` adds 8.
     let seeds = vec![file_seed("aa/bb/c1", 1), file_seed("aa/bb/c2", 1)];
     let err = build_tree(seeds.clone(), usize::MAX, PathBudget::new(22)).unwrap_err();
-    assert!(matches!(err, ArchiveError::TooLarge(_)), "got {err:?}");
+    assert!(matches!(err, ArchiveError::PathsTooLong { max: 22 }), "got {err:?}");
     assert!(build_tree(seeds, usize::MAX, PathBudget::new(23)).is_ok());
 }
 

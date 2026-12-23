@@ -37,9 +37,9 @@ use super::source::{ArchiveByteSource, SourceReader};
 /// (`TooLarge`). A header is usually compressed itself, so its names have no
 /// bound in the file's size.
 ///
-/// 1 GiB is what [`MAX_TREE_NODES`] files need, so an ordinary archive meets that
-/// limit first: a file with a 125-byte path takes some 545 bytes in a solid
-/// archive (its path counts three times: UTF-16 in the header, then decoded) and
+/// 1 GiB is about what [`MAX_TREE_NODES`] files need, so an ordinary archive meets
+/// that limit first, and one of long paths this one (Compress checks both): a file
+/// with a 125-byte path takes some 545 bytes in a solid archive (its path counts three times: UTF-16 in the header, then decoded) and
 /// some 820 in one that isn't, which reaches this limit at 1.3 million files
 /// (7-Zip 7z archives of 20,000 files, sevenz-rust2 0.28.0, 2026-12-23).
 ///
@@ -188,9 +188,7 @@ pub(super) fn parse_within(
             file_index,
         ));
         if out.len() > MAX_TREE_NODES {
-            return Err(ArchiveError::TooLarge(format!(
-                "7z exceeds the {MAX_TREE_NODES}-entry limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: MAX_TREE_NODES });
         }
     }
 
