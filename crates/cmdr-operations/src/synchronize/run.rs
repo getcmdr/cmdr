@@ -33,7 +33,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{EntryKind, Volume};
+use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
 use super::super::event_sinks::OperationEventSink;
@@ -270,11 +270,12 @@ impl Runner {
         };
         self.tick(first_phase);
         // A replacement is one unit: when none of its copies would land anything
-        // (each source changed, or is a link whose target is gone), nothing of the
-        // old entry goes.
+        // (each source changed, or holds nothing but links whose target is gone),
+        // nothing of the old entry goes. One that can't be read ends the run here,
+        // ❌ never after the old entry went.
         let held = match self.replacements_held_back(plan).await {
-            Some(held) => held,
-            None => return Ending::Cancelled,
+            Ok(held) => held,
+            Err(ending) => return ending,
         };
         for item in &plan.deletes {
             if self.state.stop_or_park_async().await {
@@ -593,14 +594,7 @@ impl Runner {
                 return Some(Ending::Cancelled);
             }
             if !item.source_holds(&*source_volume).await {
-                // "Changed" and "gone" read differently: `source_removed` says which.
-                let mut gone = !source_volume.exists(&item.source).await;
-                let mut reason = SkipReason::Drift;
-                // A server whose stat follows links finds nothing at one whose target
-                // is gone, while the link itself still stands.
-                if gone && matches!(source_volume.entry_kind(&item.source).await, Ok(EntryKind::Symlink)) {
-                    (gone, reason) = (false, SkipReason::NoContent);
-                }
+                let (gone, reason) = no_longer_held(&*source_volume, &item.source).await;
                 self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
@@ -612,7 +606,7 @@ impl Runner {
                 continue;
             }
             // Part of a replacement whose old entry is still there: held back. When the
-            // run kept that entry because these have no contents, that's why.
+            // run kept that entry because these would land nothing, that's why.
             if let Some(unit) = item.replacement.as_ref().filter(|unit| !cleared.contains(*unit)) {
                 let reason = match held.get(unit) {
                     Some(SkipReason::NoContent) => SkipReason::NoContent,
@@ -745,7 +739,7 @@ mod refused_folder;
 mod removal;
 
 use refused_folder::refused_folder;
-use removal::trash_one;
+use removal::{no_longer_held, trash_one};
 
 /// The phase a delete reports under.
 fn phase_of(item: &DeleteItem) -> WriteOperationPhase {

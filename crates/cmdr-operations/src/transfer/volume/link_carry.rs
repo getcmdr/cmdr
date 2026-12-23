@@ -24,11 +24,15 @@ use futures_util::stream;
 use tokio::sync::OnceCell;
 
 use super::super::super::state::{ScanResult, WriteOperationState};
+use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
-use super::listed_name::ListedName;
+use super::super::volume_outage::through_outages;
+use super::listed_name::{ListedName, listed_path};
+use super::transfer_error::{AtPath, PathedVolumeError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// How many selected sources the preflight reads a link target from at once.
 const SELECTED_READS_AT_ONCE: usize = 16;
@@ -157,6 +161,34 @@ impl LinkCarry {
                 .any(|link| link.as_deref().is_none_or(|link| !counted_as_links.contains(link)))
     }
 
+    /// Why `link` would land nothing, or `None` when it lands as itself or as what it
+    /// leads to. `Err` when neither can be told: the copy would stop on it.
+    async fn lands_nothing(
+        &self,
+        state: &Arc<WriteOperationState>,
+        source_volume: &Arc<dyn Volume>,
+        dest_volume: &Arc<dyn Volume>,
+        link: &AppPath,
+    ) -> Result<Option<SkipReason>, PathedVolumeError> {
+        let opened = through_outages(state, &[source_volume], || async {
+            source_volume.open_read_stream(link).await.map(drop).at_source(link)
+        })
+        .await;
+        let Err(failure) = opened else {
+            return Ok(None);
+        };
+        if let Ok(Some(_)) = self.target_of_listed(state, source_volume, dest_volume, link).await {
+            return Ok(None);
+        }
+        match failure.error {
+            VolumeError::NotFound(_) => Ok(Some(SkipReason::NoContent)),
+            VolumeError::NoContent(_) => Ok(Some(SkipReason::NoContent)),
+            // A link to a folder opens as no file on any backend: it lands as the folder.
+            _ if source_volume.list_directory(link, None).await.is_ok() => Ok(None),
+            _ => Err(failure),
+        }
+    }
+
     async fn destination_holds_links(&self, state: &Arc<WriteOperationState>, dest_volume: &Arc<dyn Volume>) -> bool {
         let Some(dest_root) = &self.dest_root else {
             return false;
@@ -168,29 +200,74 @@ impl LinkCarry {
     }
 }
 
-/// Whether a copy of `source` into `dest_folder` would leave it out as a link whose
-/// target is gone: nothing to copy, and the destination can't hold the link itself.
+/// Why a copy of `source` into `dest_folder` would land nothing at all, or `None` when
+/// something would arrive: `source` is a link whose target is gone (and the destination
+/// can't hold the link itself), or a folder holding at least one of those and no file.
+/// An empty folder is something to land.
 ///
 /// For a caller about to clear the destination FOR that copy (a synchronize run's
-/// type replacement), before anything goes. Everything the engine can't settle
-/// answers `false`, so the copy meets it, and says what's wrong, itself.
-pub(crate) async fn leaves_out_a_broken_link(
+/// type replacement), before anything goes. So a link or a folder that can't be READ
+/// is the `Err` the copy would stop on, met while the old entry still stands. A walk
+/// ends at the first thing that lands, and a stopped operation answers `None`: its
+/// caller checks for that before it clears anything.
+pub(crate) async fn copy_would_land_nothing(
     state: &Arc<WriteOperationState>,
     source_volume: &Arc<dyn Volume>,
     source: &AppPath,
     dest_volume: &Arc<dyn Volume>,
     dest_folder: &AppPath,
-) -> bool {
-    if !matches!(source_volume.entry_kind(source).await, Ok(EntryKind::Symlink))
-        || !matches!(
-            source_volume.open_read_stream(source).await,
-            Err(VolumeError::NotFound(_))
-        )
-    {
-        return false;
+) -> Result<Option<SkipReason>, WriteOperationError> {
+    nothing_to_land(state, source_volume, source, dest_volume, dest_folder)
+        .await
+        .map_err(PathedVolumeError::into_write_error)
+}
+
+/// [`copy_would_land_nothing`], naming what couldn't be read.
+async fn nothing_to_land(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_folder: &AppPath,
+) -> Result<Option<SkipReason>, PathedVolumeError> {
+    // Selects nothing: each link is asked about where the walk meets it.
+    let links = LinkCarry::for_copy(state, source_volume, &[], dest_volume, dest_folder).await;
+    let kind = through_outages(state, &[source_volume], || async {
+        source_volume.entry_kind(source).await.at_source(source)
+    })
+    .await?;
+    let mut pending = match kind {
+        EntryKind::File => return Ok(None),
+        EntryKind::Symlink => return links.lands_nothing(state, source_volume, dest_volume, source).await,
+        EntryKind::Directory => vec![source.to_owned()],
+    };
+    let mut why = None;
+    while let Some(folder) = pending.pop() {
+        if state.stop_or_park_async().await {
+            return Ok(None);
+        }
+        let entries = through_outages(state, &[source_volume], || async {
+            source_volume
+                .list_directory_as_source(&folder)
+                .await
+                .at_source(&*folder)
+        })
+        .await?;
+        for entry in &entries {
+            let path = listed_path(entry).at_source(&*folder)?;
+            if entry.is_symlink {
+                match links.lands_nothing(state, source_volume, dest_volume, &path).await? {
+                    Some(reason) => why = why.or(Some(reason)),
+                    None => return Ok(None),
+                }
+            } else if entry.is_directory {
+                pending.push(path.into_owned());
+            } else if !state.os_junk.leaves_out_str(&entry.name.wire(), false) {
+                return Ok(None);
+            }
+        }
     }
-    let links = LinkCarry::for_copy(state, source_volume, &[source.to_owned()], dest_volume, dest_folder).await;
-    links.selected_target(source).is_none()
+    Ok(why)
 }
 
 /// Makes one link in `folder` on a tracked temp and takes it away again, so a

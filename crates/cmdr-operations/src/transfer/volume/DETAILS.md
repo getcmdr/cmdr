@@ -2555,7 +2555,7 @@ one step that knows, the failed open: the source answered `NotFound`, and `Volum
   finds nothing at the name, so "absent" is asked again of `Volume::entry_kind` before anything is put back.
 - **A moved link to a folder stays when something behind it was left out** (`source_sweep.rs::left_out_under`), selected
   or nested: the destination hasn't got that item, and the link is the person's way to it.
-- **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::leaves_out_a_broken_link`, which a
+- **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::copy_would_land_nothing`, which a
   synchronize run's replacement does (`../../../DETAILS.md` § "Synchronize").
 - **Not covered**: an ADB phone, whose open answers for the link itself, so the gone target shows only mid-read, with no
   errno. `/sdcard` holds no links.

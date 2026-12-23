@@ -11,6 +11,7 @@ use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
 use crate::target_binding::TargetExpectation;
+use crate::transfer::volume::follows_links_test_support::FollowsLinks;
 use crate::types::SourceItemOutcome;
 
 use SyncSide::{Left, Right};
@@ -222,7 +223,7 @@ async fn a_stat_that_follows_links_still_names_the_link() {
             .await
             .expect("the listing's row");
     }
-    let server = follows_links::FollowsLinks {
+    let server = FollowsLinks {
         inner: std::sync::Arc::clone(&rig.left),
     };
     assert!(matches!(
@@ -238,41 +239,120 @@ async fn a_stat_that_follows_links_still_names_the_link() {
     assert!(!events.source_items_done.lock_ignore_poison()[0].source_removed);
 }
 
-/// The local disk, with a stat that answers for what a link leads to.
-mod follows_links {
-    use cmdr_fs::app_path::{AppPath, AppPathBuf};
-    use cmdr_fs::entry::FileEntry;
-    use cmdr_fs::volume::{Presence, Volume, VolumeError};
-    use std::future::Future;
-    use std::pin::Pin;
-    use std::sync::Arc;
+/// A link whose target is there but won't open would stop the copy. It has to stop
+/// the run BEFORE the folder it would replace goes, ❌ never after.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_cannot_be_read_stops_the_run_before_its_folder_goes() {
+    let rig = Rig::local_mem().await;
+    // A link to itself: its target can't be told, which is not the same as gone.
+    symlink("photos", rig.native(Left, "photos")).expect("a looping link");
+    rig.file(Right, "photos/one.jpg", b"one").await;
+    let steps = vec![
+        in_replacement(
+            rig.delete(Right, "photos/one.jpg", SyncDeleteHow::Permanent).await,
+            "photos",
+        ),
+        in_replacement(rig.delete(Right, "photos", SyncDeleteHow::Permanent).await, "photos"),
+        copy_into_replacement(&rig, "photos", "photos").await,
+    ];
 
-    pub(super) struct FollowsLinks {
-        pub(super) inner: Arc<dyn Volume>,
+    let (events, _) = rig.run(steps).await;
+
+    assert_eq!(events.errors.lock_ignore_poison().len(), 1, "the run stops and says so");
+    assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"one"[..]));
+}
+
+/// A link to a folder that's there copies as that folder, so it still replaces what
+/// stands on the other side.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_to_a_folder_still_replaces_a_file() {
+    let rig = Rig::local_mem().await;
+    rig.file(Left, "real/one.jpg", b"one").await;
+    symlink("real", rig.native(Left, "photos")).expect("a working link");
+    rig.file(Right, "photos", b"the old file").await;
+    let steps = vec![
+        in_replacement(rig.delete(Right, "photos", SyncDeleteHow::Permanent).await, "photos"),
+        copy_into_replacement(&rig, "photos", "photos").await,
+    ];
+
+    let (events, _) = rig.run(steps).await;
+
+    assert_eq!(completed(&events), (2, 0));
+    assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"one"[..]));
+}
+
+/// The folder that takes a file's place copies as ONE step, and holds nothing but
+/// broken links: the file would go for an empty folder, so it stays. One real file
+/// anywhere in it, or nothing in it at all, and the replacement goes ahead.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_file_stays_when_the_folder_replacing_it_holds_only_broken_links() {
+    for (beside, stays) in [(None, true), (Some("d/deep/real.txt"), false)] {
+        let rig = Rig::local_mem().await;
+        broken_link(&rig, "d/one").await;
+        broken_link(&rig, "d/deep/two").await;
+        if let Some(rel) = beside {
+            rig.file(Left, rel, b"real").await;
+        }
+        rig.file(Right, "d", b"the only copy").await;
+        let steps = vec![
+            in_replacement(rig.delete(Right, "d", SyncDeleteHow::Permanent).await, "d"),
+            copy_into_replacement(&rig, "d", "d").await,
+        ];
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events);
+        let kept = rig.read(Right, "d").await;
+        assert_eq!(kept.is_some(), stays, "beside the links: {beside:?}");
+        if stays {
+            left_out(&events, &rig.path(Left, "d"));
+            left_out(&events, &rig.path(Right, "d"));
+        } else {
+            assert_eq!(rig.read(Right, "d/deep/real.txt").await.as_deref(), Some(&b"real"[..]));
+        }
     }
 
-    crate::forward_volume_methods!(impl Volume for FollowsLinks, inner => every_other_method {
-        fn as_any(&self) -> &dyn std::any::Any {
-            self
-        }
-        fn local_path(&self) -> Option<AppPathBuf> {
-            None
-        }
-        fn get_metadata<'a>(
-            &'a self,
-            path: &'a AppPath,
-        ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-            Box::pin(async move {
-                std::fs::metadata(crate::testing::std_view(path))
-                    .map_err(|e| VolumeError::from_io_at(&e, crate::testing::std_view(path)))?;
-                self.inner.get_metadata(path).await
-            })
-        }
-        fn exists<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
-            Box::pin(async move { self.get_metadata(path).await.is_ok() })
-        }
-        fn presence<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Presence> + Send + 'a>> {
-            Box::pin(async move { Presence::of(&self.get_metadata(path).await) })
-        }
-    });
+    let rig = Rig::local_mem().await;
+    rig.mkdir(Left, "d").await;
+    rig.file(Right, "d", b"the old file").await;
+    let steps = vec![
+        in_replacement(rig.delete(Right, "d", SyncDeleteHow::Permanent).await, "d"),
+        copy_into_replacement(&rig, "d", "d").await,
+    ];
+    let (events, _) = rig.run(steps).await;
+    assert_eq!(completed(&events).1, 0, "an empty folder is what the person has there");
+}
+
+/// Off a server whose stat follows links, the folder a broken link would have replaced
+/// stays for the reason the link does, ❌ never "it changed".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_kept_for_a_servers_broken_link_says_so() {
+    let rig = Rig::local_mem().await;
+    broken_link(&rig, "photos").await;
+    rig.file(Right, "photos/one.jpg", b"one").await;
+    let mut copy = copy_into_replacement(&rig, "photos", "photos").await;
+    if let SyncStep::Copy { source, .. } = &mut copy {
+        *source = SourceFingerprint::read_remote(&*rig.left, &rig.path(Left, "photos"))
+            .await
+            .expect("the listing's row");
+    }
+    let steps = vec![
+        in_replacement(
+            rig.delete(Right, "photos/one.jpg", SyncDeleteHow::Permanent).await,
+            "photos",
+        ),
+        in_replacement(rig.delete(Right, "photos", SyncDeleteHow::Permanent).await, "photos"),
+        copy,
+    ];
+    let server = FollowsLinks {
+        inner: std::sync::Arc::clone(&rig.left),
+    };
+    rig.engine.volumes().register("root", std::sync::Arc::new(server));
+
+    let (events, _) = rig.run(steps).await;
+
+    assert_eq!(completed(&events), (3, 3));
+    assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"one"[..]));
+    left_out(&events, &rig.path(Left, "photos"));
+    left_out(&events, &rig.path(Right, "photos"));
 }
