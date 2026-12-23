@@ -289,7 +289,7 @@ fn important_folders_rounds_scores_and_keeps_empty_fields_off_the_wire() {
     }];
     let out = build_important_folders(folders, true, overview, &facts(), None);
     assert_eq!(out.folders[0].location.path, "/Users/x/Projects");
-    assert_eq!(out.folders[0].score, 0.912, "rounded to three decimals");
+    assert_eq!(out.folders[0].score, 0.9, "one decimal: a second one counts visits");
     assert!(out.truncated);
     assert_eq!(out.volumes[0].generation, 5);
 

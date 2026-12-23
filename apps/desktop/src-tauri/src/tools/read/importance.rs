@@ -22,8 +22,8 @@ use crate::location::resolve::{LocationInput, LocationMiss, VolumeFacts, resolve
 use crate::location::same_share::Via;
 use crate::location::store_path::{from_store_path, to_store_path};
 use crate::tools::resources::importance::{
-    PathImportance, RankedFolder, RankedScope, VolumeOverview, snapshot_overview, snapshot_path_on, snapshot_threshold,
-    snapshot_top,
+    PathImportance, RankedFolder, RankedScope, VolumeOverview, agent_score, snapshot_overview, snapshot_path_on,
+    snapshot_threshold, snapshot_top,
 };
 use crate::tools::resources::volumes::VolumeKind;
 use crate::tools::{ToolError, ToolResult};
@@ -39,11 +39,6 @@ fn app_location(volume_id: &str, store_path: &str, root: &str) -> Option<Locatio
         volume_id: volume_id.to_string(),
         path,
     })
-}
-
-/// A score to three decimals: more digits are noise, and cost tokens.
-fn rounded(score: f64) -> f64 {
-    (score * 1000.0).round() / 1000.0
 }
 
 fn to_value(result: &impl Serialize) -> ToolResult {
@@ -159,7 +154,7 @@ pub(crate) fn build_important_folders(
         };
         let row = RankedFolderOut {
             location,
-            score: rounded(f.score),
+            score: agent_score(f.score),
             why: f.why,
             folded: f.folded,
             via: (target.id != f.volume_id).then(|| Via {
@@ -519,7 +514,7 @@ pub(crate) fn folder_importance_on(
                 .unwrap_or(0);
             scored_result(
                 resolved.location,
-                rounded(weight.score.value()),
+                agent_score(weight.score.value()),
                 weight.as_of_generation,
                 recompute,
                 why,

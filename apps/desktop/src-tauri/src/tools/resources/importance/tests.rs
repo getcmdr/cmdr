@@ -251,7 +251,7 @@ fn threshold_caps_rows_and_flags_truncation() {
     assert!(truncated, "more rows existed than the cap");
 
     let note = "more folders match";
-    let text = build_ranked_text("Folders scoring at or above 0.000:", &folders, Some(note));
+    let text = build_ranked_text("Folders scoring at or above 0:", &folders, Some(note));
     assert!(text.contains(note), "the truncation note is rendered");
 }
 
@@ -271,7 +271,7 @@ fn threshold_below_cap_is_not_truncated() {
     let (folders, truncated) = snapshot_threshold(dir.path(), 0.5, RankedScope::default(), now).expect("threshold");
     assert!(!truncated, "fewer than the cap ⇒ no truncation");
     assert!(
-        folders.iter().all(|f| f.score >= 0.5),
+        folders.iter().all(|f| agent_score(f.score) >= 0.5),
         "only folders at or above the threshold"
     );
 }
@@ -444,6 +444,43 @@ fn under_reads_only_that_subtree_through_the_snapshot() {
     assert!(
         text.contains("under '/Users/test/Documents'"),
         "the header names the scope: {text}"
+    );
+}
+
+/// Each visit adds a hundredth to the score and everything else about a folder is there to read, so
+/// an exact score IS the count, and a threshold that compares exactly finds it digit by digit. An
+/// agent gets a score too coarse for that, whichever way it asks.
+#[test]
+fn no_score_an_agent_reads_counts_the_visits() {
+    let now = 1_000_000;
+    let path = "/Users/test/ledger";
+    let shown = |visits: u32| {
+        let dir = tempfile::tempdir().expect("temp dir");
+        let mut signals = FolderSignals::neutral();
+        signals.path_class = PathClass::UserContent;
+        signals.visit_count = Some(visits);
+        write_db(dir.path(), "root", &[(path, signals)], now);
+
+        let one = build_path_text(path, &snapshot_path(dir.path(), &BootDisk::here(), path, now));
+        let top = snapshot_top(dir.path(), 5, RankedScope::default(), now).expect("a ranking");
+        let reached: Vec<bool> = (0..=200)
+            .map(|step| {
+                let threshold = f64::from(step) / 200.0;
+                let (folders, _) =
+                    snapshot_threshold(dir.path(), threshold, RankedScope::default(), now).expect("a ranking");
+                !folders.is_empty()
+            })
+            .collect();
+        (one, build_ranked_text("Top:", &top, None), reached)
+    };
+
+    let every_count: Vec<_> = (0..=10).map(shown).collect();
+    let mut different = every_count.clone();
+    different.dedup();
+    assert!(
+        different.len() <= 2,
+        "eleven visit counts give {} different answers",
+        different.len()
     );
 }
 
