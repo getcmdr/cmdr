@@ -361,7 +361,7 @@ pub fn on_urls_opened(app: &AppHandle<Wry>, urls: Vec<tauri::Url>) {
 pub(crate) fn take_requests(app: &AppHandle<Wry>, requests: Vec<RevealRequest>) {
     // With the main window gone in the background, the raise rebuilds it, and the requests
     // park until its frontend drains them.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         if let Err(err) = crate::background::open_main_window(app) {
             log::warn!(target: "reveal", "Couldn't open the main window for a reveal: {err}");
         }
