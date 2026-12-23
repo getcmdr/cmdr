@@ -13,7 +13,7 @@ Same filenames as the macOS arm. `mod.rs` holds the orchestrators (`list_locatio
 plus `enrich_from_volume_registry`; keep it in step with the macOS twin, the frontend doesn't branch on platform),
 `watcher.rs` (the mount-table watch; diffs known state, registers with `VolumeManager`, emits `volume-mounted` /
 `volume-unmounted`), `gvfs_watcher.rs` (the same for GVFS shares, over D-Bus), `gvfs_shares.rs` (which GVFS shares are
-mounted).
+mounted), `gvfs_tracker.rs`.
 
 ## Must-knows
 

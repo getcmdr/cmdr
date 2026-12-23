@@ -147,3 +147,21 @@ fn a_share_is_known_by_the_paths_a_sandbox_gave_it() {
     let another_filesystem = "70 60 0:56 / /run/host/gvfs rw - tmpfs tmpfs rw\n";
     assert!(places(another_filesystem).is_empty());
 }
+
+/// An app that opens an `smb://` address has no file under the FUSE mount, only the socket GVFS
+/// handed it.
+#[test]
+fn a_process_with_a_file_open_through_gvfs_itself_uses_the_share() {
+    use std::os::unix::net::UnixStream;
+
+    let (_dir, root) = share("open-files-gvfs-itself");
+    let (_daemons, apps) = UnixStream::pair().unwrap();
+    let link = fs::read_link(format!("/proc/self/fd/{}", std::os::fd::AsRawFd::as_raw_fd(&apps))).unwrap();
+    let inode = gvfs_clients::socket_inode(&link).unwrap();
+    let saving = Sleeper::start(|command| {
+        command.stdin(Stdio::from(std::os::fd::OwnedFd::from(apps)));
+    });
+
+    assert_eq!(pids_using(&root, &HashSet::from([inode])), Some(vec![saving.0.id()]));
+    assert_eq!(pids_using(&root, &HashSet::new()), Some(Vec::new()));
+}

@@ -1,6 +1,7 @@
 //! Linux: `umount` for a mount in the mount table, `gio mount -u` for a GVFS share
 //! (`gvfs_unmount.rs`), and `/sys/block/*/removable` through the location list.
 
+mod gvfs_clients;
 mod gvfs_unmount;
 mod open_files;
 mod rights;

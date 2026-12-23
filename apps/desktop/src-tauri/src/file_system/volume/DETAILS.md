@@ -1022,11 +1022,30 @@ unmounting, by path, since a share mounted as a guest and with an account is two
 - **A sandbox has its own paths.** Bubblewrap (Flatpak's too) and rootless containers can mount the share, or a folder of
   it, anywhere, and `/proc/<pid>/fd` then spells it their way. So a process in another mount namespace is matched by
   where its own `mountinfo` puts GVFS's device (bubblewrap 0.9.0, `--bind … /run/host/gvfs`, 2026-12-23).
-- What the walk can't see: an app that talks to GVFS without FUSE (GNOME Files, or anything opening an `smb://` address)
-  has no open file in `/proc`. `gio` still refuses while such an app has a request running, but one between two writes is
-  cut off, as by any other unmount on that desktop (`gio save` fed slowly: "Broken pipe", the file cut short, same setup).
-  A process that opens a file after the walk and before the unmount, too, and one that hides from `/proc`
-  (`PR_SET_DUMPABLE`) or holds a file by a memory mapping alone.
+- **An app that talks to GVFS without FUSE has no open file in `/proc`, but it has a socket**
+  (`eject/platform/gvfs_clients.rs`, #2345). GNOME Files does that, and anything else opening an `smb://` address. For
+  each file such an app opens, the share's `gvfsd-smb` makes a `socketpair` and hands it one end, until the app closes
+  the file (`daemon/gvfschannel.c`). An app that's only connected has a D-Bus connection there, whose listening end has
+  an address. So a pair with no address at either end is an open file, and its holder counts like any other: refused
+  and named. `volumes/platform/linux/gvfs_tracker.rs` finds the `gvfsd-smb` (one per share), and `sock_diag(7)` the
+  other end of each of its sockets, as any account.
+  - Evidence (gvfs 1.54.4, Samba 4.19, Nautilus 46.4 under Xvfb, all as a plain user, 2026-12-23): in every one of 80
+    rounds, a `gio save` between two writes was named and its share kept, with an idle Nautilus window open on the
+    share, which then didn't stop the unmount. Nautilus held a pair for as long as it copied a file there, and none
+    while idle, with thumbnails on for remote folders too. An app saving to another share of the same server changed
+    nothing. eog, gedit, GNOME Text Editor, and Evince held a pair for under half a second, while loading, which the
+    retries of a refused unmount outlast. `on_a_real_share_a_saving_app_stops_the_unmount_and_an_idle_one_doesnt`
+    repeats the first part.
+  - It stays quick: with 16,000 more unix sockets open, finding the pairs took 14 ms on average, 27 ms at most (5 ms and
+    27 ms without them; a debug build on four busy cores). Each socket is asked about on its own, ❌ never the whole
+    list.
+  - Readers count too, as they do under FUSE: the kernel can't tell which way a file is open, and an unmount cuts both
+    off. Cmdr's own pairs never count, since it writes to a share through FUSE alone.
+  - `gvfsd-*` processes don't count: `gvfsd-fuse` has a pair for each file an app has open under FUSE.
+  - Whatever can't be asked (no session bus, no `sock_diag`, a `gvfsd` silent for a second) finds nobody, and the
+    unmount goes on as the desktop's own would. ❌ Never a refusal over a guess.
+- What the walk still can't see: a process that opens a file after the walk and before the unmount, and one that hides
+  from `/proc` (`PR_SET_DUMPABLE`) or holds a file by a memory mapping alone.
 - ❗ **`gio`'s exit 0 counts only once the folder is gone** from the list, and a list that can't be read (a frozen
   `gvfsd-fuse`) leaves `gio`'s word, which is `gvfsd`'s.
 - **A dead server costs 20 s**: GVFS waits that long for it, then unmounts anyway (same setup, `smbd` stopped). With a

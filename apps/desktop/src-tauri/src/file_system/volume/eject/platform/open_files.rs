@@ -6,6 +6,7 @@
 //! (`prctl(PR_SET_DUMPABLE)`, as `ssh-agent` does). A file that's only memory-mapped goes unseen, as
 //! in macOS's walk: listing a process's mappings can block on a process that's stuck in one.
 
+use std::collections::HashSet;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
@@ -13,6 +14,7 @@ use std::path::{Path, PathBuf};
 use cmdr_local::linux_mounts;
 
 use super::super::super::holders::{HolderKind, VolumeHolder};
+use super::gvfs_clients;
 
 /// What the kernel puts after the path of an open file that was deleted.
 const DELETED: &[u8] = b" (deleted)";
@@ -24,14 +26,19 @@ pub(super) fn pids_under(root: &Path) -> Option<Vec<u32>> {
 }
 
 /// The processes an unmount of the GVFS share at `share_root` would cut off: [`pids_under`] it,
-/// and under any other place a sandbox or a container sees the share at. `None` when `/proc` can't
-/// be listed.
+/// under any other place a sandbox or a container sees the share at, and those with a file there
+/// open through GVFS itself, without its FUSE mount. `None` when `/proc` can't be listed.
 ///
 /// ❗ Cmdr itself counts only for a file it's WRITING. Everything else it holds is read-only and
 /// can last: a viewer window keeps its file open for as long as it's up, and a listing stuck on a
 /// dead share never ends. Either would keep the share mounted for good, and cutting it off loses
 /// nothing.
 pub(super) fn pids_using_share(share_root: &Path) -> Option<Vec<u32>> {
+    pids_using(share_root, &gvfs_clients::open_file_sockets(share_root))
+}
+
+/// [`pids_using_share`], given the `sockets` that stand for a file open through GVFS itself.
+fn pids_using(share_root: &Path, sockets: &HashSet<u32>) -> Option<Vec<u32>> {
     let ours = std::process::id();
     let our_mounts = fs::read_link("/proc/self/ns/mnt").ok();
     let gvfs = share_root
@@ -50,8 +57,14 @@ pub(super) fn pids_using_share(share_root: &Path) -> Option<Vec<u32>> {
             }
             _ => Vec::new(),
         };
+        let is_there =
+            |target: &Path| target.starts_with(share_root) || elsewhere.iter().any(|place| target.starts_with(place));
+        let is_open_through_gvfs = |target: &Path| {
+            gvfs_clients::socket_inode(target).is_some_and(|inode| sockets.contains(&inode))
+                && !gvfs_clients::is_gvfs_itself(pid)
+        };
         is_under(pid, |link| {
-            links_under(link, share_root) || elsewhere.iter().any(|place| links_under(link, place))
+            fs::read_link(link).is_ok_and(|target| is_there(&target) || is_open_through_gvfs(&target))
         })
     })
 }
