@@ -74,7 +74,7 @@ pub fn mtp_waiting_volume_id(device_id: &str) -> VolumeId {
 /// This is the ONE place volume-id parsing happens; every caller that needs the
 /// device id or storage id goes through here rather than re-implementing a split.
 ///
-/// Reads an id or its text, like the registry\'s lookups: nothing here names a volume.
+/// Reads an id or its text, like the registry's lookups: nothing here names a volume.
 pub fn split_volume_id(volume_id: &(impl Borrow<str> + ?Sized)) -> Option<(&str, u32)> {
     let (device_id, storage_str) = volume_id.borrow().rsplit_once(':')?;
     let storage_id = storage_str.parse::<u32>().ok()?;

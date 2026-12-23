@@ -66,11 +66,9 @@ fn a_registered_volumes_reconnect_is_an_arrival() {
     });
 
     let host = volume_host();
-    host.events()
-        .connection_changed(id.as_str(), VolumeConnection::Disconnected);
+    host.events().connection_changed(&id, VolumeConnection::Disconnected);
     assert!(arrived.lock_ignore_poison().is_empty(), "a drop is no arrival");
-    host.events()
-        .connection_changed(id.as_str(), VolumeConnection::Connected);
+    host.events().connection_changed(&id, VolumeConnection::Connected);
     assert_eq!(*arrived.lock_ignore_poison(), [id.as_str()]);
 
     volumes().unregister(id.as_str());
