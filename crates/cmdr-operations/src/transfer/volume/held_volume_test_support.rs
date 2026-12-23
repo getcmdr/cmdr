@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::MetadataAsk;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
 use tokio_util::sync::CancellationToken;
@@ -171,6 +172,15 @@ crate::forward_volume_methods!(impl Volume for HeldVolume, inner => every_other_
     }
 
     fn open_read_stream_with_hint<'a>(&'a self, path: &'a AppPath, _size_hint: Option<u64>) -> Opened<'a> {
+        self.open_read_stream(path)
+    }
+
+    fn open_read_stream_for_copy<'a>(
+        &'a self,
+        path: &'a AppPath,
+        _size_hint: Option<u64>,
+        _ask: MetadataAsk,
+    ) -> Opened<'a> {
         self.open_read_stream(path)
     }
 

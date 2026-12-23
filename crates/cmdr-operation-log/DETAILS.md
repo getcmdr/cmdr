@@ -863,6 +863,9 @@ because of what stands somewhere else**, and it does that only on a record's wor
 - **The runner answers `ActRefusal::MovedCopyStays`** with both files' looks (`HalfMoved`: size, date, node), read after
   the copy landed, and the planner stores them on the row (`operation_items.came_home`, `src/store/came_home.rs`) with
   the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
+- **A moved copy saved over while its bytes were on their way home** isn't deleted in the first place: the save isn't in
+  what came home. `move_file_across_volumes` looks at it before the read and again before the delete, and a different
+  look is `BothKept` (`HalfMoved::refused` is `None`).
 - **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
   cuts off has to know its own file at home again.
 - **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND

@@ -73,13 +73,29 @@ pub(crate) async fn move_file_across_volumes(
     // ❗ Read before the removal, which can take long to be refused: what's there a while
     // later may be somebody else's.
     let landed = FileLook::at(dest_volume.as_ref(), dest_app).await;
-    match source_volume.delete(source_app).await {
-        Ok(()) | Err(VolumeError::NotFound(_)) => Ok(()),
-        Err(refused) => Err(MoveFileRefusal::SourceStays(Box::new(HalfMoved {
+    let stays = |refused| {
+        Err(MoveFileRefusal::SourceStays(Box::new(HalfMoved {
             source,
             landed,
             refused,
-        }))),
+        })))
+    };
+    // ❗ Someone may have saved over the source while its bytes were on their way, minutes for a
+    // big file. The save isn't in what landed, so the source is the only place it is.
+    let dated = source.size.is_some() && source.modified_at.is_some();
+    if dated && FileLook::at(source_volume.as_ref(), source_app).await != source {
+        // A source that's gone by now is what the removal is for.
+        if matches!(
+            source_volume.get_metadata(source_app).await,
+            Err(VolumeError::NotFound(_))
+        ) {
+            return Ok(());
+        }
+        return stays(None);
+    }
+    match source_volume.delete(source_app).await {
+        Ok(()) | Err(VolumeError::NotFound(_)) => Ok(()),
+        Err(refused) => stays(Some(refused)),
     }
 }
 
@@ -88,6 +104,6 @@ pub(crate) async fn move_file_across_volumes(
 pub(crate) enum MoveFileRefusal {
     /// The destination has nothing, and the source is as it was.
     NotMoved(VolumeError),
-    /// The file landed whole, and its source couldn't be removed.
+    /// The file landed whole, and its source couldn't be removed, or changed meanwhile.
     SourceStays(Box<HalfMoved>),
 }

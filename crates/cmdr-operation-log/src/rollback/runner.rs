@@ -151,15 +151,16 @@ pub enum InverseAct<'a> {
     },
 }
 
-/// A move that copied its file whole and then couldn't remove what it copied from.
+/// A move that copied its file whole and then couldn't remove what it copied from, or ❌ mustn't.
 #[derive(Debug)]
 pub struct HalfMoved {
     /// What it copied from, read before its bytes were.
     pub source: FileLook,
     /// What landed, read before the removal was tried.
     pub landed: FileLook,
-    /// Why the source stays.
-    pub refused: VolumeError,
+    /// Why its removal was refused; `None` when none was tried, since the source changed while
+    /// it was copied.
+    pub refused: Option<VolumeError>,
 }
 
 /// Why a decided act didn't happen.

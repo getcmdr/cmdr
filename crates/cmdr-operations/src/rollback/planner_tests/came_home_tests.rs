@@ -332,6 +332,25 @@ async fn a_save_while_the_bytes_are_read_keeps_both() {
     assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
 }
 
+/// ❗ Saved over while its bytes were on their way home: what came home is the version from before,
+/// and the only copy of the save is the one the move back would delete.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_saved_over_while_it_is_copied_home_stays() {
+    let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| v).await;
+    let there = Arc::clone(&moved.there);
+    moved.held.once_opened(move || {
+        there.replace_file_from_outside(app_path!("/moved/a.jpg"), b"mine!".to_vec(), MT + 60);
+    });
+
+    let report = moved.rig.rollback("op").await;
+    assert_eq!(reasons(&report), [SkipReason::BothKept], "{report:?}");
+    assert_eq!(read(&moved.home, "/home/a.jpg").await, b"photo");
+    assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
+    assert!(moved.held.tried().is_empty(), "no removal tried");
+
+    moved.assert_kept_by_the_next_undo("saved while copied").await;
+}
+
 /// Reading both can take minutes, so a stop ends it. Nothing is deleted, and the record stays for
 /// the next undo.
 #[tokio::test(start_paused = true)]

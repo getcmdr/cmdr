@@ -345,7 +345,7 @@ async fn restore_move(
                 moved: half.source,
                 at: super::super::now_secs(),
             });
-            ItemResult::Skipped(moved_copy_stays(&half.refused))
+            ItemResult::Skipped(half.refused.as_ref().map_or(SkipReason::BothKept, moved_copy_stays))
         }
         Err(ActRefusal::Volume(VolumeError::AlreadyExists(_))) => {
             ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
