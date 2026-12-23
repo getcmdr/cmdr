@@ -143,10 +143,10 @@ so notifications from a dev build are attributed to Terminal, not Cmdr. Test thi
 ## Global go-to-latest hotkey
 
 Default `⌃⌥⌘J` on macOS and the same chord spelled `Ctrl+Alt+Super+J` on Windows and Linux (the setting's
-`platformDefault`; Rust's startup read mirrors it as `downloads::runtime::DEFAULT_BINDINGS`). The on/off switch lives
-under Behavior > Notifications > Go to latest download (a plain `Switch`, its description references the live binding
-via `global-shortcut-description.ts`); the combo is edited under Keyboard shortcuts via `GlobalShortcutRow.svelte`. Both
-surfaces call `set_global_go_to_latest_shortcut(enabled, binding)` for live-apply.
+`platformDefault`; Rust's startup read mirrors it as `settings::go_to_latest_shortcut::DEFAULT_BINDINGS`). The on/off
+switch lives under Behavior > Notifications > Go to latest download (a plain `Switch`, its description references the
+live binding via `global-shortcut-description.ts`); the combo is edited under Keyboard shortcuts via
+`GlobalShortcutRow.svelte`. Both surfaces call `set_global_go_to_latest_shortcut(enabled, binding)` for live-apply.
 
 **First-trigger warn toast**: persistent, level `warn`. Fires only when the hotkey triggered AND
 `acknowledged === false`. The bridge flips `acknowledged = true` BEFORE opening the toast so back-to-back presses don't
