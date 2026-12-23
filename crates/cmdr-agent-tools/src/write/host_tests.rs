@@ -15,7 +15,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::file_identity::{FileId, Follow};
 
-use crate::host::{ContentGate, PlaceIdentity, Tags, VolumeFactsSource, WriteTargetRefusal};
+use crate::host::{ContentGate, HostBuilder, PlaceIdentity, Tags, VolumeFactsSource, WriteTargetRefusal};
 
 /// What a gate's async methods return.
 type GateFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
@@ -224,6 +224,16 @@ pub(crate) fn write_host_gated(
     tags: Option<Arc<dyn Tags>>,
     gate: Option<Arc<dyn ContentGate>>,
 ) -> Host {
+    write_host_builder(engine, volumes, tags, gate).build()
+}
+
+/// [`write_host_gated`], for a cell with one more answer to add.
+pub(crate) fn write_host_builder(
+    engine: &TestOperations,
+    volumes: Vec<VolumeFact>,
+    tags: Option<Arc<dyn Tags>>,
+    gate: Option<Arc<dyn ContentGate>>,
+) -> HostBuilder {
     let mut builder = Host::builder(tokio::runtime::Handle::current(), TEST_RESULT_TOKENS)
         .engine((**engine).clone())
         .volume_facts(Arc::new(FixedFacts(VolumeFacts {
@@ -236,5 +246,5 @@ pub(crate) fn write_host_gated(
     if let Some(gate) = gate {
         builder = builder.content_gate(gate);
     }
-    builder.build()
+    builder
 }

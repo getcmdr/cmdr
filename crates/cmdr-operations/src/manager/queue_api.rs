@@ -14,6 +14,15 @@ impl Operations {
         self.manager().list()
     }
 
+    /// Resolves once the engine has let go of `operation_id`. An operation's end is
+    /// journaled and announced a moment before it leaves the list, and until then it
+    /// may still hold its place in the queue, so whoever acts on the ending waits
+    /// here. It resolves at once for an operation that isn't on the list; the wait
+    /// for one that's still working is as long as its work, so bound it.
+    pub async fn operation_left_the_list(&self, operation_id: &OperationId) {
+        self.manager().left_the_list(operation_id).await;
+    }
+
     /// Whether an operation still needs `volume_id`: one the manager holds,
     /// Queued, Running, or Paused, or an external transfer (a drag-out) reading
     /// from it.

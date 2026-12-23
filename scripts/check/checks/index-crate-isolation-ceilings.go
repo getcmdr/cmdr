@@ -867,11 +867,16 @@ var surfaceGuardedCrates = []struct {
 		// (#2301): `MayBeDeletedItems`, which the trash's endings carry and the app's
 		// `move_to_trash` command returns, so it has to name it. Where the item landed
 		// (`TrashLanding`) stays private.
+		//
+		// Raised to 74 methods on 2026-12-23 for `operation_left_the_list` (#2342): resolves
+		// once the engine let go of an operation. Its end is announced a moment before, so an
+		// agent that takes it back right away has to wait, and only the engine knows when the
+		// record goes. A caller polling `list_operations` would be the alternative.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   131,
-			HandleMethods:  73,
+			HandleMethods:  74,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

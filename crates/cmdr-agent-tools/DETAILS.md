@@ -338,6 +338,12 @@ operation the engine holds (queued, running, paused), then runs `Operations::rol
 `volumeUnavailable`), so a refusal comes before anyone is asked. The answer is `undo_operations`' tally, credited to
 `CallCtx.initiator`; `dryRun` answers what would come back and whether it needs a person's yes, and starts nothing.
 
+An operation that just ended is still on the engine's list for a moment, after its end is journaled and announced, and
+`operation_status` calls it settled from then on. A rollback asked for in that moment (the settled record or the journal
+says it ended) waits up to a second for `Operations::operation_left_the_list`, then goes on, or answers `stillRunning`
+if it's still there. ❌ Never roll back before it has left: it may still hold its place in the queue. One that's really
+running, queued, or paused is refused at once.
+
 - **Whose operation decides who may say yes.** A person's yes (`Consent::AgreedRollback`, which carries the operation id
   the question named, and the protected ground it named; a yes to another id is the host's break) covers any operation.
   With nobody to ask, a call runs only when NO agent is identified (`CallCtx.agent` is `None`: the debug door in a build
