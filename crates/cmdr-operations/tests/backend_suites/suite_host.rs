@@ -7,6 +7,9 @@
 //! file both sides compile reaches its host through `super::suite_host`, ❌ never through
 //! something only one of them has.
 //!
+//! What it answers is held in place without Docker by `suite_host_test.rs`: a cell on a
+//! live server stays green at the wrong width or with a reconnect nobody hears.
+//!
 //! ❗ Where this answers less than the app's registry (nothing routes: a `.zip` is a
 //! plain file), a cell that needs the routing stays in the app: `DETAILS.md` § "The
 //! backend suites".
@@ -21,9 +24,11 @@ use cmdr_fs::volume::host::settings::{BackendName, BackendSettings};
 use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_operation_log::rollback::VolumeLookup;
 use cmdr_operations::Operations;
-use cmdr_operations::host::VolumeAnswer;
-use cmdr_operations::host::testing::{APP_SMB_WIDTH, FakeVolumes, PaneListings, RecordingEngineEvents};
+use cmdr_operations::host::testing::{FakeVolumes, PaneListings, RecordingEngineEvents};
+use cmdr_operations::host::{OperationVolumes, VolumeAnswer};
 use cmdr_operations::testing::TestOperationLog;
+
+use super::smb_test_support::APP_SMB_WIDTH;
 
 /// The registry every engine here resolves its volume ids in.
 static VOLUMES: LazyLock<SuiteVolumes> = LazyLock::new(SuiteVolumes::new);
@@ -96,6 +101,11 @@ impl SuiteVolumes {
         self.0.register(id.as_str(), volume);
     }
 
+    /// Tells `listener` each id that arrives, a reconnect in place included.
+    pub(crate) fn on_arrival(&self, listener: impl Fn(&str) + Send + Sync + 'static) {
+        self.0.on_volume_arrival(Box::new(listener));
+    }
+
     /// Takes `id` out and retires its volume.
     pub(crate) fn unregister(&self, id: &str) {
         let left = VolumeLookup::get(&*self.0, id);
@@ -129,7 +139,8 @@ impl VolumeEventSink for ArrivalOnReconnect {
 }
 
 /// The widths the app runs its backends at. SMB's is the one that's a setting, and the
-/// other servers' four is `cmdr-fs`' built-in answer too.
+/// other servers' four is `cmdr-fs`' built-in answer too. The app holds both to its own
+/// table (`operations_host/backend_suites/suite_host.rs`).
 struct AppWidths;
 
 impl BackendSettings for AppWidths {

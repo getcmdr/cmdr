@@ -21,6 +21,12 @@ pub(crate) use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
 use super::network_transfer_test_support::place_on;
 use cmdr_smb::volume::SmbVolume;
 
+/// How many operations the app runs at once on an SMB volume until the person moves the
+/// setting. The engine's suites run at it (`suite_host.rs`), since some of their cells need
+/// a window this wide. The app compiles this file too and holds it to its own setting
+/// (`operations_host/backend_suites/suite_host.rs`).
+pub(crate) const APP_SMB_WIDTH: usize = 10;
+
 /// Connects to the fixture container's `public` share, wired to this suite's host.
 ///
 /// Shadows the crate's detached-host builder of the same name, so a suite on

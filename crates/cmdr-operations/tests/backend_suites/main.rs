@@ -24,8 +24,10 @@
     reason = "tests drive the engine from their own threads and tasks, as a host would"
 )]
 
-// The engine, registry, and volume host every cell runs under.
+// The engine, registry, and volume host every cell runs under, and what holds their answers
+// to the app's.
 mod suite_host;
+mod suite_host_test;
 
 // The sources the cancel scenarios hold still at a chunk boundary.
 mod network_gated_source_test_support;
