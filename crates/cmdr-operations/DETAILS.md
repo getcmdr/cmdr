@@ -1429,11 +1429,13 @@ say, over Cmdr's own connection, so `share_links.rs` settles that before anythin
 
 **What a start gets** from `share_links::way_into(host, volume_id, paths, accepted)`:
 
-- `AsAsked`: no share is involved, nothing selected is a folder, or nobody can tell and the person said to go on.
+- `AsAsked`: no share is involved, nothing selected is a folder, or no connection can be asked and the person said to go
+  on.
 - `Direct { volume_id, volume }`: the share's direct connection now serves the id, so the VOLUME engines run, which ask
   the server about each folder right before they go in (`hidden_links.rs`, § "A link is a leaf" in
   `src/delete/DETAILS.md`). A link goes as a link. ❗ Run on this `volume`, ❌ never on whatever serves the id a moment
-  later.
+  later. Also where the server is too old to tell every link and the person said to go on: it gives most of them away
+  (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"), and the mount none.
 - `FoldersMayBeLinks { why }`, before anything is removed. `why` is a `LinkDoubt`: a switch that's off
   (`is_switched_off`) can't be accepted away; the rest (`ServerTooOld`, `SignInNeeded`, `NotReachable`) can, with
   `accept_hidden_links`, which only a person's press sets. An agent's answers clear it (`held_to_its_answers`).

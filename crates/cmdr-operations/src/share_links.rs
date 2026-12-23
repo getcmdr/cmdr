@@ -32,9 +32,10 @@ const KIND_QUESTIONS_AT_ONCE: usize = 16;
 /// How an operation reaches the folders it's about to remove.
 pub(crate) enum WayIn {
     /// As it would have without this check: no share is involved, nothing in the selection is a
-    /// folder, or nobody can tell and the person agreed to go on.
+    /// folder, or there's no connection to ask over and the person agreed to go on.
     AsAsked,
-    /// Over the share's direct connection, which now serves this volume id.
+    /// Over the share's direct connection, which now serves this volume id. Also where its server is
+    /// too old to tell every link and the person agreed to go on.
     Direct { volume_id: String, volume: Arc<dyn Volume> },
 }
 
@@ -74,13 +75,14 @@ pub(crate) async fn way_into(
     let Some(volume) = volumes.get(reads).or_else(|| volumes.get(volume_id)) else {
         return Ok(WayIn::AsAsked);
     };
+    // The folder in doubt, why, and the direct connection where there is one all the same.
     let doubt = if volume.backend_kind().listings_mark_links() {
         // The OS's mount. A selection of files holds no folder to go into, so nothing is dialed.
         let Some(folder) = first_folder(&volume, paths).await else {
             return Ok(WayIn::AsAsked);
         };
         match volumes.connect_share(&share).await {
-            Err(why) => Some((folder, why)),
+            Err(why) => Some((folder, why, None)),
             Ok(()) => match volumes.get(&share).filter(|_| by_its_name) {
                 Some(direct) if !direct.backend_kind().listings_mark_links() => {
                     match tells(host, &share, &direct, paths).await {
@@ -90,34 +92,41 @@ pub(crate) async fn way_into(
                                 volume: direct,
                             });
                         }
-                        Err(why) => Some((folder, why)),
+                        Err(why) => Some((folder, why, Some(direct))),
                     }
                 }
                 // Handed back to the mount since: the answer went with the connection. Or it
                 // can't read `paths` as they're spelled.
-                _ => Some((folder, LinkDoubt::NotReachable)),
+                _ => Some((folder, LinkDoubt::NotReachable, None)),
             },
         }
     } else {
         match tells(host, &share, &volume, paths).await {
             Ok(()) => None,
-            Err(why) => first_folder(&volume, paths).await.map(|folder| (folder, why)),
+            Err(why) => (first_folder(&volume, paths).await).map(|folder| (folder, why, Some(Arc::clone(&volume)))),
         }
     };
     match doubt {
-        Some((folder, why)) if why.is_switched_off() || !accepted => Err(WriteOperationError::FoldersMayBeLinks {
+        Some((folder, why, _)) if why.is_switched_off() || !accepted => Err(WriteOperationError::FoldersMayBeLinks {
             path: failed_path_text(folder),
             share: label.unwrap_or_else(|| volumes.get(&share).unwrap_or(volume).name().to_string()),
             volume_id: share,
             why,
         }),
-        Some(_) => {
+        Some((_, why, direct)) => {
             log::info!(
                 target: "share_links",
                 "nobody can tell links from folders on share={:?}; the person chose to go on",
                 cmdr_fs::log_private::LogPrivate::volume(&share)
             );
-            Ok(WayIn::AsAsked)
+            Ok(match direct.filter(|_| why == LinkDoubt::ServerTooOld) {
+                // A server too old to tell every link gives most of them away, through the mount none.
+                Some(volume) => WayIn::Direct {
+                    volume_id: share,
+                    volume,
+                },
+                None => WayIn::AsAsked,
+            })
         }
         None => Ok(WayIn::Direct {
             volume_id: share,

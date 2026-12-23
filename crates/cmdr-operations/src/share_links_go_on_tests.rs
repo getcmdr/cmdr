@@ -322,6 +322,36 @@ async fn a_direct_connection_to_an_old_server_asks_like_a_mount_does() {
     rig.assert_nothing_moved("an old server, directly");
 }
 
+/// The person's yes to an old server isn't a reason to stop asking it: what it does give away still
+/// keeps its files, in an overwrite and a merge too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn going_on_anyway_still_takes_an_old_servers_hints() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let hinting = |name: &str| Rig::new(name, Ok(Reached::DirectlyOnAServerWithHints));
+
+    let rig = hinting("hint-overwrite");
+    let file = rig.disk.join("picked");
+    std::fs::write(&file, b"a file now").expect("write");
+    rig.transfer(false, ("root", file), (SHARE, rig.share.to_path_buf()), true)
+        .await
+        .expect("a file over a folder");
+    assert_eq!(std::fs::read(rig.at("picked")).expect("landed"), b"a file now");
+    rig.assert_target_kept("an overwrite");
+
+    let rig = hinting("hint-merge");
+    let target = rig.make_room_for_a_merge();
+    rig.transfer(true, (SHARE, rig.at("picked")), (SHARE, target), true)
+        .await
+        .expect("a merge");
+    rig.assert_target_kept("a merge");
+
+    let rig = hinting("hint-delete");
+    rig.delete("root", "picked", true).await.expect("a delete");
+    rig.assert_target_kept("a delete");
+}
+
 /// Switched off between the connection and the question: the person's own switch, so they're
 /// refused, ❌ never asked to go on, and a yes from before doesn't count either.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

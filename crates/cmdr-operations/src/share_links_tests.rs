@@ -45,6 +45,8 @@ enum Reached {
     Directly,
     /// The same, to a server too old to.
     DirectlyOnAnOldServer,
+    /// The same, to an old server that still gives most links away when asked.
+    DirectlyOnAServerWithHints,
     /// The same, and the person switched it off just now.
     DirectlyUntilSwitchedOff,
 }
@@ -64,7 +66,8 @@ impl PlayedShare {
     /// The server's own word on `path`, which only a direct connection to a current one gives. Read
     /// off the disk: `hide_links_under` hides it from every volume over the folder.
     fn names_a_link(&self, path: &AppPath) -> bool {
-        self.reached == Reached::Directly && path.to_native().is_ok_and(|at| is_link(&at))
+        matches!(self.reached, Reached::Directly | Reached::DirectlyOnAServerWithHints)
+            && path.to_native().is_ok_and(|at| is_link(&at))
     }
 
     fn hide(&self, mut rows: Vec<FileEntry>) -> Vec<FileEntry> {
@@ -81,7 +84,7 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
     fn backend_kind(&self) -> BackendKind {
         match self.reached {
             Reached::Mounted => self.inner.backend_kind(),
-            Reached::Directly | Reached::DirectlyOnAnOldServer | Reached::DirectlyUntilSwitchedOff => BackendKind::Smb,
+            _ => BackendKind::Smb,
         }
     }
 
@@ -162,7 +165,7 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
         Box::pin(async move {
             match self.reached {
                 Reached::DirectlyUntilSwitchedOff => Err(VolumeError::DirectConnectionOff("pub".into())),
-                reached => Ok(reached != Reached::DirectlyOnAnOldServer),
+                reached => Ok(reached == Reached::Directly),
             }
         })
     }
