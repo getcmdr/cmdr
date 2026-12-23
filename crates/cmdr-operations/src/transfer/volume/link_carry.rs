@@ -11,6 +11,10 @@
 //! local volume), and that has to be known BEFORE a conflict is resolved, because
 //! a link and what it points at clash differently.
 //!
+//! A destination that proves it holds none (FAT, exFAT) gets everything but the
+//! links: each is a counted skip that stays where it is (`SkipReason::LinkNotHeld`,
+//! #1843), as in the local engine (`../links_left_out.rs`).
+//!
 //! A move never builds one (`MergeCtx::links` stays `None`): it follows a link
 //! on purpose (`../DETAILS.md` § "Symlinks are opaque to a move").
 
@@ -28,7 +32,7 @@ use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
 use super::super::volume_outage::through_outages;
 use super::listed_name::{ListedName, listed_path};
-use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError};
+use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError, failed_path_text};
 use super::unreached_rows::take_out_unreached;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -52,9 +56,33 @@ pub(super) struct LinkCarry {
     /// carry, which never asks.
     dest_root: Option<AppPathBuf>,
     /// The destination's answer, asked at most once per operation.
-    holds_links: OnceCell<bool>,
-    /// The selected sources that are links, with their targets.
+    holds_links: OnceCell<HoldsLinks>,
+    /// The selected sources that are links this copy lands, with their targets.
     selected: HashMap<AppPathBuf, PathBuf>,
+    /// The selected sources that are links this copy leaves out.
+    selected_left_out: HashSet<AppPathBuf>,
+}
+
+/// What a destination answered when a link was tried on it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HoldsLinks {
+    Yes,
+    /// Its file system has no links: the typed `VolumeError::NotSupported`.
+    No,
+    /// It refused for another reason (no permission in that folder, a dropped connection),
+    /// which says nothing about links.
+    CantTell,
+}
+
+/// What a copy does with one link its walk LISTED.
+pub(super) enum ListedLink {
+    /// Lands it as a link to this target.
+    Lands(PathBuf),
+    /// Leaves it out: the destination's file system can't hold one.
+    LeftOut,
+    /// Copies what it points at: a source that can't read its target, or a destination
+    /// whose backend has no links at all.
+    Followed,
 }
 
 impl LinkCarry {
@@ -89,8 +117,12 @@ impl LinkCarry {
             .collect()
             .await;
         let selected: HashMap<AppPathBuf, PathBuf> = read.into_iter().flatten().collect();
-        if !selected.is_empty() && carry.destination_holds_links(state, dest_volume).await {
-            carry.selected = selected;
+        if !selected.is_empty() {
+            match carry.destination_holds_links(state, dest_volume).await {
+                HoldsLinks::Yes => carry.selected = selected,
+                HoldsLinks::No => carry.selected_left_out = selected.into_keys().collect(),
+                HoldsLinks::CantTell => {}
+            }
         }
         carry
     }
@@ -100,23 +132,33 @@ impl LinkCarry {
         self.selected.get(source).map(PathBuf::as_path)
     }
 
-    /// The selected sources this copy lands as links.
-    pub(super) fn selected(&self) -> impl Iterator<Item = &AppPathBuf> {
-        self.selected.keys()
+    /// Whether `source` is a SELECTED link this copy leaves out.
+    pub(super) fn leaves_out_selected(&self, source: &AppPath) -> bool {
+        self.selected_left_out.contains(source)
     }
 
-    /// The target to land for a link a walk LISTED, or `None` when this link
-    /// takes the older route: a source that can't say, or a destination that
-    /// can't hold it. `Err` is the source failing to answer about this item.
-    pub(super) async fn target_of_listed(
+    /// Whether `source` is a SELECTED link this copy never follows: one leaf with no bytes,
+    /// landed or left out.
+    pub(super) fn is_selected(&self, source: &AppPath) -> bool {
+        self.selected.contains_key(source) || self.selected_left_out.contains(source)
+    }
+
+    /// The selected links this copy never follows, landed or left out.
+    pub(super) fn selected(&self) -> impl Iterator<Item = &AppPathBuf> {
+        self.selected.keys().chain(&self.selected_left_out)
+    }
+
+    /// What this copy does with a link a walk LISTED. `Err` is the source failing to
+    /// answer about this item.
+    pub(super) async fn listed(
         &self,
         state: &Arc<WriteOperationState>,
         source_volume: &Arc<dyn Volume>,
         dest_volume: &Arc<dyn Volume>,
         link: &AppPath,
-    ) -> Result<Option<PathBuf>, VolumeError> {
+    ) -> Result<ListedLink, VolumeError> {
         if !self.possible {
-            return Ok(None);
+            return Ok(ListedLink::Followed);
         }
         // The source first, so a backend with no answer costs the destination
         // no probe.
@@ -125,10 +167,14 @@ impl LinkCarry {
             Err(VolumeError::NotSupported) => None,
             Err(e) => return Err(e),
         };
-        match target {
-            Some(target) if self.destination_holds_links(state, dest_volume).await => Ok(Some(target)),
-            _ => Ok(None),
-        }
+        let Some(target) = target else {
+            return Ok(ListedLink::Followed);
+        };
+        Ok(match self.destination_holds_links(state, dest_volume).await {
+            HoldsLinks::Yes => ListedLink::Lands(target),
+            HoldsLinks::No => ListedLink::LeftOut,
+            HoldsLinks::CantTell => ListedLink::Followed,
+        })
     }
 
     /// Whether a cached preview describes a different transfer from this one:
@@ -151,11 +197,7 @@ impl LinkCarry {
             .filter(|file| file.is_symlink && selected.contains(file.path.as_path()))
             .map(|file| file.path.as_path())
             .collect();
-        let carried: Vec<Option<PathBuf>> = self
-            .selected
-            .keys()
-            .map(|link| crate::wire_paths::os_key(link))
-            .collect();
+        let carried: Vec<Option<PathBuf>> = self.selected().map(|link| crate::wire_paths::os_key(link)).collect();
         counted_as_links
             .iter()
             .any(|link| !carried.iter().flatten().any(|carried| carried == link))
@@ -172,10 +214,15 @@ impl LinkCarry {
         dest_volume: &Arc<dyn Volume>,
         link: &AppPath,
     ) -> Result<LandsAs, PathedVolumeError> {
+        // Asked first: a link left out lands nothing, however well it opens.
+        let carried = self.listed(state, source_volume, dest_volume, link).await;
+        if matches!(carried, Ok(ListedLink::LeftOut)) {
+            return Ok(LandsAs::Nothing(SkipReason::LinkNotHeld));
+        }
         let Err(failure) = opens(state, source_volume, link).await else {
             return Ok(LandsAs::Something);
         };
-        if let Ok(Some(_)) = self.target_of_listed(state, source_volume, dest_volume, link).await {
+        if matches!(carried, Ok(ListedLink::Lands(_))) {
             return Ok(LandsAs::Something);
         }
         match failure.error {
@@ -187,9 +234,13 @@ impl LinkCarry {
         }
     }
 
-    async fn destination_holds_links(&self, state: &Arc<WriteOperationState>, dest_volume: &Arc<dyn Volume>) -> bool {
+    async fn destination_holds_links(
+        &self,
+        state: &Arc<WriteOperationState>,
+        dest_volume: &Arc<dyn Volume>,
+    ) -> HoldsLinks {
         let Some(dest_root) = &self.dest_root else {
-            return false;
+            return HoldsLinks::CantTell;
         };
         *self
             .holds_links
@@ -216,10 +267,19 @@ pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
     skip
 }
 
+/// The skip for a source `link` the destination's file system can't hold, which
+/// `refused_item.rs::no_content_reason` reads as `LinkNotHeld`.
+pub(super) fn not_held(link: &AppPath) -> PathedVolumeError {
+    let mut skip = PathedVolumeError::new(PathRole::Source, link, VolumeError::NoContent(failed_path_text(link)));
+    skip.cause = Some(Box::new(FailureCause::LinkNotHeld));
+    skip
+}
+
 /// Why a copy of `source` into `place`, once what stands there is gone, would land nothing at
-/// all, or `None` when something would arrive: `source` is a link whose target is gone (and the
-/// destination can't hold the link itself), or a folder holding at least one item the copy leaves
-/// out (such a link, or one no path reaches) and no file. An empty folder is something to land.
+/// all, or `None` when something would arrive: `source` is a link the destination can't hold, or
+/// one whose target is gone (and that can't land as the link), or a folder holding at least one
+/// item the copy leaves out (such a link, or one no path reaches) and no file. An empty folder is
+/// something to land.
 ///
 /// It goes where the copy's walk goes, by the same rule (`cmdr_fs::volume::link_walk`): into
 /// a folder a link leads to, and ❌ never into a link back up its own path, which the copy
@@ -413,20 +473,20 @@ async fn nothing_to_land(
 
 /// Makes one link in `folder` on a tracked temp and takes it away again, so a
 /// crash in between leaves what any staged write leaves: a `.cmdr-tmp-*` name
-/// the sweep clears. Any refusal counts as "no": one that's about the folder
-/// rather than links meets the real writes too, with the item's own name on it.
+/// the sweep clears. Only the typed "not supported" is a "no": a refusal that's about the
+/// folder rather than links meets the real writes too, with the item's own name on it.
 async fn prove_it_holds_links(
     state: &Arc<WriteOperationState>,
     dest_volume: &Arc<dyn Volume>,
     folder: &AppPath,
-) -> bool {
+) -> HoldsLinks {
     // The probe's name joins the folder as any listed name does, typed, so a
     // remote folder's text keeps its `/`.
     let Ok(final_name) = ListedName::new("link-probe").and_then(|name| {
         name.under(folder)
             .map_err(|_| cmdr_fs::volume::NotAChildName("link-probe".into()))
     }) else {
-        return false;
+        return HoldsLinks::CantTell;
     };
     let announced = announce_app_on(state.scope().host(), &**dest_volume, &final_name);
     let staged = StagedWrite::begin(state, &**dest_volume, announced, WriteStaging::Stage);
@@ -435,21 +495,23 @@ async fn prove_it_holds_links(
     // Windows without Developer Mode refuses every symlink, but the drive holds
     // them: each link then fails as `LinksNeedDeveloperMode`, which says what to
     // turn on, ❌ never silently copying what it points at instead (#1376).
-    if made
-        .as_ref()
-        .is_err_and(crate::error_classification::volume_link_needs_privilege)
+    let answer = match &made {
+        Ok(()) => HoldsLinks::Yes,
+        Err(e) if crate::error_classification::volume_link_needs_privilege(e) => HoldsLinks::Yes,
+        Err(VolumeError::NotSupported) => HoldsLinks::No,
+        Err(_) => HoldsLinks::CantTell,
+    };
+    if answer != HoldsLinks::Yes
+        && let Err(e) = &made
     {
-        return true;
-    }
-    if let Err(e) = &made {
         log::debug!(
             target: "copy",
-            "link_carry: {} can't hold links here, so they take the older route: {}",
+            "link_carry: {} made no link here, so none lands: {}",
             LogPrivate::volume(dest_volume.name()),
             LogError(e),
         );
     }
-    made.is_ok()
+    answer
 }
 
 #[cfg(test)]

@@ -2461,9 +2461,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Het bestandssysteem van de bestemming kan geen symbolische koppelingen bewaren, dus Cmdr heeft de koppeling niet op {path} geplaatst. Daar is niets veranderd.",
+  "errors.write.linksNotSupported.message": "Het bestandssysteem van de bestemming kan geen koppelingen bewaren, dus Cmdr heeft deze koppeling niet op {path} geplaatst. Daar is niets veranderd.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopieer naar een schijf die geformatteerd is als APFS of Mac OS Uitgebreid, of laat de koppeling weg uit wat je kopieert.} windows {Kopieer naar een schijf die geformatteerd is als NTFS, of laat de koppeling weg uit wat je kopieert.} other {Kopieer naar een schijf met een Linux-bestandssysteem zoals ext4, of laat de koppeling weg uit wat je kopieert.}}",
   "@errors.write.linksNotSupported.suggestion": {

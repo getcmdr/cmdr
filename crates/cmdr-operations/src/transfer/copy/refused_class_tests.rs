@@ -19,6 +19,7 @@ use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
 use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
+use crate::transfer::links_left_out::LinksLeftOut;
 use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     ConflictResolution, RefusedNameReason, WriteOperationConfig, WriteOperationError, WriteOperationType,
@@ -68,6 +69,7 @@ fn copy_under_fat_rules(source: &Path, dest_root: &Path, relative: &str, answer:
         &mut skipped_subtrees,
         &mut HashSet::new(),
         None,
+        &mut LinksLeftOut::new(&[], &[]),
         &TreeLeaf::detached(),
     );
     let prompts = events.inner.conflicts.lock().unwrap().clone();

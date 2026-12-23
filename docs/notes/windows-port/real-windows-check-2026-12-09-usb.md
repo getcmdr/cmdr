@@ -47,7 +47,8 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
   would copy a junction's contents to FAT instead. Worth a decision, not filed.
 - Pass (the dialog's own words): the "Developer Mode" variant didn't show, as expected for a FAT destination.
 - Fail (a folder holding a link, `withlink`): same dialog ending "Nothing there changed", but `D:\t1\withlink` is left
-  on the stick, empty, and `plain.txt` beside the link wasn't copied. #1843.
+  on the stick, empty, and `plain.txt` beside the link wasn't copied. #1843 (the copy brings everything but the links
+  since, and counts them; not yet rechecked on a stick).
 - Seen: paths mix separators (`D:/t1\dlink`, #1225); the error dialog offers "Send error report…" for a destination
   limit.
 

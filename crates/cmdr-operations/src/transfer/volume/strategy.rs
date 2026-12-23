@@ -11,6 +11,7 @@ use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 
 use super::super::super::state::WriteOperationState;
+use super::super::super::types::SkipCause;
 // Re-exported so the sibling test modules (and any future caller reached through
 // this module's API) name the staging choice without a second import path.
 pub(super) use super::super::staged_write::{LandingName, Replaces, WriteStaging, resolve_staging, staging_for};
@@ -100,6 +101,16 @@ pub(super) async fn copy_single_path(
     // a landing's refusal.
     if super::landing::destination_refuses(state, dest_path) {
         return Err(super::refused_item::name_refused_at(dest_path));
+    }
+    // A selected link the destination can't hold stays where it is, one counted skip.
+    if merge
+        .and_then(|ctx| ctx.links)
+        .is_some_and(|links| links.leaves_out_selected(source_path))
+    {
+        state
+            .skips
+            .record(super::transfer_error::failed_path_text(source_path), SkipCause::Link);
+        return Err(super::link_carry::not_held(source_path));
     }
     // A selected link this copy carries is a leaf, whatever the scan or a hint
     // says it points at. It joins the source's ledger like a walked leaf (a

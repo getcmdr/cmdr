@@ -26792,7 +26792,7 @@ export type SkipReason =
   | 'nameRefused'
   /**
    *  A transfer left the item out because it has no contents to copy (a symbolic link
-   *  the destination can't hold, a device, fifo, or socket), or, for a folder, because
+   *  onto a share that has none, a device, fifo, or socket), or, for a folder, because
    *  everything in it is one. Only a transfer's `source_item_done` carries it; no
    *  rollback stores it.
    */
@@ -26804,6 +26804,13 @@ export type SkipReason =
    *  carries it; no rollback stores it.
    */
   | 'brokenLink'
+  /**
+   *  A transfer left the item out because it's a link and the destination's file system
+   *  can't hold one (FAT, exFAT). Or, for a folder, because everything in it is one, or
+   *  because one would have taken its place. Only a transfer's `source_item_done`
+   *  carries it; no rollback stores it.
+   */
+  | 'linkNotHeld'
 
 /**
  *  How many items one completed operation left out for one typed reason. Typed,

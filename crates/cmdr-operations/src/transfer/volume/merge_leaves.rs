@@ -18,6 +18,7 @@ use futures_util::stream::FuturesUnordered;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::NodeId;
+use super::super::super::types::SkipCause;
 use super::super::transfer_driver::{FileProgress, SourceProgress};
 use super::super::transfer_probe::{CURRENT_TASK_PROBE, TaskProbeHandle, TaskRole};
 use super::folder_metadata::FolderMetadata;
@@ -28,7 +29,7 @@ use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::{Replaces, WriteStaging};
 use super::stream_pipe::{land_link, stream_pipe_file};
-use super::transfer_error::{PathRole, PathedVolumeError};
+use super::transfer_error::{PathRole, PathedVolumeError, failed_path_text};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -412,6 +413,23 @@ fn leaf_stopped_short(
         })));
     }
     Err(error)
+}
+
+/// Leaves out one LISTED link the destination's file system can't hold: one counted skip that
+/// a sweep spares, settled before its name is asked about.
+pub(super) fn leave_out_link(
+    state: &WriteOperationState,
+    created: &CreatedPaths,
+    progress: &Arc<SourceProgress>,
+    entry: &FileEntry,
+    link: &AppPath,
+    node: Option<NodeId>,
+) {
+    let bytes = if entry.is_directory { 0 } else { entry.size.unwrap_or(0) };
+    let reason = Some(SkipReason::LinkNotHeld);
+    state.skips.record(failed_path_text(link), SkipCause::Link);
+    created.record_skipped_subtree(link.to_owned(), 1, bytes, reason);
+    progress.skip_leaves(1, bytes, node, reason);
 }
 
 /// Lands ONE symlink the copy carries and records it: [`copy_leaf`] for a child

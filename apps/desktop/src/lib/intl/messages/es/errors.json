@@ -2461,9 +2461,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces simbólicos, así que Cmdr no ha puesto el enlace en {path}. Ahí no ha cambiado nada.",
+  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces, así que Cmdr no ha puesto este enlace en {path}. Ahí no ha cambiado nada.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Copia en una unidad con formato APFS o Mac OS Plus, o deja el enlace fuera de lo que copias.} windows {Copia en una unidad con formato NTFS, o deja el enlace fuera de lo que copias.} other {Copia en una unidad con un sistema de archivos de Linux, como ext4, o deja el enlace fuera de lo que copias.}}",
   "@errors.write.linksNotSupported.suggestion": {

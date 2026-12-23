@@ -3,6 +3,7 @@
 
 use super::LocalPosixVolume;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::filesystem_kind::FilesystemKind;
 use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::dot_dot::{LinkFuture, LinkReader, parent_across_links};
 use std::path::{Path, PathBuf};
@@ -31,19 +32,21 @@ impl LocalPosixVolume {
     }
 
     /// `symlink(2)`: refuses an occupied name by itself, and stores the target
-    /// as given. A filesystem with no links (exFAT, FAT) answers `EPERM`,
-    /// `ENOTSUP`, or `EOPNOTSUPP`, all of which mean "can't hold it". The last two are one
-    /// number on Linux and two on macOS, so this compares values: a `matches!` pattern
-    /// naming both doesn't compile on Linux.
+    /// as given. A filesystem with no links answers `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS`, or
+    /// (Linux's exFAT and FAT) `EPERM`, all of which mean "can't hold it"
+    /// ([`refused_by_a_fat_driver`]). The first two are one number on Linux and two on
+    /// macOS, so this compares values: a `matches!` pattern naming both doesn't compile on
+    /// Linux.
     pub(super) async fn create_symlink_impl(&self, path: &AppPath, target: &Path) -> Result<(), VolumeError> {
         let abs_path = self.os_path(path)?;
         let target = target.to_path_buf();
         spawn_blocking(move || match std::os::unix::fs::symlink(&target, &abs_path) {
             Ok(()) => Ok(()),
             Err(e)
-                if [libc::EPERM, libc::ENOTSUP, libc::EOPNOTSUPP]
+                if [libc::ENOTSUP, libc::EOPNOTSUPP, libc::ENOSYS]
                     .map(Some)
-                    .contains(&e.raw_os_error()) =>
+                    .contains(&e.raw_os_error())
+                    || refused_by_a_fat_driver(&e, &abs_path) =>
             {
                 Err(VolumeError::NotSupported)
             }
@@ -52,6 +55,25 @@ impl LocalPosixVolume {
         .await
         .expect("spawn_blocking symlink closure doesn't panic and the task is uncancelable")
     }
+}
+
+/// Whether `refusal`, met making a link at `link`, is Linux's FAT or exFAT driver saying it
+/// has none. Both answer `EPERM`, and so does an immutable folder on any filesystem, so the
+/// mount says which one it was (#1843). macOS's drivers make links on both, so an `EPERM` there
+/// is always the folder's.
+pub fn refused_by_a_fat_driver(refusal: &std::io::Error, link: &Path) -> bool {
+    if !cfg!(target_os = "linux") || refusal.raw_os_error() != Some(libc::EPERM) {
+        return false;
+    }
+    // The mount table is matched by the path's text, so a link on the way is resolved first.
+    link.parent()
+        .and_then(|folder| std::fs::canonicalize(folder).ok())
+        .is_some_and(|folder| {
+            matches!(
+                crate::filesystem_kind::detect_filesystem_for_path(&folder).kind,
+                FilesystemKind::Fat32 | FilesystemKind::ExFat
+            )
+        })
 }
 
 /// `readlink(2)` at `native`, off the async thread: `Ok(None)` for anything but a link.

@@ -240,6 +240,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "Cmdr položku přeskočil, protože cíl neumí uložit odkazy.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Tato položka už byla zpátky tak, jak byla.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

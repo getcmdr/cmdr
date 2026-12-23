@@ -78,11 +78,13 @@ pub(super) fn name_refused_at(dest: &AppPath) -> PathedVolumeError {
 
 /// Why `error` is one counted skip, ❌ never a failure of the item or its folder: a
 /// source item with no bytes to copy and no way to land as itself
-/// (`VolumeError::NoContent`), which a link whose target is gone says by name.
+/// (`VolumeError::NoContent`), which a link whose target is gone and one the destination
+/// can't hold each say by name.
 /// `None` for every other failure.
 pub(super) fn no_content_reason(error: &PathedVolumeError) -> Option<SkipReason> {
     match (&error.error, error.role, error.cause.as_deref()) {
         (VolumeError::NoContent(_), PathRole::Source, Some(FailureCause::LeadsNowhere)) => Some(SkipReason::BrokenLink),
+        (VolumeError::NoContent(_), PathRole::Source, Some(FailureCause::LinkNotHeld)) => Some(SkipReason::LinkNotHeld),
         (VolumeError::NoContent(_), PathRole::Source, _) => Some(SkipReason::NoContent),
         _ => None,
     }

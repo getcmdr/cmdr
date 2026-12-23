@@ -839,9 +839,9 @@
   "@errors.write.landingNotRecorded.suggestion": {
     "sourceHash": "8cdc112"
   },
-  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces simbólicos, así que Cmdr no puso el enlace en {path}. Ahí no cambió nada.",
+  "errors.write.linksNotSupported.message": "El sistema de archivos del destino no puede guardar enlaces, así que Cmdr no puso este enlace en {path}. Ahí no cambió nada.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "f1406aa"
+    "sourceHash": "384f23b"
   },
   "errors.write.holdsProtected.message": "Al mover esto, también se movería {path}, y se trata de datos privados. Un agente no puede moverlo sin que digas que sí, así que no se movió nada.",
   "@errors.write.holdsProtected.message": {

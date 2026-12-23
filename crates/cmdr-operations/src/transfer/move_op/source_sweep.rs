@@ -28,6 +28,7 @@ use std::collections::HashSet;
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
+use cmdr_operation_log::types::SkipReason;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::SystemTime;
@@ -118,6 +119,9 @@ pub(super) struct SourceSweep {
     /// paths inside a directory merge. Never in `landed_files` either, so this
     /// set only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashSet<PathBuf>,
+    /// The Skips that were links the destination can't hold (`links_left_out.rs`), a subset
+    /// of `skipped`: why a source that kept only those is still standing.
+    links_left_out: HashSet<PathBuf>,
     /// Links back up their own path the scan left out
     /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
@@ -135,6 +139,7 @@ impl SourceSweep {
         landed_files: Vec<LandedOriginal>,
         scan_result: &ScanResult,
         skipped: HashSet<PathBuf>,
+        links_left_out: HashSet<PathBuf>,
     ) -> Self {
         // Deepest first, so a parent is only tried once its children are gone.
         // `ScanResult.dirs` comes out of the walker in discovery order, and a
@@ -187,6 +192,7 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
+            links_left_out,
             loops: scan_result.loops_left_out.iter().cloned().collect(),
             streams_unwarned_at: None,
         }
@@ -216,6 +222,17 @@ struct KeptOriginals {
     changed: u32,
     /// Would lose extra data streams nobody was warned about.
     for_streams: u32,
+}
+
+impl SourceSweep {
+    /// Why `source` stayed, when links the destination can't hold are the whole reason.
+    /// `None` when any other Skip kept something in it.
+    fn link_reason(&self, source: &Path) -> Option<SkipReason> {
+        let mut kept = self.skipped.iter().filter(|kept| kept.starts_with(source)).peekable();
+        kept.peek()?;
+        kept.all(|kept| self.links_left_out.contains(kept))
+            .then_some(SkipReason::LinkNotHeld)
+    }
 }
 
 /// Why the sweep stopped, and how many originals it had removed by then.
@@ -377,7 +394,7 @@ pub(super) fn delete_sources_after_move(
                 source_path: crate::wire_paths::engine_text(source),
                 source_removed: false,
                 outcome: SourceItemOutcome::Skipped,
-                skip_reason: None,
+                skip_reason: sweep.link_reason(source),
             });
             // Counted anyway: the bar measures how far through the sources the
             // sweep has got, and a deliberate skip is as finished with as a
@@ -414,7 +431,9 @@ pub(super) fn delete_sources_after_move(
             }
             if source_removed {
                 originals_removed += 1;
-            } else {
+            }
+            let mut skip_reason = None;
+            if !source_removed {
                 originals_spared += 1;
                 let appeared = count_unscanned_entries(
                     source,
@@ -426,6 +445,9 @@ pub(super) fn delete_sources_after_move(
                 let is_folder = is_real_directory(source);
                 leftovers.note(source, is_folder, appeared, kept.changed);
                 leftovers.note_streams_kept(source, is_folder, kept.for_streams);
+                if appeared == 0 && kept == KeptOriginals::default() {
+                    skip_reason = sweep.link_reason(source);
+                }
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
@@ -436,7 +458,7 @@ pub(super) fn delete_sources_after_move(
                 } else {
                     SourceItemOutcome::Skipped
                 },
-                skip_reason: None,
+                skip_reason,
             });
         }
 

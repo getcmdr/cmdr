@@ -90,8 +90,8 @@ pub(super) fn classify_io_error(e: &std::io::Error, path: String) -> WriteOperat
 /// Only an answer that can mean nothing else is
 /// [`LinksNotSupported`](WriteOperationError::LinksNotSupported): `ENOTSUP` /
 /// `EOPNOTSUPP` and `ENOSYS` (the file system has no link operation), and
-/// Windows' link creation answering `ErrorKind::Unsupported`. ❗ `EPERM` stays a
-/// permission-style refusal: Linux's exFAT and FAT answer it, but so does an
+/// Windows' link creation answering `ErrorKind::Unsupported`. ❗ `EPERM` is one only
+/// when the mount under the link is Linux's exFAT or FAT, which answer it: so does an
 /// immutable (`uchg`, `chattr +i`) folder on every file system, and telling that
 /// person their drive can't hold links would be wrong. macOS's own FAT32, exFAT,
 /// and HFS+ make links fine, and its immutable APFS folder answers `EPERM`
@@ -120,7 +120,8 @@ pub(super) fn classify_link_creation_error(e: &std::io::Error, link: &Path) -> W
         || matches!(
             OsErrorClass::of_io(e),
             Some(OsErrorClass::Unsupported | OsErrorClass::OperationNotSupported | OsErrorClass::NotImplemented)
-        );
+        )
+        || crate::local_disk::platform::link_refused_by_a_fat_driver(e, link);
     if holds_no_links {
         WriteOperationError::LinksNotSupported {
             path: crate::wire_paths::engine_text(link),

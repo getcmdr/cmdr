@@ -139,6 +139,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} élément ignoré car la destination ne peut pas contenir de liens.} many {{countText} éléments ignorés car la destination ne peut pas contenir de liens.} other {{countText} éléments ignorés car la destination ne peut pas contenir de liens.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "« {name} » dans « {folderName} »",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"
