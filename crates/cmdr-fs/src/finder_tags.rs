@@ -1,8 +1,9 @@
 //! Finder tags as data: the [`FINDER_TAGS_XATTR`] codec, the one answer to "is this the
 //! same tag?", and the two edits a tag write makes (add or remove by name, and rename).
 //!
-//! Pure, so the app's writers (`apps/desktop/src-tauri/src/file_system/tags_io.rs`) and the
-//! engine's tag rename (`cmdr-operations`) share one codec and one rule. The value is a
+//! Pure but for [`read_tags`], which reads one attribute of a local file, so the app's writers
+//! (`apps/desktop/src-tauri/src/file_system/tags_io.rs`) and the engine's tag rename
+//! (`cmdr-operations`) share one codec and one rule. The value is a
 //! **binary** plist array of `"Name\nN"` strings, `N` the color index (`0` none, `1` gray,
 //! `2` green, `3` purple, `4` blue, `5` yellow, `6` red, `7` orange); a colorless tag may
 //! omit the `\nN` suffix.
@@ -12,6 +13,9 @@
 //! `crates/cmdr-fs/DETAILS.md` § "Finder tag names".
 
 use std::borrow::Cow;
+use std::path::Path;
+
+mod platform;
 
 pub use crate::entry::{FINDER_TAGS_XATTR, TagRef};
 
@@ -36,6 +40,14 @@ pub fn decode(bytes: &[u8]) -> Vec<TagRef> {
         .filter_map(plist::Value::as_string)
         .map(parse_tag_string)
         .collect()
+}
+
+/// Reads and parses a LOCAL path's Finder tags through `getxattr`, for a caller that
+/// already works in OS paths (a custom folder's icon). Returns an empty vec when the
+/// xattr is absent, on any read error, or off macOS. ❌ A row in a pane goes through
+/// the app's `tags_io` instead, which also works with no mount under it.
+pub fn read_tags(path: &Path) -> Vec<TagRef> {
+    platform::read_tags(path)
 }
 
 /// [`decode`], but every element must decode: what a read-modify-write needs, since
