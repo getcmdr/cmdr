@@ -54,6 +54,10 @@ use crate::validation::{
 };
 use cmdr_fs::staging::StagingTemp;
 
+#[path = "cross_fs_stop.rs"]
+mod stop;
+use stop::{Reached, StagedMove};
+
 /// Phase 3 leaves `source` where it is: its staged copy goes (Phase 4 then keeps the original,
 /// which the caller arranges), and the rows phase 2 wrote for it come back out of the journal.
 ///
@@ -217,6 +221,18 @@ pub(super) fn move_with_staging(
         })?;
     }
 
+    // How a stop ends the move until Phase 4, which has its own say (`source_sweep.rs`).
+    let staged_move = StagedMove {
+        events,
+        operation_id,
+        state,
+        sources,
+        scan: &scan_result,
+        staging_dir: &staging_dir,
+        staged_at: &staged_at,
+        destination,
+    };
+
     // Phase 2: Copy files to staging directory (using scan results, same as copy operation)
     let mut transaction = CopyTransaction::new();
     let mut files_done = 0;
@@ -375,11 +391,9 @@ pub(super) fn move_with_staging(
     })();
 
     if let Err(e) = copy_result {
+        let e = staged_move.end(e, &Reached::Staging);
         // Cleanup staging directory in background (may block on network mounts)
         remove_staging_tree_in_background(staging_dir.clone());
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
         return Err(e);
     }
 
@@ -409,10 +423,8 @@ pub(super) fn move_with_staging(
         &mut created_dirs,
         &dir_remap,
     ) {
+        let e = staged_move.end(e, &Reached::Staging);
         remove_staging_tree_in_background(staging_dir.clone());
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
         return Err(e);
     }
     tree.empty_folders_in_place();
@@ -449,8 +461,10 @@ pub(super) fn move_with_staging(
     state.barriers.hand_over_written();
 
     // Phase 3: Atomic rename from staging to final destination
+    let mut taken_up = 0;
     let rename_result: Result<(), WriteOperationError> = (|| {
         for source in sources {
+            taken_up += 1;
             // Pause gate at the item boundary, so every loop in the engine parks
             // on the same promise. The recursive merge below carries its own.
             state.pause_gate.wait_while_paused_sync(state.intent());
@@ -600,11 +614,10 @@ pub(super) fn move_with_staging(
     })();
 
     if let Err(e) = rename_result {
+        let unlanded = staged_move.unlanded(taken_up, &merged_staged, skipped_source_paths);
+        let e = staged_move.end(e, &Reached::Landing { unlanded: &unlanded });
         // Cleanup staging directory in background (may block on network mounts)
         remove_staging_tree_in_background(staging_dir);
-        let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
-        let e = event.error.clone();
-        events.emit_error(event);
         return Err(e);
     }
 
