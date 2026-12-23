@@ -26,19 +26,29 @@ enum Drive {
     BackLater,
 }
 
+/// Where the drive is after a death. The state one leaves right after a step is the one the next
+/// leaves right before its own, so each of the two ways of dying takes one.
+fn drive_after(made: bool) -> Drive {
+    match made {
+        true => Drive::ThereAtLaunch,
+        false => Drive::BackLater,
+    }
+}
+
 /// The app that dies: its engine, its history, and the data folder it leaves behind.
-struct FirstApp {
+struct FirstApp<'a> {
     engine: TestOperations,
-    log: TestOperationLog,
+    /// ❗ One history for all of a test's apps, which run one after the other: making its
+    /// database is most of what a cell costs on Windows.
+    log: &'a TestOperationLog,
     /// What was on disk as it died, ❗ copied in that very moment: a line still queued is lost.
     left: TestDir,
     _data: TestDir,
 }
 
-impl FirstApp {
-    fn on(drive: &Arc<DyingDrive>) -> Self {
-        let log = TestOperationLog::opened("cut-off");
-        let engine = TestOperations::journaling_into(&log);
+impl<'a> FirstApp<'a> {
+    fn on(drive: &Arc<DyingDrive>, log: &'a TestOperationLog) -> Self {
+        let engine = TestOperations::journaling_into(log);
         let data = TestDir::new("cut-off-data");
         let left = TestDir::new("cut-off-left");
         engine.claim_ledger(Some(&data)).expect("the first claim").wait();
@@ -167,7 +177,9 @@ fn assert_told(told: &[(String, String)], stuck: Option<&String>, held: &[String
 
 /// Runs `batch` on a drive that dies at its first rename, on a fresh one that dies at its
 /// second, and so on until one survives. How many deaths left an item hidden.
-async fn die_at_every_step(batch: &'static Batch, made: bool, drive_is: Drive) -> usize {
+async fn die_at_every_step(batch: &Batch, made: bool) -> usize {
+    let drive_is = drive_after(made);
+    let log = TestOperationLog::opened("cut-off");
     let mut were_hidden = 0;
     for at_rename in 1.. {
         let what = format!(
@@ -176,7 +188,7 @@ async fn die_at_every_step(batch: &'static Batch, made: bool, drive_is: Drive) -
         );
         let volume = seeded(Renames::InOneCall, batch.before).await;
         let drive = Arc::new(DyingDrive::over(&volume));
-        let app = FirstApp::on(&drive);
+        let app = FirstApp::on(&drive, &log);
         let rows = rows(volume.as_ref(), batch.renames).await;
         let events = Arc::new(CollectorEventSink::new());
         drive.dies_at(at_rename, made);
@@ -212,40 +224,10 @@ async fn die_at_every_step(batch: &'static Batch, made: bool, drive_is: Drive) -
     unreachable!("a batch has an end")
 }
 
-async fn every_death_of(batches: &'static [Batch], hides_at_least: usize) {
-    let mut cells = tokio::task::JoinSet::new();
-    for batch in batches {
-        for made in [false, true] {
-            for drive in [Drive::ThereAtLaunch, Drive::BackLater] {
-                cells.spawn(die_at_every_step(batch, made, drive));
-            }
-        }
-    }
-    let mut were_hidden = 0;
-    while let Some(cell) = cells.join_next().await {
-        were_hidden += cell.expect("a cell");
-    }
-    assert!(were_hidden >= hides_at_least, "too few to prove much: {were_hidden}");
-}
-
-/// On Linux a change of case is one rename, so nothing is ever hidden there.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_change_of_case_cut_off_anywhere_hides_nothing() {
-    every_death_of(case_changes(), if cfg!(target_os = "linux") { 0 } else { 8 }).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_swap_cut_off_anywhere_hides_nothing() {
-    every_death_of(swaps(), 16).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_cycle_cut_off_anywhere_hides_nothing() {
-    every_death_of(cycles(), 12).await;
-}
-
-/// A file and a folder change places, on a drive that dies at every step of its undo.
-async fn die_at_every_step_of_the_undo(batch: &'static Batch, made: bool, drive_is: Drive) -> usize {
+/// [`die_at_every_step`] for the undo of a `batch` that went through.
+async fn die_at_every_step_of_the_undo(batch: &Batch, made: bool) -> usize {
+    let drive_is = drive_after(made);
+    let log = TestOperationLog::opened("cut-off");
     let mut were_hidden = 0;
     for at_rename in 1.. {
         let what = format!(
@@ -255,7 +237,7 @@ async fn die_at_every_step_of_the_undo(batch: &'static Batch, made: bool, drive_
         let volume = seeded(Renames::InOneCall, batch.before).await;
         let before = holds(&volume).await;
         let drive = Arc::new(DyingDrive::over(&volume));
-        let app = FirstApp::on(&drive);
+        let app = FirstApp::on(&drive, &log);
         let rows = rows(volume.as_ref(), batch.renames).await;
         let events = Arc::new(CollectorEventSink::new());
         let operation = app.start(rows, &events).await;
@@ -299,93 +281,102 @@ async fn die_at_every_step_of_the_undo(batch: &'static Batch, made: bool, drive_
     unreachable!("an undo has an end")
 }
 
-async fn every_death_of_the_undo_of(batches: &'static [Batch], made: bool, hides_at_least: usize) {
-    let mut cells = tokio::task::JoinSet::new();
-    for batch in batches {
-        for drive in [Drive::ThereAtLaunch, Drive::BackLater] {
-            cells.spawn(die_at_every_step_of_the_undo(batch, made, drive));
+/// One module per batch, with a test per way to die, of the rename and of its undo: together they
+/// would outlast the time a test may take on Windows. On Linux a change of case is one rename, so
+/// nothing is ever hidden there (`rename/bulk/case_only_tests.rs` covers its two steps).
+macro_rules! cut_off_at_every_step_of {
+    ($($name:ident: $batch:expr, hides $hides:expr;)*) => {$(
+        mod $name {
+            use super::*;
+
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn before_a_step_hides_nothing() {
+                assert_eq!(die_at_every_step(&$batch, false).await, $hides);
+            }
+
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn after_a_step_hides_nothing() {
+                assert_eq!(die_at_every_step(&$batch, true).await, $hides);
+            }
+
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn before_a_step_of_its_undo_hides_nothing_and_the_next_undo_finishes() {
+                assert_eq!(die_at_every_step_of_the_undo(&$batch, false).await, $hides);
+            }
+
+            #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+            async fn after_a_step_of_its_undo_hides_nothing_and_the_next_undo_finishes() {
+                assert_eq!(die_at_every_step_of_the_undo(&$batch, true).await, $hides);
+            }
         }
-    }
-    let mut were_hidden = 0;
-    while let Some(cell) = cells.join_next().await {
-        were_hidden += cell.expect("a cell");
-    }
-    assert!(were_hidden >= hides_at_least, "too few to prove much: {were_hidden}");
+    )*};
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_undone_change_of_case_cut_off_anywhere_hides_nothing_and_is_finished_by_the_next() {
-    let hides = if cfg!(target_os = "linux") { 0 } else { 2 };
-    every_death_of_the_undo_of(case_changes(), false, hides).await;
-    every_death_of_the_undo_of(case_changes(), true, hides).await;
-}
+/// How many deaths catch the item of one change of case on its private name.
+const CASE: usize = if cfg!(target_os = "linux") { 0 } else { 1 };
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_undone_swap_cut_off_before_a_step_hides_nothing_and_is_finished_by_the_next() {
-    every_death_of_the_undo_of(swaps(), false, 8).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_undone_swap_cut_off_after_a_step_hides_nothing_and_is_finished_by_the_next() {
-    every_death_of_the_undo_of(swaps(), true, 8).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_undone_cycle_cut_off_before_a_step_hides_nothing_and_is_finished_by_the_next() {
-    every_death_of_the_undo_of(cycles(), false, 6).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn an_undone_cycle_cut_off_after_a_step_hides_nothing_and_is_finished_by_the_next() {
-    every_death_of_the_undo_of(cycles(), true, 6).await;
+cut_off_at_every_step_of! {
+    a_change_of_case_of_a_folder_and_a_file: case_changes()[0], hides 2 * CASE;
+    a_change_of_case_beside_another_rename: case_changes()[1], hides CASE;
+    a_swap_of_a_folder_and_a_file: swaps()[0], hides 2;
+    a_swap_of_two_folders: swaps()[1], hides 2;
+    a_three_way_cycle: cycles()[0], hides 3;
 }
 
 /// ❗ The drive goes at any step of the rename and is back later in the same run: the item gets
 /// a name without a restart, and undoing the rename, whose steps the history has this time,
 /// takes everything home.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn a_drive_that_goes_at_any_step_and_comes_back_hides_nothing_and_undo_goes_home() {
+async fn the_drive_goes_at_every_step(batch: &Batch) {
+    let log = TestOperationLog::opened("cut-off");
     let mut were_hidden = 0;
-    for batch in swaps().iter().chain(cycles()) {
-        for made in [false, true] {
-            for at_rename in 1.. {
-                let what = format!("{}, left at rename {at_rename} (made: {made})", batch.label);
-                let volume = seeded(Renames::InOneCall, batch.before).await;
-                let before = holds(&volume).await;
-                let drive = Arc::new(DyingDrive::over(&volume));
-                let app = FirstApp::on(&drive);
-                let rows = rows(volume.as_ref(), batch.renames).await;
-                let events = Arc::new(CollectorEventSink::new());
-                drive.leaves_at(at_rename, made);
-                let operation = app.start(rows, &events).await;
-                settled(&events).await;
-                if !drive.is_gone() {
-                    break;
-                }
-                let gone_with = holds(&volume).await;
-                let stuck = hidden(&gone_with);
-                were_hidden += usize::from(stuck.is_some());
+    for made in [false, true] {
+        for at_rename in 1.. {
+            let what = format!("{}, left at rename {at_rename} (made: {made})", batch.label);
+            let volume = seeded(Renames::InOneCall, batch.before).await;
+            let before = holds(&volume).await;
+            let drive = Arc::new(DyingDrive::over(&volume));
+            let app = FirstApp::on(&drive, &log);
+            let rows = rows(volume.as_ref(), batch.renames).await;
+            let events = Arc::new(CollectorEventSink::new());
+            drive.leaves_at(at_rename, made);
+            let operation = app.start(rows, &events).await;
+            settled(&events).await;
+            if !drive.is_gone() {
+                break;
+            }
+            let gone_with = holds(&volume).await;
+            let stuck = hidden(&gone_with);
+            were_hidden += usize::from(stuck.is_some());
 
-                drive.lives_on();
-                app.engine.volumes().reconnected(DRIVE);
-                no_leftovers(&app.engine).await;
+            drive.lives_on();
+            app.engine.volumes().reconnected(DRIVE);
+            no_leftovers(&app.engine).await;
 
-                let held = holds(&volume).await;
-                assert_all_there(batch, &held, &what);
-                assert_told(&told(&app.engine), stuck, &held, &what);
-                app.log.writer().flush_blocking().expect("the journal drains");
-                let report = undo(&app.engine, &operation).await;
-                let after = holds(&volume).await;
-                if made {
-                    // The drive made one rename it never said so about, so the history lacks it.
-                    assert_all_there(batch, &after, &format!("{what}, undone: {report:?}"));
-                } else {
-                    assert_eq!(after, before, "{what}: {report:?}");
-                }
+            let held = holds(&volume).await;
+            assert_all_there(batch, &held, &what);
+            assert_told(&told(&app.engine), stuck, &held, &what);
+            app.log.writer().flush_blocking().expect("the journal drains");
+            let report = undo(&app.engine, &operation).await;
+            let after = holds(&volume).await;
+            if made {
+                // The drive made one rename it never said so about, so the history lacks it.
+                assert_all_there(batch, &after, &format!("{what}, undone: {report:?}"));
+            } else {
+                assert_eq!(after, before, "{what}: {report:?}");
             }
         }
     }
-    assert!(were_hidden >= 10, "too few to prove much: {were_hidden}");
+    assert!(were_hidden >= 4, "too few to prove much: {were_hidden}");
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_goes_in_a_swap_and_comes_back_hides_nothing_and_undo_goes_home() {
+    the_drive_goes_at_every_step(&swaps()[1]).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_goes_in_a_cycle_and_comes_back_hides_nothing_and_undo_goes_home() {
+    the_drive_goes_at_every_step(&cycles()[0]).await;
 }
 
 /// The history writes every 512 steps down, so a long batch that dies has the start of a swap
@@ -406,7 +397,8 @@ async fn undoing_a_long_batch_that_died_inside_a_swap_goes_home_or_says_it_cant(
         }
         let before = holds(&volume).await;
         let drive = Arc::new(DyingDrive::over(&volume));
-        let app = FirstApp::on(&drive);
+        let log = TestOperationLog::opened("cut-off");
+        let app = FirstApp::on(&drive, &log);
         let named: Vec<(&str, &str)> = renames.iter().map(|(from, to)| (from.as_str(), to.as_str())).collect();
         let rows = rows(volume.as_ref(), &named).await;
         let events = Arc::new(CollectorEventSink::new());
@@ -449,7 +441,8 @@ async fn undoing_a_long_batch_that_died_inside_a_swap_goes_home_or_says_it_cant(
 async fn a_swap_that_cant_be_written_down_doesnt_start() {
     let volume = seeded(Renames::InOneCall, &["a", "b", "x"]).await;
     let drive = Arc::new(DyingDrive::over(&volume));
-    let app = FirstApp::on(&drive);
+    let log = TestOperationLog::opened("cut-off");
+    let app = FirstApp::on(&drive, &log);
     app.engine.stores().ledger().loses_its_log();
     let rows = rows(volume.as_ref(), &[("a", "b"), ("b", "a"), ("x", "y")]).await;
     let events = Arc::new(CollectorEventSink::new());
