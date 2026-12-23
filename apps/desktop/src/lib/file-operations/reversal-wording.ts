@@ -12,9 +12,10 @@
  * placeholders.
  */
 
+import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { LifecycleStatus, OpKind, RollbackSupport, WriteOperationPhase } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import { isRemovingOriginals } from './op-kind'
+import { isRemovingOriginals, opKindForTransferType } from './op-kind'
 import { isReversalPhase } from './progress-readout'
 
 /**
@@ -100,6 +101,18 @@ export function inFlightRollbackVariant(kind: OpKind): RollbackConfirmVariant {
     case 'attributes':
       return 'stopAndDelete'
   }
+}
+
+/**
+ * What a STILL-RUNNING operation does while its phase says it's reversing, for the dialog's title.
+ *
+ * A synchronize run has no Rollback, and `OpKind` counts it as a copy, whose reversal deletes. The
+ * phase means something else there: it stopped while it was replacing a folder, and it carries the
+ * old one's files back (`crates/cmdr-operations/src/synchronize/run_replacement.rs`). "Removing
+ * what was copied…" over that would be false and alarming.
+ */
+export function windDownVariant(type: TransferOperationType): RollbackConfirmVariant {
+  return type === 'sync' ? 'stopAndMoveBack' : inFlightRollbackVariant(opKindForTransferType(type))
 }
 
 /**
