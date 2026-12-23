@@ -84,6 +84,7 @@ vi.mock('#lib/file-viewer/open-viewer.js', () => ({ openFileViewer: viewer.openF
 vi.mock('../../navigation/navigate-and-select', () => ({ resolveLocationOrToast: navigate.resolveLocationOrToast }))
 
 import {
+  ADDED_ARCHIVE_ANSWER_MS,
   createEntryActivation,
   PROBE_STALL_TOAST_MS,
   resolveActivation,
@@ -198,7 +199,10 @@ describe('createEntryActivation', () => {
     beforeEach(() => {
       resetWritableArchivesForTests()
       setArchiveExtensionOverrides({ addedArchives: ['ktmod'], addedDocuments: [], removed: [] })
-      return resetArchiveExtensionOverridesForTests
+      return () => {
+        vi.useRealTimers()
+        resetArchiveExtensionOverridesForTests()
+      }
     })
 
     it('browses it once the backend confirms an archive, and remembers how writes go', async () => {
@@ -222,6 +226,39 @@ describe('createEntryActivation', () => {
       await createEntryActivation(deps).handleNavigate(ktmod)
       expect(calls.loadDirectory).toHaveBeenCalledTimes(1)
       expect(launcher.open).not.toHaveBeenCalled()
+    })
+
+    // #2347: on a server that stopped answering, Enter waited for good with nothing on screen.
+    it('browses when no answer comes for two seconds, so the pane says what it waits for', async () => {
+      vi.useFakeTimers()
+      let answer: (value: ArchiveWritability) => void = () => {}
+      calls.archiveWritability.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+
+      const opening = createEntryActivation(deps).handleNavigate(ktmod)
+      await vi.advanceTimersByTimeAsync(ADDED_ARCHIVE_ANSWER_MS - 1)
+      expect(calls.loadDirectory).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      await opening
+
+      expect(calls.loadDirectory).toHaveBeenCalledWith({ path: '/dir/pack.ktmod', selectName: undefined })
+      expect(launcher.open).not.toHaveBeenCalled()
+      // The late answer still says how writes go.
+      answer('writable')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(archiveWritabilityOf('root', '/dir/pack.ktmod')).toBe('writable')
+    })
+
+    it('stays where the pane went while the answer was on its way', async () => {
+      for (const answer of ['readOnly', 'notAnArchive'] as const) {
+        paneState.currentPath = '/dir'
+        calls.archiveWritability.mockImplementation(() => {
+          paneState.currentPath = '/elsewhere'
+          return Promise.resolve(answer)
+        })
+        await createEntryActivation(deps).handleNavigate(ktmod)
+        expect(calls.loadDirectory).not.toHaveBeenCalled()
+        expect(launcher.open).not.toHaveBeenCalled()
+      }
     })
 
     it('asks nothing for a folder named like one, or a built-in name', async () => {
