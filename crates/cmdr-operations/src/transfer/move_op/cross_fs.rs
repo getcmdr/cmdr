@@ -813,7 +813,7 @@ pub(super) fn move_with_staging(
                 operation_id,
                 WriteOperationType::Move,
                 state,
-                stopped.error,
+                *stopped.error,
                 stopped.counts,
             );
             let e = event.error.clone();
@@ -840,6 +840,7 @@ pub(super) fn move_with_staging(
         // itself on `source_item_done`; this summary is written once.
         top_level_skipped: Some(staging_skipped),
         refused: None,
+        may_be_deleted: None,
         metadata_left_behind: state.metadata_losses.left_behind(operation_id),
         durability_unconfirmed: None,
         locked_kept: locked.kept(),

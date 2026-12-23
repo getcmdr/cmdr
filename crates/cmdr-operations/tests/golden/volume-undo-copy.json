@@ -35,6 +35,7 @@
             "filesSkipped": 0,
             "leftOut": null,
             "lockedKept": null,
+            "mayBeDeleted": null,
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "copy",

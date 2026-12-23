@@ -461,6 +461,16 @@ is one, comes from sizes computed before the batch started, never from the trash
 - **Some taken, some refused** → `write-complete` with `refused: Some(TrashRefusedItems { item_count, reason })`, the
   same `strongest_refusal`, so the mixed ending explains itself exactly as the total one does.
 
+Both carry `by_reason` too, each reason with its own count, the strongest first: a batch refused for two reasons says
+both, since "close it there" and "raise the limit" are about different items.
+
+**An item may also be gone without a trace in the trash** (`TrashLanding::MayBeDeleted`, only Windows): the Shell
+answered "done" and named no Recycle Bin item, which is how it reports a delete for good. It counts as trashed, ❌ never
+as refused or failed, since it's gone from its folder. `may_be_deleted` on the ending (`WriteCompleteEvent`, and
+`CancelRollback` for a stopped batch) names up to five and counts the rest, once, and the op is noted
+`MayBeDeletedForGood`, so nothing offers an undo that can't work. A rename that trashes what it replaces answers the
+same through its reply. (Linux's missing location is `Unreported`: the item IS in the trash there.)
+
 **A permission refusal is narrowed by the item, at the refusal** (`trash/platform/macos.rs::refine_permission_refusal`).
 Each of these comes back as the same 513 a TCC-protected spot does, so the `NSError` can't tell them apart, but the item
 and where it sits can, asked in this order:
@@ -489,7 +499,8 @@ and where it sits can, asked in this order:
 root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
 over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
 `Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `FinderNotAllowed`, `CloudDriveRefused`, `TrashNotWritable`,
-`InUse` (Windows), `NoTrashForVolume`, `NameNotRecyclable` (Windows), `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
+`InUse`, `PastBinLimit`, `BinRefused` (all Windows), `NoTrashForVolume`, `NameNotRecyclable` (Windows), `Other`.
+Regression anchors: ERR-JQK62, ERR-KKQHK.
 
 **The refusal carries the `NSError` codes as their own field**, underlying chain included (`error_codes`:
 `NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`), in `MutationError::TrashRefused::codes`, and a batch's
@@ -657,8 +668,8 @@ both free (`trash` 5.4 `freedesktop.rs::move_to_trash`).
   its own name, as the crate records it) is the in-trash location, journaled as the row's dest like macOS's, so the undo
   is the same rename back. None, or two (a race with another trash of the same path), answer `None`.
 - **A trash row with no location makes the op not rollbackable** (`journal::record_trashed` notes
-  `TrashLocationUnknown`), so History says why instead of offering a Roll back that can only skip every item (#1737).
-  Any OS: macOS and Windows report a location, so it fires there only when theirs doesn't.
+  `TrashLocationUnknown`), so History says why instead of offering a Roll back that can only skip every item (#1737). An
+  item Windows may have deleted for good gets the harder `MayBeDeletedForGood` instead.
 - **A restore drops the record** (`forget_restored` → `xdg::record_of`), or the desktop's trash lists an item that's
   gone. Shape-checked hard, since the rollback runner calls it after every same-volume restore rename: only an entry in
   `files/` of a folder named like a trash (`Trash`, `.Trash-<uid>`, `.Trash/<uid>`), whose `info/` record starts
@@ -679,8 +690,8 @@ Microsoft replaced the latter with it in Vista, and only it hands back the in-tr
 is one rename, so a folder costs one call.
 
 - **❗ The Shell DELETES what it can't recycle**, silently under `FOF_NO_UI` (a share, a USB stick, a `subst` letter, a
-  bin turned off, an item past the bin's size limit). Three walls stop it, each refusing as `NoTrashForVolume`: the item
-  stays, and the dialog offers the permanent delete with its own consent.
+  bin turned off, an item past the bin's size limit). Three walls stop it, and the item stays. Which reason the person
+  reads is the next bullet's.
   - **`bin.rs`, before the Shell**: a drive that keeps no bin, and a FILE past the bin's limit. Whether a drive keeps
     one is `cmdr_local::recycle_bin`, the ONE answer the volume's `has_trash` and the switcher row's `supports_trash`
     read too, so the UI never offers a bin the refusal then denies (#1332): a fixed disk (`GetDriveTypeW`) Windows names
@@ -718,11 +729,23 @@ is one rename, so a folder costs one call.
     its `desktop.ini` doesn't: which points to a second delete finding the first one's folder half made. A bin left
     broken that way stays refused. Not seen: the same race between processes, 0 of 54 first deletes from six at once,
     too few to rule it out.)
-  - A success with no bin item still logs an error (`trash` target): it's how the Shell reports a delete for good it
-    chose, so a case none of the walls knows reaches a report.
+  - A success with no bin item answers `TrashLanding::MayBeDeleted` (§ above) and logs an error (`trash` target): it's
+    how the Shell reports a delete for good it chose, so a case none of the walls knows reaches a report.
   - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,
     2026-11-21: 5,831 MiB recycled, 5,832 MiB and 64 GiB were deleted for good before `bin.rs`; a folder of two 4 GiB
     files fell back to its children and was vetoed whole; a 4 GiB file into a bin already holding 3 GiB landed.)
+- **A refusal says which of the three it was** (#2301), because the way out differs:
+  - **`NoTrashForVolume`**: `bin.rs` found no bin on the drive. The dialog offers the permanent delete.
+  - **`PastBinLimit`**: a file past the limit (`bin.rs`, before the Shell or when the sink weighs it again), or a folder
+    whose contents add up to more. The Shell refuses such a folder exactly as it refuses a damaged bin, so after a veto
+    `folder_is_past_limit` adds it up, up to 100,000 entries. The dialog offers raising the limit or the permanent
+    delete.
+  - **`InUse` or `NotPermitted`**: the Shell's own answer to the item as a whole, before it fell back to a folder's
+    children (`Veto::first_result`), names it.
+  - **`BinRefused`**: `bin.rs` read a bin that takes the item, and the Shell still wouldn't recycle it, mostly a damaged
+    `$Recycle.Bin`. The dialog says how to repair it, ❌ never the permanent delete: the bin is a click from working. ❌
+    Never this reason where `bin.rs` found no bin.
+  - Pinned by `windows_tests.rs::every_refusal_has_its_own_reason` and the bin's own cells.
 - **The in-trash location is the Shell's `$R…` item** (`C:\$Recycle.Bin\<SID>\$RAB12CD.txt`), returned in the app
   spelling and journaled as the trash row's dest like macOS's, so the trash undo is the same one rename back. The bin
   lists an item by its `$I…` record beside it (original path, size, date), so a restore then deletes that record

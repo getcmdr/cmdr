@@ -501,6 +501,7 @@ impl ReversalTally {
             // A displaced-original restore runs outside this tally. Its caller
             // attaches any fallback names after the ledger walk.
             recovered: Vec::new(),
+            may_be_deleted: None,
         }
     }
 }

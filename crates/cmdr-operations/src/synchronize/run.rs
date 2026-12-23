@@ -43,9 +43,9 @@ use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::target_binding::TargetExpectation;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
-    WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType,
-    WriteSourceItemDoneEvent,
+    CancelRollback, MayBeDeletedItems, SourceItemOutcome, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent,
+    WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
+    WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase};
@@ -219,6 +219,7 @@ pub(super) async fn drive(op: Admitted) {
             appeared_during_move: None,
             top_level_skipped: None,
             refused: tally.refused.take(),
+            may_be_deleted: tally.may_be_deleted.take(),
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
@@ -232,7 +233,7 @@ pub(super) async fn drive(op: Admitted) {
             operation_type: WriteOperationType::Sync,
             files_processed: tally.done,
             // What a run did stays: its parts are undone from History.
-            rollback: CancelRollback::none(),
+            rollback: CancelRollback::none().with_may_be_deleted(tally.may_be_deleted.take()),
         }),
         Ending::Failed(error) => {
             log::warn!(target: "sync", "sync {operation_id} stopped: detail={:?}", error.log_detail());
@@ -465,6 +466,7 @@ impl Runner {
         };
         self.rebase.lock_ignore_poison().end();
         self.tally.bytes += sink.bytes_completed();
+        MayBeDeletedItems::add(&mut self.tally.may_be_deleted, sink.take_may_be_deleted());
         let reports = sink.take_reports();
         let said = verdict_of(&reports, &item.path);
         // Whether the item is gone is the driver's answer where it gave one (a
@@ -502,13 +504,13 @@ impl Runner {
                 finder_may_trash,
                 ..
             }) => {
-                let refused = self.tally.refused.get_or_insert(TrashRefusedItems {
-                    item_count: 0,
-                    reason,
-                    finder_may_trash: Vec::new(),
-                });
-                refused.item_count += 1;
-                refused.finder_may_trash.extend(finder_may_trash);
+                self.tally.refused = match (
+                    self.tally.refused.take(),
+                    TrashRefusedItems::of([(reason, 1)], finder_may_trash),
+                ) {
+                    (Some(so_far), Some(more)) => Some(so_far.and(more)),
+                    (so_far, more) => so_far.or(more),
+                };
                 self.report(&item.path, SourceItemOutcome::Failed, false, None);
                 self.tick(phase);
                 None

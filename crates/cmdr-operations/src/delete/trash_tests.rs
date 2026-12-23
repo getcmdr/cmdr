@@ -8,12 +8,7 @@ use crate::testing::TestOperations;
 #[cfg(target_os = "macos")]
 use crate::testing::TrashCleanup;
 use crate::types::CancelRollbackOutcome;
-#[cfg(target_os = "macos")]
-use crate::types::TrashRefusedItems;
-// Only the macOS-gated cases below build a real directory.
-#[cfg(target_os = "macos")]
 use cmdr_fs::testing::TestDir;
-#[cfg(target_os = "macos")]
 use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
@@ -280,6 +275,137 @@ fn a_source_trash_could_not_take_reports_itself_as_failed() {
     );
 }
 
+/// Runs a batch of `names` through a trash that answers each as `answer` says, taking the item
+/// away whenever it says it did.
+fn trashed_through(
+    names: &[&str],
+    state: &Arc<WriteOperationState>,
+    answer: impl Fn(&str) -> Result<TrashLanding, TrashRefusalKind>,
+) -> (Arc<CollectorEventSink>, Result<(), WriteOperationError>) {
+    let dir = TestDir::new("trash_through");
+    let sources: Vec<PathBuf> = names.iter().map(|name| dir.join(name)).collect();
+    for source in &sources {
+        fs::write(source, "x").unwrap();
+    }
+    let to_trash = |source: &Path| {
+        let name = source.file_name().unwrap().to_string_lossy();
+        match answer(&name) {
+            Ok(landing) => {
+                fs::remove_file(source).unwrap();
+                Ok(landing)
+            }
+            Err(reason) => Err(MutationError::TrashRefused {
+                reason,
+                detail: "no".into(),
+                codes: None,
+            }),
+        }
+    };
+    let events = Arc::new(CollectorEventSink::new());
+    let result = trash_files_through(
+        &to_trash,
+        &*events,
+        "op-trash-through",
+        state,
+        &sources,
+        None,
+        FinderFallback::Off,
+    );
+    (events, result)
+}
+
+fn kept(reason: TrashRefusalKind, item_count: u32) -> TrashRefusedReason {
+    TrashRefusedReason { reason, item_count }
+}
+
+/// A batch refused for several reasons says each one with its own count, whether some of it went
+/// or none did.
+#[test]
+fn a_mixed_batch_keeps_every_reason_with_its_count() {
+    let engine = TestOperations::new();
+    let answer = |name: &str| match name.split('-').next().unwrap() {
+        "fine" => Ok(TrashLanding::Unreported),
+        "big" => Err(TrashRefusalKind::PastBinLimit),
+        "held" => Err(TrashRefusalKind::InUse),
+        _ => Err(TrashRefusalKind::BinRefused),
+    };
+    let expected = [
+        kept(TrashRefusalKind::InUse, 1),
+        kept(TrashRefusalKind::PastBinLimit, 2),
+        kept(TrashRefusalKind::BinRefused, 1),
+    ];
+
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let (events, result) = trashed_through(&["broken-1", "big-1", "fine-1", "held-1", "big-2"], &state, answer);
+    result.expect("some of it went");
+    let complete = events.complete.lock().unwrap();
+    let refused = complete[0].refused.as_ref().expect("some of it stayed");
+    assert_eq!((refused.item_count, refused.reason), (4, TrashRefusalKind::InUse));
+    assert_eq!(refused.by_reason, expected);
+    assert_eq!(complete[0].may_be_deleted, None);
+
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let (_, result) = trashed_through(&["broken-1", "big-1", "held-1", "big-2"], &state, answer);
+    let Err(WriteOperationError::TrashRefused {
+        item_count,
+        reason,
+        by_reason,
+        ..
+    }) = result
+    else {
+        panic!("nothing went: {result:?}");
+    };
+    assert_eq!((item_count, reason), (4, TrashRefusalKind::InUse));
+    assert_eq!(by_reason, expected);
+}
+
+/// ❗ An item the OS says it took without a trace of it in the trash isn't refused and isn't an
+/// ordinary delete: it's counted as gone, and named once, when the batch ends.
+#[test]
+fn an_item_that_may_be_deleted_for_good_is_named_and_not_refused() {
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let names = ["fine", "lost-1", "lost-2", "lost-3", "lost-4", "lost-5", "lost-6"];
+
+    let (events, result) = trashed_through(&names, &state, |name| {
+        Ok(if name == "fine" {
+            TrashLanding::At("/trash/fine".into())
+        } else {
+            TrashLanding::MayBeDeleted
+        })
+    });
+
+    result.expect("every item is gone from its folder");
+    let complete = events.complete.lock().unwrap();
+    assert_eq!((complete[0].files_processed, &complete[0].refused), (7, &None));
+    let items = complete[0].may_be_deleted.as_ref().expect("said once, at the end");
+    assert_eq!(items.item_count, 6);
+    let named: Vec<_> = items
+        .paths
+        .iter()
+        .map(|path| path.rsplit('/').next().unwrap())
+        .collect();
+    assert_eq!(named, ["lost-1", "lost-2", "lost-3", "lost-4", "lost-5"]);
+}
+
+/// A stop before the batch is through still says it.
+#[test]
+fn a_stopped_batch_still_names_what_may_be_deleted_for_good() {
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let stopped = Arc::clone(&state);
+
+    let (events, result) = trashed_through(&["lost", "next"], &state, |_| {
+        stopped.intent().set_for_test(crate::OperationIntent::Stopped);
+        Ok(TrashLanding::MayBeDeleted)
+    });
+
+    assert!(matches!(result, Err(WriteOperationError::Cancelled { .. })));
+    let cancelled = events.cancelled.lock().unwrap();
+    let items = cancelled[0].rollback.may_be_deleted.as_ref().expect("said");
+    assert_eq!(items.item_count, 1);
+}
+
 /// The mixed ending, which is the one that used to lie. Two items in, one taken,
 /// one refused: the terminal event reported a plain success with `files_skipped: 0`
 /// and said nothing at all about the item still sitting in the pane (David's
@@ -319,6 +445,10 @@ fn a_partly_refused_batch_reports_what_it_left_behind() {
         Some(TrashRefusedItems {
             item_count: 1,
             reason: TrashRefusalKind::Other,
+            by_reason: vec![TrashRefusedReason {
+                reason: TrashRefusalKind::Other,
+                item_count: 1,
+            }],
             finder_may_trash: Vec::new(),
         }),
         "a completion that says nothing here reads as a clean success"

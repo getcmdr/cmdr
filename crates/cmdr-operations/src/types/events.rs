@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
-    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
-    RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity, TrashRefusalKind,
-    WriteOperationError, WriteOperationPhase, WriteOperationType,
+    AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, MayBeDeletedItems, OperationSnapshot,
+    ProgressAxis, RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity,
+    TrashRefusedItems, WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
@@ -174,6 +174,10 @@ pub struct WriteCompleteEvent {
     /// about it. See [`TrashRefusedItems`].
     #[serde(default)]
     pub refused: Option<TrashRefusedItems>,
+    /// What a trash reported done that may be deleted for good. `None`, the ordinary
+    /// case, means nothing. See [`MayBeDeletedItems`].
+    #[serde(default)]
+    pub may_be_deleted: Option<MayBeDeletedItems>,
     /// What the destination couldn't store of the sources' metadata (creation
     /// dates on a server without them, Finder tags on a phone), counted only
     /// where a source item had something worth keeping. `None`, the ordinary
@@ -242,6 +246,7 @@ impl WriteCompleteEvent {
             appeared_during_move: None,
             top_level_skipped: None,
             refused: None,
+            may_be_deleted: None,
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
@@ -311,33 +316,6 @@ pub enum LostMetadataClass {
     /// Windows' alternate data streams: what another app keeps beside a file's or folder's own
     /// bytes. The download mark (`Zone.Identifier`) never counts.
     AlternateStreams,
-}
-
-/// The top-level items a batch trash could not take, when the rest of the batch
-/// went through.
-///
-/// ❗ Not a skip, and ❌ never folded into `files_skipped`: a skip is something
-/// the user or a policy CHOSE, while this is the OS turning an item down and the
-/// item still sitting in the pane afterwards. A batch where EVERY item was
-/// refused is a `WriteOperationError::TrashRefused` instead and never reaches a
-/// completion event; this variant exists for the mixed ending, which would
-/// otherwise read as a clean success and say nothing about what stayed.
-///
-/// Typed, never a sentence: the FE words this in ten locales.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TrashRefusedItems {
-    /// How many top-level items stayed exactly where they were.
-    pub item_count: u32,
-    /// The reason that opens the most doors for the user, picked by the same
-    /// `strongest_refusal` the all-refused error reports.
-    pub reason: TrashRefusalKind,
-    /// The refused items Finder may still take, as wire paths: the same list
-    /// `WriteOperationError::TrashRefused::finder_may_trash` carries. Paths, ❌ not
-    /// the batch's sources: what the trash DID take is gone, and asking Finder
-    /// about it would read as "already gone".
-    #[serde(default)]
-    pub finder_may_trash: Vec<String>,
 }
 
 /// The top-level items a delete or trash found already gone when it started:
@@ -616,6 +594,10 @@ pub struct CancelRollback {
     /// remove everything it wrote and still have to put an original beside a
     /// name another writer occupied.
     pub recovered: Vec<RecoveredOriginal>,
+    /// What a stopped trash had already reported done that may be deleted for good, as
+    /// `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+    #[serde(default)]
+    pub may_be_deleted: Option<MayBeDeletedItems>,
 }
 
 impl CancelRollback {
@@ -628,6 +610,7 @@ impl CancelRollback {
             staged_leftovers: Vec::new(),
             originals_still_in_place: None,
             recovered: Vec::new(),
+            may_be_deleted: None,
         }
     }
 
@@ -644,6 +627,13 @@ impl CancelRollback {
     #[must_use]
     pub fn with_staged_leftovers(mut self, leftovers: Vec<StagedLeftovers>) -> Self {
         self.staged_leftovers = leftovers;
+        self
+    }
+
+    /// Name what a stopped trash may have deleted for good.
+    #[must_use]
+    pub fn with_may_be_deleted(mut self, items: Option<MayBeDeletedItems>) -> Self {
+        self.may_be_deleted = items;
         self
     }
 

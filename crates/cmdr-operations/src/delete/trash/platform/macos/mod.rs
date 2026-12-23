@@ -12,6 +12,7 @@ use super::routes::{
     DriveTrash, RefusalFacts, TrashRoute, fallback_routes, first_that_lands, trash_folder_refuses_writes,
 };
 use super::{NoPersonWait, PersonWait};
+use crate::trash_landing::TrashLanding;
 
 /// `trashItemAtURL` reports where each item landed (`reversibility.rs`).
 pub(crate) const REPORTS_WHERE_IT_LANDS: bool = true;
@@ -23,15 +24,15 @@ mod provider_trash;
 /// [`move_to_trash_with`] without Finder: every caller but a trash batch the person
 /// let ask Finder.
 pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError> {
-    move_to_trash_with(path, FinderFallback::Off, &NoPersonWait)
+    move_to_trash_with(path, FinderFallback::Off, &NoPersonWait).map(|landing| landing.path().map(Path::to_path_buf))
 }
 
 /// Moves `path` to its Trash, through `trashItemAtURL` first and, for a cloud-drive
 /// item it refused, through the fallback routes (`routes::fallback_routes`).
 ///
-/// Returns the item's **in-trash location** (`Some` on macOS, where every route
+/// Returns the item's **in-trash location** (`At` on macOS, where every route
 /// reports it): the journal records it as the trash row's dest so a later restore
-/// knows where the OS put the item (the trash rollback depends on it). `None`
+/// knows where the OS put the item (the trash rollback depends on it). `Unreported`
 /// means "trashed, but no restore location recorded" (the rare case a route
 /// omitted it).
 ///
@@ -47,7 +48,7 @@ pub(crate) fn move_to_trash_with(
     path: &Path,
     finder_fallback: FinderFallback,
     person: &dyn PersonWait,
-) -> Result<Option<PathBuf>, MutationError> {
+) -> Result<TrashLanding, MutationError> {
     use objc2::rc::{Retained, autoreleasepool};
     use objc2_foundation::{NSFileManager, NSString, NSURL};
 
@@ -174,12 +175,12 @@ fn attempt(
 }
 
 /// The in-trash location a route reported, noted for the tests' cleanup.
-fn landed(in_trash: Option<PathBuf>) -> Option<PathBuf> {
+fn landed(in_trash: Option<PathBuf>) -> TrashLanding {
     #[cfg(any(test, feature = "testing"))]
     if let Some(landed) = &in_trash {
         crate::testing::note_trashed(landed);
     }
-    in_trash
+    TrashLanding::reported(in_trash)
 }
 
 /// Which trash the known cloud drive holding an item keeps. The drive comes from

@@ -40,14 +40,13 @@ Shared state, cancel, ETA, and settle contracts: `../../CLAUDE.md`. Copy + move:
 - **❌ Never resolve a top-level source's type with `.unwrap_or(false)`.** Hand the `Option` to `scan_volume_recursive`,
   which propagates a failed probe: a guessed "file" books zero bytes for a whole tree.
 - **Trash has no scan phase**: it's atomic per top-level item, so progress tracks items. A PARTLY refused batch still
-  COMPLETES, carrying `refused` (count + `strongest_refusal`), ❌ never `None` (a clean success).
+  COMPLETES, carrying `refused` (each reason counted), ❌ never `None`. `may_be_deleted` is gone, ❌ not refused.
 - **ONLINE-ONLY content (`SF_DATALESS` in `~/Library/CloudStorage/<domain>/`, Windows' Cloud Files recall bit) trashes
   as a permanent delete**: trashing an evicted file DOWNLOADS it first. ❌ Never route on the folder alone (routing an
   ordinary file is data loss), ❌ never on the refusal; all-or-nothing. A FOLDER is answered by the scan preview's walk
   (`OnlineOnlyWatch`), ❌ no second walk. DETAILS.
 - **A refusal carries a typed `TrashRefusalKind`, from the OS's CODE**, ❌ never its words. ❗ Windows' Shell DELETES
-  what it can't recycle: ❌ keep all three walls (DETAILS § Windows). A failed batch is `TrashRefused` reporting
-  `strongest_refusal`.
+  what it can't recycle: ❌ keep all three walls (DETAILS § Windows).
 - **A cloud drive refuses our trash** (#164, #166): iCloud's own trash first, CarbonCore (❌ not online-only: it
   downloads), Finder ONLY with `FinderFallback::On`. ❌ No `TrashNotWritable` for a missing Trash. DETAILS.
 - **A test that really trashes holds `testing::TrashCleanup`** (`docs/testing.md`).

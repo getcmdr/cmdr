@@ -23,18 +23,22 @@ use crate::s3_costs;
 use cmdr_fs::deadline::timeout_detached_typed;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{
-    MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, RenameValidityResult, reply_within,
-    trash_dir_for_path,
+    MUTATION_REPLY_DEADLINE, MayBeDeletedItems, MutationError, MutationReply, MutationSettled, RenameValidityResult,
+    reply_within, trash_dir_for_path,
 };
 
 // ============================================================================
 // Rename operations
 // ============================================================================
 
-/// Moves a file or directory to the macOS Trash via NSFileManager.
+/// Moves one file or folder to the OS's trash. Answers with the item when nobody can say
+/// that it's in the trash at all (`MayBeDeletedItems`), for the caller to tell the person.
 #[tauri::command]
 #[specta::specta]
-pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::Initiator) -> Result<(), MutationError> {
+pub async fn move_to_trash(
+    path: String,
+    initiator: cmdr_operation_log::types::Initiator,
+) -> Result<Option<MayBeDeletedItems>, MutationError> {
     let engine = operations().map_err(refuse_instant_not_installed)?;
     // Read at the command edge (`wire_path`): a `..` refuses before anything goes, and the
     // path crosses down once; text naming no file here is nothing to trash.
@@ -54,7 +58,7 @@ pub async fn move_to_trash(path: String, initiator: cmdr_operation_log::types::I
     )
     .await
     {
-        Ok(Ok(result)) => result.map(|_in_trash| ()),
+        Ok(Ok(result)) => result,
         Ok(Err(join_err)) => Err(MutationError::Unexpected {
             detail: format!("the trash task didn't finish: {join_err}").into(),
         }),

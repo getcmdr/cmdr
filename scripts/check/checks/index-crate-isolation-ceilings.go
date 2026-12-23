@@ -662,13 +662,21 @@ var surfaceGuardedCrates = []struct {
 		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
 		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
 		// points on the same file.
+		//
+		// Raised 99 -> 102 on 2026-12-23 for a move back that's half done (#2299): in
+		// `rollback`, `HalfMoved`, what the runner answers when the file is home and the moved
+		// copy stays, and in `store`, `FileLook`, each file's size, date, and node. The runner
+		// lives in `cmdr-operations` and is the only one that sees both files right around the
+		// copy; the planner stores the looks and may delete a file on their word, so one type
+		// has to carry them across. `CameHome`, both looks with their time, is a field of the item
+		// row the history reads already answer.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 99,
+			SubsystemItems: 102,
 		},
 	},
 	{
@@ -833,10 +841,15 @@ var surfaceGuardedCrates = []struct {
 		// `find_stream_left_behind` looks through the finished preview's items, which only the
 		// engine holds, and the look has to end when an operation takes them. No existing verb
 		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
+		//
+		// Raised to 126 root promises on 2026-12-23 for an item Windows may have deleted for good
+		// (#2301): `MayBeDeletedItems`, which the trash's endings carry and the app's
+		// `move_to_trash` command returns, so it has to name it. Where the item landed
+		// (`TrashLanding`) stays private.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   125,
+			RootPromises:   126,
 			HandleMethods:  70,
 			PublicModules:  1,
 			SubsystemItems: 27,

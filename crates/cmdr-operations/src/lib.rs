@@ -228,6 +228,7 @@ mod target_names;
 mod transfer;
 mod transfer_sides;
 mod transfer_tree;
+mod trash_landing;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
@@ -330,8 +331,8 @@ pub use reversibility::{PlannedWrite, Reversibility, ReversibilityQuery, Reversi
 pub use types::{
     ClashAnswer, CompareVolumes, CompressEncryption, ConflictCompareVerdict, ConflictId, ConflictInfo,
     ConflictResolution, ConflictResolutionOutcome, DryRunResult, HomeFolderAction, KnownSize, LeftoversKeptEvent,
-    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, OperationStatus, ReadOnlySide, RetryOutcome,
-    ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
+    LifecycleStatus, LockedSourcesAnswer, LockedSourcesAnswerOutcome, MayBeDeletedItems, OperationStatus, ReadOnlySide,
+    RetryOutcome, ScanPreviewCancelledEvent, ScanPreviewCompleteEvent, ScanPreviewErrorEvent, ScanPreviewProgressEvent,
     ScanPreviewPurpose, ScanPreviewRefusal, ScanPreviewStartResult, ScanProgressEvent, SourceItemOutcome,
     SourcesGoneAnswerOutcome, TransferActivity, TransferLeaves, VolumeCopyConfig, WriteCancelledEvent,
     WriteCompleteEvent, WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteConflictEvent,
