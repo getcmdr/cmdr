@@ -26,6 +26,8 @@ use cmdr_fs::volume::{Volume, VolumeReadStream};
 
 use super::{MountAnchor, SmbConnectionParams, SmbVolume, connect_smb_volume};
 
+pub mod memory_server;
+
 /// Where the fixture share is mounted, as far as every suite is concerned.
 ///
 /// Nothing is mounted there: Cmdr's own I/O rides the smb2 session, so this is
