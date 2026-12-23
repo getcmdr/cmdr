@@ -315,3 +315,26 @@ fn the_note_offers_a_lean_commit_only_for_one_lean_apply() {
     twice.record(Some(rewrite));
     assert_eq!(twice.lean_append(), None);
 }
+
+/// ❗ Only an edit that SAID it changed nothing skips the upload: one that says nothing uploads,
+/// and one that landed stays landed.
+#[test]
+fn only_an_edit_that_says_so_is_unchanged() {
+    let silent = LandedNote::default();
+    assert!(!silent.is_unchanged());
+
+    let unchanged = LandedNote::default();
+    unchanged.record_unchanged();
+    assert!(unchanged.is_unchanged());
+    assert_eq!(unchanged.lean_append(), None);
+
+    let landed = LandedNote::default();
+    landed.record(None);
+    landed.record_unchanged();
+    assert!(!landed.is_unchanged());
+
+    let landed_after = LandedNote::default();
+    landed_after.record_unchanged();
+    landed_after.record(None);
+    assert!(!landed_after.is_unchanged());
+}

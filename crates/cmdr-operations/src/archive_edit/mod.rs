@@ -100,6 +100,8 @@ mod copy_into_stop_tests;
 #[cfg(test)]
 mod copy_into_tests;
 #[cfg(test)]
+mod copy_into_unchanged_tests;
+#[cfg(test)]
 mod driver_tests;
 #[cfg(test)]
 mod entry_names_tests;

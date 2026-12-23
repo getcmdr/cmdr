@@ -59,6 +59,8 @@ pub(crate) struct LandedNote(Arc<Mutex<Landed>>);
 enum Landed {
     #[default]
     Nothing,
+    /// The edit had nothing to change, so it ran no `apply` and there's nothing to upload.
+    Unchanged,
     Once(Option<TailRewrite>),
     Several,
 }
@@ -68,16 +70,31 @@ impl LandedNote {
     pub(crate) fn record(&self, rewrite: Option<TailRewrite>) {
         let mut landed = self.0.lock_ignore_poison();
         *landed = match *landed {
-            Landed::Nothing => Landed::Once(rewrite),
+            Landed::Nothing | Landed::Unchanged => Landed::Once(rewrite),
             Landed::Once(_) | Landed::Several => Landed::Several,
         };
+    }
+
+    /// Records that the edit had nothing to change. ❗ Said only by an edit that ran no `apply`;
+    /// one that already landed stays landed.
+    pub(crate) fn record_unchanged(&self) {
+        let mut landed = self.0.lock_ignore_poison();
+        if matches!(*landed, Landed::Nothing) {
+            *landed = Landed::Unchanged;
+        }
+    }
+
+    /// Whether the edit said it changed nothing, so a remote one uploads and swaps nothing.
+    /// ❌ Never true on silence: an edit that says neither uploads.
+    pub(crate) fn is_unchanged(&self) -> bool {
+        matches!(*self.0.lock_ignore_poison(), Landed::Unchanged)
     }
 
     /// The lean append to commit, when exactly one apply landed and it was one.
     pub(crate) fn lean_append(&self) -> Option<TailRewrite> {
         match *self.0.lock_ignore_poison() {
             Landed::Once(rewrite) => rewrite,
-            Landed::Nothing | Landed::Several => None,
+            Landed::Nothing | Landed::Unchanged | Landed::Several => None,
         }
     }
 }

@@ -563,6 +563,12 @@ impl crate::Operations {
                                 // A source the pull refused is a skip: a move deletes no original.
                                 plan.skipped_count += refused;
                                 let should_delete = is_move && plan.skipped_count == 0;
+                                if plan.changeset.is_empty() {
+                                    // Everything was skipped, or merged into folders the zip
+                                    // has: no rewrite, and on a server no upload.
+                                    hooks_for_blocking.note_unchanged();
+                                    return Ok((should_delete, plan.skipped_count));
+                                }
                                 mutator::apply(working, &plan.changeset, &*hooks_for_blocking).map_err(
                                     |e| match e {
                                         MutationError::Cancelled => EditError::Cancelled,

@@ -166,6 +166,11 @@ where
         return Err(EditError::Cancelled);
     }
 
+    // An edit that changed nothing has nothing to upload: the original stays as it is.
+    if commit.landed.is_unchanged() {
+        return Ok(value);
+    }
+
     // 3+4) Upload the edited local copy under a remote TEMP name, then swap it into
     //       place — the only step that touches the original. See `place_local_file`.
     //       An edit that only added uploads just its tail over a server-side copy

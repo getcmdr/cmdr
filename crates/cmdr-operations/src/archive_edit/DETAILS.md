@@ -148,6 +148,15 @@ network per edit for the pull, documented and accepted, and for the upload unles
 backends don't carry the archive file's mode/mtime/xattr across the rewrite the way local `copyfile` does; the upload
 mints a fresh remote object.
 
+## An edit that changes nothing
+
+A copy or move INTO a zip whose every item was skipped plans an empty changeset (`Changeset::is_empty`), and
+`copy_into.rs` ends before `mutator::apply`, which rewrites the archive whatever it's handed: the zip keeps its bytes
+and its date, and no temp is made. A remote one still pulls, since the plan reads the archive, then hears it from the
+note (`LandedNote::is_unchanged`) and uploads nothing. ❌ Never inferred from silence: an edit that says neither
+"landed" nor "unchanged" uploads. The operation completes and reports its skips as ever, and a move deletes no source.
+An empty folder is a change, so it lands. Pinned by `copy_into_unchanged_tests.rs`.
+
 ## Remote edit: the lean commit (`remote_tail.rs`)
 
 An edit that only ADDED (copy or move into the zip, a new folder or file) lands locally as the mutator's lean append
@@ -159,7 +168,8 @@ original and only the tail crosses the network. Adding 1 MB to a 2 GB zip on a N
 1. **The note.** `MutatorHooks::on_landed` records what each `apply` landed as (`LandedNote`), and the commit
    (`RemoteCommit`, from `MutatorHooks::remote_commit`) carries it to `pull_apply_upload_swap`. Exactly one apply that
    was a lean append offers a lean commit; none, a full rewrite, or several (the working copy then came from something
-   other than the remote original) upload whole.
+   other than the remote original) upload whole. An edit that had nothing to change says so instead
+   (`record_unchanged`), and nothing is uploaded or swapped (§ "An edit that changes nothing").
 2. **Asked before any work**: the parent must answer `supports_copy_within` and `supports_write_at_offset` (SMB today;
    the `InMemoryVolume` knobs `with_copy_within` + `with_write_at_offset` in tests). SFTP copies on its server but can't
    write at an offset, so it uploads whole without copying first.

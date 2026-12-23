@@ -516,6 +516,12 @@ impl MutatorHooks {
         }
     }
 
+    /// Tells a remote edit's commit that there was nothing to change, so it uploads nothing
+    /// (`LandedNote::record_unchanged`).
+    pub(super) fn note_unchanged(&self) {
+        self.landed.record_unchanged();
+    }
+
     fn emit_remote_progress(&self, progress: RemoteCommitProgress) {
         if let RemoteCommitProgress::Transferring { bytes_done, .. } = progress {
             let mut last = self.last_remote_emit.lock_ignore_poison();
