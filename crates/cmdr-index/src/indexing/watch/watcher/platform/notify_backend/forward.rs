@@ -52,14 +52,14 @@ fn deliver(
         Err(e) => {
             // The paths apart from the cause: `notify` would print them unmarked.
             log::debug!(
-                "DriveWatcher: {OS_API} reported a problem about {}: {}",
+                "DriveWatcher: {OS_API} reported a problem about {}: {:?}",
                 std::fmt::from_fn(|f| {
                     for path in &e.paths {
                         write!(f, "{} ", LogPrivate::dir_path(path))?;
                     }
                     Ok(())
                 }),
-                std::fmt::from_fn(|f| write!(f, "{:?}", e.kind)),
+                e.kind,
             );
             Delivery::Noise
         }
