@@ -24,3 +24,8 @@ pub(super) use imp::system_store;
 /// Keychain item name on macOS (instance-suffixed off prod), the Credential Manager target
 /// prefix on Windows, else the plain product name.
 pub(super) use imp::item_name;
+
+/// A Keychain status as a [`super::SecretStoreError`], for the one read that goes around the store
+/// (`system_keychain_smb.rs`).
+#[cfg(target_os = "macos")]
+pub(super) use imp::classify_status;

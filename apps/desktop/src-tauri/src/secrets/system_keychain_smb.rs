@@ -45,7 +45,33 @@ use security_framework_sys::keychain_item::SecItemCopyMatching;
 use std::ffi::c_void;
 use std::ptr;
 
+use super::SecretStoreError;
+use super::platform::classify_status;
+
+/// How a search for a saved password ended. ❌ No `Debug`, here or below: it would print a password.
+#[derive(PartialEq, Eq)]
+pub enum SavedPassword {
+    /// The first one the Keychain gave up.
+    Found(SmbSavedCredentials),
+    /// The person declined macOS's request, or macOS couldn't show it. ❗ That ends the search:
+    /// the server's next name would bring up the same question again (#2231).
+    Declined,
+    /// No name has a password that can be read.
+    NothingSaved,
+}
+
+/// What reading one item's password said.
+#[derive(Clone, PartialEq, Eq)]
+enum ItemPassword {
+    Read(String),
+    Declined,
+    /// Gone since the account was looked up, not text, or a Keychain fault: nobody was asked, or
+    /// the answer wasn't a no, so another name may still have one.
+    Unreadable,
+}
+
 /// Credentials read from another app's keychain item.
+#[derive(PartialEq, Eq)]
 pub struct SmbSavedCredentials {
     pub username: String,
     pub password: String,
@@ -89,20 +115,37 @@ pub fn account_for_any(candidates: &[String]) -> Option<(String, String)> {
 }
 
 /// Reads the password for the first candidate that has a real account. The data read
-/// triggers the macOS consent dialog. Returns `None` if nothing is stored or the user
-/// denies access.
-pub fn read_password(candidates: &[String]) -> Option<SmbSavedCredentials> {
+/// triggers the macOS consent dialog, and declining it ends the search.
+pub fn read_password(candidates: &[String]) -> SavedPassword {
+    first_password(candidates, account_for_server, password_for)
+}
+
+/// [`read_password`] over its two Keychain reads, so a test can answer them without raising
+/// the real dialog.
+fn first_password(
+    candidates: &[String],
+    account_of: impl Fn(&str) -> Option<String>,
+    password_of: impl Fn(&str, &str) -> ItemPassword,
+) -> SavedPassword {
     for server in candidates {
-        if let Some(account) = account_for_server(server)
-            && let Some(password) = password_for(server, &account)
-        {
-            return Some(SmbSavedCredentials {
-                username: account,
-                password,
-            });
+        let Some(username) = account_of(server) else {
+            continue;
+        };
+        match password_of(server, &username) {
+            ItemPassword::Read(password) => return SavedPassword::Found(SmbSavedCredentials { username, password }),
+            ItemPassword::Declined => return SavedPassword::Declined,
+            ItemPassword::Unreadable => {}
         }
     }
-    None
+    SavedPassword::NothingSaved
+}
+
+/// What a failed read of `server`'s item means. By status code: the message is localized.
+fn refused(server: &str, status: i32) -> ItemPassword {
+    match classify_status(server, status) {
+        SecretStoreError::AccessDenied(_) => ItemPassword::Declined,
+        SecretStoreError::NotFound(_) | SecretStoreError::Other(_) => ItemPassword::Unreadable,
+    }
 }
 
 /// Builds a mutable query dict for an SMB internet-password on `server`. Caller adds the
@@ -183,7 +226,7 @@ fn account_for_server(server: &str) -> Option<String> {
 }
 
 /// Consent-gated data read of the password for a specific `server` + `account`.
-fn password_for(server: &str, account: &str) -> Option<String> {
+fn password_for(server: &str, account: &str) -> ItemPassword {
     // SAFETY: `base_query` returns a +1 dictionary; `account_cf` is a live CFString held across its
     // `SetValue`, and the query dict is `CFRelease`d on every exit path. `result` is a valid
     // out-param, deref'd only when `status == 0 && !result.is_null()`. `SecItemCopyMatching` returns
@@ -205,14 +248,17 @@ fn password_for(server: &str, account: &str) -> Option<String> {
         let status = SecItemCopyMatching(dict as CFDictionaryRef, &mut result);
         CFRelease(dict as CFTypeRef);
 
-        if status != 0 || result.is_null() {
-            return None;
+        if status != 0 {
+            return refused(server, status);
+        }
+        if result.is_null() {
+            return ItemPassword::Unreadable;
         }
 
         // `SecItemCopyMatching` returns under the create rule; `wrap_under_create_rule`
         // takes ownership so the CFData is released when it drops.
         let data = CFData::wrap_under_create_rule(result as CFDataRef);
-        String::from_utf8(data.bytes().to_vec()).ok()
+        String::from_utf8(data.bytes().to_vec()).map_or(ItemPassword::Unreadable, ItemPassword::Read)
     }
 }
 
@@ -231,6 +277,78 @@ mod tests {
     fn candidates_skip_blanks_and_none_hostname() {
         let got = server_query_candidates("testnas", None, &[String::new(), "  ".to_string()]);
         assert_eq!(got, vec!["testnas"]);
+    }
+
+    /// A Keychain where each server name answers with an account and a password read, and which
+    /// notes whose password was read: each of those is a dialog in the real one.
+    fn search(items: &[(&str, ItemPassword)]) -> (SavedPassword, Vec<String>) {
+        let names = ["192.168.50.10", "testnas.local", "Testnas._smb._tcp.local"].map(String::from);
+        let asked = std::cell::RefCell::new(Vec::new());
+        let item = |server: &str| items.iter().find(|(name, _)| *name == server);
+        let found = first_password(
+            &names,
+            |server| item(server).map(|_| "test_user_1".to_string()),
+            |server, account| {
+                assert_eq!(account, "test_user_1");
+                asked.borrow_mut().push(server.to_string());
+                item(server).expect("only a name with an account is read").1.clone()
+            },
+        );
+        (found, asked.into_inner())
+    }
+
+    fn read(password: &str) -> ItemPassword {
+        ItemPassword::Read(password.to_string())
+    }
+
+    fn found(password: &str) -> SavedPassword {
+        SavedPassword::Found(SmbSavedCredentials {
+            username: "test_user_1".to_string(),
+            password: password.to_string(),
+        })
+    }
+
+    #[test]
+    fn declining_the_first_request_brings_up_no_second_one() {
+        let (outcome, asked) = search(&[
+            ("192.168.50.10", ItemPassword::Declined),
+            ("Testnas._smb._tcp.local", read("secret")),
+        ]);
+        assert_eq!(asked, ["192.168.50.10"], "one dialog, one answer");
+        assert!(outcome == SavedPassword::Declined);
+    }
+
+    #[test]
+    fn a_name_with_nothing_saved_leads_on_to_the_next() {
+        let (outcome, asked) = search(&[("testnas.local", read("secret"))]);
+        assert!(outcome == found("secret"));
+        assert_eq!(asked, ["testnas.local"]);
+
+        // An item that went between the two reads, or that isn't text, isn't a no.
+        let (outcome, _) = search(&[
+            ("192.168.50.10", ItemPassword::Unreadable),
+            ("testnas.local", read("secret")),
+        ]);
+        assert!(outcome == found("secret"));
+    }
+
+    #[test]
+    fn nothing_saved_under_any_name_asks_nothing() {
+        let (outcome, asked) = search(&[]);
+        assert!(outcome == SavedPassword::NothingSaved);
+        assert!(asked.is_empty());
+    }
+
+    #[test]
+    fn a_no_is_told_from_nothing_there_by_its_status_code() {
+        // Canceled, denied (or a wrong Keychain password), and a dialog macOS couldn't show.
+        for status in [-128, -25293, -25308] {
+            assert!(refused("testnas", status) == ItemPassword::Declined, "{status}");
+        }
+        // Not found, and a fault that says nothing about the person.
+        for status in [-25300, -99999] {
+            assert!(refused("testnas", status) == ItemPassword::Unreadable, "{status}");
+        }
     }
 
     #[test]

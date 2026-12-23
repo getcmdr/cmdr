@@ -89,3 +89,10 @@ Reads `kSecClassInternetPassword` items keyed by `srvr`/`acct`/`smb` (which the 
 `SecItemCopyMatching` through `security-framework-sys` + `core-foundation`. `server_query_candidates` tries the name
 forms Finder might key by (mDNS service name first); `is_real_account` skips the "No user account" guest sentinel. The
 consent dialog on `read_password` is drawn by SecurityAgent and its text isn't customizable.
+
+**A declined request ends the search** (`SavedPassword::Declined`): the names are one server's, so going on to the next
+brought the same question right back, first for its IP address and then for its Bonjour name (#2231). Canceled, denied,
+and "macOS couldn't ask" count as declined, by status code (`classify_status`, the store's own classification). Nothing
+found, an item that isn't text, and any other Keychain fault go on to the next name, since nobody said no. Both callers
+treat a no like a miss and open the sign-in sheet. The loop takes its two reads as closures (`first_password`), so ❌ no
+test reaches the real Keychain.
