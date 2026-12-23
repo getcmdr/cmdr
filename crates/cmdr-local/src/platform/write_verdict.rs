@@ -5,6 +5,33 @@
 
 use cmdr_fs::volume::{UnwritableReason, WriteAccess};
 
+/// Where one folder on the way to the probed one leads, by the path the OS resolves it to.
+#[derive(Debug, Clone, Copy)]
+pub(crate) enum LeadsTo {
+    /// A UNC path or a mapped drive.
+    Share,
+    /// A drive of this PC.
+    LocalDisk,
+    /// It's a link (or may be one), and its target can't be read.
+    Anywhere,
+    /// The OS can't say where it is, and it's no link, so it's where the folder above it is.
+    WhereItsParentIs,
+}
+
+/// Whether a folder may be on a share, asked of the levels of its path from the bottom up. The
+/// first level that can say decides. When none can, it isn't: the path's own drive letter is the
+/// caller's to check.
+pub(crate) fn may_be_on_a_share(levels: impl IntoIterator<Item = LeadsTo>) -> bool {
+    levels
+        .into_iter()
+        .find_map(|level| match level {
+            LeadsTo::Share | LeadsTo::Anywhere => Some(true),
+            LeadsTo::LocalDisk => Some(false),
+            LeadsTo::WhereItsParentIs => None,
+        })
+        .unwrap_or(false)
+}
+
 /// What the probe read of one folder.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Probed {
@@ -13,7 +40,7 @@ pub(crate) struct Probed {
     /// The DACL grants this user `FILE_ADD_FILE` (`Some(true)`), refuses it (`Some(false)`), or
     /// couldn't be read (`None`, a dead share or no right to read the DACL).
     pub may_add_file: Option<bool>,
-    /// The folder is on a share (a UNC path or a mapped drive).
+    /// The folder is on a share (a UNC path or a mapped drive), or may be ([`may_be_on_a_share`]).
     pub on_a_share: bool,
 }
 

@@ -547,7 +547,9 @@ nearly every method and hide which answers are real.
   The write engine's `local_disk::write_probe` asks the same helper (`write_access_of`, #1377), beside an open of its
   own. A folder's read-only attribute is never consulted (Explorer's marker, which NTFS doesn't enforce). A folder link
   answers for its target, and one that leads to a share counts as on it: the helper resolves the path first, since a
-  link has a DACL of its own (`write_access_of_a_folder_link_is_its_targets`).
+  link has a DACL of its own (`write_access_of_a_folder_link_is_its_targets`). A folder that can't say where it is (a
+  server may refuse that below a folder this user can't list) is taken to be where the nearest level above it that can
+  say is (`may_be_on_a_share`), ❌ never where its text says: `C:\nas\team` may sit on a share through `C:\nas`.
 - **Decision**: no xattrs yet (`supports_xattrs` false), ❌ not alternate data streams as they are. **Why**: the
   contract doesn't map onto streams cleanly (#1375): an xattr name holds `:`, which a stream name can't, so it needs the
   same private-use mapping macOS's SMB client and Samba's `fruit` use or a tag reads as another attribute over SMB;

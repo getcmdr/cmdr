@@ -67,11 +67,10 @@ pub(crate) fn remove_leaf(path: &Path) -> std::io::Result<()> {
 ///    On a share a DACL refusal reads as `Unknown` there, since it names the server's
 ///    accounts.
 ///
-/// A sharing violation (another program opened it without sharing writes) says nothing
-/// about permission, so it's `Unknown` too.
+/// An open refused over something other than the write ([`says_nothing`]) is `Unknown` too.
 pub(crate) fn write_probe(path: &Path) -> WriteProbe {
     use cmdr_fs::volume::{UnwritableReason, WriteAccess};
-    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_SHARING_VIOLATION, ERROR_WRITE_PROTECT};
+    use windows_sys::Win32::Foundation::{ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT};
     use windows_sys::Win32::Storage::FileSystem::FILE_WRITE_DATA;
 
     let path = &*verbatim(path);
@@ -86,13 +85,31 @@ pub(crate) fn write_probe(path: &Path) -> WriteProbe {
             WriteAccess::Unknown => WriteProbe::Unknown,
         },
         Err(e) => match e.raw_os_error().map(i32::cast_unsigned) {
-            Some(ERROR_SHARING_VIOLATION) => WriteProbe::Unknown,
+            Some(code) if says_nothing(code) => WriteProbe::Unknown,
             Some(ERROR_ACCESS_DENIED) if !refuses_the_write(path) => WriteProbe::Unknown,
             Some(code) => refused(code),
             // std refuses a path it can't hand to Win32 (an interior NUL) before any call.
             None => WriteProbe::Unrepresentable,
         },
     }
+}
+
+/// Whether an open refused with `code` says nothing about whether a write is taken: another
+/// program holds the item without sharing writes, or a filesystem or redirector doesn't do
+/// this kind of open at all, while a create there can still work.
+fn says_nothing(code: u32) -> bool {
+    use windows_sys::Win32::Foundation::{
+        ERROR_CALL_NOT_IMPLEMENTED, ERROR_INVALID_FUNCTION, ERROR_INVALID_PARAMETER, ERROR_NOT_SUPPORTED,
+        ERROR_SHARING_VIOLATION,
+    };
+    matches!(
+        code,
+        ERROR_SHARING_VIOLATION
+            | ERROR_NOT_SUPPORTED
+            | ERROR_INVALID_FUNCTION
+            | ERROR_INVALID_PARAMETER
+            | ERROR_CALL_NOT_IMPLEMENTED
+    )
 }
 
 /// Whether a refused open of `path` was about the write. `CreateFileW` adds `SYNCHRONIZE`

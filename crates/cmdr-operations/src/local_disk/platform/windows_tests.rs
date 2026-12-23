@@ -162,6 +162,21 @@ fn a_folder_link_answers_for_its_target() {
     assert_eq!(allowed, WriteProbe::Allowed, "to the open folder: {allowed:?}");
 }
 
+/// A filesystem or redirector that doesn't do the probe's open says nothing about a write, so it
+/// can't block one; a refusal, a read-only disk, and a path that's gone still do.
+#[test]
+fn an_open_the_filesystem_doesnt_do_is_no_refusal() {
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_PATH_NOT_FOUND, ERROR_WRITE_PROTECT,
+    };
+    for code in [ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED] {
+        assert!(super::says_nothing(code), "{code}");
+    }
+    for code in [ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT, ERROR_PATH_NOT_FOUND] {
+        assert!(!super::says_nothing(code), "{code}");
+    }
+}
+
 /// Explorer marks a customized folder read-only, and NTFS doesn't enforce it.
 #[test]
 fn a_customized_folder_takes_writes() {

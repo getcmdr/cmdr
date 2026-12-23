@@ -3527,7 +3527,10 @@ own helper (`cmdr_local::write_access_of`; `crates/cmdr-local/DETAILS.md` § "Th
   attribute, an integrity level, and a share's own rules, where the server is the one answering.
 - **Limit: it asks about new FILES.** A folder that takes new folders but no files (`C:\` for a session that isn't
   elevated) is `Refused`, as the volume's `write_access_at` answers it too.
-- A sharing violation is `Unknown`.
+- **An open refused over something else is `Unknown`** (`says_nothing`): a sharing violation, or a filesystem or
+  redirector that doesn't do such an open. So is a folder that can't be opened when its DACL can't be read either
+  (another person's private folder): the copy goes ahead, and the write itself refuses. Why: a wrong "yes" costs a later
+  refusal that may not name the folder, a wrong "no" blocks a copy Windows would take.
 
 **Off Unix, POSIX-only test files are `#![cfg(unix)]`** (they drive `LocalPosixVolume`, modes, or errnos), and `lib.rs`
 allows `dead_code` and `unused_imports` in a Windows test build for the fixtures only they use. Un-gating a file is a
