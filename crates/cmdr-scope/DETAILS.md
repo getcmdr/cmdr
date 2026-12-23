@@ -30,8 +30,10 @@ of what's on disk; a scope is a person's choice about it. So the crate is a leaf
 - **Wildcards**: `*` and `?` stay inside a name, `**` as a whole path part is any number of folders. There are no
   `[abc]` classes: past the start of a line, a bracket is an ordinary character.
 - **`#` starts a comment** at the start of a line or after a blank, so `notes#1` is a name.
-- **`\` makes the next character ordinary**, for `\ ! # @ [ ] * ? ~` and a space. Before anything else it's a problem,
+- **`\` makes the next character ordinary**, for `\ ! # @ [ ] * ? ~` and any blank. Before anything else it's a problem,
   never dropped: `C:\Users` must not quietly read as `C:Users`. Inside `[…]` only `\` and `]` need one (`[Disk \]1]`).
+- **Blanks around a line are trimmed**, a no-break space included (⌥Space types one on a Mac), so whoever writes a line
+  for a folder whose name starts or ends in one escapes it.
 - **`LineProblem`** lists what's refused. `parse` reports every bad line at once and returns no rules beside them, since
   a scope with a bad line never applies.
 

@@ -214,6 +214,25 @@ fn an_escaped_space_survives_the_trim() {
 }
 
 #[test]
+fn any_blank_can_be_escaped_since_any_blank_is_trimmed() {
+    // ⌥Space types a no-break space on a Mac, so names do end in one. Trimmed, the line would read as
+    // the folder next to it.
+    for blank in ['\u{a0}', '\t', '\u{3000}'] {
+        assert_eq!(shape(&format!("dist{blank}")), name("dist"), "{blank:?}");
+        assert_eq!(
+            shape(&format!("~/dist\\{blank}")),
+            folder(Place::Home, &format!("/dist{blank}")),
+            "{blank:?}"
+        );
+        assert_eq!(
+            shape(&format!("a\\{blank}#1")),
+            name(&format!("a{blank}#1")),
+            "{blank:?}"
+        );
+    }
+}
+
+#[test]
 fn a_line_that_cant_be_used_says_why() {
     use LineProblem::*;
     for (line, why) in [
@@ -269,21 +288,24 @@ mod proptests {
     /// `text` with every character the grammar gives a meaning escaped.
     fn escaped(text: &str) -> String {
         text.chars()
-            .flat_map(|c| "\\!#@[]*?~ ".contains(c).then_some('\\').into_iter().chain([c]))
+            .flat_map(|c| {
+                let read = "\\!#@[]*?~".contains(c) || c.is_whitespace();
+                read.then_some('\\').into_iter().chain([c])
+            })
             .collect()
     }
 
     proptest! {
         /// Any name can be written down, and reads back as itself.
         #[test]
-        fn an_escaped_name_reads_back(raw in r"[a\\!#@\[\]*?~. é-]{1,12}") {
+        fn an_escaped_name_reads_back(raw in r"[a\\!#@\[\]*?~. \t\u{a0}é-]{1,12}") {
             prop_assume!(raw != "." && raw != "..");
             prop_assert_eq!(shape(&escaped(&raw)), name(&raw));
         }
 
         /// So can any volume name.
         #[test]
-        fn an_escaped_volume_name_reads_back(raw in r"[a\\!#@\[\]*?~/. é-]{1,12}") {
+        fn an_escaped_volume_name_reads_back(raw in r"[a\\!#@\[\]*?~/. \t\u{a0}é-]{1,12}") {
             prop_assume!(!raw.trim().is_empty());
             prop_assert_eq!(shape(&format!("[{}]/x", escaped(&raw))), folder(volume(&raw), "/x"));
         }

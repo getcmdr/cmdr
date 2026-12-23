@@ -37,8 +37,9 @@ pub enum LineProblem {
     DotPathPart,
 }
 
-/// What a `\` can stand before. Every character the grammar reads, so any name can be written.
-const ESCAPABLE: &str = "\\!#@[]*?~ ";
+/// What a `\` can stand before, besides any blank. With those, every character the grammar reads or
+/// trims, so any name without a line break can be written.
+const ESCAPABLE: &str = "\\!#@[]*?~";
 
 /// Read a scope's text into its rules, or every line that can't be used.
 ///
@@ -108,7 +109,7 @@ fn read_chars(line: &str) -> Result<Vec<Char>, LineProblem> {
         let next = if c == '\\' {
             let c = chars
                 .next()
-                .filter(|&c| ESCAPABLE.contains(c))
+                .filter(|&c| ESCAPABLE.contains(c) || c.is_whitespace())
                 .ok_or(LineProblem::UnknownEscape)?;
             Char { c, escaped: true }
         } else {
