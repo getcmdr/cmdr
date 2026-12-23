@@ -108,6 +108,13 @@ impl Runner {
         if let Some(why) = held.get(&unit.place) {
             return self.leave_old(unit, &Differences::default(), *why).await;
         }
+        // Asked again, now that it's this one's turn: the run may have copied for hours since the
+        // start, and a link may lead somewhere else by now, or its target be gone.
+        match self.why_it_lands_nothing(unit.batches.iter(), &unit.place).await {
+            Ok(None) => {}
+            Ok(Some(why)) => return self.leave_old(unit, &Differences::default(), why).await,
+            Err(ending) => return Some(ending),
+        }
         let is_directory = match self.look_again(unit).await {
             Ok(Look::AsReviewed { is_directory }) => Some(is_directory),
             Ok(Look::Gone) => None,

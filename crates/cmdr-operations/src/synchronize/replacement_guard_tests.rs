@@ -4,6 +4,7 @@
 
 use std::sync::Arc;
 
+use cmdr_fs::app_path::RelativeAppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{PlayedTwin, symlink};
 use cmdr_fs::volume::InMemoryVolume;
@@ -173,6 +174,73 @@ async fn a_folder_that_lands_but_for_a_file_no_path_reaches_replaces_the_file() 
     let said = complete.out_of_reach.expect("it says what stayed");
     assert_eq!(said.unreached.map(|items| items.item_count), Some(1));
     assert_eq!(complete.kept_aside, []);
+}
+
+/// What a link leads to is asked at the start of the run, and its replacement may come hours
+/// later. By then the folder it led to is a link to the old one: following it would lose the photos
+/// for nothing, and storing it for a link that leads to itself.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_that_leads_to_the_old_folder_by_the_time_its_turn_comes_keeps_it() {
+    for apart in [false, true] {
+        let what = format!("volumes apart: {apart}");
+        let mut rig = Rig::local_mem().await;
+        let under = |folder: &str| {
+            let folder = RelativeAppPath::new(folder).expect("a plain name");
+            rig.left_root.join_relative(folder).expect("joins")
+        };
+        let (left_root, right_root) = (under("l"), under("r"));
+        (rig.left_root, rig.right_root) = (left_root, right_root);
+        // Two volumes store the link as a link, one follows it.
+        rig.right = crate::host::testing::scratch_disk_root();
+        rig.engine.volumes().register("right", Arc::clone(&rig.right));
+        if !apart {
+            rig.right = Arc::clone(&rig.left);
+            rig.right_id = "root";
+        }
+        rig.mkdir(Left, "").await;
+        rig.mkdir(Right, "").await;
+        rig.file(Left, "first.txt", b"first").await;
+        rig.file(Left, "real/new.jpg", b"new").await;
+        rig.file(Right, "photos/one.jpg", b"the only copy").await;
+        symlink(rig.native(Left, "real"), rig.native(Left, PLACE)).expect("a link");
+        let steps = vec![
+            rig.copy(Left, "first.txt", false).await,
+            in_replacement(
+                rig.delete(Right, "photos/one.jpg", SyncDeleteHow::Permanent).await,
+                PLACE,
+            ),
+            in_replacement(rig.delete(Right, PLACE, SyncDeleteHow::Permanent).await, PLACE),
+            copy_into(&rig, Left, PLACE).await,
+        ];
+        let first = rig.path(Left, "first.txt");
+        let held = Arc::new(StagedVolume::over(Arc::clone(&rig.left)).holding_open(first, 1));
+        rig.left = Arc::clone(&held) as _;
+        if !apart {
+            rig.right = Arc::clone(&held) as _;
+        }
+        rig.engine.volumes().register("root", Arc::clone(&rig.left));
+        let (events, _) = rig.start(steps).await;
+        held.reached().await;
+
+        std::fs::rename(rig.native(Left, "real"), rig.native(Left, "real-moved")).expect("moved");
+        symlink(rig.native(Right, PLACE), rig.native(Left, "real")).expect("a link to the old folder");
+        held.release();
+        settled(&events).await;
+
+        completion(&events);
+        assert_eq!(
+            rig.read(Right, "photos/one.jpg").await.as_deref(),
+            Some(&b"the only copy"[..]),
+            "{what}, beside {:?}",
+            names(&rig, Right).await
+        );
+        assert_eq!(names(&rig, Right).await, ["first.txt", PLACE], "{what}");
+        assert_eq!(
+            verdict_for(&events, &rig.path(Left, PLACE)),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+            "{what}"
+        );
+    }
 }
 
 /// An object store moves the old folder aside one object at a time. One saved over with the same
