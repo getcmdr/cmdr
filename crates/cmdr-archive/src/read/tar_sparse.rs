@@ -121,12 +121,19 @@ impl SparseHeaders {
         }
     }
 
-    /// The sparse file `records` describe, if they do.
-    pub(super) fn in_pax(records: &PaxRecords) -> Option<Self> {
+    /// The sparse file `records` describe, if they do, for a member of `stored`
+    /// bytes in the archive.
+    pub(super) fn in_pax(records: &PaxRecords, stored: u64) -> Option<Self> {
         let is_sparse =
             |record: Result<(&[u8], &[u8]), Malformed>| record.is_ok_and(|(key, _)| key.starts_with(b"GNU.sparse."));
         if !records.iter().any(is_sparse) {
-            return None;
+            // Solaris's and star's spellings, which `tar` and bsdtar don't read either:
+            // known, so what's stored never passes for the file.
+            let is_solaris = records.get("SUN.holesdata").is_some();
+            let is_star = records
+                .get("SCHILY.realsize")
+                .is_some_and(|size| number(size) != Some(stored));
+            return (is_solaris || is_star).then(Self::unreadable);
         }
         let size = records
             .get("GNU.sparse.realsize")

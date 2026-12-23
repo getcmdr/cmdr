@@ -37,6 +37,9 @@ const BLOCK: usize = 512;
 /// The magic of GNU tar's own headers, version included.
 const GNU_MAGIC: &[u8; 8] = b"ustar  \0";
 
+/// The kind Solaris tar gives a pax header, `x` in all but name.
+const SOLARIS_PAX: u8 = b'X';
+
 /// What a member's headers said beyond what its entry can tell.
 #[derive(Default)]
 struct Said {
@@ -111,11 +114,15 @@ impl TarInput {
         let header = self.header_at(0);
         let len = self.ahead.len().min(BLOCK);
         self.ready.extend(self.ahead.drain(..len));
-        let Some(header) = header else {
+        let Some(mut header) = header else {
             return Ok(());
         };
         let kind = header.entry_type();
-        if kind.is_pax_local_extensions() || kind.is_pax_global_extensions() {
+        if kind.as_byte() == SOLARIS_PAX {
+            header.set_entry_type(tar::EntryType::XHeader);
+            header.set_cksum();
+            self.settle_pax_header(header)
+        } else if kind.is_pax_local_extensions() || kind.is_pax_global_extensions() {
             self.settle_pax_header(header)
         } else if kind.is_gnu_longname() || kind.is_gnu_longlink() {
             let len = padded(data_size(&header)?)?;
@@ -187,7 +194,7 @@ impl TarInput {
             stored = size.checked_add(map.preamble()).ok_or_else(|| damaged(Malformed))?;
             Some(map)
         } else {
-            SparseHeaders::in_pax(&records)
+            SparseHeaders::in_pax(&records, size)
         };
         if sparse.is_some() || header.entry_size().ok() != Some(stored) {
             header.set_size(stored);

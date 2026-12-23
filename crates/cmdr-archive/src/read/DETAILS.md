@@ -711,8 +711,8 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
   size there, and at its word the member after it is gone.
 - **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
   (`Unreadable::Continued`): bsdtar extracts that rest as the file.
-- **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, as in
-  `tar -x`.
+- **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, and so does
+  Solaris's own kind of pax header (`X`), as in `tar -x`.
 
 GNU tar 1.35 and bsdtar 3.7.2 (Linux, 2026-12-23) were the oracle, on hand-made tars. They disagree on a global `size`:
 GNU tar and POSIX apply it, bsdtar passes over global headers.
@@ -737,8 +737,8 @@ it, every byte after the first hole is in the wrong place, with no word about it
 - **Sizes**: the listing, the space check, and every limit take the whole size, holes included, since a copy writes the
   zeros. `compressed_size` is what's stored, which is how `extract_archive` tells a bomb by its ratio.
 - **`tar_sparse::MAX_SEGMENTS`** (4,000,000 pieces, 64 MB) caps the maps of one archive, `TooLarge` past it.
-- Not known: star's and Solaris's spellings (`SCHILY.realsize`, `SUN.holesdata`). Type `S` without GNU's magic is
-  unreadable. A sidecar (`._x`) stored sparse stays an ordinary file.
+- **star's and Solaris's spellings aren't read, only known** (`SCHILY.realsize`, `SUN.holesdata`, and type `S` without
+  GNU's magic): such a file is unreadable. A sidecar (`._x`) stored sparse stays an ordinary file.
 
 ## Hard links in a tar (`tar_links.rs`, `tar_input.rs`)
 
