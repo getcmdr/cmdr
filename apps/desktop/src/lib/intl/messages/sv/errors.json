@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Mappar här kan vara länkar till andra mappar",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och bara dess server kan skilja dem åt. Cmdr kan inte fråga den medan direktanslutningen är avstängd, så Cmdr stannade innan något togs bort.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och dess server är för gammal för att skilja dem åt. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och Cmdr behöver logga in innan det går att fråga servern vilka som är länkar. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Den delade mappen ”{share}” visar länkar till andra mappar som vanliga mappar, och Cmdr kunde inte ansluta direkt till dess server för att fråga vilka som är länkar. Om en mapp du valt är en länk eller innehåller en, tas även filerna som länken leder till bort om du fortsätter.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Slå på direktanslutningen för den här delade mappen, så tar Cmdr dig tillbaka till samma fråga.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direktanslutningar är avstängda för alla delade mappar. Du kan slå på en för bara den här delade mappen, så tar Cmdr dig tillbaka till samma fråga.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Fortsätt bara om du vet att det inte finns några länkar där.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "En länk här leder tillbaka till sin egen mapp",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Inget raderades. ”{name}” i ”{folder}” är en länk som leder tillbaka till ”{target}”, och bara servern kan ta bort den.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Ta bort länken på själva servern och försök sedan igen.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Länkloop upptäckt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

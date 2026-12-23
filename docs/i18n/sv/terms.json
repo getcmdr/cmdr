@@ -2816,7 +2816,10 @@
     "confidence": "high",
     "exceptions": {
       "commands.queueToggleSelected.label": "Taking a row out of the selection is avmarkera, the pair of markera (catalog: Avmarkera allt).",
-      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det)."
+      "main.cliCommand.takenByOther": "The user deletes someone else's file from /usr/local/bin, so it takes the delete verb radera (Radera det eller byt namn på det).",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Same verb, split by its object: tas även filerna … bort",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Same verb, split by its object: tas även filerna … bort"
     },
     "forms": "out of a list or collection; never deleting files from disk (that is radera)",
     "sources": "macOS Finder (Ta bort), GNOME"

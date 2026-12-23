@@ -339,7 +339,7 @@
     "sources": "catalog (commands.cloudMakeOffline.label)"
   },
   "back": {
-    "accept": ["上一步"],
+    "accept": ["上一步", "回到"],
     "avoid": [
       {
         "form": "后退",
@@ -350,7 +350,11 @@
     "confidence": "confirmed",
     "decision": "Deliberate splits",
     "forms": "navigation back 返回 (menu, network browser, error pane); the onboarding wizard's previous step 上一步, paired with 下一步",
-    "sources": "macOS (Back → 返回)"
+    "sources": "macOS (Back → 返回)",
+    "exceptions": {
+      "errors.write.linkLeadsBack.title": "A link leading back to a folder (指回), not going back in history",
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (指回), not going back in history"
+    }
   },
   "backup": {
     "chosen": "备份",

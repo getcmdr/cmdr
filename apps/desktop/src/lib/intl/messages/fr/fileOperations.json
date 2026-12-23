@@ -1530,6 +1530,18 @@
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
   },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Activer la connexion directe",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Se connecter directement",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Continuer quand même",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
+  },
   "fileOperations.errorDialog.close": "Fermer",
   "@fileOperations.errorDialog.close": {
     "sourceHash": "7d9eb7a"

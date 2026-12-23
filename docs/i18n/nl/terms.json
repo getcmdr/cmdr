@@ -806,7 +806,18 @@
     "chosen": "link",
     "confidence": "high",
     "forms": "web link → weblink; compounds deellink, Google Drive-link",
-    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology"
+    "sources": "catalog (share-link and Google Drive link commands, viewer.markdown.link.*); MS terminology",
+    "exceptions": {
+      "errors.write.foldersMayBeLinks.message.notReachable": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.title": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.foldersMayBeLinks.suggestion.goOn": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.title": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.message": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word",
+      "errors.write.linkLeadsBack.suggestion": "A symbolic link in the file system is a koppeling, as Finder’s symbolische koppeling; link is the web word"
+    }
   },
   "mcp-server": {
     "chosen": "MCP-server",

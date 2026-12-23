@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "這裡的資料夾可能是指向其他資料夾的連結",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，只有它的伺服器才能分辨。直接連線關閉時，Cmdr 無法詢問伺服器，所以在移除任何內容之前就停下來了。",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而它的伺服器版本太舊，無法分辨。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而 Cmdr 需要先登入，才能詢問伺服器哪些是連結。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "共享資料夾「{share}」會把指向其他資料夾的連結顯示成一般資料夾，而 Cmdr 無法直接連線到它的伺服器，問不到哪些是連結。如果你選擇的資料夾是連結，或裡面有連結，繼續操作也會移除該連結指向的檔案。",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "為這個共享資料夾開啟直接連線，Cmdr 就會帶你回到同一個問題。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "所有共享資料夾的直接連線都已關閉。你可以只為這個共享資料夾開啟，Cmdr 會帶你回到同一個問題。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "只有在你確定裡面沒有連結時才繼續。",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "這裡有個連結指回它自己所在的資料夾",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "沒有刪除任何內容。「{folder}」中的「{name}」是一個指回「{target}」的連結，只有伺服器才能移除它。",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "請在伺服器上移除這個連結，然後再試一次。",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "偵測到連結繞成了圈",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

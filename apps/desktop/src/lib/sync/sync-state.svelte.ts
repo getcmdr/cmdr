@@ -63,6 +63,8 @@ import {
   type SyncWalkProgress,
 } from '#lib/tauri-commands/sync.js'
 import { joinPath } from '#lib/path/grammar.js'
+import { connectDirectly } from '#lib/file-explorer/network/direct-connect.js'
+import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
 import type { CompareInput } from '#lib/file-compare/compare-inputs.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { createSyncGrid, type SyncGrid } from './sync-grid.svelte'
@@ -188,6 +190,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
   let phase = $state<SyncPhase>('opening')
   let failure = $state.raw<SyncError | null>(null)
   let notice = $state<string | null>(null)
+  let hiddenLinks = $state<HiddenLinksDoubt | null>(null)
   let walk = $state.raw<WalkTotals>({ left: null, right: null })
   let content = $state.raw<SyncContentProgress | null>(null)
   let counts = $state.raw<SyncCounts | null>(null)
@@ -322,6 +325,34 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     filters = last.filters ?? ALL_FILTERS
   }
 
+  /**
+   * Turns the share's direct connection on, connects, and reads both folders again: what was
+   * compared through the mount took every link for the folder it leads to. Ends on the review, the
+   * question the person was at. The flow says itself why no connection came of it.
+   */
+  function connectAndReviewAgain(): void {
+    const doubt = hiddenLinks
+    if (doubt === null) return
+    void connectDirectly({
+      volumeId: doubt.volumeId,
+      shareName: doubt.share,
+      onConnected: () => {
+        if (!disposed) void openOnReview()
+      },
+    })
+  }
+
+  async function goToReview(): Promise<void> {
+    if (phase !== 'ready' || mode === 'compareOnly') return
+    await refreshReview()
+    if (!disposed) step = 'review'
+  }
+
+  async function openOnReview(): Promise<void> {
+    await open()
+    await goToReview()
+  }
+
   /** Opens a session on the current folders and options, closing any before it. */
   async function open(): Promise<void> {
     if (!rememberedRead) await adoptRemembered()
@@ -330,6 +361,7 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     phase = 'opening'
     failure = null
     notice = null
+    hiddenLinks = null
     walk = { left: null, right: null }
     counts = null
     review = null
@@ -545,15 +577,17 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     return { left: { path: leftPath, volumeId: left.volumeId }, right: { path: rightPath, volumeId: right.volumeId } }
   }
 
-  async function start(): Promise<SyncStartedAnswer | null> {
+  /** `acceptHiddenLinks`: the person's "Go on anyway" on the notice that folders may be links. */
+  async function start(acceptHiddenLinks = false): Promise<SyncStartedAnswer | null> {
     const id = sessionId
     if (id === null || starting || phase !== 'ready') return null
     starting = true
     notice = null
+    hiddenLinks = null
     try {
       // Who the run credits is the backend session's call: it holds the proposal and diffs the plan
       // against it, so nothing here says whether a person changed anything.
-      const answer = await syncStart(id, progressIntervalMs())
+      const answer = await syncStart(id, progressIntervalMs(), acceptHiddenLinks)
       if (answer.ok) return answer.value
       if (answer.error.type === 'reviewChanged') {
         // Something the run depends on changed since this review: show the new one, not a run.
@@ -562,6 +596,9 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
       }
       if (answer.error.type === 'guardRefused' && review !== null) {
         review = { ...review, guards: { ...review.guards, refusals: answer.error.refusals } }
+      }
+      if (answer.error.type === 'couldntStart' && answer.error.error.type === 'folders_may_be_links') {
+        hiddenLinks = answer.error.error
       }
       notice = problemText(answer.error)
       return null
@@ -623,6 +660,10 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     },
     get notice() {
       return notice
+    },
+    /** Why nobody can tell a side's links from its folders, once a start was refused for it. */
+    get hiddenLinks() {
+      return hiddenLinks
     },
     /** How the person's changes break the mode's promise (the review's `modeDeviation`), or `null`. */
     get modeDeviation() {
@@ -700,15 +741,13 @@ export function createSyncState({ request, includeHiddenDefault, progressInterva
     setExpanded,
     pathOf,
     compareInputsOf,
-    async goToReview() {
-      if (phase !== 'ready' || mode === 'compareOnly') return
-      await refreshReview()
-      if (!disposed) step = 'review'
-    },
+    goToReview,
     backToGrid() {
       step = 'grid'
       notice = null
+      hiddenLinks = null
     },
+    connectAndReviewAgain,
     start,
     loadPresets,
     presetNamed(name: string): SyncPreset | undefined {

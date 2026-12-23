@@ -438,6 +438,22 @@ describe('startTransferOperation', () => {
     expect(emit).toHaveBeenCalledWith('mcp-response', { requestId: 'req-2', ok: false, error: 'inside' })
   })
 
+  it('tells a waiting agent why a share’s folders were refused, in the words a person reads', async () => {
+    // A typed refusal arrives as the backend's plain object, not an Error.
+    const refusal = {
+      type: 'folders_may_be_links',
+      path: '/mnt/share/album',
+      volumeId: 'smb-1',
+      share: 'share',
+      why: 'switchedOffForShare',
+    }
+    vi.mocked(deleteFiles).mockRejectedValueOnce(refusal)
+    await startTransferOperation({ ...makeConfig({ operationType: 'delete' }), mcpRequestId: 'req-3' })
+    const told = JSON.stringify(vi.mocked(emit).mock.lastCall)
+    expect(told).toContain('Folders here may be links to other folders')
+    expect(told).toContain('Turn on the direct connection for this share')
+  })
+
   it('wraps an untyped failure as an io_error on the first source', async () => {
     vi.mocked(copyBetweenVolumes).mockImplementationOnce(() => Promise.reject(new Error('kaboom')))
 

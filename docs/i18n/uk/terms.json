@@ -421,7 +421,7 @@
   },
   "back": {
     "chosen": "Назад",
-    "accept": ["назад", "повернутися", "поверта"],
+    "accept": ["назад", "повернутися", "поверта", "поверн"],
     "confidence": "high",
     "sources": "macOS Finder MenuBar 211.title (Back → Назад), SystemSettings (Go Back → Назад); MS (Back → Назад); Nautilus (Назад)"
   },
@@ -3516,7 +3516,10 @@
     ],
     "exceptions": {
       "main.cliCommand.adminPromptUninstall": "removing the installed command is uninstalling; the uninstall ruling says видалити and avoids Вилучити",
-      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list"
+      "main.cliCommand.takenByOther": "tells the user to delete a file in /usr/local/bin (Видаліть), not to take an entry off a list",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (видалити)"
     }
   },
   "rename": {

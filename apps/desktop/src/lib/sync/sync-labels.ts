@@ -8,8 +8,10 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { hiddenLinksMessage } from '#lib/file-operations/transfer/transfer-error-messages.js'
 import { withoutEscapes } from '#lib/path/escape.js'
 import { lastName } from '#lib/path/grammar.js'
+import { plainText } from '#lib/utils/plain-text.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type {
   ActionRefusal,
@@ -194,6 +196,10 @@ export function problemText(error: SyncError): string {
       tString('errors.write.sharesItsName.message', { name: withoutEscapes(lastName(error.error.path)) }),
       tString('errors.write.sharesItsName.suggestion'),
     ])
+  }
+  if (error.type === 'couldntStart' && error.error.type === 'folders_may_be_links') {
+    const { message, suggestion } = hiddenLinksMessage(error.error)
+    return joinSentences([plainText(message), suggestion])
   }
   return tString(PLAIN_PROBLEM_KEYS[error.type])
 }

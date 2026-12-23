@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Папки здесь могут быть ссылками на другие папки",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Общая папка «{share}» показывает ссылки на другие папки как обычные папки, и отличить их может только ее сервер. Cmdr не может спросить его, пока прямое подключение выключено, поэтому остановился, ничего не удалив.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Общая папка «{share}» показывает ссылки на другие папки как обычные папки, а ее сервер слишком старый, чтобы их отличить. Если выбранная папка — ссылка или содержит ссылку, при продолжении удалятся и файлы, к которым эта ссылка ведет.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Общая папка «{share}» показывает ссылки на другие папки как обычные папки, а чтобы спросить у сервера, где ссылки, Cmdr сначала нужно войти. Если выбранная папка — ссылка или содержит ссылку, при продолжении удалятся и файлы, к которым эта ссылка ведет.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Общая папка «{share}» показывает ссылки на другие папки как обычные папки, а подключиться к ее серверу напрямую и спросить, где ссылки, Cmdr не удалось. Если выбранная папка — ссылка или содержит ссылку, при продолжении удалятся и файлы, к которым эта ссылка ведет.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Включите прямое подключение для этой общей папки, и Cmdr вернет вас к тому же вопросу.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Прямые подключения выключены для всех общих папок. Можно включить его только для этой, и Cmdr вернет вас к тому же вопросу.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Продолжайте, только если знаете, что ссылок там нет.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Ссылка здесь ведет назад в свою же папку",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Ничего не удалено. «{name}» в папке «{folder}» — это ссылка, которая ведет назад в «{target}», и удалить ее может только сервер.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Удалите ссылку на самом сервере, затем попробуйте снова.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Обнаружен цикл ссылок",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

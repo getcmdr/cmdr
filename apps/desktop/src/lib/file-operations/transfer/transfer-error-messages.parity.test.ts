@@ -1124,6 +1124,115 @@ const cases: Case[] = [
   },
 
   {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (switchedOffForShare)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForShare',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.',
+      suggestion: 'Turn on the direct connection for this share, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (switchedOffForAll)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'switchedOffForAll',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.',
+      suggestion:
+        'Direct connections are off for every share. You can turn one on for this share alone, and Cmdr takes you back to the same question.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (serverTooOld)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'serverTooOld',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and its server is too old to tell them apart. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (signInNeeded)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'signInNeeded',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and Cmdr needs to sign in before it can ask its server which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // A share whose links look like folders: names the share, escaped, and what the way out is.
+    name: 'folders_may_be_links (notReachable)',
+    error: {
+      type: 'folders_may_be_links',
+      path: '/Volumes/r/album',
+      volumeId: 'smb-1',
+      share: 'R&D',
+      why: 'notReachable',
+    },
+    op: 'delete',
+    expected: {
+      title: 'Folders here may be links to other folders',
+      message:
+        '“R&amp;D” shows links to other folders as ordinary folders, and Cmdr couldn’t connect to its server directly to ask which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.',
+      suggestion: 'Go on only if you know there are no links in there.',
+    },
+  },
+
+  {
+    // A link back up a mounted share: names the link and both folders, and says nothing was deleted.
+    name: 'link_leads_back',
+    error: { type: 'link_leads_back', path: '/Volumes/r/album/2024/loop', leadsTo: '/Volumes/r/album' },
+    op: 'delete',
+    expected: {
+      title: 'A link here leads back to its own folder',
+      message:
+        'Nothing was deleted. “loop” in “2024” is a link that leads back to “album”, and only the server can remove it.',
+      suggestion: 'Remove the link on the server itself, then try again.',
+    },
+  },
+
+  {
     // The person's own home folder: refused whoever asked.
     name: 'home_folder (is home)',
     error: { type: 'home_folder', path: '/Users/test_user_11', relation: 'isHome', action: 'delete' },

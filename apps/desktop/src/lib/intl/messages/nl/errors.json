@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Mappen hier kunnen koppelingen naar andere mappen zijn",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "De gedeelde map ‘{share}’ toont koppelingen naar andere mappen als gewone mappen, en alleen de server ervan kan ze uit elkaar houden. Cmdr kan het de server niet vragen zolang de directe verbinding is uitgeschakeld, en is daarom gestopt voordat er iets werd verwijderd.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "De gedeelde map ‘{share}’ toont koppelingen naar andere mappen als gewone mappen, en de server ervan is te oud om ze uit elkaar te houden. Als een map die je hebt gekozen een koppeling is of er een bevat, verwijder je door verder te gaan ook de bestanden waar die koppeling naartoe leidt.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "De gedeelde map ‘{share}’ toont koppelingen naar andere mappen als gewone mappen, en Cmdr moet eerst inloggen voordat het de server kan vragen wat een koppeling is. Als een map die je hebt gekozen een koppeling is of er een bevat, verwijder je door verder te gaan ook de bestanden waar die koppeling naartoe leidt.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "De gedeelde map ‘{share}’ toont koppelingen naar andere mappen als gewone mappen, en Cmdr kon niet direct met de server verbinden om te vragen wat een koppeling is. Als een map die je hebt gekozen een koppeling is of er een bevat, verwijder je door verder te gaan ook de bestanden waar die koppeling naartoe leidt.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Schakel de directe verbinding voor deze gedeelde map in, dan brengt Cmdr je terug naar dezelfde vraag.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Directe verbindingen zijn voor alle gedeelde mappen uitgeschakeld. Je kunt er een inschakelen voor alleen deze gedeelde map, dan brengt Cmdr je terug naar dezelfde vraag.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Ga alleen verder als je weet dat er geen koppelingen in zitten.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Een koppeling hier leidt terug naar haar eigen map",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Er is niets verwijderd. ‘{name}’ in ‘{folder}’ is een koppeling die terugleidt naar ‘{target}’, en alleen de server kan die verwijderen.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Verwijder de koppeling op de server zelf en probeer het dan opnieuw.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Koppelingslus gevonden",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

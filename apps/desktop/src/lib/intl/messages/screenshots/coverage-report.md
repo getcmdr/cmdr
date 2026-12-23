@@ -19,8 +19,8 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4889 / 7429 keys have a screenshot (66%):** 2416 direct (33%), 2198 representative (30%), and 275 not shown
-(4%). 2301 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
+**Total: 4900 / 7443 keys have a screenshot (66%):** 2416 direct (32%), 2209 representative (30%), and 275 not shown
+(4%). 2304 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | --------: | -----: | ----: | ----: |
@@ -36,10 +36,10 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | crashReporter   |     12 |             12 |         0 |         0 |      0 |    24 |  100% |
 | downloads       |      7 |              6 |         2 |        21 |      0 |    36 |   42% |
 | errorReporter   |     12 |              0 |         4 |        43 |      0 |    59 |   27% |
-| errors          |    237 |            589 |         0 |         0 |      0 |   826 |  100% |
+| errors          |    237 |            600 |         0 |         0 |      0 |   837 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
 | fileExplorer    |    189 |             70 |        12 |       437 |      0 |   708 |   38% |
-| fileOperations  |    182 |            135 |        10 |       183 |      0 |   510 |   64% |
+| fileOperations  |    182 |            135 |        10 |       186 |      0 |   513 |   64% |
 | goToPath        |      5 |              7 |         0 |         2 |      0 |    14 |   86% |
 | indexing        |     39 |             13 |         0 |        17 |      0 |    69 |   75% |
 | licensing       |     53 |             36 |         1 |        26 |      0 |   116 |   78% |

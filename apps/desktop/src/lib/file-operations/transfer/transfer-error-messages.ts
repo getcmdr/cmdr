@@ -24,6 +24,7 @@ import type {
 import type {
   HomeFolderAction,
   HomeFolderRelation,
+  LinkDoubt,
   MountedVolumeAction,
   StagedLeftovers,
   TrashRefusalKind,
@@ -36,7 +37,7 @@ import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
-import { lastName } from '#lib/path/grammar.js'
+import { lastName, parentOrRoot } from '#lib/path/grammar.js'
 import { hasCapability } from '#lib/platform/index.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
@@ -254,6 +255,12 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // old `io_error` wording did, and it was the useless half of the dialog.
   trash_refused: { category: 'needs_action', retryHint: false },
   symlink_loop: { category: 'serious', retryHint: false },
+  // No Retry: the same share answers the same. The ways out are the dialog's own buttons
+  // (`TransferErrorDialog.svelte`).
+  folders_may_be_links: { category: 'needs_action', retryHint: false },
+  // Retry: the suggestion asks the person to remove the link on the server, and then the same
+  // delete goes through.
+  link_leads_back: { category: 'needs_action', retryHint: true },
   // No Retry: the same drive refuses the same link. The way out is another
   // destination, or leaving the link out.
   links_not_supported: { category: 'needs_action', retryHint: false },
@@ -398,6 +405,36 @@ export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMet
 export function offersRetry(error: WriteOperationError): boolean {
   const meta = getErrorDisplayMeta(error)
   return meta.category === 'transient' || meta.retryHint
+}
+
+/** Why nobody can tell a share's links from its folders, and what the person can do about it. */
+export function hiddenLinksMessage(
+  error: Extract<WriteOperationError, { type: 'folders_may_be_links' }>,
+): FriendlyErrorMessage {
+  const off = isSwitchedOff(error.why)
+  return {
+    title: w('foldersMayBeLinks.title'),
+    message: w(`foldersMayBeLinks.message.${off ? 'switchedOff' : error.why}`, { share: escapeHtml(error.share) }),
+    suggestion: w(`foldersMayBeLinks.suggestion.${off ? error.why : 'goOn'}`),
+  }
+}
+
+/** Whether the person's own switch is why nobody can ask, so there's no going on. */
+export function isSwitchedOff(why: LinkDoubt): why is 'switchedOffForShare' | 'switchedOffForAll' {
+  return why === 'switchedOffForShare' || why === 'switchedOffForAll'
+}
+
+function linkLeadsBackMessage(error: Extract<WriteOperationError, { type: 'link_leads_back' }>): FriendlyErrorMessage {
+  const named = (path: string) => escapeHtml(withoutEscapes(lastName(path)))
+  return {
+    title: w('linkLeadsBack.title'),
+    message: w('linkLeadsBack.message', {
+      name: named(error.path),
+      folder: named(parentOrRoot(error.path)),
+      target: named(error.leadsTo),
+    }),
+    suggestion: w('linkLeadsBack.suggestion'),
+  }
 }
 
 /**
@@ -969,6 +1006,10 @@ function operationWordedMessage(
     // eject.
     case 'mounted_volume_inside':
       return mountedVolumeMessage(error.mountPoint, error.action)
+    case 'folders_may_be_links':
+      return hiddenLinksMessage(error)
+    case 'link_leads_back':
+      return linkLeadsBackMessage(error)
     // The person's own home folder, or a folder holding it. The same words the
     // delete dialog shows when it refuses up front (`DeleteDialog.svelte`); this is
     // the path for a start that skipped the dialog (MCP, an AI suggestion).

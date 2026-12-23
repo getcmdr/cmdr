@@ -180,6 +180,7 @@ export const notInDemo = {
   systemSavedSmbAccount: NETWORK,
   listSharesWithSystemSavedPassword: NETWORK,
   getSmbDirectConnectionEnabled: NETWORK,
+  checkHiddenLinks: NETWORK,
   setSmbDirectConnectionEnabled: NETWORK,
   allowSmbDirectConnection: NETWORK,
   getSmbShareParent: NETWORK,

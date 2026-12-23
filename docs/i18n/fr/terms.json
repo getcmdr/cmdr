@@ -333,7 +333,11 @@
     "chosen": "Retour",
     "confidence": "high",
     "forms": "app buttons Retour, Back to X → Retour à X; the Go menu’s Back is Finder’s Précédent",
-    "sources": "macOS fr (Précédent, six hits, no bare Retour); catalog"
+    "sources": "macOS fr (Précédent, six hits, no bare Retour); catalog",
+    "exceptions": {
+      "errors.write.linkLeadsBack.title": "A link leading back to a folder (ramène à), not going back in history",
+      "errors.write.linkLeadsBack.message": "A link leading back to a folder (ramène à), not going back in history"
+    }
   },
   "background": {
     "avoid": [
@@ -2873,7 +2877,13 @@
       "ai.secretError.removeBody": "windows branch: Credential Manager’s own button for an entry reads Supprimer",
       "compare.text.row.removed": "A diff's removed line: the line is gone from the text, which French diff tools write supprimé (git fr « supprimées », Double Commander); same word as operationLog.tree.statusRemoved.",
       "compare.text.notice.coarse": "A diff's removed block, paired with « ajouté »: French diff tools write supprimé (git fr); nothing on disk is involved, so the delete/remove line doesn't apply.",
-      "settings.sync.noTrashTarget.description": "“removes files” here deletes them (the sync’s removal), so the delete verb supprimer"
+      "settings.sync.noTrashTarget.description": "“removes files” here deletes them (the sync’s removal), so the delete verb supprimer",
+      "errors.write.foldersMayBeLinks.message.notReachable": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)",
+      "errors.write.foldersMayBeLinks.message.serverTooOld": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)",
+      "errors.write.foldersMayBeLinks.message.signInNeeded": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)",
+      "errors.write.foldersMayBeLinks.message.switchedOff": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)",
+      "errors.write.linkLeadsBack.message": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)",
+      "errors.write.linkLeadsBack.suggestion": "Removing means deleting files here, not taking an entry off a list, so the delete word (supprimer)"
     },
     "forms": "take off a list without deleting anything (a favorite, a folder from indexing, a tag, an attachment)",
     "sources": "catalog (Retirer la pièce jointe)"
