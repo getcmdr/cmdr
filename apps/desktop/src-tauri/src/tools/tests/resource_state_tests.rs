@@ -6,9 +6,13 @@ use crate::search::{format_local_datetime, format_size};
 use crate::tools::resources::panes::{
     build_pane_yaml_with_options, format_file_compact, format_tab_compact, tags_marker,
 };
-use crate::tools::resources::{StateOptions, build_recent_errors_yaml, parse_state_options, split_uri};
+use crate::tools::resources::{
+    StateOptions, build_listings_yaml, build_recent_errors_yaml, parse_state_options, split_uri,
+};
 use crate::ui_state::listing_errors::RecentListingError;
 use crate::ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
+use cmdr_fs::app_path::AppPath;
+use cmdr_listing::{ListingId, ListingSummary};
 
 /// 2024-01-15 12:00 UTC.
 const JAN_15_NOON: u64 = 1_705_320_000;
@@ -94,6 +98,55 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
             "    message: \"Could not list \\\\\\\\<host>.local\\\\<share>\\\\<dir>\\\\<file>.pdf\"\n",
         )
     );
+}
+
+/// A folder that refused to open says so without its name: someone opened it, at that time.
+#[test]
+fn a_recent_error_names_no_folder_someone_opened() {
+    let errors = [RecentListingError {
+        at_unix_ms: 1_789_000_000_001,
+        listing_id: "a-listing".to_string(),
+        volume_id: "root".to_string(),
+        path: "/Users/test_user_8/Documents".to_string(),
+        message: "Permission denied: /Users/test_user_8/Documents (os error 13)".to_string(),
+        reason: None,
+        category: None,
+    }];
+
+    let yaml = build_recent_errors_yaml(&errors);
+    assert!(yaml.contains("path: \"<dir>\""), "{yaml}");
+    assert!(yaml.contains("message: \"Permission denied: <dir>"), "{yaml}");
+}
+
+/// What's open is there to read, and not since when: neither as an age, nor as the order of the rows,
+/// nor as an id that the log's own lines date.
+#[test]
+fn an_open_listing_doesnt_say_when_it_was_opened() {
+    let opened = |id: &str, path: &str, age_ms: u128| ListingSummary {
+        listing_id: ListingId::new(id.to_string()),
+        volume_id: cmdr_fs::testing::test_volume_id("root"),
+        path: AppPath::from_normalized(path).expect("an app path").to_owned(),
+        entry_count: 3,
+        age_ms,
+    };
+    let first = [opened("one", "/work", 48_211), opened("two", "/home", 7)];
+    let then = [opened("three", "/home", 173_000), opened("four", "/work", 2)];
+
+    let yaml = build_listings_yaml(&first);
+    assert_eq!(yaml, build_listings_yaml(&then));
+    assert_eq!(
+        yaml,
+        concat!(
+            "listings:\n",
+            "  - volumeId: root\n",
+            "    path: \"/home\"\n",
+            "    entries: 3\n",
+            "  - volumeId: root\n",
+            "    path: \"/work\"\n",
+            "    entries: 3\n",
+        )
+    );
+    assert_eq!(build_listings_yaml(&[]), "listings: []\n");
 }
 
 #[test]

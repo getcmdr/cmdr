@@ -144,19 +144,19 @@
     },
     {
       "case": "a navigation naming the item to put the cursor on",
-      "rawMessage": "[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={path}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}",
+      "rawMessage": "[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={loadPath}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}",
       "values": {
         "paneId": "left",
         "volumeId": "root",
-        "path": "/Users/test_user_1/Music/Summer (Lake House) Mix",
+        "loadPath": "/Users/test_user_1/Music/Summer (Lake House) Mix",
         "selectName": "Lakeside Demo 04.flac",
         "loading": false,
         "listingId": "l-7"
       },
-      "line": "[FilePane] loadDirectory called: paneId=left, volumeId=\"root\", path=\"\ufdd0/Users/test_user_1/Music/Summer (Lake House) Mix\ufdd1\", selectName=\"\ufdd4Lakeside Demo 04.flac\ufdd1\", currentLoading=false, currentListingId=l-7",
+      "line": "[FilePane] loadDirectory called: paneId=left, volumeId=\"root\", path=\"\ufdd3/Users/test_user_1/Music/Summer (Lake House) Mix\ufdd1\", selectName=\"\ufdd4Lakeside Demo 04.flac\ufdd1\", currentLoading=false, currentListingId=l-7",
       "private": ["test_user_1", "Summer", "Lake House", "Mix", "Lakeside", "Demo 04"],
       "parity": [
-        { "kind": "path", "value": "/Users/test_user_1/Music/Summer (Lake House) Mix" },
+        { "kind": "dir_path", "value": "/Users/test_user_1/Music/Summer (Lake House) Mix" },
         { "kind": "name", "value": "Lakeside Demo 04.flac" }
       ]
     }
