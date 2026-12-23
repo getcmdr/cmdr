@@ -691,9 +691,6 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // A selection straddling a view (a backup's snapshots, an archive's inside, a
   // repository's history) and its drive. The item to leave out is the user's to find.
   sources_span_volumes: 'sourcesSpanVolumes',
-  // A server-side copy whose source was replaced mid-copy. It says the source
-  // stays, because a move would otherwise look like it lost it.
-  source_changed: 'sourceChanged',
   // Cmdr refused to clear the way because its note of the replace couldn't be
   // saved. It says the file stays, because that's what was at stake.
   landing_not_recorded: 'landingNotRecorded',
@@ -713,10 +710,14 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
 /** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
 function namedItemMessage(error: WriteOperationError): FriendlyErrorMessage | null {
   const family = NAMED_ITEM_FAMILY[error.type]
-  if (family === undefined || !('path' in error)) return null
+  return family === undefined || !('path' in error) ? null : namedItemSentences(family, error.path)
+}
+
+/** `errors.write.<family>.{title,message,suggestion}`, its message naming `path`. */
+function namedItemSentences(family: string, path: string): FriendlyErrorMessage {
   return {
     title: w(`${family}.title`),
-    message: w(`${family}.message`, { path: pathHtml(error.path) }),
+    message: w(`${family}.message`, { path: pathHtml(path) }),
     suggestion: w(`${family}.suggestion`),
   }
 }
@@ -946,14 +947,13 @@ function operationWordedMessage(
     // might BE the source, so the operation stopped before replacing it (#1291).
     // Worded per operation, since what was at stake differs: a copy's original, a
     // move's item (or a folder it would merge into), a compress's source file.
-    case 'cant_tell_if_same_file': {
-      const family = CANT_TELL_FAMILY[operationType] ?? 'cantTellIfSameFile'
-      return {
-        title: w(`${family}.title`),
-        message: w(`${family}.message`, { path: pathHtml(error.path) }),
-        suggestion: w(`${family}.suggestion`),
-      }
-    }
+    case 'cant_tell_if_same_file':
+      return namedItemSentences(CANT_TELL_FAMILY[operationType] ?? 'cantTellIfSameFile', error.path)
+    // The source was replaced, or grew or shrank, while Cmdr read it. A copy says the
+    // source stays, because a move would otherwise look like it lost it. A compress says
+    // which of the files it was, and that there's no archive.
+    case 'source_changed':
+      return namedItemSentences(operationType === 'compress' ? 'sourceChangedInCompress' : 'sourceChanged', error.path)
     default:
       return null
   }

@@ -343,10 +343,15 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   source error, and an output queue that closes without `End` are typed failures, never EOF, so a destination never
   closes a failed ZIP as a finished file. A source that GREW since planning (a live log) fails as `CountMismatch` one
   byte past its planned size, never at EOF: local reads run through `take(size + 1)` and remote chunks are counted as
-  they arrive, so the producer never compresses bytes the plan didn't promise or waits for an end that may not come.
-  Coordinator shutdown closes the output endpoint before joining on the engine runtime's blocking pool; `Drop` only
-  signals cancellation (and only for an unfinished pipeline) and never blocks an async thread. Thread-spawn failure is
-  typed too.
+  they arrive, so the producer never compresses bytes the plan didn't promise or waits for an end that may not come. One
+  that shrank fails the same way at its end. Either is the source's own doing: `pipeline_failure` turns it into
+  `SourceChanged` on the file's own path, looked up in the plan because the producer knows an entry only by its name in
+  the archive, and so does a source volume's typed `SourceChanged`. A file that couldn't be read is a `ReadError` on
+  that same path, a worker that broke down an `IoError`, and only a failure to write is a `WriteError` on the archive.
+  The half-written stage (or the local spool) goes on every one of them, and an archive it would have replaced stays.
+  Pinned by `compress_source_changed_tests.rs`. Coordinator shutdown closes the output endpoint before joining on the
+  engine runtime's blocking pool; `Drop` only signals cancellation (and only for an unfinished pipeline) and never
+  blocks an async thread. Thread-spawn failure is typed too.
 
   **One cancellation source.** `FreshZipCancellation` is a child of the op's tier-1 `backend_cancel`, so a user's Cancel
   and every internal stop (the destination dropping its stream, a producer failure, coordinator shutdown) land on one

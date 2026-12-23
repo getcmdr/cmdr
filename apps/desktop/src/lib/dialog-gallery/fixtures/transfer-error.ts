@@ -607,6 +607,11 @@ const extraStates: Record<string, TransferErrorFixture> = {
     operationType: 'compress',
     error: { type: 'cant_tell_if_same_file', path: '//testnas.local/public/reports/reports.zip' },
   },
+  // A compress of a folder with a log an app is still writing to.
+  'source_changed-compress': {
+    operationType: 'compress',
+    error: { type: 'source_changed', path: '/Users/test_user_11/projects/webshop/logs/server.log' },
+  },
   // A move onto an external drive of a project folder holding a mounted share.
   'mounted_volume_inside-move': {
     operationType: 'move',

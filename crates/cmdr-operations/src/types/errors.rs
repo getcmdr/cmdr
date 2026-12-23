@@ -500,11 +500,11 @@ pub enum WriteOperationError {
     CantTellIfSameFile {
         path: String,
     },
-    /// The source changed while the copy read it (an S3 server-side copy saw
-    /// it replaced, or its stream delivered more or fewer bytes than its
-    /// declared length), so the copy landed nothing that could mix two
-    /// versions or miss a part. A move left the source in place. A retry
-    /// copies the version that's there now.
+    /// The source changed while the operation read it (an S3 server-side copy
+    /// saw it replaced, its stream delivered more or fewer bytes than its
+    /// declared length, or a compress met another size than it planned), so
+    /// nothing landed that could mix two versions or miss a part. A move left
+    /// the source in place. A retry reads the version that's there now.
     SourceChanged {
         path: String,
     },
