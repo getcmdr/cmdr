@@ -42,4 +42,6 @@ pub enum TagRenameReach {
 }
 
 #[cfg(test)]
+mod crash_tests;
+#[cfg(test)]
 mod walk_tests;

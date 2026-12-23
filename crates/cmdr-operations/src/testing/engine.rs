@@ -198,7 +198,22 @@ impl TestOperationLog {
     /// writer an undo reverses through (`Operations::undo_operations`), which
     /// [`Self::new`]'s journal-only log lacks.
     pub fn opened(label: &str) -> Self {
+        Self::opened_in(TestDir::new(label))
+    }
+
+    /// What the next launch opens after a crash right now: everything the writer committed, and
+    /// nothing the journal still holds. This log goes on as it is, so an operation a test stopped
+    /// midway stays where it is.
+    #[cfg(test)]
+    pub(crate) fn after_a_crash(&self, label: &str) -> Self {
         let dir = TestDir::new(label);
+        cmdr_operation_log::store::open_read_connection(&self.db)
+            .and_then(|conn| Ok(conn.execute("VACUUM INTO ?1", [operation_log_db_path(&dir).to_string_lossy()])?))
+            .expect("a copy of the database as it is");
+        Self::opened_in(dir)
+    }
+
+    fn opened_in(dir: TestDir) -> Self {
         let db = operation_log_db_path(&dir);
         let log = OperationLog::detached();
         log.open(&db, &|_| None)
