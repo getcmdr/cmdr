@@ -72,6 +72,8 @@ mod local_copy;
 mod password;
 #[path = "volume_paths.rs"]
 mod paths;
+#[path = "volume_read_progress.rs"]
+mod read_progress;
 #[path = "volume_remote_source.rs"]
 mod remote_source;
 #[path = "volume_scan.rs"]
@@ -147,6 +149,9 @@ pub struct ArchiveVolume {
     /// first use and held for this volume's life (`volume_local_copy.rs`).
     /// Async-locked so concurrent reads wait for one unpack, not start two.
     local_copy: tokio::sync::Mutex<Option<local_copy::LocalCopy>>,
+    /// Slows or holds a listing's parse, for a test ([`with_read_hook`](Self::with_read_hook)).
+    #[cfg(any(test, feature = "testing"))]
+    read_hook: Option<read_progress::ReadHook>,
 }
 
 impl ArchiveVolume {
@@ -188,7 +193,26 @@ impl ArchiveVolume {
             password: Mutex::new(None),
             host,
             local_copy: tokio::sync::Mutex::new(None),
+            #[cfg(any(test, feature = "testing"))]
+            read_hook: None,
         }
+    }
+
+    /// Runs `hook` on the parse's thread before each read a listing makes of the archive's
+    /// file, so a test can play a slow or a silent drive.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_read_hook(mut self, hook: read_progress::ReadHook) -> Self {
+        self.read_hook = Some(hook);
+        self
+    }
+
+    /// A fresh count for one parse.
+    fn read_meter(&self) -> Arc<read_progress::ReadMeter> {
+        let meter = read_progress::ReadMeter::default();
+        #[cfg(any(test, feature = "testing"))]
+        let meter = meter.with_hook(self.read_hook.clone());
+        Arc::new(meter)
     }
 
     /// Reads this volume's archive from `offset` on: a self-extracting RAR, whose archive

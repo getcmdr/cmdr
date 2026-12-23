@@ -365,6 +365,8 @@ mod sorting_test_support;
 #[cfg(test)]
 mod staging_temps_test;
 #[cfg(test)]
+mod stall_archive_test;
+#[cfg(test)]
 mod stall_test;
 #[cfg(test)]
 mod stats_test;

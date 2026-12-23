@@ -49,6 +49,9 @@
         if (p.kind === 'loadingIndex') {
             return tString('ui.loadingIcon.backupIndexAmount', { doneText, totalText: sizeDisplayText(p.totalBytes, true) })
         }
+        if (p.kind === 'readingArchive') {
+            return tString('ui.loadingIcon.readingArchiveAmount', { doneText, totalText: sizeDisplayText(p.totalBytes, true) })
+        }
         if (p.totalBytes === null) return doneText
         return tString('ui.loadingIcon.unpackingAmount', { doneText, totalText: sizeDisplayText(p.totalBytes, true) })
     }
@@ -125,6 +128,15 @@
     {:else if finalizingCount !== undefined}
         <div class="loading-text type-description">
             {tString('ui.loadingIcon.finalizing', { countText: formatNumber(finalizingCount), count: finalizingCount })}
+        </div>
+    {:else if phase?.kind === 'readingArchive'}
+        <div class="loading-text type-description">{tString('ui.loadingIcon.readingArchive', { amountText: phaseAmountText })}</div>
+        <div class="phase-bar">
+            <ProgressBar
+                value={phaseFraction}
+                ariaLabel={tString('ui.loadingIcon.readingArchiveAria')}
+                ariaValuetext={phaseAmountText}
+            />
         </div>
     {:else if phase?.kind === 'unpackingArchive'}
         <div class="loading-text type-description">{tString('ui.loadingIcon.unpackingArchive', { amountText: phaseAmountText })}</div>

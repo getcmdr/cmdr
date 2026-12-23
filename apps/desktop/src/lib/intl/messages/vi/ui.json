@@ -184,6 +184,18 @@
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
   },
+  "ui.loadingIcon.readingArchive": "Đang đọc tệp nén: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} trên {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Đang đọc tệp nén",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
+  },
   "ui.loadingIcon.openingFolder": "Đang mở thư mục…",
   "@ui.loadingIcon.openingFolder": {
     "sourceHash": "c3ab98e"

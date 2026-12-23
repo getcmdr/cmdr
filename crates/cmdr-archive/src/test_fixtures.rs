@@ -523,6 +523,37 @@ fn zipcrypto_zip(entries: &[CryptoFixtureFile], password: &str, streamed: bool) 
     body
 }
 
+/// A `.tar.gz` of `files`, whose contents list costs a read of the whole file.
+pub fn build_tar_gz(files: &[(&str, &[u8])]) -> Vec<u8> {
+    use flate2::write::GzEncoder;
+    let mut builder = tar::Builder::new(GzEncoder::new(Vec::new(), flate2::Compression::fast()));
+    for (name, data) in files {
+        let mut header = tar::Header::new_ustar();
+        header.set_size(data.len() as u64);
+        header.set_mode(0o644);
+        header.set_cksum();
+        builder.append_data(&mut header, name, *data).expect("append a member");
+    }
+    builder
+        .into_inner()
+        .expect("finish the tar")
+        .finish()
+        .expect("finish the gzip")
+}
+
+/// `len` bytes no codec shrinks (a xorshift stream), so an archive of them stays that big.
+pub fn incompressible(len: usize) -> Vec<u8> {
+    let mut state = 0x2545_f491_4f6c_dd1d_u64;
+    (0..len)
+        .map(|_| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            (state >> 24) as u8
+        })
+        .collect()
+}
+
 /// A SOLID 7z of `files`: every file in one LZMA2 block, so reaching a member decodes
 /// every member before it. The shape a host's one-pass tests need.
 pub fn build_solid_7z(files: &[(&str, &[u8])]) -> Vec<u8> {

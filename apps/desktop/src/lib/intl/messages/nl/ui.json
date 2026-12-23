@@ -184,6 +184,18 @@
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
   },
+  "ui.loadingIcon.readingArchive": "Archief lezen: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} van {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Archief lezen",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
+  },
   "ui.loadingIcon.openingFolder": "Map openen…",
   "@ui.loadingIcon.openingFolder": {
     "sourceHash": "c3ab98e"

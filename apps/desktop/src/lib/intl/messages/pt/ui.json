@@ -184,6 +184,18 @@
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
   },
+  "ui.loadingIcon.readingArchive": "Lendo o arquivo compactado: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} de {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Lendo o arquivo compactado",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
+  },
   "ui.loadingIcon.openingFolder": "Abrindo pasta…",
   "@ui.loadingIcon.openingFolder": {
     "sourceHash": "c3ab98e"

@@ -1830,8 +1830,8 @@ Progressive status text driven by props (mutually exclusive, evaluated top-down)
 1. `finalizingCount` set → "All N file/files loaded. Sorting your files, preparing view..."
 2. `phase` set (the listing's typed `ListingPhase`, otherwise a restic backup's `loadingIndex`) → "Loading the backup
    index: 48 MB of 312 MB" plus a `ProgressBar` of the bytes. Above `loadedCount` because the progress events of a phase
-   still carry a `loadedCount` of 0. An `unpackingArchive` phase with `totalBytes: null` shows the bytes alone over an
-   indeterminate bar.
+   still carry a `loadedCount` of 0. A `readingArchive` phase words it "Reading the archive: 48 MB of 312 MB". An
+   `unpackingArchive` phase with `totalBytes: null` shows the bytes alone over an indeterminate bar.
 3. `loadedCount` set → "Loaded N file/files..."
 4. `openingFolder` true → "Opening folder..."
 5. Default → "Loading..."

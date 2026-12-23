@@ -251,6 +251,26 @@
     "description": "Screen-reader name of the progress bar shown while Cmdr unpacks an archive that sits inside another archive (see ui.loadingIcon.unpackingArchive). Never shown. A short phrase naming what the bar measures.",
     "visibility": "screenReader"
   },
+  "ui.loadingIcon.readingArchive": "Reading the archive: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "description": "Progress message shown centered in a pane, above a progress bar, while Cmdr reads an archive (like a .tar.gz or .zip) to find out what’s inside, before it can show the files. For a .tar.gz that means reading the whole file, so a big one can take a while and counts up. Nothing is unpacked: compare ui.loadingIcon.unpackingArchive, which can come right before it.",
+    "placeholders": {
+      "amountText": "how much of the archive has been read so far, already worded by ui.loadingIcon.readingArchiveAmount (for example 48 MB of 312 MB)"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} of {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "description": "How much of an archive has been read, for example “48 MB of 312 MB”. Shown at the end of ui.loadingIcon.readingArchive, and read by screen readers as the value of the progress bar under it. Same wording as ui.loadingIcon.unpackingAmount.",
+    "placeholders": {
+      "doneText": "how much has been read so far, already formatted with its unit (e.g. 48 MB)",
+      "totalText": "the archive’s size, already formatted with its unit (e.g. 312 MB)"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAria": "Reading the archive",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "description": "Screen-reader name of the progress bar shown while Cmdr reads an archive to find out what’s inside (see ui.loadingIcon.readingArchive). Never shown. A short phrase naming what the bar measures.",
+    "visibility": "screenReader"
+  },
   "ui.loadingIcon.openingFolder": "Opening folder…",
   "@ui.loadingIcon.openingFolder": {
     "description": "Loading message shown briefly while a folder is being opened, before its entries start arriving.",

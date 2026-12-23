@@ -74,6 +74,8 @@ nucleo-matcher = "0.3.1"
 cmdr-listing = { path = ".", features = ["testing"] }
 # `TestDir`, `wait_until`, `wait_until_async`, and `InMemoryVolume`.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# A slow and a silent archive under the stall watch.
+cmdr-archive = { path = "../cmdr-archive", features = ["testing"] }
 # `#[tokio::test]` with a multi-threaded flavor, and `start_paused` clocks.
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }
 # Unique volume and listing ids for the tests that share a real registry slot.

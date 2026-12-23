@@ -129,12 +129,23 @@ segment. Nothing calls the at-offset path with a non-zero offset today, so the c
 read, only for an entry that has one), and a tar's were read by the parse. `folder_metadata` answers a folder the same
 way, and costs no byte source for a folder with nothing to carry. The sidecars themselves never list, count, or open.
 
+**Reading the contents list is a listing phase** (`src/volume_read_progress.rs`, `ListingPhase::ReadingArchive`). A
+parse enumerates nothing until it's done, and a compressed tar's reads the whole file, so past 8 s the stall watch
+called a healthy drive silent (#2227). A listing's parse therefore reads through a `MeteredSource`, over the local
+`pread` and under a remote parent's tail cache alike, and the listing reports its count every 100 ms it moved, by time
+so a slow link still ticks. ❌ Only bytes that arrived are movement: a drive that stops partway still reaches the stall
+screen. The total is the file's size (plus each later part's as it opens), raised to the count when a parse reads a
+stretch twice. A cached index reads nothing and reports nothing. Because one backend read says nothing until it's whole,
+a remote source's read-ahead only grows while its reads come back within a second
+(`volume_remote_source.rs::next_read_ahead`). Pinned over the real watch by
+`crates/cmdr-listing/src/stall_archive_test.rs`.
+
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
-(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a zip has no hardlinks.
-Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header records only a
-first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such a file's work
-as it opens it and a header size on top left the bar short of full.
+(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a zip has
+no hardlinks. Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header
+records only a first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such
+a file's work as it opens it and a header size on top left the bar short of full.
 
 **Capability flags (set explicitly, not inherited).** `local_path = None` and `supports_local_fs_access = false` (inner
 paths aren't reachable via `std::fs`, so no `copyfile` fast path and the legacy synthetic-diff path is skipped);

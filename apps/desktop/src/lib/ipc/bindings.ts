@@ -17001,6 +17001,17 @@ export type ListingPhase =
       totalBytes: number | null
     }
   /**
+   *  Reading an archive's contents list, which every folder inside it needs first. For a
+   *  compressed tar that means the whole file.
+   */
+  | {
+      kind: 'readingArchive'
+      // Bytes of the archive read so far.
+      doneBytes: number
+      // The archive's size, every part of a multi-volume one it has opened included.
+      totalBytes: number
+    }
+  /**
    *  Reading every row's Finder tags, which a pane sorted by Tags needs before it can
    *  show its rows in order. Counts rows, read so far and in all.
    */
