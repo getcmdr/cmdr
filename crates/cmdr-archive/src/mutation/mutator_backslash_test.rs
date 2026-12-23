@@ -68,35 +68,70 @@ fn listed(path: &Path) -> Vec<String> {
     found
 }
 
-/// ❗ Other tools read the result: `unzip -t`, and Python's `zipfile`, each
+/// ❗ Other tools read the results: `unzip -t`, and Python's `zipfile`, each
 /// skipped where it isn't installed (a bare `python3` can be a store stub, so
 /// it has to run something first). An empty zip isn't asked about: `unzip`
-/// calls any of those a warning.
-fn assert_other_readers_accept(path: &Path) {
-    if entries(path).is_empty() {
+/// calls any of those a warning. One `python3` for all of `paths`, since each
+/// start takes it 0.15 s on a Mac.
+fn assert_other_readers_accept(paths: &[PathBuf]) {
+    let paths: Vec<&PathBuf> = paths.iter().filter(|path| !entries(path).is_empty()).collect();
+    if paths.is_empty() {
         return;
     }
-    if let Ok(output) = Command::new("unzip").arg("-t").arg(path).output() {
-        assert!(output.status.success(), "unzip -t: {output:?}");
+    for path in &paths {
+        if let Ok(output) = Command::new("unzip").arg("-t").arg(path).output() {
+            assert!(output.status.success(), "unzip -t: {output:?}");
+        }
     }
     let has_python = Command::new("python3")
         .args(["-I", "-c", "import zipfile"])
         .output()
         .is_ok_and(|output| output.status.success());
     if has_python {
-        let check = "import sys, zipfile; sys.exit(zipfile.ZipFile(sys.argv[1]).testzip() is not None)";
+        let check =
+            "import sys, zipfile\nfor path in sys.argv[1:]: assert zipfile.ZipFile(path).testzip() is None, path";
         let output = Command::new("python3")
             .args(["-I", "-c", check])
-            .arg(path)
+            .args(paths)
             .output()
             .expect("run python3");
         assert!(output.status.success(), "zipfile: {output:?}");
     }
 }
 
+/// The zips a test's edits made, which other tools read all at once as it ends.
+struct Results {
+    folder: tempfile::TempDir,
+    made: usize,
+}
+
+impl Results {
+    fn new() -> Self {
+        Self {
+            folder: tempfile::tempdir().expect("tempdir"),
+            made: 0,
+        }
+    }
+
+    /// Applies `changeset` to the zip at `path`, and keeps a copy of the result.
+    fn edit(&mut self, path: &Path, changeset: &Changeset) {
+        apply(path, changeset, &NoHooks).expect("the edit applies");
+        self.made += 1;
+        let copy = self.folder.path().join(format!("{}.zip", self.made));
+        std::fs::copy(path, copy).expect("keep the result");
+    }
+
+    fn assert_other_readers_accept(self) {
+        let paths: Vec<PathBuf> = (1..=self.made)
+            .map(|at| self.folder.path().join(format!("{at}.zip")))
+            .collect();
+        assert_other_readers_accept(&paths);
+    }
+}
+
 fn edit(path: &Path, changeset: &Changeset) {
     apply(path, changeset, &NoHooks).expect("the edit applies");
-    assert_other_readers_accept(path);
+    assert_other_readers_accept(&[path.to_path_buf()]);
 }
 
 /// The edit is refused as `name` not being there, and the zip is byte-identical.
@@ -143,24 +178,27 @@ fn add(inner: &str, body: &str) -> AddEntry {
 
 #[test]
 fn a_file_deletes_by_its_listed_path_however_its_stored() {
+    let mut results = Results::new();
     for spelling in SPELLINGS {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &[stored(spelling, "gone"), stored(r"dir\keep.txt", "k")]);
         assert_eq!(listed(&path), ["dir/", "dir/a.txt", "dir/keep.txt"]);
 
-        edit(&path, &deleting("dir/a.txt"));
+        results.edit(&path, &deleting("dir/a.txt"));
 
         assert_eq!(entries(&path), holding(&[(r"dir\keep.txt", "k")]), "{spelling}");
     }
+    results.assert_other_readers_accept();
 }
 
 #[test]
 fn a_file_renames_by_its_listed_path_however_its_stored() {
+    let mut results = Results::new();
     for spelling in SPELLINGS {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &[stored(spelling, "a"), stored(r"dir\keep.txt", "k")]);
 
-        edit(&path, &renaming("dir/a.txt", "dir/b.txt"));
+        results.edit(&path, &renaming("dir/a.txt", "dir/b.txt"));
 
         assert_eq!(listed(&path), ["dir/", "dir/b.txt", "dir/keep.txt"], "{spelling}");
         // The renamed name changes and nothing else of it does.
@@ -171,15 +209,17 @@ fn a_file_renames_by_its_listed_path_however_its_stored() {
             "{spelling}"
         );
     }
+    results.assert_other_readers_accept();
 }
 
 #[test]
 fn an_overwrite_takes_the_old_file_out_however_its_stored() {
+    let mut results = Results::new();
     for spelling in SPELLINGS {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &[stored(spelling, "old"), stored(r"dir\keep.txt", "k")]);
 
-        edit(&path, &overwriting("dir/a.txt"));
+        results.edit(&path, &overwriting("dir/a.txt"));
 
         assert_eq!(
             entries(&path),
@@ -187,11 +227,13 @@ fn an_overwrite_takes_the_old_file_out_however_its_stored() {
             "{spelling}"
         );
     }
+    results.assert_other_readers_accept();
 }
 
 /// `dir` as a folder entry of its own, and as one only its files imply.
 #[test]
 fn a_folder_deletes_and_renames_however_its_stored() {
+    let mut results = Results::new();
     let zip = |folder: &Path, own_entry: Option<&str>| {
         let mut all: Vec<FixtureFile> = own_entry.map(dir).into_iter().collect();
         all.extend([
@@ -205,7 +247,7 @@ fn a_folder_deletes_and_renames_however_its_stored() {
         for move_out in [false, true] {
             let tmp = tempfile::tempdir().expect("tempdir");
             let path = zip(tmp.path(), own_entry);
-            edit(
+            results.edit(
                 &path,
                 &Changeset {
                     deletes_spare_hidden: move_out,
@@ -221,7 +263,7 @@ fn a_folder_deletes_and_renames_however_its_stored() {
 
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip(tmp.path(), own_entry);
-        edit(&path, &renaming("dir", "new"));
+        results.edit(&path, &renaming("dir", "new"));
         assert_eq!(
             listed(&path),
             [
@@ -235,6 +277,7 @@ fn a_folder_deletes_and_renames_however_its_stored() {
             "{own_entry:?}"
         );
     }
+    results.assert_other_readers_accept();
 }
 
 #[test]
@@ -267,28 +310,30 @@ fn a_folder_deeper_in_renames_only_its_own_part_of_the_name() {
 
 /// Every ordered pair of two spellings: the later one is what the list shows,
 /// so it's the one that goes, and ❗ never the one nobody saw.
-fn each_pair(check: impl Fn(&str, &str, &Path)) {
+fn each_pair(check: impl Fn(&mut Results, &str, &str, &Path)) {
+    let mut results = Results::new();
     for hidden in SPELLINGS {
         for shown in SPELLINGS.into_iter().filter(|shown| *shown != hidden) {
             let tmp = tempfile::tempdir().expect("tempdir");
             let path = zip_of(tmp.path(), &[stored(hidden, "hidden"), stored(shown, "shown")]);
-            check(hidden, shown, &path);
+            check(&mut results, hidden, shown, &path);
         }
     }
+    results.assert_other_readers_accept();
 }
 
 #[test]
 fn of_two_spellings_a_delete_takes_the_one_the_list_shows() {
-    each_pair(|hidden, _, path| {
-        edit(path, &deleting("dir/a.txt"));
+    each_pair(|results, hidden, _, path| {
+        results.edit(path, &deleting("dir/a.txt"));
         assert_eq!(entries(path), holding(&[(hidden, "hidden")]));
     });
 }
 
 #[test]
 fn of_two_spellings_a_rename_takes_the_one_the_list_shows() {
-    each_pair(|hidden, shown, path| {
-        edit(path, &renaming("dir/a.txt", "dir/b.txt"));
+    each_pair(|results, hidden, shown, path| {
+        results.edit(path, &renaming("dir/a.txt", "dir/b.txt"));
         let renamed = shown.replace("a.txt", "b.txt");
         assert_eq!(entries(path), holding(&[(hidden, "hidden"), (&renamed, "shown")]));
         assert_eq!(listed(path), ["dir/", "dir/a.txt", "dir/b.txt"]);
@@ -300,8 +345,8 @@ fn of_two_spellings_a_rename_takes_the_one_the_list_shows() {
 /// share a stored name, so it then takes the replaced one's.
 #[test]
 fn of_two_spellings_an_overwrite_takes_the_one_the_list_shows() {
-    each_pair(|hidden, shown, path| {
-        edit(path, &overwriting("dir/a.txt"));
+    each_pair(|results, hidden, shown, path| {
+        results.edit(path, &overwriting("dir/a.txt"));
         let new = if hidden == "dir/a.txt" { shown } else { "dir/a.txt" };
         assert_eq!(entries(path), holding(&[(hidden, "hidden"), (new, "new")]));
         assert_eq!(listed(path), ["dir/", "dir/a.txt"]);
@@ -310,11 +355,11 @@ fn of_two_spellings_an_overwrite_takes_the_one_the_list_shows() {
 
 #[test]
 fn a_folder_takes_both_spellings_of_what_it_holds() {
-    each_pair(|hidden, shown, path| {
-        edit(path, &renaming("dir", "new"));
+    each_pair(|results, hidden, shown, path| {
+        results.edit(path, &renaming("dir", "new"));
         let (hidden, shown) = (hidden.replace("dir", "new"), shown.replace("dir", "new"));
         assert_eq!(entries(path), holding(&[(&hidden, "hidden"), (&shown, "shown")]));
-        edit(path, &deleting("new"));
+        results.edit(path, &deleting("new"));
         assert_eq!(entries(path), []);
     });
 }
@@ -322,8 +367,8 @@ fn a_folder_takes_both_spellings_of_what_it_holds() {
 /// A move out takes only what the list showed, which is all it extracted.
 #[test]
 fn a_folder_moved_out_leaves_the_spelling_the_list_hid() {
-    each_pair(|hidden, _, path| {
-        edit(
+    each_pair(|results, hidden, _, path| {
+        results.edit(
             path,
             &Changeset {
                 deletes_spare_hidden: true,
@@ -403,10 +448,11 @@ fn a_rename_that_would_merge_two_spellings_is_refused() {
 /// it; a move out, which never extracted it, leaves it.
 #[test]
 fn a_folder_delete_takes_what_climbs_out_of_it_and_a_move_out_leaves_it() {
+    let mut results = Results::new();
     for (move_out, left) in [(false, vec![]), (true, vec![(r"dir\..\x", "climbs")])] {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &[stored(r"dir\a.txt", "a"), stored(r"dir\..\x", "climbs")]);
-        edit(
+        results.edit(
             &path,
             &Changeset {
                 deletes_spare_hidden: move_out,
@@ -415,6 +461,7 @@ fn a_folder_delete_takes_what_climbs_out_of_it_and_a_move_out_leaves_it() {
         );
         assert_eq!(entries(&path), holding(&left), "a move out: {move_out}");
     }
+    results.assert_other_readers_accept();
 }
 
 /// A file with an entry stored under it, spelled with `\`: a folder replacing
@@ -469,6 +516,7 @@ fn with_sidecars() -> Vec<FixtureFile> {
 
 #[test]
 fn a_backslash_sidecar_goes_and_moves_with_its_item() {
+    let mut results = Results::new();
     let cases: [(Changeset, Vec<(&str, &str)>); 5] = [
         (
             deleting("dir/a.txt"),
@@ -513,9 +561,10 @@ fn a_backslash_sidecar_goes_and_moves_with_its_item() {
     for (changeset, left) in cases {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &with_sidecars());
-        edit(&path, &changeset);
+        results.edit(&path, &changeset);
         assert_eq!(entries(&path), holding(&left));
     }
+    results.assert_other_readers_accept();
 }
 
 /// Two spellings of one file, each with its sidecar: the one that goes takes
