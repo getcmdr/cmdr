@@ -1263,6 +1263,25 @@ last progress it heard ("Reading the archive: 48 MB of 312 MB") for as long as t
 The retries stop with the listing: cancel (the user navigating away, Esc, or Go back) wins every `select!`, and the
 function's drop guard cancels the child token every read carries, so a read still waiting at the gate never starts.
 
+**The route is asked as part of the read** (`route_question.rs`, getcmdr/cmdr#2347). A path into an archive or a restic
+repo is confirmed on its parent first, and a server that stopped answering leaves that question as quiet as a read. It
+used to run before the watch, so the pane stayed on "Opening folder…" with nothing said. `ask_until_answered` gives it
+the read's rules:
+
+- **The same 8 s.** One `Silence` per listing runs from the first question to the last read, so the pane never waits out
+  both in turn. An answer starts it over. An answer that decided nothing (`ResolvedVolume::unconfirmed`: a share the
+  system mounts gives up after two seconds) doesn't.
+- **Cancel detaches it**, like a read. It has a slot in `HungReads` under the volume's id, so trying again and again on
+  a silent server runs at most four at once. Backends end a silent request by their own timeouts; for one that doesn't,
+  a question nobody waits for ends after `ABANDONED_QUESTION_LIMIT` (two minutes), or it would keep its slot, and with
+  it the gate, for good. ❌ Never on a phone, where a transaction dropped midway wedges it.
+- **Undecided means ask again.** The read then goes to the drive, which knows no folder inside an archive and refuses
+  for good once it's back. That refusal says the drive answers, so the route is asked again (`AskAgain`: at once, then
+  after 2 and 4 s, past the five seconds restic remembers an undecided folder), and only then is it the answer.
+- **An ordinary path costs nothing**: it routes with no I/O, so the first poll answers and no task is spawned.
+
+Pinned by `route_question_test.rs`, on a paused clock.
+
 **The thread bound.** Every read on a hung mount pins a blocking-pool thread until the kernel lets go, and the pool is
 finite (`deadline::BlockingBudget`'s doc has the incident where it ran out). One listing holds at most two reads (the
 stuck one and the probe). Across listings, `HungReads` keeps every volume's reads: once one is hung, at most

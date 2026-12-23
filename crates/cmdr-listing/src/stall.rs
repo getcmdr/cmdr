@@ -104,7 +104,7 @@ impl HungReads {
     }
 
     /// Files a read that hasn't started yet. Its slot goes when the returned guard drops.
-    fn register(self: &Arc<Self>, gate_key: &str) -> ReadSlot {
+    pub(crate) fn register(self: &Arc<Self>, gate_key: &str) -> ReadSlot {
         let read_id = self.next_id.fetch_add(1, Ordering::Relaxed);
         self.gates
             .lock_ignore_poison()
@@ -149,7 +149,7 @@ impl HungReads {
         }
     }
 
-    fn set_hung(&self, gate_key: &str, read_id: u64, hung: bool) {
+    pub(crate) fn set_hung(&self, gate_key: &str, read_id: u64, hung: bool) {
         let changed = {
             let mut gates = self.gates.lock_ignore_poison();
             match gates.get_mut(gate_key).and_then(|reads| reads.get_mut(&read_id)) {
@@ -181,12 +181,24 @@ impl HungReads {
 
 /// A read's place in `HungReads`. Lives in the read's task, so the slot frees when
 /// the kernel lets go of the read, not when the listing that asked moves on.
-struct ReadSlot {
+pub(crate) struct ReadSlot {
     reads: Arc<HungReads>,
     /// What the read counts against ([`gate_key_for`]): not always a volume's id, so ❌ never
     /// a `VolumeId`.
     gate_key: String,
     read_id: u64,
+}
+
+impl ReadSlot {
+    /// What [`HungReads::set_hung`] knows this read by.
+    pub(crate) fn id(&self) -> u64 {
+        self.read_id
+    }
+
+    /// [`HungReads::admit`] for this slot.
+    pub(crate) async fn admitted(&self, cancel: &CancellationToken) -> bool {
+        self.reads.admit(self, cancel).await
+    }
 }
 
 impl Drop for ReadSlot {
@@ -200,6 +212,34 @@ impl Drop for ReadSlot {
 pub(crate) struct StallWatch {
     pub policy: StallPolicy,
     pub reads: Arc<HungReads>,
+}
+
+/// How long a listing has heard nothing from its volume, and whether its pane knows.
+/// One per listing: the question which volume serves the path and the read after it
+/// share it, so the pane never waits for both in turn.
+pub(crate) struct Silence {
+    since: Instant,
+    /// What the listing said it waits on, once it has.
+    pub(crate) stalled_on: Option<StalledOn>,
+}
+
+impl Silence {
+    pub(crate) fn from_now() -> Self {
+        Self {
+            since: crate::rt::time::now(),
+            stalled_on: None,
+        }
+    }
+
+    /// The volume answered, so the silence starts over.
+    pub(crate) fn heard(&mut self) {
+        self.since = crate::rt::time::now();
+    }
+
+    /// When it has gone on for long enough to call it a stall.
+    pub(crate) fn stalls_at(&self, policy: &StallPolicy) -> Instant {
+        self.since + policy.stall_after
+    }
 }
 
 // ============================================================================
@@ -223,11 +263,11 @@ struct Beat {
 }
 
 impl Beat {
-    fn new() -> Self {
+    fn quiet_since(since: Instant) -> Self {
         Self {
             best: AtomicUsize::new(0),
             phase: Mutex::new(None),
-            last_moved: Mutex::new(crate::rt::time::now()),
+            last_moved: Mutex::new(since),
             moved: Notify::new(),
         }
     }
@@ -339,9 +379,17 @@ pub(crate) fn gate_key_for(volume_id: &VolumeId, routed: Option<RoutedKind>, vol
 /// read, since the stuck one can stay stuck after the server is back. A read that moved
 /// clears the stall, and a refusal after that reports it again while the retries wait.
 ///
+/// `silence` is the listing's so far: what the route question left of the wait
+/// (`route_question.rs`), and whether the pane already shows the stall. It comes back
+/// telling whether this read stalled.
+///
 /// ❌ Never aborts a read: a cancel or a winning sibling detaches it, and it runs
 /// to its own end (an MTP transaction dropped mid-flight wedges the phone).
-pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatch) -> ReadOutcome {
+pub(crate) async fn read_until_answered(
+    read: ListingRead<'_>,
+    silence: &mut Silence,
+    watch: &StallWatch,
+) -> ReadOutcome {
     let policy = watch.policy;
     let downloading = read.cloud_file.is_some();
     let stall_after = if downloading {
@@ -349,14 +397,13 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
     } else {
         policy.stall_after
     };
-    let beat = Arc::new(Beat::new());
+    let beat = Arc::new(Beat::quiet_since(silence.since));
     let probes = read.volume.backend_kind() == BackendKind::Local && !downloading;
     let mut backoff = Backoff::new(&policy);
     let mut in_flight: FuturesUnordered<AttemptFuture> = FuturesUnordered::new();
     let mut attempts: HashMap<u64, Attempt> = HashMap::new();
     let mut stalled = false;
-    let mut ever_stalled = false;
-    let mut stalled_on: Option<StalledOn> = None;
+    let mut ever_stalled = silence.stalled_on.is_some();
     let mut next_attempt_at: Option<Instant> = None;
     // Every attempt's stop signal: the listing's own cancel, plus this function
     // returning. A read still waiting at the gate when a sibling answers would
@@ -364,25 +411,20 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
     let attempts_cancel = read.cancel.child_token();
     let _stop_attempts_on_return = attempts_cancel.clone().drop_guard();
 
-    let spawn_attempt = |in_flight: &mut FuturesUnordered<AttemptFuture>, attempts: &mut HashMap<u64, Attempt>| {
-        let slot = watch.reads.register(read.gate_key);
-        attempts.insert(
-            slot.read_id,
-            Attempt {
-                started: crate::rt::time::now(),
-                hung: false,
-            },
-        );
-        in_flight.push(spawn_read(&read, slot, Arc::clone(&beat), attempts_cancel.clone()));
-    };
-    spawn_attempt(&mut in_flight, &mut attempts);
+    let spawn_attempt =
+        |in_flight: &mut FuturesUnordered<AttemptFuture>, attempts: &mut HashMap<u64, Attempt>, started: Instant| {
+            let slot = watch.reads.register(read.gate_key);
+            attempts.insert(slot.read_id, Attempt { started, hung: false });
+            in_flight.push(spawn_read(&read, slot, Arc::clone(&beat), attempts_cancel.clone()));
+        };
+    spawn_attempt(&mut in_flight, &mut attempts, silence.since);
 
     loop {
         // The volume moved after a stall, which took the notice off the pane, and then the
         // last read was refused: nothing reads until the next retry, and a refused retry
         // never goes quiet for `stall_after`, so without this the pane kept the last
         // progress it heard for as long as the volume was gone.
-        if let Some(on) = stalled_on
+        if let Some(on) = silence.stalled_on
             && !stalled
             && attempts.is_empty()
         {
@@ -462,13 +504,13 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
                     // Classified once per listing, and only once it stalls: the
                     // answer can't change mid-read, and a listing that never
                     // stalls never pays for it.
-                    let on = match stalled_on {
+                    let on = match silence.stalled_on {
                         Some(on) => on,
                         None => {
                             let on =
                                 super::stalled_on::stalled_on(read.runtime, Arc::clone(read.mounts), read.volume, read.path)
                                     .await;
-                            stalled_on = Some(on);
+                            silence.stalled_on = Some(on);
                             on
                         }
                     };
@@ -480,13 +522,13 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
             }
             () = sleep_until_opt(next_attempt_at), if next_attempt_at.is_some() && may_start => {
                 next_attempt_at = None;
-                spawn_attempt(&mut in_flight, &mut attempts);
+                spawn_attempt(&mut in_flight, &mut attempts, crate::rt::time::now());
             }
         }
     }
 }
 
-async fn sleep_until_opt(at: Option<Instant>) {
+pub(crate) async fn sleep_until_opt(at: Option<Instant>) {
     match at {
         Some(at) => crate::rt::time::sleep_until(at).await,
         None => std::future::pending().await,
@@ -495,7 +537,7 @@ async fn sleep_until_opt(at: Option<Instant>) {
 
 /// Whether retrying might help, by the same typed classification the pane renders
 /// from (`ErrorCategory::Transient`).
-fn is_transient(error: &VolumeError, path: &AppPath) -> bool {
+pub(crate) fn is_transient(error: &VolumeError, path: &AppPath) -> bool {
     listing_error_at(error, path).category == ErrorCategory::Transient
 }
 

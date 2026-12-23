@@ -358,7 +358,13 @@ pub struct FakeVolumes {
     /// Containers a route swaps a volume in for, as the app's registry does for a
     /// `.zip` or a `.git` portal on a drive.
     routes: RwLock<Vec<FakeRoute>>,
+    /// What stands between the question which volume serves a path and its answer.
+    route_check: RwLock<Option<RouteCheck>>,
 }
+
+/// Runs before each route answers. `Some` makes the answer undecided about that route, as
+/// the app's registry is when a parent couldn't say; `None` lets the routes answer.
+pub type RouteCheck = Arc<dyn Fn() -> Pin<Box<dyn Future<Output = Option<RoutedKind>> + Send>> + Send + Sync>;
 
 /// A container on a registered volume that another volume serves.
 struct FakeRoute {
@@ -385,6 +391,11 @@ impl FakeVolumes {
         });
     }
 
+    /// Asks `check` first, every time the engine asks which volume serves a path.
+    pub fn check_routes_with(&self, check: RouteCheck) {
+        *self.route_check.write_ignore_poison() = Some(check);
+    }
+
     /// Makes `volume_id`, while nobody registered it, answer `NotConnected`.
     pub fn not_connected(&self, volume_id: &str) {
         self.not_connected.lock_ignore_poison().insert(volume_id.to_string());
@@ -401,7 +412,16 @@ impl ListingVolumes for FakeVolumes {
         volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
-        Box::pin(async move { self.resolve_local_only(volume_id, path) })
+        let check = self.route_check.read_ignore_poison().clone();
+        Box::pin(async move {
+            match check {
+                Some(check) => match check().await {
+                    Some(kind) => ResolvedVolume::undecided(self.get(volume_id), path, kind),
+                    None => self.resolve_local_only(volume_id, path),
+                },
+                None => self.resolve_local_only(volume_id, path),
+            }
+        })
     }
 
     fn resolve_local_only(&self, volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
