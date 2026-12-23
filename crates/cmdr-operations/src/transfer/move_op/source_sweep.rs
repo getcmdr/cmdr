@@ -14,6 +14,10 @@
 //! and the source holds the only copy of the new ones: it stays, and the
 //! operation reports it beside what appeared.
 //!
+//! An original that would lose data the destination's drive can't store stays too,
+//! unless the person confirmed with the warning about it on screen
+//! (`SourceSweep::sparing_streams`, #2325).
+//!
 //! ❌ Never reach for `remove_dir_all` here. The source is the only other copy of
 //! the data until Phase 3 lands and Phase 4 runs, and a recursive delete acts on
 //! what is on disk NOW rather than on what this move carried.
@@ -117,6 +121,9 @@ pub(super) struct SourceSweep {
     /// Links back up their own path the scan left out
     /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
     loops: HashSet<PathBuf>,
+    /// Where the move landed, when nobody was warned about extra data streams its
+    /// drive can't store: an original that would lose some stays.
+    streams_unwarned_at: Option<PathBuf>,
 }
 
 impl SourceSweep {
@@ -181,8 +188,34 @@ impl SourceSweep {
             scanned_paths,
             skipped,
             loops: scan_result.loops_left_out.iter().cloned().collect(),
+            streams_unwarned_at: None,
         }
     }
+
+    /// Keeps every original that would lose extra data streams at `destination`, asked
+    /// right before each goes. For a move the person confirmed unwarned.
+    pub(super) fn sparing_streams(mut self, destination: &Path) -> Self {
+        self.streams_unwarned_at = Some(destination.to_path_buf());
+        self
+    }
+
+    /// Whether `original` has to stay for its streams.
+    fn spares(&self, state: &WriteOperationState, original: &Path) -> bool {
+        self.streams_unwarned_at
+            .as_ref()
+            .is_some_and(|destination| state.destination_streams.would_lose(destination, original))
+    }
+}
+
+/// The originals of one top-level source the sweep looked at and left, each counted once.
+/// Each keeps its folders alive through their `ENOTEMPTY`.
+// DEFAULT-OK: zero is "kept nothing yet", true of a source it hasn't begun.
+#[derive(Debug, Default, PartialEq, Eq)]
+struct KeptOriginals {
+    /// Changed after their copy started.
+    changed: u32,
+    /// Would lose extra data streams nobody was warned about.
+    for_streams: u32,
 }
 
 /// Why the sweep stopped, and how many originals it had removed by then.
@@ -361,8 +394,10 @@ pub(super) fn delete_sources_after_move(
         }
         if source_present {
             let landed = &sweep.per_source[index];
-            let changed = match remove_landed(landed, &drive, locked, state.os_junk, &|| state.stop_or_park_sync()) {
-                Ok(Emptied::Through { changed }) => changed,
+            let stops = || state.stop_or_park_sync();
+            let spares = |original: &Path| sweep.spares(state, original);
+            let kept = match remove_landed(landed, &drive, locked, state.os_junk, &stops, &spares) {
+                Ok(Emptied::Through(kept)) => kept,
                 // Halfway through it, so it still counts.
                 Ok(Emptied::Stopped) => return Err(cancelled(sources_total - sources_done + originals_spared)),
                 Err(error) => return Err(stop(error, originals_removed, sources_total)),
@@ -386,7 +421,9 @@ pub(super) fn delete_sources_after_move(
                     &SidecarRule::new(),
                     state.os_junk,
                 );
-                leftovers.note(source, is_real_directory(source), appeared, changed);
+                let is_folder = is_real_directory(source);
+                leftovers.note(source, is_folder, appeared, kept.changed);
+                leftovers.note_streams_kept(source, is_folder, kept.for_streams);
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
                 operation_id: operation_id.to_string(),
@@ -414,10 +451,8 @@ pub(super) fn delete_sources_after_move(
 /// How removing one top-level source's landed files ended.
 #[derive(Debug, PartialEq, Eq)]
 enum Emptied {
-    /// It went through all of them. `changed`: how many it kept because they changed
-    /// after their copy started; each one keeps its directories alive through their
-    /// `ENOTEMPTY`.
-    Through { changed: u32 },
+    /// It went through all of them, and kept these.
+    Through(KeptOriginals),
     /// A Cancel stopped it before a file, so part of the source still stands.
     Stopped,
 }
@@ -432,6 +467,10 @@ enum Emptied {
 /// still keeps its file. ❌ Not asked before the directories: they go only once
 /// they're empty, and one left standing would count as an original still in place.
 ///
+/// `spares` says whether an original has to stay for its streams, asked right before
+/// it goes. A folder is asked about itself, and only counts when nothing in it
+/// stays anyway.
+///
 /// What the person agreed to unlock (`locked`) is unlocked right before it goes:
 /// a Locked folder first, so its children can leave it (and locked again if it
 /// stays), a Locked file right before its unlink. Its copy already landed
@@ -442,6 +481,7 @@ fn remove_landed(
     locked: &LockedPlan,
     os_junk: OsJunkFiles,
     stops: &dyn Fn() -> bool,
+    spares: &dyn Fn(&Path) -> bool,
 ) -> Result<Emptied, WriteOperationError> {
     let opened: Vec<_> = swept
         .scanned_dirs
@@ -449,13 +489,17 @@ fn remove_landed(
         .filter(|dir| locked.unlocks(dir))
         .map(|dir| (dir, locked.unlock(dir)))
         .collect();
-    let mut changed = 0;
+    let mut kept = KeptOriginals::default();
     for original in &swept.landed_files {
         if stops() {
             return Ok(Emptied::Stopped);
         }
         if changed_since_copy(original)? {
-            changed += 1;
+            kept.changed += 1;
+            continue;
+        }
+        if spares(&original.path) {
+            kept.for_streams += 1;
             continue;
         }
         let unlocked = locked.unlock(&original.path);
@@ -463,6 +507,10 @@ fn remove_landed(
         unlocked.gone();
     }
     for dir in &swept.scanned_dirs {
+        if spares(dir) {
+            kept.for_streams += u32::from(holds_only_junk(dir, os_junk));
+            continue;
+        }
         remove_swept_dir(dir, drive, os_junk)?;
     }
     for (dir, unlocked) in opened {
@@ -470,7 +518,7 @@ fn remove_landed(
             unlocked.gone();
         }
     }
-    Ok(Emptied::Through { changed })
+    Ok(Emptied::Through(kept))
 }
 
 /// Whether the original is no longer what its copy read. A missing one isn't
@@ -609,6 +657,19 @@ pub(super) fn remove_husk_with(
         Err(e) if e.kind() == std::io::ErrorKind::DirectoryNotEmpty => Ok(()),
         result => result,
     }
+}
+
+/// Whether nothing but OS junk files the move left out is in `dir`, so that only the
+/// folder itself is what stays.
+fn holds_only_junk(dir: &Path, os_junk: OsJunkFiles) -> bool {
+    cmdr_fs::dir_read::read_dir(dir).is_ok_and(|entries| {
+        entries.into_iter().all(|entry| {
+            entry.is_ok_and(|entry| {
+                let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
+                os_junk.leaves_out(&entry.file_name(), is_directory)
+            })
+        })
+    })
 }
 
 /// Counts what the scan never saw under `dir`: what arrived while the move ran.

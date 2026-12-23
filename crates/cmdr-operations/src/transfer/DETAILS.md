@@ -670,22 +670,30 @@ there; Cmdr says it, twice:
 - **Before anything is copied or moved**: once the dialog's scan is done, `Operations::find_stream_left_behind` looks
   through its items for one that holds a stream, and the dialog shows a yellow line naming it, with a move's own words
   (the originals go, so the data goes). Never a block.
-- **On completion**: `LostMetadataClass::AlternateStreams` joins the one calm note every lost class gets
-  (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed file and created folder off the
-  SOURCE, so a move has its count before Phase 4 deletes the originals.
+- **On completion**, for a copy and a move the person was warned about: `LostMetadataClass::AlternateStreams` joins the
+  one calm note every lost class gets (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed
+  file and created folder off the SOURCE, so a move has its count before Phase 4 deletes the originals.
 
-- **Decision: a line and a note, ❌ no question mid-transfer.** **Why**: the note's own rule (same section): a prompt
-  with one answer interrupts every copy to a stick. A move is the case that loses something for good, which is why the
-  line comes before it. Someone who confirms before the scan is done hears it from the note alone.
+- **A move deletes an original that would lose streams only after a warning** (#2325). The dialog says whether its line
+  was on screen when the person confirmed (`VolumeCopyConfig::warned_of_lost_streams`). Without that word (a quick
+  Enter, "Skip confirmation", a paste, a drag, an agent, a Retry) the move copies everything as usual, and Phase 4 asks
+  each original right before it goes (`DestinationStreams::would_lose`, `SourceSweep::sparing_streams`): one with
+  streams stays, and so does a folder with its own, counted only when nothing in it stays anyway. The completion counts
+  them (`streamsKeptCount`) in place of the note: nothing was lost.
+  - ❗ **Doubt keeps the original**, the other way round from the note's count: streams that couldn't be listed, or a
+    destination that can't say whether it keeps them.
+- **Decision: a line, a note, and originals that stay, ❌ no question mid-transfer.** **Why**: the note's own rule (same
+  section): a prompt with one answer interrupts every copy to a stick. After a clear warning, moving anyway is the
+  person's choice, so nothing asks again.
 - **Decision: `Zone.Identifier` never counts** (`cmdr_fs::extra_streams`): it's Windows' download mark, not a person's
   data, and on every downloaded file it would turn the note into noise. File Explorer drops it on a stick too. Any other
   name counts, an empty stream included, since Cmdr can't know what it means to its app.
 - **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
   its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
   memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
-  opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them.
-  ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`, or behind a junction there, would
-  otherwise answer as `C:`, and a move would lose the data without a word.
+  opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them
+  (❌ not by the source sweep, above). ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`,
+  or behind a junction there, would otherwise answer as `C:`, and a move would lose the data without a word.
 - **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
   opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
   the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
@@ -695,9 +703,9 @@ there; Cmdr says it, twice:
 - **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not.
 - **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
   only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.
-- Pinned on the Windows lane by `stream_losses_tests.rs` and `crates/cmdr-fs/src/extra_streams/`, whose record reader is
-  tested everywhere. No test can mount a FAT stick, so its cells preset the drive's answer; Wine keeps no streams at
-  all.
+- Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)
+  and `crates/cmdr-fs/src/extra_streams/`, whose record reader is tested everywhere. No test can mount a FAT stick, so
+  its cells preset the drive's answer; Wine keeps no streams at all.
 
 ### Named destinations
 

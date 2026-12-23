@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : le disque de destination ne peut pas stocker les données supplémentaires d’autres apps (flux de données alternatifs).",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr n’a pas pu confirmer que les copies soient entièrement écrites sur {volumeName}. Si le disque a été débranché ou est défaillant, vérifiez les copies avant de vous y fier.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

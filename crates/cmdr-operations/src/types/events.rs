@@ -394,9 +394,14 @@ pub struct AppearedDuringMove {
     /// originals counts these; a move leaves it 0.
     pub unproven_count: u32,
     /// How many originals stayed because they wear something the archive doesn't hold: Finder
-    /// tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
-    /// delete of a compress's originals counts these.
+    /// tags, a comment, a custom icon, a resource fork, being hidden or locked, or Windows'
+    /// alternate data streams. Counted by the delete of a compress's originals and by a move into
+    /// a zip.
     pub not_held_count: u32,
+    /// How many originals a move left where they were because the destination's drive can't store
+    /// their alternate data streams, and the person confirmed without having been told
+    /// (`VolumeCopyConfig::warned_of_lost_streams`). Their contents did arrive.
+    pub streams_kept_count: u32,
     /// Only the delete of a compress's originals sets it: the archive they went into wasn't
     /// found as that compress made it (deleted, replaced, or its drive gone), so every one of
     /// them stayed.

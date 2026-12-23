@@ -244,6 +244,7 @@
             conflictResolution={transferProgressProps.conflictResolution}
             preKnownConflicts={transferProgressProps.preKnownConflicts}
             osJunkFiles={transferProgressProps.osJunkFiles}
+            warnedOfLostStreams={transferProgressProps.warnedOfLostStreams}
             compressPassword={transferProgressProps.compressPassword}
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
             compressMovesSources={transferProgressProps.compressMovesSources}

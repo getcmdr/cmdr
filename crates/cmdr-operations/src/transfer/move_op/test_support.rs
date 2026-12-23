@@ -139,7 +139,7 @@ pub(crate) fn run_cross_fs_move_with(
 /// Runs one local move engine by name, for a suite outside `move_op`: the
 /// staging engine (`move_with_staging`) when `staged`, else the dispatcher, which
 /// renames within one temp folder's filesystem.
-pub(in crate::transfer) fn run_local_move_engine(
+pub(crate) fn run_local_move_engine(
     staged: bool,
     events: &dyn OperationEventSink,
     op_id: &str,

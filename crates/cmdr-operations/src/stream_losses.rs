@@ -12,36 +12,78 @@
 //! - **On completion**: the engine counts what landed without its streams into
 //!   `metadata_losses.rs`, off the source, before a move deletes it.
 //!
+//! ❗ **A move deletes an original that would lose streams only when the person confirmed with that
+//! line on screen** (`VolumeCopyConfig::warned_of_lost_streams`). Every other move copies it and
+//! leaves it where it is ([`DestinationStreams::would_lose`]), and the completion counts it (#2325).
+//!
 //! **A copy onto a drive that keeps streams pays one volume question, ❌ nothing per file**
 //! ([`DestinationStreams`]): only a drive that drops them makes the engine list a source's streams.
 
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::extra_streams::{holds_extra_stream_at, volume_keeps_extra_streams};
+use cmdr_fs::extra_streams::{holds_extra_stream_at, try_holds_extra_stream_at, volume_keeps_extra_streams};
 
-/// Whether this operation's destination drops extra streams, asked once per operation (the
+/// What this operation's destination does with extra streams, asked once per operation (the
 /// destination folder and everything under it sit on one filesystem).
 // DEFAULT-OK: an unasked cell, which claims nothing about the disk; the first item asks.
 #[derive(Default)]
 pub(crate) struct DestinationStreams {
-    drops: OnceLock<bool>,
+    /// `Some(None)` once asked: a volume that can't say.
+    keeps: OnceLock<Option<bool>>,
+    #[cfg(test)]
+    pretended: OnceLock<fn(&Path) -> io::Result<bool>>,
 }
 
 impl DestinationStreams {
+    fn keeps_at(&self, landing: &Path) -> Option<bool> {
+        *self.keeps.get_or_init(|| volume_keeps_extra_streams(landing))
+    }
+
     /// Whether the volume holding `landing` drops them. A volume that can't say isn't taken to: a
     /// note about a loss that didn't happen is worse than none.
     pub(crate) fn drops_at(&self, landing: &Path) -> bool {
-        *self
-            .drops
-            .get_or_init(|| volume_keeps_extra_streams(landing) == Some(false))
+        self.keeps_at(landing) == Some(false)
+    }
+
+    /// Whether the volume holding `landing` says it keeps them.
+    pub(crate) fn keeps_all_at(&self, landing: &Path) -> bool {
+        self.keeps_at(landing) == Some(true)
+    }
+
+    /// Whether a move to `landing` loses something for good when it deletes `original`, a file or a
+    /// folder, by its own streams right now. ❗ Any doubt is a yes, unlike [`Self::drops_at`]'s: a volume
+    /// that can't say, and an original whose streams didn't list. One that's gone has none left.
+    pub(crate) fn would_lose(&self, landing: &Path, original: &Path) -> bool {
+        if self.keeps_all_at(landing) {
+            return false;
+        }
+        match self.streams_of(original) {
+            Ok(holds) => holds,
+            Err(error) => error.kind() != io::ErrorKind::NotFound,
+        }
+    }
+
+    fn streams_of(&self, original: &Path) -> io::Result<bool> {
+        #[cfg(test)]
+        if let Some(pretended) = self.pretended.get() {
+            return pretended(original);
+        }
+        try_holds_extra_stream_at(original)
     }
 
     /// Plays a FAT stick, which no test may mount.
     #[cfg(test)]
     pub(crate) fn drop_all_for_test(&self) {
-        let _ = self.drops.set(true);
+        let _ = self.keeps.set(Some(false));
+    }
+
+    /// Plays NTFS originals, for an OS or a failure that has none: `streams_of` answers for each.
+    #[cfg(test)]
+    pub(crate) fn pretend_for_test(&self, streams_of: fn(&Path) -> io::Result<bool>) {
+        let _ = self.pretended.set(streams_of);
     }
 }
 

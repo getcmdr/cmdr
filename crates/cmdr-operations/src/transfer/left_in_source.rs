@@ -30,6 +30,8 @@ pub(crate) struct LeftInSource {
     unproven: u32,
     /// Originals wearing something their archive doesn't hold, each counted once.
     not_held: u32,
+    /// Originals whose extra data streams the destination's drive can't store, each counted once.
+    streams_kept: u32,
     /// The archive the originals went into wasn't found as it was made.
     archive_unconfirmed: bool,
     /// The names of the folders holding either kind, one per top-level source
@@ -59,7 +61,7 @@ impl LeftInSource {
     }
 
     /// Records originals under `folder` that nothing could vouch for, or whose tags or other
-    /// attributes the archive doesn't hold (`delete/packed_sweep.rs`), beside what [`Self::note_named`] counts there.
+    /// attributes the archive doesn't hold (`delete/packed_sweep.rs`, and a move into a zip), beside what [`Self::note_named`] counts there.
     pub(crate) fn note_packed(&mut self, folder: String, appeared: u32, changed: u32, unproven: u32, not_held: u32) {
         if appeared + changed + unproven + not_held == 0 {
             return;
@@ -70,6 +72,20 @@ impl LeftInSource {
         self.not_held += not_held;
         // Files picked side by side share one folder: the sentence names it alone, ❌ never
         // "and other source folders".
+        if !self.folders.contains(&folder) {
+            self.folders.push(folder);
+        }
+    }
+
+    /// Records originals under one top-level source that stay for their extra data streams, beside
+    /// what [`Self::note`] counts there.
+    pub(crate) fn note_streams_kept(&mut self, source: &Path, source_is_dir: bool, count: u32) {
+        if count == 0 {
+            return;
+        }
+        self.streams_kept += count;
+        let folder = folder_holding(source, source_is_dir);
+        // As in `note_packed`: files picked side by side share one folder.
         if !self.folders.contains(&folder) {
             self.folders.push(folder);
         }
@@ -89,6 +105,7 @@ impl LeftInSource {
             changed_count: self.changed,
             unproven_count: self.unproven,
             not_held_count: self.not_held,
+            streams_kept_count: self.streams_kept,
             archive_unconfirmed: self.archive_unconfirmed,
             folder_name,
             folder_count: self.folders.len() as u32,

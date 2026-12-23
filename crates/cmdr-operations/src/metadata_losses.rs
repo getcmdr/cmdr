@@ -107,6 +107,17 @@ impl MetadataLosses {
         self.bump(LostMetadataClass::AlternateStreams);
     }
 
+    /// The originals that hold streams all stayed in the source, so nobody lost any
+    /// (`stream_losses.rs`), and the completion counts the originals instead.
+    pub(crate) fn streams_stayed_with_their_originals(&self) {
+        if let Some(streams) = CLASSES
+            .iter()
+            .position(|known| *known == LostMetadataClass::AlternateStreams)
+        {
+            self.counts[streams].store(0, Ordering::Relaxed);
+        }
+    }
+
     /// What the completion event carries: `None` when nothing was left behind,
     /// and one `info!` line naming the classes and counts when something was.
     pub(crate) fn left_behind(&self, operation_id: &str) -> Option<MetadataLeftBehind> {

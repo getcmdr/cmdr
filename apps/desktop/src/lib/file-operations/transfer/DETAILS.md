@@ -412,9 +412,10 @@ destinations".
    - "Retry" button shows when `category === 'transient'` or the variant's `retryHint` is true, AND there's something to
      retry: `DialogManager` passes `onRetry` only when `TransferErrorPropsData.retry` holds the failed operation's birth
      context. Retry settles the failure like Close, then starts that context again through `startBirthOperation` as a
-     NEW operation (`retryPropsFrom`: fresh preview, no stale pre-known conflicts, no MCP round-trip, initiated by the
-     user). An adopted failure has no birth context, so no Retry. ❌ Don't drop the `onRetry` wiring: without it the
-     whole meta table is decoration (it was, until cmdr-reports#17). Pinned by `DialogManager.svelte.test.ts`.
+     NEW operation (`retryPropsFrom`: fresh preview, no stale pre-known conflicts, no warning about lost data, no MCP
+     round-trip, initiated by the user). An adopted failure has no birth context, so no Retry. ❌ Don't drop the
+     `onRetry` wiring: without it the whole meta table is decoration (it was, until cmdr-reports#17). Pinned by
+     `DialogManager.svelte.test.ts`.
    - `getErrorDisplayMeta` mirrors the category/retryHint the Rust write-error mapper assigned per variant; keep the two
      in step if a `WriteOperationError` variant is added.
    - **A refused trash words itself from its typed `TrashRefusalKind`, and never says "try again".** `trash_refused`
@@ -1189,7 +1190,14 @@ don't arrive (#1841; why a line and not a question: `crates/cmdr-operations/src/
 streams"). `transfer-left-behind-streams.svelte.ts` asks `findStreamLeftBehind` once the scan is done, and again as the
 typed destination settles; a yellow line under the path box names one such item, with a move's own ending, since a move
 loses the data. ❌ Never blocks Confirm, and ❌ never waits: a person faster than the answer hears it from the
-completion toast (`alternateStreams`). It asks nothing on macOS and Linux, in rename mode, or for a compress.
+completion toast. It asks nothing on macOS and Linux, in rename mode, or for a compress.
+
+**A move tells the backend whether the line was on screen** (`warnedOfLostStreams`, #2325), and without that word the
+backend keeps every original that would lose something. `TransferDialog` takes `streamsLine` at the PRESS and sends the
+word only if the same warning still stands at the dispatch: a line that shows up while the confirm waits warned nobody,
+and neither did one about another drive. ❗ Everything else is "not warned", so it has no opt-out to forget: "Skip
+confirmation", a paste, a drag, an MCP `dialog_confirm` (a tool pressed, nobody read it), and a Retry (`retryPropsFrom`
+drops it). Pinned by `TransferDialog.left-behind-streams.test.ts`.
 
 ## When the dialog can't find out
 

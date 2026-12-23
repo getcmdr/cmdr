@@ -66,6 +66,9 @@ export interface TransferDispatchConfig {
    *  said. Absent (nobody saw the toggle), the `fileOperations.osJunkFiles` default
    *  decides (`os-junk-files.ts`). */
   osJunkFiles?: OsJunkFiles
+  /** Move only: the person confirmed with the line about what the move loses on screen. Absent, the
+   *  backend keeps every original that would lose extra data at the destination. */
+  warnedOfLostStreams?: boolean
   /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
   spaceShortfall?: SpaceShortfall
   /** Compress only: the password the new zip is locked with; absent means unencrypted.
@@ -257,6 +260,7 @@ export function dispatchTransferOperation(config: TransferDispatchConfig): Promi
       compressionLevel,
       sourceKinds,
       osJunkFiles,
+      warnedOfLostStreams: config.warnedOfLostStreams ?? false,
     }
     // A rename that copies, confirmed in the Move dialog: one source, one volume.
     if (config.newName !== undefined) {

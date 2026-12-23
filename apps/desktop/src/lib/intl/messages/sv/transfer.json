@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: målenheten kan inte lagra {count, plural, one {objektets} other {objektens}} extra data från andra appar (alternativa dataströmmar).",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr kunde inte bekräfta att kopiorna är helt skrivna på {volumeName}. Om enheten kopplades ur eller håller på att gå sönder, kontrollera kopiorna innan du litar på dem.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

@@ -690,6 +690,10 @@ pub struct WriteOperationConfig {
     /// hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
     #[serde(default)]
     pub packed_by: Option<String>,
+    /// [`VolumeCopyConfig::warned_of_lost_streams`], which the move's one door hands on. ❌ Never on
+    /// the wire: no local start of its own takes one.
+    #[serde(skip)]
+    pub warned_of_lost_streams: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -711,6 +715,7 @@ impl Default for WriteOperationConfig {
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             ask_finder_to_trash: false,
             packed_by: None,
+            warned_of_lost_streams: false,
             answers: None,
         }
     }
@@ -721,7 +726,8 @@ impl WriteOperationConfig {
     /// no engine path can read a policy that parks on a person or replaces a file:
     /// the clash policy is the answer's, a shortfall refuses, Finder is never
     /// asked (its one-time prompt is a person's), no dialog's scan preview is
-    /// reused (it walked without the protected-entries check), and no clash is
+    /// reused (it walked without the protected-entries check), nobody counts as warned of a
+    /// loss, and no clash is
     /// bulk-skipped up front by name (each one is met, so the skip list names it).
     /// A config without
     /// answers comes back unchanged. Every public start that takes one calls this
@@ -734,6 +740,7 @@ impl WriteOperationConfig {
             self.ask_finder_to_trash = false;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
+            self.warned_of_lost_streams = false;
         }
         self
     }
@@ -844,6 +851,12 @@ pub struct VolumeCopyConfig {
     /// (`WriteOperationConfig::packed_by`).
     #[serde(default)]
     pub remember_originals: bool,
+    /// Move only: the transfer dialog's line about extra data the destination's drive can't store
+    /// (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+    /// was told, and the move keeps every original that would lose some
+    /// (`appearedDuringMove.streamsKeptCount` counts them).
+    #[serde(default)]
+    pub warned_of_lost_streams: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -859,6 +872,7 @@ impl VolumeCopyConfig {
             self.space_shortfall = SpaceShortfall::Refuse;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
+            self.warned_of_lost_streams = false;
         }
         self
     }
@@ -878,6 +892,7 @@ impl Default for VolumeCopyConfig {
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             remember_originals: false,
+            warned_of_lost_streams: false,
             answers: None,
         }
     }
@@ -899,6 +914,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
             remember_originals: false,
+            warned_of_lost_streams: config.warned_of_lost_streams,
             answers: config.answers.clone(),
         }
     }

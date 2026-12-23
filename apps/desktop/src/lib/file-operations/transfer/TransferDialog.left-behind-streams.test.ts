@@ -5,6 +5,7 @@
 
 import { describe, expect, it, onTestFinished, vi } from 'vitest'
 import { withPlatform } from '#lib/platform/test-platform.js'
+import type { TransferConfirmPayload, TransferConfirmer } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
 import {
   MINTED_ID,
   findStreamLeftBehindMock,
@@ -53,5 +54,97 @@ describe('extra data the destination can’t store', () => {
     })
     await flushMicrotasks()
     expect(line()).toBeNull()
+  })
+})
+
+/**
+ * A move deletes an original that would lose something only when the person was told, which means
+ * that the line was on screen when they confirmed (#2325). Everything else counts as not told.
+ */
+describe('whether the person was warned', () => {
+  const LINE = 'ads.txt'
+  let press: TransferConfirmer | null = null
+
+  function mountMove(operationType: 'copy' | 'move' = 'move') {
+    onTestFinished(withPlatform('windows'))
+    const onConfirm = vi.fn<(payload: TransferConfirmPayload) => void>()
+    const target = mountDialog({
+      operationType,
+      currentVolumeId: 'ext',
+      destinationPath: EXT_DEST,
+      onConfirm,
+      registerConfirmer: (confirm: TransferConfirmer) => {
+        press = confirm
+        return () => {}
+      },
+    })
+    return { target, onConfirm }
+  }
+
+  async function lineShows(): Promise<void> {
+    await finishScan()
+    await vi.waitFor(() => {
+      expect(line()).toContain(LINE)
+    })
+  }
+
+  const enter = (target: HTMLElement) =>
+    target
+      .querySelector('input')
+      ?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+
+  async function confirmed(onConfirm: ReturnType<typeof mountMove>['onConfirm']): Promise<TransferConfirmPayload> {
+    await vi.waitFor(() => {
+      expect(onConfirm).toHaveBeenCalledOnce()
+    })
+    return onConfirm.mock.calls[0][0]
+  }
+
+  it('is a yes for a move confirmed with the line on screen', async () => {
+    findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
+    const { target, onConfirm } = mountMove()
+    await lineShows()
+    enter(target)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBe(true)
+  })
+
+  it('is a no while the look is still running, even when it finds something a moment later', async () => {
+    let answer: (example: string) => void = () => {}
+    findStreamLeftBehindMock.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)))
+    const { target, onConfirm } = mountMove()
+    await finishScan()
+    await vi.waitFor(() => {
+      expect(findStreamLeftBehindMock).toHaveBeenCalled()
+    })
+    enter(target)
+    answer(LINE)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
+  })
+
+  it('is a no when nothing would be lost', async () => {
+    const { target, onConfirm } = mountMove()
+    await finishScan()
+    await vi.waitFor(() => {
+      expect(findStreamLeftBehindMock).toHaveBeenCalled()
+    })
+    await flushMicrotasks()
+    enter(target)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
+  })
+
+  it('is a no when a tool presses Confirm, whatever the dialog shows', async () => {
+    findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
+    const { onConfirm } = mountMove()
+    await lineShows()
+    await press?.(undefined)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
+  })
+
+  it('has nothing to say for a copy, which loses nothing', async () => {
+    findStreamLeftBehindMock.mockResolvedValueOnce(LINE)
+    const { target, onConfirm } = mountMove('copy')
+    await lineShows()
+    enter(target)
+    expect((await confirmed(onConfirm)).warnedOfLostStreams).toBeUndefined()
   })
 })

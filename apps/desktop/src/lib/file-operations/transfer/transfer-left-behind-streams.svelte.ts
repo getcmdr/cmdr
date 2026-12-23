@@ -5,8 +5,9 @@
  * the scanned items only for a drive that can't hold streams.
  *
  * A hint, ❌ never a gate: `null` until an answer for the scan and destination on screen lands, and
- * whenever one doesn't come. Someone who confirms first hears it from the completion toast
- * (`transfer.metadataClass.alternateStreams`). Debounced, latest-wins. Created synchronously in the
+ * whenever one doesn't come. Someone who confirms a copy first hears it from the completion toast
+ * (`transfer.metadataClass.alternateStreams`), and a move confirmed without the line keeps every
+ * original that would lose something (`warnedOfLostStreams`, #2325). Debounced, latest-wins. Created synchronously in the
  * dialog's init so its `$effect` is tracked.
  */
 
@@ -17,12 +18,16 @@ import { findStreamLeftBehind } from '#lib/tauri-commands/index.js'
 const DEBOUNCE_MS = 250
 
 /** One answer, with the scan and the destination it answers for. */
-interface Answer {
+export interface LeftBehindStreamsAnswer {
   previewId: string
   volumeId: string
   path: string
   /** The name of one item whose extra data would stay behind. */
   example: string | null
+}
+
+function hasExample(answer: LeftBehindStreamsAnswer | null): answer is LeftBehindStreamsAnswer & { example: string } {
+  return answer !== null && answer.example !== null
 }
 
 export function createTransferLeftBehindStreams(deps: {
@@ -33,7 +38,7 @@ export function createTransferLeftBehindStreams(deps: {
   getPath: () => string
   getDestroyed: () => boolean
 }) {
-  let answer = $state.raw<Answer | null>(null)
+  let answer = $state.raw<LeftBehindStreamsAnswer | null>(null)
   let asked = 0
   const live = $derived(
     answer !== null &&
@@ -66,9 +71,10 @@ export function createTransferLeftBehindStreams(deps: {
   })
 
   return {
-    /** The name of one item whose extra data the destination can't store, or `null`. */
-    get example(): string | null {
-      return live?.example ?? null
+    /** What to warn about, or `null` for nothing. The same object for as long as it's the same
+     *  warning, so whoever saw it can tell that it still holds. */
+    get warning(): (LeftBehindStreamsAnswer & { example: string }) | null {
+      return hasExample(live) ? live : null
     },
   }
 }

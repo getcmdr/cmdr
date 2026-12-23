@@ -64,6 +64,10 @@ export interface TransferConfirmPayload {
   compressEncryptFilenames?: boolean
   /** Compress only: "Move into the archive", sent only as `true`. */
   compressMovesSources?: boolean
+  /** Move only, sent only as `true`: the person confirmed with the line about extra data the
+   *  destination can't store on screen (`transfer-left-behind-streams.svelte.ts`). Absent, the move
+   *  keeps every original that would lose some. */
+  warnedOfLostStreams?: boolean
   /** Rename mode only: the leaf of the edited path, which the source moves under
    *  into `destination` (then the folder part alone). */
   newName?: string
@@ -233,6 +237,9 @@ export interface TransferProgressPropsData {
   /** Compress only: "Move into the archive". The originals go through the ordinary delete
    *  flow once the archive is written and checked (`compress-move-sources.ts`). */
   compressMovesSources?: boolean
+  /** Move only: the person was told what the move loses (`TransferConfirmPayload`). ❌ Never
+   *  reaches a retry, where no line is on screen (`dialog-state.svelte.ts::retryPropsFrom`). */
+  warnedOfLostStreams?: boolean
   /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
    *  id. A permanent delete then keeps every original that changed since it was packed. */
   packedBy?: string
