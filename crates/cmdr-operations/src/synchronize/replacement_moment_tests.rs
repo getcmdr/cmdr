@@ -278,7 +278,7 @@ async fn at_every_call(world: World, shape: Shape, stop: Stop) {
     }
     // Even an old folder's way back is one rename, and a whole run is several calls.
     let fewest = if stop == Stop::CrashAfterACancel { 1 } else { 4 };
-    assert!(reached_in_all >= fewest, "only {reached_in_all} calls to stop at");
+    assert!(reached_in_all >= fewest, "too few calls to stop at: {reached_in_all}");
 }
 
 macro_rules! moments {

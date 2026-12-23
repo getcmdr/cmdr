@@ -629,3 +629,7 @@ pub(super) async fn a_failed_upload_takes_every_staging_sibling_away(remote: Arc
 
     clean_deep(remote.as_ref(), &dir).await;
 }
+
+// A mirror that swaps a folder and a file, finished and stopped partway.
+#[path = "network_mirror_test_support.rs"]
+pub(super) mod mirror;

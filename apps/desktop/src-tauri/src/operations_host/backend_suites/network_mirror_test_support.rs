@@ -15,9 +15,9 @@ use cmdr_operations::{
     SourceFingerprint, SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, TargetExpectation, WriteOperationPhase,
 };
 
-use super::network_gated_source_test_support::gated_reads;
-use super::network_semantics_test_support::{local_volume, names_in, seed, try_read};
-use super::network_transfer_test_support::{budget, place_on, self_describing_bytes};
+use super::super::network_gated_source_test_support::gated_reads;
+use super::super::network_semantics_test_support::{local_volume, names_in, seed, try_read};
+use super::super::network_transfer_test_support::{budget, clean_deep, place_on, self_describing_bytes};
 
 const SETTLE_BUDGET: Duration = Duration::from_secs(25);
 
@@ -104,7 +104,7 @@ async fn settled(events: &CollectorEventSink) {
 }
 
 /// Both ways round in one run: each new entry is there, whole, and nothing of the old ones.
-pub(super) async fn a_mirror_swaps_a_folder_and_a_file(remote: Arc<dyn Volume>, dir: PathBuf) {
+pub(in super::super) async fn a_mirror_swaps_a_folder_and_a_file(remote: Arc<dyn Volume>, dir: PathBuf) {
     let old: &[(&str, &[u8])] = &[
         ("photos/one.jpg", b"old one"),
         ("photos/deep/two.jpg", b"old two"),
@@ -140,11 +140,13 @@ pub(super) async fn a_mirror_swaps_a_folder_and_a_file(remote: Arc<dyn Volume>, 
         );
     }
     assert_eq!(events.complete.lock_ignore_poison()[0].kept_aside, []);
+
+    clean_deep(&*remote, &dir).await;
 }
 
 /// A Cancel while the new file is on its way: the old folder is back, whole, and nothing else is
 /// there. A server that moves a folder file by file counts them.
-pub(super) async fn a_cancelled_mirror_brings_the_old_folder_back(remote: Arc<dyn Volume>, dir: PathBuf) {
+pub(in super::super) async fn a_cancelled_mirror_brings_the_old_folder_back(remote: Arc<dyn Volume>, dir: PathBuf) {
     const PLACE: &str = "photos";
     let old: Vec<(String, Vec<u8>)> = (0..12)
         .map(|n| (format!("{PLACE}/{}/{n}.jpg", n % 3), format!("old {n}").into_bytes()))
@@ -192,7 +194,7 @@ pub(super) async fn a_cancelled_mirror_brings_the_old_folder_back(remote: Arc<dy
         let there = try_read(&*remote, &dir.join(rel)).await;
         assert_eq!(there.as_deref(), Some(bytes.as_slice()), "{rel}");
     }
-    let progress = events.progress.lock_ignore_poison();
+    let progress = events.progress.lock_ignore_poison().clone();
     let back: Vec<usize> = progress
         .iter()
         .filter(|frame| frame.phase == WriteOperationPhase::RollingBack)
@@ -204,4 +206,6 @@ pub(super) async fn a_cancelled_mirror_brings_the_old_folder_back(remote: Arc<dy
         Vec::new()
     };
     assert_eq!(back, counted);
+
+    clean_deep(&*remote, &dir).await;
 }

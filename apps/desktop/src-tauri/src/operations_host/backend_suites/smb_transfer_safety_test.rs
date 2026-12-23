@@ -13,6 +13,9 @@
 //! `./apps/desktop/test/smb-servers/start.sh` and run
 //! `cargo nextest run smb_integration --run-ignored all`.
 
+use super::network_safety_test_support::mirror::{
+    a_cancelled_mirror_brings_the_old_folder_back, a_mirror_swaps_a_folder_and_a_file,
+};
 use super::network_safety_test_support::{
     FITS_ONE_SMB_WRITE, STAGED_ON_EVERY_BACKEND, a_cancelled_download_leaves_nothing_behind,
     a_delete_of_a_non_empty_folder_takes_exactly_the_selection,
@@ -97,4 +100,18 @@ async fn smb_integration_a_cancelled_download_leaves_nothing_behind() {
 async fn smb_integration_a_failed_upload_takes_every_staging_sibling_away() {
     let (remote, dir) = fixture().await;
     a_failed_upload_takes_every_staging_sibling_away(remote, dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_mirror_swaps_a_folder_and_a_file() {
+    let (remote, dir) = fixture().await;
+    a_mirror_swaps_a_folder_and_a_file(remote, dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
+async fn smb_integration_a_cancelled_mirror_brings_the_old_folder_back() {
+    let (remote, dir) = fixture().await;
+    a_cancelled_mirror_brings_the_old_folder_back(remote, dir).await;
 }

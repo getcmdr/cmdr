@@ -13,6 +13,9 @@
 
 use cmdr_s3::volume::testing::{GARAGE, S3Target, VERSITYGW};
 
+use super::network_safety_test_support::mirror::{
+    a_cancelled_mirror_brings_the_old_folder_back, a_mirror_swaps_a_folder_and_a_file,
+};
 use super::network_safety_test_support::{
     a_cancelled_download_leaves_nothing_behind, a_delete_of_a_non_empty_folder_takes_exactly_the_selection,
     a_delete_with_a_local_shaped_preview_removes_only_the_requested_tree,
@@ -149,6 +152,50 @@ async fn s3_integration_a_cancelled_download_leaves_nothing_behind_on_garage() {
         &S3Target::Fixture(GARAGE),
         "cancelled-download",
         a_cancelled_download_leaves_nothing_behind,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn s3_integration_a_mirror_swaps_a_folder_and_a_file_on_versitygw() {
+    scenario(
+        &S3Target::Fixture(VERSITYGW),
+        "mirror-swap",
+        a_mirror_swaps_a_folder_and_a_file,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn s3_integration_a_mirror_swaps_a_folder_and_a_file_on_garage() {
+    scenario(
+        &S3Target::Fixture(GARAGE),
+        "mirror-swap",
+        a_mirror_swaps_a_folder_and_a_file,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn s3_integration_a_cancelled_mirror_brings_the_old_folder_back_on_versitygw() {
+    scenario(
+        &S3Target::Fixture(VERSITYGW),
+        "mirror-cancel",
+        a_cancelled_mirror_brings_the_old_folder_back,
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the S3 fixture stack: apps/desktop/test/s3-servers/start.sh (s3-fixture)"]
+async fn s3_integration_a_cancelled_mirror_brings_the_old_folder_back_on_garage() {
+    scenario(
+        &S3Target::Fixture(GARAGE),
+        "mirror-cancel",
+        a_cancelled_mirror_brings_the_old_folder_back,
     )
     .await;
 }
