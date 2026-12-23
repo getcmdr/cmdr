@@ -161,6 +161,21 @@ impl AgreedGround {
     pub fn covers_landing(&self, path: &AppPath, grounds: Grounds) -> bool {
         covers(&self.landing, path, grounds)
     }
+
+    /// Whether an entry an agent's copy or move would land at `landing`, which is `grounds`
+    /// ground, stays out: protected ground nobody agreed to there, and Cmdr's own data always.
+    /// `folder_existed` says whether the folder it lands in was there before the operation: a
+    /// repository's hooks landing in a folder the move made (a fresh repo keeping its own) merge
+    /// into nothing, so they're exempt; every other kind counts wherever it lands. The one rule,
+    /// for the engine's walks and for the question that tells what they'll leave
+    /// (`crate::left_behind`).
+    pub(crate) fn keeps_out(&self, landing: &AppPath, grounds: Grounds, folder_existed: impl FnOnce() -> bool) -> bool {
+        if grounds.cmdr_data {
+            return true;
+        }
+        let counts = !grounds.merges_only_into_what_was_there() || folder_existed();
+        grounds.any() && !self.covers_landing(landing, grounds) && counts
+    }
 }
 
 fn covers(places: &[(AppPathBuf, Grounds)], path: &AppPath, grounds: Grounds) -> bool {
