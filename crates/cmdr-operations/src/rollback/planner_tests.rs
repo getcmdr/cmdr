@@ -20,6 +20,7 @@ mod in_use_tests;
 mod landed_node_tests;
 mod lifecycle_tests;
 mod page_error_tests;
+mod pending_tests;
 mod redo_tests;
 mod rename_states_tests;
 mod resume_tests;

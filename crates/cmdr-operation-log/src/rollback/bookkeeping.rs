@@ -56,6 +56,10 @@ pub(super) struct RunAcc {
     files_reversed: u64,
     inverse_items: Vec<JournalItem>,
     original_outcomes: Vec<ItemOutcomeUpdate>,
+    /// The original's rows whose write never happened, by `seq`, on their way out of the history.
+    forgotten: Vec<i64>,
+    /// How many of those the run met.
+    pub(super) never_happened: u64,
     next_inverse_seq: i64,
     /// The per-reason breakdown of what was left alone. Grows by at most one entry per
     /// [`SkipReason`], so it stays bounded across a
@@ -79,6 +83,11 @@ impl RunAcc {
 
     /// Books one item: the tally, the report, and the journal.
     pub(super) fn record<P: StoredPath>(&mut self, unit: &RollbackUnit<P>, result: ItemResult) {
+        if never_happened(unit, &result) {
+            self.forgotten.push(unit.seq);
+            self.never_happened += 1;
+            return;
+        }
         let (original_outcome, skip_reason) = self.journal(unit, &result);
         if original_outcome == ItemOutcome::RolledBack {
             self.reversed += 1;
@@ -144,7 +153,19 @@ impl RunAcc {
         {
             log::warn!(target: "operation_log", "rollback: set original item outcomes failed: {e}");
         }
+        if !self.forgotten.is_empty()
+            && let Err(e) = writer.settle_items(original_op_id, Vec::new(), std::mem::take(&mut self.forgotten))
+        {
+            log::warn!(target: "operation_log", "rollback: forgetting what never happened failed: {e}");
+        }
     }
+}
+
+/// Whether the undo found a pending row's item just as it was before its write: the write never
+/// happened, so there's nothing to undo and nothing to tell. The row goes, as if the operation had
+/// said so itself, and no count or report hears of it.
+fn never_happened<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> bool {
+    unit.outcome == ItemOutcome::Pending && matches!(result, ItemResult::Skipped(SkipReason::AlreadyGone))
 }
 
 /// The original's row as `result` leaves it.
