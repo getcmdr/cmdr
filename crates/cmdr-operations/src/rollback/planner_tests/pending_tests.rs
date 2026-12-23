@@ -183,6 +183,55 @@ async fn an_attributes_change_in_doubt_is_undone_the_same_way() {
     assert_eq!(report.skips[0].reason, SkipReason::Drift);
 }
 
+/// A file with no tags attribute is recorded with the empty value as its `before`. One the crash came
+/// before still has no attribute, which is no change by anyone. One tagged since is.
+#[tokio::test]
+async fn a_file_that_never_had_tags_was_never_written() {
+    let rig = Rig::new();
+    let v = Arc::new(InMemoryVolume::new("V"));
+    for path in ["/untouched", "/written", "/tagged-since"] {
+        put(&v, path, b"x").await;
+    }
+    for (path, tags) in [("/written", AFTER), ("/tagged-since", SOMEONE_ELSES)] {
+        v.write_xattr(&app(path), FINDER_TAGS_XATTR, tags)
+            .await
+            .expect("tag it");
+    }
+    rig.register("v", v.clone());
+    let no_tags = cmdr_fs::finder_tags::encode(&[]).expect("encodes");
+    let first_tag = |seq, path| JournalItem {
+        tags: Some(TagsChange {
+            before: no_tags.clone(),
+            after: AFTER.to_vec(),
+        }),
+        ..row(seq, path, ItemOutcome::Pending)
+    };
+    rig.seed(
+        "op",
+        OpKind::Tag,
+        "v",
+        None,
+        RollbackState::Rollbackable,
+        vec![
+            first_tag(0, "/untouched"),
+            first_tag(1, "/written"),
+            first_tag(2, "/tagged-since"),
+        ],
+    );
+
+    let report = rig.rollback("op").await;
+
+    assert_eq!((report.reversed, report.skipped), (1, 1), "{report:?}");
+    assert_eq!(tags_on(&v, "/written").await, no_tags);
+    assert_eq!(
+        outcomes(&rig, "op"),
+        [
+            ("written".into(), ItemOutcome::RolledBack, None),
+            ("tagged-since".into(), ItemOutcome::Skipped, Some(SkipReason::Drift)),
+        ]
+    );
+}
+
 /// An operation cut off before any write of its chunk: the undo has nothing to put back and
 /// nothing to report, and it's done.
 #[tokio::test]
