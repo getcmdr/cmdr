@@ -21,6 +21,7 @@ pub(super) mod dest_name_index;
 mod interrupted_landing;
 pub(super) mod left_in_source;
 pub(super) mod leftover_cleanup;
+mod links_left_out;
 #[cfg(target_os = "linux")]
 pub(super) mod linux_copy;
 #[cfg(target_os = "macos")]
@@ -69,6 +70,8 @@ mod cross_type_policy_tests;
 mod folder_over_file_rollback_tests;
 #[cfg(test)]
 mod hardlink_progress_tests;
+#[cfg(test)]
+mod links_left_out_tests;
 #[cfg(test)]
 pub(crate) mod liveness_test_support;
 #[cfg(test)]

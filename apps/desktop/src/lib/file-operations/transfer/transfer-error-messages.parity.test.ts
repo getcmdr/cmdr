@@ -970,7 +970,7 @@ const cases: Case[] = [
     expected: {
       title: 'This drive can’t hold links',
       message:
-        'The destination’s file system can’t hold symbolic links, so Cmdr didn’t put the link at /Volumes/USB/notes.txt. Nothing there changed.',
+        'The destination’s file system can’t hold links, so Cmdr didn’t put this one at /Volumes/USB/notes.txt. Nothing there changed.',
       suggestion: 'Copy to a drive formatted as APFS or Mac OS Extended, or leave the link out of what you copy.',
     },
   },

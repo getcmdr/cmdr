@@ -613,7 +613,7 @@ impl Runner {
             // run kept that entry because these would land nothing, that's why.
             if let Some(unit) = item.replacement.as_ref().filter(|unit| !cleared.contains(*unit)) {
                 let reason = match held.get(unit) {
-                    Some(why @ (SkipReason::NoContent | SkipReason::BrokenLink)) => *why,
+                    Some(why @ (SkipReason::NoContent | SkipReason::BrokenLink | SkipReason::LinkNotHeld)) => *why,
                     _ => SkipReason::TargetChanged,
                 };
                 self.settle_unrun(

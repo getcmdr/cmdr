@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, other {已跳过 {countText} 个项目：目标位置无法存放链接。}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.metadataClass.creationDates": "创建日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

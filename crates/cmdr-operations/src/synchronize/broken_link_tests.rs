@@ -442,3 +442,64 @@ async fn a_file_stays_when_the_folder_replacing_it_holds_only_links_that_land_no
         }
     }
 }
+
+/// A stick, which claims links through its backend and refuses each one.
+async fn onto_a_stick() -> Rig {
+    Rig::local_mem_with(super::test_support::in_memory("Stick").with_links_refused()).await
+}
+
+/// A working link on its way to a drive that can't hold links (#1843): left out and counted,
+/// as a copy leaves it out, ❌ never the file or folder it leads to under its name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_drive_that_cannot_hold_links_gets_everything_but_them() {
+    let rig = onto_a_stick().await;
+    rig.file(Left, "real/one.jpg", b"one").await;
+    rig.file(Left, "whole/deep/c.txt", b"c").await;
+    symlink("real", rig.native(Left, "photos")).expect("a working link");
+    symlink("c.txt", rig.native(Left, "whole/deep/link")).expect("a working link");
+    let mut steps = Vec::new();
+    for rel in ["photos", "real", "whole"] {
+        steps.push(rig.copy(Left, rel, false).await);
+    }
+
+    let (events, _) = rig.run(steps).await;
+
+    assert_eq!(completed(&events).1, 2);
+    assert_eq!(reasons(&events), [(SkipReason::LinkNotHeld, 2)]);
+    assert_eq!(rig.read(Right, "real/one.jpg").await.as_deref(), Some(&b"one"[..]));
+    assert_eq!(rig.read(Right, "whole/deep/c.txt").await.as_deref(), Some(&b"c"[..]));
+    for link in ["photos", "whole/deep/link"] {
+        assert_eq!(rig.expect(Right, link).await, TargetExpectation::Absent, "{link}");
+    }
+    assert_eq!(
+        verdict_for(&events, &rig.path(Left, "photos")),
+        Some((SourceItemOutcome::Skipped, Some(SkipReason::LinkNotHeld)))
+    );
+}
+
+/// ❗ What an earlier sync put where the link is stays: the run's deletes come before its
+/// copies, and this copy would land nothing.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_the_drive_cannot_hold_never_clears_what_stands_at_its_name() {
+    let rig = onto_a_stick().await;
+    rig.file(Left, "real/one.jpg", b"one").await;
+    symlink("real", rig.native(Left, "photos")).expect("a working link");
+    rig.file(Right, "photos/one.jpg", b"theirs").await;
+    let steps = vec![
+        in_replacement(
+            rig.delete(Right, "photos/one.jpg", SyncDeleteHow::Permanent).await,
+            "photos",
+        ),
+        in_replacement(rig.delete(Right, "photos", SyncDeleteHow::Permanent).await, "photos"),
+        copy_into_replacement(&rig, "photos", "photos").await,
+    ];
+
+    let (events, _) = rig.run(steps).await;
+
+    assert!(events.errors.lock_ignore_poison().is_empty());
+    assert_eq!(rig.read(Right, "photos/one.jpg").await.as_deref(), Some(&b"theirs"[..]));
+    assert_eq!(
+        verdict_for(&events, &rig.path(Left, "photos")),
+        Some((SourceItemOutcome::Skipped, Some(SkipReason::LinkNotHeld)))
+    );
+}

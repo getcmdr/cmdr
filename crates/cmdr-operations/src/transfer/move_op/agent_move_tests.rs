@@ -301,16 +301,17 @@ fn an_agents_staged_move_never_follows_a_link_the_destination_cant_hold() {
         .scope()
         .refuse_links(|| std::io::Error::from(std::io::ErrorKind::Unsupported));
 
-    let result = staged(&state, &[root.join("src/proj")], &root.join("usb"));
+    staged(&state, &[root.join("src/proj")], &root.join("usb")).expect("the rest moves");
 
+    let skipped = state.skips.snapshot();
     assert!(
-        matches!(result, Err(WriteOperationError::LinksNotSupported { .. })),
-        "a typed refusal: {result:?}"
+        matches!(&skipped.items[..], [link] if link.reason == crate::types::SkipCause::Link && link.path.ends_with("/keys")),
+        "the agent hears which link stayed: {skipped:?}"
     );
     assert!(
         !root.join("usb/proj/keys/id_ed25519").exists(),
         "❌ the link's target never lands under its name"
     );
-    assert!(root.join("src/proj/keys").is_symlink(), "the source is untouched");
-    assert!(root.join("src/proj/notes.txt").exists());
+    assert!(root.join("src/proj/keys").is_symlink(), "the link stays at the source");
+    assert!(root.join("usb/proj/notes.txt").exists() && !root.join("src/proj/notes.txt").exists());
 }

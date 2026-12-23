@@ -442,12 +442,13 @@ nearly every method and hide which answers are real.
   there; only the separator moves, never the target's meaning
   (`local_windows_test::a_symlink_is_a_folder_link_exactly_when_its_target_is_a_folder` opens a link made from a `/`
   target). **Decision**: a filesystem without links (`ERROR_NOT_SUPPORTED`, `ERROR_INVALID_FUNCTION`) answers
-  `NotSupported`, which the engine reports as `LinksNotSupported`; no privilege to make links
-  (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated) answers `PermissionDenied` carrying that code, which the
-  engine reports as `LinksNeedDeveloperMode` (`reparse.rs`' `needs_link_privilege`, #1376), since the drive holds links
-  and the person can allow them; ❌ never elevate, and ❌ never fall back to a junction. **Why**: a junction is a
-  different thing (folders only, absolute targets, resolved by the server on a share), so a copy that quietly made one
-  would land something other than what the source holds. An access refusal stays a permission refusal.
+  `NotSupported`, which the engine leaves out and counts (or reports as `LinksNotSupported` for one link picked alone);
+  no privilege to make links (`ERROR_PRIVILEGE_NOT_HELD`: no Developer Mode, not elevated) answers `PermissionDenied`
+  carrying that code, which the engine reports as `LinksNeedDeveloperMode` (`reparse.rs`' `needs_link_privilege`,
+  #1376), since the drive holds links and the person can allow them; ❌ never elevate, and ❌ never fall back to a
+  junction. **Why**: a junction is a different thing (folders only, absolute targets, resolved by the server on a
+  share), so a copy that quietly made one would land something other than what the source holds. An access refusal stays
+  a permission refusal.
 - **A local copy's link** (`LocalLink`, `links.rs`, #1376): the write engine's local copy reads a link at the source and
   makes the SAME kind at the destination: a junction as a junction (its whole reparse data buffer read with
   `FSCTL_GET_REPARSE_POINT` and written onto a fresh empty folder with `FSCTL_SET_REPARSE_POINT`, the folder removed
@@ -665,10 +666,12 @@ cross to the OS once per call.
 `read_link_target` and `create_symlink` are the local half of `Volume`'s link seam, and they store and read a target
 verbatim, ❌ never resolved (the transfer side: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "A copy
 carries a link as the link"). `readlink`'s `EINVAL` means "no link here" (`None`). `can_hold_links` answers for the
-backend, but exFAT under a local volume refuses with `EPERM`, `ENOTSUP`, or `EOPNOTSUPP`, so `create_symlink` turns
-those into `NotSupported`. ❗ `ENOTSUP` and `EOPNOTSUPP` are one number on Linux and two on macOS, so that test compares
-values: a `matches!` pattern naming both doesn't compile on Linux. The copy scan counts a nested link, so totals agree
-with the preview and `scan_walk`.
+backend, but a filesystem under a local volume may have none: `create_symlink` turns `ENOTSUP`, `EOPNOTSUPP`, and
+`ENOSYS` into `NotSupported`, and `EPERM` only on Linux's FAT or exFAT mounts, whose drivers answer it
+(`refused_by_a_fat_driver`, shared with the engine); an immutable folder's `EPERM` stays a permission refusal. ❗
+`ENOTSUP` and `EOPNOTSUPP` are one number on Linux and two on macOS, so that test compares values: a `matches!` pattern
+naming both doesn't compile on Linux. The copy scan counts a nested link, so totals agree with the preview and
+`scan_walk`.
 
 `parent_for_dot_dot` (Unix) answers a typed `..` as the kernel does: past a link, the TARGET's parent
 (`cmdr_fs::volume::dot_dot::parent_across_links`). It reads links anywhere on the machine (`to_native` then `readlink`),

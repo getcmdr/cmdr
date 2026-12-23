@@ -19,6 +19,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::LandedMetadata;
 
 use super::super::copy_strategy::copy_file_with_strategy;
+use super::super::links_left_out::LinksLeftOut;
 use super::dest_chain::leaf_in_the_way;
 use super::folder_metadata::{
     DirMapping, create_dir_like_its_source, create_dirs_like_their_sources, narrow_like_its_source,
@@ -115,6 +116,15 @@ fn refuse_a_refused_segment(
     Ok(Some(verdict))
 }
 
+/// Removes the empty file a Keep-both answer reserved for a link that then wasn't made.
+/// Only while it's still that: anything with bytes in it is somebody else's.
+fn take_back_placeholder(reserved: &Path) {
+    let still_empty = fs::symlink_metadata(reserved).is_ok_and(|meta| meta.is_file() && meta.len() == 0);
+    if still_empty && let Err(e) = fs::remove_file(reserved) {
+        log::warn!(target: "copy", "a refused link left its reserved name behind: {e}");
+    }
+}
+
 /// Copies a single file or symlink to its destination.
 /// Ensures parent directories exist before copying.
 /// Used by both copy and cross-filesystem move operations.
@@ -180,6 +190,8 @@ pub(in crate::transfer) fn copy_single_item(
     // final place. Only files that have one get an entry. `None` applies it on
     // landing.
     deferred_landed: Option<&mut HashMap<PathBuf, LandedMetadata>>,
+    // What the destination said about links, and the ones left out for it.
+    links: &mut LinksLeftOut,
     // The file's row in the transfer tree, opened by the caller. Settled here
     // with the per-file milestone; its byte counter moves per chunk. An `Err`
     // leaves it unsettled, and the caller's drop puts it back to waiting.
@@ -409,7 +421,53 @@ pub(in crate::transfer) fn copy_single_item(
     let file_name = source.file_name().unwrap_or_default();
 
     if is_symlink {
-        // Handle symlink
+        // Materializer closure: create the symlink at the target path. A drive
+        // that holds no links refuses HERE, typed (`LinksNotSupported`), before
+        // anything standing at the destination was touched.
+        let source_for_symlink = source.to_path_buf();
+        let create_symlink = |target: &Path| -> Result<(), WriteOperationError> {
+            // Register the symlink destination with the downloads watcher's
+            // ignore set before issuing the syscall; no-ops outside ~/Downloads.
+            state.scope().host().announce(target);
+            #[cfg(test)]
+            if let Some(refusal) = state.scope().link_refusal() {
+                return Err(crate::error_classification::classify_link_creation_error(
+                    &refusal, target,
+                ));
+            }
+            #[cfg(target_os = "macos")]
+            {
+                copy_symlink(&source_for_symlink, target)?;
+            }
+            #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
+            {
+                use crate::local_disk::platform::{LinkCopyFailure, copy_link};
+                copy_link(&source_for_symlink, target).map_err(|failure| match failure {
+                    LinkCopyFailure::Read(e) => WriteOperationError::IoError {
+                        path: crate::wire_paths::engine_text(&source_for_symlink),
+                        message: format!("Failed to read symlink: {}", e).into(),
+                    },
+                    LinkCopyFailure::Make(e) => crate::error_classification::classify_link_creation_error(&e, target),
+                })?;
+            }
+            Ok(())
+        };
+
+        // A drive that can't hold links leaves this one out, and the rest carries
+        // on (`links_left_out.rs`), settled before the person is asked about the name.
+        if links.refused_at(state, &dest_path, &create_symlink) {
+            links.leave_out(state, source, &dest_path)?;
+            record_file_done(
+                &progress_ctx,
+                source,
+                write_weight,
+                files_done,
+                bytes_done,
+                FileVerdict::Skipped,
+            );
+            return Ok(FileVerdict::Skipped);
+        }
+
         let (actual_dest, needs_safe_overwrite) = if path_exists_or_is_symlink(&dest_path) {
             match resolve_conflict(
                 source,
@@ -443,50 +501,39 @@ pub(in crate::transfer) fn copy_single_item(
         // Validate destination path length limits
         validate_path_length(&actual_dest)?;
 
-        // Materializer closure: create the symlink at the target path. A drive
-        // that holds no links refuses HERE, typed (`LinksNotSupported`), before
-        // anything standing at the destination was touched.
-        let source_for_symlink = source.to_path_buf();
-        let create_symlink = |target: &Path| -> Result<(), WriteOperationError> {
-            // Register the symlink destination with the downloads watcher's
-            // ignore set before issuing the syscall; no-ops outside ~/Downloads.
-            state.scope().host().announce(target);
-            #[cfg(test)]
-            if let Some(refusal) = state.scope().link_refusal() {
-                return Err(crate::error_classification::classify_link_creation_error(
-                    &refusal, target,
-                ));
-            }
-            #[cfg(target_os = "macos")]
-            {
-                copy_symlink(&source_for_symlink, target)?;
-            }
-            #[cfg(any(target_os = "linux", target_os = "windows", target_family = "wasm"))]
-            {
-                use crate::local_disk::platform::{LinkCopyFailure, copy_link};
-                copy_link(&source_for_symlink, target).map_err(|failure| match failure {
-                    LinkCopyFailure::Read(e) => WriteOperationError::IoError {
-                        path: crate::wire_paths::engine_text(&source_for_symlink),
-                        message: format!("Failed to read symlink: {}", e).into(),
-                    },
-                    LinkCopyFailure::Make(e) => crate::error_classification::classify_link_creation_error(&e, target),
-                })?;
-            }
-            Ok(())
-        };
-
-        if needs_safe_overwrite && fs::is_dir(&actual_dest) {
+        let made = if needs_safe_overwrite && fs::is_dir(&actual_dest) {
             // File→folder overwrite for the symlink branch: route the existing
             // dest folder through `safe_overwrite_dir`, which puts the folder
             // back when the link is refused and keeps it findable across a crash.
-            safe_overwrite_dir(state, &actual_dest, create_symlink)?;
+            safe_overwrite_dir(state, &actual_dest, &create_symlink)
         } else if needs_safe_overwrite {
             // Over a file or a link: made beside it, then renamed over it, so a
             // refused link leaves the person's file as it was.
-            stage_and_land_link(state, state.scope().host().announce(&actual_dest), create_symlink)?;
+            stage_and_land_link(state, state.scope().host().announce(&actual_dest), &create_symlink)
         } else {
             // Nothing there: a link is made in one step, so it can't be partial.
-            create_symlink(&actual_dest)?;
+            create_symlink(&actual_dest)
+        };
+        links.note_answer(&made);
+        if let Err(refusal) = made {
+            // A Keep-both name is this copy's own empty placeholder until the link
+            // lands on it, so it goes too: a refused link leaves nothing behind.
+            if actual_dest != dest_path {
+                take_back_placeholder(&actual_dest);
+            }
+            if !matches!(refusal, WriteOperationError::LinksNotSupported { .. }) {
+                return Err(refusal);
+            }
+            links.leave_out(state, source, &dest_path)?;
+            record_file_done(
+                &progress_ctx,
+                source,
+                write_weight,
+                files_done,
+                bytes_done,
+                FileVerdict::Skipped,
+            );
+            return Ok(FileVerdict::Skipped);
         }
 
         settle_landed_leaf(

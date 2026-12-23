@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.} other {{countText} elem kihagyva, mert a célhely nem tud linkeket tárolni.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.metadataClass.creationDates": "létrehozási dátumok",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

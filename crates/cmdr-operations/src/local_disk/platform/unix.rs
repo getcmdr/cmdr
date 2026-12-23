@@ -49,6 +49,10 @@ pub(crate) fn link_needs_privilege(_e: &std::io::Error) -> bool {
     false
 }
 
+pub(crate) fn link_refused_by_a_fat_driver(e: &std::io::Error, link: &Path) -> bool {
+    cmdr_local::refused_by_a_fat_driver(e, link)
+}
+
 pub(crate) fn remove_leaf(path: &Path) -> std::io::Result<()> {
     cmdr_local::remove_leaf(path)
 }

@@ -86,5 +86,9 @@
   "transfer.skipReason.brokenLink": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico roto.} many {Se omitieron {countText} elementos por enlaces simbólicos rotos.} other {Se omitieron {countText} elementos por enlaces simbólicos rotos.}}",
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "137523b"
+  },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Se omitió {countText} elemento porque el destino no puede guardar enlaces.} many {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.} other {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "3e35ef2"
   }
 }

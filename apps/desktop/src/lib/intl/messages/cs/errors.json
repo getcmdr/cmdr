@@ -2429,9 +2429,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit symbolické odkazy, takže Cmdr odkaz do umístění {path} nevytvořil. Nic se tam nezměnilo.",
+  "errors.write.linksNotSupported.message": "Souborový systém v cíli neumí uložit odkazy, takže Cmdr v umístění {path} tento odkaz nevytvořil. Nic se tam nezměnilo.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopírujte na disk naformátovaný jako APFS nebo Mac OS rozšířený, nebo odkaz při kopírování vynechte.} windows {Kopírujte na jednotku naformátovanou jako NTFS, nebo odkaz při kopírování vynechte.} other {Kopírujte na disk s linuxovým souborovým systémem, například ext4, nebo odkaz při kopírování vynechte.}}",
   "@errors.write.linksNotSupported.suggestion": {

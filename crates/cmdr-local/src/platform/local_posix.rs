@@ -11,6 +11,7 @@
 
 mod attributes;
 mod links;
+pub use links::refused_by_a_fat_driver;
 mod scan;
 mod xattrs;
 

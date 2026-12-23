@@ -39,11 +39,13 @@ use super::super::volume_outage::through_outages;
 use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
+use super::link_carry::ListedLink;
 use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link_back_up, walk_root};
 use super::listed_name::{ListedName, listed_path, shown_under};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
 use super::merge_leaves::{
-    LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, refuse_child, skip_if_folder_refused,
+    LeafPool, LeafRow, RefusedChild, RefusedFolder, copy_leaf, copy_link_leaf, leave_out_link, refuse_child,
+    skip_if_folder_refused,
 };
 use super::preflight::SourceFileFacts;
 use super::rename_merge::merges_as_a_directory;
@@ -716,17 +718,25 @@ impl<'a> Walk<'a, '_> {
 
             // A link this copy lands as a link is a leaf, whatever it points at; any
             // other link takes the listing's word (`link_carry.rs`).
-            let link_target = match merge.and_then(|ctx| ctx.links) {
+            let carried = match merge.and_then(|ctx| ctx.links) {
                 Some(links) if entry.is_symlink && plan.is_none() => {
                     pool.drive(through_outages(state, &[source_volume, dest_volume], || async {
                         links
-                            .target_of_listed(state, source_volume, dest_volume, &child_source)
+                            .listed(state, source_volume, dest_volume, &child_source)
                             .await
                             .at_source(&*child_source)
                     }))
                     .await?
                 }
-                _ => None,
+                _ => ListedLink::Followed,
+            };
+            let link_target = match carried {
+                ListedLink::Lands(target) => Some(target),
+                ListedLink::Followed => None,
+                ListedLink::LeftOut => {
+                    leave_out_link(state, created, progress, entry, &child_source, child_row);
+                    continue;
+                }
             };
             // An agent's transfer never dereferences a link inside a tree: one this copy can't land
             // as a link (a source that can't read its target, a destination that can't hold or

@@ -2429,9 +2429,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Файлова система місця призначення не може зберігати символічні посилання, тож Cmdr не створив посилання за шляхом {path}. Там нічого не змінилося.",
+  "errors.write.linksNotSupported.message": "Файлова система місця призначення не може зберігати посилання, тож Cmdr не створив це посилання за шляхом {path}. Там нічого не змінилося.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопіюйте на диск у форматі APFS чи Mac OS Extended або приберіть посилання з того, що копіюєте.} windows {Скопіюйте на диск у форматі NTFS або приберіть посилання з того, що копіюєте.} other {Скопіюйте на диск із файловою системою Linux, як-от ext4, або приберіть посилання з того, що копіюєте.}}",
   "@errors.write.linksNotSupported.suggestion": {

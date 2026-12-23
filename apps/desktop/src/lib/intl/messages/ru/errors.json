@@ -2429,9 +2429,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Файловая система места назначения не может хранить символические ссылки, поэтому Cmdr не стал создавать ссылку по пути {path}. Там ничего не изменилось.",
+  "errors.write.linksNotSupported.message": "Файловая система места назначения не может хранить ссылки, поэтому Cmdr не стал создавать эту ссылку по пути {path}. Там ничего не изменилось.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Скопируйте на диск в формате APFS или Mac OS Extended либо исключите ссылку из копирования.} windows {Скопируйте на диск в формате NTFS либо исключите ссылку из копирования.} other {Скопируйте на диск с файловой системой Linux, например ext4, либо исключите ссылку из копирования.}}",
   "@errors.write.linksNotSupported.suggestion": {

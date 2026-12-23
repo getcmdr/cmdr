@@ -176,6 +176,7 @@ const SKIP_REASON_NOTICES: Record<SkipReason, MessageKey> = {
   nameRefused: 'operationLog.skipReason.nameRefused',
   noContent: 'operationLog.skipReason.noContent',
   brokenLink: 'operationLog.skipReason.brokenLink',
+  linkNotHeld: 'operationLog.skipReason.linkNotHeld',
 }
 
 /**

@@ -152,7 +152,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
         path: src.join("a.txt"),
         stamp: None,
     };
-    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashSet::new());
+    let sweep = SourceSweep::plan(&sources, vec![landed], &scan, HashSet::new(), HashSet::new());
     (sources, sweep)
 }
 

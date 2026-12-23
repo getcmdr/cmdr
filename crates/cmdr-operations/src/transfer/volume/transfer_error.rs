@@ -172,6 +172,9 @@ pub(crate) enum FailureCause {
     /// the `VolumeError::NoContent` beside it is a skip that says so
     /// (`refused_item.rs::no_content_reason`).
     LeadsNowhere,
+    /// The source is a link the destination's file system can't hold
+    /// (`link_carry.rs::not_held`): a skip like the one above, under its own reason.
+    LinkNotHeld,
 }
 
 /// Maps with the side the failure carries. Both directions have cost a user a
@@ -192,7 +195,7 @@ impl From<PathedVolumeError> for WriteFailure {
             Some(FailureCause::Refused(refusal)) => return Self { error: refusal },
             Some(FailureCause::LostConnection(lost)) => (Some(lost), false),
             Some(FailureCause::NameTooLong) => (None, true),
-            Some(FailureCause::LeadsNowhere) | None => (None, false),
+            Some(FailureCause::LeadsNowhere | FailureCause::LinkNotHeld) | None => (None, false),
         };
         let path = failed_path_text(&e.path);
         let error = match (e.aftermath.map(|aftermath| *aftermath), lost) {

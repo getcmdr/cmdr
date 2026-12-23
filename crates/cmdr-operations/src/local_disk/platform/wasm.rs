@@ -41,6 +41,10 @@ pub(crate) fn link_needs_privilege(_e: &std::io::Error) -> bool {
     false
 }
 
+pub(crate) fn link_refused_by_a_fat_driver(_e: &std::io::Error, _link: &Path) -> bool {
+    false
+}
+
 pub(crate) fn remove_leaf(_path: &Path) -> std::io::Result<()> {
     Err(no_local_disk())
 }

@@ -1,6 +1,6 @@
 # Transfer (copy + move)
 
-Local and cross-volume copy/move. Shared operation state: `../../CLAUDE.md`. Frontend:
+Local and cross-volume copy/move. Shared state: `../../CLAUDE.md`. Frontend:
 `apps/desktop/src/lib/file-operations/transfer/CLAUDE.md`.
 
 Local: `copy/`, `move_op/`, `copy_strategy.rs`. Cross-volume facade: `transfer::volume::<item>` (`volume/CLAUDE.md`).
@@ -17,9 +17,9 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   rename. Validated ONCE. DETAILS § "Named destinations".
 - **A source that would land on ITSELF is a duplicate, ❌ never a conflict**: settled by `dev+ino` per TOP-LEVEL source.
   DETAILS § "Self-collision".
-- **A symlink is a LEAF to a same-volume move (across volumes a move follows it, a copy carries it:
-  `volume/link_carry.rs`) and to every copy's DESTINATION**: ask `validation::is_real_directory` / `Volume::entry_kind`,
-  ❌ never `Path::is_dir` / `Volume::is_directory`. DETAILS § "Symlinks are opaque to a move".
+- **A symlink is a LEAF to a same-volume move (across volumes a move follows it, a copy carries or leaves it:
+  `links_left_out.rs`, `volume/link_carry.rs`) and to every copy's DESTINATION**: ask `validation::is_real_directory` /
+  `Volume::entry_kind`, ❌ never `Path::is_dir` / `Volume::is_directory`. DETAILS § "Symlinks are opaque to a move".
 - **A ledger entry carries the identity it landed with, ❌ never an mtime** (`../ledger.rs`): local = size +
   `(dev,ino)`, volume = size. Ledgers POP as they reverse. DETAILS § "What the in-flight ledgers record".
 - **A reversal RECHECKS each entry right before acting, ❌ never a batch** (`../reversal.rs`): changed or unprovable ⇒
@@ -51,4 +51,4 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   `through_outages`. **The stall watchdog is GATED** (liveness `Dead`, SMB only, AND `STALL_ABORT_AFTER`, late ticks
   forgiven): ❌ never collapse the AND.
 
-Read `DETAILS.md` before non-trivial work.
+Non-trivial work: `DETAILS.md` first.

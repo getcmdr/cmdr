@@ -404,7 +404,7 @@ pub(super) async fn scan_volume_sources(
     // it points at would count (and reserve room for) a tree this copy never writes.
     let to_walk: Vec<AppPathBuf> = source_paths
         .iter()
-        .filter(|path| links.selected_target(path).is_none() && !staying.contains(*path))
+        .filter(|path| !links.is_selected(path) && !staying.contains(*path))
         .cloned()
         .collect();
     let batch = volume
