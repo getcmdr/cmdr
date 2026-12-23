@@ -2149,7 +2149,8 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
   skips its open-in-editor for an archive target (the file is created async and an archive-inner path isn't editable in
   place). Deleting inside a zip is PERMANENT (no Trash inside an archive): `openDeleteDialog` forces
   `isPermanent`/`isArchive` and drops `supportsTrash`, and `DeleteDialog` shows the archive warning. The queue row for a
-  zip edit is the `archive_edit` `WriteOperationType` (`file-archive` glyph, "Editing archive" label; no scan phase).
+  zip edit is the `archive_edit` `WriteOperationType` (`file-archive` glyph, "Editing archive" label; it scans while a
+  copy or move into the zip plans).
 - **Navigation is nearly free.** `handleNavigate` forks on `entry.isDirectory || entry.isArchive` (a zip stays
   `isDirectory:false`; `isArchive` is backend-computed, extension-only, crosses IPC on `FileEntry`), routing in-place
   (same parent-drive volume) via `browseIntoEntry`. The Enter-behavior policy (below) runs FIRST and can divert to a

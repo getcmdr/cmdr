@@ -179,9 +179,10 @@ rewrite), surfaced through the same transfer/queue UI as any write:
   the two upload phases also end any edit of a zip on a remote volume (a copy, move, or delete inside it uploads the
   rewritten archive under the op's own type). When the backend numbers the phase (`WriteProgressEvent.step`, set only
   when a compress zips locally and then uploads), the label takes its `*Step` variant, "Step 1 of 2: Compressing"; the
-  frontend never decides the step itself. It has no scan-title arm. `Compressing` shows source-byte bars, `Transferring`
-  shows completed-archive output bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate.
-  `isIndeterminateProgressPhase` is the one classifier shared by dialog, queue, and corner.
+  frontend never decides the step itself. A mutation's scan title (`scanTitleArchiveEdit`) names no verb, since the wire
+  type doesn't say which edit it is. `Compressing` shows source-byte bars, `Transferring` shows completed-archive output
+  bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate. `isIndeterminateProgressPhase` is the one
+  classifier shared by dialog, queue, and corner.
 
 ## `TransferProgressReadout.svelte`
 

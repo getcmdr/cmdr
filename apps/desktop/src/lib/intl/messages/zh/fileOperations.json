@@ -619,6 +619,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "编辑压缩文件前正在核对…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "正在统计要删除的项目…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"

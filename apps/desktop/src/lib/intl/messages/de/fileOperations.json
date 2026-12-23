@@ -622,6 +622,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Prüfung vor dem Bearbeiten des Archivs …",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Zu löschende Objekte werden gezählt …",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"

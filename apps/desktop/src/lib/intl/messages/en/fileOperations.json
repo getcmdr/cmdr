@@ -929,6 +929,10 @@
     "screenshot": "transfer-dialog.png",
     "screenshotNote": "The copy/move progress dialog, pictured here. Your string belongs to one of its phases (scanning, paused, queued, or finishing up) or to one of its two progress bars."
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Verifying before editing the archive…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "description": "Progress-dialog title while looking over the files before changing a zip (copying or moving files into it, for example), seen when the dialog is opened from the queue. The operation's row in the queue calls it \"Editing archive\"; \"archive\" means a zip file. Keep the trailing ellipsis."
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Counting items to delete…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "description": "Progress-dialog title while counting items before a permanent delete. Keep the trailing ellipsis.",

@@ -233,7 +233,7 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
 })
 
 describe('An adopted archive edit that is still looking its files over', () => {
-  it('has a title, as every other scanning operation does', async () => {
+  it('has a title that says what the files are looked over for, as every other scanning operation does', async () => {
     const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
     for (const cb of [...progressCbs]) {
       cb({
@@ -249,7 +249,7 @@ describe('An adopted archive edit that is still looking its files over', () => {
     }
     await flushPromises()
 
-    expect(target.querySelector('h2')?.textContent.trim()).toBe('Scanning')
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Verifying before editing the archive…')
 
     void unmount(component)
     target.remove()
