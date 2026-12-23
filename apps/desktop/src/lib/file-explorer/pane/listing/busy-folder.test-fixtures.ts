@@ -121,7 +121,8 @@ export function createBusyFolder(options: {
         request: () =>
           new Promise<{ sequence: number }>((resolve) =>
             setTimeout(() => {
-              resolve({ sequence: backend.sequence })
+              // As the real one: a re-sort counts up, whatever the new order.
+              resolve({ sequence: ++backend.sequence })
             }, ms),
           ),
         install: () => {

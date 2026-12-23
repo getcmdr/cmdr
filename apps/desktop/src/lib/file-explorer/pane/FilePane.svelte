@@ -353,7 +353,7 @@
     const rowState = createPaneRowState({ getListingId: () => listingId, getLoading: () => loading,
         getOperationActive: () => operationHold.names !== null || renameFlow.pendingCursorName !== null,
         getIncludeHidden: () => includeHidden, onReconfigure: () => { renameFlow.pendingCursorName = null },
-        getRowSpace: () => [hasParent, searchSnapshot?.entries] })
+        getHasParent: () => hasParent, getResultRows: () => searchSnapshot?.entries })
     // The outside conditions `rowState.isReady` reads live here as `$state`, so a change to any
     // of them may settle the rows: tell row-state, which answers whoever waits (`whenReady`).
     $effect(() => {

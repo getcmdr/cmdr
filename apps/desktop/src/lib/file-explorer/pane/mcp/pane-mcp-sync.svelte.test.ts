@@ -702,7 +702,7 @@ describe('the row revision a push carries', () => {
       getListingId: () => 'listing-1',
       getLoading: () => false,
       getOperationActive: () => false,
-      getRowSpace: () => [hasParent],
+      getHasParent: () => hasParent,
     })
     rowState.initialize()
     getFileRange.mockImplementationOnce((_id: string, start: number, count: number) => {

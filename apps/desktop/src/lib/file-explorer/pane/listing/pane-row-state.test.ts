@@ -263,12 +263,13 @@ describe('changeView: a superseding request jumps the queue', () => {
  */
 describe('the revision of the rows', () => {
   function pane() {
-    const shown = { listingId: 'listing-1', hasParent: true, results: null as object[] | null }
+    const shown = { listingId: 'listing-1', hasParent: true, results: undefined as { path: string }[] | undefined }
     const rowState = createPaneRowState({
       getListingId: () => shown.listingId,
       getLoading: () => false,
       getOperationActive: () => false,
-      getRowSpace: () => [shown.hasParent, shown.results],
+      getHasParent: () => shown.hasParent,
+      getResultRows: () => shown.results,
     })
     rowState.initialize()
     let sequence = 0
@@ -310,7 +311,7 @@ describe('the revision of the rows', () => {
 
   // Sort, quick filter, and hidden files all come through here. Until the answer lands, the old
   // rows are the ones on screen, and a number read then is an old one after.
-  it('moves as a view change lands, at the sequence the rows already had', async () => {
+  it('moves as a view change lands', async () => {
     const { rowState } = pane()
     const before = rowState.getRevision()
     let answer: (result: { sequence: number }) => void = () => {}
@@ -320,10 +321,21 @@ describe('the revision of the rows', () => {
     })
     await Promise.resolve()
     const during = rowState.getRevision()
-    answer({ sequence: rowState.getSequence() })
+    answer({ sequence: rowState.getSequence() + 1 })
     await expect(landed).resolves.toBe(true)
+    expect(during).toBe(before)
     expect(rowState.getRevision()).not.toBe(before)
-    expect(rowState.getRevision()).not.toBe(during)
+  })
+
+  // The backend counts its sequence up whenever a view change moves rows. Every folder that lands asks
+  // about hidden files once more, and a filter nothing matches is refused: an agent that read the rows
+  // just before would be turned away for nothing.
+  it('stays when a view change lands on the rows as they were', async () => {
+    const { rowState } = pane()
+    const before = rowState.getRevision()
+    const same = { request: () => Promise.resolve({ sequence: rowState.getSequence() }), install: () => undefined }
+    await expect(rowState.changeView(same)).resolves.toBe(true)
+    expect(rowState.getRevision()).toBe(before)
   })
 
   it('moves with another folder, and again as its rows land', () => {
@@ -341,12 +353,31 @@ describe('the revision of the rows', () => {
     const seen = [rowState.getRevision()]
     shown.hasParent = false
     seen.push(rowState.getRevision())
-    shown.results = [{}]
+    shown.results = [{ path: '/a' }, { path: '/b' }]
     seen.push(rowState.getRevision())
-    shown.results = [{}]
+    shown.results = [{ path: '/b' }, { path: '/a' }]
     seen.push(rowState.getRevision())
-    expect(new Set(seen).size).toBe(4)
-    expect(rowState.getRevision()).toBe(seen[3])
+    shown.results = [{ path: '/b' }]
+    seen.push(rowState.getRevision())
+    shown.results = undefined
+    seen.push(rowState.getRevision())
+    expect(new Set(seen).size).toBe(6)
+    expect(rowState.getRevision()).toBe(seen[5])
+  })
+
+  // A search still running adds what it finds at the end, for minutes, and a name several results
+  // share leaves an agent the row number alone.
+  it('stays while search results only grow at the end, and moves once a row among them goes', () => {
+    const { shown, rowState } = pane()
+    shown.results = [{ path: '/a' }, { path: '/b' }]
+    const before = rowState.getRevision()
+    shown.results = [{ path: '/a' }, { path: '/b' }, { path: '/c' }]
+    expect(rowState.getRevision()).toBe(before)
+    shown.results = [{ path: '/a' }, { path: '/b' }, { path: '/c' }, { path: '/d' }]
+    expect(rowState.getRevision()).toBe(before)
+    // Row 2 again, another file: only the rows it grew to can tell.
+    shown.results = [{ path: '/a' }, { path: '/b' }, { path: '/d' }]
+    expect(rowState.getRevision()).not.toBe(before)
   })
 
   // Each tab rebuilds its pane, so a count that started over would match another tab's rows.
