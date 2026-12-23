@@ -21,7 +21,10 @@
 //! being walked, and a budget that runs out mid-facts then leaves every holder named and
 //! [`HolderKind::Unclassified`] rather than dropping the ones it never reached.
 //!
-//! **Then one more question, inside the same budget**: the walk sees same-uid processes
+//! That's macOS. Windows asks its own two questions behind the same budget and the same two stages
+//! (`platform/windows/`), and Linux has no walk.
+//!
+//! **Then one more question, inside the same budget** (macOS): the walk sees same-uid processes
 //! only, and an image Finder opened is served by a `diskimagesiod` under its own uid. So
 //! the attached images stored on the drive that the walk didn't name join the answer as
 //! holders of their own ([`facts::images_the_walk_missed`]). Their kind comes from the
@@ -31,6 +34,7 @@
 #[cfg(all(test, target_os = "macos"))]
 mod detached_holder;
 mod facts;
+mod platform;
 mod scan;
 
 use std::collections::HashMap;
@@ -193,7 +197,7 @@ pub(super) async fn scan(paths: Vec<PathBuf>, budget: Duration) -> HolderScan {
     let deadline = Instant::now() + budget;
     let ran = within_budget(budget, move || {
         for path in &paths {
-            let one = scan::scan_path(path);
+            let one = platform::scan_path(path);
             filled.lock_ignore_poison().push(one);
         }
         // Held only to copy the pids out: the facts below take their time, and the async
@@ -207,7 +211,7 @@ pub(super) async fn scan(paths: Vec<PathBuf>, budget: Duration) -> HolderScan {
             }
         }
         let about = facts::Surroundings::new(facts::target_devices(&paths));
-        facts::name_the_kinds(&holders, &about, deadline, |pid, what| {
+        platform::name_the_kinds(&holders, &about, deadline, &mut |pid, what| {
             named.lock_ignore_poison().insert(pid, what);
         });
         added
@@ -330,8 +334,10 @@ fn merge(found: &[PathScan], expected: usize) -> HolderScan {
 /// else's drive, so a device that moved discards the whole answer. ❌ Never `f_fsid`:
 /// on the boot volume it names the sealed system snapshot, not the mount
 /// (§ "Spike results" 8).
-fn scan_path_with(
-    mut root_device: impl FnMut() -> Option<u64>,
+///
+/// `D` is whatever tells one mounted volume from the next: a device id, or Windows' volume GUID path.
+fn scan_path_with<D: PartialEq>(
+    mut root_device: impl FnMut() -> Option<D>,
     pids_holding: impl FnOnce() -> Option<Vec<u32>>,
     name: impl Fn(u32) -> Option<VolumeHolder>,
 ) -> PathScan {

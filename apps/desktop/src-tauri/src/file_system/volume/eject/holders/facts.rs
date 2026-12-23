@@ -534,7 +534,8 @@ mod platform {
 
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 mod platform {
-    //! Linux and Windows have no holder walk, so nothing ever reaches these. They exist so the rules
+    //! Linux has no holder walk and Windows classifies through the Restart Manager
+    //! (`holders/platform/windows/`), so nothing ever reaches these. They exist so the rules
     //! above have ONE shape on every platform: a fact nobody could gather reads as
     //! "couldn't tell", which is what the kinds already mean.
 

@@ -259,7 +259,8 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
   Explorer; insert and remove an SD card in a reader; with Cmdr open and both panes elsewhere (no pane on the stick),
   "Safely remove" succeeds; format the stick from Explorer with it indexed: the index rescans afterwards (log:
   "Rescanning … after its lock").
-- **Real-Windows eject checklist** (task 39b, not yet run; a USB stick):
+- **Real-Windows eject checklist** (task 39b; a USB stick). An idle stick's eject and a held file's refusal ran on
+  2026-12-09 (`docs/notes/windows-port/real-windows-check-2026-12-09-usb.md` § 5); the rest hasn't:
   1. The stick's row in the volume picker shows the eject button; the system drive's doesn't.
   2. Eject from the picker with both panes elsewhere: the row leaves, the stick vanishes from Explorer and the tray's
      "Safely remove" list, and Device Manager shows it stopped (code 47) until it's replugged (log: "Windows ejected").
@@ -267,18 +268,18 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
      shortcut: each ejects, and the pane falls back with the removal wording.
   4. Replug, turn indexing on for the stick, eject: it goes (log: "Letting go of … for Cmdr's own eject").
   5. Replug, `cd /d E:\` into the stick in Command Prompt (Notepad doesn't keep a file open; a video playing in the
-     Media Player app does), eject: the toast says something is
-     still in use there, the stick stays, its pane keeps working and refreshes on a change, and the index comes back
-     (log: "stayed, so it gets its index back"). Close Notepad and eject again: it goes.
+     Media Player app does), eject: the toast names the program ("Windows Command Processor is still using something
+     there. Close that app, then try again."), the stick stays, its pane keeps working and refreshes on a change, and the
+     index comes back (log: "stayed, so they get their index back"). Close the program and eject again: it goes.
   6. While a copy onto the stick runs, the eject button is disabled; an MCP `eject` answers `busy`.
   7. A DVD or an ISO mounted from Explorer, and a VHD mounted from Disk Management: Eject takes each away (a disc's tray
-     opens); with a file open on it, the same in-use refusal.
+     opens); with a file open on it, the same refusal naming the program.
   8. A USB stick with two partitions: Eject takes both letters away, as the tray does.
   9. Same stick: start a big copy onto partition 2, then eject partition 1: it refuses as busy, and the copy finishes.
   10. Start an eject with something holding the stick (so it pends), then start a copy onto it: the copy waits in the
       queue, and starts (or meets the drive gone) once the eject ends.
-  11. A VHD mounted from Disk Management, Cmdr NOT run as administrator: Eject says it needs an administrator's rights,
-      and the VHD stays.
+  11. A VHD and a VHDX mounted from Disk Management, Cmdr NOT run as administrator: Eject detaches each through File
+      Explorer's own Eject (log: "asking the Shell's Eject"), with no administrator prompt.
   12. A USB hard disk (one that reports `DRIVE_FIXED`) plugged in while Cmdr runs: its Eject button appears within a
       moment, with no manual refresh.
 

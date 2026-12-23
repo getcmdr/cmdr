@@ -409,6 +409,8 @@ arboard = { version = "3.7", default-features = false }
 # workspace crates.
 windows-sys = { version = "0.61", features = [
     "Wdk_Storage_FileSystem",
+    # The open-handle table behind "who holds this drive" (`eject/holders/platform/windows/open_files.rs`).
+    "Wdk_System_SystemInformation",
     "Wdk_System_SystemServices",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Properties",
@@ -441,6 +443,8 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Pipes",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
+    # Who holds a drive that won't eject (`eject/holders/platform/windows/restart_manager.rs`).
+    "Win32_System_RestartManager",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",

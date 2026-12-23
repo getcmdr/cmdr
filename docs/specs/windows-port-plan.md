@@ -155,9 +155,9 @@ owns its real body. Remove a line when its body lands.
   answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since 2026-11-21).
 - The app's eject on Windows (`file_system/volume/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a
   disc, and a mounted VHD or ISO eject through `drive_flight` (`file_system/volume/DETAILS.md` § "Windows: the drive
-  flight"); a mapped drive offers no eject until task 45; a tool run (an SMB share's unmount, "Eject and save") answers
-  that no tool could start (`EjectError::Unexpected`); the holder scan is "couldn't tell"; an SMB Disconnect drops the
-  direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are every-OS code and work.
+  flight"), and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes
+  its drive letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are
+  every-OS code and work.
 - Code only the missing Windows arms will call is dead there, held by one crate-root
   `cfg_attr(target_os = "windows", expect(dead_code))` in the app's `lib.rs` (plus `unused_imports` in the test build,
   for imports only the macOS and Linux cells use): stored favorites in the switcher
@@ -290,7 +290,7 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     UNC drives, eject. Needs 20, 34. **Eject seam in place** (2026-11-18): eject is every-OS code, and what differs sits
     in `file_system/volume/eject/platform/` (the tool, ejectability, whether an SMB disconnect unmounts). The Windows
     arm is the stub in § "Windows build state"; the real one is `CM_Request_Device_EjectW` for a removable drive, the
-    Restart Manager for holders, and `WNetCancelConnection2W` once 45 makes OS SMB mounts.
+    open-handle table plus the Restart Manager for holders, and `WNetCancelConnection2W` once 45 makes OS SMB mounts.
 40. [S] Windows. System look: accent color, text scale, high contrast and transparency, UI language and formats, all
     live-updating (`UISettings`, `WM_SETTINGCHANGE`). Light/dark already arrives through WebView2. Needs 19, 23.
     - **Built** (2026-11-19), all through the existing channels, live from one settings window

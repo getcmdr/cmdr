@@ -646,8 +646,10 @@ answer rides on `EjectError::UnmountRefused`, and the MCP `eject` tool repeats i
   lives on the thread the budget abandons.
 - **Linux answers `Incomplete`**, having no walk at all: ❌ not an empty `Complete`, which would claim nothing holds the
   drive.
+- **Windows asks the kernel and the Restart Manager** (`holders/platform/windows/`), § "Windows: who holds the drive"
+  below. The rules that follow are macOS's.
 
-**What KIND of holder each one is** (`holders/facts.rs`) is what picks the sentence: "macOS is still using something
+**What KIND of holder each one is** (macOS, `holders/facts.rs`) is what picks the sentence: "macOS is still using something
 there. Wait a minute…" and "Photos is still using something there. Close it…" are different actions. ❌ Never decided from a process name, a path
 prefix, or a message. The rules run in order and the first that answers wins:
 
@@ -699,6 +701,32 @@ prefix, or a message. The rules run in order and the first that answers wins:
   rejected outright. Root-owned holders aren't visible to a same-uid walk at all, so those refusals still name nobody
   until the deferred DA teardown. And the private responsible-process symbol is allowed to be missing: that costs a
   WebKit helper its browser's name, never the eject.
+
+**Windows: who holds the drive** (`holders/platform/windows/`). The drive flight asks once, right after a veto and before
+its take-back, over every volume of the unit, on the same abandonable thread and `HOLDER_BUDGET` as macOS; an eject that
+goes through never asks. Nothing needs elevation.
+
+- **The walk** (`open_files.rs`): the system's handle table, then each file handle asked which volume it's on, through a
+  copy that closes at once. It covers files, folders, and a terminal's current folder, plus every program that runs from
+  the drive (a portable app keeps its file open with no handle). Decision/Why: Windows has no one call for it. The
+  Restart Manager takes file names, so it would need a walk of the whole drive, and the kernel's per-file list
+  (`FileProcessIdsUsingFileInformation`) asked on a volume answers only who opened the raw volume: it named the
+  link-tracking service and missed the holder (verified on GitHub's `windows-latest`, CI run 51234232370, 2026-12-23).
+- ❗ **Asking about a handle can hang** (a pipe another program waits on), so a worker thread asks, and one stuck for
+  25 ms is left behind while a fresh one goes on. The walk stops at 900 ms, under the budget, and hands over who it found.
+- **What no elevation costs**: Cmdr can't look into a service's handles, or an administrator's or another account's
+  program's, so one of those is named only when it runs from the drive. ❌ Never ask for elevation to name one.
+- **The names**: one Toolhelp snapshot, which opens no process.
+- **The kinds**: the Restart Manager, asked by process, so it opens nothing on the drive. A program with a window is an
+  `App` and a console program a `Tool`, both under the name Windows shows for them ("Windows PowerShell"); a critical
+  process is `System`; a service or a background process is `Unclassified`. ❗ So is File Explorer: it lets go of a folder
+  it shows when Windows asks and watches it again once the eject is refused, so it must never outrank the real holder.
+- **Cmdr's own pid is `Cmdr`**: the flight let go before asking, so a handle still open is a bug worth a report. ❌ No
+  rule for what Cmdr started, since a terminal opened from Cmdr is its child process here.
+- ❗ **Nobody named is `Incomplete`**, ❌ never an empty `Complete`: Windows refused, so the scan missed the holder. The
+  toast then says "Something is still in use there. Close any open files and apps, then try again."
+- **Known gap**: a VHD or ISO stored on the drive and still mounted is held by the kernel, so it reads that unnamed
+  sentence rather than "eject that image first".
 
 **A slow refusal is still a refusal, and retries stop at a budget.** A refusal can take a long time to ARRIVE: after
 `unmount(2)` answers EBUSY, `diskarbitrationd` scans every process with `proc_listpidspath(PROC_ALL_PIDS,
@@ -878,9 +906,9 @@ tool", which is `WNetCancelConnection2W` on its drive letter (forced only for `F
    `drive-eject` thread under `REQUEST_DEADLINE` (30 s, `TOOL_TIMEOUT`'s budget).
 4. **Answers**: ejected → `DiskEjected`, and the drives leave through the watcher's own removal signals (panes fall back,
    `volume-unmounted`), nothing announced here. A veto (`request_verdict`: the veto type is read before the return code)
-   or a refused lock (retried over `REFUSAL_RETRY_BACKOFF` first) → `UnmountRefused` with `HolderScan::not_scanned()`,
-   so the toast reads macOS's own "Something is still in use there" (`errors.eject.unmountRefused`); Windows names a
-   device or a module, never a process Cmdr could word, and the Restart Manager scan that could isn't wired up. A denied
+   or a refused lock (retried over `REFUSAL_RETRY_BACKOFF` first) → `UnmountRefused` with who holds the drive
+   (`DriveSide::holders`, § "Windows: who holds the drive"): the veto itself names a device or a module, never a program.
+   A denied
    open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
    `PNP_VetoInsufficientRights` → `NeedsAdministrator` (`errors.eject.needsAdministrator`), ❌ never a veto's "close
    your files". Anything else Windows turns down or Cmdr can't ask (no removable ancestor, a dismount refused, no image
@@ -910,7 +938,7 @@ is one syscall under an open handle, which Windows' veto and macOS's dissent alr
 
 Tests: `eject/platform/drive_flight/tests.rs` drives the sequence on every OS with a scripted side and a fake index
 (eject, a two-partition unit letting go of both, a copy on partition 2 refusing partition 1, a veto with both indexes
-coming back, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
+coming back, a veto naming its holder, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
 ends refused); `in_flight/tests.rs` pins the hold past a timeout; `windows_eject`'s cells pin the route
 per kind and bus; `volumes/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
 cell; `cmdr-operations`' `an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends` pins the queue hold. A

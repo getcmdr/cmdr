@@ -3,6 +3,7 @@ use std::sync::Mutex;
 use super::*;
 use crate::file_system::volume::drive_release::IndexDoor;
 use crate::file_system::volume::eject::fake_index::FakeIndex;
+use crate::file_system::volume::eject::holders::{HolderKind, VolumeHolder};
 use crate::ignore_poison::IgnorePoison;
 
 /// Well past `RESUME_SETTLE`, so a resume batch's quiet period is over.
@@ -17,16 +18,23 @@ struct ScriptedSide {
     index: Arc<FakeIndex>,
     unit: Vec<String>,
     stopped_before_request: Mutex<Option<bool>>,
+    /// Who the side says holds the drive, when it's asked.
+    holding: HolderScan,
 }
 
 impl ScriptedSide {
     fn new(index: &Arc<FakeIndex>, unit: &[&str], answer: RequestAnswer) -> Arc<Self> {
+        Self::held_by(index, unit, answer, HolderScan::not_scanned())
+    }
+
+    fn held_by(index: &Arc<FakeIndex>, unit: &[&str], answer: RequestAnswer, holding: HolderScan) -> Arc<Self> {
         Arc::new(Self {
             steps: Mutex::new(Vec::new()),
             answer: Mutex::new(Some(answer)),
             index: Arc::clone(index),
             unit: unit.iter().map(|id| (*id).to_string()).collect(),
             stopped_before_request: Mutex::new(None),
+            holding,
         })
     }
 
@@ -48,6 +56,11 @@ impl DriveSide for ScriptedSide {
             .lock_ignore_poison()
             .take()
             .expect("the flight asks Windows once")
+    }
+
+    fn holders(&self) -> HolderScan {
+        self.steps.lock_ignore_poison().push("name the holders");
+        self.holding.clone()
     }
 
     fn take_back(&self) {
@@ -183,11 +196,47 @@ fn a_veto_takes_everything_back_and_refuses_honestly() {
         }
         other => panic!("expected an honest refusal, got {other:?}"),
     }
-    assert_eq!(side.steps(), ["let go", "request", "take back"]);
+    assert_eq!(side.steps(), ["let go", "request", "name the holders", "take back"]);
     let batch = end.handed_back.expect("the indexes that were running are handed back");
     gate.advance(SETTLED);
     batch.wait();
     assert_eq!(index.started(), ["vol-part-1", "vol-part-2"], "both indexes came back");
+}
+
+#[test]
+fn a_veto_names_the_program_that_holds_the_drive() {
+    // Regression anchor (real USB stick check 2026-12-09): a file on the stick open in PowerShell
+    // refused the eject with "held by nobody anything could name".
+    let index = Arc::new(FakeIndex::default());
+    let gate = gate_over(&index);
+    let powershell = HolderScan::Complete {
+        named: vec![VolumeHolder {
+            pid: 4242,
+            name: "Windows PowerShell".to_string(),
+            bundle_id: None,
+            kind: HolderKind::Tool,
+        }],
+    };
+    let side = ScriptedSide::held_by(
+        &index,
+        &["vol-stick"],
+        RequestAnswer::Vetoed {
+            detail: "CONFIGRET 23, veto type 6".to_string(),
+        },
+        powershell.clone(),
+    );
+
+    let end = run(gate, &index, &side, &[]);
+
+    match &end.answer {
+        Err(EjectError::UnmountRefused { holders, .. }) => assert_eq!(*holders, powershell),
+        other => panic!("expected a refusal naming PowerShell, got {other:?}"),
+    }
+    assert_eq!(
+        side.steps(),
+        ["let go", "request", "name the holders", "take back"],
+        "asked while the hold is fresh, before Cmdr is back on the drive"
+    );
 }
 
 #[test]
@@ -276,6 +325,10 @@ impl DriveSide for HeldRequest {
     fn request(&self) -> RequestAnswer {
         let release = self.release.lock_ignore_poison().take().expect("asked once");
         release.recv().expect("the test answers")
+    }
+
+    fn holders(&self) -> HolderScan {
+        HolderScan::not_scanned()
     }
 
     fn take_back(&self) {

@@ -140,7 +140,7 @@
       "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/holders/scan.rs": {
-      "outsideSeam": 3
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/in_flight.rs": {
       "outsideSeam": 1

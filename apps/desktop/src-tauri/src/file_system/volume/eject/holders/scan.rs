@@ -1,4 +1,4 @@
-//! The kernel walk behind the holder scan: which processes hold a volume, and what to
+//! The macOS kernel walk behind the holder scan: which processes hold a volume, and what to
 //! call each one.
 //!
 //! macOS answers through `libproc`'s `proc_listpidspath`, declared here as two
@@ -8,16 +8,7 @@
 //! file. Root-owned holders stay invisible, which is why a refusal can still name
 //! nobody (`volume/DETAILS.md` § "Eject").
 //!
-//! Linux and Windows answer `Unreadable`, which reads as "couldn't tell", ❌ never as
-//! "nobody is holding it". (Windows' walk would be the Restart Manager, with the drives task.)
-
-/// Linux and Windows have no walk to run, so every refusal there is "couldn't tell". It still goes
-/// through `scan_path_with`, so the answer has ONE shape whatever the platform, and the
-/// `Unreadable` comes from a walk that couldn't run rather than from a second code path.
-#[cfg(any(target_os = "linux", target_os = "windows"))]
-pub(super) fn scan_path(path: &std::path::Path) -> super::PathScan {
-    super::scan_path_with(|| super::root_device(path), || None, |_| None)
-}
+//! Every other OS's answer is in `platform/`, which is also where this one is asked.
 
 #[cfg(all(test, target_os = "macos"))]
 pub(super) use macos::{FILE_FLAGS, pids_holding};

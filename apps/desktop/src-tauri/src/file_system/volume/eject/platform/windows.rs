@@ -20,6 +20,8 @@
 //!   held until the detach returns. A denied open, lock, or detach is `NeedsRights`, ❌ never a
 //!   holder's veto. A detach refused for a missing privilege (1314: an unelevated VHD or VHDX)
 //!   goes to File Explorer's own Eject (`windows_shell_eject.rs`), which needs none.
+//! - **A veto** names no program, so the flight asks who holds the unit's volumes
+//!   (`holders/platform/windows/`).
 //! - **`NotPossible`** from any route reaches the person as `EjectError::OsDeclined` ("try again,
 //!   or eject it from File Explorer"), ❌ never the catch-all `Unexpected`.
 
@@ -43,6 +45,8 @@ use windows_sys::Win32::System::Ioctl::{
     PREVENT_MEDIA_REMOVAL,
 };
 
+use super::super::deadlines::HOLDER_BUDGET;
+use super::super::holders::{self, HolderScan};
 use super::super::unmount_tool::{ToolOutcome, UnmountVerb};
 use super::super::{EjectError, EjectOutcome};
 use super::drive_flight::{DriveSide, RequestAnswer};
@@ -228,6 +232,17 @@ impl DriveSide for WindowsDriveSide {
                 }
             }
         }
+    }
+
+    fn holders(&self) -> HolderScan {
+        let mounts = self
+            .unit
+            .iter()
+            .map(|(_, root)| crate::volumes::os_mount_path(root).to_path_buf())
+            .collect();
+        // The flight runs on the blocking pool, or on a thread of its own past a timeout, so
+        // waiting here holds up no async work.
+        tauri::async_runtime::block_on(holders::scan(mounts, HOLDER_BUDGET))
     }
 
     fn take_back(&self) {
@@ -521,6 +536,21 @@ mod tests {
         // Regression anchor (real-Windows check 2026-12-07): with no flag, Windows lists the images
         // stored ON the volume, so a VHD's eject named no image file and never detached.
         assert_eq!(BACKING_FILE_QUERY, GET_STORAGE_DEPENDENCY_FLAG_HOST_VOLUMES);
+    }
+
+    /// The flight asks from the blocking pool, where a runtime is entered and a wrong wait panics.
+    #[tokio::test]
+    async fn the_flights_thread_can_wait_for_who_holds_the_drive() {
+        let side = WindowsDriveSide {
+            unit: vec![("vol-test-stick".to_owned(), "B:/cmdr-test-never-mounted/".to_owned())],
+            route: EjectRoute::RemoveDevice,
+            key: UnitKey::Device(0),
+            locks_for_writing: false,
+        };
+        let scanned = tokio::task::spawn_blocking(move || side.holders())
+            .await
+            .expect("the wait doesn't panic");
+        assert_eq!(scanned, HolderScan::not_scanned());
     }
 
     /// Real-Windows check 2026-12-08: an unelevated Cmdr's VHD and VHDX detach answered 1314 and

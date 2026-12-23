@@ -94,7 +94,7 @@ fn a_mount_that_stayed_put_keeps_what_the_scan_saw() {
 #[test]
 fn a_root_that_wouldnt_stat_and_a_walk_that_wouldnt_run_both_name_nobody() {
     assert_eq!(
-        scan_path_with(|| None, || Some(vec![7]), |pid| Some(holder(pid, "sleep"))),
+        scan_path_with(|| None::<u64>, || Some(vec![7]), |pid| Some(holder(pid, "sleep"))),
         PathScan::Unreadable,
         "a root that wouldn't stat says nothing about who holds it"
     );

@@ -645,6 +645,8 @@ runs most-actionable first over `holders.named`:
    deferred DiskArbitration teardown (GitHub [#249](https://github.com/getcmdr/cmdr/issues/249)).
 7. Otherwise (an `incomplete` scan that named nobody) the unnamed `errors.eject.unmountRefused` line.
 
+On Windows an empty scan always comes back `incomplete`, so rule 7 applies there and rule 6 never does.
+
 ❗ **`Unclassified` is worded as a PROCESS, ❌ never an app or a tool.** It means "named, but nothing said what kind"
 (the budget ran out, or a signature wouldn't read), so the name is an executable's; calling it an app would be a guess
 about what a person should go and close. The sentence says outright that it's only the process name. It ranks below
