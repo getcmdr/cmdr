@@ -305,6 +305,38 @@ async fn links_inside_a_folder_are_named_too() {
     assert_eq!(named(&told), world.really_leaves(&["/src/proj"], skipping()).await);
 }
 
+/// A picked link to a folder on this disk: the move takes along what that folder holds, all but the
+/// private data, so the question looks into it as it does into a picked folder.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_picked_link_to_a_folder_is_looked_into_like_the_folder() {
+    if cmdr_fs::testing::skip_without_symlinks() {
+        return;
+    }
+    let world = World::of(Between::TwoVolumes, &[], &[]).await;
+    let dir = cmdr_fs::testing::TestDir::new("left-behind-picked-link");
+    std::fs::create_dir_all(dir.join("src/real/.ssh")).expect("folders");
+    std::fs::write(dir.join("src/real/a.txt"), b"bytes").expect("a file");
+    std::fs::write(dir.join("src/real/.ssh/k"), b"key").expect("a key");
+    cmdr_fs::testing::symlink(dir.join("src/real"), dir.join("src/proj")).expect("a link");
+    let source = Arc::new(cmdr_local::LocalVolume::local_folder(
+        "Src",
+        dir.to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ));
+    world.engine.volumes().register("src", source as Arc<dyn Volume>);
+    let picked = app_path_of(&dir.join("src/proj")).wire().into_owned();
+
+    let told = world.told(&[&picked], &skipping()).await;
+    let left = world.really_leaves(&[&picked], skipping()).await;
+
+    assert!(
+        world.dest.exists(&path("/out/proj/a.txt")).await,
+        "it takes the folder's files"
+    );
+    assert_eq!(left.len(), 1, "and leaves the private one");
+    assert_eq!(named(&told), left, "{told:?}");
+}
+
 /// A move that renames carries everything along, so nothing stays: its own question asks about
 /// that (`protected_a_move_carries`).
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

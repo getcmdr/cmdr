@@ -7,7 +7,7 @@
 //!
 //! ❗ This is information, ❌ never permission: nothing here reaches the engine, which judges each
 //! entry again as it walks (`transfer/volume/merge.rs`, `scan.rs`). The judgment is the same one
-//! ([`AgreedGround::keeps_out`], [`ProtectedEntries`]), with the answers the move would start
+//! (`AgreedGround::keeps_out`, [`ProtectedEntries`]), with the answers the move would start
 //! with, so the question names exactly what stays.
 //!
 //! Finding it means listing the folder, on S3 in billed requests and on a slow server in time a
@@ -102,7 +102,8 @@ struct Look {
     answers: StartAnswers,
     /// Folders merge into same-named ones on this move.
     merges: bool,
-    /// Links inside a folder stay (the volume engine; the native one lands them as links).
+    /// Links inside a folder stay, and a picked one is followed (the volume engine; the native one
+    /// lands them all as links).
     links_stay: bool,
     entries: usize,
     cancel: CancellationToken,
@@ -143,10 +144,17 @@ impl Look {
         covered
     }
 
-    /// A picked item to look inside: a folder that moves. `None` for a file, a link (which the
-    /// move takes as what it points to), and a folder its taken name keeps whole.
+    /// A picked item to look inside: a folder that moves, or a link to one where the engine takes a
+    /// picked link as what it points to (the volume engine, `links_stay`; the native one lands the
+    /// link). `None` for anything else, and for a folder its taken name keeps whole.
     async fn top_level(&self, source: &AppPath, dest_path: &AppPath) -> Result<Option<Folder>, VolumeError> {
-        if self.source.entry_kind(source).await? != EntryKind::Directory {
+        let holds_more = match self.source.entry_kind(source).await? {
+            EntryKind::Directory => true,
+            // What the pane shows it as, ❌ never `is_directory`, which calls a local link no folder.
+            EntryKind::Symlink => self.links_stay && self.source.get_metadata(source).await?.is_directory,
+            EntryKind::File => false,
+        };
+        if !holds_more {
             return Ok(None);
         }
         let Some(name) = source.file_name() else {
