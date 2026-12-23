@@ -14,8 +14,10 @@ use cmdr_operation_log::types::NotRollbackableReason;
 
 use super::super::super::named_destination::Landings;
 use super::holds_a_staged_file;
+use crate::cancellable::remove_staging_tree_in_background;
 use crate::event_sinks::OperationEventSink;
 use crate::journal;
+use crate::ledger::CopyTransaction;
 use crate::scan_cache::ScanResult;
 use crate::scan_source_tracker::count_left_behind;
 use crate::state::{OperationIntent, WriteOperationState};
@@ -25,6 +27,16 @@ use crate::types::{
     WriteOperationType,
 };
 use crate::validation::path_exists_or_is_symlink;
+
+/// Removes the whole staging tree, on a thread of its own since a network mount may block.
+///
+/// ❗ Everything `transaction` recorded is in that tree, so it's committed: its `Drop` would delete
+/// the same files at the same time, and on a NAS macOS mounted the two met in one folder ("Resource
+/// busy"), which left an empty `.cmdr-staging-…` standing in the person's folder.
+pub(super) fn discard_staging_tree(transaction: CopyTransaction, staging_dir: PathBuf) {
+    transaction.commit();
+    remove_staging_tree_in_background(staging_dir);
+}
 
 /// The most sources a stop takes out of the history one by one, each a pass over all its rows. A
 /// stop is answered at once, so past this the rows stay and the undo is ruled out instead.
