@@ -45,6 +45,17 @@ describe('composeTransferCompleteToast', () => {
       expect(plan.message).toContain(LINE)
       expect(plan.level).toBe('info')
     })
+
+    it('speaks beside the warning about an item out of reach, which doesn’t say it', () => {
+      const unreached = { itemCount: 1, named: [{ name: 'café.txt', folderName: 'photos' }] }
+      const outOfReach = { unreached, namesTaken: null, skippedFiles: 1 }
+      const plan = planCompletionToasts(
+        { ...run, filesProcessed: 1, filesSkipped: 1, outOfReach },
+        { keptOpen: false, doneToasts: true },
+      )
+      expect(plan.message).toContain(LINE)
+      expect(plan.outOfReach).not.toBeNull()
+    })
   })
 
   describe('why a synchronize run skipped things (#2289)', () => {
