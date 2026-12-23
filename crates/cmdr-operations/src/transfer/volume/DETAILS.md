@@ -1688,6 +1688,13 @@ straight to the new name, and the copy engine copies to it. A name is one plain 
 source can't land outside the folder it was given; ❌ the local and cross-volume engines take none
 (`move_between_volumes` refuses a map there). Who starts these: `../../../DETAILS.md` § "Renames that run as moves".
 
+❗ **Named sources keep the order they were given**, ❌ never tree order (`preflight.rs::move_sources_in_order`): a
+batch's order is its dependency order. In a chain (`a → b, b → c`) `b` goes first, and since the copy engine holds a
+landed source for the next barrier, `b` still stands when `a` asks for its name. So the pre-check sweeps the held
+sources first when one of them has the name (`HeldSweeps::holds`). Without both, `a` met `b` still there: a file was
+skipped, and a folder merged into it and moved on with it. Pinned by
+`rename/tests.rs::a_chain_of_folders_and_files_in_a_batch_as_a_move_lands_every_link`.
+
 Cells: `move_by_copy_tests.rs` (routing, batched sweep, an agent's folder clash, a rename to a new name on both kinds of
 volume, a stop keeping every source) with `InMemoryVolume::with_renames_by_copy`, which refuses `rename` outright so a
 move that forgot to route fails loudly; `operations_host/backend_suites/s3_rename_integration_test.rs` against both S3

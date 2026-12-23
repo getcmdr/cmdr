@@ -25,22 +25,22 @@ use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::locked_sources::plan_locked_on_volume;
 use super::super::super::state::WriteOperationState;
-use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
+use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
     WriteOperationPhase, WriteOperationType,
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut, TransferOutcome,
-    build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
+    DriverConfig, FetchFut, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut,
+    TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
 use super::displaced_destination::DisplacedLedger;
 use super::held_sweeps::HeldSweeps;
 use super::link_carry::LinkCarry;
 use super::preflight::SourceFileFacts;
-use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources, sources_in_tree_order};
+use super::preflight::{SourceHint, entry_kind_through_outages, move_sources_in_order, scan_volume_sources};
 use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
@@ -146,12 +146,8 @@ pub async fn move_volumes_with_progress(
     let unknown_length_files = preflight.unknown_length_files.clone();
     let known_directory_paths = preflight.known_directory_paths();
     // The driver takes sources in the order given, so this is what makes it
-    // start in tree order.
-    let ordered_sources = sources_in_tree_order(
-        source_paths,
-        &preflight.source_hints,
-        &TreeOrder::active(state.scope().host()),
-    );
+    // start in tree order (a batch of renames keeps its own).
+    let ordered_sources = move_sources_in_order(state, source_paths, &preflight.source_hints);
     let source_paths = ordered_sources.as_slice();
     let source_hints: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(preflight.source_hints);
 
@@ -315,12 +311,29 @@ pub async fn move_volumes_with_progress(
         bulk_skipped,
         &pre_skip_paths,
         &driver_config,
-        super::landing::top_level_precheck(
-            state,
-            &dest_volume,
-            Some(Arc::clone(&op_probe)),
-            super::landing::NewName::Respell,
-        ),
+        {
+            let mut precheck = super::landing::top_level_precheck(
+                state,
+                &dest_volume,
+                Some(Arc::clone(&op_probe)),
+                super::landing::NewName::Respell,
+            );
+            let held_sweeps = Arc::clone(&held_sweeps);
+            let one_volume = Arc::ptr_eq(&source_volume, &dest_volume);
+            move |dest: &AppPath| -> FetchFut<'_> {
+                // A chain of renames: the source that had this name landed already, and only
+                // its sweep frees the name. Swept now, ❌ never met as a clash.
+                let ours_to_free = one_volume && held_sweeps.holds(dest);
+                let held_sweeps = Arc::clone(&held_sweeps);
+                let asked = precheck(dest);
+                Box::pin(async move {
+                    if ours_to_free {
+                        held_sweeps.sweep_held().await?;
+                    }
+                    asked.await
+                })
+            }
+        },
         super::top_level_conflict::TopLevelConflicts {
             source_volume: Arc::clone(&source_volume),
             dest_volume: Arc::clone(&dest_volume),

@@ -10,7 +10,7 @@
 //! `../DETAILS.md` § Durability,
 //! "Cross-volume move".
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -120,6 +120,12 @@ impl HeldSweeps {
     /// How many landed sources are still unswept, so in both places.
     pub(super) fn unswept(&self) -> usize {
         self.held.lock_ignore_poison().len()
+    }
+
+    /// Whether a landed source still stands at `path`, waiting for its sweep. A chain of renames
+    /// (`a → b, b → c`) lands `a` on the name `b` moved out of, which only a sweep frees.
+    pub(super) fn holds(&self, path: &AppPath) -> bool {
+        self.held.lock_ignore_poison().iter().any(|held| *held.source == *path)
     }
 
     /// Sweeps the batch when the barrier interval has gone by since the last

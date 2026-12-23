@@ -632,6 +632,52 @@ async fn a_batch_as_a_move_never_merges_a_folder_into_one_that_took_its_name() {
     }
 }
 
+/// ❗ A chain in a batch that runs as a move goes last link first, whatever the names sort like:
+/// `b → c` clears the way for `a → b`. The other way round, `a` would meet `b` still there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_chain_of_folders_and_files_in_a_batch_as_a_move_lands_every_link() {
+    use crate::event_sinks::CollectorEventSink;
+    use cmdr_fs::ignore_poison::IgnorePoison;
+
+    let engine = TestOperations::new();
+    let (volume_id, volume) = copying_store(&engine, "copy-batch-chain", 0).await;
+    for folder in ["/a/1", "/a/2"] {
+        let folder = AppPath::from_normalized(folder).expect("canonical");
+        volume.create_directory(folder).await.unwrap();
+    }
+    volume.create_file(app_path!("/a/1/was 1.txt"), b"1").await.unwrap();
+    volume.create_file(app_path!("/a/2/was 2.txt"), b"2").await.unwrap();
+    volume.create_file(app_path!("/a/x.txt"), b"was x").await.unwrap();
+    volume.create_file(app_path!("/a/y.txt"), b"was y").await.unwrap();
+    let mut rows = Vec::new();
+    for (id, from, to) in [
+        ("1", "/a/1", "/a/2"),
+        ("2", "/a/2", "/a/3"),
+        ("3", "/a/x.txt", "/a/y.txt"),
+        ("4", "/a/y.txt", "/a/z.txt"),
+    ] {
+        rows.push(remote_row(volume.as_ref(), id, from, to).await);
+    }
+    let events = Arc::new(CollectorEventSink::new());
+
+    engine
+        .start_renames(events.clone(), volume_id, rows, Initiator::User, None)
+        .await
+        .expect("the batch starts");
+    cmdr_fs::testing::wait_until_async(std::time::Duration::from_secs(10), "the move to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    assert_eq!(
+        names_in(volume.as_ref(), "/a").await,
+        ["2", "3", "foo", "y.txt", "z.txt"]
+    );
+    assert_eq!(names_in(volume.as_ref(), "/a/2").await, ["was 1.txt"]);
+    assert_eq!(names_in(volume.as_ref(), "/a/3").await, ["was 2.txt"]);
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 0);
+}
+
 /// A reviewed row on a volume, bound to what `from` is right now.
 async fn remote_row(volume: &dyn Volume, id: &str, from: &str, to: &str) -> BulkRenameRow {
     let source = crate::testing::app_path_of(Path::new(from));

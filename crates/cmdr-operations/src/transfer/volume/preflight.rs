@@ -128,6 +128,21 @@ pub(super) fn sources_in_tree_order(
     ordered
 }
 
+/// The order a MOVE starts `sources` in: tree order, except for renames that run as a move
+/// (`target_names.rs`), which keep the order they were given. ❗ That order is their dependency
+/// order (`rename/bulk/by_move.rs`): in a chain `a → b, b → c`, `b` has to be out of the way
+/// before `a` takes its name, whatever the two sort like.
+pub(super) fn move_sources_in_order(
+    state: &WriteOperationState,
+    sources: &[AppPathBuf],
+    hints: &HashMap<AppPathBuf, SourceHint>,
+) -> Vec<AppPathBuf> {
+    if !state.target_names.is_empty() {
+        return sources.to_vec();
+    }
+    sources_in_tree_order(sources, hints, &TreeOrder::active(state.scope().host()))
+}
+
 /// What the caller already knows about ONE source FILE, from the listing or scan
 /// it did anyway.
 ///
