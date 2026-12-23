@@ -2758,6 +2758,32 @@ the name then taken by someone else, a single-shot write the drop swallowed, wit
 different-size and a same-size file, and a late error in the concurrent window). `volume/copy_landing_race_tests.rs`
 pins a performed landing answered by a late error landing once, in both drivers.
 
+### A direct connection switched off
+
+A person can switch Cmdr's own connection to a share off while an operation runs on it (SMB only;
+`apps/desktop/src-tauri/src/network/DETAILS.md` § "Switched off closes at once"). It meets the engine as a transport
+fault (`VolumeError::DirectConnectionOff`) on a volume that reads `ConnectionState::SwitchedOff`, and it's the one loss
+nobody waits for:
+
+- **Settled like a drop**: a landing or a delete it cut off is as ambiguous, so the same proofs apply
+  (`interrupted_landing.rs`), and no half file ends up under its real name.
+- **Not retried and not waited out** (`TransportFault::may_pass`, `VolumeOutage`'s `NotWaitable`), and the operation
+  ends with `WriteOperationError::DirectConnectionOff` rather than "lost the connection".
+- **A temp left on the share** goes once another volume serves the same id (`in_flight_temps::keep_for_arrival`), at
+  once when that volume is already there.
+
+❗ **An operation runs on the volumes it was started on.** The registry hands out another volume under the same id a
+moment after the switch (the system mount, over the very same files), and an operation that looks its volume up only
+when its turn comes would carry on there by itself. So `spawn_managed` notes the volumes behind the operation's ids
+(`held_volumes.rs`), and every driver that needs one later asks `WriteOperationState::volume`, ❌ never the engine's
+`VolumeLookup` directly: a held volume that was switched off answers before the registry does. Undo looks volumes up
+item by item, so it goes through `crates/cmdr-operations/src/rollback/operation_lookup.rs`. An undo asked for AFTER the
+switch is a new operation, and runs on whatever serves the share then.
+
+Pinned by `held_volumes_tests.rs`, the `switch` cells of `volume/copy_outage_tests.rs`, `volume/move_outage_tests.rs`,
+and `volume/swap_outage_tests.rs`, and end to end by the app's
+`apps/desktop/src-tauri/src/network/smb_switched_off_test.rs`.
+
 ### Carrying a file on after a long outage
 
 **Decision**: a streamed write that fails on the transport keeps its `.cmdr-tmp-*` and, once the volume is back (after

@@ -70,6 +70,10 @@
 //!   looks for that successor ([`rejoin_if_served_again`]) and, once
 //!   [`Volume::rejoin_as_superseded`] agrees, dials again: the operation carries
 //!   on with the instance it holds, ❌ never a swapped-in successor.
+//! - **A person's switch ends it at once.** A volume whose direct connection was
+//!   switched off ([`ConnectionState::SwitchedOff`]) is never dialed or waited for,
+//!   whether the switch flipped before the wait or during it, and the work stops with
+//!   that as its reason.
 //! - **Says it was the connection.** A wait that ends the work on a server
 //!   whose session is gone hands back what it saw ([`lost_connection`]), so the
 //!   person reads "Lost the connection to {server}" rather than a device error.
@@ -81,6 +85,7 @@ use std::time::Duration;
 use crate::rt::time::Instant;
 
 use super::super::event_sinks::OperationEventSink;
+use super::super::held_volumes::is_switched_off;
 use super::super::state::WriteOperationState;
 use super::super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::transfer_probe::{TaskPhase, current_task_phase, set_task_phase};
@@ -183,6 +188,11 @@ async fn wait_out(
     started_on: &StartedOn,
     announce: Option<&OutageAnnounce<'_>>,
 ) -> OutageEnd {
+    // ❗ First of all: with one volume switched off the work is over, however the others
+    // stand, so there's nothing to wait for one of them for.
+    if volumes.iter().any(|volume| is_switched_off(volume.as_ref())) {
+        return OutageEnd::NotWaitable;
+    }
     let mut back = false;
     for (index, volume) in volumes.iter().enumerate() {
         if started_on.replaced(index, volume) {
@@ -277,6 +287,9 @@ pub(crate) struct LostConnection {
     /// wait this time: a sign-in only a person can give, or an item that had
     /// already ridden out its [`MAX_OUTAGES_PER_ITEM`].
     pub(crate) gave_up_after: Option<Duration>,
+    /// A person switched Cmdr's direct connection to it off, which is why it's gone
+    /// (`WriteOperationError::DirectConnectionOff`).
+    pub(crate) switched_off: bool,
 }
 
 /// What a wait that ENDED an item's work learned about its connection, for the
@@ -300,12 +313,16 @@ pub(crate) fn lost_connection(
         OutageEnd::Back | OutageEnd::Cancelled => return None,
     };
     error.transport_fault()?;
-    let server = volumes.iter().find(|volume| {
+    let gone = |volume: &&&Arc<dyn Volume>| {
         volume.backend_kind().is_server() && volume.connection_state().is_some_and(|state| !state.is_live())
-    })?;
+    };
+    // One a person switched off is the reason, even beside another that dropped.
+    let switched_off = volumes.iter().find(|volume| is_switched_off(volume.as_ref()));
+    let server = switched_off.or_else(|| volumes.iter().find(gone))?;
     Some(LostConnection {
         volume_name: server.name().to_owned(),
         gave_up_after,
+        switched_off: switched_off.is_some(),
     })
 }
 
@@ -476,8 +493,9 @@ async fn wait_for_volume(
         match volume.connection_state() {
             Some(live) if live.is_live() => return came_back(outages, &lane, &name, started),
             Some(ConnectionState::Disconnected) => {}
-            // A sign-in, a host key, or no session at all: not something time
-            // fixes. The pane offers the sign-in; the transfer fails as before.
+            // A sign-in, a host key, a connection a person switched off, or no session
+            // at all: not something time fixes. The pane offers the sign-in; the
+            // transfer fails as before.
             _ => return OutageEnd::NotWaitable,
         }
         let now = crate::rt::time::now();
@@ -629,14 +647,16 @@ async fn attempt_once(
         // dialing again risks locking the account), or the server can't encrypt
         // while "Always require SMB encryption" is on (the same answer until the
         // server or the setting changes). Likewise a server that didn't confirm the
-        // negotiation, or can't agree on the encryption its share requires (#931).
+        // negotiation, or can't agree on the encryption its share requires (#931). And a
+        // connection a person switched off is theirs to switch on again.
         Err(
             VolumeError::NotSupported
             | VolumeError::PermissionDenied { .. }
             | VolumeError::NeedsPassword { .. }
             | VolumeError::EncryptionRequired(_)
             | VolumeError::NegotiationInvalid(_)
-            | VolumeError::EncryptionUnavailable(_),
+            | VolumeError::EncryptionUnavailable(_)
+            | VolumeError::DirectConnectionOff(_),
         ) => Attempt::Hopeless,
         Err(error) => {
             log::debug!(target: "copy", "volume outage: reconnect attempt failed: {error}", error = LogError(&error));

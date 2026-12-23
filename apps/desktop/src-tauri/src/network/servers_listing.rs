@@ -543,7 +543,11 @@ fn place_status(state: Option<ConnectionState>) -> ServerStatus {
         // `Disconnected` says a backoff loop is running, which is a detail of HOW the
         // place gets back: to a person it's still one of their saved servers, and the
         // switcher's dot is where liveness is spelled out.
-        Some(ConnectionState::Disconnected | ConnectionState::Saved) | None => ServerStatus::Saved,
+        // `SwitchedOff` is the moment before the system mount takes over, or the row is
+        // a saved one again.
+        Some(ConnectionState::Disconnected | ConnectionState::Saved | ConnectionState::SwitchedOff) | None => {
+            ServerStatus::Saved
+        }
     }
 }
 

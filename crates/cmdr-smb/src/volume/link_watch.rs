@@ -199,7 +199,11 @@ impl SmbVolume {
             };
             // The app's runtime, never `tokio::spawn`: the listing engine may
             // ask from a thread with no reactor.
-            inner.host.runtime().spawn(run_link_watch(link, cancel_rx));
+            let switched_off = inner.switched_off.clone();
+            inner
+                .host
+                .runtime()
+                .spawn(switched_off.run_until_cancelled_owned(run_link_watch(link, cancel_rx)));
         }
         Some(ListingWatch::new(hold))
     }

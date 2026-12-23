@@ -139,7 +139,7 @@ impl OriginalsInArchive {
     async fn judge(&self) -> Result<Vec<String>, Kept> {
         let scope = self.state.scope();
         // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
-        let parent = scope.host().volumes().get(&self.parent_volume_id);
+        let parent = self.state.volume(&self.parent_volume_id);
         let packed = scope.stores().packed_originals().of(&self.packed_by);
         let (Some(parent), Some(packed)) = (parent, packed) else {
             return Err(Kept::SourceChanged);

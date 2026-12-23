@@ -227,6 +227,7 @@ pub enum ReportConnectionState {
     NeedsSignIn,
     NeedsHostKeyApproval,
     Saved,
+    SwitchedOff,
 }
 
 impl From<ConnectionState> for ReportConnectionState {
@@ -238,6 +239,7 @@ impl From<ConnectionState> for ReportConnectionState {
             ConnectionState::NeedsSignIn => Self::NeedsSignIn,
             ConnectionState::NeedsHostKeyApproval => Self::NeedsHostKeyApproval,
             ConnectionState::Saved => Self::Saved,
+            ConnectionState::SwitchedOff => Self::SwitchedOff,
         }
     }
 }
@@ -253,6 +255,7 @@ impl ReportConnectionState {
             "needs_sign_in" => Some(Self::NeedsSignIn),
             "needs_host_key_approval" => Some(Self::NeedsHostKeyApproval),
             "saved" => Some(Self::Saved),
+            "switched_off" => Some(Self::SwitchedOff),
             _ => None,
         }
     }

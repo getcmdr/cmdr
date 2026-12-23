@@ -212,6 +212,7 @@ fn sheet_answer_stands<T>(outcome: &Result<T, MountError>) -> bool {
             | MountError::MountMissing { .. }
             | MountError::GvfsMissing
             | MountError::PortNotSupported { .. }
+            | MountError::DirectConnectionOff { .. }
             | MountError::Unexpected { .. },
         ) => true,
     }

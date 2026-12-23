@@ -9,7 +9,7 @@
 //!
 //! The auto paths (and Cmdr's own `mount_network_share`) dial through
 //! [`register_smb_volume`], which honors the per-share "Use Cmdr's fast direct
-//! connection" switch; [`return_to_os_mount`] is the way back when it goes off.
+//! connection" switch; `smb_direct_switch` is the way back when one goes off.
 //!
 //! Who a mount's server is (what to dial, what to call it, which saved credentials
 //! go with it) is `smb_server_address`'s question.
@@ -21,6 +21,7 @@ use crate::network::smb_connect_failure::{
     DirectConnectOutcome, FailedDial, MountEvidence, SecurityRecord, UpgradeError, UpgradeFailure, dial_detail,
     log_direct_connect_failure, record_security_refusal,
 };
+use crate::network::smb_direct_off::{DirectOffScope, note_session, switched_off};
 use crate::network::smb_server_address::{
     AutoSignIn, ServerAddress, auto_sign_in, dialable_name, discover_server, friendly_server_name,
     get_keychain_password, resolve_server_address,
@@ -324,6 +325,33 @@ pub(crate) async fn register_replacing_predecessor(
     crate::volume_broadcast::emit_volumes_changed();
 }
 
+/// Registers the direct session just dialed for `share`, unless a person switched direct
+/// connections off for it while the dial was out: then the session is closed, nothing is
+/// registered, and the switch that did it is the answer.
+///
+/// For every dial nobody clicked for. A person's own "Connect directly"
+/// ([`try_smb_upgrade`]) goes through whatever the switches say.
+pub(crate) async fn register_session_unless_switched_off(
+    volume_id: &VolumeId,
+    volume: cmdr_smb::volume::SmbVolume,
+    servers: &[&str],
+    share: &str,
+) -> Result<(), DirectOffScope> {
+    use crate::file_system::volume::Volume as _;
+
+    let switch = volume.off_switch();
+    note_session(volume_id.as_str(), servers, share, switch.clone());
+    if let Some(off) = switched_off(servers, share) {
+        if let Some(switch) = switch {
+            switch.switch_off().await;
+        }
+        log::info!("Direct connections were switched off while {volume_id} was being dialed, so its session is closed");
+        return Err(off);
+    }
+    register_replacing_predecessor(volume_id, std::sync::Arc::new(volume)).await;
+    Ok(())
+}
+
 /// Hands the incoming SMB volume every mount root the outgoing one knew about,
 /// and tells the outgoing one where the incoming root sits inside the share.
 ///
@@ -360,7 +388,6 @@ pub(crate) async fn register_smb_volume(
     notice: FallbackNotice,
 ) {
     use cmdr_smb::volume::connect_smb_volume;
-    use std::sync::Arc;
 
     // Resolve mDNS service names (like "Testnas._smb._tcp.local") to an IP.
     // Nothing to dial means nothing to do THIS pass: dialing the service name
@@ -417,20 +444,15 @@ pub(crate) async fn register_smb_volume(
         log::debug!("{volume_id} is already a direct smb2 connection; skipping the upgrade");
         return;
     }
-    // "Connect directly to SMB shares" off means no share does, whoever mounted it: a mount
-    // from the Servers list and a saved share's both arrive here without having asked.
-    if !crate::file_system::is_direct_smb_enabled() {
-        log::debug!("Direct SMB is switched off, so not upgrading {volume_id} from the OS mount");
-        return;
-    }
-    // The user's per-share switch, read at act time for the same reason: a toggle
-    // flipped during the mDNS wait still counts. Both spellings go in, because the
-    // statfs name and the address it resolved to are one server and either may be
-    // the one the choice was saved under. A share that stays on the OS mount never
-    // dials, so it never fails, and never raises a fallback notice either.
-    if !crate::network::known_shares::direct_connection_enabled(&[server, &resolved_server], share) {
+    // Either switch off means nothing nobody asked for dials this share, whoever mounted it:
+    // a mount from the Servers list and a saved share's both arrive here without having
+    // asked. Read at act time, so a switch flipped during the mDNS wait still counts. Both
+    // spellings go in, because the statfs name and the address it resolved to are one server
+    // and either may be the one the choice was saved under. A share that stays on the OS
+    // mount never dials, so it never fails, and never raises a fallback notice either.
+    if let Some(off) = switched_off(&[server, &resolved_server], share) {
         log::debug!(
-            "share={share:?} on server={server:?} is set to stay on the macOS mount; not upgrading {volume_id}",
+            "Direct connections are switched off ({off:?}) for share={share:?} on server={server:?}; not upgrading {volume_id}",
             share = LogPrivate::volume(share),
             server = LogPrivate::host(server),
         );
@@ -482,7 +504,13 @@ pub(crate) async fn register_smb_volume(
             // LocalPosixVolume the watcher may have registered in the race
             // window, and any prior SmbVolume is retired (not torn down) before
             // we replace it.
-            register_replacing_predecessor(&volume_id, Arc::new(volume)).await;
+            let servers = [server, resolved_server.as_str()];
+            if register_session_unless_switched_off(&volume_id, volume, &servers, share)
+                .await
+                .is_err()
+            {
+                return;
+            }
             log::info!(
                 "Registered SmbVolume for {} (id={})",
                 LogPrivate::dir_path(mount_path),
@@ -616,49 +644,15 @@ pub(crate) async fn resolve_and_register_smb_volume(
     crate::volumes::let_go_if_unmounted(mount_path);
 }
 
-/// Hands the share under `volume_id` back to the macOS mount it rides on, when a
-/// direct smb2 session serves it. Returns whether there was a session to hand back.
-///
-/// The reverse of an upgrade, and built from the same parts: under the same
-/// per-volume lock (so it can't interleave with an attempt in flight), and through
-/// [`register_replacing_predecessor`], so the session is superseded, never
-/// unmounted, and a copy running on it finishes on the session it started on. The
-/// OS mount never went anywhere (the direct session is a "sneaky mount" beside it),
-/// so a `LocalPosixVolume` at the same root serves the share from here on.
-///
-/// A share with no OS mount under its session keeps the session, since nothing else could
-/// serve it: one connected in-app-only, or one whose mount went away.
-pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
-    use crate::file_system::volume::BackendKind;
-
-    let _upgrade_guard = lock_volume_upgrade(volume_id).await;
-    let manager = crate::file_system::volume::manager::get_volume_manager();
-    let Some((volume_id, current)) = manager.registered(volume_id) else {
-        return false;
-    };
-    if current.backend_kind() != BackendKind::Smb || !current.paths_are_os_visible() {
-        return false;
-    }
-    // Behind the encryption gate while "Always require SMB encryption" is on.
+/// The volume a share's system mount at `root` serves it as, without a direct session. Behind
+/// the encryption gate while "Always require SMB encryption" is on.
+pub(crate) fn os_mount_at(
+    name: &str,
+    root: &cmdr_fs::app_path::AppPath,
+) -> Option<std::sync::Arc<dyn crate::file_system::volume::Volume>> {
     // The OS path the registry read the mount's root from.
-    let Ok(mount_root) = current.root().to_native_row() else {
-        return false;
-    };
-    let Some(os_mount) = crate::network::smb_mount_gate::os_mount_volume(current.name(), &mount_root) else {
-        return false;
-    };
-    register_replacing_predecessor(&volume_id, os_mount).await;
-    // The session's watcher stopped with it, and nothing on the OS mount sees another
-    // machine's changes, so an index of this share can't go on reading as fresh.
-    crate::index_host::index().on_watch_gap(
-        cmdr_index::WatchScope::Volume(volume_id.as_str()),
-        cmdr_index::WatchGap::WatcherStopped,
-    );
-    log::info!(
-        "Handed {volume_id} back to the macOS mount at {}",
-        LogPrivate::dir_path(&mount_root)
-    );
-    true
+    let mount_root = root.to_native_row().ok()?;
+    crate::network::smb_mount_gate::os_mount_volume(name, &mount_root)
 }
 
 /// Attempts the smb2 connection for the mount `info` describes, and registers the
@@ -674,6 +668,7 @@ pub(crate) async fn try_smb_upgrade(
     password: Option<&str>,
     volume_id: &VolumeId,
 ) -> Result<(), UpgradeError> {
+    use crate::file_system::volume::Volume as _;
     use cmdr_smb::volume::connect_smb_volume;
     use std::sync::Arc;
 
@@ -735,6 +730,8 @@ pub(crate) async fn try_smb_upgrade(
     {
         Ok(volume) => {
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
+            let servers = [server, resolved_server.as_str()];
+            note_session(volume_id.as_str(), &servers, share, volume.off_switch());
             register_replacing_predecessor(volume_id, Arc::new(volume)).await;
             log::info!(
                 "Registered SmbVolume for {} (id={})",

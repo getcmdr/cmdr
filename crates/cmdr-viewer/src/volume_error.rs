@@ -57,6 +57,7 @@ pub fn map_volume_error(err: VolumeError, routed: Option<RoutedKind>, path: &App
             refusal: read_refusal(&path.wire(), path.native_if_any().as_deref()),
         },
         VolumeError::DeviceDisconnected(_) => ViewerError::DeviceDisconnected,
+        VolumeError::DirectConnectionOff(_) => ViewerError::DirectConnectionOff,
         // Whichever route read it: the container says what's locked, so the viewer
         // window prompts for that one's password and retries the open.
         VolumeError::NeedsPassword {

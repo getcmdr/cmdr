@@ -19,6 +19,7 @@ use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetwo
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::os_mount::MountError;
 use crate::network::os_mount_notice::FallbackNotice;
+use crate::network::smb_in_app_only::WayIn;
 use crate::network::{keychain, smb_upgrade};
 use crate::saved_servers::ServerConnectOutcome;
 use cmdr_fs::log_private::LogPrivate;
@@ -276,6 +277,16 @@ pub async fn connect_saved_share(
     };
     let port = row.port.unwrap_or(445);
 
+    // ❗ Before the password: a share that can't open whatever the answer asks for nothing.
+    let way_in = crate::network::smb_in_app_only::way_in(&[&address, &row.server_name], &row.share_name, port);
+    if let WayIn::SwitchedOff(scope) = way_in {
+        return ServerConnectOutcome::DirectConnectionOff {
+            server: address,
+            share: row.share_name,
+            scope,
+        };
+    }
+
     let password = match (&row.username, &secret) {
         (None, _) => None,
         (Some(_), Some(offer)) => Some(offer.secret.clone()),
@@ -289,7 +300,7 @@ pub async fn connect_saved_share(
     // connection. ❗ The cancel token is not consulted mid-dial (smb2 bounds
     // its own waits, and a landed dial is let go by the landing check below,
     // as in `mount_network_share`).
-    if crate::network::smb_in_app_only::should_connect_in_app_only(&address, &row.share_name, port) {
+    if way_in == WayIn::InAppOnly {
         let connected = crate::network::smb_in_app_only::register_smb_volume_in_app_only(
             &address,
             &row.share_name,
@@ -449,6 +460,11 @@ pub(crate) fn outcome_of(error: &MountError) -> ServerConnectOutcome {
         MountError::Timeout { .. } => ServerConnectOutcome::TimedOut,
         MountError::SignInHelperStuck { .. } => ServerConnectOutcome::SignInHelperStuck,
         MountError::Cancelled { .. } => ServerConnectOutcome::Cancelled,
+        MountError::DirectConnectionOff { server, share, scope } => ServerConnectOutcome::DirectConnectionOff {
+            server: server.clone(),
+            share: share.clone(),
+            scope: *scope,
+        },
         MountError::HostUnreachable { .. }
         | MountError::ShareNotFound { .. }
         | MountError::UnsupportedProtocol { .. }

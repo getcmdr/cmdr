@@ -460,7 +460,7 @@ pub(crate) async fn look_at_archive_holding_the_sources(
     }
     let (archive, _) = crate::archive_edit::archive_and_inner(first)?;
     // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
-    let parent = volumes.get(volume_id)?;
+    let parent = state.volume(volume_id)?;
     let look = look_at_source_archive(state, &*parent, &archive).await;
     Some((archive, look))
 }

@@ -22,7 +22,7 @@ use super::super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::super::source_binding::SourceFingerprint;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
+    CancelRollback, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
     WriteOperationStartResult, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
@@ -273,15 +273,20 @@ impl crate::Operations {
                         Ok(result) => result,
                         Err(join_error) => BulkRenameRun::failed(kept.len(), join_error.to_string()),
                     }
-                } else {
+                // By id, not by path: a bulk rename acts on the drive itself; it has no
+                // archive or `.git` routing.
+                } else if let Some(volume) = state_for_task.volume(&volume_id_for_task) {
                     bulk_rename_remote(
                         ops.host(),
+                        &volume,
                         &kept,
                         &volume_id_for_task,
                         state_for_task.intent(),
                         &recorder,
                     )
                     .await
+                } else {
+                    BulkRenameRun::failed(kept.len(), "volume unavailable".to_string())
                 };
                 let run = run.with_refused(&refused);
 
@@ -306,7 +311,22 @@ impl crate::Operations {
                     &rows_for_task,
                     &run.outcomes,
                 );
-                if run.cancelled {
+                let cut_short = (run.skipped() > 0 && !run.cancelled)
+                    .then(|| state_for_task.held_volumes.any_switched_off())
+                    .flatten();
+                if let Some(volume) = cut_short {
+                    // The rows it never got to aren't refusals to count: a person switched
+                    // the connection off under it, and the operation says so.
+                    events_for_task.emit_error(WriteErrorEvent::new(
+                        operation_id_for_task.to_string(),
+                        WriteOperationType::Rename,
+                        WriteOperationError::DirectConnectionOff {
+                            path: volume.root().wire().into_owned(),
+                            volume_name: volume.name().to_string(),
+                        },
+                    ));
+                    super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Failed);
+                } else if run.cancelled {
                     events_for_task.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id_for_task.to_string(),
                         operation_type: WriteOperationType::Rename,

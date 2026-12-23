@@ -36,6 +36,9 @@ struct WatchedRead {
     delivered: u64,
     up: Arc<AtomicBool>,
     reachable: Arc<AtomicBool>,
+    switched_off: Arc<AtomicBool>,
+    /// Its armed drop is a person's switch.
+    drops_by_switch: bool,
     bytes_read: Arc<AtomicU64>,
 }
 
@@ -43,16 +46,15 @@ impl VolumeReadStream for WatchedRead {
     fn next_chunk(&mut self) -> Fut<'_, Option<Result<Vec<u8>, VolumeError>>> {
         Box::pin(async move {
             if !self.up.load(Ordering::SeqCst) {
-                return Some(Err(VolumeError::DeviceDisconnected(
-                    "the session is down".to_owned().into(),
-                )));
+                return Some(Err(session_error(&self.switched_off)));
             }
             if self.drop_after.is_some_and(|after| self.delivered >= after) {
+                if self.drops_by_switch {
+                    self.switched_off.store(true, Ordering::SeqCst);
+                }
                 self.reachable.store(false, Ordering::SeqCst);
                 self.up.store(false, Ordering::SeqCst);
-                return Some(Err(VolumeError::DeviceDisconnected(
-                    "the session is down".to_owned().into(),
-                )));
+                return Some(Err(session_error(&self.switched_off)));
             }
             let chunk = self.inner.next_chunk().await;
             if let Some(Ok(bytes)) = &chunk {
@@ -88,6 +90,8 @@ impl OutageVolume {
             delivered: 0,
             up: Arc::clone(&self.up),
             reachable: Arc::clone(&self.reachable),
+            switched_off: Arc::clone(&self.switched_off),
+            drops_by_switch: self.drops_by_switch.load(Ordering::SeqCst),
             bytes_read: Arc::clone(&self.bytes_read),
         })
     }
@@ -97,8 +101,13 @@ impl OutageVolume {
         if self.up.load(Ordering::SeqCst) {
             Ok(())
         } else {
-            Err(VolumeError::DeviceDisconnected("the session is down".to_owned().into()))
+            Err(self.session_error())
         }
+    }
+
+    /// What a call on a session that's gone answers.
+    fn session_error(&self) -> VolumeError {
+        session_error(&self.switched_off)
     }
 
     /// Runs `call` (a delete or a rename) under whichever path-armed drop it
@@ -127,10 +136,19 @@ impl OutageVolume {
             }
             self.go_away();
             self.reconnected_elsewhere();
-            return Err(VolumeError::DeviceDisconnected("the session is down".to_owned().into()));
+            return Err(self.session_error());
         }
         self.gate()?;
         call().await
+    }
+}
+
+/// [`OutageVolume::session_error`], for a read stream, which outlives the call that
+/// opened it.
+fn session_error(switched_off: &AtomicBool) -> VolumeError {
+    match switched_off.load(Ordering::SeqCst) {
+        true => VolumeError::DirectConnectionOff("Testnas".into()),
+        false => VolumeError::DeviceDisconnected("the session is down".to_owned().into()),
     }
 }
 
@@ -179,6 +197,9 @@ impl Volume for OutageVolume {
         *self.backend.lock_ignore_poison()
     }
     fn connection_state(&self) -> Option<ConnectionState> {
+        if self.switched_off.load(Ordering::SeqCst) {
+            return Some(ConnectionState::SwitchedOff);
+        }
         Some(
             if self.needs_sign_in.load(Ordering::SeqCst) && !self.up.load(Ordering::SeqCst) {
                 ConnectionState::NeedsSignIn
@@ -194,7 +215,10 @@ impl Volume for OutageVolume {
     }
     /// Let back in when `successor` serves the same lane, as `cmdr-smb`'s is.
     fn rejoin_as_superseded(&self, successor: &dyn Volume) -> bool {
-        if !self.retirement.is_retired() || successor.lane_key() != self.lane_key() {
+        if self.switched_off.load(Ordering::SeqCst)
+            || !self.retirement.is_retired()
+            || successor.lane_key() != self.lane_key()
+        {
             return false;
         }
         if self.unmounted.swap(false, Ordering::SeqCst) {
@@ -205,6 +229,9 @@ impl Volume for OutageVolume {
     fn attempt_reconnect<'a>(&'a self) -> Fut<'a, Result<(), VolumeError>> {
         Box::pin(async move {
             self.reconnect_attempts.fetch_add(1, Ordering::SeqCst);
+            if self.switched_off.load(Ordering::SeqCst) {
+                return Err(self.session_error());
+            }
             if self.unmounted.load(Ordering::SeqCst) {
                 return Err(VolumeError::DeviceDisconnected(
                     "the volume was unmounted".to_owned().into(),
@@ -382,7 +409,7 @@ impl Volume for OutageVolume {
                 }
                 self.go_away();
                 self.reconnected_elsewhere();
-                return Err(VolumeError::DeviceDisconnected("the session is down".to_owned().into()));
+                return Err(self.session_error());
             }
             if let Some(side) = armed_for(&self.drop_at_rename_of, from) {
                 if side == RenameDrop::AfterTheServerPerformsIt {
@@ -399,7 +426,7 @@ impl Volume for OutageVolume {
                 }
                 self.go_away();
                 self.reconnected_elsewhere();
-                return Err(VolumeError::DeviceDisconnected("the session is down".to_owned().into()));
+                return Err(self.session_error());
             }
             self.under_path_drops(to, &self.drop_at_rename_onto, None, || {
                 self.inner.rename(from_app, to_app, force)
@@ -527,7 +554,7 @@ impl Volume for OutageVolume {
                     self.inner.set_modified_at(dest, Some(servers_own));
                 }
                 self.go_away();
-                return Err(VolumeError::DeviceDisconnected("the session is down".to_owned().into()));
+                return Err(self.session_error());
             }
             Ok(written)
         })

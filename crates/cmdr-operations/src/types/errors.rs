@@ -407,6 +407,15 @@ pub enum WriteOperationError {
         /// a file that had already ridden out its share of outages).
         gave_up_after_secs: Option<u64>,
     },
+    /// A person switched Cmdr's direct connection to a share this operation runs on off
+    /// (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+    /// lost connection: what it had finished stays. Its own variant so the stopped state says
+    /// whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+    DirectConnectionOff {
+        path: String,
+        /// The share, named as its volume names itself.
+        volume_name: String,
+    },
     /// A delete waited out a dropped connection, and the item it was about to
     /// delete again no longer matches what its walk listed (another kind, or
     /// another size): someone put a different file there meanwhile. The delete
@@ -725,6 +734,7 @@ macro_rules! item_path_of {
             | WriteOperationError::ConnectionInterrupted { path }
             | WriteOperationError::LinkNeedsConsent { path, .. }
             | WriteOperationError::ServerConnectionLost { path, .. }
+            | WriteOperationError::DirectConnectionOff { path, .. }
             | WriteOperationError::ChangedWhileDisconnected { path, .. }
             | WriteOperationError::ReplySignatureRefused { path, .. }
             | WriteOperationError::SmbEncryptionRequired { path }

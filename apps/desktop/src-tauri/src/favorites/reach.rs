@@ -175,7 +175,9 @@ fn reach_of_row(row: &LocationInfo, on_disk: OnDisk) -> FavoriteReach {
             ConnectionState::Saved
             | ConnectionState::Disconnected
             | ConnectionState::NeedsSignIn
-            | ConnectionState::NeedsHostKeyApproval,
+            | ConnectionState::NeedsHostKeyApproval
+            // For the moment until the system mount serves it, or it's a saved row again.
+            | ConnectionState::SwitchedOff,
         ) => return FavoriteReach::Connects,
     }
     match on_disk {

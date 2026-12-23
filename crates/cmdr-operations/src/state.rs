@@ -318,6 +318,10 @@ pub struct WriteOperationState {
     /// `in_flight_temps` welds the two and `transfer_sides` into one module
     /// cycle.
     pub(super) in_flight_ledger: Option<super::in_flight_temps::Ledger>,
+    /// The volumes it names, as they were when it was registered, which is what tells an
+    /// engine that looks one up later that a person switched it off since
+    /// ([`Self::volume`]).
+    pub(crate) held_volumes: super::held_volumes::HeldVolumes,
     /// The newest `write-progress` this operation emitted, kept so whoever has
     /// to speak for it while it stands still can re-send it
     /// ([`announce_human_wait`](Self::announce_human_wait), and the transfer
@@ -366,6 +370,16 @@ pub struct WriteOperationState {
 }
 
 impl WriteOperationState {
+    /// The volume serving `volume_id`, for an engine that looks it up once its turn came
+    /// or part-way: the registry's, unless a person switched the direct connection this
+    /// operation started on off since. Then it's that one, whose every call answers so,
+    /// ❌ never the OS mount that took its place (`held_volumes.rs`).
+    pub(crate) fn volume(&self, volume_id: &str) -> Option<Arc<dyn cmdr_fs::volume::Volume>> {
+        self.held_volumes
+            .switched_off(volume_id)
+            .or_else(|| self.scope.host().volumes().get(volume_id))
+    }
+
     /// A fresh state for a new operation that reaches its engine through
     /// `scope`. Keeps the field list out of every call site so adding new state
     /// members (like the estimator) is one-line.
@@ -418,6 +432,7 @@ impl WriteOperationState {
             rescued_landings: std::sync::Mutex::new(Vec::new()),
             kept_originals: std::sync::Mutex::new(Vec::new()),
             in_flight_ledger: None,
+            held_volumes: super::held_volumes::HeldVolumes::default(),
             last_progress: std::sync::Mutex::new(None),
             raised_totals: super::raised_totals::RaisedTotals::default(),
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),

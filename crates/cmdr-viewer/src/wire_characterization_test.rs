@@ -352,6 +352,7 @@ fn every_viewer_error_crosses_in_this_shape() {
             refusal: ReadRefusal::Phone,
         },
         ViewerError::DeviceDisconnected,
+        ViewerError::DirectConnectionOff,
         ViewerError::NotEnoughSpace {
             needed: 7,
             available: 3,
@@ -362,7 +363,7 @@ fn every_viewer_error_crosses_in_this_shape() {
     assert_eq!(raw, r##"{"kind":"sessionNotFound","sessionId":"abc"}"##);
     pin(
         &errors,
-        r##"[{"kind":"io","message":"disk said no"},{"kind":"notFound","path":"/a/b.txt"},{"kind":"isDirectory"},{"kind":"sessionNotFound","sessionId":"<masked>"},{"kind":"cancelled"},{"kind":"outOfRange"},{"kind":"timedOut"},{"kind":"stoppedResponding"},{"kind":"tooLargeToPreview","size":10,"cap":5},{"kind":"destinationIsReadOnly"},{"kind":"archive","failure":"unsupported","message":"deflate64"},{"kind":"needsPassword","container":"archive","wrongAttempt":true},{"kind":"coldStorage"},{"kind":"fileInUse"},{"kind":"linkTargetUnreachable"},{"kind":"linkNeedsConsent"},{"kind":"permissionDenied","refusal":"systemPrivacy"},{"kind":"permissionDenied","refusal":"filePermissions"},{"kind":"permissionDenied","refusal":"server"},{"kind":"permissionDenied","refusal":"phone"},{"kind":"deviceDisconnected"},{"kind":"notEnoughSpace","needed":7,"available":3}]"##,
+        r##"[{"kind":"io","message":"disk said no"},{"kind":"notFound","path":"/a/b.txt"},{"kind":"isDirectory"},{"kind":"sessionNotFound","sessionId":"<masked>"},{"kind":"cancelled"},{"kind":"outOfRange"},{"kind":"timedOut"},{"kind":"stoppedResponding"},{"kind":"tooLargeToPreview","size":10,"cap":5},{"kind":"destinationIsReadOnly"},{"kind":"archive","failure":"unsupported","message":"deflate64"},{"kind":"needsPassword","container":"archive","wrongAttempt":true},{"kind":"coldStorage"},{"kind":"fileInUse"},{"kind":"linkTargetUnreachable"},{"kind":"linkNeedsConsent"},{"kind":"permissionDenied","refusal":"systemPrivacy"},{"kind":"permissionDenied","refusal":"filePermissions"},{"kind":"permissionDenied","refusal":"server"},{"kind":"permissionDenied","refusal":"phone"},{"kind":"deviceDisconnected"},{"kind":"directConnectionOff"},{"kind":"notEnoughSpace","needed":7,"available":3}]"##,
     );
 }
 

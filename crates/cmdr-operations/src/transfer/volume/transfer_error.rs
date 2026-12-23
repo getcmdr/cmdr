@@ -199,17 +199,15 @@ impl From<PathedVolumeError> for WriteFailure {
                 message: ErrorDetail::of(e.error),
             },
             (Some(LandingAftermath::NotRecorded), _) => WriteOperationError::LandingNotRecorded { path },
-            (None, Some(lost)) => {
-                let LostConnection {
-                    volume_name,
-                    gave_up_after,
-                } = lost;
-                WriteOperationError::ServerConnectionLost {
-                    path,
-                    volume_name,
-                    gave_up_after_secs: gave_up_after.map(|waited| waited.as_secs()),
-                }
-            }
+            (None, Some(lost)) if lost.switched_off => WriteOperationError::DirectConnectionOff {
+                path,
+                volume_name: lost.volume_name,
+            },
+            (None, Some(lost)) => WriteOperationError::ServerConnectionLost {
+                path,
+                volume_name: lost.volume_name,
+                gave_up_after_secs: lost.gave_up_after.map(|waited| waited.as_secs()),
+            },
             (None, None) => map_volume_error(&path, e.role, e.error),
         };
         Self { error }
@@ -628,6 +626,11 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // names the setting, and nothing retries it (#966).
         VolumeError::EncryptionRequired(_) => WriteOperationError::SmbEncryptionRequired {
             path: context_path.to_string(),
+        },
+        // A person switched the direct connection off under it, with no wait to say so.
+        VolumeError::DirectConnectionOff(volume_name) => WriteOperationError::DirectConnectionOff {
+            path: context_path.to_string(),
+            volume_name,
         },
         // A session the transfer built (its own, or a reconnect) that the server didn't confirm or
         // couldn't encrypt: each its own stopped state, with no Retry (#1000).

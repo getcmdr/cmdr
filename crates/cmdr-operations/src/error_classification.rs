@@ -278,6 +278,7 @@ impl WriteOperationError {
             | Self::WriteNotConfirmed { .. }
             | Self::LinkNeedsConsent { .. }
             | Self::ServerConnectionLost { .. }
+            | Self::DirectConnectionOff { .. }
             | Self::ChangedWhileDisconnected { .. }
             | Self::ReplySignatureRefused { .. }
             | Self::SmbEncryptionRequired { .. }

@@ -598,6 +598,7 @@ fn a_server_connection_the_wait_gave_up_on_is_named_as_the_cause() {
         lost_at("/smb/share/photos/a.jpg").with_lost_connection(Some(LostConnection {
             volume_name: "Testnas".to_string(),
             gave_up_after: Some(std::time::Duration::from_secs(900)),
+            switched_off: false,
         })),
     );
 
@@ -631,6 +632,7 @@ fn where_the_new_data_is_outranks_a_lost_connection() {
     let mut error = lost_at("/smb/share/a.jpg").with_lost_connection(Some(LostConnection {
         volume_name: "Testnas".to_string(),
         gave_up_after: None,
+        switched_off: false,
     }));
     error.aftermath = Some(Box::new(LandingAftermath::NewDataKeptAt(
         cmdr_fs::app_path!("/smb/share/a (recovered).jpg").to_owned(),

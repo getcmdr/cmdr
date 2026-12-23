@@ -361,6 +361,14 @@ pub enum VolumeError {
     /// [`EncryptionRequired`](Self::EncryptionRequired) is Cmdr's: the same server answers the
     /// same until its settings change, so it's ❌ never retried. SMB-only.
     EncryptionUnavailable(String),
+    /// A person switched Cmdr's own connection to this share off, so Cmdr closed it and won't
+    /// open it again by itself. Carries the share's name.
+    ///
+    /// ❗ A [`transport_fault`](Self::transport_fault): what a call in flight had done is as
+    /// unknown as after any dropped connection, so whatever settles a cut-off call settles this
+    /// one. ❌ Never retried, waited out, or carried on over the OS mount, though: the answer
+    /// changes only when a person switches it on again. SMB-only.
+    DirectConnectionOff(String),
     /// The destination took every byte of a write, then never confirmed it stored
     /// them. Carries what the backend reported, for the technical-details panel.
     ///
@@ -473,6 +481,7 @@ impl ErrorLogText for VolumeError {
                 "The share only accepts encryption this connection couldn't agree on: ",
                 LogPrivate::path(path),
             ),
+            Self::DirectConnectionOff(share) => ("Direct connections are switched off: ", LogPrivate::volume(share)),
             Self::ShareListRefused(refusal) => {
                 out.write_str("Share list refused (")?;
                 out.write_str(refusal.error.kind())?;

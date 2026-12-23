@@ -109,7 +109,7 @@ macro_rules! forward_volume_methods {
             is_directory, entry_kind, read_link_target, parent_for_dot_dot, can_hold_links, create_symlink,
             node_identity, reached_node, create_file, create_directory, create_directory_all, apply_metadata,
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
-            renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state,
+            renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state, off_switch,
             connection_generation, backend_kind, namer, sign_in_prompt, retirement, on_unmount, on_superseded,
             rejoin_as_superseded,
             attempt_reconnect, reconnect_with_credentials, remember_sign_in, can_watch_listings,
@@ -370,6 +370,9 @@ macro_rules! forward_volume_methods {
     // The session.
     (@one $i:ident $w:tt, connection_state) => {
         $crate::forward_volume_methods!(@sync $i $w, connection_state() -> Option<::cmdr_fs::volume::ConnectionState>);
+    };
+    (@one $i:ident $w:tt, off_switch) => {
+        $crate::forward_volume_methods!(@sync $i $w, off_switch() -> Option<::cmdr_fs::volume::OffSwitch>);
     };
     (@one $i:ident $w:tt, connection_generation) => { $crate::forward_volume_methods!(@sync $i $w, connection_generation() -> Option<u64>); };
     (@one $i:ident $w:tt, backend_kind) => { $crate::forward_volume_methods!(@sync $i $w, backend_kind() -> ::cmdr_fs::volume::BackendKind); };

@@ -159,6 +159,9 @@ The SMB backend's own decisions moved with its code: `crates/cmdr-smb/DETAILS.md
 - **`on_superseded`**: a NEWER instance took this volume's id in the `VolumeManager`, but the device is still there.
   Sole caller: `network::smb_upgrade::register_replacing_predecessor`.
 
+A third way for a session to end is neither: a person switches the direct connection off, and `Volume::off_switch` closes
+it under everyone holding it, superseded instances included (`crates/cmdr-smb/DETAILS.md` § "Switched off by a person").
+
 Both record the same fact through the same flag, `SmbVolumeInner::retirement` (a `cmdr_fs::volume::Retirement`): this
 share no longer owns its volume id. The registry sets it too, for the third way out that neither hook covers — a volume
 REMOVED without being replaced or unmounted (an eject, the last mount root of a share going away). Everything that reads

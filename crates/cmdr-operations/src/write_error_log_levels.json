@@ -471,6 +471,14 @@
     {
       "level": "warn",
       "error": {
+        "type": "direct_connection_off",
+        "path": "/Volumes/public/photos/2026/DSC09241.arw",
+        "volumeName": "public"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "smb_encryption_required",
         "path": "/Volumes/public/photos/2026/DSC09241.arw"
       }

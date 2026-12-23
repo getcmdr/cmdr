@@ -202,8 +202,8 @@ async fn run_volume_delete(
     expected_sources: Option<&ExpectedSources>,
     originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
-    // Plain `get`: `delete_files_start` sent an in-zip batch to the archive-edit driver.
-    let Some(volume) = state.scope().host().volumes().get(volume_id) else {
+    // By id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
+    let Some(volume) = state.volume(volume_id) else {
         let first_source = sources
             .first()
             .map_or_else(|| volume_id.to_string(), |p| failed_path_text(p));

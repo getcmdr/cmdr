@@ -64,6 +64,23 @@ fn a_disconnected_device_says_so_on_every_route() {
     }
 }
 
+/// A switched-off direct connection reads as itself on every route: nothing dropped, and
+/// nothing is wrong with the file.
+#[test]
+fn a_switched_off_direct_connection_says_so_on_every_route() {
+    for routed in ROUTES {
+        assert_eq!(
+            map_volume_error(
+                VolumeError::DirectConnectionOff("share".into()),
+                routed,
+                app("/Volumes/share/a.pdf")
+            ),
+            ViewerError::DirectConnectionOff,
+            "routed: {routed:?}"
+        );
+    }
+}
+
 #[test]
 fn a_local_path_outside_every_privacy_gate_is_the_files_own_permissions() {
     assert_eq!(

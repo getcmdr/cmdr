@@ -368,6 +368,13 @@ impl OperationManager {
                 manager.broadcast_changed();
             }
         });
+        state.held_volumes.note(
+            descriptor
+                .volume_ids
+                .iter()
+                .filter_map(|id| Some((id.clone(), self.host.volumes().get(id)?)))
+                .collect(),
+        );
         self.registry.insert(operation_id.clone(), Arc::clone(&state));
 
         // Claim the confirming dialog's preview before the record exists, so a

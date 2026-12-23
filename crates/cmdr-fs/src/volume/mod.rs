@@ -1050,6 +1050,13 @@ pub trait Volume: Send + Sync {
         None
     }
 
+    /// The switch that closes this volume's session for good when a person turns Cmdr's
+    /// own connection off ([`OffSwitch`]). `None` for a backend no such switch covers,
+    /// which is all of them but SMB.
+    fn off_switch(&self) -> Option<OffSwitch> {
+        None
+    }
+
     /// Called when the volume is about to be unmounted/unregistered.
     ///
     /// Implementations can use this to clean up resources (disconnect network
@@ -2887,6 +2894,7 @@ mod locked_container;
 pub mod mkdir_all;
 pub mod mtp_ids;
 mod node_identity;
+mod off_switch;
 mod password_locked;
 pub mod patching;
 pub mod path_grammar;
@@ -2961,6 +2969,7 @@ pub use listing_tally::{ListingPhase, ListingProgress};
 pub use locked_container::LockedContainer;
 pub use mkdir_all::{LeadsTo, MadeDirectories, MakesDirectories};
 pub use node_identity::NodeIdentity;
+pub use off_switch::{OffSwitch, SwitchesOff};
 pub use password_locked::{PasswordForgotten, PasswordLocked, UnlockOutcome};
 pub use patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_mutation, patch_renamed};
 pub use read_stream::{ExtractStep, SequentialExtract, StoredProgress, VolumeRandomReader, VolumeReadStream};

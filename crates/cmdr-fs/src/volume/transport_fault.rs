@@ -33,12 +33,43 @@ pub enum TransportFault {
     /// person's pause caused it, so a retry policy ❌ must not count it as a
     /// failed attempt.
     PauseOutlasted,
+    /// A person switched the connection off while the call ran
+    /// ([`VolumeError::DirectConnectionOff`]). Its outcome is unknown, like any
+    /// cut-off call's, but ❌ nothing may run it again or wait for the
+    /// connection: [`Self::may_pass`] says so.
+    SwitchedOff,
     /// The OS reported a dropped link ([`OsErrorClass::is_transport`]), typically
     /// from an OS-mounted network share. Carries its class.
     OsTransport(OsErrorClass),
 }
 
+impl TransportFault {
+    /// Whether the link may come back by itself, so running the call again or
+    /// waiting for the connection makes sense. ❗ A policy that does either asks
+    /// this, ❌ not only whether there was a fault.
+    #[must_use]
+    pub fn may_pass(self) -> bool {
+        match self {
+            Self::SwitchedOff => false,
+            Self::Timeout
+            | Self::ConnectionLost
+            | Self::SessionReset
+            | Self::StaleHandle
+            | Self::PauseOutlasted
+            | Self::OsTransport(_) => true,
+        }
+    }
+}
+
 impl VolumeError {
+    /// Whether this is a transport fault that may pass by itself, which is what
+    /// running the call again, waiting for the connection, or keeping a partial to
+    /// carry on from all bet on ([`TransportFault::may_pass`]).
+    #[must_use]
+    pub fn is_a_fault_that_may_pass(&self) -> bool {
+        self.transport_fault().is_some_and(TransportFault::may_pass)
+    }
+
     /// The transport fault this error is, or `None` for a refusal, a fact about
     /// the data, or a person's decision.
     ///
@@ -53,6 +84,7 @@ impl VolumeError {
             Self::DeviceSessionReset(_) => Some(TransportFault::SessionReset),
             Self::StaleDestinationHandle(_) => Some(TransportFault::StaleHandle),
             Self::PauseOutlasted(_) => Some(TransportFault::PauseOutlasted),
+            Self::DirectConnectionOff(_) => Some(TransportFault::SwitchedOff),
             Self::IoError {
                 raw_os_error: Some(_), ..
             } => self

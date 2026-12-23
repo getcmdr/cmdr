@@ -120,6 +120,7 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 
+use super::held_volumes::is_switched_off;
 use super::state::WriteOperationState;
 use super::sync_primitives::{self as primitives, Mutex, MutexGuard, Once, mpsc, thread};
 use cmdr_fs::log_private::LogPrivate;
@@ -547,12 +548,24 @@ pub(super) fn retire<A: Listed>(state: &WriteOperationState, record: &TrackedRec
 /// answers for it, since the boot volume never "arrives".
 pub(super) fn keep_for_arrival<A: Listed>(state: &WriteOperationState, record: TrackedRecord<A>) {
     record.absolute.unlist(state);
-    if record.record.volume_id().is_none() {
+    let Some(volume_id) = record.record.volume_id().map(str::to_string) else {
         return;
-    }
+    };
     let ledger = Ledger::of(state);
+    let host = state.scope().host_arc();
     ledger.store().pending.insert(record.record);
-    ledger.ensure_arrival_listener(state.scope().host_arc());
+    ledger.ensure_arrival_listener(host);
+    // A share whose direct connection a person switched off may be served over its OS
+    // mount already: the arrival this would wait for came and went, so settle it now. The
+    // sweep only finishes what the operation left, under its own rules, ❌ it copies nothing.
+    let taken_over = state.held_volumes.switched_off(&volume_id).is_some()
+        && host
+            .volumes()
+            .get(&volume_id)
+            .is_some_and(|serving| !is_switched_off(serving.as_ref()));
+    if taken_over {
+        sweep::on_volume_arrival(ledger, host, &volume_id);
+    }
 }
 
 /// [`keep_for_arrival`] for a temp [`track_temp`] recorded in `home`, whose

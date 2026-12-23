@@ -251,8 +251,13 @@ impl SmbVolumeInner {
         SelfHandle::new(self.me.clone())
     }
 
-    /// Returns the current connection state.
+    /// Returns the current connection state. A switched-off share is down whatever its
+    /// cell says: a reconnect that was installing as the switch flipped may still
+    /// restore the cell, on a session that's already closed.
     pub(super) fn connection_state(&self) -> ConnectionState {
+        if self.is_switched_off() {
+            return ConnectionState::Disconnected;
+        }
         self.state.state()
     }
 

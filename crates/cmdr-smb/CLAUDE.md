@@ -6,7 +6,7 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 ## Module map
 
 - `src/volume/`: the backend — `mod.rs` (structs), `volume_impl.rs` (the whole `impl Volume`), and one module per
-  concern (`session`/`reconnect`, `scan_pool`, `watcher/`, `testing`: Docker fixtures).
+  concern (`session`/`reconnect`, `scan_pool`, `watcher/`, `testing`).
 - `src/{types,errors,connection}.rs`: share-listing vocabulary, `smb2::Error` classification, the address builder,
   re-exported at the root.
 
@@ -20,6 +20,7 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
   `SmbVolumeInner::self_handle()`, ❌ never the volume id (the SUCCESSOR's after a swap).
 - **A replaced volume is SUPERSEDED, never unmounted**: `on_superseded` retires the id-scoped parts and leaves the
   session to transfers still holding an `Arc`. ❌ A promotion calls neither hook on the replaced instance.
+- **Fallible `Volume` methods run through `guarded`** (`switched_off.rs`).
 - **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: smb2 browses on past a dead mount, so a drag
   fails silently.
 - **The write path** (DETAILS § Decisions): an OWNED `FileWriter` on a cloned `Connection` (❌ never under the session
@@ -39,8 +40,7 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 - **smb2 bounds every wait itself**: ❌ no timeout layer of ours.
 - **A path call follows a DFS link only via `or_through_link`**; ❌ a bare `Tree` call fails there.
 - **Every `ClientConfig` ends `..encryption::session_config()`**, ❌ never `..Default::default()`.
-- ❗ **A link to another host sends nothing until a person allows the pair** (`link_consent.rs`, DETAILS § "Signing in
-  through a link"): ❌ never `FollowAll`.
+- ❗ **A link to another host sends nothing until a person allows the pair** (`link_consent.rs`): ❌ never `FollowAll`.
 - **An xattr is a named stream** (`xattrs.rs`): ❌ never `remove_xattr` to clear a Finder tag (a QNAP keeps it). A copy
   writes them BEFORE its dates.
 - **A delete takes its AppleDouble `._` sidecar** (`apple_double.rs`); ❌ never on a share without streams.

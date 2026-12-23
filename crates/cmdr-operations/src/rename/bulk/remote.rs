@@ -2,6 +2,8 @@
 //! named by its app paths, and a hop is announced at each end's local twin, if any
 //! (`BulkRenameRecorder::note_write_on`). The local engine (`bulk.rs`) renames on the disk.
 
+use std::sync::Arc;
+
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::Volume;
 
@@ -14,15 +16,12 @@ use super::{BulkRenameOutcome, BulkRenameRow, BulkRenameRun, complete_noop_rows,
 
 pub(super) async fn bulk_rename_remote(
     host: &EngineHost,
+    volume: &Arc<dyn Volume>,
     rows: &[BulkRenameRow],
     volume_id: &str,
     intent: &IntentCell,
     recorder: &BulkRenameRecorder,
 ) -> BulkRenameRun {
-    // Plain `get`: a bulk rename acts on the drive itself; it has no archive or `.git` routing.
-    let Some(volume) = host.volumes().get(volume_id) else {
-        return BulkRenameRun::failed(rows.len(), "volume unavailable".to_string());
-    };
     let mut outcomes = vec![BulkRenameOutcome::Skipped; rows.len()];
     let mut active = Vec::with_capacity(rows.len());
     for row in rows {

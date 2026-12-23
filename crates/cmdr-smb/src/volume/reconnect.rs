@@ -85,7 +85,7 @@ impl SmbVolumeInner {
         // id-scoped: it feeds the listing cache and the index for that id, and
         // its death path drives that id's reconnect. Spawning one here would have
         // a retired share driving somebody else's state.
-        if self.is_retired() {
+        if self.is_retired() || self.unmounted.load(Ordering::Relaxed) {
             return;
         }
 
@@ -121,10 +121,15 @@ impl SmbVolumeInner {
         let replaces = self.retired_watcher_session.lock_ignore_poison().take();
         // The address resolves inside the task (`smb_addr` may ask the resolver for a
         // `.local` name), so spawning stays synchronous.
-        self.host.runtime().spawn(async move {
-            let addr = smb_addr(&server, port).await;
-            super::watcher::run_smb_watcher(addr, share, username, password, volume, replaces, cancel_rx).await;
-        });
+        // Switched off, it's dropped where it stands, and its session with it: a close
+        // over the wire would be one more thing on a connection that's meant to be gone.
+        let switched_off = self.switched_off.clone();
+        self.host
+            .runtime()
+            .spawn(switched_off.run_until_cancelled_owned(async move {
+                let addr = smb_addr(&server, port).await;
+                super::watcher::run_smb_watcher(addr, share, username, password, volume, replaces, cancel_rx).await;
+            }));
 
         if let Ok(mut guard) = self.watcher_cancel.lock() {
             *guard = Some(cancel_tx);
@@ -144,7 +149,7 @@ impl SmbVolumeInner {
     ///   backoff cycle, the watcher-death loop below, or a transfer waiting for this share to come
     ///   back, `crates/cmdr-operations/src/transfer/volume_outage.rs` in the app).
     pub(super) async fn do_attempt_reconnect(&self) -> Result<(), VolumeError> {
-        self.reconnect_once(None).await.map(|_| ())
+        self.unless_switched_off(self.reconnect_once(None)).await.map(|_| ())
     }
 
     /// Rebuilds the main session `closed`, which the server hung up on while it
@@ -158,7 +163,9 @@ impl SmbVolumeInner {
             "SmbVolumeInner::revive_idle_closed(share={:?}): the server closed the idle connection; reconnecting in place",
             LogPrivate::volume(&self.share_name)
         );
-        self.reconnect_once(Some(closed)).await.map(|_| ())
+        self.unless_switched_off(self.reconnect_once(Some(closed)))
+            .await
+            .map(|_| ())
     }
 
     /// Whether the installed main session is `closed` and its connection is torn
@@ -326,6 +333,14 @@ impl SmbVolumeInner {
         // error from the old one can no longer mark anything lost.
         let generation = {
             let mut session_guard = self.session.lock().await;
+            // ❗ Asked again under the lock: whoever closes the share sets the flag and
+            // then takes the session out under this same lock, so a session installed
+            // here either sees the flag or is the one taken out.
+            if self.unmounted.load(Ordering::Relaxed) {
+                return Err(VolumeError::DeviceDisconnected(
+                    "SMB volume was unmounted during reconnect".into(),
+                ));
+            }
             // Under the session lock, so no reader sees the new client paired with
             // the old connection's liveness or the reverse for longer than it takes
             // to swap a pointer.
@@ -382,7 +397,7 @@ impl SmbVolumeInner {
             params_w.password = sign_in.secret.clone();
         }
         // `None`: a session was already live, so nothing proved these credentials.
-        let Some(connected_with) = self.reconnect_once(None).await? else {
+        let Some(connected_with) = self.unless_switched_off(self.reconnect_once(None)).await? else {
             return Ok(SignedIn::NOTHING_FILED);
         };
         Ok(self.file_sign_in(&connected_with, &sign_in).await)
@@ -439,7 +454,8 @@ pub(super) const WATCHER_DEATH_RECONNECT_BACKOFF: [Duration; 6] = [
 /// (`EncryptionRequired`): the server answers the same until it or the setting
 /// changes, and the pane already says why. So are a negotiation the server didn't
 /// confirm (`NegotiationInvalid`) and a share whose encryption the session couldn't
-/// agree on (`EncryptionUnavailable`), for the same reason (#931). Everything else
+/// agree on (`EncryptionUnavailable`), for the same reason (#931). So is a connection a
+/// person switched off (`DirectConnectionOff`). Everything else
 /// (network down, timeout, server rebooting) is transient.
 pub(super) fn reconnect_backoff_should_give_up(err: &VolumeError) -> bool {
     matches!(
@@ -448,6 +464,7 @@ pub(super) fn reconnect_backoff_should_give_up(err: &VolumeError) -> bool {
             | VolumeError::EncryptionRequired(_)
             | VolumeError::NegotiationInvalid(_)
             | VolumeError::EncryptionUnavailable(_)
+            | VolumeError::DirectConnectionOff(_)
     )
 }
 

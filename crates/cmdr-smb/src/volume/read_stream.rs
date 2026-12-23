@@ -480,7 +480,7 @@ impl SmbVolume {
                         LogPrivate::file_path(&smb_path_owned),
                         e
                     );
-                    let _ = opened_tx.send(Err(map_smb_error(e, &display_path)));
+                    let _ = opened_tx.send(Err(share.named_if_switched_off(map_smb_error(e, &display_path))));
                     return;
                 }
             };
@@ -530,6 +530,12 @@ impl SmbVolume {
                             LogPrivate::file_path(&smb_path_owned),
                             delivered
                         );
+                        break;
+                    }
+                    // The person's switch, ❌ not a loss to carry on after. It also ends a
+                    // download through a DFS link, whose connection only it owns.
+                    () = share.switched_off.cancelled() => {
+                        let _ = chunk_tx.send(Err(share.switched_off_error())).await;
                         break;
                     }
                     chunk = download.next_chunk() => match chunk {
@@ -588,7 +594,8 @@ impl SmbVolume {
                                 LogPrivate::file_path(&smb_path_owned),
                                 failure
                             );
-                            let _ = chunk_tx.send(Err(map_smb_error(failure, &display_path))).await;
+                            let failure = share.named_if_switched_off(map_smb_error(failure, &display_path));
+                            let _ = chunk_tx.send(Err(failure)).await;
                             break;
                         }
                         None => break, // download complete (a file that shrank ends here)

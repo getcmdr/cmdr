@@ -112,6 +112,8 @@ mod smb_mount_identity;
 pub(crate) mod smb_connect_directly;
 // The per-share "Use Cmdr's fast direct connection" switch, and the pane-open upgrade.
 pub(crate) mod smb_direct_switch;
+// What a person switched off: which switch covers a share, and closing the sessions it covers.
+pub(crate) mod smb_direct_off;
 pub(crate) mod smb_pane_upgrade;
 // "Always require SMB encryption": the setting OR the policy, pushed into every SMB session.
 pub mod smb_encryption;

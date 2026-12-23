@@ -191,14 +191,14 @@ on", not by watching a number.
   `random_reader` (one held-open `FileReader` read by offset, which the file viewer keeps for a whole session, #303, and
   a remote archive's byte source for one parse or entry read), `resume` (how a held handle waits for the session after
   the one it lost), `scan`, `scan_pool`, `transfer_session` (the extra session byte-moving calls ride), `dfs_links` (any
-  call through a DFS link inside the share), `link_watch` (a shown link's own watch), `watcher`, `foreground_yield`,
-  `links` (what a stat reads as through a link), `slow_calls` (the rolled-up `warn` for a metadata call the server held
-  over a second), `space_refusal` (§ "A share that refuses the space query"), `attributes` (Hidden and Locked by path),
-  `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a deleted file's `._` sidecar), and the
-  stateless `mapping`. Splitting further needs a responsibility you can name the same way; a line count is not one.
-  `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of them had widened a visibility or
-  torn a struct from its trait impl to do it. These carry the same `pub(super)` the crate already used and leave no
-  module reaching into another's internals.
+  call through a DFS link inside the share), `link_watch` (a shown link's own watch), `switched_off` (§ "Switched off by
+  a person"), `watcher`, `foreground_yield`, `links` (what a stat reads as through a link), `slow_calls` (the rolled-up
+  `warn` for a metadata call the server held over a second), `space_refusal` (§ "A share that refuses the space query"),
+  `attributes` (Hidden and Locked by path), `xattrs` (`Volume`'s xattr methods, over named streams), `apple_double` (a
+  deleted file's `._` sidecar), and the stateless `mapping`. Splitting further needs a responsibility you can name the
+  same way; a line count is not one. `e5ea10d02` reverted four splits invented to satisfy the counter, and every one of
+  them had widened a visibility or torn a struct from its trait impl to do it. These carry the same `pub(super)` the
+  crate already used and leave no module reaching into another's internals.
 - **`volume/foreground_yield.rs` answers "should a background transfer stand aside?" from the WORK, not the transport.**
   MTP has an explicit holder for its single scarce USB pipe; SMB frames just interleave over a connection, so there is
   nothing on the transport to count. It survives the transfer session because the copy and the pane still share the link
@@ -414,6 +414,28 @@ instance is RETIRED (the registry let it go; a registered one isn't a holder's t
 `unmounted`, leaving the instance exactly as `on_superseded` would: retired, so the watcher, the scan pool, the link
 watches, and the id's events stay off, but its own reconnect and transfer session work for its holders, on its OWN
 credentials, until the last `Arc` drops. Cells: `reconnect_test.rs` `an_unmounted_share_*`.
+
+### Switched off by a person
+
+`Volume::off_switch` hands the app the way to close this share's sessions for good when a person switches direct
+connections off (`switched_off.rs`; which sessions and when: `apps/desktop/src-tauri/src/network/DETAILS.md` § "Switched
+off closes at once"). It holds the share's inner weakly, so it reaches the session whichever instance is registered, and
+is spent once the last holder lets go.
+
+- **It isn't an unmount and isn't a drop.** The share may be fine, and served another way a moment later, so everything
+  on this one answers `VolumeError::DirectConnectionOff` and the state reads `ConnectionState::SwitchedOff`. That error
+  IS a transport fault, because what a cut-off call did is as unknown as after a drop and has to be settled the same
+  way; it's the one `TransportFault` that `may_pass` says no to, so nothing retries it or waits it out.
+- **Calls in flight end there** (`SmbVolume::guarded`, which every fallible trait method runs through): dropped where
+  they stand, ❌ never left to a server that may take its time answering. ❗ A new trait method that touches the wire
+  goes through it too.
+- **In this order**: the reason, then `unmounted` (which every reconnect, pool, and lease already asks), then the
+  connections, with no await before the last one reachable without a lock is dead. So whatever fails from there on is
+  named, and nothing dials in between.
+- **One-way.** `rejoin_as_superseded` refuses it, `attempt_reconnect` answers it, and a reconnect already dialing checks
+  again under the session lock before it installs anything.
+
+Pinned by `switched_off_test.rs` on the in-memory server.
 
 ### Carrying a handle across a reconnect
 
@@ -2141,8 +2163,8 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
   limit, the single-shot write promise, and which errors let the cleanup delete), `scan_test.rs` (the progress ticker),
   `resume_test.rs` (when a held handle gets a try at the next session, and when it stops), `retirement_test.rs`,
-  `watcher/archive_refresh_test.rs`, and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run
-  by default.
+  `watcher/archive_refresh_test.rs`, `switched_off_test.rs` (against the in-memory server below), and the inline
+  `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
 - `host_seam_test.rs` — the PACE of what this backend tells the listing seam, which no type can hold: one call per
   mutation, none per directory entry. Its server-free cells pin the addressing and that an un-stattable creation patches
   nothing; its Docker cell seeds a directory, walks it with a listing and a copy scan, and asserts
@@ -2223,10 +2245,15 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   reports it, deleting it leaves its target, a selected folder symlink scans and reads as its folder, Samba's listing
   doesn't mark it, and `entry_kind` names it in one frame (§ "Junctions and symlinks").
 - `conformance_test.rs` — the `cmdr_fs::volume::conformance` promises, answered by a real server rather than an
-  in-process double (SMB has none): `STATUS_DIRECTORY_NOT_EMPTY`, `STATUS_OBJECT_NAME_COLLISION`,
-  `STATUS_OBJECT_NAME_NOT_FOUND`. That last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own
-  cache-aware listing but reads a `NotFound` from it as an empty conflict list, which is the trait's contract for every
-  backend (`Volume::scan_for_conflicts`), so pasting into a folder the transfer is about to create isn't refused.
+  in-process double: `STATUS_DIRECTORY_NOT_EMPTY`, `STATUS_OBJECT_NAME_COLLISION`, `STATUS_OBJECT_NAME_NOT_FOUND`. That
+  last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own cache-aware listing but reads a `NotFound`
+  from it as an empty conflict list, which is the trait's contract for every backend (`Volume::scan_for_conflicts`), so
+  pasting into a folder the transfer is about to create isn't refused.
+- `src/volume/testing/memory_server.rs`: `MemorySmbServer`, real SMB 2.1 frames on a loopback port over files in memory,
+  for what no container can do: stop at a chosen request, before or after performing it, for as long as a test needs
+  (`hold`), and say how many connections are open. No sleeps, no Docker. ❌ It decides nothing a real server decides
+  (signing, encryption, DFS, xattrs, change events), so a promise about those stays in the Docker suites. Behind the
+  `testing` feature, so the app's `apps/desktop/src-tauri/src/network/smb_switched_off_test.rs` drives it too.
 - `frame_proxy.rs`: a test-only SMB-aware TCP proxy that hands each message to a rewriter, for playing a server no
   fixture is (unsigned guest traffic only).
 - `credit_cap_proxy.rs`: a `frame_proxy.rs` that rewrites credit grants so a connection's credit window (unspent plus in
