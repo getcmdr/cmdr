@@ -609,6 +609,43 @@ fn v10_migration_leaves_older_rows_with_no_word_of_a_file_that_came_home() {
     ));
 }
 
+/// The step that lets a row wait for its write changes no older row, and an older build refuses the
+/// file from there on, with every row left as it was.
+#[test]
+fn the_pending_outcome_leaves_older_rows_alone_and_an_older_build_refuses_the_file() {
+    let step = MIGRATIONS
+        .iter()
+        .position(|step| step.description.contains("pending"))
+        .expect("the step is on the ladder");
+    let (older, up_to_it) = (&MIGRATIONS[..step], &MIGRATIONS[..=step]);
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, older).expect("migrate to the version before");
+    let before = read_operation_items(&conn, "op", 10).expect("rows");
+
+    run_migrations(&conn, up_to_it).expect("the step");
+
+    let version = MIGRATIONS[step].version;
+    assert_eq!(read_schema_version(&conn).expect("version"), version);
+    assert!(!before.is_empty());
+    assert_eq!(read_operation_items(&conn, "op", 10).expect("rows"), before);
+
+    conn.execute_batch("UPDATE operation_items SET outcome = 'pending';")
+        .expect("this build waits on a write");
+    assert!(matches!(
+        run_migrations(&conn, older),
+        Err(OperationLogStoreError::SchemaDowngrade { found, .. }) if found == version
+    ));
+    assert_eq!(
+        read_schema_version(&conn).expect("version"),
+        version,
+        "refused, and untouched"
+    );
+    let after = read_operation_items(&conn, "op", 10).expect("rows");
+    assert_eq!(after.len(), before.len());
+    assert!(after.iter().all(|row| row.outcome == ItemOutcome::Pending));
+}
+
 /// The startup reconcile's two reads never scan a table: the original's rows come off
 /// `operation_items_op_seq` (by `op_id`), and its inverses off `operations_rolls_back`
 /// then each inverse's rows off the same item index. A bare `SCAN operation_items`

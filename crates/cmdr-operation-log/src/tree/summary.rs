@@ -161,7 +161,7 @@ impl RowFacts {
                 (ItemOutcome::RolledBack, _) => t.units_rolled_back = 1,
                 (ItemOutcome::Skipped, Some(_)) => t.units_held_back = 1,
                 (ItemOutcome::Failed, _) | (ItemOutcome::Skipped, None) => t.units_unfinished = 1,
-                (ItemOutcome::Done, _) => {}
+                (ItemOutcome::Done | ItemOutcome::Pending, _) => {}
             }
         }
         t

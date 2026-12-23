@@ -98,6 +98,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_items.came_home: a move back whose file is home while its moved copy stayed",
         up: migrate_v10_came_home,
     },
+    Migration {
+        version: 11,
+        description: "operation_items.outcome may read pending: a metadata write recorded before it happens",
+        up: migrate_pending_outcome,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -439,4 +444,14 @@ fn migrate_v9_source_mtime(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// row, never filtered on. Constant-time on any journal.
 fn migrate_v10_came_home(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch("ALTER TABLE operation_items ADD COLUMN came_home TEXT;")
+}
+
+/// A row's `outcome` may read `pending`: a tag write or an attributes change is recorded before it
+/// happens (#2139).
+///
+/// Nothing to transform: `outcome` is free text, and no older row is pending. The step is here for
+/// its number alone. An older build can't read the token, and would show or drop such a row, so it
+/// has to refuse the file.
+fn migrate_pending_outcome(_tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    Ok(())
 }
