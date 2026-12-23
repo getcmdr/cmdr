@@ -57,7 +57,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   (statfs-based, no volume enumeration), `resolve_location`. The latter two share one `resolve_path_to_volume` body
   (protocol dispatch for `mtp://` / `smb://` plus the local `statfs` branch), so a virtual path resolves the same way
   for both; `resolve_path_volume` returns the `VolumeInfo`, `resolve_location` maps it to a `Location` (`volume_id` +
-  the input path). `resolve_location` is the canonical path→volume resolver for navigation edges: the `Location` type
+  the input path, a `~/…` one made absolute: a pane checks its path against its volume's root as text, and `~/…` is
+  under no root). `resolve_location` is the canonical path→volume resolver for navigation edges: the `Location` type
   lives in `crate::location` (shared across all three platform backends) and is the specta-export vehicle that lands
   `Location` + `ResolveLocationResult` in `bindings.ts`. The frontend wraps it as `resolveLocation`
   (`#lib/tauri-commands/storage.ts`, with the outer FE timeout layer) and

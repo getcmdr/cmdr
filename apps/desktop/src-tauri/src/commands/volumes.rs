@@ -124,7 +124,8 @@ pub(super) async fn resolve_path_volume_with_timeout(path: String, fs_timeout: D
 /// protocol dispatch with `resolve_path_volume`, so `mtp://` / `smb://` virtual
 /// paths resolve correctly (calling `resolve_path_volume_fast` alone would
 /// return `None` for them). `location: None` means no volume contains the path;
-/// `timed_out: true` means the filesystem didn't respond.
+/// `timed_out: true` means the filesystem didn't respond. A `~/…` path comes back
+/// absolute, and any other path as asked.
 #[tauri::command]
 #[specta::specta]
 pub async fn resolve_location(path: String) -> ResolveLocationResult {
@@ -136,6 +137,9 @@ pub async fn resolve_location(path: String) -> ResolveLocationResult {
 /// CPU-saturated box can't trip `timed_out` before the (sub-millisecond) mount-table
 /// closure is even scheduled onto the blocking pool — the flake source.
 async fn resolve_location_inner(path: String, fs_timeout: Duration) -> ResolveLocationResult {
+    // ❗ A pane checks its path against its volume's root as text, and `~/…` is under no root: its
+    // landing counted as foreign, so Escape during the next load skipped back past that folder.
+    let path = cmdr_fs::tilde::expand_tilde(&path);
     let (volume, timed_out) = resolve_path_to_volume(path.clone(), fs_timeout).await;
     ResolveLocationResult {
         location: volume.map(|v| Location { volume_id: v.id, path }),
@@ -319,19 +323,18 @@ mod tests {
     /// A search result's folder reads `~/…` (`home_relative_parent`), and its path pills send that
     /// back. macOS's `statfs` finds no `~`, so there it resolved to no volume at all.
     #[tokio::test]
-    async fn resolve_location_of_a_home_relative_path_returns_the_drive_holding_home() {
+    async fn resolve_location_of_the_home_shorthand_names_the_folder_and_its_drive() {
         let home = cmdr_fs::tilde::expand_tilde("~");
-        let expected = resolve_location_inner(home, TEST_FS_TIMEOUT).await;
+        let direct = resolve_location_inner(home.clone(), TEST_FS_TIMEOUT).await;
 
         let result = resolve_location_inner("~".to_string(), TEST_FS_TIMEOUT).await;
 
         let location = result.location.expect("the home folder is on a volume");
         assert_eq!(
             Some(location.volume_id),
-            expected.location.map(|location| location.volume_id)
+            direct.location.map(|location| location.volume_id)
         );
-        // Kept as asked: a pane shows and stores `~` paths as they are.
-        assert_eq!(location.path, "~");
+        assert_eq!(location.path, home);
     }
 
     #[tokio::test]

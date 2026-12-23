@@ -6046,7 +6046,8 @@ export const commands = {
    *  protocol dispatch with `resolve_path_volume`, so `mtp://` / `smb://` virtual
    *  paths resolve correctly (calling `resolve_path_volume_fast` alone would
    *  return `None` for them). `location: None` means no volume contains the path;
-   *  `timed_out: true` means the filesystem didn't respond.
+   *  `timed_out: true` means the filesystem didn't respond. A `~/…` path comes back
+   *  absolute, and any other path as asked.
    */
   resolveLocation: (path: string) => __TAURI_INVOKE<ResolveLocationResult>('resolve_location', { path }),
   // Gets the default volume ID (root filesystem).
