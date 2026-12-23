@@ -56,3 +56,52 @@ async fn a_disconnected_share_promises_nothing_about_single_shot_writes() {
     assert!(vol.supports_unknown_length_writes());
     assert!(!vol.write_is_single_shot(StreamLength::Unknown).await);
 }
+
+/// The cleanup deletes by name at what may be the user's real filename, so only
+/// an error that PROVES our CREATE emptied it may ask for one: the server
+/// refusing the WRITE or the FLUSH, which smb2 reports only once that frame's
+/// CREATE went through.
+#[test]
+fn only_a_refused_write_or_flush_proves_our_create_emptied_the_name() {
+    use smb2::types::Command;
+    use smb2::types::status::NtStatus;
+    let refused = |command| smb2::Error::Protocol {
+        status: NtStatus::DISK_FULL,
+        command,
+    };
+
+    for command in [Command::Write, Command::Flush] {
+        assert!(
+            create_succeeded_but_write_failed::<()>(&Err(refused(command))),
+            "{command:?}"
+        );
+    }
+
+    // Commands that run before any CREATE (following a DFS link sends the last
+    // four). smb2 wraps those refusals in an error of its own today; the
+    // cleanup mustn't depend on it.
+    for command in [
+        Command::Create,
+        Command::Ioctl,
+        Command::Negotiate,
+        Command::SessionSetup,
+        Command::TreeConnect,
+    ] {
+        assert!(
+            !create_succeeded_but_write_failed::<()>(&Err(refused(command))),
+            "a refused {command:?} wrote nothing, so whatever has the name isn't ours"
+        );
+    }
+    for error in [
+        // A cut-short WRITE and a reply smb2 couldn't read, told apart only by
+        // the message (`cut_short_write_integration_test.rs`).
+        smb2::Error::InvalidData {
+            message: "the server wrote 2 of the 3 bytes a WRITE sent".into(),
+        },
+        smb2::Error::Disconnected,
+        smb2::Error::Timeout,
+    ] {
+        assert!(!create_succeeded_but_write_failed::<()>(&Err(error)));
+    }
+    assert!(!create_succeeded_but_write_failed(&Ok(3)));
+}
