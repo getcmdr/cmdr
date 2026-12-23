@@ -33,6 +33,7 @@ restic backup's snapshots: the overlay row, the parked hub, and the write guards
 - `file_provider_actions/`: every provider's own File Provider actions in the file context menu (Dropbox, Google Drive,
   MacDroid, any provider).
 - `default_app.rs`: Enter's open in the default app (§ "Default app").
+- `open_selection/`: Enter on several selected files, each app started once with its own (§ "Opening a selection").
 - `open_with.rs`: the "Open with" candidate apps (macOS's half in `open_with_macos.rs`). `send_to/`: the apps "Open
   with" remembers (§ "Send to"). `share.rs`: the `Share` submenu's services.
 - `open_rules/`: Cmdr's own per-extension "open with this app" rules (§ "Open rules").
@@ -455,6 +456,45 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
   the menu knows the pane's listing, not its volume, and announces a refusal as `OpenWithNotOnThisMac`. Rows that need
   extraction (an archive's insides, a `.git` snapshot, a backup) skip it: the copy is what the app opens.
 - The `playwright-e2e` build asks the volume the same way, then records into `crate::open_mock` instead of launching.
+
+## Opening a selection (`open_selection/`)
+
+`open_selection(paths, volume_id)` opens several files of one pane, in its order, each app started once with its files
+(#2192). It never refuses as a whole: `OpenSelectionReport` names every file that stayed closed and why
+(`StayedClosed`), and the frontend words it as one message. The frontend decides whether a selection comes here at all
+(`apps/desktop/src/lib/file-explorer/pane/DETAILS.md` § "Enter on a selection").
+
+- **Plan, then launch.** `plan.rs` is pure over the `Desktop` trait: per file, is it still there, which open rule names
+  it, which app is its default, would opening it run it. Files with one app become one group, in the order of each
+  app's first file. Only then does anything start, so a slow lookup can't start an app twice. The plan runs under 15 s
+  plus 100 ms a file; past it nothing opens.
+- **The open rules hold as for one file** (§ "Open rules"): a rule's app comes first, shares a launch with the files
+  that go to it by default, and when it's gone its files stay closed (`RuleAppMissing`) while the rest open. ❌ Never the
+  default app in its place.
+- **A program never starts from here** (`programs.rs`, pure, per OS): one started by a slip is one thing, twenty are
+  another, and each has its own Gatekeeper, SmartScreen, or UAC question. On macOS that includes anything whose app is a
+  terminal (an executable with no extension, a `.command`), and on Windows a script whose default app is its script host
+  (`.js` with `wscript.exe`), while the same script set to open in an editor is a document. An open rule makes a script
+  a document too, unless its app is a terminal.
+- **A file that only lives in the cloud** is looked at, ❌ never read, by the plan (a `stat`, LaunchServices' metadata);
+  the app that opens it brings it down, as for one file. Linux reads the first 4 KB of a file whose name says nothing
+  about its type.
+- **At most four launches wait at once**, in order, each under Enter's 15 s deadline.
+- **macOS**: LaunchServices is asked per FILE (`URLForApplicationToOpenURL:`), ❌ never per extension, because Get
+  Info's "Open with" can give one file its own app, then `open -a <app> <files…>`. One `open` carries at most 512 KB of
+  paths (macOS takes 1 MB of arguments and environment); a second one brings the rest to the app now running. Its exit
+  code answers for the whole group.
+- **Windows**: the type's default handler (`assoc::type_default`), then one `IAssocHandler::Invoke` on a data object of
+  all the files, as "Open with" does. An app registered for one file at a time is started once per file by the Shell,
+  as File Explorer does. A default no handler stands for goes through the default verb, file by file. A type with no app
+  is reported: the "How do you want to open this file?" picker, which Enter shows for one file, would come up once per
+  file. A path with no plain spelling is found while planning, or it would hold back its whole group.
+- **Linux**: `xdg-open` takes one file, so the app's own desktop entry is started
+  (`apps/desktop/src-tauri/src/platform/xdg_mime/exec_line.rs`): once with every file for `%F` or `%U`, once per file for
+  `%f` or `%u`, as the Desktop Entry spec has it. What no command here can start (`Terminal=true`, D-Bus only, no app the
+  globs know) goes to `xdg-open` file by file, and so does an app's only file, so the desktop's opener keeps the last
+  word. A started app that quits right away isn't noticed: nothing waits for it.
+- The `playwright-e2e` build plans for real, then records each file in `crate::open_mock`.
 
 ## Open rules (`open_rules/`)
 

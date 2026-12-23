@@ -79,6 +79,9 @@ pub(crate) struct DesktopEntry {
     hidden: bool,
     try_exec: Option<String>,
     exec: Option<String>,
+    icon: Option<String>,
+    working_dir: Option<String>,
+    in_terminal: bool,
     mime_types: Vec<String>,
 }
 
@@ -117,6 +120,9 @@ impl DesktopEntry {
                 "Hidden" => entry.hidden |= value == "true",
                 "TryExec" if entry.try_exec.is_none() => entry.try_exec = Some(unescape(value)),
                 "Exec" if entry.exec.is_none() => entry.exec = Some(value.to_string()),
+                "Icon" if entry.icon.is_none() => entry.icon = Some(unescape(value)),
+                "Path" if entry.working_dir.is_none() => entry.working_dir = Some(unescape(value)),
+                "Terminal" => entry.in_terminal |= value == "true",
                 "MimeType" if entry.mime_types.is_empty() => {
                     entry.mime_types = value
                         .split(';')
@@ -145,6 +151,24 @@ impl DesktopEntry {
             .iter()
             .find_map(|candidate| value(candidate))
             .or_else(|| value(""))
+    }
+
+    /// The `Exec` line with its string escapes read, for `exec_line.rs`. `None` when the entry has
+    /// none (D-Bus activated), or when it runs in a terminal, which only the desktop can pick.
+    pub(super) fn exec_line(&self) -> Option<String> {
+        self.exec.as_deref().filter(|_| !self.in_terminal).map(unescape)
+    }
+
+    pub(super) fn icon(&self) -> Option<&str> {
+        self.icon.as_deref().filter(|icon| !icon.is_empty())
+    }
+
+    /// The folder the entry asks to start in.
+    pub(super) fn working_dir(&self) -> Option<PathBuf> {
+        self.working_dir
+            .as_deref()
+            .map(PathBuf::from)
+            .filter(|dir| dir.is_absolute())
     }
 
     /// Whether the entry lists `mime_type` in `MimeType=`.

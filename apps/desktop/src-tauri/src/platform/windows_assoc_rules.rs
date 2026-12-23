@@ -29,6 +29,15 @@ pub(crate) fn default_index(
     })
 }
 
+/// Whether a type's "default program" is Windows' own "How do you want to open this file?" picker,
+/// which some Windows versions name for a type nothing is set to open.
+pub(crate) fn is_app_picker(program: &str) -> bool {
+    program
+        .rsplit(['\\', '/'])
+        .next()
+        .is_some_and(|name| name.eq_ignore_ascii_case("OpenWith.exe"))
+}
+
 /// The types Windows runs, rather than opens, when one is opened: the default `PATHEXT` (`.com`,
 /// `.exe`, `.bat`, `.cmd`, `.vbs`, `.vbe`, `.js`, `.jse`, `.wsf`, `.wsh`, `.msc`), plus PowerShell
 /// scripts, installers and patches, shortcuts and their kin, screen savers, Control Panel items,
@@ -82,6 +91,13 @@ mod tests {
         for extension in ["txt", "jpg", "json", "pdf", ""] {
             assert!(!runs_when_opened(extension), "{extension}");
         }
+    }
+
+    #[test]
+    fn the_picker_is_no_app() {
+        assert!(is_app_picker(r"C:\Windows\System32\OpenWith.exe"));
+        assert!(is_app_picker("openwith.EXE"));
+        assert!(!is_app_picker(r"C:\OpenWith.exe\editor.exe"));
     }
 
     #[test]
