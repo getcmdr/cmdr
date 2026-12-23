@@ -460,6 +460,30 @@ fn a_missing_archive_part_maps_to_its_typed_copy_error() {
     ));
 }
 
+/// A drive pulled while a commit's file was read off it: the repo's reader answers before the
+/// mount table notices, so the copy hears it from the answer's own kind, and the operation's
+/// boundary then names the drive (`transfer_sides::name_the_vanished_drive`). As a plain I/O error
+/// the dialog said "Couldn't copy the file. Try again". Every other git refusal stays one.
+#[test]
+fn a_drive_that_left_under_a_repo_maps_to_a_disconnect() {
+    use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
+    let map = |kind| {
+        let refused = VolumeError::FriendlyGit(FriendlyGitError::new(kind, "W:/repo"));
+        map_volume_error("/ctx/big.bin", PathRole::Source, refused)
+    };
+
+    let gone = map(FriendlyGitErrorKind::VolumeGone);
+    assert!(
+        matches!(&gone, WriteOperationError::DeviceDisconnected { path, side: None } if path == "/ctx/big.bin"),
+        "got {gone:?}"
+    );
+    let damaged = map(FriendlyGitErrorKind::CorruptRepo);
+    assert!(
+        matches!(damaged, WriteOperationError::IoError { .. }),
+        "got {damaged:?}"
+    );
+}
+
 /// An archive entry whose bytes don't decode reaches the copy dialog typed,
 /// naming the entry, ❌ never a generic I/O error with a Retry that can only
 /// decode the same bytes again (cmdr-reports#142).
