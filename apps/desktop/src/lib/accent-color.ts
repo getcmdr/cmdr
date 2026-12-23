@@ -32,8 +32,9 @@ import { getAppLogger } from '#lib/logging/logger.js'
 import { clearDirectoryIconCache } from '#lib/icon-cache.js'
 import { getSetting, onSpecificSettingChange } from '#lib/settings/index.js'
 import { mixSrgb, readableFgOn, textSelectionFill, withAlpha } from '#lib/utils/srgb-mix.js'
-import { focusRingShade } from '#lib/utils/accent-contrast.js'
-import { ringSurfaces } from '#lib/accent-surfaces.js'
+import { focusRingShade, tierFloor } from '#lib/utils/accent-contrast.js'
+import { measureAccentSurfaces, TIER_SCOPES } from '#lib/accent-surfaces.js'
+import { onDisplayAccessibilityApplied } from '#lib/display-accessibility.js'
 import type { AccentFill, SystemAccent } from '#lib/ipc/bindings.js'
 import { onThemePainted, paintsDarkNow, themeAccent, themeFieldColors } from '#lib/theme/theme.js'
 
@@ -42,6 +43,7 @@ const log = getAppLogger('accent-color')
 let unlisten: UnlistenFn | undefined
 let unlistenSetting: (() => void) | undefined
 let unlistenThemePainted: (() => void) | undefined
+let unlistenDisplayOptions: (() => void) | undefined
 let lastSystemColor: string | undefined
 let lastSystemFill: AccentFill | undefined
 
@@ -100,7 +102,7 @@ function applyAccentFill(): void {
 
 /**
  * Writes the accent-derived tokens (`--color-accent-hover`, `-subtle`, `-text`,
- * `-selection`, `-ring`) as concrete sRGB hex/rgba on `:root`.
+ * `-selection`, `-ring`) and the App tiers' floors (`--tier-floor-*`) as concrete sRGB hex/rgba on `:root`.
  *
  * Why: those tokens are defined in `app.css` as `color-mix(...)` expressions.
  * macOS 12 Monterey still ships with Safari 15.x in the wild, and Tauri's
@@ -111,7 +113,7 @@ function applyAccentFill(): void {
  * gives every user a real color regardless of WebKit version, and the values
  * land before any paint that depends on them.
  *
- * Re-run whenever the accent color or `prefers-color-scheme` changes; the mix
+ * Re-run whenever the accent color, the theme, Increase contrast, or `prefers-color-scheme` changes; the mix
  * shares differ slightly per scheme.
  */
 function applyDerivedAccentTokens(): void {
@@ -159,7 +161,19 @@ function applyDerivedAccentTokens(): void {
   root.setProperty('--color-accent-selection', textSelectionFill(accent, field))
   // The keyboard focus ring: the accent, shaded only as far as 3:1 needs on every surface.
   // Measured after `--color-accent-subtle` is written, since a tinted row is one of them.
-  root.setProperty('--color-accent-ring', focusRingShade(accent, ringSurfaces(dark)))
+  const on = measureAccentSurfaces(dark)
+  root.setProperty('--color-accent-ring', focusRingShade(accent, on.ring))
+  // The App palette's size tiers: how far each steps from the accent toward the muted text to be
+  // readable where it's drawn. `app.css` does the mixing, so a scope with nothing to measure
+  // (old WebKit, which reads no `color-mix()`) keeps the sheet's own floor.
+  for (const scope of TIER_SCOPES) {
+    const { muted, surfaces } = on.tiers[scope]
+    if (surfaces.length > 0) {
+      root.setProperty(`--tier-floor-${scope}`, `${String(tierFloor(accent, muted, surfaces))}%`)
+    } else {
+      root.removeProperty(`--tier-floor-${scope}`)
+    }
+  }
 }
 
 /** `--color-bg-primary` / `--color-text-on-selection` per scheme. Must mirror `app.css`. */
@@ -217,6 +231,9 @@ export async function initAccentColor(): Promise<void> {
     applyAccentForCurrentSetting()
   })
 
+  // Increase contrast moves the surfaces and the muted text the derived tokens are fitted to.
+  unlistenDisplayOptions = onDisplayAccessibilityApplied(applyDerivedAccentTokens)
+
   // Load system accent color
   try {
     const accent = await getAccentColor()
@@ -257,6 +274,8 @@ export function cleanupAccentColor(): void {
   unlistenSetting = undefined
   unlistenThemePainted?.()
   unlistenThemePainted = undefined
+  unlistenDisplayOptions?.()
+  unlistenDisplayOptions = undefined
   lastSystemColor = undefined
   lastSystemFill = undefined
   log.debug('Accent color listeners cleaned up')

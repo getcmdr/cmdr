@@ -15,6 +15,7 @@ interface MockState {
   themeAccent: ThemeAccent | null
   themeField: ThemeFieldColors | null
   painted?: () => void
+  displayOptionsApplied?: () => void
 }
 const state = vi.hoisted((): MockState => ({
   accent: { hex: '#0078d4', fill: null },
@@ -36,6 +37,14 @@ vi.mock('#lib/settings/index.js', () => ({
   onSpecificSettingChange: (_key: string, handler: () => void) => {
     state.settingListener = handler
     return () => {}
+  },
+}))
+vi.mock('#lib/display-accessibility.js', () => ({
+  onDisplayAccessibilityApplied: (listener: () => void) => {
+    state.displayOptionsApplied = listener
+    return () => {
+      state.displayOptionsApplied = undefined
+    }
   },
 }))
 vi.mock('#lib/icon-cache.js', () => ({ clearDirectoryIconCache: () => Promise.resolve() }))
@@ -138,6 +147,28 @@ describe('accent color', () => {
     state.osListener?.({ accent: { hex: '#a54fa7', fill: null } })
     expect(token('--color-accent-ring')).not.toBe('#a54fa7')
     expect(contrastRatio(token('--color-accent-ring'), '#333333')).toBeGreaterThanOrEqual(3)
+  })
+
+  it("writes how far the App palette's tiers step to stay readable, per accent and scheme", async () => {
+    state.accent = { hex: '#ffc601', fill: null }
+    await initAccentColor()
+    const percent = (scope: string) => parseInt(token(`--tier-floor-${scope}`), 10)
+    expect(percent('window')).toBeGreaterThan(90)
+    expect(percent('pane')).toBeGreaterThan(50)
+    switchScheme(true)
+    expect(token('--tier-floor-window')).toBe('0%')
+    expect(token('--tier-floor-pane')).toBe('0%')
+  })
+
+  it('refits the ring and the tiers when a display option (Increase contrast) moves the colors', async () => {
+    await initAccentColor()
+    root.style.removeProperty('--color-accent-ring')
+    root.style.removeProperty('--tier-floor-window')
+    state.displayOptionsApplied?.()
+    expect(token('--color-accent-ring')).not.toBe('')
+    expect(token('--tier-floor-window')).not.toBe('')
+    cleanupAccentColor()
+    expect(state.displayOptionsApplied).toBeUndefined()
   })
 
   describe('under a custom theme', () => {

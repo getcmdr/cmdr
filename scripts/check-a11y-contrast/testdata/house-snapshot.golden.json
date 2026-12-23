@@ -849,9 +849,9 @@
         "dark+size-colors=app": "#cdc4a8ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#097309ff",
-        "light+increase-contrast+size-colors=app": "#635b44ff",
+        "light+increase-contrast+size-colors=app": "#53514dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#776f58ff",
+        "light+size-colors=app": "#696863ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -880,9 +880,9 @@
         "dark+size-colors=app": "#e7c352ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#c01e1eff",
-        "light+increase-contrast+size-colors=app": "#9f8023ff",
+        "light+increase-contrast+size-colors=app": "#53514dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#a8892cff",
+        "light+size-colors=app": "#696863ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -911,9 +911,9 @@
         "dark+size-colors=app": "#d6c38bff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#806300ff",
-        "light+increase-contrast+size-colors=app": "#776739ff",
+        "light+increase-contrast+size-colors=app": "#53514dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#877749ff",
+        "light+size-colors=app": "#696863ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -942,9 +942,9 @@
         "dark+size-colors=app": "#dfc36fff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#9a4800ff",
-        "light+increase-contrast+size-colors=app": "#8b732eff",
+        "light+increase-contrast+size-colors=app": "#53514dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#98803bff",
+        "light+size-colors=app": "#696863ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -973,9 +973,9 @@
         "dark+size-colors=app": "#ffc206ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#7a30b0ff",
-        "light+increase-contrast+size-colors=app": "#d4a006ff",
+        "light+increase-contrast+size-colors=app": "#53514dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#d4a006ff",
+        "light+size-colors=app": "#696863ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -1068,6 +1068,15 @@
       "values": {
         "dark": "#aaaaaaff",
         "dark+increase-contrast": "#c8c8c8ff",
+        "light": "#666666ff",
+        "light+increase-contrast": "#4f4f4fff"
+      }
+    },
+    "color-tier-muted": {
+      "switches": ["increase-contrast"],
+      "values": {
+        "dark": "#c4c4c4ff",
+        "dark+increase-contrast": "#d9d9d9ff",
         "light": "#666666ff",
         "light+increase-contrast": "#4f4f4fff"
       }

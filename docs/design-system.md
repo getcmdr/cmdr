@@ -236,13 +236,32 @@ File sizes can be color-coded by magnitude (`--color-size-bytes` … `--color-si
 setting picks one of three palettes, applied as `data-size-colors` on `<html>`:
 
 - **None** (the default): every tier is `--color-text-secondary`.
-- **App**: a depth progression from `--color-text-secondary` toward the accent, so it follows the user's accent color.
+- **App**: a depth progression from the muted text toward the accent, so it follows the user's accent color, each tier
+  stepped back toward the muted text until it reads (§ App tiers).
 - **Rainbow**: green, yellow, orange, red, violet. Light mode uses saturated dark hexes (`#097309` … `#7a30b0`); dark
   mode mixes 70% `--color-text-secondary` with bright hues. Every value clears AA on the surfaces sizes render on.
 
 When a file is **selected**, the tiers mix `--color-text-secondary` toward `--color-selection-fg` (40% down to 0% gray,
 TB is the full selection red), and the date column turns `--color-selection-fg` too, so "selected = red" holds across
 name, size, and date. The None palette flattens every selected tier to `--color-selection-fg`.
+
+### App tiers
+
+The App palette's text must clear AA with any accent. So each tier's muted share is at least a floor, the smallest share
+that clears 4.5:1 (and the contrast check's Lc 45) on every surface it's drawn on:
+`color-mix(in srgb, var(--color-tier-muted) max(<the tier's share>, var(--tier-floor)), var(--color-accent))`. A tier
+that already reads keeps its color.
+
+- **One floor per place**, since the surfaces differ: `--tier-floor-window` (toward `--color-text-secondary`), and three
+  in the file list (toward `--color-pane-text-muted`): `-pane`, `-pane-tinted`, and `-cursor` (the focused cursor row).
+  `app.css` points `--tier-floor` and `--color-tier-muted` at the right pair and re-declares the tiers in each place,
+  because a custom property resolves where it's declared.
+- **Computed at runtime** per accent, scheme, theme, and Increase contrast: `accent-color.ts`, through `tierFloor`
+  (`apps/desktop/src/lib/utils/accent-contrast.ts`) over the surfaces `apps/desktop/src/lib/accent-surfaces.ts`
+  measures. Gated for every accent and built-in theme by `scripts/check-a11y-contrast/README.md` § Color tiers.
+- **What it costs**: in light mode pale accents have little room, so the tiers meet near gray. On a plain pane Cmdr
+  gold's top tier is `#7e6e40`, Apple Blue's `#236fc8`, and Purple's all but the accent; on the window's surfaces, whose
+  darkest leaves less room, gold's is `#696863`. Dark mode keeps gold and yellow whole.
 
 ### Pane surfaces
 

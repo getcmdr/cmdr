@@ -284,7 +284,7 @@ func (r *ThemeTierResult) analyzeTheme(house *Cascade, sheet *ThemeSheet, id str
 		if !look.Windows {
 			// The size tiers sweep the Windows look themselves.
 			var sizes []Finding
-			sizes, measuredSizes = a.AnalyzeSizeTiers()
+			sizes, measuredSizes = a.AnalyzeColorTiers()
 			text = append(text, sizes...)
 		}
 		r.Text = append(r.Text, tagTheme(text, label)...)

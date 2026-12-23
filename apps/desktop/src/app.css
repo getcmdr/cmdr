@@ -542,6 +542,21 @@
   --color-size-gb: #c01e1e;
   --color-size-tb: #7a30b0;
 
+  /* === App tiers: how far each steps toward the muted text ===
+     The App palette's tiers mix the accent into the muted text, and a pale accent makes
+     unreadable text. So each tier's muted share is at least the floor for where it's drawn:
+     the smallest share that clears 4.5:1 (and the contrast check's Lc 45) on every surface there. `accent-color.ts` writes the
+     four floors per accent, scheme, and theme (`tierFloor`), and the contrast check gates every
+     tier; these values are Cmdr gold's, for the first paint. `--tier-floor` and
+     `--color-tier-muted` name the pair in effect: the window's here, the file list's in
+     § App tiers in the file list. */
+  --tier-floor-window: 97%;
+  --tier-floor-pane: 70%;
+  --tier-floor-pane-tinted: 84%;
+  --tier-floor-cursor: 89%;
+  --tier-floor: var(--tier-floor-window);
+  --color-tier-muted: var(--color-text-secondary);
+
   /* === Size tier colors: selected state (gold depth progression) ===
      The pane's muted text mixed into the selection color, like the theme sheet's. */
   --color-size-bytes-selected: color-mix(in srgb, var(--color-pane-text-muted) 40%, var(--color-selection-fg));
@@ -801,13 +816,36 @@
 
 /* === Size tier palette: App ===
    Depth progression based on the active app color, so the gradient tracks
-   whatever the user's system / Cmdr-gold app color resolves to. */
-:root[data-size-colors='app'] {
-  --color-size-bytes: color-mix(in srgb, var(--color-text-secondary) 85%, var(--color-accent));
-  --color-size-kb: color-mix(in srgb, var(--color-text-secondary) 70%, var(--color-accent));
-  --color-size-mb: color-mix(in srgb, var(--color-text-secondary) 55%, var(--color-accent));
-  --color-size-gb: color-mix(in srgb, var(--color-text-secondary) 40%, var(--color-accent));
-  --color-size-tb: var(--color-accent);
+   whatever the user's system / Cmdr-gold app color resolves to. Each tier stops at the
+   readable floor of where it's drawn, so with a pale accent in light mode the top tiers
+   meet there. The file list and its focused cursor row re-declare the tiers, because a
+   custom property resolves where it's declared: that's what makes them read their own
+   floor. */
+:root[data-size-colors='app'],
+:root[data-size-colors='app'] .full-list-container,
+:root[data-size-colors='app'] .full-list-container.is-focused .file-entry.is-under-cursor {
+  --color-size-bytes: color-mix(in srgb, var(--color-tier-muted) max(85%, var(--tier-floor)), var(--color-accent));
+  --color-size-kb: color-mix(in srgb, var(--color-tier-muted) max(70%, var(--tier-floor)), var(--color-accent));
+  --color-size-mb: color-mix(in srgb, var(--color-tier-muted) max(55%, var(--tier-floor)), var(--color-accent));
+  --color-size-gb: color-mix(in srgb, var(--color-tier-muted) max(40%, var(--tier-floor)), var(--color-accent));
+  --color-size-tb: color-mix(in srgb, var(--color-tier-muted) var(--tier-floor), var(--color-accent));
+}
+
+/* === App tiers in the file list ===
+   The list steps toward its own muted text (a pane can have its own colors under a custom
+   theme), on its own rows: a plain pane, a volume-tinted one, and the focused cursor row,
+   whose accent fill leaves the least room. */
+.full-list-container {
+  --tier-floor: var(--tier-floor-pane);
+  --color-tier-muted: var(--color-pane-text-muted);
+}
+
+.file-pane[data-pane-tint] .full-list-container {
+  --tier-floor: var(--tier-floor-pane-tinted);
+}
+
+.full-list-container.is-focused .file-entry.is-under-cursor {
+  --tier-floor: var(--tier-floor-cursor);
 }
 
 /* === Size tier palette: None ===
@@ -1041,6 +1079,11 @@
     /* === Interactive States (fallbacks; see light-mode comment above) === */
     --color-accent: #ffc206;
     --color-accent-text: var(--color-accent); /* Bright accent is already readable on dark backgrounds */
+    /* Cmdr gold reads on every dark surface, so its App tiers never step */
+    --tier-floor-window: 0%;
+    --tier-floor-pane: 0%;
+    --tier-floor-pane-tinted: 0%;
+    --tier-floor-cursor: 0%;
     --color-accent-ring: var(--color-accent); /* Cmdr gold clears 3:1 on every dark surface */
     --color-accent-hover: color-mix(in oklch, var(--color-accent), white 10%);
     --color-accent-subtle: color-mix(in oklch, var(--color-accent), transparent 85%);

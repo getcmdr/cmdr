@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { initDisplayAccessibility, cleanupDisplayAccessibility } from './display-accessibility'
+import {
+  initDisplayAccessibility,
+  cleanupDisplayAccessibility,
+  onDisplayAccessibilityApplied,
+} from './display-accessibility'
 
 interface Options {
   reduceTransparency: boolean
@@ -126,5 +130,17 @@ describe('display accessibility', () => {
     mediaMatches = false
     mediaListener?.({ matches: false })
     expect(has('increase-contrast')).toBe(false)
+  })
+
+  it('tells its listeners after the classes are written, live changes included', async () => {
+    const seen: boolean[] = []
+    const stop = onDisplayAccessibilityApplied(() => {
+      seen.push(has('increase-contrast'))
+    })
+    await initDisplayAccessibility()
+    state.listener?.({ options: { ...allOff(), increaseContrast: true } })
+    stop()
+    state.listener?.({ options: allOff() })
+    expect(seen).toEqual([false, true])
   })
 })

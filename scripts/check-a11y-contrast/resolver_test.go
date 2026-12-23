@@ -25,6 +25,23 @@ func makeVars() *VarTable {
 	return v
 }
 
+// TestResolveColorMixSharesFromVarAndMax: the App tiers' shares, `max(<tier>,
+// var(--tier-floor))` and the bare floor.
+func TestResolveColorMixSharesFromVarAndMax(t *testing.T) {
+	v := NewVarTable()
+	v.Light["tier-floor"] = "60%"
+	for expr, want := range map[string]string{
+		"color-mix(in srgb, #000000 max(85%, var(--tier-floor)), #ffffff)": "#262626",
+		"color-mix(in srgb, #000000 max(40%, var(--tier-floor)), #ffffff)": "#666666",
+		"color-mix(in srgb, #000000 var(--tier-floor), #ffffff)":           "#666666",
+	} {
+		got, err := NewResolver(v, ModeLight).Resolve(expr)
+		if err != nil || got.Hex() != want {
+			t.Errorf("%s = %s (%v), want %s", expr, got.Hex(), err, want)
+		}
+	}
+}
+
 func TestResolveLiteral(t *testing.T) {
 	r := NewResolver(makeVars(), ModeLight)
 	c, err := r.Resolve("#1a1a1a")

@@ -1,6 +1,10 @@
 package main
 
-import "math"
+import (
+	"math"
+	"slices"
+	"strconv"
+)
 
 // The accent shades `accent-color.ts` steps to a contrast target per accent.
 // Mirrors `apps/desktop/src/lib/utils/accent-contrast.ts`; keep the two in
@@ -75,4 +79,122 @@ func ringSurfaceColors(vars *VarTable, mode Mode) ([]RGBA, bool) {
 		out = append(out, c)
 	}
 	return append(out, dialog, CompositeOver(subtle, dialog)), true
+}
+
+// tierTarget is WCAG 1.4.3's 4.5:1, past it by what 8-bit rounding of a mixed
+// color can take away.
+const tierTarget = 4.55
+
+// tierLcTarget is the checker's own floor for any text (`apcaFloor`), past it
+// by the same rounding. It's the stricter one for a saturated accent on a dark
+// canvas, where WCAG's ratio overrates what's readable.
+const tierLcTarget = apcaFloor + 0.4
+
+// tierFloor is the smallest whole percentage of muted in a mix with the accent
+// from which every greyer mix reads (4.5:1 and Lc 45) on every surface: where
+// the App tiers stop stepping. 100 when only the plain muted text reads there.
+func tierFloor(accent, muted RGBA, surfaces []RGBA) int {
+	under := luminances(surfaces)
+	reads := func(percent int) bool {
+		c := rounded(MixSRGB(accent, muted, float64(percent)/100))
+		return lowestContrast(c, under) >= tierTarget && !slices.ContainsFunc(surfaces, func(s RGBA) bool {
+			return math.Abs(APCALc(c, s)) < tierLcTarget
+		})
+	}
+	floor := 100
+	for floor > 0 && reads(floor-1) {
+		floor--
+	}
+	return floor
+}
+
+// tierScope is one place the App tiers are drawn, with its own floor: the
+// window's surfaces, or the file list's rows by what's behind them.
+type tierScope string
+
+const (
+	scopeWindow     tierScope = "window"
+	scopePane       tierScope = "pane"
+	scopePaneTinted tierScope = "pane-tinted"
+	scopeCursor     tierScope = "cursor"
+)
+
+// rowTierScope is the scope app.css gives a row's tiers.
+func rowTierScope(tint paneTintHue, variant string) tierScope {
+	switch {
+	case variant == "cursor-active":
+		return scopeCursor
+	case tint.VarName != "":
+		return scopePaneTinted
+	}
+	return scopePane
+}
+
+// withTierFloors writes, per mode, the floors `accent-color.ts` writes for the
+// table's accent and look (`--tier-floor-*`). A mode whose tokens don't
+// resolve keeps app.css's first-paint values.
+func withTierFloors(v *VarTable) *VarTable {
+	out := v.withValues()
+	for _, mode := range snapshotModes {
+		bucket := out.Light
+		if mode == ModeDark {
+			bucket = out.Dark
+		}
+		accent, okAccent := resolveVar(v, mode, "color-accent")
+		surfaces, ok := tierSurfaces(v, mode)
+		if !ok || !okAccent {
+			continue
+		}
+		for scope, on := range surfaces {
+			mutedVar := "color-pane-text-muted"
+			if scope == scopeWindow {
+				mutedVar = "color-text-secondary"
+			}
+			if muted, ok := resolveVar(v, mode, mutedVar); ok {
+				bucket["tier-floor-"+string(scope)] = strconv.Itoa(tierFloor(accent, muted, on)) + "%"
+			}
+		}
+	}
+	return out
+}
+
+// tierSurfaces resolves the surfaces each scope's tiers sit on, as
+// `accent-surfaces.ts` measures them.
+func tierSurfaces(v *VarTable, mode Mode) (map[tierScope][]RGBA, bool) {
+	out := map[tierScope][]RGBA{}
+	page, ok := resolveVar(v, mode, "color-bg-primary")
+	if !ok {
+		return nil, false
+	}
+	for _, bg := range sizeBackgrounds {
+		c, ok := resolveVar(v, mode, bg.VarName)
+		if !ok {
+			return nil, false
+		}
+		out[scopeWindow] = append(out[scopeWindow], CompositeOver(c, page))
+	}
+	for _, tint := range rowPaneTints {
+		for _, variant := range rowBgVariants {
+			c, ok := resolveRowBg(v, mode, tint, variant, false)
+			if !ok {
+				return nil, false
+			}
+			scope := rowTierScope(tint, variant)
+			out[scope] = append(out[scope], c)
+		}
+	}
+	return out, true
+}
+
+// withTierScope points the tiers at a scope of the file list, as app.css's
+// `.full-list-container` rules do (`TestTierScopesMatchAppCSS`).
+func withTierScope(v *VarTable, scope tierScope) *VarTable {
+	out := v.withValues()
+	for name, value := range map[string]string{
+		"tier-floor":       "var(--tier-floor-" + string(scope) + ")",
+		"color-tier-muted": "var(--color-pane-text-muted)",
+	} {
+		out.Light[name], out.Dark[name] = value, value
+	}
+	return out
 }

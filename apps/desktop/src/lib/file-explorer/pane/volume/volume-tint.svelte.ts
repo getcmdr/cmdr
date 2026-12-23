@@ -34,6 +34,7 @@ import type { LocationCategory } from '#lib/file-explorer/types.js'
 import { hasColorMix } from '#lib/utils/webkit-compat.js'
 import { dependOn } from '#lib/utils/reactivity.js'
 import { mixSrgb } from '#lib/utils/srgb-mix.js'
+import { paneTintMix } from './pane-tint-mix.js'
 
 let tintLocal = $state<VolumeTintColor>('none')
 let tintSmb = $state<VolumeTintColor>('none')
@@ -202,7 +203,7 @@ export function getPaneTintBg(
   const tint = tintForKind(kind)
   if (tint === 'none') return null
   if (hasColorMix) {
-    return `color-mix(in oklch, var(--color-pane-base-bg) var(--pane-tint-bg-pct, 90%), var(--color-tint-${tint}) var(--pane-tint-fg-pct, 10%))`
+    return paneTintMix(tint)
   }
   // Touch the reactive trigger so $derived callers recompute on media flips.
   dependOn(mediaTick)

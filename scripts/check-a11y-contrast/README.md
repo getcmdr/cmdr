@@ -339,18 +339,26 @@ reproduce it.
   intended change, with `CMDR_BLESS_GOLDEN=1 go test -run TestHouseSnapshotMatchesGolden .` in this folder. The check's
   input fingerprint covers this folder, so the golden needs no extra entry.
 
-## Size tiers
+## Color tiers
 
-The `.size-*` utility classes set only a `color`, so `size_tiers.go` pairs each tier with every surface size text sits
-on, in both modes, under every size palette (`rainbow`, `app`, `none`) and both platform looks (the Windows look
-re-points the dialog surface). A non-default look tags the line (`[size-colors=none, look=windows]`).
+The `.size-*` utility classes set only a `color`, so `size_tiers.go` pairs each tier with everything it's drawn on, in
+both modes, under every palette:
 
-The `app` palette is **measured, not gated** (`sizePaletteMeasured`): it mixes the raw accent into the tier text, and
-`size-tb` is the accent itself, so a light accent falls far under AA (Apple yellow on white is 1.3:1, verified
-2026-12-09 with this checker at 76 of 120 pairs under AA). That's the palette's design, so it waits for a redesign
-instead of failing every build; every run prints the count, and `-verbose` lists the pairs. Gate it (drop it from
-`sizePaletteMeasured`) once it passes. The date palettes (`age-*`) aren't contrast-checked yet; they're in the house
-snapshot only.
+- **The window's surfaces** (`sizeBackgrounds`: page, cards, raised fills, dialogs, danger and warning rows, a column
+  list's cursor row), on macOS and under the Windows look, which re-points the dialog surface.
+- **The file list's rows**: every pane tint × stripe × cursor state, at the default and under Increase contrast. The
+  None palette is the row matrix's muted role there. A tier's color depends on where it's declared, so `withTierScope`
+  mirrors the `.full-list-container` rules in `app.css` (`TestTierScopesMatchAppCSS` holds the two together).
+
+A non-default look tags the line (`[size-colors=none, look=windows]`).
+
+**App** mixes the accent in, so it sweeps the accent matrix. The app steps its tiers toward the muted text at runtime
+until they read, one floor per place (`--tier-floor-*`); `withTierFloors` computes the same floors
+(`accent_contrast.go`, twin of `accent-contrast.ts`), and `TestTierFloorsMatchTheAppsValues` pins them to the app's.
+
+**Measured, not gated** (every run prints the count, `-verbose` lists the pairs): Rainbow on the file list's rows
+(`rowMeasured`). Its hues are fixed and tuned for the window's surfaces, where it's gated; on a tinted pane or under the
+focused cursor some fall short (3.5:1 at worst, verified 2026-12-23 with this checker).
 
 ## APCA floor (perceptual second opinion)
 
@@ -399,9 +407,9 @@ matrix), resolved fg hex, resolved bg hex, actual ratio, required threshold, and
 - **Modes**: rules inside `@media (prefers-color-scheme: dark)` are tagged so they only contribute in dark-mode
   evaluation.
 - **Looks**: the cascade models every root switch (see "The house cascade"), but the checks sweep only some: the row
-  matrix and the non-text pass add Increase contrast and Differentiate without color, and the size tiers add every
-  palette and the Windows look. The rule walker and the other synthesizers evaluate the house look. The theme tier runs
-  its own sweep per theme (see "Theme tier").
+  matrix and the non-text pass add Increase contrast and Differentiate without color, and the color tiers add every
+  palette, the Windows look, and Increase contrast on the rows. The rule walker and the other synthesizers evaluate the
+  house look. The theme tier runs its own sweep per theme (see "Theme tier").
 
 ## Architecture
 
@@ -424,7 +432,7 @@ house_snapshot.go    The themeable-token golden (see "House snapshot").
 parser.go            `VarTable` and the Svelte <style> parser
                      (Rule structs).
 resolver.go          Resolves a CSS value string (literal / var() / color-mix()
-                     with a plain or calc() share / rgb() over vars with a
+                     with a plain, var(), calc(), or max() share / rgb() over vars with a
                      calc() alpha) to RGBA per mode.
                      Tracks visited var names in `Deps` so callers can decide
                      whether to sweep the accent matrix.
@@ -437,13 +445,14 @@ analyzer.go          Walks parsed rules per mode, tracks cascade state by
 reporter.go          Pretty prints WCAG violations and optional warnings.
 apca.go              APCA 0.1.9 (W3) Lc math, the font-size/weight target
                      ladder, the enforced Lc-45 floor, and the advisory report.
-accent_contrast.go   The accent shades the app steps to a contrast target (the
-                     focus ring), mirrored from `accent-contrast.ts`.
+accent_contrast.go   What the app steps per accent to a contrast target (the
+                     focus ring, the App tiers' floors), mirrored from
+                     `accent-contrast.ts`.
 accent_matrix.go     Runtime accent variants (the 8 macOS system accents +
                      Cmdr gold) and the per-variant VarTable override.
-size_tiers.go        `.size-*` utility classes × known container bgs × every
-                     size palette and platform look, since they're only
-                     `color:` rules with no paired bg.
+size_tiers.go        Color tier classes × window surfaces and file-list rows ×
+                     every palette, since they're only `color:` rules with no
+                     paired bg (see "Color tiers").
 row_state_matrix.go  Selected-row text × (pane tint × stripe × cursor state ×
                      accent variant) bg composition. Models the three-tier
                      `--color-selection-fg` cascade. Sweeps the default and the
@@ -485,7 +494,8 @@ Tests:
   failing the inputs check, and per-mode tables keeping inputs apart. `fixtures_test.go`: the test-only constructors
   (`ParseCascade`, `ParseAppCSS`, `LoadVarTable`) and the bless writer.
 - `house_snapshot_test.go`: the golden diff, the themeable set, and the variant looks reaching it.
-- `size_tiers_test.go`: the finding count, and every palette and look swept (with `app` measured).
+- `size_tiers_test.go`: the finding count, every palette and look swept, the raw accent caught (#1865), and the scope
+  model held to `app.css`. `accent_contrast_test.go`: the ring and the floors, the same values as the Vitest twin.
 - `parser_test.go`: app.css + Svelte parsing, selector extraction.
 - `analyzer_test.go`: cascade inheritance, known false-positive cases.
 - `accent_matrix_test.go`: variant sweep + per-variant resolution.

@@ -68,6 +68,7 @@ let fromOs = allOff()
 let contrastMediaMatches = false
 let contrastMedia: MediaQueryList | undefined
 let unlisten: UnlistenFn | undefined
+const appliedListeners = new Set<() => void>()
 
 function onContrastMediaChange(event: { matches: boolean }): void {
   contrastMediaMatches = event.matches
@@ -80,6 +81,18 @@ function apply(): void {
     let on = fromOs[option]
     if (option === 'increaseContrast') on ||= contrastMediaMatches
     classes.toggle(CLASS_BY_OPTION[option], on)
+  }
+  for (const listener of appliedListeners) listener()
+}
+
+/**
+ * Calls `listener` after every time the classes are written (the first read and each live change),
+ * for colors computed in JS from tokens a class block moves. Returns the unsubscribe.
+ */
+export function onDisplayAccessibilityApplied(listener: () => void): () => void {
+  appliedListeners.add(listener)
+  return () => {
+    appliedListeners.delete(listener)
   }
 }
 

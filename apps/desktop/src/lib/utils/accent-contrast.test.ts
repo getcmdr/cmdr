@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { focusRingShade } from './accent-contrast'
+import { apcaContrast, focusRingShade, tierFloor } from './accent-contrast'
 import { contrastRatioRgb, mixSrgb, parseHex } from './srgb-mix'
 import { over } from '#lib/theme/computed-color.js'
 
@@ -50,5 +50,71 @@ describe('focusRingShade', () => {
 
   it('ends at black or white when no shade clears', () => {
     expect(focusRingShade('#777777', [parseHex('#ffffff'), parseHex('#777777'), parseHex('#000000')])).toBe('#000000')
+  })
+})
+
+/** Per accent: the App tiers' floor on the window's surfaces (light, dark). `tierFloorTable` in `accent_contrast_test.go` pins the same, with the file list's. */
+const WINDOW_FLOORS: Record<string, [light: number, dark: number]> = {
+  gold: [97, 0],
+  blue: [83, 58],
+  purple: [65, 62],
+  pink: [91, 46],
+  red: [91, 48],
+  orange: [95, 0],
+  yellow: [98, 0],
+  green: [98, 0],
+  graphite: [96, 39],
+}
+const WINDOW = {
+  light: { muted: '#666666', errorBg: '#fef2f2', warning: { ...parseHex('#e65100'), a: 0.1 } },
+  dark: { muted: '#c4c4c4', errorBg: '#450a0a', warning: { ...parseHex('#f5a623'), a: 0.15 } },
+}
+/** Today's muted share of each App size tier, `size-bytes` to `size-tb`, and date tier, `age-old` to `age-fresh`. */
+const TIER_SHARES = [85, 70, 55, 40, 0, 90, 70, 45, 0]
+
+describe('tierFloor', () => {
+  it.each(Object.entries(WINDOW_FLOORS))('makes every App tier readable with %s, in both schemes', (name, floors) => {
+    for (const [scheme, column] of [
+      ['light', 0],
+      ['dark', 1],
+    ] as const) {
+      const accent = RINGS[name][column]
+      const { muted, errorBg, warning } = WINDOW[scheme]
+      const cards = SURFACES[scheme].map((hex) => parseHex(hex))
+      const surfaces = [
+        ...cards,
+        parseHex(errorBg),
+        over(warning, cards[0]),
+        over({ ...parseHex(accent), a: 0.15 }, cards[0]),
+      ]
+      const floor = tierFloor(accent, parseHex(muted), surfaces)
+      expect(floor).toBe(floors[column])
+      for (const share of TIER_SHARES) {
+        const tier = parseHex(mixSrgb(accent, muted, Math.max(share, floor) / 100))
+        for (const surface of surfaces) {
+          expect(contrastRatioRgb(tier, surface)).toBeGreaterThanOrEqual(4.5)
+          expect(apcaContrast(tier, surface)).toBeGreaterThanOrEqual(45)
+        }
+      }
+    }
+  })
+
+  it('leaves an accent that already reads alone', () => {
+    expect(tierFloor('#a54fa7', parseHex('#666666'), [parseHex('#ffffff')])).toBeLessThanOrEqual(1)
+    expect(tierFloor('#ffc206', parseHex('#c4c4c4'), [parseHex('#1e1e1e')])).toBe(0)
+  })
+
+  it('is all muted when the muted text itself falls short', () => {
+    expect(tierFloor('#ffc601', parseHex('#999999'), [parseHex('#ffffff')])).toBe(100)
+  })
+})
+
+describe('apcaContrast', () => {
+  it('matches the reference values, whichever way the text goes', () => {
+    const black = parseHex('#000000')
+    const white = parseHex('#ffffff')
+    expect(apcaContrast(black, white)).toBeCloseTo(106.04, 1)
+    expect(apcaContrast(white, black)).toBeCloseTo(107.88, 1)
+    expect(apcaContrast(white, white)).toBe(0)
   })
 })

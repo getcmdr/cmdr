@@ -34,3 +34,38 @@ func TestFocusRingShadeHexMatchesTheAppsValues(t *testing.T) {
 		}
 	}
 }
+
+// tierFloorTable is each accent's App floors in the house look, by mode, in
+// tierScopes order. `accent-contrast.test.ts` pins the same table.
+var tierFloorTable = map[string]map[Mode][]string{
+	"default":  {ModeLight: {"97%", "70%", "84%", "89%"}, ModeDark: {"0%", "0%", "0%", "0%"}},
+	"blue":     {ModeLight: {"83%", "33%", "57%", "90%"}, ModeDark: {"58%", "47%", "59%", "66%"}},
+	"purple":   {ModeLight: {"65%", "2%", "41%", "91%"}, ModeDark: {"62%", "53%", "62%", "66%"}},
+	"pink":     {ModeLight: {"91%", "50%", "71%", "89%"}, ModeDark: {"46%", "30%", "48%", "64%"}},
+	"red":      {ModeLight: {"91%", "50%", "70%", "89%"}, ModeDark: {"48%", "32%", "49%", "65%"}},
+	"orange":   {ModeLight: {"95%", "65%", "81%", "89%"}, ModeDark: {"0%", "0%", "12%", "59%"}},
+	"yellow":   {ModeLight: {"98%", "80%", "89%", "88%"}, ModeDark: {"0%", "0%", "0%", "0%"}},
+	"green":    {ModeLight: {"98%", "70%", "84%", "89%"}, ModeDark: {"0%", "0%", "0%", "57%"}},
+	"graphite": {ModeLight: {"96%", "57%", "76%", "88%"}, ModeDark: {"39%", "27%", "41%", "62%"}},
+}
+
+// TestTierFloorsMatchTheAppsValues pins the Go mirror to what
+// `accent-contrast.ts:tierFloor` writes, and app.css's first-paint floors to
+// Cmdr gold's.
+func TestTierFloorsMatchTheAppsValues(t *testing.T) {
+	table := loadHouseCascade(t).Table(HouseLook)
+	scopes := []tierScope{scopeWindow, scopePane, scopePaneTinted, scopeCursor}
+	check := func(who string, vars *VarTable, want map[Mode][]string) {
+		for _, mode := range snapshotModes {
+			for i, scope := range scopes {
+				if got, _ := vars.Raw("tier-floor-"+string(scope), mode); got != want[mode][i] {
+					t.Errorf("%s: --tier-floor-%s (%s) is %s, want %s", who, scope, mode, got, want[mode][i])
+				}
+			}
+		}
+	}
+	check("app.css", table, tierFloorTable[defaultAccent.Name])
+	for _, v := range AccentVariants {
+		check(v.Name, withTierFloors(withAccentOverride(table, v)), tierFloorTable[v.Name])
+	}
+}

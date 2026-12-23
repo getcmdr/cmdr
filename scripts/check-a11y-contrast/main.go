@@ -102,9 +102,9 @@ func main() {
 	// Size tier utility classes (`.size-bytes` .. `.size-tb`) declare only a
 	// `color:` and inherit the background of their container. The rule
 	// walker never pairs them with a bg. Cover every (palette × look × tier ×
-	// known bg × mode) combo explicitly; the palettes `sizePaletteMeasured`
-	// names are reported, not gated. See `size_tiers.go`.
-	sizeGated, sizeMeasured := analyzer.AnalyzeSizeTiers()
+	// known bg × mode) combo explicitly; the palettes a family
+	// lists as measured are reported, not gated. See `size_tiers.go`.
+	sizeGated, sizeMeasured := analyzer.AnalyzeColorTiers()
 	allFindings = append(allFindings, sizeGated...)
 
 	// File-list selected-row text colors (`--color-selection-fg` and the
