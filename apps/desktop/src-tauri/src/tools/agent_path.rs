@@ -39,6 +39,8 @@ use super::ToolError;
 use super::refusal_tokens::{self, RefusalToken};
 use crate::go_to_path::AppHost;
 
+pub(crate) mod scoped;
+
 /// How a tool uses the place a path names.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Use {

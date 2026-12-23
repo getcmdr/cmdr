@@ -119,7 +119,7 @@ fn step(parent_real: &Path, name: &std::ffi::OsStr, folder: &Path) -> Place {
             Ok(real) => Place::Real(real),
             // A link that leads nowhere yet: its target's missing tail is the same story as a missing
             // folder, but nothing says where it ends, so it isn't proved.
-            Err(WalkStop::Io(..) | WalkStop::Refused(()) | WalkStop::TooManyLinks) => Place::Unchecked,
+            Err(WalkStop::Io { .. } | WalkStop::Refused { .. } | WalkStop::TooManyLinks) => Place::Unchecked,
         },
         Err(_) => Place::Unchecked,
     }

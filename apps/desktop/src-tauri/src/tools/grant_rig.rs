@@ -1,0 +1,393 @@
+//! A granted agent for the cells: a home of the test's own (real folders and links), a scope over it
+//! from the one test-only granted lookup, and a host whose Full Disk Access seam records every place a
+//! walk is about to look at. The door, the dispatch, and `list_dir`'s own gate all ask that seam right
+//! before an `lstat`, so its record is the count of what was touched.
+//!
+//! Nothing here makes a grant in an app: the lookup is built, no book is written.
+
+use std::collections::BTreeSet;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+
+use cmdr_agent_tools::place::{IndexSources, VolumeFact, VolumeFacts, VolumeKind};
+use cmdr_agent_tools::{DiskAccess, DiskAccessFact, Host};
+use cmdr_grants::{
+    AgentKey, AgentLabel, AgentRecord, Allowance, BroadPlaces, Grant, GrantLimits, GrantPlaces, GrantSet, HomeRow,
+    IdentityLevel, KeyBy, LentFolder, NameSource, PhysicalPath, PickedFolder, ResolvedScope, SignerFact, UnixMillis,
+    Until,
+};
+use cmdr_operations::testing::{CollectorEventSink, TestOperationLog};
+use serde_json::Value;
+use tauri::test::{MockRuntime, mock_app};
+use tauri::{App, Listener, Manager, WebviewUrl, WebviewWindowBuilder};
+use tokio_util::sync::CancellationToken;
+
+use super::ask::{ToolAskRegistry, ToolAskResponse};
+use super::hosted::content_gate::{AppContentGate, protected_entries};
+use super::hosted::test_host::{FixedFacts, NoIndex, Route, Volumes};
+use super::sensitive::AppNeverGrantable;
+use super::{ToolCtx, ToolResult, execute_tool};
+use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
+use crate::grants::scope::{AgentScope, HostFacts, KnownFolders, Os, carve_outs, lent_folders, read_ground};
+use crate::grants::{AgentCall, Lookup};
+use crate::test_support::TestDir;
+use crate::ui_state::PaneStateStore;
+use crate::ui_state::dialog_state::SoftDialogTracker;
+
+/// Every place a walk was about to look at, in order.
+#[derive(Clone, Default)]
+pub(super) struct Touched(Arc<Mutex<Vec<PathBuf>>>);
+
+impl Touched {
+    pub(super) fn all(&self) -> Vec<PathBuf> {
+        self.0.lock().expect("no poison in a test").clone()
+    }
+
+    pub(super) fn clear(&self) {
+        self.0.lock().expect("no poison in a test").clear();
+    }
+
+    /// How often a walk looked at `place` itself.
+    pub(super) fn count(&self, place: &Path) -> usize {
+        self.all().iter().filter(|touched| *touched == place).count()
+    }
+
+    /// The places at or below `folder`.
+    pub(super) fn under(&self, folder: &Path) -> Vec<PathBuf> {
+        self.all()
+            .into_iter()
+            .filter(|place| place.starts_with(folder))
+            .collect()
+    }
+}
+
+impl DiskAccess for Touched {
+    fn before_touch(&self, place: &Path) -> DiskAccessFact {
+        self.0.lock().expect("no poison in a test").push(place.to_path_buf());
+        DiskAccessFact::Open
+    }
+
+    fn after_denial(&self, _place: &Path) -> DiskAccessFact {
+        DiskAccessFact::Open
+    }
+
+    fn holds_full_disk_access(&self) -> bool {
+        true
+    }
+}
+
+/// What a person allowed.
+pub(super) struct Given {
+    pub(super) places: GrantPlaces,
+    pub(super) contents: bool,
+}
+
+impl Given {
+    /// The Home row with these lent folders ticked, and no contents.
+    pub(super) fn home(lent: &[LentFolder]) -> Self {
+        Self {
+            places: GrantPlaces::Broad {
+                places: BroadPlaces {
+                    home: HomeRow::On {
+                        lent: BTreeSet::from_iter(lent.iter().copied()),
+                    },
+                    ..BroadPlaces::NONE
+                },
+            },
+            contents: false,
+        }
+    }
+
+    /// One picked folder on the boot disk.
+    pub(super) fn picked(path: &Path) -> Self {
+        Self {
+            places: GrantPlaces::Picked {
+                folders: vec![PickedFolder {
+                    volume: cmdr_fs::volume::root_volume_id(),
+                    path: PhysicalPath::new(path).expect("an absolute path"),
+                }],
+            },
+            contents: false,
+        }
+    }
+
+    pub(super) fn with_contents(self) -> Self {
+        Self { contents: true, ..self }
+    }
+}
+
+/// A home, an agent with a grant over it, and an app to call tools in.
+pub(super) struct Rig {
+    pub(super) app: App<MockRuntime>,
+    pub(super) touched: Touched,
+    pub(super) log: TestOperationLog,
+    root: PathBuf,
+    scope: AgentScope,
+    volumes: VolumeFacts,
+    _dir: TestDir,
+}
+
+/// The home every rig starts with.
+const FOLDERS: &[&str] = &[
+    "Work/reports",
+    "Documents",
+    "Downloads",
+    "Desktop",
+    "Pictures",
+    "Library/Preferences",
+    ".Trash",
+    ".ssh",
+];
+
+/// A rig with a window, ready for a question.
+pub(super) fn rig(label: &str, given: Given) -> Rig {
+    rig_with(label, |_| given, |_| {})
+}
+
+/// [`rig`] with the grant over the rig's own folders, and more volumes mounted.
+pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: impl FnOnce(&mut Mounts<'_>)) -> Rig {
+    crate::test_support::ensure_scratch_root_volume();
+    let dir = TestDir::new(&format!("granted-{label}"));
+    let root = dir.canonicalize().expect("a real path");
+    let home = root.join("home");
+    for folder in FOLDERS {
+        std::fs::create_dir_all(home.join(folder)).expect("a folder");
+    }
+    let mut volumes = VolumeFacts {
+        volumes: vec![volume("root", "/", VolumeKind::Local)],
+        mount_areas: vec!["/Volumes".into()],
+    };
+    let mut mounts = Mounts {
+        root: &root,
+        volumes: &mut volumes,
+        points: vec![PathBuf::from("/")],
+        connections: Vec::new(),
+    };
+    more(&mut mounts);
+    let (points, connections) = (mounts.points, mounts.connections);
+    // A Mac's home, on every OS the cells run on: its rules are the strictest.
+    let (places, ground) = read_ground(HostFacts {
+        volumes: &volumes,
+        walkable: &|id| !connections.iter().any(|connection| connection == id),
+        mounts: Some(points),
+        lent: lent_folders(Os::Macos, &home, KnownFolders::default()),
+        carve_outs: carve_outs(Os::Macos, &home),
+        home: home.clone(),
+    })
+    .expect("a home to stand on");
+
+    let given = given(&root);
+    let agent = Arc::new(agent());
+    let mut set = GrantSet::new();
+    set.insert(AgentRecord::Allowed(Grant {
+        key: agent.key.clone(),
+        label: agent.label.clone(),
+        allowance: Allowance {
+            places: given.places,
+            contents: given.contents,
+        },
+        until: Until::Forever,
+        made: UnixMillis(0),
+        changed: UnixMillis(0),
+    }))
+    .expect("room for one grant");
+    let resolved = ResolvedScope::for_agent(
+        &set,
+        &agent.key,
+        UnixMillis(1),
+        &GrantLimits::default(),
+        places,
+        Arc::new(AppNeverGrantable::now()),
+    )
+    .expect("a live grant has a scope");
+
+    let touched = Touched::default();
+    let log = TestOperationLog::new(&format!("granted-{label}"));
+    let engine = crate::operations_host::test_engine_journaling_protecting(
+        &log,
+        protected_entries(),
+        Arc::new(CollectorEventSink::new()),
+    );
+    let disk = crate::file_system::volume::manager::get_volume_manager()
+        .get("root")
+        .expect("the scratch disk is registered");
+    let host = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
+        .engine(engine)
+        .days(Arc::new(crate::search::zone::SystemZone))
+        .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
+        .volume_facts(Arc::new(FixedFacts(volumes.clone())))
+        .disk_access(Arc::new(touched.clone()))
+        .index_reads(Arc::new(NoIndex))
+        .live_listing(Arc::new(Volumes::of("root", disk, Route::Registry)))
+        .content_gate(Arc::new(AppContentGate))
+        .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps))
+        .build();
+
+    let app = mock_app();
+    app.manage(ToolAskRegistry::default());
+    app.manage(SoftDialogTracker::new());
+    app.manage(PaneStateStore::new());
+    super::hosted::stand_in_for_test(app.handle(), host);
+    WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+        .build()
+        .expect("a mock window");
+    app.state::<SoftDialogTracker>().register_known(Vec::new());
+    Rig {
+        app,
+        touched,
+        log,
+        root,
+        scope: AgentScope::new(Arc::new(resolved), ground),
+        volumes,
+        _dir: dir,
+    }
+}
+
+/// What a rig mounts besides the disk home is on.
+pub(super) struct Mounts<'a> {
+    pub(super) root: &'a Path,
+    volumes: &'a mut VolumeFacts,
+    points: Vec<PathBuf>,
+    connections: Vec<String>,
+}
+
+impl Mounts<'_> {
+    /// A volume Cmdr knows, mounted at `at` under the rig's folder.
+    pub(super) fn known(&mut self, id: &str, kind: VolumeKind, at: &str) {
+        let at = self.root.join(at);
+        std::fs::create_dir_all(&at).expect("a mount point");
+        self.volumes.volumes.push(volume(id, &at.to_string_lossy(), kind));
+        self.points.push(at);
+    }
+
+    /// The same, reached through Cmdr's own connection: links there are the server's.
+    pub(super) fn connection(&mut self, id: &str, kind: VolumeKind, at: &str) {
+        self.known(id, kind, at);
+        self.connections.push(id.to_string());
+    }
+
+    /// Something mounted that Cmdr doesn't know.
+    pub(super) fn stranger(&mut self, at: &str) {
+        let at = self.root.join(at);
+        std::fs::create_dir_all(&at).expect("a mount point");
+        self.points.push(at);
+    }
+
+    /// A server, rooted at a scheme path.
+    pub(super) fn server(&mut self, id: &str, kind: VolumeKind, root: &str) {
+        self.volumes.volumes.push(volume(id, root, kind));
+    }
+}
+
+pub(super) fn volume(id: &str, root: &str, kind: VolumeKind) -> VolumeFact {
+    VolumeFact {
+        id: id.into(),
+        name: format!("Test {id}"),
+        kind,
+        root: root.into(),
+        live: true,
+        connection_state: None,
+        earlier_roots: Vec::new(),
+        index: IndexSources::none(id),
+        share: None,
+    }
+}
+
+fn agent() -> AgentCall {
+    AgentCall::new(
+        AgentKey {
+            level: IdentityLevel::CommandLine,
+            by: KeyBy::Executable {
+                path: "/bin/test-agent".into(),
+                signer: None,
+            },
+        },
+        AgentLabel {
+            name: "test-agent".into(),
+            name_source: NameSource::FileName,
+            folder: Some("/bin".into()),
+            signer: SignerFact::NotSigned,
+            runtime: None,
+            parent: None,
+            client_name: None,
+        },
+    )
+}
+
+impl Rig {
+    pub(super) fn home(&self, below: &str) -> PathBuf {
+        self.root.join("home").join(below)
+    }
+
+    pub(super) fn at(&self, below: &str) -> PathBuf {
+        self.root.join(below)
+    }
+
+    pub(super) fn text(&self, below: &str) -> String {
+        self.home(below).to_string_lossy().into_owned()
+    }
+
+    pub(super) fn scope(&self) -> &AgentScope {
+        &self.scope
+    }
+
+    pub(super) fn volumes(&self) -> &VolumeFacts {
+        &self.volumes
+    }
+
+    /// The agent's call, as the socket builds one from its lookup.
+    pub(super) fn ctx(&self) -> ToolCtx {
+        ToolCtx::for_socket(
+            Lookup::granted_for_test(Arc::new(agent()), self.scope.clone()),
+            CancellationToken::new(),
+        )
+    }
+
+    /// One tool call, through the whole dispatch.
+    pub(super) async fn call(&self, tool: &str, params: Value) -> ToolResult {
+        execute_tool(self.app.handle(), &self.ctx(), tool, &params).await
+    }
+
+    /// The refusal a call gets, whole.
+    pub(super) async fn refusal(&self, tool: &str, params: Value) -> super::ToolError {
+        match self.call(tool, params).await {
+            Err(refusal) => refusal,
+            Ok(answer) => panic!("{tool} answered {answer}"),
+        }
+    }
+
+    /// A person who answers every question with `response`, and what each asked.
+    pub(super) fn person(&self, response: ToolAskResponse) -> Arc<Mutex<Vec<Value>>> {
+        self.person_after(response, || {})
+    }
+
+    /// The same, running `during` while the question is up.
+    pub(super) fn person_after(
+        &self,
+        response: ToolAskResponse,
+        during: impl Fn() + Send + Sync + 'static,
+    ) -> Arc<Mutex<Vec<Value>>> {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let (handle, asked) = (self.app.handle().clone(), seen.clone());
+        self.app.listen_any("tool-ask-requested", move |event| {
+            let request: Value = serde_json::from_str(event.payload()).expect("a request");
+            during();
+            let id = request["requestId"].as_str().expect("an id").to_string();
+            asked
+                .lock()
+                .expect("no poison in a test")
+                .push(request["facts"].clone());
+            handle.state::<ToolAskRegistry>().answer(&id, response.clone());
+        });
+        seen
+    }
+}
+
+/// The token a refusal carries.
+pub(super) fn token(refusal: &super::ToolError) -> &str {
+    refusal
+        .data
+        .as_ref()
+        .and_then(|data| data["refusal"].as_str())
+        .unwrap_or_else(|| panic!("a typed refusal: {refusal:?}"))
+}

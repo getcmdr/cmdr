@@ -336,13 +336,7 @@ async fn an_outside_client_cant_reach_the_pair_in_or_out_of_direct_mode() {
     for name in meta_names() {
         assert!(!listed.contains(&name), "'{name}' is listed");
         for caller in [OFF_DIRECT, DIRECT] {
-            let ctx = crate::tools::ToolCtx {
-                caller,
-                cancel: tokio_util::sync::CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-                agent: None,
-            };
+            let ctx = crate::tools::ToolCtx::for_test(caller, tokio_util::sync::CancellationToken::new());
             let params = serde_json::json!({ "names": ["copy"], "name": "copy" });
             let answer = crate::tools::execute_tool(app.handle(), &ctx, &name, &params).await;
             assert!(answer.is_err(), "'{name}' answered {caller:?}: {answer:?}");
@@ -511,13 +505,7 @@ fn the_pair_is_exactly_the_two_read_tools_the_design_names() {
 #[tokio::test]
 async fn propose_server_treats_an_outside_client_as_a_turn_a_person_started() {
     let app = tauri::test::mock_app();
-    let ctx = crate::tools::ToolCtx {
-        caller: OFF_DIRECT,
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = crate::tools::ToolCtx::for_test(OFF_DIRECT, tokio_util::sync::CancellationToken::new());
     let answer = crate::tools::execute_tool(
         app.handle(),
         &ctx,

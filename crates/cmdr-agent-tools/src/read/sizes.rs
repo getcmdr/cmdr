@@ -456,7 +456,7 @@ async fn finish_with_stats(
             StatAsk {
                 volume,
                 volume_id: volume_id.clone(),
-                target: live_target(facts, reader, index),
+                target: live_target(facts, reader, index, &call.walked),
                 paths,
                 policy: Arc::clone(policy),
             },

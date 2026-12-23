@@ -36,13 +36,7 @@ use crate::tools::{Caller, ToolCtx, ToolResult};
 /// One call through `execute_tool`, as a direct-mode outside client, as the answer's text.
 async fn call(params: Value) -> String {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     answer_text(crate::tools::execute_tool(app.handle(), &ctx, "search", &params).await)
 }
 

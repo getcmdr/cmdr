@@ -16,9 +16,9 @@ use serde_json::{Value, json};
 use super::intent::{ReversibilityView, plan};
 use super::place::{PlacedMiss, Side, app_path, place, volume_facts, volume_id_of};
 use crate::budget::fit_to_result_budget;
-use crate::ctx::{CallCtx, ToolAnswer, WriteIntent};
+use crate::ctx::{CallCtx, ToolAnswer, ToolFailure, WriteIntent};
 use crate::host::{Host, TagAction, TagChange, TagColor, TagSkip, TagSkipReason, TagsWritten};
-use crate::json::{self, wire};
+use crate::json::{self, decode_request, failure_for, wire};
 use crate::path_fields::WriteSourceText;
 use crate::place::{Location, LocationInput};
 use crate::tool::{Failure, Tool, WireRefusal};
@@ -237,6 +237,61 @@ pub(crate) enum TagAnswer {
     Miss(Box<PlacedMiss>),
 }
 
+/// Where a call's files are and whether undo could reverse the change, before a tag is written.
+enum Planned {
+    Ready(Box<WriteIntent>),
+    /// A path couldn't be placed.
+    Miss(Box<PlacedMiss>),
+}
+
+/// Places every path (one volume per call, since one call is one operation and one undo) and plans.
+/// Reads only.
+async fn plan_tags(
+    host: &Host,
+    paths: Vec<WriteSourceText>,
+    asked_volume: Option<String>,
+) -> Result<Planned, Failure<TagRefusal>> {
+    let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
+    let facts = volume_facts(host).await?;
+    let mut groups: BTreeMap<String, Vec<Location>> = BTreeMap::new();
+    for path in paths {
+        let input = LocationInput {
+            volume_id: volume_id_of(asked_volume.clone()),
+            path: path.0,
+        };
+        match place(&facts, &input, Side::Source) {
+            Ok(placed) => groups
+                .entry(placed.location.volume_id.clone())
+                .or_default()
+                .push(placed.location),
+            Err(miss) => return Ok(Planned::Miss(miss)),
+        }
+    }
+    let (volume_id, sources, source_paths) =
+        sources_on_one_volume(groups, |groups| TagRefusal::SourcesSpanVolumes { groups })?;
+    let intent = plan(
+        engine,
+        PlannedWrite::Tag,
+        volume_id,
+        sources,
+        source_paths,
+        None,
+        ConflictResolution::Skip,
+    )
+    .await;
+    Ok(Planned::Ready(Box::new(intent)))
+}
+
+/// Plans a `tag_items` from a call's params: see [`plan_light_write`](super::plan_light_write).
+pub(super) async fn plan_tag(host: &Host, params: &Value) -> Result<Option<WriteIntent>, ToolFailure> {
+    let request = decode_request::<TagItemsRequest>(params)?;
+    match plan_tags(host, request.paths, request.volume_id).await {
+        Ok(Planned::Ready(intent)) => Ok(Some(*intent)),
+        Ok(Planned::Miss(_)) => Ok(None),
+        Err(failure) => Err(failure_for::<TagItemsRequest, _>(failure, params)),
+    }
+}
+
 struct TagItemsTool;
 
 impl Tool for TagItemsTool {
@@ -276,45 +331,21 @@ impl Tool for TagItemsTool {
             _ => {}
         }
         let tags = host.tags().ok_or(Failure::Unavailable("tags"))?;
-        let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
-        let facts = volume_facts(host).await?;
-
-        // Place every path; one volume per call, since one call is one operation and one undo.
-        let mut groups: BTreeMap<String, Vec<Location>> = BTreeMap::new();
-        for path in request.paths {
-            let input = LocationInput {
-                volume_id: volume_id_of(request.volume_id.clone()),
-                path: path.0,
-            };
-            match place(&facts, &input, Side::Source) {
-                Ok(placed) => groups
-                    .entry(placed.location.volume_id.clone())
-                    .or_default()
-                    .push(placed.location),
-                Err(miss) => return Ok(TagAnswer::Miss(miss)),
-            }
-        }
-        let (volume_id, sources, source_paths) =
-            sources_on_one_volume(groups, |groups| TagRefusal::SourcesSpanVolumes { groups })?;
-
-        let intent = plan(
-            engine,
-            PlannedWrite::Tag,
-            volume_id.clone(),
-            sources.clone(),
-            source_paths,
-            None,
-            ConflictResolution::Skip,
-        )
-        .await;
-        if request.dry_run.unwrap_or(false) {
-            return Ok(TagAnswer::DryRun {
-                action,
-                colors,
-                intent: Box::new(intent),
-            });
+        let dry_run = request.dry_run.unwrap_or(false);
+        let intent = match plan_tags(host, request.paths, request.volume_id).await? {
+            Planned::Ready(intent) => intent,
+            Planned::Miss(miss) => return Ok(TagAnswer::Miss(miss)),
+        };
+        if dry_run {
+            return Ok(TagAnswer::DryRun { action, colors, intent });
         }
 
+        let WriteIntent {
+            volume_id,
+            sources,
+            reversibility,
+            ..
+        } = *intent;
         let written = tags
             .write(TagChange {
                 volume_id,
@@ -346,7 +377,7 @@ impl Tool for TagItemsTool {
             action,
             colors,
             written,
-            reversibility: intent.reversibility,
+            reversibility,
         })
     }
 

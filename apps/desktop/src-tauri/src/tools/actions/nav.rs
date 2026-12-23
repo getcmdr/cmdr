@@ -460,7 +460,7 @@ fn parse_open_response(payload: &str, expected_id: &str) -> Option<Result<OpenAc
 fn open_gate_payload(ctx: &ToolCtx) -> Value {
     match &ctx.asked {
         Some(AskFacts::OpenFile { path, .. }) => json!({ "gate": { "expectedPath": path } }),
-        _ if ctx.caller.guarded() => json!({ "gate": { "mayLaunch": false } }),
+        _ if ctx.caller().guarded() => json!({ "gate": { "mayLaunch": false } }),
         _ => json!({}),
     }
 }
@@ -664,13 +664,7 @@ mod open_gate_tests {
     use crate::tools::Caller;
 
     fn ctx(caller: Caller, asked: Option<AskFacts>) -> ToolCtx {
-        ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked,
-            agent: None,
-        }
+        ToolCtx::for_test(caller, CancellationToken::new()).having_asked(asked)
     }
 
     const GUARDED: Caller = Caller::External { direct: false };

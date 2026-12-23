@@ -314,13 +314,7 @@ async fn route_call<R: Runtime>(
     // What a handler may want to know about this turn: which thread a proposal records, the origin
     // a server card checks, and the Stop that `list_dir` and `connect_volume` answer in their own
     // vocabulary.
-    let ctx = ToolCtx {
-        caller: Caller::Agent { origin: turn.origin },
-        cancel: turn.cancel.clone(),
-        conversation_id: scope.conversation_id(),
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_agent(turn.origin, turn.cancel.clone(), scope.conversation_id());
     let outcome = execute_tool(app, &ctx, call.tool.as_wire_name(), &call.arguments).await;
     let result = match outcome {
         Ok(content) => AgentToolResult {
@@ -497,13 +491,7 @@ mod tests {
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn real_failures_from_a_typed_tool_split_the_same_way() {
         let app = tauri::test::mock_app();
-        let ctx = ToolCtx {
-            caller: Caller::External { direct: true },
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
         let run = |params: Value| {
             let app = app.handle().clone();
             let ctx = ctx.clone();

@@ -176,15 +176,15 @@ async fn asked(
 /// The call a handler would get once `facts` were agreed to.
 fn call_agreed_to(facts: Option<AskFacts>) -> CallCtx {
     // No facts: direct mode, where nobody is asked by design.
-    call_ctx(&ToolCtx {
-        caller: Caller::External {
-            direct: facts.is_none(),
-        },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: facts,
-        agent: None,
-    })
+    call_ctx(
+        &ToolCtx::for_test(
+            Caller::External {
+                direct: facts.is_none(),
+            },
+            CancellationToken::new(),
+        )
+        .having_asked(facts),
+    )
 }
 
 /// What each caution is, without the item it names.
@@ -274,13 +274,8 @@ async fn a_yes_hands_the_write_the_very_intent_the_question_showed() {
 
 #[test]
 fn only_a_path_writes_yes_becomes_agreed() {
-    let ctx = |asked| ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked,
-        agent: None,
-    };
+    let ctx =
+        |asked| ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new()).having_asked(asked);
     assert!(call_ctx(&ctx(None)).agreed().is_none());
     assert!(call_ctx(&ctx(Some(AskFacts::Quit))).agreed().is_none());
 }
@@ -451,6 +446,8 @@ async fn a_copied_folder_leaves_out_what_the_apps_rules_protect_and_counts_it() 
             started: true,
             consent: cmdr_agent_tools::Consent::NobodyToAsk,
             agent: None,
+            scope: None,
+            walked: cmdr_agent_tools::WalkedPlaces::default(),
         },
         TransferKind::Copy,
         &rig.params(&["proj"], "out"),
@@ -819,13 +816,10 @@ async fn copy_items_with_nobody_to_ask_refuses_what_needs_a_yes() {
     let (_, token, _) = {
         let failure = copy_items(
             &rig.host,
-            &call_ctx(&ToolCtx {
-                caller: Caller::External { direct: true },
-                cancel: CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-                agent: None,
-            }),
+            &call_ctx(&ToolCtx::for_test(
+                Caller::External { direct: true },
+                CancellationToken::new(),
+            )),
             &rig.params(&["kit/Library"], "Users/someone"),
         )
         .await
@@ -850,13 +844,7 @@ async fn a_dry_run_asks_nobody_and_the_same_call_without_it_asks() {
     rig.make("docs/a.txt", "a");
     rig.dir("out");
     let app = app_with_window();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new());
     let mut params = rig.params(&["docs/a.txt"], "out");
 
     // The control: the real call's plan over this rig is a question.
@@ -960,13 +948,10 @@ async fn a_miss_at_the_ask_never_lets_the_start_run_unasked() {
         .expect("built")
         .online
         .store(true, std::sync::atomic::Ordering::SeqCst);
-    let call = call_ctx(&ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    });
+    let call = call_ctx(&ToolCtx::for_test(
+        Caller::External { direct: false },
+        CancellationToken::new(),
+    ));
     let failure = copy_items(&rig.host, &call, &params)
         .await
         .expect_err("it must not run");

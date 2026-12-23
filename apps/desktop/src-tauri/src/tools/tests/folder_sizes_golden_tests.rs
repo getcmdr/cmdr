@@ -20,13 +20,7 @@ const VOLUME_ID: &str = "folder-sizes-golden";
 /// One call through `execute_tool`, as a direct-mode outside client.
 async fn call(params: Value) -> ToolResult {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     crate::tools::execute_tool(app.handle(), &ctx, "folder_sizes", &params).await
 }
 

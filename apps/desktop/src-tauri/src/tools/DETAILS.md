@@ -29,11 +29,10 @@ is `PlanFirst` until a `WriteJudgement` exists, then: a `Never` place refuses `p
 `notRollbackable`, `unknown`, `historyOff`, `queueOnly`) queues or asks, and none allows; (9) any other `Sensitive`, and a
 `LightWrite` that names no place, ask; (10) `Read`, `AppState`, `Initiate`, `Propose`, `Session` allow. Every arm names
 its access: there's no default that admits, and a cell enumerates every standing × access × reach × judgement to pin that
-an un-granted caller is admitted to `GrantRequest` and nothing else. **`admit` routes `Socket` here only for
-`GrantRequest`** until G4a3 supplies `pane_inside` and the write facts and flips the route for `Granted`, and G6a flips
-`Ungranted` and `NotAllowed`: every other socket call still answers as `External { direct: false }`
-(`policy_socket_tests.rs` pins both). `execute_tool` passes `reach` and refuses `PlanFirst` and `Queue` as `needsGrant`
-until the door can act on them.
+an un-granted caller is admitted to `GrantRequest` and nothing else. **`admit` sends a `Granted` standing here;
+`Ungranted` and `NotAllowed` still answer as `External { direct: false }` for everything but `GrantRequest`** until G6a's
+book can make a grant (`policy_socket_tests.rs` pins both): refusing `needsGrant` earlier would leave every agent unable
+to do anything. What feeds the table its facts: § Scopes.
 
 Dialogs are for "right now, on a turn you started"; proposals are for batches and background work. Both stay, and the
 system prompt says which to use.
@@ -391,6 +390,75 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   sheet's sessions by the folder's app path itself, and `list_dir`'s
   physical walk crosses name by name (`gate.rs::native_walk`, a `..` kept as a step up for the OS to resolve).
 
+## Scopes
+
+What a caller working under a grant sees and touches. Only a `Granted` socket caller has a scope (`ToolCtx::scope`), so
+Ask Cmdr, the HTTP door, and an agent with no grant never reach any of this: their calls go through `typed_params` as § An
+agent's path says. **No grant can exist in a running app until G6a**: the one lookup that hands out a scope is
+`Lookup::granted_for_test`, `#[cfg(test)]`.
+
+**The pieces**: `cmdr-grants` holds the rules (`ResolvedScope::contains`), `../grants/scope.rs` this computer's facts
+(`AgentScope`), `agent_path/scoped.rs` the door (`ScopedDoor`), and `granted.rs` the order things happen in
+(`granted::clear`, `granted::pane_inside`). `execute_tool` reads the pane facts, asks `admit`, checks the schema, then
+hands a granted call to `clear`.
+
+- **One walk.** The door, `list_dir`'s gate, and the local reader's links all cross a path with
+  `cmdr_agent_tools::place::physical_place`: the caller's check first, then the Full Disk Access question, then the look.
+  The door's check is the scope, so **a name past the edge is never looked at**. `Touched`, the counting disk access of
+  the test rig, pins that.
+- **A missing and an existing place outside answer the same**: `outsideGrant`, with `field` and `path` as the caller wrote
+  them, and nothing about what stopped the walk. So do a look that failed on the way (a missing folder, a permission) at
+  a place that isn't inside, and a `volumeId` nobody has. The folders above a picked one are passed through, never inside.
+- **A never-grantable place refuses `protected` with its `kind`**, there or not: the kind comes from the path's text.
+- **A place is on its own volume.** A native path is on the innermost mount; one no registered volume covers is a
+  stranger's, inside nothing. A `volumeId` beside a path has to name the live volume the place is on, or it's outside: the
+  location resolver would read the path under that volume's root instead. Where a volume is Cmdr's own connection (a share
+  over SMB), links are the server's, so nothing there is walked.
+- **A spelling that could mean another name is re-read before it counts as inside**: on a folding volume, a non-ASCII name,
+  or a Windows `~1` short name, is judged by the name the folder lists (`respelled`).
+- **The walked places ride along** (`WalkedPlaces` in `CallCtx`), so `list_dir` and `folder_sizes` list the place the door
+  resolved and don't walk again.
+- **`..` past the edge refuses**, for a write too, and nobody is asked: only looking could say where it leads, so there's no
+  honest question to put.
+
+**A create or a tag** (`create_folder`, `create_file`, `tag_items`) is judged whole, then `admit` decides:
+
+- Everything inside, and undo can reverse it: it runs unasked, and the journal credits the agent. With history off, or an
+  undo that can't, a person is asked.
+- Anything outside: a person is asked with `AskFacts::LightWrite`, worded from the call as given. No plan runs and nothing
+  outside is looked at. Where links inside the grant lead out, the question says where (`leadsTo`), and a yes acts at that
+  place. The call is judged again after the yes, so a link swapped meanwhile is `changedWhileAsking`.
+- A dry run plans inside and refuses outside, before any plan.
+- **A create's new name is judged beside its folder**: it isn't a path field, and `create_folder` with `parent: ~` and
+  `name: Documents` makes a lent folder.
+- Every other write over path fields (`copy_items` and its siblings) refuses `needsPerson` before anything is looked at,
+  until G9a gives it a queue.
+
+**A pane tool** (`reach: Pane`) needs everything it acts on, lands in, or writes to inside (`granted::pane_places`), judged
+before the window hears of the call. One place outside refuses `paneOutsideGrant`; a missing fact refuses `paneUnknown`.
+The facts come from the window's own mirror (`PaneStateStore`), never from the disk:
+
+- `copy`, `move`, and `compress` need BOTH panes: their dialog writes into the other one, and what it reports names it.
+- `nav_back` and `nav_forward` read `TabInfo.history`, the two folders one step away, which the frontend pushes for this.
+- `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write.
+- `select_volume` lands on the volume's last-used folder, which only the window knows, so the whole volume has to be
+  inside. `tab reopen` and a folder-wide tag rename are unknown for the same reason.
+- `tab close` counts every tab it could land on.
+- ⚠️ The mirror can trail the window by a moment, so a person navigating as an agent calls can put one pane action in the
+  folder they moved to. The dialogs a person confirms still stand (`docs/threat-model.md` § Other local processes).
+
+**What a grant can't filter yet refuses.** An entry whose answer names places the door doesn't judge declares
+`Reach::Unscoped(reason)`, and a `Filters` one stays `Pending` until its milestone. `compare_folders`,
+`propose_suggestions`, and `unlock` are `Unscoped` because they go past their path fields: down into folders the grant
+leaves out, or naming another archive in a refusal.
+
+**`ToolCtx` can't be built half-right.** Its caller, agent, scope, and walked places are private, and each constructor sets
+them from one source: `for_socket` takes the lookup whole, so a granted caller always comes with its scope, and nobody
+else can carry one. `clear` still refuses `needsGrant` for one without.
+
+Tests: `granted_tests.rs` (whole calls through `execute_tool`), `agent_path/scoped_tests.rs` (the door over real links),
+`../grants/scope_tests.rs`, all over `grant_rig.rs`.
+
 ## The access classes
 
 `access` says what the tool does, whoever calls it (decision D49: **one registry, no parallel table**):
@@ -431,13 +499,14 @@ HTTP. Depth: `../agent/memory/DETAILS.md`.
 ## Who's calling (`Caller`, `ToolCtx`)
 
 `policy.rs`'s `Caller` is `Agent { origin }`, `External { direct }` (the debug HTTP door), or `Socket { standing }` (an
-outside agent on the agent socket, never direct mode). Dispatch builds a `ToolCtx { caller, cancel, conversation_id,
-asked, agent }` for each call: `agent/tool_gate.rs` from the turn, `mcp/handler.rs` from `ToolCtx::external` for the
-door, or `ToolCtx::for_socket(lookup, cancel)` for the socket, with the client's disconnect as its cancel. A handler
-that needs it takes the table's `ctx_params` shape. `ToolCtx.agent` is the socket caller's `AgentCall` (key, id, label),
-`None` for everyone else and for a socket peer the kernel couldn't name; `hosted::call_ctx` hands its `AgentRef` to the
-crate's `CallCtx`. `admit` answers `Socket` as `External { direct: false }` for now (§ The rule has the full table it moves to). Meta tools aren't tools to either
-outside caller.
+outside agent on the agent socket, never direct mode). Dispatch builds one `ToolCtx` per call, through
+the constructor for its caller, the only way to make one: `ToolCtx::for_agent` (`agent/tool_gate.rs`, from the turn),
+`ToolCtx::external` (`mcp/handler.rs`, the door), or `ToolCtx::for_socket(lookup, cancel)` (the socket, with the client's
+disconnect as its cancel). Who it is and what it may see (`caller()`, `agent()`, `scope()`, `walked()`) can't be set from
+outside `policy.rs`. A handler that needs it takes the table's `ctx_params` shape. `ToolCtx::agent` is the socket caller's
+`AgentCall` (key, id, label), `None` for everyone else and for a socket peer the kernel couldn't name; `hosted::call_ctx`
+hands its `AgentRef`, the scope, and the walked places to the crate's `CallCtx`. Meta tools aren't tools to either outside
+caller.
 
 - `Caller::initiator` is who the operation log credits: `Agent` → `agent`, `External` → `aiClient`, whoever confirms it. A propose tool stores it on the group (`NewGroup::proposer`), and the approval credits it, so an outside client's approved proposal is never Ask Cmdr's.
 - `Caller::guarded` is everything but `External { direct: true }`. What a guarded caller opens must arm before a keystroke
@@ -497,6 +566,10 @@ gate and before the handler, only when `admit` answers Ask, so direct mode never
   `rename_items` and `compress_items` plan through `plan_rename` / `plan_compress`: a rename's items carry
   `PathWriteItem::new_name`, so the question lists each old name beside its new one, and a compress's question names
   the archive it makes. `apps/desktop/src-tauri/src/tools/path_write_tests.rs` drives them with the app's real rules.
+- **A create or a tag under a grant asks with `AskFacts::LightWrite`** (`granted.rs`, § Scopes), the one question that isn't
+  a table entry's `ask:` plan, because it depends on the caller's grant. It carries the action, the names as given, where
+  links really lead, and what undo can do, or, for a place outside the grant, that Cmdr hasn't looked. The judged places
+  ride along unserialized for the re-check.
 - **`tag` asks only for a rename over the whole disk** (`ask_plans::plan_tag`, `AskFacts::TagRename { from, to }`): the
   question names the old and new tag name and says it reaches every file on this disk. The folder scopes, `add`,
   `remove`, and the color actions answer `NoAsk`. No count: it would take a Spotlight query before the question.
@@ -1304,6 +1377,14 @@ FOLDER is a Python venv. `com.veszelovszki.cmdr*` matches every instance's data 
   matches there as well. It reads the environment only, so `classify` stays free of the disk; `path_gate` resolves
   those dirs too, for a dir that's a link. Windows' hidden compatibility junctions (`Application Data`,
   `Local Settings/Application Data`) are spelled in `Dir::spellings`, so they hold without a realpath.
+
+**What no grant can cover is this list plus other apps' containers** (`never_grantable`, one predicate, answering a
+`NeverKind`): `~/Library/Containers` and `~/Library/Group Containers`, private app data no file task needs. The read and
+write gates read the same predicate and act on every kind but `AppContainer`, so a caller without a grant is refused
+exactly what it always was. `sensitive/never.rs` (`AppNeverGrantable`) answers a grant's scope with it: it reads the data
+dir, the moved per-user dirs, and home once, then judges a place by its text alone, so a walk can ask before it touches
+anything. ⚠️ Under a grant, a FOLDER named `.env` reads as credentials too: whether it's a folder would take a look.
+`sensitive/never_tests.rs` holds the gates and the predicate to one corpus.
 
 **Three entry points, by what the caller can afford:**
 

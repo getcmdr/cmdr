@@ -378,6 +378,19 @@ const RULES: &[Rule] = &[
     family(&[WinLocal], &["packages", "thebrowsercompany.arc"], BrowserData),
 ];
 
+/// Other apps' containers: their databases and private files, which no file task needs and macOS
+/// guards as app data. Never grantable, and ❌ not in [`RULES`]: a person can still confirm an Ask Cmdr
+/// write there. Anchored in a home folder, since a project can hold a `library/containers` of its own.
+const APP_CONTAINERS: &[Rule<()>] = &[
+    rule(&[Home], &["library", "containers"], ()),
+    rule(&[Home], &["library", "group containers"], ()),
+];
+
+/// Whether `parts` is an app's container, or sits in one.
+pub(super) fn app_container(parts: &[String]) -> bool {
+    APP_CONTAINERS.iter().any(|rule| rule.covers(parts, &[]))
+}
+
 /// Where a program starts by itself, or a repository runs one: a write here plants code that runs
 /// later, as the person, outside Cmdr. Refused as a WRITE target for every agent (a read of these
 /// is fine, so they aren't in [`RULES`]). The rule's reason is the table's own, so it's `()`.

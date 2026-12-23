@@ -35,6 +35,8 @@ pub(crate) fn agent_call() -> CallCtx {
         started: true,
         consent: crate::Consent::NobodyToAsk,
         agent: None,
+        scope: None,
+        walked: crate::WalkedPlaces::default(),
     }
 }
 

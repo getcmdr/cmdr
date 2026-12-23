@@ -19,13 +19,7 @@ use crate::test_support::TestDir;
 use crate::tools::{Caller, ToolCtx, execute_tool};
 
 fn ctx(caller: Caller) -> ToolCtx {
-    ToolCtx {
-        caller,
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    }
+    ToolCtx::for_test(caller, CancellationToken::new())
 }
 
 pub(super) const ON_A_USER_TURN: Caller = Caller::Agent {

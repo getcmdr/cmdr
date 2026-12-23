@@ -714,15 +714,12 @@ async fn answer_deferred_call(effective: &super::types::AgentToolCall) -> serde_
         // The real lookup over a scratch folder: it reads only what it's pointed at.
         ToolId::AboutItem => {
             let app = tauri::test::mock_app();
-            let ctx = crate::tools::ToolCtx {
-                caller: crate::tools::Caller::Agent {
+            let ctx = crate::tools::ToolCtx::for_test(
+                crate::tools::Caller::Agent {
                     origin: crate::agent::types::TurnOrigin::Text,
                 },
-                cancel: CancellationToken::new(),
-                conversation_id: None,
-                asked: None,
-                agent: None,
-            };
+                CancellationToken::new(),
+            );
             crate::tools::execute_tool(app.handle(), &ctx, name, &effective.arguments)
                 .await
                 .unwrap_or_else(refused)
