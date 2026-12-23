@@ -30,7 +30,7 @@ use crate::file_system::volume::Volume;
 /// Keyed by listing id rather than derived from the path again at close time, so
 /// a release gives back exactly what its own open took: the portal toggle, or
 /// the repository itself, may have moved in between.
-static ARMED: LazyLock<Mutex<HashMap<String, PathBuf>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static ARMED: LazyLock<Mutex<HashMap<ListingId, PathBuf>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Keeps a repo's watcher armed for as long as a pane is showing one of its
 /// virtual `.git` listings.
@@ -50,11 +50,11 @@ impl ListingObserver for GitPortalListings {
         let Some(worktree_root) = repo_a_listing_watches(opened.volume, opened.path) else {
             return;
         };
-        arm_detached(opened.id.to_string(), worktree_root);
+        arm_detached(opened.id.clone(), worktree_root);
     }
 
     fn listing_closed(&self, id: &ListingId) {
-        disarm(id.as_str());
+        disarm(id);
     }
 }
 
@@ -106,7 +106,7 @@ pub(crate) fn repo_a_listing_watches(volume: &dyn Volume, path: &AppPath) -> Opt
 /// watcher, an open `gix` handle, and a status snapshot for the life of the
 /// process. Listing-cache membership is the liveness signal, exactly as it is
 /// for the FSEvents arm.
-fn arm_detached(listing_id: String, worktree_root: PathBuf) {
+fn arm_detached(listing_id: ListingId, worktree_root: PathBuf) {
     tauri::async_runtime::spawn_blocking(move || {
         let root = match wiring::portal().watch_repo(&worktree_root) {
             Ok(root) => root,
@@ -132,7 +132,7 @@ fn arm_detached(listing_id: String, worktree_root: PathBuf) {
             wiring::portal().unsubscribe_state(&previous);
         }
 
-        if !crate::listing_host::listings().contains(&ListingId::new(listing_id.clone())) {
+        if !crate::listing_host::listings().contains(&listing_id) {
             log::debug!(target: "git", "listing {listing_id} ended while arming its repo watcher, releasing it");
             disarm(&listing_id);
         }
@@ -141,7 +141,7 @@ fn arm_detached(listing_id: String, worktree_root: PathBuf) {
 
 /// Gives back whatever `listing_id` armed. Idempotent: the reconcile above and
 /// the close IPC both call it, and the map removal decides which one releases.
-fn disarm(listing_id: &str) {
+fn disarm(listing_id: &ListingId) {
     let armed = ARMED.lock_ignore_poison().remove(listing_id);
     if let Some(root) = armed {
         wiring::portal().unsubscribe_state(&root);

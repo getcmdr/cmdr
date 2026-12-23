@@ -8,6 +8,7 @@
 //! retains publication ownership until its final partial/restored rows land,
 //! then releases the listing. Backend workers never publish rows themselves.
 
+use cmdr_listing::ListingId;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::pin::Pin;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -64,7 +65,7 @@ impl Job {
     }
 
     /// Appends the folders not already queued or being walked. Returns how many it took.
-    fn append(&self, listing_id: &str, folders: Vec<(String, RowSizes)>, now: Instant) -> usize {
+    fn append(&self, listing_id: &ListingId, folders: Vec<(String, RowSizes)>, now: Instant) -> usize {
         let mut inner = self.inner.lock_ignore_poison();
         let manual = MANUAL.lock_ignore_poison();
         let mut known: HashSet<String> = inner.queue.iter().map(|q| q.path.clone()).collect();
@@ -127,7 +128,7 @@ impl ScanStopSignal for Job {
 }
 
 /// The job running for each listing.
-static JOBS: LazyLock<Mutex<HashMap<String, Arc<Job>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static JOBS: LazyLock<Mutex<HashMap<ListingId, Arc<Job>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// What a request became.
 pub(super) enum Joined {
@@ -144,7 +145,7 @@ pub(super) enum Joined {
 
 /// Queues `folders` for `listing_id`: on the running job, or on a new one this
 /// caller then runs.
-pub(super) fn enqueue(listing_id: &str, folders: Vec<(String, RowSizes)>, now: Instant) -> Joined {
+pub(super) fn enqueue(listing_id: &ListingId, folders: Vec<(String, RowSizes)>, now: Instant) -> Joined {
     let mut jobs = JOBS.lock_ignore_poison();
     if let Some(job) = jobs.get(listing_id) {
         if job.is_cancelled() {
@@ -158,14 +159,14 @@ pub(super) fn enqueue(listing_id: &str, folders: Vec<(String, RowSizes)>, now: I
     }
     let job = Arc::new(Job::new());
     job.append(listing_id, folders, now);
-    jobs.insert(listing_id.to_string(), Arc::clone(&job));
+    jobs.insert(listing_id.clone(), Arc::clone(&job));
     Joined::Owner(job)
 }
 
 /// The next folder for the owner to walk, or `None` when the queue drained, in
 /// which case the job leaves the map (under the map lock, so a request racing the
 /// end either lands in this queue first or starts a new job).
-pub(super) fn next(listing_id: &str, job: &Arc<Job>) -> Option<Queued> {
+pub(super) fn next(listing_id: &ListingId, job: &Arc<Job>) -> Option<Queued> {
     let mut jobs = JOBS.lock_ignore_poison();
     let mut inner = job.inner.lock_ignore_poison();
     if let Some(next) = inner.queue.pop_front() {
@@ -181,7 +182,7 @@ pub(super) fn next(listing_id: &str, job: &Arc<Job>) -> Option<Queued> {
 
 /// Takes `job` out of the map when it's still the listing's: a job that stopped
 /// on its own (its listing closed under it).
-pub(super) fn end(listing_id: &str, job: &Arc<Job>) {
+pub(super) fn end(listing_id: &ListingId, job: &Arc<Job>) {
     let mut jobs = JOBS.lock_ignore_poison();
     if jobs.get(listing_id).is_some_and(|current| Arc::ptr_eq(current, job)) {
         jobs.remove(listing_id);
@@ -190,7 +191,7 @@ pub(super) fn end(listing_id: &str, job: &Arc<Job>) {
 
 /// Stops the job running for `listing_id` (Esc, or the listing closing). Reports
 /// whether one was running.
-pub(crate) fn cancel(listing_id: &str) -> bool {
+pub(crate) fn cancel(listing_id: &ListingId) -> bool {
     match JOBS.lock_ignore_poison().get(listing_id) {
         Some(job) => {
             job.cancel();
@@ -204,24 +205,24 @@ pub(crate) fn cancel(listing_id: &str) -> bool {
 /// volume the drive index covers, the index owns every size it has, so a plan
 /// skips any folder with a size... except one of these: a count the user stopped
 /// leaves a lower bound that is ours, not the index's, and must stay retryable.
-static MANUAL: LazyLock<Mutex<HashMap<String, HashSet<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static MANUAL: LazyLock<Mutex<HashMap<ListingId, HashSet<String>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
-pub(super) fn mark_manual(listing_id: &str, path: &str) {
+pub(super) fn mark_manual(listing_id: &ListingId, path: &str) {
     MANUAL
         .lock_ignore_poison()
-        .entry(listing_id.to_string())
+        .entry(listing_id.clone())
         .or_default()
         .insert(path.to_string());
 }
 
-pub(super) fn unmark_manual(listing_id: &str, path: &str) {
+pub(super) fn unmark_manual(listing_id: &ListingId, path: &str) {
     if let Some(paths) = MANUAL.lock_ignore_poison().get_mut(listing_id) {
         paths.remove(path);
     }
 }
 
 /// The manual folders of `listing_id`, after forgetting listings that closed.
-pub(super) fn manual_paths(listing_id: &str, is_open: impl Fn(&str) -> bool) -> HashSet<String> {
+pub(super) fn manual_paths(listing_id: &ListingId, is_open: impl Fn(&ListingId) -> bool) -> HashSet<String> {
     let mut manual = MANUAL.lock_ignore_poison();
     manual.retain(|id, _| is_open(id));
     manual.get(listing_id).cloned().unwrap_or_default()

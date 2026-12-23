@@ -104,21 +104,20 @@ pub(crate) struct PlannedFolder {
 /// size. With `only` (Space on a folder), just those paths. Symlinked folders are
 /// skipped, as the index skips them.
 pub(crate) fn plan(
-    listing_id: &str,
+    listing_id: &ListingId,
     include_hidden: bool,
     only: Option<&[String]>,
     index_owns: impl Fn(&str) -> bool,
 ) -> Result<CountPlan, CountFolderSizesError> {
     let manual = jobs::manual_paths(listing_id, publish::listing_is_open);
     let listings = crate::listing_host::listings();
-    let id = ListingId::new(listing_id);
     let gone = || CountFolderSizesError::Gone {
         listing_id: listing_id.to_string(),
     };
-    let (volume_id, dir) = listings.location(&id).ok_or_else(gone)?;
+    let (volume_id, dir) = listings.location(listing_id).ok_or_else(gone)?;
     let owned = index_owns(volume_id.as_str());
     let folders = listings
-        .with_rows(&id, include_hidden, |rows| {
+        .with_rows(listing_id, include_hidden, |rows| {
             rows.iter()
                 .filter(|entry| entry.is_directory && !entry.is_symlink)
                 .filter(|entry| match only {
@@ -140,7 +139,7 @@ pub(crate) fn plan(
         })
         .map_err(|_| gone())?;
     // A count is the pane using its listing.
-    listings.keep_alive(std::slice::from_ref(&id));
+    listings.keep_alive(std::slice::from_ref(listing_id));
     Ok(CountPlan {
         volume_id,
         dir,
@@ -174,7 +173,7 @@ fn is_a_view_row(dir: &AppPath, row: &str) -> bool {
 /// copy scan does (an archive or `.git` route included). `sink` receives each
 /// event, after its reading is in the listing cache.
 pub(crate) async fn count(
-    listing_id: &str,
+    listing_id: &ListingId,
     include_hidden: bool,
     only: Option<&[String]>,
     sink: Sink<'_>,
@@ -200,7 +199,7 @@ pub(crate) async fn count(
 }
 
 async fn count_resolving(
-    listing_id: &str,
+    listing_id: &ListingId,
     mut requested: CountPlan,
     resolve: impl Future<Output = Option<Arc<dyn Volume>>> + Send + 'static,
     sink: Sink<'_>,
@@ -271,7 +270,7 @@ async fn count_resolving(
 /// and answers how the count ended.
 #[cfg(test)]
 pub(crate) async fn count_with(
-    listing_id: &str,
+    listing_id: &ListingId,
     plan: CountPlan,
     volume: Arc<dyn Volume>,
     sink: Sink<'_>,
@@ -297,7 +296,7 @@ async fn wait_for_end(
     }
 }
 
-fn finish_cancelled(listing_id: &str, job: &Arc<Job>, sink: Sink<'_>) {
+fn finish_cancelled(listing_id: &ListingId, job: &Arc<Job>, sink: Sink<'_>) {
     for waiting in job.drain() {
         if waiting.lit {
             restore(listing_id, &waiting.path, waiting.before, waiting.before_manual, sink);
@@ -317,7 +316,12 @@ enum Step {
 }
 
 /// The owner's loop: walks the queue until it drains or the job stops.
-async fn run(listing_id: &str, job: &Arc<Job>, volume: &Arc<dyn Volume>, sink: Sink<'_>) -> FolderSizeCountOutcome {
+async fn run(
+    listing_id: &ListingId,
+    job: &Arc<Job>,
+    volume: &Arc<dyn Volume>,
+    sink: Sink<'_>,
+) -> FolderSizeCountOutcome {
     let started = Instant::now();
     let mut outcome = FolderSizeCountOutcome::default();
     loop {
@@ -350,7 +354,7 @@ async fn run(listing_id: &str, job: &Arc<Job>, volume: &Arc<dyn Volume>, sink: S
 }
 
 /// Lights the hourglass on the queued rows that have waited [`HOURGLASS_DELAY`].
-fn light_waiting(listing_id: &str, job: &Job, sink: Sink<'_>) {
+fn light_waiting(listing_id: &ListingId, job: &Job, sink: Sink<'_>) {
     for (path, before) in job.due_to_light(Instant::now(), HOURGLASS_DELAY) {
         if publish(listing_id, &path, before.waiting(&path), sink) == Wrote::NoListing {
             job.cancel();
@@ -358,7 +362,13 @@ fn light_waiting(listing_id: &str, job: &Job, sink: Sink<'_>) {
     }
 }
 
-async fn walk_one(listing_id: &str, job: &Arc<Job>, volume: &Arc<dyn Volume>, folder: &Queued, sink: Sink<'_>) -> Step {
+async fn walk_one(
+    listing_id: &ListingId,
+    job: &Arc<Job>,
+    volume: &Arc<dyn Volume>,
+    folder: &Queued,
+    sink: Sink<'_>,
+) -> Step {
     let path = folder.path.as_str();
     let live = Arc::new(Live::default());
     let started = Instant::now();

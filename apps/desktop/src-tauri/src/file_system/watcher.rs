@@ -148,7 +148,7 @@ pub(crate) struct WatchedDirectory {
 
 /// Manages file watchers for directories
 pub(crate) struct WatcherManager {
-    pub(crate) watches: HashMap<String, WatchedDirectory>,
+    pub(crate) watches: HashMap<ListingId, WatchedDirectory>,
     pub(crate) app_handle: Option<AppHandle>,
 }
 
@@ -186,7 +186,7 @@ pub fn app_handle_present() -> bool {
 /// * `path` - The directory path to watch
 ///
 /// Note: Initial entries are read from the listing cache when needed.
-pub fn start_watching(listing_id: &str, path: &Path) -> Result<(), String> {
+pub fn start_watching(listing_id: &ListingId, path: &Path) -> Result<(), String> {
     log::debug!(
         "start_watching: listing_id={}, path={}",
         listing_id,
@@ -199,7 +199,7 @@ pub fn start_watching(listing_id: &str, path: &Path) -> Result<(), String> {
     let mut manager = WATCHER_MANAGER.write().map_err(|_| "Failed to acquire watcher lock")?;
 
     manager.watches.insert(
-        listing_id.to_string(),
+        listing_id.clone(),
         WatchedDirectory {
             stream,
             coverage,
@@ -214,7 +214,7 @@ pub fn start_watching(listing_id: &str, path: &Path) -> Result<(), String> {
 /// The OS half of an arm. A test build arms `WatchStream::Scripted` unless the
 /// listing opted in with `watch_for_real`; it still refuses a path the OS would.
 /// (Plain backticks: both are `cfg(test)`-only, so rustdoc can't resolve a link.)
-fn arm_stream(listing_id: &str, path: &Path) -> Result<WatchStream, String> {
+fn arm_stream(listing_id: &ListingId, path: &Path) -> Result<WatchStream, String> {
     #[cfg(test)]
     if !REAL_STREAMS.lock_ignore_poison().contains(listing_id) {
         return if path.exists() {
@@ -228,7 +228,7 @@ fn arm_stream(listing_id: &str, path: &Path) -> Result<WatchStream, String> {
 
 /// Listing ids whose watch arms a real OS stream in a test build.
 #[cfg(test)]
-static REAL_STREAMS: LazyLock<std::sync::Mutex<HashSet<String>>> =
+static REAL_STREAMS: LazyLock<std::sync::Mutex<HashSet<ListingId>>> =
     LazyLock::new(|| std::sync::Mutex::new(HashSet::new()));
 
 /// Makes `listing_id`'s watch arm a real OS stream in this test build. Only for a test
@@ -242,13 +242,13 @@ static REAL_STREAMS: LazyLock<std::sync::Mutex<HashSet<String>>> =
         reason = "its callers, the replaced-root and rename-above cells, are FSEvents- and Windows-only"
     )
 )]
-pub(crate) fn watch_for_real(listing_id: &str) {
-    REAL_STREAMS.lock_ignore_poison().insert(listing_id.to_string());
+pub(crate) fn watch_for_real(listing_id: &ListingId) {
+    REAL_STREAMS.lock_ignore_poison().insert(listing_id.clone());
 }
 
 /// The release `listing_id`'s watch is waiting out, if any.
 #[cfg(test)]
-pub(crate) fn watched_release(listing_id: &str) -> Option<u64> {
+pub(crate) fn watched_release(listing_id: &ListingId) -> Option<u64> {
     WATCHER_MANAGER
         .read_ignore_poison()
         .watches
@@ -258,7 +258,7 @@ pub(crate) fn watched_release(listing_id: &str) -> Option<u64> {
 
 /// Whether `listing_id`'s watch holds an OS stream.
 #[cfg(test)]
-pub(crate) fn has_os_stream(listing_id: &str) -> bool {
+pub(crate) fn has_os_stream(listing_id: &ListingId) -> bool {
     matches!(
         WATCHER_MANAGER
             .read_ignore_poison()
@@ -271,8 +271,8 @@ pub(crate) fn has_os_stream(listing_id: &str) -> bool {
 
 /// The OS stream on `path`, handing each debounced batch to the listing: FSEvents on
 /// macOS (`watcher/fsevents.rs`), `notify` elsewhere (`watcher/notify_stream.rs`).
-fn arm_os_stream(listing_id: &str, path: &Path) -> Result<WatchStream, String> {
-    let id = listing_id.to_string();
+fn arm_os_stream(listing_id: &ListingId, path: &Path) -> Result<WatchStream, String> {
+    let id = listing_id.clone();
     let deliver = move |changes: Vec<ListingChange>| handle_directory_change_incremental(&id, changes);
     let debounce = Duration::from_millis(get_debounce_ms());
     #[cfg(target_os = "macos")]
@@ -314,11 +314,11 @@ fn coverage_for_watched_path(path: &Path) -> WatchCoverage {
 /// Backs `LocalPosixVolume::listing_watch_coverage` (through `AppListings`), so
 /// it must stay a pure in-memory read: it runs once per directory inside
 /// recursive scan walkers.
-pub(crate) fn coverage_for_listings(listing_ids: &[String]) -> WatchCoverage {
+pub(crate) fn coverage_for_listings(listing_ids: &[ListingId]) -> WatchCoverage {
     let manager = WATCHER_MANAGER.read_ignore_poison();
     let mut best = WatchCoverage::None;
     for id in listing_ids {
-        match manager.watches.get(id.as_str()).map(|w| w.coverage) {
+        match manager.watches.get(id).map(|w| w.coverage) {
             // Nothing beats full coverage, so stop at the first one.
             Some(WatchCoverage::EveryWriter) => return WatchCoverage::EveryWriter,
             Some(WatchCoverage::ThisMachineOnly) => best = WatchCoverage::ThisMachineOnly,
@@ -346,8 +346,8 @@ pub(crate) fn coverage_for_listings(listing_ids: &[String]) -> WatchCoverage {
 /// change on disk. A change that lands between the read and the arm is caught by
 /// [`arm_and_reconcile`]'s mtime check, since the new stream only reports what happens
 /// after it starts.
-pub fn start_watching_detached(listing_id: &str, path: &Path) {
-    let listing_id = listing_id.to_string();
+pub fn start_watching_detached(listing_id: &ListingId, path: &Path) {
+    let listing_id = listing_id.clone();
     let path = path.to_path_buf();
     // Taken here, on the open path, not inside the task: the blocking pool can queue the
     // task under load, and a change in that wait must still count as "after the open".
@@ -363,7 +363,7 @@ pub fn start_watching_detached(listing_id: &str, path: &Path) {
 /// (`test_mode::wait_for_listing_arm_release`, a no-op outside E2E mode). The latch sits
 /// inside the arm, after `arm_and_reconcile`'s first stat, which is exactly where a slow
 /// fseventsd handshake puts the gap in production.
-fn arm_listing_watch(listing_id: &str, path: &Path) -> Result<(), String> {
+fn arm_listing_watch(listing_id: &ListingId, path: &Path) -> Result<(), String> {
     crate::test_mode::wait_for_listing_arm_release();
     start_watching(listing_id, path)
 }
@@ -393,10 +393,10 @@ const MTIME_GRANULARITY: Duration = Duration::from_secs(2);
 /// `arm` is [`start_watching`] in production; a test passes one that makes a change land
 /// while the arm is in flight.
 pub(super) fn arm_and_reconcile(
-    listing_id: &str,
+    listing_id: &ListingId,
     path: &Path,
     opened_at: SystemTime,
-    arm: impl FnOnce(&str, &Path) -> Result<(), String>,
+    arm: impl FnOnce(&ListingId, &Path) -> Result<(), String>,
 ) {
     let mtime_before = dir_mtime(path);
     if let Err(e) = arm(listing_id, path) {
@@ -404,7 +404,7 @@ pub(super) fn arm_and_reconcile(
         return;
     }
 
-    if !crate::listing_host::listings().contains(&ListingId::new(listing_id)) {
+    if !crate::listing_host::listings().contains(listing_id) {
         log::debug!(
             "start_watching_detached: listing {} ended while arming, dropping the watch",
             listing_id
@@ -418,7 +418,7 @@ pub(super) fn arm_and_reconcile(
             "start_watching_detached: {} may have changed before its watch started, re-reading",
             LogPrivate::dir_path(path)
         );
-        let lid = listing_id.to_string();
+        let lid = listing_id.clone();
         // `tauri::async_runtime::spawn`: this runs on the blocking pool, outside any
         // Tokio context (see `handle_directory_change_incremental`).
         tauri::async_runtime::spawn(async move { handle_directory_change(&lid).await });
@@ -485,17 +485,17 @@ impl ListingObserver for WatchedListings {
         if opened.volume.can_watch_listings()
             && let Ok(native) = opened.path.to_native_plain()
         {
-            start_watching_detached(opened.id.as_str(), &native);
+            start_watching_detached(opened.id, &native);
         }
     }
 
     fn listing_closed(&self, id: &ListingId) {
-        stop_watching(id.as_str());
+        stop_watching(id);
     }
 }
 
 /// Stop watching a directory for a given listing.
-pub fn stop_watching(listing_id: &str) {
+pub fn stop_watching(listing_id: &ListingId) {
     #[cfg(test)]
     crate::listing_host::tests::support::note_disarm(listing_id);
     let removed = WATCHER_MANAGER.write_ignore_poison().watches.remove(listing_id);
@@ -571,9 +571,9 @@ fn watch_root_identity_changed(changes: &[ListingChange], dir_path: &Path, canon
 ///
 /// Falls back to `handle_directory_change` when the batch is too big or says the OS lost
 /// history (`ListingChange::Rescan`).
-pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec<ListingChange>) {
+pub(super) fn handle_directory_change_incremental(listing_id: &ListingId, changes: Vec<ListingChange>) {
     if changes.len() > FULL_REREAD_THRESHOLD || changes.contains(&ListingChange::Rescan) {
-        let lid = listing_id.to_string();
+        let lid = listing_id.clone();
         // `tauri::async_runtime::spawn` instead of `tokio::spawn`: this runs on notify's
         // debouncer thread or the blocking pool, neither of which is in a Tokio
         // context. Tauri's async runtime works from any thread.
@@ -582,7 +582,7 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
     }
 
     // The watched directory's path, from the cache (without cloning its entries).
-    let Some((_, listed_at)) = crate::listing_host::listings().location(&ListingId::new(listing_id)) else {
+    let Some((_, listed_at)) = crate::listing_host::listings().location(listing_id) else {
         return;
     };
     // The folder crosses down once (a listing the OS watches is local, and every local
@@ -611,7 +611,7 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
     // Re-read instead: that diffs against disk, replaces the listing, and emits
     // `directory-deleted` plus stops the watch when the directory is really gone.
     if watch_root_identity_changed(&changes, &dir_path, &canonical_dir) {
-        let lid = listing_id.to_string();
+        let lid = listing_id.clone();
         // `tauri::async_runtime::spawn`, not `tokio::spawn`: see the fallback above.
         tauri::async_runtime::spawn(async move { handle_directory_change(&lid).await });
         return;
@@ -644,7 +644,7 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
         })
         .collect();
 
-    crate::listing_host::listings().observe_children(&ListingId::new(listing_id), children);
+    crate::listing_host::listings().observe_children(listing_id, children);
 }
 
 /// Force a re-read of a directory listing, computing and emitting any diff.
@@ -655,15 +655,14 @@ pub(super) fn handle_directory_change_incremental(listing_id: &str, changes: Vec
 /// wrapper owns what the app does with the outcome: `directory-deleted` plus
 /// `stop_watching` when the directory is gone, and the `std::fs` re-read when
 /// nothing serves the volume any more. Returns once the re-read landed.
-pub async fn handle_directory_change(listing_id: &str) {
+pub async fn handle_directory_change(listing_id: &ListingId) {
     log::debug!("handle_directory_change: listing_id={}", listing_id);
 
     let listings = crate::listing_host::listings();
-    let id = ListingId::new(listing_id);
-    match listings.refresh(&id).await {
+    match listings.refresh(listing_id).await {
         RefreshOutcome::DirectoryGone(path) => directory_deleted(listing_id, &path),
         // Volume unregistered: fall back to std::fs for local paths.
-        RefreshOutcome::NoVolume => reread_with_std_fs(listings, &id).await,
+        RefreshOutcome::NoVolume => reread_with_std_fs(listings, listing_id).await,
         RefreshOutcome::Landed | RefreshOutcome::Superseded | RefreshOutcome::ListingGone | RefreshOutcome::Skipped => {
         }
     }
@@ -679,7 +678,7 @@ pub async fn reread_every_listing() {
         .into_iter()
         .map(|summary| summary.listing_id)
         .collect();
-    futures_util::future::join_all(ids.iter().map(|id| handle_directory_change(id.as_str()))).await;
+    futures_util::future::join_all(ids.iter().map(handle_directory_change)).await;
 }
 
 /// The re-read for a listing whose volume nothing serves any more: `std::fs`,
@@ -711,7 +710,7 @@ async fn reread_with_std_fs_once(listings: &Listings, id: &ListingId) -> Option<
         Ok(entries) => Some(listings.refresh_from_entries(ticket, entries).await),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let path = ticket.path().to_owned();
-            directory_deleted(id.as_str(), &path);
+            directory_deleted(id, &path);
             None
         }
         Err(e) => {
@@ -724,7 +723,7 @@ async fn reread_with_std_fs_once(listings: &Listings, id: &ListingId) -> Option<
 }
 
 /// The watched directory itself is gone: tell the pane, and stop watching it.
-fn directory_deleted(listing_id: &str, path: &AppPath) {
+fn directory_deleted(listing_id: &ListingId, path: &AppPath) {
     log::info!(
         "Watcher: Directory deleted, notifying frontend: {}",
         LogPrivate::dir_path(path)
@@ -756,7 +755,7 @@ fn directory_deleted(listing_id: &str, path: &AppPath) {
 /// tests don't need that: they need determinism).
 #[cfg(feature = "playwright-e2e")]
 pub async fn flush_all_watchers() {
-    let listing_ids: Vec<String> = WATCHER_MANAGER.read_ignore_poison().watches.keys().cloned().collect();
+    let listing_ids: Vec<ListingId> = WATCHER_MANAGER.read_ignore_poison().watches.keys().cloned().collect();
     log::debug!("flush_all_watchers: flushing {} watches", listing_ids.len());
     for id in listing_ids {
         handle_directory_change(&id).await;

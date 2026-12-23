@@ -265,9 +265,9 @@ pub struct MenuContext {
     /// The focused pane's `listing_id` at the time the menu was shown, so a
     /// `tag-color:N` click can refresh that listing's cache after writing tags, and
     /// an "Open with" click can ask the listing's volume whether other apps can open
-    /// its paths. Empty when the caller has no listing (the tag still writes to disk,
+    /// its paths. `None` when the caller has no listing (the tag still writes to disk,
     /// and the launch goes ahead).
-    pub listing_id: String,
+    pub listing_id: Option<cmdr_listing::ListingId>,
 }
 
 /// The breadcrumb menu's Eject target (stored so on_menu_event can emit it): the volume's id +

@@ -17,6 +17,7 @@
 //! parks its launch (`retry.rs`), and `retry::retry_open_with` runs it again once the main
 //! window's prompt has the password.
 
+use cmdr_listing::ListingId;
 use std::path::PathBuf;
 
 use tauri::{AppHandle, Runtime};
@@ -96,7 +97,7 @@ pub(crate) fn handle_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool {
             }
         },
     };
-    if launch_with(app, &rows, target.clone(), &listing_id) != Launch::Not {
+    if launch_with(app, &rows, target.clone(), listing_id.as_ref()) != Launch::Not {
         platform::remember_pick(app, &target, picked);
     }
     true
@@ -143,12 +144,11 @@ pub(crate) fn routed_rows_hold_a_folder(
 /// Whether the row at `path` is a folder, as the pane's listing (`listing_id`) holds it. `None`
 /// when the listing doesn't list it (a search result, a listing gone). In memory: the cache's
 /// read lock and a name lookup, so the main thread may ask.
-pub(crate) fn listed_row_is_folder(listing_id: &str, path: &std::path::Path) -> Option<bool> {
+pub(crate) fn listed_row_is_folder(listing_id: &ListingId, path: &std::path::Path) -> Option<bool> {
     let name = path.file_name()?.to_str()?;
-    let id = cmdr_listing::ListingId::new(listing_id);
     let listings = crate::listing_host::listings();
-    let row = listings.find_file_index(&id, name, true).ok()??;
-    let entry = listings.file_at(&id, row, true).ok()??;
+    let row = listings.find_file_index(listing_id, name, true).ok()??;
+    let entry = listings.file_at(listing_id, row, true).ok()??;
     (entry.name == name).then_some(entry.is_directory)
 }
 
@@ -165,7 +165,7 @@ pub(crate) fn listed_row_is_folder(listing_id: &str, path: &std::path::Path) -> 
 /// parks the launch instead, and the main window asks for the password and retries it
 /// (`retry::retry_open_with`). A toast also covers a row on a volume whose paths no other app can
 /// open right now, like a direct SMB share whose macOS mount is gone (`OpenWithNotOnThisMac`):
-/// `listing_id` is the pane's listing the menu went up over, which names that volume.
+/// `listing_id` is the pane's listing the menu went up over, which names that volume; `None` over none.
 ///
 /// On Windows a row whose path has no plain spelling another app reads (`NoPlainPath`) launches
 /// nothing and says so (`OpenWithNoPlainPath`).
@@ -173,7 +173,7 @@ pub(crate) fn launch_with<R: Runtime>(
     app: &AppHandle<R>,
     rows: &[String],
     target: OpenWithTarget,
-    listing_id: &str,
+    listing_id: Option<&ListingId>,
 ) -> Launch {
     use crate::file_system::default_app::listing_paths_reach_other_apps;
     use crate::file_viewer::open_with_extract;
@@ -211,7 +211,7 @@ pub(crate) fn launch_with<R: Runtime>(
     // The menu offers no "Open with" over such a folder (`context_menu_facts::FactsRequest`); this
     // holds if the listing changed under the open menu, rather than asking the copy to pull a
     // folder.
-    if routed_rows_hold_a_folder(&paths, |path| listed_row_is_folder(listing_id, path)) {
+    if routed_rows_hold_a_folder(&paths, |path| listing_id.and_then(|id| listed_row_is_folder(id, path))) {
         let why = crate::file_system::open_with::OpenWithLaunchError::RoutedFolder;
         log_not_launched(&target, format_args!("{why}"));
         return Launch::Not;

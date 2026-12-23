@@ -53,7 +53,7 @@ pub(crate) async fn summarize(volume_id: Option<&str>, paths: Vec<String>) -> Ta
 
 /// The `get_tags_on_selection` command: [`summarize`] for `listing_id`'s rows. The reply
 /// gives up after the read tier and answers an empty summary with `timed_out`.
-pub async fn summarize_for_command(listing_id: String, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
+pub async fn summarize_for_command(listing_id: ListingId, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
     let volume_id = volume_of_listing(&listing_id);
     let wait = wait_on(volume_id.as_deref(), READ_TIMEOUT);
     let item_count = count_u32(paths.len());
@@ -81,7 +81,7 @@ pub async fn summarize_for_command(listing_id: String, paths: Vec<String>) -> Ti
 /// A refused name or color, before anything is read.
 pub async fn edit_for_command(
     app: tauri::AppHandle,
-    listing_id: String,
+    listing_id: ListingId,
     paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
@@ -100,7 +100,7 @@ pub async fn edit_for_command(
 
 async fn edit_and_patch(
     app: &tauri::AppHandle,
-    listing_id: &str,
+    listing_id: &ListingId,
     volume_id: Option<&str>,
     paths: Vec<String>,
     edits: &[TagEdit],
@@ -114,8 +114,7 @@ async fn edit_and_patch(
             crate::file_system::tags::report_skips(app, &outcome.skipped);
             let skipped = count_u32(outcome.skipped.len());
             if !outcome.updates.is_empty() {
-                crate::listing_host::listings()
-                    .apply_row_facts(&ListingId::new(listing_id.to_string()), RowFacts::Tags(outcome.updates));
+                crate::listing_host::listings().apply_row_facts(listing_id, RowFacts::Tags(outcome.updates));
             }
             skipped
         }

@@ -49,7 +49,7 @@ pub struct StreamingListingStartResult {
 #[tauri::command]
 #[specta::specta]
 pub async fn enrich_tags(listing_id: String, paths: Vec<String>) -> TimedOut<()> {
-    crate::file_system::tags_io::enrich_listing(listing_id, paths).await
+    crate::file_system::tags_io::enrich_listing(ListingId::from_wire(listing_id), paths).await
 }
 
 /// Asks macOS which of the given VISIBLE paths of `listing_id` are packages the
@@ -62,7 +62,7 @@ pub async fn enrich_tags(listing_id: String, paths: Vec<String>) -> TimedOut<()>
 #[tauri::command]
 #[specta::specta]
 pub async fn enrich_packages(listing_id: String, paths: Vec<String>) -> TimedOut<()> {
-    let timed_out = crate::file_system::packages::enrich(ListingId::new(listing_id), paths).await;
+    let timed_out = crate::file_system::packages::enrich(ListingId::from_wire(listing_id), paths).await;
     TimedOut { data: (), timed_out }
 }
 
@@ -79,7 +79,7 @@ pub async fn enrich_packages(listing_id: String, paths: Vec<String>) -> TimedOut
 #[tauri::command]
 #[specta::specta]
 pub async fn toggle_tags(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) -> TimedOut<()> {
-    crate::file_system::tags_io::toggle_for_command(app, listing_id, paths, color).await
+    crate::file_system::tags_io::toggle_for_command(app, ListingId::from_wire(listing_id), paths, color).await
 }
 
 // ============================================================================
@@ -124,7 +124,7 @@ pub async fn list_directory_start_streaming(
     // missing from. One lock when nothing waits; the settle runs in the background.
     crate::operations_host::announce_folder_listed(&volume_id, &path);
     listings().start(ListingRequest {
-        id: ListingId::new(listing_id.clone()),
+        id: ListingId::from_wire(listing_id.as_str()),
         volume_id: VolumeId::from_wire(volume_id),
         path,
         include_hidden,
@@ -142,7 +142,7 @@ pub async fn list_directory_start_streaming(
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_listing(listing_id: String) {
-    listings().cancel(&ListingId::new(listing_id));
+    listings().cancel(&ListingId::from_wire(listing_id));
 }
 
 #[allow(clippy::too_many_arguments, reason = "Tauri commands require top-level arguments")]
@@ -161,7 +161,7 @@ pub async fn resort_listing(
     let selection = selection.map(PaneSelection::normalized);
     listings()
         .resort_settled(
-            &ListingId::new(listing_id),
+            &ListingId::from_wire(listing_id),
             (sort_by, sort_order, directory_sort_mode.unwrap_or_default()),
             include_hidden,
             PaneMarks {
@@ -178,7 +178,7 @@ pub async fn resort_listing(
 #[tauri::command]
 #[specta::specta]
 pub async fn set_listing_wants(listing_id: String, wants: ListingWants) -> Result<(), ListingLookupError> {
-    listings().set_wants(&ListingId::new(listing_id), wants)
+    listings().set_wants(&ListingId::from_wire(listing_id), wants)
 }
 
 #[tauri::command]
@@ -189,7 +189,11 @@ pub async fn get_file_range(
     count: usize,
     include_hidden: bool,
 ) -> Result<Vec<FileEntry>, ListingLookupError> {
-    listings().file_range(&ListingId::new(listing_id), RowSpan { start, count }, include_hidden)
+    listings().file_range(
+        &ListingId::from_wire(listing_id),
+        RowSpan { start, count },
+        include_hidden,
+    )
 }
 
 /// Returns the widest filename's text-only width (in px) per Brief-mode column.
@@ -253,8 +257,8 @@ pub async fn compare_directories(
         move || {
             listings()
                 .compare_directories(
-                    (&ListingId::new(left_listing_id), left_include_hidden),
-                    (&ListingId::new(right_listing_id), right_include_hidden),
+                    (&ListingId::from_wire(left_listing_id), left_include_hidden),
+                    (&ListingId::from_wire(right_listing_id), right_include_hidden),
                     mode,
                 )
                 .map_err(CompareDirectoriesError::from)
@@ -282,7 +286,7 @@ pub async fn count_folder_sizes(
     };
     // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     Box::pin(crate::listing_index_sizes::count::count(
-        &listing_id,
+        &ListingId::from_wire(listing_id),
         include_hidden,
         paths.as_deref(),
         &sink,
@@ -294,7 +298,7 @@ pub async fn count_folder_sizes(
 #[tauri::command]
 #[specta::specta]
 pub async fn cancel_folder_size_count(listing_id: String) -> bool {
-    crate::listing_index_sizes::count::cancel(&listing_id)
+    crate::listing_index_sizes::count::cancel(&ListingId::from_wire(listing_id))
 }
 
 #[tauri::command]
@@ -304,7 +308,7 @@ pub async fn find_file_index(
     name: String,
     include_hidden: bool,
 ) -> Result<Option<usize>, ListingLookupError> {
-    listings().find_file_index(&ListingId::new(listing_id), &name, include_hidden)
+    listings().find_file_index(&ListingId::from_wire(listing_id), &name, include_hidden)
 }
 
 /// The row whose entry's path is exactly `path`, where the cursor lands when a pane comes
@@ -324,7 +328,7 @@ pub async fn find_path_index(
     path: String,
     include_hidden: bool,
 ) -> Result<Option<usize>, ListingLookupError> {
-    let id = ListingId::new(listing_id);
+    let id = ListingId::from_wire(listing_id);
     let position = |path: &str| {
         listings().with_rows(&id, include_hidden, |rows| {
             rows.iter().position(|entry| entry.path == path)
@@ -346,7 +350,7 @@ pub async fn find_file_indices(
     names: Vec<String>,
     include_hidden: bool,
 ) -> Result<std::collections::HashMap<String, usize>, ListingLookupError> {
-    listings().find_file_indices(&ListingId::new(listing_id), &names, include_hidden)
+    listings().find_file_indices(&ListingId::from_wire(listing_id), &names, include_hidden)
 }
 
 /// Returns the backend index of the highest-scoring fuzzy match for `query` in
@@ -361,7 +365,7 @@ pub async fn find_first_fuzzy_match(
     query: String,
     include_hidden: bool,
 ) -> Result<Option<usize>, FuzzyJumpError> {
-    listings().fuzzy_find_first_match(&ListingId::new(listing_id), &query, include_hidden)
+    listings().fuzzy_find_first_match(&ListingId::from_wire(listing_id), &query, include_hidden)
 }
 
 #[tauri::command]
@@ -371,7 +375,7 @@ pub async fn get_file_at(
     index: usize,
     include_hidden: bool,
 ) -> Result<Option<FileEntry>, ListingLookupError> {
-    listings().file_at(&ListingId::new(listing_id), index, include_hidden)
+    listings().file_at(&ListingId::from_wire(listing_id), index, include_hidden)
 }
 
 /// The entry immediately before or after the one named `name`, in one call.
@@ -387,7 +391,7 @@ pub async fn get_file_beside(
     side: RowBeside,
     include_hidden: bool,
 ) -> Result<Option<FileEntry>, ListingLookupError> {
-    listings().file_beside(&ListingId::new(listing_id), &name, side, include_hidden)
+    listings().file_beside(&ListingId::from_wire(listing_id), &name, side, include_hidden)
 }
 
 /// The first part of the multi-volume RAR set the row named `name` is a later
@@ -403,7 +407,7 @@ pub async fn get_archive_set_first_part(
     name: String,
     include_hidden: bool,
 ) -> Result<Option<FileEntry>, ListingLookupError> {
-    listings().with_rows(&ListingId::new(listing_id), include_hidden, |rows| {
+    listings().with_rows(&ListingId::from_wire(listing_id), include_hidden, |rows| {
         rows.archive_set_first_part(&name).cloned()
     })
 }
@@ -411,7 +415,7 @@ pub async fn get_archive_set_first_part(
 #[tauri::command]
 #[specta::specta]
 pub async fn list_directory_end(listing_id: String) {
-    listings().end(&ListingId::new(listing_id));
+    listings().end(&ListingId::from_wire(listing_id));
 }
 
 /// The panes' heartbeat: keeps the named listings safe from the orphan reaper and
@@ -420,7 +424,7 @@ pub async fn list_directory_end(listing_id: String) {
 #[tauri::command]
 #[specta::specta]
 pub async fn keep_listings_alive(listing_ids: Vec<String>) -> Vec<String> {
-    let ids: Vec<ListingId> = listing_ids.into_iter().map(ListingId::new).collect();
+    let ids: Vec<ListingId> = listing_ids.into_iter().map(ListingId::from_wire).collect();
     listings()
         .keep_alive(&ids)
         .into_iter()
@@ -444,7 +448,7 @@ pub async fn set_listing_include_hidden(
 ) -> Result<ResortResult, ListingLookupError> {
     let selection = selection.map(PaneSelection::normalized);
     listings().set_include_hidden(
-        &ListingId::new(listing_id),
+        &ListingId::from_wire(listing_id),
         include_hidden,
         expected_sequence,
         PaneMarks {
@@ -464,7 +468,7 @@ pub async fn get_selection_snapshot(
     expected_sequence: u64,
 ) -> Result<SelectionSnapshot, ListingLookupError> {
     listings().selection_snapshot(
-        &ListingId::new(listing_id),
+        &ListingId::from_wire(listing_id),
         include_hidden,
         &selected_indices,
         expected_sequence,
@@ -482,7 +486,7 @@ pub async fn get_selection_entries(
     expected_sequence: u64,
 ) -> Result<Vec<FileEntry>, ListingLookupError> {
     listings().selection_entries(
-        &ListingId::new(listing_id),
+        &ListingId::from_wire(listing_id),
         include_hidden,
         &selected_indices,
         expected_sequence,
@@ -502,7 +506,7 @@ pub async fn get_delete_selection(
     preview_limit: usize,
 ) -> Result<DeleteSelection, ListingLookupError> {
     listings().delete_selection(
-        &ListingId::new(listing_id),
+        &ListingId::from_wire(listing_id),
         include_hidden,
         &selected_indices,
         expected_sequence,
@@ -528,7 +532,7 @@ pub async fn set_listing_name_filter(
 ) -> Result<NameFilterResult, ListingLookupError> {
     let selection = PaneSelection::rows(selected_indices);
     listings().set_name_filter_guarded(
-        &ListingId::new(listing_id),
+        &ListingId::from_wire(listing_id),
         pattern.as_deref(),
         include_hidden,
         PaneMarks {
@@ -548,8 +552,8 @@ pub async fn set_listing_name_filter(
 /// writer of it, so an unforced [`refresh_listing`] can skip the re-read. `None`
 /// whenever the re-read has to happen: local volume, unregistered volume, no
 /// cache entry, or a watcher that admits it misses writes.
-async fn watcher_backed_listing_path(listing_id: &str) -> Option<AppPathBuf> {
-    let (volume_id, path) = listings().location(&ListingId::new(listing_id))?;
+async fn watcher_backed_listing_path(listing_id: &ListingId) -> Option<AppPathBuf> {
+    let (volume_id, path) = listings().location(listing_id)?;
     let resolved = get_volume_manager().resolve(volume_id.as_str(), &path).await;
     let volume = resolved.volume?;
     let watcher_sees_every_writer =
@@ -597,7 +601,7 @@ async fn watcher_backed_listing_path(listing_id: &str) -> Option<AppPathBuf> {
 #[tauri::command]
 #[specta::specta]
 pub async fn refresh_listing(listing_id: String, force: bool) -> TimedOut<()> {
-    refresh_listing_within(listing_id, force, REFRESH_WAIT).await
+    refresh_listing_within(ListingId::from_wire(listing_id), force, REFRESH_WAIT).await
 }
 
 /// How long [`refresh_listing`] waits for the re-read before answering
@@ -606,7 +610,7 @@ pub async fn refresh_listing(listing_id: String, force: bool) -> TimedOut<()> {
 const REFRESH_WAIT: Duration = Duration::from_secs(2);
 
 /// [`refresh_listing`] with the wait spelled out, so tests don't spend it.
-async fn refresh_listing_within(listing_id: String, force: bool, wait: Duration) -> TimedOut<()> {
+async fn refresh_listing_within(listing_id: ListingId, force: bool, wait: Duration) -> TimedOut<()> {
     // Forcing skips the volume lookup as well as the short-circuit: the answer
     // can't change the outcome, and resolving reaches out to the volume manager.
     if !force && let Some(path) = watcher_backed_listing_path(&listing_id).await {
@@ -650,7 +654,7 @@ pub async fn get_listing_stats(
     include_hidden: bool,
     selection: Option<PaneSelection>,
 ) -> Result<ListingStats, ListingLookupError> {
-    let id = ListingId::new(listing_id.clone());
+    let id = ListingId::from_wire(listing_id.as_str());
     let stats = tokio::task::spawn_blocking(move || listings().stats(&id, include_hidden, selection.as_ref()));
     // A `JoinError` means the count panicked (the panic hook has reported it) or the
     // runtime is shutting down: either way no answer is coming, and `Gone` makes the pane
@@ -668,7 +672,7 @@ pub async fn get_listing_stats(
 #[tauri::command]
 #[specta::specta]
 pub async fn refresh_listing_index_sizes(listing_id: String) -> Result<(), String> {
-    match tokio::task::spawn_blocking(move || listings().refresh_index_sizes(&ListingId::new(listing_id))).await {
+    match tokio::task::spawn_blocking(move || listings().refresh_index_sizes(&ListingId::from_wire(listing_id))).await {
         Ok(()) => Ok(()),
         // A `JoinError` means the blocking task panicked, so no answer is coming.
         Err(join_error) => Err(join_error.to_string()),

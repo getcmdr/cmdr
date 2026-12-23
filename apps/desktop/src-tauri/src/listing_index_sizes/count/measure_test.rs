@@ -4,6 +4,8 @@
 #[cfg(unix)] // POSIX modes, for the locked-subfolder cell.
 use std::os::unix::fs::PermissionsExt;
 use std::sync::Arc;
+
+use cmdr_listing::testing::test_listing_id;
 use tokio::time::Instant;
 
 use super::jobs::{self, Joined};
@@ -11,7 +13,7 @@ use super::measure::{Live, MeasureError, folder_on_volume, start, walk_local};
 use crate::test_support::TestDir;
 
 fn fresh_job(tag: &str) -> Arc<jobs::Job> {
-    match jobs::enqueue(tag, Vec::new(), Instant::now()) {
+    match jobs::enqueue(&test_listing_id(tag), Vec::new(), Instant::now()) {
         Joined::Owner(job) => job,
         Joined::Waiter { .. } | Joined::Retiring(_) => panic!("a fresh tag owns its job"),
     }
@@ -37,7 +39,7 @@ fn the_walk_counts_files_folders_and_bytes() {
         measured.progress,
         "the running total ends at the total"
     );
-    jobs::cancel("measure-count");
+    jobs::cancel(&test_listing_id("measure-count"));
 }
 
 /// #2224: a link back up its own path, on a share the OS mounted, lists as the folder it leads
@@ -62,7 +64,7 @@ fn a_link_back_up_that_lists_as_a_folder_counts_nothing() {
             "{ids:?}"
         );
         assert_eq!(measured.skipped, 0, "{ids:?}");
-        jobs::cancel(&tag);
+        jobs::cancel(&test_listing_id(&tag));
     }
 }
 
@@ -79,7 +81,7 @@ fn a_folder_ending_in_a_dot_counts_beside_its_sibling() {
     let measured = walk_local(&dir, &fresh_job("measure-dotted"), &Live::default()).expect("readable");
 
     assert_eq!((measured.progress.files, measured.progress.bytes), (2, 21));
-    jobs::cancel("measure-dotted");
+    jobs::cancel(&test_listing_id("measure-dotted"));
     for folder in ["new", "new."] {
         cmdr_fs::dir_read::remove_dir_all(exact.join(folder)).expect("clean up");
     }
@@ -117,7 +119,7 @@ async fn a_folder_off_the_local_disk_counts_only_what_it_holds() {
         measured.progress,
         "the running total ends at the total"
     );
-    jobs::cancel("measure-volume");
+    jobs::cancel(&test_listing_id("measure-volume"));
 }
 
 /// A file with two names counts its bytes once on disk (`physical`), while the running
@@ -135,7 +137,7 @@ fn a_hard_linked_file_counts_its_bytes_once_on_disk() {
 
     assert_eq!((measured.progress.files, measured.progress.bytes), (3, 2300));
     assert_eq!(measured.physical, 1300, "the shared file's bytes count once");
-    jobs::cancel("measure-hardlink");
+    jobs::cancel(&test_listing_id("measure-hardlink"));
 }
 
 /// A linked folder counts what's in its target (the walk follows its root), and a link
@@ -160,7 +162,7 @@ fn a_linked_folder_counts_its_targets_files_and_a_link_inside_counts_as_itself()
         (1, 500, 500),
         "the file inside, and not the 9000 bytes behind the inner link"
     );
-    jobs::cancel("measure-linked");
+    jobs::cancel(&test_listing_id("measure-linked"));
 }
 
 #[cfg(unix)] // A POSIX 0000 mode locks the subfolder; Windows needs an ACL for that.
@@ -184,7 +186,7 @@ fn an_unreadable_subfolder_is_skipped_and_the_rest_still_counted() {
     let measured = measured.expect("the folder itself is readable");
     assert_eq!(measured.progress.bytes, 10, "what it could read");
     assert!(measured.skipped >= 1, "and how much it couldn't");
-    jobs::cancel("measure-skip");
+    jobs::cancel(&test_listing_id("measure-skip"));
 }
 
 /// A mounted share can list two files under one name, and only one of them opens: the other is
@@ -200,7 +202,7 @@ fn an_item_no_path_reaches_counts_as_one_it_couldnt_read() {
 
     assert_eq!((measured.progress.files, measured.progress.bytes), (1, 10));
     assert_eq!(measured.skipped, 1);
-    jobs::cancel("measure-twins");
+    jobs::cancel(&test_listing_id("measure-twins"));
 }
 
 #[test]
@@ -212,7 +214,7 @@ fn a_folder_that_isnt_there_is_unreadable_and_a_stop_stops() {
     assert!(matches!(missing, Err(MeasureError::Unreadable(_))));
 
     std::fs::create_dir_all(dir.join("x")).expect("mkdir");
-    jobs::cancel("measure-missing");
+    jobs::cancel(&test_listing_id("measure-missing"));
     assert_eq!(
         walk_local(&dir.join("x"), &stopped, &Live::default()),
         Err(MeasureError::Stopped)

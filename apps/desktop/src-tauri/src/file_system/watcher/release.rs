@@ -17,6 +17,7 @@
 //! meanwhile; when the folder is gone (renamed away with its parent, deleted), that re-read
 //! lands the pane on the nearest parent through the usual `directory-deleted`.
 
+use cmdr_listing::ListingId;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -64,7 +65,7 @@ pub(crate) fn release_with(announced: &Path, quiet: Duration) -> usize {
 /// Listing watches a write let go, until its quiet period hands them back.
 struct HeldWatches {
     generation: u64,
-    listing_ids: Vec<String>,
+    listing_ids: Vec<ListingId>,
 }
 
 /// Closes every listing watch on `announced` or a folder below it, synchronously, under one
@@ -81,7 +82,7 @@ fn hold_at_or_below(announced: &Path) -> Option<HeldWatches> {
     }
 
     let generation = next_release();
-    let released: Vec<(String, PathBuf, WatchStream)> = {
+    let released: Vec<(ListingId, PathBuf, WatchStream)> = {
         let mut manager = WATCHER_MANAGER.write_ignore_poison();
         manager
             .watches
@@ -149,7 +150,7 @@ pub(crate) fn take_back_drive(root: &Path) {
             return;
         }
     }
-    let released: Vec<(String, u64)> = WATCHER_MANAGER
+    let released: Vec<(ListingId, u64)> = WATCHER_MANAGER
         .read_ignore_poison()
         .watches
         .iter()
@@ -218,7 +219,7 @@ fn take_back_after(held: HeldWatches, quiet: Duration) {
 
 /// After `quiet`, re-arms `listing_id`'s watch if `generation` is still its latest release
 /// and the listing is still open, then re-reads the listing.
-pub(super) fn schedule_rearm(listing_id: String, generation: u64, quiet: Duration) {
+pub(super) fn schedule_rearm(listing_id: ListingId, generation: u64, quiet: Duration) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(quiet).await;
         if rearm(&listing_id, generation) {
@@ -230,7 +231,7 @@ pub(super) fn schedule_rearm(listing_id: String, generation: u64, quiet: Duratio
 /// Re-arms `listing_id` when `generation` is still its latest release. Answers whether the
 /// listing should be re-read: the watch came back, or it couldn't (the folder may be gone,
 /// which the re-read finds). `false` when a later release or a close took over.
-pub(crate) fn rearm(listing_id: &str, generation: u64) -> bool {
+pub(crate) fn rearm(listing_id: &ListingId, generation: u64) -> bool {
     let Some(path) = WATCHER_MANAGER
         .read_ignore_poison()
         .watches

@@ -91,7 +91,7 @@ struct OpenListing {
 }
 
 /// Every open listing, by id. Kept by [`IndexSizeListings`].
-static OPEN: LazyLock<Mutex<HashMap<String, OpenListing>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static OPEN: LazyLock<Mutex<HashMap<ListingId, OpenListing>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Where [`dirs_updated`] hands batches to the worker. Unset until [`start`] runs.
 static BATCHES: OnceLock<mpsc::UnboundedSender<Vec<String>>> = OnceLock::new();
@@ -105,7 +105,6 @@ impl ListingObserver for IndexSizeListings {
     }
 
     fn listing_opened(&self, opened: &OpenedListing<'_>) {
-        let listing_id = opened.id.as_str();
         // The open path inserts before it notifies, but a close racing it can reach every observer
         // first, and a record made after that close would outlive the listing.
         if !opened.still_open() {
@@ -116,14 +115,13 @@ impl ListingObserver for IndexSizeListings {
             volume_id: opened.volume_id.to_string(),
             index_dir: cmdr_fs::firmlinks::normalize_path(&opened.stored_path.wire()),
         };
-        OPEN.lock_ignore_poison().insert(listing_id.to_string(), listing);
+        OPEN.lock_ignore_poison().insert(opened.id.clone(), listing);
     }
 
     fn listing_closed(&self, id: &ListingId) {
-        let listing_id = id.as_str();
-        OPEN.lock_ignore_poison().remove(listing_id);
+        OPEN.lock_ignore_poison().remove(id);
         // A folder-size count for a listing nobody shows any more is wasted I/O.
-        count::cancel(listing_id);
+        count::cancel(id);
     }
 }
 
@@ -161,7 +159,7 @@ struct ListingState {
 }
 
 async fn run(app: AppHandle, mut batches: mpsc::UnboundedReceiver<Vec<String>>) {
-    let mut states: HashMap<String, ListingState> = HashMap::new();
+    let mut states: HashMap<ListingId, ListingState> = HashMap::new();
     let mut visibility = crate::main_window_visibility::subscribe();
     loop {
         // Hidden: no deadline, or a held refresh that's already due would spin the loop.
@@ -187,7 +185,7 @@ async fn run(app: AppHandle, mut batches: mpsc::UnboundedReceiver<Vec<String>>) 
         if !crate::main_window_visibility::is_visible() {
             continue;
         }
-        let open: HashSet<String> = OPEN.lock_ignore_poison().keys().cloned().collect();
+        let open: HashSet<ListingId> = OPEN.lock_ignore_poison().keys().cloned().collect();
         states.retain(|listing_id, _| open.contains(listing_id));
         let now = Instant::now();
         for (listing_id, state) in &mut states {
@@ -209,7 +207,7 @@ async fn run(app: AppHandle, mut batches: mpsc::UnboundedReceiver<Vec<String>>) 
 }
 
 /// When the next held refresh or recheck is due, if any listing has one waiting.
-fn next_due(states: &HashMap<String, ListingState>) -> Option<Instant> {
+fn next_due(states: &HashMap<ListingId, ListingState>) -> Option<Instant> {
     states.values().filter_map(|state| state.schedule.next_due()).min()
 }
 
@@ -221,7 +219,7 @@ async fn sleep_until(due: Option<Instant>) {
 }
 
 /// Every open listing `paths` touched, with what it touched.
-fn touched_listings(paths: &[String]) -> HashMap<String, Touched> {
+fn touched_listings(paths: &[String]) -> HashMap<ListingId, Touched> {
     let open = OPEN.lock_ignore_poison().clone();
     open.into_iter()
         .filter_map(|(id, listing)| touched(paths, &listing.volume_id, &listing.index_dir).map(|t| (id, t)))
@@ -231,11 +229,11 @@ fn touched_listings(paths: &[String]) -> HashMap<String, Touched> {
 /// Re-reads what `touched` names from the index, writes what moved into the listing cache, and
 /// returns the event to send, or `None` when nothing a row shows moved.
 async fn refresh_listing(
-    listing_id: &str,
+    listing_id: &ListingId,
     touched: Touched,
     state: &mut ListingState,
 ) -> Option<ListingIndexSizesChanged> {
-    let listing_id = listing_id.to_string();
+    let listing_id = listing_id.clone();
     let lit = std::mem::take(&mut state.lit);
     let last_current = state.current_dir.clone();
     // The index reads are indexed SQLite queries: the blocking pool, not this async worker.
@@ -259,7 +257,7 @@ struct RefreshOutcome {
 }
 
 fn refresh_blocking(
-    listing_id: &str,
+    listing_id: &ListingId,
     touched: &Touched,
     mut lit: HashSet<String>,
     last_current: Option<Option<DirStats>>,
@@ -288,7 +286,7 @@ fn refresh_blocking(
 
     if matches!(touched, Touched::Whole) {
         // Every row moved: a full re-enrich of the cache, and the pane re-reads its window.
-        crate::listing_host::listings().refresh_index_sizes(&ListingId::new(listing_id));
+        crate::listing_host::listings().refresh_index_sizes(listing_id);
         lit.clear();
         return RefreshOutcome {
             event: Some(ListingIndexSizesChanged {
@@ -319,7 +317,7 @@ fn refresh_blocking(
             .map(|(position, after)| (paths[*position].clone(), after.index_sizes()))
             .collect();
         // A listing gone in between has no row to write; its pane moved on.
-        let _ = crate::listing_host::listings().update_index_sizes(&ListingId::new(listing_id), &sizes);
+        let _ = crate::listing_host::listings().update_index_sizes(listing_id, &sizes);
     }
     for (position, after) in &moved {
         if after.pending() {
@@ -388,16 +386,15 @@ fn recheck_of(
 
 /// The listing's own path and the folder rows `touched` names, with their cached entries, or `None`
 /// when the listing is gone.
-fn rows_to_read(listing_id: &str, touched: &Touched) -> Option<(String, Vec<(String, FileEntry)>)> {
+fn rows_to_read(listing_id: &ListingId, touched: &Touched) -> Option<(String, Vec<(String, FileEntry)>)> {
     let listings = crate::listing_host::listings();
-    let id = ListingId::new(listing_id);
-    let (_, dir) = listings.location(&id)?;
+    let (_, dir) = listings.location(listing_id)?;
     let dir_path = dir.wire().into_owned();
     let rows = match touched {
         // Whole reads nothing per row: the full re-enrich covers them.
         Touched::Whole => Vec::new(),
         Touched::Rows { children, .. } => listings
-            .folder_entries_named(&id, children)
+            .folder_entries_named(listing_id, children)
             .ok()?
             .into_iter()
             .map(|entry| (entry.path.wire().into_owned(), entry))

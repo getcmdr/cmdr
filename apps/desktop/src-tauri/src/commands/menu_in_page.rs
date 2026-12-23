@@ -123,7 +123,7 @@ pub async fn open_context_menu_in_page(
         } => {
             let context_paths = if paths.is_empty() { vec![path.clone()] } else { paths };
             let count = context_paths.len();
-            stash_file_context(&state, &path, &filename, context_paths, &pane.listing_id);
+            stash_file_context(&state, &path, &filename, context_paths, pane.listing());
             let is_archive = !is_directory && cmdr_fs::archive_format::has_supported_archive_extension(&filename);
             let rule_app_name = if is_archive {
                 crate::file_system::open_rules::host::rule_app_name_for(&filename)

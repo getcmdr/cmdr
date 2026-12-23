@@ -26,10 +26,10 @@ pub(crate) enum Heard {
 }
 
 /// Listing id → what the probe heard for it, in order.
-static HEARD: LazyLock<Mutex<HashMap<String, Vec<Heard>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static HEARD: LazyLock<Mutex<HashMap<ListingId, Vec<Heard>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Listing ids a test opted into.
-static WATCHED: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+static WATCHED: LazyLock<Mutex<HashSet<ListingId>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
 /// The lifecycle probe, the last observer of the test binary's engine.
 pub(crate) fn lifecycle_probe() -> Arc<dyn ListingObserver> {
@@ -40,13 +40,13 @@ struct LifecycleProbe;
 
 impl LifecycleProbe {
     fn hear(listing_id: &ListingId, heard: impl FnOnce(bool) -> Heard) {
-        if !WATCHED.lock_ignore_poison().contains(listing_id.as_str()) {
+        if !WATCHED.lock_ignore_poison().contains(listing_id) {
             return;
         }
         let cached = listings().contains(listing_id);
         HEARD
             .lock_ignore_poison()
-            .entry(listing_id.to_string())
+            .entry(listing_id.clone())
             .or_default()
             .push(heard(cached));
     }
@@ -65,44 +65,44 @@ impl ListingObserver for LifecycleProbe {
         let watching = crate::file_system::watcher::WATCHER_MANAGER
             .read_ignore_poison()
             .watches
-            .contains_key(id.as_str());
+            .contains_key(id);
         Self::hear(id, |cached| Heard::Closed { cached, watching });
     }
 }
 
 /// Makes the lifecycle probe listen for `listing_id`.
-pub(crate) fn record_lifecycle_of(listing_id: &str) {
-    WATCHED.lock_ignore_poison().insert(listing_id.to_string());
+pub(crate) fn record_lifecycle_of(listing_id: &ListingId) {
+    WATCHED.lock_ignore_poison().insert(listing_id.clone());
 }
 
 /// What the lifecycle probe heard for `listing_id`, in order.
-pub(crate) fn heard(listing_id: &str) -> Vec<Heard> {
+pub(crate) fn heard(listing_id: &ListingId) -> Vec<Heard> {
     HEARD.lock_ignore_poison().get(listing_id).cloned().unwrap_or_default()
 }
 
 /// Listing ids whose watch disarms a test records, and per id whether the
 /// engine still held the listing at each disarm.
-static DISARMS: LazyLock<Mutex<HashMap<String, Vec<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static DISARMS: LazyLock<Mutex<HashMap<ListingId, Vec<bool>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Makes the disarm probe record `listing_id`'s watch disarms.
-pub(crate) fn record_disarms_of(listing_id: &str) {
-    DISARMS.lock_ignore_poison().insert(listing_id.to_string(), Vec::new());
+pub(crate) fn record_disarms_of(listing_id: &ListingId) {
+    DISARMS.lock_ignore_poison().insert(listing_id.clone(), Vec::new());
 }
 
 /// Called by `watcher::stop_watching`: notes whether the engine still held the
 /// listing when its watch was disarmed, for listings a test opted into.
-pub(crate) fn note_disarm(listing_id: &str) {
+pub(crate) fn note_disarm(listing_id: &ListingId) {
     if !DISARMS.lock_ignore_poison().contains_key(listing_id) {
         return;
     }
-    let cached = listings().contains(&ListingId::new(listing_id));
+    let cached = listings().contains(listing_id);
     if let Some(seen) = DISARMS.lock_ignore_poison().get_mut(listing_id) {
         seen.push(cached);
     }
 }
 
 /// Per disarm of `listing_id`'s watch, whether the engine still held the listing.
-pub(crate) fn disarms_of(listing_id: &str) -> Vec<bool> {
+pub(crate) fn disarms_of(listing_id: &ListingId) -> Vec<bool> {
     DISARMS
         .lock_ignore_poison()
         .get(listing_id)

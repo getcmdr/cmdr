@@ -149,12 +149,9 @@ async fn group_by_store(volume_id: Option<&str>, paths: Vec<String>) -> (Vec<Vol
     (groups, nowhere)
 }
 
-/// The volume a listing reads through, `None` for an empty id or a listing that's gone.
-pub(crate) fn volume_of_listing(listing_id: &str) -> Option<String> {
-    if listing_id.is_empty() {
-        return None;
-    }
-    let location = crate::listing_host::listings().location(&ListingId::new(listing_id.to_string()));
+/// The volume a listing reads through, `None` for a listing that's gone.
+pub(crate) fn volume_of_listing(listing_id: &ListingId) -> Option<String> {
+    let location = crate::listing_host::listings().location(listing_id);
     location.map(|(volume_id, _)| volume_id.into_unswept())
 }
 
@@ -250,11 +247,11 @@ pub async fn read_chunk(volume_id: &str, paths: Vec<String>) -> Vec<(String, Vec
 
 /// The `enrich_tags` command: reads tags for `paths` and patches them into the listing.
 /// The reply gives up after [`wait_on`]; the read runs on and still lands.
-pub async fn enrich_listing(listing_id: String, paths: Vec<String>) -> TimedOut<()> {
+pub async fn enrich_listing(listing_id: ListingId, paths: Vec<String>) -> TimedOut<()> {
     let volume_id = volume_of_listing(&listing_id);
     let wait = wait_on(volume_id.as_deref(), READ_TIMEOUT);
     let work = async move {
-        read_and_apply(volume_id, paths, vec![ListingId::new(listing_id)]).await;
+        read_and_apply(volume_id, paths, vec![listing_id]).await;
         Ok::<(), ()>(())
     };
     let timed_out = timeout_detached_typed(wait, || (), |_| (), work).await.is_err();
@@ -283,10 +280,10 @@ pub fn refresh_rows(volume_id: &VolumeId, parent: &AppPath, paths: Vec<AppPathBu
 
 /// Which colors every one of `paths` carries, for the right-click menu's circles. Called
 /// from a worker thread, so it blocks; a store that doesn't answer in time reads as none.
-pub fn applied_colors_blocking(listing_id: String, paths: Vec<String>) -> [bool; 8] {
+pub fn applied_colors_blocking(listing_id: Option<ListingId>, paths: Vec<String>) -> [bool; 8] {
     tauri::async_runtime::block_on(async move {
         let work = async move {
-            let volume_id = volume_of_listing(&listing_id);
+            let volume_id = listing_id.as_ref().and_then(volume_of_listing);
             let count = paths.len();
             let (groups, nowhere) = group_by_store(volume_id.as_deref(), paths).await;
             let mut per_path = vec![Vec::new(); nowhere.len()];
@@ -570,17 +567,18 @@ pub(crate) async fn edit_tags(
 /// command and the context-menu circles both land here. A write failure is logged, not
 /// surfaced: tags are low-stakes, each write is atomic, and the pane shows what's on disk
 /// at its next read. What landed is journaled as the user's, so the history can undo it.
-async fn toggle_and_patch(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) {
-    let volume_id = volume_of_listing(&listing_id);
+async fn toggle_and_patch(app: tauri::AppHandle, listing_id: Option<ListingId>, paths: Vec<String>, color: u8) {
+    let volume_id = listing_id.as_ref().and_then(volume_of_listing);
     let mut written = TagWrites::default();
     let toggled = toggle_color(volume_id.as_deref(), paths, color, &mut written).await;
     written.journal_off_thread(Initiator::User, toggled.is_ok()).await;
     match toggled {
         Ok(outcome) => {
             super::tags::report_skips(&app, &outcome.skipped);
-            if !outcome.updates.is_empty() {
-                crate::listing_host::listings()
-                    .apply_row_facts(&ListingId::new(listing_id), RowFacts::Tags(outcome.updates));
+            if let Some(listing_id) = listing_id
+                && !outcome.updates.is_empty()
+            {
+                crate::listing_host::listings().apply_row_facts(&listing_id, RowFacts::Tags(outcome.updates));
             }
         }
         Err(e) => log::warn!(target: "tags", "tag toggle failed (color={color}): {e}"),
@@ -590,20 +588,21 @@ async fn toggle_and_patch(app: tauri::AppHandle, listing_id: String, paths: Vec<
 /// The `toggle_tags` command. The reply gives up after the write tier; the write lands.
 pub async fn toggle_for_command(
     app: tauri::AppHandle,
-    listing_id: String,
+    listing_id: ListingId,
     paths: Vec<String>,
     color: u8,
 ) -> TimedOut<()> {
     let wait = wait_on(volume_of_listing(&listing_id).as_deref(), WRITE_TIMEOUT);
     let work = async move {
-        toggle_and_patch(app, listing_id, paths, color).await;
+        toggle_and_patch(app, Some(listing_id), paths, color).await;
         Ok::<(), ()>(())
     };
     let timed_out = timeout_detached_typed(wait, || (), |_| (), work).await.is_err();
     TimedOut { data: (), timed_out }
 }
 
-/// A context-menu circle's click: off the main (menu) thread, with nobody waiting.
-pub fn toggle_from_menu(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) {
+/// A context-menu circle's click: off the main (menu) thread, with nobody waiting. `None`
+/// is a menu over no listing: the tags still write, with no rows to patch.
+pub fn toggle_from_menu(app: tauri::AppHandle, listing_id: Option<ListingId>, paths: Vec<String>, color: u8) {
     tauri::async_runtime::spawn(toggle_and_patch(app, listing_id, paths, color));
 }

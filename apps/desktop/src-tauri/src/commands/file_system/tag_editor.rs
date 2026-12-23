@@ -2,6 +2,7 @@
 //! `file_system::tag_editor` and the engine's `start_tag_rename`. Off macOS they answer
 //! "nothing to do".
 
+use cmdr_listing::ListingId;
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 
@@ -115,7 +116,7 @@ pub(crate) async fn rename_config(
 #[tauri::command]
 #[specta::specta]
 pub async fn get_tags_on_selection(listing_id: String, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
-    crate::file_system::tag_editor::summarize_for_command(listing_id, paths).await
+    crate::file_system::tag_editor::summarize_for_command(ListingId::from_wire(listing_id), paths).await
 }
 
 /// Applies the popover's staged `edits` to `paths`: one write per item, preserving every
@@ -129,7 +130,7 @@ pub async fn edit_tags(
     paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {
-    crate::file_system::tag_editor::edit_for_command(app, listing_id, paths, edits).await
+    crate::file_system::tag_editor::edit_for_command(app, ListingId::from_wire(listing_id), paths, edits).await
 }
 
 /// The names the popover suggests: tags Cmdr has shown or written, Finder's own list
