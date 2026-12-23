@@ -1,0 +1,22 @@
+[package]
+name = "cmdr-scope"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`, so this
+# crate can't quietly become a lint-free zone. `unused_crate_dependencies` is the
+# one lint that stays at the crate root instead (it's judged per compilation unit).
+[lints]
+workspace = true
+
+[dependencies]
+# Real globs only: exact names and plain folders are hash lookups.
+regex = "1"
+thiserror.workspace = true
+# APFS's name fold, and a wildcard's two Unicode forms.
+unicode-normalization = "0.1"
+
+[dev-dependencies]
+proptest = "1"

@@ -2091,6 +2091,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-scope"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "regex",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "cmdr-search"
 version = "0.0.0"
 dependencies = [

@@ -932,6 +932,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-23, at creation, and set to exactly what the crate exposes,
+		// with no headroom.
+		//
+		// The scope text's reader and its typed problems, the rules, the compiled
+		// matcher with what a caller hands it (names, volumes, sets), and the one glob
+		// translation search's name pattern shares. Flat, with no public module. A new
+		// item is argued in `crates/cmdr-scope/DETAILS.md` first.
+		Name: "cmdr-scope",
+		Ceilings: surfaceCeilings{
+			RootPromises:   16,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-12-20, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//
