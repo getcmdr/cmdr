@@ -223,7 +223,7 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
-  "operationLog.skipReason.nameRefused": "因为有目标位置存不下的名称，Cmdr 跳过了这一项。",
+  "operationLog.skipReason.nameRefused": "有个名称是目标位置存不下的，所以 Cmdr 跳过了这一项。",
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },

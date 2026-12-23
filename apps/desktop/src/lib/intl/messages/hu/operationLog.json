@@ -224,7 +224,7 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
-  "operationLog.skipReason.nameRefused": "A Cmdr ezt kihagyta egy olyan név miatt, amelyet a célhely nem tud tárolni.",
+  "operationLog.skipReason.nameRefused": "A Cmdr ezt egy olyan név miatt hagyta ki, amelyet a célhely nem tud tárolni.",
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
