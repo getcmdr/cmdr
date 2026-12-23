@@ -110,7 +110,8 @@ pub fn on_policy_applied(old: Option<&ManagedPolicy>, new: &ManagedPolicy) {
 
 /// Opens the log under the app data dir and reads the person's switch and the policy. Call from
 /// `setup()` before anything that records: earlier events have nowhere to go and are dropped.
-pub fn init<R: Runtime>(app: &AppHandle<R>) {
+/// `has_wiped` answers whether "Delete all Cmdr data" ran; the writer asks it before every write.
+pub fn init<R: Runtime>(app: &AppHandle<R>, has_wiped: fn() -> bool) {
     RECORDER
         .user_enabled
         .store(crate::settings::load_security_log_enabled(app), Ordering::SeqCst);
@@ -125,11 +126,7 @@ pub fn init<R: Runtime>(app: &AppHandle<R>) {
             return;
         }
     };
-    let file = writer::LogFile::new(
-        file_path(&data_dir),
-        writer::MAX_BYTES,
-        Box::new(|| !crate::data_wipe::has_wiped()),
-    );
+    let file = writer::LogFile::new(file_path(&data_dir), writer::MAX_BYTES, Box::new(move || !has_wiped()));
     match writer::Writer::spawn(file) {
         Ok(writer) => {
             let sink = writer.clone();
