@@ -337,6 +337,9 @@ All under `apps/desktop/src-tauri/src/`.
 - `security_notices/`: the in-app notice for a refused access attempt: a `security_log` subscriber that picks which
   events reach the person and rate-limits them per source (`NoticeGate`), raising the typed `security-notice-raised`
   event. See its `apps/desktop/src-tauri/src/security_notices/CLAUDE.md`
+- `proxy.rs`: the launch's PAC warm-up, and the once-per-launch notice that a proxy setting Cmdr can't use is why it
+  isn't connecting; what counts as one is `crates/cmdr-http/DETAILS.md` § "Telling the person why", the words are
+  `apps/desktop/src/lib/refused-proxy/refused-proxy-notice.ts`
 - `state_recovery/`: a state file Cmdr can't read (a plugin store, a recents list, a saved-server list, a database) is
   set aside as a timestamped copy, recorded in the security log, and queued as a one-time notice, and is never saved
   over; the plugin stores are checked in `setup()` before anything loads them. See its

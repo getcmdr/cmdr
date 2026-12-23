@@ -150,6 +150,7 @@ mod permissions;
 mod platform;
 pub mod priority;
 mod prod_instance;
+mod proxy;
 mod quick_look;
 mod quit;
 pub mod recents;
@@ -374,10 +375,7 @@ pub fn run() {
             // Answer later launches, and act on this one's own request once the window listens.
             shell_open::start(app.handle());
 
-            // With a PAC file configured, run its slow first evaluation now, in the background,
-            // so the launch's first requests (heartbeat, license, update check) don't miss its
-            // budget and go direct (#810). No request goes to the host; a no-op without a PAC.
-            cmdr_http::warm_up_pac("https://api.getcmdr.com");
+            proxy::start(app.handle());
 
             // Everything the index needs from this app, in one place. Must run before anything
             // can start background work, and AFTER the instance lock: building the index moves a

@@ -91,7 +91,7 @@
   "@transfer.metadataLeftBehind": {
     "sourceHash": "765024b"
   },
-  "transfer.metadataLeftBehindAfterMove": "Tento cíl neumí uložit některé podrobnosti o souborech, takže je přesunuté položky už nemají: {classes}.",
+  "transfer.metadataLeftBehindAfterMove": "Tento cíl neumí uložit některé podrobnosti o souborech, takže je přesunuté položky už nemají: {classes}.",
   "@transfer.metadataLeftBehindAfterMove": {
     "sourceHash": "a381a24"
   },

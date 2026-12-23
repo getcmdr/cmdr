@@ -63,6 +63,14 @@
   "@main.finderExtensionNudge.notTurnedOn": {
     "sourceHash": "efa4e23"
   },
+  "main.refusedProxy.variable": "Cmdr no se conectó porque no puede usar la dirección de proxy de la variable de entorno {variable}. Es posible que la IA en la nube, las actualizaciones y los servidores WebDAV o S3 no funcionen hasta que corrijas o quites esa variable y reinicies Cmdr.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "0ba79e4"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr no se conectó porque no puede usar el proxy configurado en {systemSettings} > Red. Es posible que la IA en la nube, las actualizaciones y los servidores WebDAV o S3 no funcionen hasta que corrijas o quites ese proxy.} windows {Cmdr no se conectó porque no puede usar el proxy configurado en Configuración > Red e Internet. Es posible que la IA en la nube, las actualizaciones y los servidores WebDAV o S3 no funcionen hasta que corrijas o quites ese proxy.} other {Cmdr no se conectó porque no puede usar el proxy configurado en la configuración de red de tu sistema. Es posible que la IA en la nube, las actualizaciones y los servidores WebDAV o S3 no funcionen hasta que corrijas o quites ese proxy.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "6f819b3"
+  },
   "main.revealTabsDropped": "{opened, plural, one {Se abrió # carpeta} many {Se abrieron # carpetas} other {Se abrieron # carpetas}}. No hubo lugar para {dropped} más, porque un panel admite hasta {limit} pestañas.",
   "@main.revealTabsDropped": {
     "sourceHash": "0dd81d1"

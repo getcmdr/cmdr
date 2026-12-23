@@ -5,7 +5,7 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
 
 ## Module map
 
-- `lib.rs`: `client_builder()`, the injectable `builder_with` the end-to-end tests drive, and `warm_up_pac()`.
+- `lib.rs`: `client_builder()`, the injectable `builder_with` the tests drive, `on_refused_proxy()`, `warm_up_pac()`.
 - `route.rs`: the decision order (`decide`) and the loopback / link-local test.
 - `env.rs`: the `*_PROXY` / `NO_PROXY` variables, read once.
 - `system/`: `OsSystem`, this OS's verdict per URL, behind `platform/`: macOS asks CFNetwork (`entries_for`, then
@@ -23,7 +23,7 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
   can't reach this Mac's own `127.0.0.1` (the local llama-server, Ollama, LM Studio).
 - ❗ **Order**: local → `NO_PROXY` (direct, past every proxy) → `HTTP(S)_PROXY` / `ALL_PROXY` → macOS. Same variable
   names and precedence as reqwest's own reader. ❗ A broken address in one is refused, ❌ never direct, and its value (a
-  password!) never logged.
+  password!) never leaves: `on_refused_proxy` names the place.
 - **Adding `Proxy::custom` switches reqwest's own system-proxy reader off** (`ClientBuilder::proxy`), so this closure is
   the whole decision. Calling `.proxy()` or `.no_proxy()` again on top of `client_builder()` silently changes it.
 - **macOS answers via `CFNetworkCopyProxiesForURL`** (Safari's call), so the bypass list and "Exclude simple hostnames"
@@ -31,7 +31,7 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
 - ❗ **A PAC miss blocks the asking thread for up to 3 s** (reqwest asks synchronously), on a short-lived thread; a
   failure or timeout goes direct, as macOS does, cached 30 s, an answer 5 min.
 - **The app calls `warm_up_pac()` at launch** for `api.getcmdr.com`: the cold first evaluation gets 10 s in the
-  background, and a request arriving meanwhile waits for its answer.
+  background; a request meanwhile waits for it.
 - ❗ **The PAC `Execute…` functions are declared in `pac/platform/macos.rs`**: `objc2-cf-network` types the proxy list
   non-null, and CFNetwork passes null.
 - **Windows reads `WinHttpGetIEProxyConfigForCurrentUser`** (what Edge and Chrome read), ❌ never the machine-wide

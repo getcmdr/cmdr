@@ -2488,7 +2488,7 @@
   "@errors.write.nameOutOfReach.title": {
     "sourceHash": "3bb7d91"
   },
-  "errors.write.nameOutOfReach.message": "文件夹里已经有一个名为“{name}”的项目。它的名称看起来一样，但存储方式不同，Cmdr 无法通过当前连接访问那个项目，所以什么都没有更改。",
+  "errors.write.nameOutOfReach.message": "文件夹里已经有一个名为“{name}”的项目。它的名称看起来一样，但存储方式不同，Cmdr 通过当前连接无法访问那个项目，所以什么都没有更改。",
   "@errors.write.nameOutOfReach.message": {
     "sourceHash": "bbee667"
   },

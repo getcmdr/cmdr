@@ -45,6 +45,7 @@ pub mod nfs;
 pub mod open_rules;
 pub mod operation_log;
 pub mod quick_look;
+pub mod refused_proxy;
 pub mod rename;
 pub mod restricted_paths;
 pub mod search;

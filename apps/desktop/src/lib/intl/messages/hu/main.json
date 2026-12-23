@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "A Cmdr nem kapcsolódott, mert nem tudja használni az ebben a környezeti változóban lévő proxycímet: {variable}. A felhő-AI, a frissítések, valamint a WebDAV- és S3-szerverek lehet, hogy nem működnek, amíg ki nem javítod vagy el nem távolítod a változót. Utána indítsd újra a Cmdrt.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {A Cmdr nem kapcsolódott, mert nem tudja használni az itt beállított proxyt: {systemSettings} > Hálózat. A felhő-AI, a frissítések, valamint a WebDAV- és S3-szerverek lehet, hogy nem működnek, amíg ki nem javítod vagy el nem távolítod a proxyt.} windows {A Cmdr nem kapcsolódott, mert nem tudja használni az itt beállított proxyt: Gépház > Hálózat és internet. A felhő-AI, a frissítések, valamint a WebDAV- és S3-szerverek lehet, hogy nem működnek, amíg ki nem javítod vagy el nem távolítod a proxyt.} other {A Cmdr nem kapcsolódott, mert nem tudja használni a rendszered hálózati beállításaiban megadott proxyt. A felhő-AI, a frissítések, valamint a WebDAV- és S3-szerverek lehet, hogy nem működnek, amíg ki nem javítod vagy el nem távolítod a proxyt.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {# mappa megnyitva} other {# mappa megnyitva}}. Még {dropped} nem fért el, mert egy panelen legfeljebb {limit} lap lehet.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

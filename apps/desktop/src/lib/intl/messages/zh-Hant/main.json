@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr 沒有連線，因為環境變數 {variable} 裡的代理伺服器位址無法使用。在你修正或刪除這個變數並重新啟動 Cmdr 之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr 沒有連線，因為「{systemSettings} > 網路」裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。} windows {Cmdr 沒有連線，因為「設定 > 網路和網際網路」裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。} other {Cmdr 沒有連線，因為系統的網路設定裡設定的代理伺服器無法使用。在你修正或刪除這個代理伺服器之前，雲端 AI、更新以及 WebDAV 或 S3 伺服器可能無法使用。}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "已開啟 {opened, plural, other {# 個資料夾}}。還有 {dropped} 個放不下，因為一個窗格最多只能有 {limit} 個分頁。",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

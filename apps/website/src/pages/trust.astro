@@ -194,6 +194,8 @@ const toc = [
   <ul>
     {allowlistHosts.map((entry) => <li><code>{entry.host}</code>: {entry.purpose}</li>)}
   </ul>
+  {/* "After 0.65.0" keeps the sentence about an unusable address true before and after the release that ships it
+      (#2278). Once that release is the current one, drop the qualifier. */}
   <p>
     Cmdr's web connections (everything above except file servers and phones) follow macOS's proxy settings: an HTTP,
     HTTPS, or SOCKS proxy set by hand, the list of hosts that bypass it, and automatic configuration with a PAC file,
@@ -202,9 +204,10 @@ const toc = [
     request already goes through the proxy. The
     <code>HTTPS_PROXY</code>, <code>HTTP_PROXY</code>, <code>ALL_PROXY</code>, and <code>NO_PROXY</code>
     environment variables work too and take precedence, including a SOCKS address like
-    <code>socks5h://proxy.example:1080</code>. Addresses on the Mac itself and link-local addresses
-    (<code>169.254.x.x</code>, <code>fe80::</code>) always go direct, so on-device AI keeps working behind a proxy. SMB,
-    SFTP, and NFS servers are reached directly, never through a proxy.
+    <code>socks5h://proxy.example:1080</code>. If one of them holds a proxy address Cmdr can't use, versions after
+    0.65.0 refuse the connections meant for that proxy instead of connecting directly. Addresses on the Mac itself and
+    link-local addresses (<code>169.254.x.x</code>, <code>fe80::</code>) always go direct, so on-device AI keeps working
+    behind a proxy. SMB, SFTP, and NFS servers are reached directly, never through a proxy.
   </p>
   <p>
     Through a SOCKS proxy from macOS's settings, the proxy looks up host names, as macOS itself does, so the names Cmdr

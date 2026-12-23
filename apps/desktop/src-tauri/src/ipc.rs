@@ -78,6 +78,7 @@ use crate::network::{
     SmbOsMountNoticeWithdrawn, VolumeConnectionChanged, VolumeReconnectRequested,
 };
 use crate::operations_host::{VolumesBusyChanged, wire};
+use crate::proxy::RefusedProxyQueued;
 use crate::reveal::{RevealDelivered, RevealNotShown, RevealTabsDropped};
 use crate::search::live::events::{SearchCancelledEvent, SearchCompleteEvent, SearchErrorEvent, SearchProgressEvent};
 use crate::security_notices::SecurityNoticeRaised;
@@ -477,6 +478,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::state_recovery::take_state_recoveries,
                     crate::commands::state_recovery::take_unsaved_lists,
                     crate::commands::state_recovery::retry_unsaved_list,
+                    crate::commands::refused_proxy::take_refused_proxy,
                     crate::commands::settings::get_restricted_window_settings,
                     crate::commands::settings::get_restricted_window_shortcuts,
                     crate::commands::settings::persist_restricted_window_setting,
@@ -1305,6 +1307,9 @@ pub fn builder() -> Builder<tauri::Wry> {
             // A saved-server list's save didn't land; the main window drains the queue
             // (state_recovery/unsaved.rs).
             UnsavedListQueued,
+            // A proxy setting Cmdr can't use stopped a connection; the main window takes the notice
+            // (proxy.rs).
+            RefusedProxyQueued,
             // The quit gate holding an exit while operations run, and the same quit
             // being called off from a surface that isn't holding the prompt (quit/).
             QuitRequested,

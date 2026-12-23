@@ -2489,7 +2489,7 @@
   "@errors.write.nameOutOfReach.title": {
     "sourceHash": "3bb7d91"
   },
-  "errors.write.nameOutOfReach.message": "Složka už obsahuje položku s názvem „{name}“. Její název vypadá stejně, ale je uložený jinak a Cmdr se k ní přes toto připojení nedostane, takže se nic nezměnilo.",
+  "errors.write.nameOutOfReach.message": "Složka už obsahuje položku s názvem „{name}“. Její název vypadá stejně, ale je uložený jinak a přes toto připojení je ta položka pro Cmdr nedostupná, takže se nic nezměnilo.",
   "@errors.write.nameOutOfReach.message": {
     "sourceHash": "bbee667"
   },

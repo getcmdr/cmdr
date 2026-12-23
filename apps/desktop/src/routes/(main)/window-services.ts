@@ -33,6 +33,7 @@ import { startWakeToast, stopWakeToast } from '#lib/ask-cmdr/wake-toast.svelte.j
 import { startSecurityNotices, stopSecurityNotices } from '#lib/security-notices/security-notices.js'
 import { startStateRecoveryNotices, stopStateRecoveryNotices } from '#lib/state-recovery/state-recovery.js'
 import { startUnsavedListNotices, stopUnsavedListNotices } from '#lib/state-recovery/unsaved-lists.js'
+import { startRefusedProxyNotice, stopRefusedProxyNotice } from '#lib/refused-proxy/refused-proxy-notice.js'
 import { startDragOutEventBridge } from '#lib/file-explorer/drag/drag-out-event-bridge.js'
 import { startOsMountNoticeBridge } from '#lib/file-explorer/network/os-mount-notice-bridge.js'
 import { startLeftoverNoticeBridge } from '#lib/file-operations/leftover-notice-bridge.js'
@@ -174,6 +175,10 @@ export function startEarlyWindowServices(scope: MountScope): void {
   // a full disk), with "Try again". This window only, for the same reason as the two above.
   scope.add(stopUnsavedListNotices)
   void startUnsavedListNotices()
+  // Say once when a proxy setting Cmdr can't use stops its connections. This window only, for the
+  // same reason, and early: the launch's own first request can be the one that's stopped.
+  scope.add(stopRefusedProxyNotice)
+  void startRefusedProxyNotice()
 }
 
 /**

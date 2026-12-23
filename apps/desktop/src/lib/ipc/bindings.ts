@@ -4477,6 +4477,23 @@ export const commands = {
    */
   retryUnsavedList: (list: SavedList) => __TAURI_INVOKE<SaveRetry>('retry_unsaved_list', { list }),
   /**
+   *  Where the proxy that stopped this launch's first refused connection is set, or `None` when
+   *  there's nothing (more) to say. The main window calls it at start and on the
+   *  `refused-proxy-queued` nudge; taking it empties it, so the notice shows once per launch.
+   */
+  takeRefusedProxy: () =>
+    __TAURI_INVOKE<
+      // An environment variable, which Cmdr reads once, so a fix needs a restart.
+      | {
+          kind: 'variable'
+          // Its name, spelled as it's set (`HTTPS_PROXY`, or its lowercase twin).
+          name: string
+        }
+      // The system's proxy settings, which Cmdr reads for each connection.
+      | { kind: 'systemSettings' }
+      | null
+    >('take_refused_proxy'),
+  /**
    *  Settings snapshot for windows without `tauri-plugin-store` capability (the
    *  viewer). The viewer can't load `settings.json` itself by security design
    *  (see `capabilities/CLAUDE.md` § viewer); this returns the typed read
@@ -7835,6 +7852,7 @@ export const events = {
   quickLookKey: makeEvent<QuickLookKeyEvent>('quick-look-key'),
   quitCalledOff: makeEvent<QuitCalledOff>('quit-called-off'),
   quitRequested: makeEvent<QuitRequested>('quit-requested'),
+  refusedProxyQueued: makeEvent<RefusedProxyQueued>('refused-proxy-queued'),
   restrictedPathsChanged: makeEvent<RestrictedPathsChangedPayload>('restricted-paths-changed'),
   revealDelivered: makeEvent<RevealDelivered>('reveal-delivered'),
   revealNotShown: makeEvent<RevealNotShown>('reveal-not-shown'),
@@ -22397,6 +22415,26 @@ export type RefusedNameReason =
    *  (`WriteOperationError::InvalidName`).
    */
   | 'notAllowed'
+
+/**
+ *  Typed `refused-proxy-queued` event: the notice is waiting. Carries nothing on purpose, like
+ *  `StateRecoveryQueued`: the main window drains it, so a nudge and a window start that race show it
+ *  once.
+ *
+ *  `Serialize` only beside the derive: nothing listens Rust-side.
+ */
+export type RefusedProxyQueued = null
+
+// Where the proxy Cmdr can't use is set.
+export type RefusedProxySource =
+  // An environment variable, which Cmdr reads once, so a fix needs a restart.
+  | {
+      kind: 'variable'
+      // Its name, spelled as it's set (`HTTPS_PROXY`, or its lowercase twin).
+      name: string
+    }
+  // The system's proxy settings, which Cmdr reads for each connection.
+  | { kind: 'systemSettings' }
 
 /**
  *  Typed errors from a registration attempt. The FE branches on `kind`;

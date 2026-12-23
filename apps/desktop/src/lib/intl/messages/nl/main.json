@@ -147,6 +147,14 @@
   "@main.revealNotShown.notInFolder": {
     "sourceHash": "295785f"
   },
+  "main.refusedProxy.variable": "Cmdr heeft geen verbinding gemaakt, omdat het proxyadres in de omgevingsvariabele {variable} niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die variabele corrigeert of verwijdert en Cmdr opnieuw start.",
+  "@main.refusedProxy.variable": {
+    "sourceHash": "a45697f"
+  },
+  "main.refusedProxy.systemSettings": "{platform, select, macos {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in {systemSettings} > Netwerk niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.} windows {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in Instellingen > Netwerk en internet niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.} other {Cmdr heeft geen verbinding gemaakt, omdat de proxy die is ingesteld in de netwerkinstellingen van je systeem niet bruikbaar is. Cloud-AI, updates en WebDAV- of S3-servers werken mogelijk niet totdat je die proxy corrigeert of verwijdert.}}",
+  "@main.refusedProxy.systemSettings": {
+    "sourceHash": "70fd7f0"
+  },
   "main.revealTabsDropped": "{opened, plural, one {# map geopend} other {# mappen geopend}}. Voor nog {dropped} was geen plek, omdat een paneel maximaal {limit} tabbladen kan bevatten.",
   "@main.revealTabsDropped": {
     "sourceHash": "ef684aa"

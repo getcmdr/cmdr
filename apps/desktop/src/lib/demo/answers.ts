@@ -196,6 +196,8 @@ export const appAnswers = {
   // The demo paints the house font only (`system`), and its engine keeps widths in memory: nothing to prune.
   pruneFontMetrics: () => 0,
   takeStateRecoveries: empty,
+  // The browser connects by its own proxy settings.
+  takeRefusedProxy: none,
   takeLaunchSecurityNotices: empty,
   // Nothing in the demo writes a list to disk, so nothing is ever left unsaved.
   takeUnsavedLists: empty,

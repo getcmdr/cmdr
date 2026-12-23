@@ -2489,7 +2489,7 @@
   "@errors.write.nameOutOfReach.title": {
     "sourceHash": "3bb7d91"
   },
-  "errors.write.nameOutOfReach.message": "資料夾裡已經有一個名為「{name}」的項目。它的名稱看起來一樣，但儲存方式不同，Cmdr 無法透過目前的連線存取那個項目，所以什麼都沒有更改。",
+  "errors.write.nameOutOfReach.message": "資料夾裡已經有一個名為「{name}」的項目。它的名稱看起來一樣，但儲存方式不同，Cmdr 透過目前的連線連不到那個項目，所以什麼都沒有更改。",
   "@errors.write.nameOutOfReach.message": {
     "sourceHash": "bbee667"
   },
