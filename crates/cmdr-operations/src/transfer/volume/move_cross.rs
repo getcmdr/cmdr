@@ -27,12 +27,12 @@ use super::super::super::locked_sources::plan_locked_on_volume;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::super::types::{
-    CancelRollback, SourceItemOutcome, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
+    CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent, WriteOperationError,
     WriteOperationPhase, WriteOperationType,
 };
 use super::super::left_in_source::LeftInSource;
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, TransferContext, TransferFut, TransferOutcome,
+    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut, TransferOutcome,
     build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::volume_outage::through_outages;
@@ -48,6 +48,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
+use cmdr_operation_log::types::SkipReason;
 
 /// Internal cross-volume move body. Takes a sink for event emission so unit
 /// tests can drive the full pipeline with a `CollectorEventSink` instead of
@@ -543,6 +544,7 @@ pub async fn move_volumes_with_progress(
                         Err(e) if !source_is_dir && has_no_content(&e) => {
                             return Ok(TransferOutcome::Skipped {
                                 bytes_accounted: source_size.unwrap_or(0),
+                                reason: None,
                             });
                         }
                         // The destination refused this source's OWN name (a
@@ -560,6 +562,7 @@ pub async fn move_volumes_with_progress(
                                 Ok(()) => {
                                     return Ok(TransferOutcome::Skipped {
                                         bytes_accounted: source_size.unwrap_or(0),
+                                        reason: Some(SkipReason::NameRefused),
                                     });
                                 }
                                 Err(e) => return Err(copy_phase_failed(e, &source_path, &dest_item_path)),
@@ -594,9 +597,9 @@ pub async fn move_volumes_with_progress(
                     // whose every file was declined landed nothing: a skip.
                     let verdict =
                         if source_is_dir && !skipped.is_empty() && created.files.lock_ignore_poison().is_empty() {
-                            SourceItemOutcome::Skipped
+                            SourceVerdict::Skipped(created.skip_reason())
                         } else {
-                            SourceItemOutcome::Done
+                            SourceVerdict::Done
                         };
                     emit_source_outcome(&*events, &operation_id, &source_path, verdict, false);
                     // Held until the destination's barrier confirms its copy:

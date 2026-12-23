@@ -46,9 +46,9 @@ use super::super::super::host::OperationErrorReport;
 use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::{OperationIntent, WriteOperationState};
-use super::super::super::types::{SourceItemOutcome, VolumeCopyConfig, WriteOperationError};
+use super::super::super::types::{VolumeCopyConfig, WriteOperationError};
 use super::super::dest_name_index::DestNameIndex;
-use super::super::transfer_driver::{LeafProgressLedger, emit_source_outcome};
+use super::super::transfer_driver::{LeafProgressLedger, SourceVerdict, emit_source_outcome};
 use super::super::transfer_probe::OperationProbe;
 use super::copy::CopyCells;
 use super::copy::drain_deadline as drain_deadline_for;
@@ -566,11 +566,12 @@ impl Settlements {
                 Ok(CopyTaskEnd::Skipped {
                     source_path,
                     created_dirs,
+                    reason,
                 }),
             )) => {
                 self.settle(id);
                 ctx.cells.created_dirs.lock_ignore_poison().extend(created_dirs);
-                ctx.account_skipped_file(&source_path);
+                ctx.account_skipped_file(&source_path, reason);
             }
             Ok((id, Err(failure))) => {
                 self.settle(id);
@@ -601,13 +602,14 @@ impl Settlements {
             source_path: done_source,
             skipped_count: task_skipped_count,
             skipped_bytes: task_skipped_bytes,
+            skip_reason,
         } = success;
         // A folder whose every file was declined landed nothing: a skip, the
         // way the local engine reports one. A copy leaves its source in place.
         let verdict = if source_is_dir && task_skipped_count > 0 && created_files.is_empty() {
-            SourceItemOutcome::Skipped
+            SourceVerdict::Skipped(skip_reason)
         } else {
-            SourceItemOutcome::Done
+            SourceVerdict::Done
         };
         emit_source_outcome(&*ctx.events, ctx.operation_id, &done_source, verdict, false);
 
@@ -690,7 +692,7 @@ impl Settlements {
                 &*ctx.events,
                 ctx.operation_id,
                 &done_source,
-                SourceItemOutcome::Failed,
+                SourceVerdict::Failed,
                 false,
             );
         }
@@ -763,7 +765,7 @@ impl Settlements {
             &*ctx.events,
             ctx.operation_id,
             &unsettled.source_path,
-            SourceItemOutcome::Failed,
+            SourceVerdict::Failed,
             false,
         );
         let path = failed_path_text(&unsettled.source_path);

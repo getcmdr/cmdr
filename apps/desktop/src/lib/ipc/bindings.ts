@@ -26146,6 +26146,13 @@ export type SkipReason =
    *  `source_item_done` carries it; no rollback stores it.
    */
   | 'targetChanged'
+  /**
+   *  A transfer left the item out because the destination can't store its name (too
+   *  long, reserved, a character it can't hold), or, for a folder, the name of
+   *  everything in it. Only a transfer's `source_item_done` carries it; no rollback
+   *  stores it.
+   */
+  | 'nameRefused'
 
 // One item an operation left out, and why.
 export type SkippedItem = {

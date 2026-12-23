@@ -17,8 +17,7 @@ use cmdr_fs::app_path::AppPath;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 
-use super::super::super::types::SourceItemOutcome;
-use super::super::transfer_driver::emit_source_outcome;
+use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
 use super::super::volume_outage::through_outages;
 use super::conflict::{ResolvedConflict, resolve_volume_conflict};
 use super::copy_concurrent::ConcurrentCopy;
@@ -31,6 +30,7 @@ use super::strategy::{Replaces, resolve_source_is_directory};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::SkipReason;
 
 impl ConcurrentCopy<'_> {
     /// Works out what (if anything) the driver should spawn for one top-level
@@ -54,7 +54,7 @@ impl ConcurrentCopy<'_> {
         // Pre-known conflict already accounted upfront in the bulk skip; its
         // verdict goes out as the driver passes it, in order.
         if self.pre_skip_paths.contains(source_path) {
-            self.skipped_whole(source_path);
+            self.skipped_whole(source_path, None);
             return Ok(None);
         }
 
@@ -134,7 +134,7 @@ impl ConcurrentCopy<'_> {
                         "copy_volumes_with_progress: skipping {} due to conflict resolution",
                         LogPrivate::path(source_path)
                     );
-                    self.account_skipped_file(source_path);
+                    self.account_skipped_file(source_path, None);
                     return Ok(None);
                 }
                 Some(rc) => {
@@ -347,7 +347,7 @@ impl ConcurrentCopy<'_> {
 
     /// A source skipped whole, before any task: its tree rows, and its
     /// `source_item_done`. A skipped copy touched no source.
-    fn skipped_whole(&self, source_path: &AppPath) {
+    fn skipped_whole(&self, source_path: &AppPath, reason: Option<SkipReason>) {
         // A file of unknown length in it no longer keeps the copy an estimate.
         self.leaf_ledger.source_ended(source_path);
         let tree = self.state.transfer_tree.reporter();
@@ -356,7 +356,7 @@ impl ConcurrentCopy<'_> {
             &*self.events,
             self.operation_id,
             source_path,
-            SourceItemOutcome::Skipped,
+            SourceVerdict::Skipped(reason),
             false,
         );
     }
@@ -367,8 +367,8 @@ impl ConcurrentCopy<'_> {
     /// user expects the bar to reflect skipped files since the operation is in
     /// fact processing them. Also the account of a task whose own name the
     /// destination refused and the person skipped (`copy_concurrent.rs`).
-    pub(super) fn account_skipped_file(&self, source_path: &AppPath) {
-        self.skipped_whole(source_path);
+    pub(super) fn account_skipped_file(&self, source_path: &AppPath, reason: Option<SkipReason>) {
+        self.skipped_whole(source_path, reason);
         let hint_size = self.source_hints.get(source_path).and_then(|h| h.size).unwrap_or(0);
         // Through the ledger, which bumps `files_done` too: the tasks already in
         // the window report into it from other threads, and only its ordered

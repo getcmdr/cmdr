@@ -26,9 +26,9 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{SourceItemOutcome, VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
+use super::super::super::types::{VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, TransferContext, TransferFut, TransferOutcome,
+    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceVerdict, TransferContext, TransferFut, TransferOutcome,
     drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
@@ -41,6 +41,7 @@ use super::transfer_error::{PathRole, WriteFailure, failed_path_text, map_volume
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
+use cmdr_operation_log::types::SkipReason;
 
 /// Everything the serial driver needs from its caller. The `Arc` fields are
 /// clones of `copy_volumes_with_progress`'s own ledgers, so the caller keeps
@@ -437,9 +438,9 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 && created.skipped_file_count() > 0
                                 && created.files.lock_ignore_poison().is_empty()
                             {
-                                SourceItemOutcome::Skipped
+                                SourceVerdict::Skipped(created.skip_reason())
                             } else {
-                                SourceItemOutcome::Done
+                                SourceVerdict::Done
                             };
                             // The original's own name after an overwrite.
                             let landed_path = dest_item_path.clone();
@@ -532,6 +533,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             if !source_is_dir && created.files.lock_ignore_poison().is_empty() && has_no_content(&e) {
                                 return Ok(TransferOutcome::Skipped {
                                     bytes_accounted: source_size.unwrap_or(0),
+                                    reason: None,
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {
@@ -547,6 +549,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         created_dirs.lock_ignore_poison().extend(dirs);
                                         return Ok(TransferOutcome::Skipped {
                                             bytes_accounted: source_size.unwrap_or(0),
+                                            reason: Some(SkipReason::NameRefused),
                                         });
                                     }
                                     Err(e) => e,

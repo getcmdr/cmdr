@@ -11,12 +11,14 @@ use std::sync::Arc;
 
 use crate::event_sinks::OperationEventSink;
 use crate::state::{OperationIntent, WriteOperationState};
-use crate::types::{SourceItemOutcome, WriteOperationError};
+use crate::types::WriteOperationError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::SkipReason;
 
 use super::{
     ConflictDecision, ConflictDecisionInput, DriverConfig, FetchFut, NameAtDest, PostLoopIntent, ResolveFut,
-    TransferContext, TransferFut, TransferLoopOutcome, TransferOutcome, emit_progress_and_status, emit_source_outcome,
+    SourceVerdict, TransferContext, TransferFut, TransferLoopOutcome, TransferOutcome, emit_progress_and_status,
+    emit_source_outcome,
 };
 
 /// Async serial driver for volume operations.
@@ -97,7 +99,7 @@ where
     let tree = state.transfer_tree.reporter();
     // The tree keys the source by the app path the scan recorded; the event keeps its
     // `std::path` spelling.
-    let skipped_whole = |source: &AppPath| {
+    let skipped_whole = |source: &AppPath, reason: Option<SkipReason>| {
         // Before the skip's own tick goes out, so it already drops the
         // estimate a skipped file of unknown length held up.
         if let Some(ledger) = &config.skip_ledger {
@@ -105,7 +107,7 @@ where
         }
         tree.skip_whole(tree.source(source));
         if config.report_source_outcomes {
-            emit_source_outcome(events, operation_id, source, SourceItemOutcome::Skipped, false);
+            emit_source_outcome(events, operation_id, source, SourceVerdict::Skipped(reason), false);
         }
     };
     // A cancel decided nothing about the source in hand, so it gets no verdict.
@@ -117,7 +119,7 @@ where
             WriteOperationError::Cancelled { .. } | WriteOperationError::SourceNotRemoved { .. }
         );
         if config.report_source_outcomes && failed_the_item {
-            emit_source_outcome(events, operation_id, source, SourceItemOutcome::Failed, false);
+            emit_source_outcome(events, operation_id, source, SourceVerdict::Failed, false);
         }
     };
 
@@ -157,7 +159,7 @@ where
 
     // ---- Pre-known-conflicts bulk-skip prelude. ----
     for source in sources.iter().filter(|source| pre_skip_paths.contains(*source)) {
-        skipped_whole(source);
+        skipped_whole(source, None);
     }
     if bulk_skip_files > 0 {
         files_done += bulk_skip_files;
@@ -245,8 +247,11 @@ where
                     total_bytes,
                 };
                 match transfer_one(ctx).await {
-                    Ok(TransferOutcome::Skipped { bytes_accounted }) => {
-                        skipped_whole(source_path);
+                    Ok(TransferOutcome::Skipped {
+                        bytes_accounted,
+                        reason,
+                    }) => {
+                        skipped_whole(source_path, reason);
                         files_done += 1;
                         bytes_done += bytes_accounted;
                         files_skipped += 1;
@@ -321,7 +326,7 @@ where
 
                 match decision {
                     Ok(ConflictDecision::Skip { bytes_accounted }) => {
-                        skipped_whole(source_path);
+                        skipped_whole(source_path, None);
                         // Per-iter skip accounting: bump counters and emit
                         // throttled progress so the bar reflects the skip
                         // immediately.
@@ -403,8 +408,11 @@ where
                     );
                 }
             }
-            Ok(TransferOutcome::Skipped { bytes_accounted }) => {
-                skipped_whole(source_path);
+            Ok(TransferOutcome::Skipped {
+                bytes_accounted,
+                reason,
+            }) => {
+                skipped_whole(source_path, reason);
                 files_done += 1;
                 bytes_done += bytes_accounted;
                 files_skipped += 1;

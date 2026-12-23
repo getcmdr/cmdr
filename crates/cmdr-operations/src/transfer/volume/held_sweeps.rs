@@ -20,9 +20,9 @@ use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{SourceItemOutcome, TransferRole, WriteOperationError};
+use super::super::super::types::{TransferRole, WriteOperationError};
 use super::super::left_in_source::LeftInSource;
-use super::super::transfer_driver::emit_source_outcome;
+use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
 use super::displaced_destination::DisplacedLedger;
 use super::local_mounts::LocalMounts;
 use super::source_sweep::{CarriedSource, leftover_folder_name, sweep_carried_source};
@@ -46,7 +46,7 @@ pub(super) struct HeldSource {
     /// destination root otherwise.
     pub(super) landed: AppPathBuf,
     /// The verdict its first `source_item_done` already gave.
-    pub(super) verdict: SourceItemOutcome,
+    pub(super) verdict: SourceVerdict,
     /// The files and folders the copy created, for the journal.
     pub(super) created_files: Vec<WrittenFile<AppPathBuf>>,
     pub(super) created_dirs: Vec<AppPathBuf>,

@@ -168,6 +168,8 @@ export function skipReasonNotice(reason: SkipReason): MessageKey {
       return 'operationLog.skipReason.unreadablePath'
     case 'targetChanged':
       return 'operationLog.skipReason.targetChanged'
+    case 'nameRefused':
+      return 'operationLog.skipReason.nameRefused'
   }
 }
 

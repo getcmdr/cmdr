@@ -126,6 +126,8 @@ use std::sync::Arc;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::state::WriteOperationState;
+use cmdr_operation_log::types::SkipReason;
+
 use super::super::types::{
     ConflictResolution, SourceItemOutcome, TransferLeaves, WriteOperationError, WriteOperationPhase,
     WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
@@ -273,8 +275,12 @@ pub(super) enum TransferOutcome {
     /// Source was skipped by closure-side logic (mid-flight conflict resolved
     /// as Skip, same-inode self-copy detected, etc.). The driver bumps
     /// `files_done` and adds `bytes_accounted` to `bytes_done` so the progress
-    /// bar reflects the skip immediately.
-    Skipped { bytes_accounted: u64 },
+    /// bar reflects the skip immediately. `reason` is the typed one the
+    /// source's `source_item_done` carries, where the closure knows it.
+    Skipped {
+        bytes_accounted: u64,
+        reason: Option<SkipReason>,
+    },
 }
 
 /// Driver's return value to the caller.
@@ -466,21 +472,37 @@ pub(super) struct DriverConfig {
     pub leaves: TransferLeaves,
 }
 
+/// How a top-level source ended, as its `source_item_done` says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SourceVerdict {
+    /// Carried out.
+    Done,
+    /// Left out whole, with the typed reason where the engine knows one.
+    Skipped(Option<SkipReason>),
+    /// It didn't make it.
+    Failed,
+}
+
 /// One `source_item_done`: how a top-level source ended. The LAST one a
 /// source gets is its verdict (`../../../DETAILS.md` § "Per-source outcomes").
 pub(super) fn emit_source_outcome(
     events: &dyn OperationEventSink,
     operation_id: &str,
     source: &AppPath,
-    outcome: SourceItemOutcome,
+    verdict: SourceVerdict,
     source_removed: bool,
 ) {
+    let (outcome, skip_reason) = match verdict {
+        SourceVerdict::Done => (SourceItemOutcome::Done, None),
+        SourceVerdict::Skipped(reason) => (SourceItemOutcome::Skipped, reason),
+        SourceVerdict::Failed => (SourceItemOutcome::Failed, None),
+    };
     events.emit_source_item_done(WriteSourceItemDoneEvent {
         operation_id: operation_id.to_string(),
         source_path: super::volume::failed_path_text(source),
         source_removed,
         outcome,
-        skip_reason: None,
+        skip_reason,
     });
 }
 

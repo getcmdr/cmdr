@@ -24,6 +24,7 @@ use super::link_carry::LinkCarry;
 use super::preflight::SourceHint;
 use super::source_sweep::{SourceLedger, SourceStamp};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::SkipReason;
 
 /// How many FILE byte-copies this operation may have in flight at once, across
 /// every merge walker at every level AND the concurrent driver's top-level file
@@ -196,6 +197,10 @@ pub(super) struct CreatedPaths {
     // source folder while preserving exactly these (see
     // `skipped_source_paths`).
     pub skipped_sources: Mutex<Vec<AppPathBuf>>,
+    // How many of `skipped_sources` the destination refused by NAME
+    // (`refused_item.rs`), which is the reason a folder that landed nothing
+    // reports when it covers them all (`skip_reason`).
+    pub refused_names: std::sync::atomic::AtomicUsize,
     // Deep-merge children that REPLACED an existing dest file. The operation-log
     // capture reads this per source (`overwrote_count`) so a copy / move whose
     // subtree overwrote anything finalizes `not_rollbackable` — deleting the
@@ -288,6 +293,21 @@ impl CreatedPaths {
         self.skipped_files.fetch_add(files, Ordering::Relaxed);
         self.skipped_bytes.fetch_add(bytes, Ordering::Relaxed);
         self.skipped_sources.lock_ignore_poison().push(source);
+    }
+
+    /// [`record_skipped_subtree`](Self::record_skipped_subtree) for a child the
+    /// destination refused by name and the person skipped: a file, or a folder
+    /// with the `files` leaves under it.
+    pub(super) fn record_refused_name(&self, source: AppPathBuf, files: usize, bytes: u64) {
+        self.refused_names.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        self.record_skipped_subtree(source, files, bytes);
+    }
+
+    /// The typed reason a folder left out whole was, or `None` when its skips
+    /// have no reason of their own, or not all the same one.
+    pub(super) fn skip_reason(&self) -> Option<SkipReason> {
+        let refused = self.refused_names.load(std::sync::atomic::Ordering::Relaxed);
+        (refused > 0 && refused == self.skipped_sources.lock_ignore_poison().len()).then_some(SkipReason::NameRefused)
     }
 
     /// Tally one child a deep merge overwrote (replaced an existing dest file).

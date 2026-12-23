@@ -662,18 +662,19 @@ impl Runner {
         let reports = sink.take_reports();
         for item in kept {
             let reason = self.skip_reason_at(&item.landing);
-            match (reason, verdict_of(&reports, &item.source)) {
+            let report = report_of(&reports, &item.source);
+            match (reason, report.map(|r| r.outcome)) {
                 (Some(reason), _) => self.report(&item.source, SourceItemOutcome::Skipped, false, Some(reason)),
                 (None, Some(SourceItemOutcome::Failed)) => {
                     self.report(&item.source, SourceItemOutcome::Failed, false, None);
                 }
-                // In a run, the copy engine skips a top-level item only for what's
-                // at its landing.
+                // The engine's own reason where it gave one (a refused name). Any
+                // other skip of a top-level item is for what's at its landing.
                 (None, Some(SourceItemOutcome::Skipped)) => self.report(
                     &item.source,
                     SourceItemOutcome::Skipped,
                     false,
-                    Some(SkipReason::TargetChanged),
+                    Some(report.and_then(|r| r.skip_reason).unwrap_or(SkipReason::TargetChanged)),
                 ),
                 (None, Some(SourceItemOutcome::Done)) => {
                     self.parts.note_done(kind, 1);

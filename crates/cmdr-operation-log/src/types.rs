@@ -296,6 +296,11 @@ token_enum! {
         /// or became a folder (`cmdr_operations`' target binding). Only a sync's
         /// `source_item_done` carries it; no rollback stores it.
         TargetChanged => "target_changed",
+        /// A transfer left the item out because the destination can't store its name (too
+        /// long, reserved, a character it can't hold), or, for a folder, the name of
+        /// everything in it. Only a transfer's `source_item_done` carries it; no rollback
+        /// stores it.
+        NameRefused => "name_refused",
     }
 }
 

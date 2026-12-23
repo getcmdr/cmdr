@@ -560,6 +560,8 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
   unreadablePath: null,
   // Only a synchronize run checks its targets, and no rename an Ask Cmdr chat made is one.
   targetChanged: null,
+  // Only a transfer meets a destination that refuses a name, never a rename's undo.
+  nameRefused: null,
   alreadyGone: null,
 }
 

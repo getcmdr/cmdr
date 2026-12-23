@@ -8,10 +8,10 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::MAX_SCRATCH_NAME_BYTES;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::Volume;
-use cmdr_operation_log::types::OperationId;
+use cmdr_operation_log::types::{OperationId, SkipReason};
 
 use super::SyncSide::{Left, Right};
-use super::test_support::{Rig, WAIT, in_memory, settled};
+use super::test_support::{Rig, WAIT, in_memory, settled, verdict_for};
 use super::{SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::transfer::volume::FaultyVolume;
@@ -125,11 +125,16 @@ async fn refuse_long_names(rig: &mut Rig, side: SyncSide) {
     rig.mkdir(side, "").await;
 }
 
+/// A name over what an encrypted share stores, starting with `tag`.
+fn too_long(tag: &str) -> String {
+    format!("{tag}{}.flac", "a long title ".repeat(12))
+}
+
 /// A run copying one file whose name the destination refuses, once its question is up.
 async fn asking_about_a_refused_name() -> (Rig, Arc<CollectorEventSink>, OperationId, ConflictId) {
     let mut rig = Rig::mem_mem().await;
     refuse_long_names(&mut rig, Right).await;
-    let long = format!("{}.flac", "a long title ".repeat(12));
+    let long = too_long("");
     rig.file(Left, &long, b"bytes").await;
     let steps = vec![rig.copy(Left, &long, false).await];
 
@@ -160,6 +165,17 @@ async fn an_answer_about_a_refused_name_reaches_the_part_that_asked() {
         "the run goes on without it"
     );
     assert_eq!(done_count(&events), 0);
+    left_out_for_its_name(&events, &rig, Left, &too_long(""));
+}
+
+/// The run reported `rel` skipped because its destination can't store the name, ❌ never
+/// because something there changed.
+fn left_out_for_its_name(events: &CollectorEventSink, rig: &Rig, from: SyncSide, rel: &str) {
+    assert_eq!(
+        verdict_for(events, &rig.path(from, rel)),
+        Some((SourceItemOutcome::Skipped, Some(SkipReason::NameRefused))),
+        "from {from:?}: {rel}"
+    );
 }
 
 /// And so does a cancel, or the run waits for good and holds both drives' lanes.
@@ -180,12 +196,11 @@ async fn refused_both_ways() -> (Rig, Vec<SyncStep>) {
     let mut rig = Rig::mem_mem().await;
     refuse_long_names(&mut rig, Left).await;
     refuse_long_names(&mut rig, Right).await;
-    let long = |side: &str| format!("{side} {}.flac", "a long title ".repeat(12));
-    rig.file(Left, &long("left"), b"bytes").await;
-    rig.file(Right, &long("right"), b"bytes").await;
+    rig.file(Left, &too_long("left "), b"bytes").await;
+    rig.file(Right, &too_long("right "), b"bytes").await;
     let steps = vec![
-        rig.copy(Left, &long("left"), false).await,
-        rig.copy(Right, &long("right"), false).await,
+        rig.copy(Left, &too_long("left "), false).await,
+        rig.copy(Right, &too_long("right "), false).await,
     ];
     (rig, steps)
 }
@@ -216,6 +231,59 @@ async fn skip_all_about_a_refused_name_holds_for_the_whole_run() {
     settled(&events).await;
     assert_eq!(events.conflicts.lock_ignore_poison().len(), 1, "asked once");
     assert_eq!(events.complete.lock_ignore_poison().len(), 1);
+    left_out_for_its_name(&events, &rig, Left, &too_long("left "));
+    left_out_for_its_name(&events, &rig, Right, &too_long("right "));
+}
+
+/// The two reasons stay apart in one batch: a refused name says so, and an item whose
+/// destination changed since the review still says that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_changed_target_beside_a_refused_name_still_says_it_changed() {
+    let mut rig = Rig::mem_mem().await;
+    refuse_long_names(&mut rig, Right).await;
+    let mut steps = Vec::new();
+    for rel in [&*too_long("one "), &*too_long("two "), "changed.txt", "fine.txt"] {
+        rig.file(Left, rel, b"bytes").await;
+        steps.push(rig.copy(Left, rel, false).await);
+    }
+    rig.file(Right, "changed.txt", b"appeared since the review").await;
+    let (events, started) = rig.start(steps).await;
+    let id = OperationId::from_wire(started.operation_id);
+    let asked = question(&events, 1).await;
+
+    rig.engine
+        .resolve_write_conflict(&id, asked, ConflictResolution::Skip, true);
+
+    settled(&events).await;
+    left_out_for_its_name(&events, &rig, Left, &too_long("one "));
+    left_out_for_its_name(&events, &rig, Left, &too_long("two "));
+    assert_eq!(
+        verdict_for(&events, &rig.path(Left, "changed.txt")),
+        Some((SourceItemOutcome::Skipped, Some(SkipReason::TargetChanged)))
+    );
+    assert_eq!(
+        verdict_for(&events, &rig.path(Left, "fine.txt")),
+        Some((SourceItemOutcome::Done, None))
+    );
+}
+
+/// A new folder copies whole, so when its every file is left out for its name, that's
+/// the folder's reason too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_whose_every_file_has_a_refused_name_says_so() {
+    let mut rig = Rig::mem_mem().await;
+    refuse_long_names(&mut rig, Right).await;
+    rig.file(Left, &format!("album/{}", too_long("")), b"bytes").await;
+    let steps = vec![rig.copy(Left, "album", false).await];
+    let (events, started) = rig.start(steps).await;
+    let id = OperationId::from_wire(started.operation_id);
+    let asked = question(&events, 1).await;
+
+    rig.engine
+        .resolve_write_conflict(&id, asked, ConflictResolution::Skip, false);
+
+    settled(&events).await;
+    left_out_for_its_name(&events, &rig, Left, "album");
 }
 
 /// Two parts' questions are two questions: a second click on the first one, landing once

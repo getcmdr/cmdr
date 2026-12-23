@@ -269,7 +269,7 @@ impl<'a> LeafPool<'a> {
     /// Asks the person about every leaf whose name the destination refused,
     /// on the WALKER, with this walker's other leaves still moving (`drive`).
     ///
-    /// A Skip records the leaf exactly like a conflict Skip (`record_skip`,
+    /// A Skip records the leaf like a conflict Skip (`record_refused_name`,
     /// which a move's source sweep spares, and out of the carried-source
     /// ledger too) and credits the bars. Anything else is the walk's failure.
     /// With no merge context there's nobody to ask through, so the refusal
@@ -294,7 +294,7 @@ impl<'a> LeafPool<'a> {
                 .await?;
             let bytes = refused.size.unwrap_or(0);
             created.forget_carried_source(&refused.source);
-            created.record_skip(refused.source, bytes);
+            created.record_refused_name(refused.source, 1, bytes);
             progress.skip_leaf(bytes, refused.node);
         }
         Ok(())
@@ -552,7 +552,7 @@ pub(super) async fn skip_if_folder_refused(
             (0, 0)
         }
     };
-    created.record_skipped_subtree(folder.source.to_owned(), files, bytes);
+    created.record_refused_name(folder.source.to_owned(), files, bytes);
     progress.skip_leaves(files, bytes, folder.node);
     Ok(())
 }

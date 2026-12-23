@@ -224,6 +224,10 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr đã bỏ qua mục này vì có tên mà đích không lưu được.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
   "operationLog.skipReason.alreadyGone": "Mục này đã trở lại như cũ rồi.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

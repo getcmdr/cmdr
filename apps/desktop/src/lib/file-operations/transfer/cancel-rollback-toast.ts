@@ -111,6 +111,8 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   unreadablePath: null,
   // Only a synchronize run checks what it is about to overwrite or delete; a reversal never does.
   targetChanged: null,
+  // Only a transfer leaves an item out for its name; a reversal puts back names the drive held.
+  nameRefused: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only

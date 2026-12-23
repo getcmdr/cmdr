@@ -163,7 +163,7 @@ where
                 files_done += 1;
                 bytes_done += bytes;
             }
-            Ok(TransferOutcome::Skipped { bytes_accounted }) => {
+            Ok(TransferOutcome::Skipped { bytes_accounted, .. }) => {
                 files_done += 1;
                 bytes_done += bytes_accounted;
                 files_skipped += 1;

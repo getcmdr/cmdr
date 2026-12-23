@@ -2869,7 +2869,8 @@ its expectation, both for every item of a batch right before the batch starts. T
 item of a big batch writes is closed at the write itself: the target binding (§ "Binding the targets") is on the run's
 state, so every clash asks again inside the resolver. A source that changes after its batch started is copied as it is
 then; that writes newer bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`,
-and the run goes on.
+and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`), and reads as
+`TargetChanged` only when it gave none.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
@@ -3042,10 +3043,10 @@ the batch still has a good name. So the transfer parks on the person, per item: 
 - **It IS a `write-conflict`, ❌ not a parallel prompt.** The same `ConflictSlot`, ids, `write-conflict-resolved`,
   dispatch mutex, human-wait clock, `cmdr://state` `pendingConflict`, and `resolve_conflict` answer, with
   `WriteConflictEvent::refused_name` set. Every surface that answers a clash answers this one with no new plumbing.
-- **Skip** leaves the item out, counted in `files_skipped`. **Skip with apply-to-all** latches `RefusedNames`
-  (`refused_names_latch.rs`), its OWN latch (❌ never the clash one: "Skip all" here says nothing about clashes). **Any
-  other resolution** is Stop: the operation ends with the refusal as its error, as before. The dialog's Cancel /
-  Rollback are the ordinary cancel.
+- **Skip** leaves the item out, counted in `files_skipped`. On the volume engines its source's `source_item_done` says
+  `NameRefused` (§ "Per-source outcomes"). **Skip with apply-to-all** latches `RefusedNames` (`refused_names_latch.rs`),
+  its OWN latch (❌ never the clash one: "Skip all" here says nothing about clashes). **Any other resolution** is Stop:
+  the operation ends with the refusal as its error, as before. The dialog's Cancel / Rollback are the ordinary cancel.
 - **Only a typed refusal asks**: `WriteOperationError::NameTooLong` or `InvalidName` (`refusal_reason`), ❌ never a
   message. A landing refused as `InvalidName` for a name longer than `MAX_SCRATCH_NAME_BYTES` reads as `NameTooLong`,
   since the temp in the same folder (at most that long) was accepted (`transfer_error.rs::from_landing`). The name is
@@ -3089,9 +3090,13 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 ## Per-source outcomes
 
 `source_item_done` carries a `SourceItemOutcome` (`Done` / `Skipped` / `Failed`) beside `source_removed`, and a
-`skip_reason` (the rollback's `SkipReason` vocabulary) where a re-check right before acting held the item back: the
-source binding's `Drift`, and a synchronize run's `Drift`, `TargetChanged`, or `UnverifiablePrecondition`. `None` for
-every other skip.
+`skip_reason` (the rollback's `SkipReason` vocabulary) where the engine knows one: the source binding's `Drift`; a
+synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirNotEmpty`; and the cross-volume copy's
+and move's `NameRefused`, which a synchronize run passes on. `None` for every other skip, the local engine's refused
+name included.
+
+A folder is `NameRefused` only when nothing of it landed and every skip in it was a refused name
+(`CreatedPaths::skip_reason`), its own name being fine. So the frontend's sentence says "a name", ❌ never "its name".
 
 **Decision: the outcome rides on that event rather than a sibling one.** **Why**: "this source is finished with" and
 "how it ended" are one fact. Split across two events, every consumer wanting a per-source verdict — the queue's gradual

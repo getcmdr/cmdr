@@ -224,6 +224,10 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr položku přeskočil kvůli názvu, který cíl nedokáže uložit.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
   "operationLog.skipReason.alreadyGone": "Tato položka už byla zpátky tak, jak byla.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

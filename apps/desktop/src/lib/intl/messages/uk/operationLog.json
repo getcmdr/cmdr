@@ -224,6 +224,10 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr пропустив цей елемент через назву, яку місце призначення не може зберегти.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
   "operationLog.skipReason.alreadyGone": "Цей елемент уже був таким, як до операції.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

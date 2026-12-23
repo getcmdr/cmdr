@@ -224,6 +224,10 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr a ignoré cet élément à cause d’un nom que la destination ne peut pas stocker.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
   "operationLog.skipReason.alreadyGone": "Cet élément était déjà revenu à son état d’origine.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

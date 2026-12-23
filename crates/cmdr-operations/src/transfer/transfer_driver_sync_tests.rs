@@ -261,7 +261,10 @@ fn sync_driver_skipped_outcome_bumps_counters_and_emits_progress() {
         &copy_config(),
         |ctx| {
             if ctx.source_path == Path::new("/a") {
-                Ok(TransferOutcome::Skipped { bytes_accounted: 100 })
+                Ok(TransferOutcome::Skipped {
+                    bytes_accounted: 100,
+                    reason: None,
+                })
             } else {
                 Ok(TransferOutcome::Transferred { bytes: 100 })
             }
@@ -354,7 +357,10 @@ fn sync_driver_tracks_files_skipped_across_bulk_and_per_iter() {
         &copy_config(),
         |ctx| {
             if ctx.source_path == Path::new("/per-iter") {
-                Ok(TransferOutcome::Skipped { bytes_accounted: 50 })
+                Ok(TransferOutcome::Skipped {
+                    bytes_accounted: 50,
+                    reason: None,
+                })
             } else {
                 Ok(TransferOutcome::Transferred { bytes: 100 })
             }

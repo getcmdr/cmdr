@@ -34,6 +34,7 @@ use super::strategy::{LandingName, Replaces, copy_single_path, staging_for};
 use super::transfer_error::PathedVolumeError;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::Volume;
+use cmdr_operation_log::types::SkipReason;
 
 /// Success payload for one concurrent copy task.
 ///
@@ -64,6 +65,9 @@ pub(super) struct CopyTaskSuccess {
     pub(super) source_path: AppPathBuf,
     pub(super) skipped_count: usize,
     pub(super) skipped_bytes: u64,
+    /// Why a folder that landed nothing was left out, where one typed reason
+    /// covers every skip in it (`CreatedPaths::skip_reason`).
+    pub(super) skip_reason: Option<SkipReason>,
 }
 
 /// How one concurrent copy task ended, short of failing.
@@ -78,6 +82,8 @@ pub(super) enum CopyTaskEnd {
     Skipped {
         source_path: AppPathBuf,
         created_dirs: Vec<AppPathBuf>,
+        /// `NameRefused` for a refused name, `None` for an item with no bytes.
+        reason: Option<SkipReason>,
     },
 }
 
@@ -297,6 +303,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             return Ok(CopyTaskEnd::Skipped {
                 source_path,
                 created_dirs,
+                reason: None,
             });
         }
         Err(e) if created_files.is_empty() => {
@@ -311,6 +318,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                     return Ok(CopyTaskEnd::Skipped {
                         source_path,
                         created_dirs,
+                        reason: Some(SkipReason::NameRefused),
                     });
                 }
                 Err(e) => Err(e),
@@ -347,6 +355,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             source_path,
             skipped_count: task_skipped_count,
             skipped_bytes: task_skipped_bytes,
+            skip_reason: created.skip_reason(),
         })),
         // A failure (incl. a mid-stream cancel, and a landing that couldn't
         // finish). A failed top-level write replaced nothing it can be blamed

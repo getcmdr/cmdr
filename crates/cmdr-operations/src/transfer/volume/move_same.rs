@@ -30,8 +30,8 @@ use super::super::super::types::{
     WriteOperationError, WriteOperationPhase, WriteOperationStartResult, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::transfer_driver::{
-    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, ResolveFut, TransferContext, TransferFut,
-    TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
+    ConflictDecision, ConflictDecisionInput, DriverConfig, PostLoopIntent, ResolveFut, SourceVerdict, TransferContext,
+    TransferFut, TransferOutcome, build_pre_skip_set, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::volume_outage::{OutageFailure, through_outages};
 use super::conflict::resolve_volume_conflict;
@@ -62,7 +62,7 @@ fn landed_whole(
 ) {
     let tree = state.transfer_tree.reporter();
     tree.complete_whole(tree.source(source));
-    emit_source_outcome(events, operation_id, source, SourceItemOutcome::Done, source_removed);
+    emit_source_outcome(events, operation_id, source, SourceVerdict::Done, source_removed);
 }
 
 impl crate::Operations {
@@ -785,7 +785,10 @@ pub async fn move_within_same_volume_with_progress(
                             // would end the undo (`DirectoryMerge`), and the resolver can't have
                             // seen a folder born after its look. Skipped as the clash it is.
                             super::conflict::note_folder_clash_skip(&state, &source_app);
-                            return Ok(TransferOutcome::Skipped { bytes_accounted: 0 });
+                            return Ok(TransferOutcome::Skipped {
+                                bytes_accounted: 0,
+                                reason: None,
+                            });
                         }
                         if source_is_dir && dest_item_is_dir {
                             let merge_ctx = RenameMergeCtx {

@@ -225,6 +225,10 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr hoppade över det här på grund av ett namn som målet inte kan lagra.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
   "operationLog.skipReason.alreadyGone": "Det här var redan som det var förut.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

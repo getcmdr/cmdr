@@ -588,6 +588,8 @@ pub(crate) fn copy_files_with_progress_inner(
                 FileVerdict::CarriedOut => TransferOutcome::Transferred { bytes: bytes_delta },
                 FileVerdict::Skipped => TransferOutcome::Skipped {
                     bytes_accounted: bytes_delta,
+                    // The closure reported its own verdict above.
+                    reason: None,
                 },
             })
         },
