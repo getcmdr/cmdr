@@ -43,6 +43,7 @@ use super::move_hints::move_sources_in_order;
 use super::preflight::SourceFileFacts;
 use super::preflight::{SourceHint, entry_kind_through_outages, scan_volume_sources};
 use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
+use super::rename_carries::refuse_a_split_rename;
 use super::strategy::{copy_single_path, resolve_source_is_directory};
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -130,6 +131,14 @@ pub async fn move_volumes_with_progress(
     };
     for source in source_paths.iter().filter(|source| staying.contains(*source)) {
         super::conflict::note_folder_clash_skip(state, source);
+    }
+    if Arc::ptr_eq(&source_volume, &dest_volume) {
+        let going: Vec<AppPathBuf> = source_paths
+            .iter()
+            .filter(|source| !staying.contains(*source))
+            .cloned()
+            .collect();
+        refuse_a_split_rename(state, &source_volume, &going, dest_path).await?;
     }
 
     // Phase 1: Preflight scan. Same helper the copy pipeline uses; we need

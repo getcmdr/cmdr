@@ -1375,7 +1375,8 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   the check, and undo couldn't separate the two. So the batch's names carry `target_names::FolderClash::Skip`, whoever
   started it: that folder stays where it is, in the skip list. It's carried by itself, ❌ not as a `StartAnswers` for a
   person's batch, which would also change how links, protected files, and Locked items are answered. An agent's tool
-  passes its own `StartAnswers` to `start_renames`, so its batch never waits for a person; a review approved in the app
+  passes its own `StartAnswers` to `start_renames`, so its batch never waits for a person, and refuses a folder that
+  holds protected entries before anything moves (§ "An agent's write: answers at start"); a review approved in the app
   passes none. A single rename a person starts (`start_rename_as_move`, or the dialog's `start_rename_by_move`) keeps
   its config's policy, and merges; one with an agent's initiator answers for itself and never merges
   (`rename/single_as_move_tests.rs`), and `rename_items` sends its lone copying row through `start_renames` too. ❗ A
@@ -1798,12 +1799,15 @@ M8a.
   land), ❌ never acting partially. A link is a leaf and never entered (a rename carries it as the link); a folder it
   can't list fails closed. `Operations::protected_a_move_carries` runs the same walk for the agent tools' plan,
   collecting every hit (only when `move_shape` says the move renames and no source's `Volume::rename_work` copies, since
-  that move leaves them out whatever anyone agreed to), so the question can name them and the yes cover exactly them;
-  `Operations::move_merges_folders` says whether an agent's move merges folders at all (only the per-file move between
-  two non-local volumes does), so the question says what the move does. **An agent's trash walks the same way**
-  (`local_trash_start`, before `trashItemAtURL`: it takes a folder whole too), with no landing to ask about
-  (`carried_local` takes `destination: None`); `protected_a_move_carries` with no destination is its plan-time twin, and
-  `agent_trash_tests.rs` pins both.
+  that move leaves them out whatever anyone agreed to), so the question can name them and the yes cover exactly them; A
+  RENAME that runs as a move by copy is walked too (`transfer/volume/rename_carries.rs`, sources under their new names):
+  leaving `.ssh` out there would split one folder over its old and new names, so the whole call refuses. Its copy leaves
+  out what sits in protected ground whatever was agreed, so only an agreed landing counts there. A plain move by copy
+  still leaves such entries out and names them. `Operations::move_merges_folders` says whether an agent's move merges
+  folders at all (only the per-file move between two non-local volumes does), so the question says what the move does.
+  **An agent's trash walks the same way** (`local_trash_start`, before `trashItemAtURL`: it takes a folder whole too),
+  with no landing to ask about (`carried_local` takes `destination: None`); `protected_a_move_carries` with no
+  destination is its plan-time twin, and `agent_trash_tests.rs` pins both.
 - **No link inside an agent's tree is dereferenced, on any backend** (`merge.rs`, per entry): once the entry's
   `link_target` is known, a link with none (a source that can't read targets: SMB, NFS, ADB, git, archives; a
   destination whose proof fails or that holds none; a copy inside one volume; every move, which carries no links) stays

@@ -15,6 +15,10 @@
 //! folder that was already there (a repo moved to a fresh place brings hooks that were hooks where
 //! they sat); every other landing counts wherever it lands.
 //!
+//! A rename that runs as a move by copy (`Volume::rename_work`, an object store) is walked too
+//! (`transfer/volume/rename_carries.rs`): the copy could leave a protected entry out, but then
+//! half the folder has the new name and half the old one.
+//!
 //! A link inside the tree is a leaf, judged by its name and never entered: a rename carries it as
 //! the link. A folder that can't be read fails closed (the walk's error), since a rename would
 //! carry whatever it holds.
@@ -25,6 +29,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::{RenameWork, Volume};
 
 use crate::host::{Grounds, ProtectedEntries};
+use crate::target_names::TargetNames;
 use crate::transfer::volume::{ListedName, listed_path};
 use crate::types::{AgreedGround, WriteOperationError};
 
@@ -213,13 +218,15 @@ pub(crate) fn carried_local(
 
 /// [`carried_local`] on a volume: `sources` and `destination` in its own spelling. A folder the
 /// listing may hide a link as (a Samba share) is asked by its own stat
-/// (`hidden_links::list_marking_hidden_links`), so the walk never enters one.
+/// (`hidden_links::list_marking_hidden_links`), so the walk never enters one. A source `names`
+/// gives a new name lands under that one.
 pub(crate) async fn carried_on(
     volume: &dyn Volume,
     protected: &dyn ProtectedEntries,
     walking: Walking<'_>,
     sources: &[AppPathBuf],
     destination: &AppPath,
+    names: &TargetNames,
 ) -> Result<Vec<CarriedProtected>, (AppPathBuf, cmdr_fs::volume::VolumeError)> {
     let under = |dir: &AppPath, name: &str| {
         ListedName::new(name)
@@ -232,8 +239,10 @@ pub(crate) async fn carried_on(
         if kind != cmdr_fs::volume::EntryKind::Directory {
             continue;
         }
-        let Some(name) = source.file_name() else { continue };
-        let lands = under(destination, &name.wire()).map_err(|e| (source.clone(), e))?;
+        let Some(own_name) = source.file_name() else { continue };
+        let own_name = own_name.wire();
+        let name = names.chosen_for(source).unwrap_or(&own_name);
+        let lands = under(destination, name).map_err(|e| (source.clone(), e))?;
         stack.push((source.clone(), lands));
     }
     let mut found = Vec::new();
@@ -268,7 +277,7 @@ pub(crate) async fn carried_on(
                 held = true;
             }
             let existed = if lands_grounds.any() && lands_existed.is_none() {
-                Some(volume.exists(&lands).await)
+                Some(!leaves_first(&lands, sources, names) && volume.exists(&lands).await)
             } else {
                 lands_existed
             };
@@ -296,6 +305,14 @@ pub(crate) async fn carried_on(
         }
     }
     Ok(found)
+}
+
+/// Whether what's at `lands` now belongs to another source, renamed away before anything lands
+/// there: in a chain (`a → b, b → c`) `b` moves first, and a `b` that stayed keeps `a` out.
+fn leaves_first(lands: &AppPath, sources: &[AppPathBuf], names: &TargetNames) -> bool {
+    !names.is_empty()
+        && std::iter::successors(Some(lands), |path| path.parent())
+            .any(|path| sources.iter().any(|source| source.as_app_path() == path))
 }
 
 /// Why [`crate::Operations::protected_a_move_carries`] couldn't answer: nothing places an end,
@@ -419,6 +436,7 @@ impl crate::Operations {
             Walking::ForThePlan,
             &keys,
             &crate::wire_paths::start_key(&destination.path),
+            &TargetNames::default(),
         )
         .await
         .map_err(|(path, _)| unplaced(&path.wire()))

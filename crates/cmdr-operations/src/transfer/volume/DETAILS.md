@@ -66,7 +66,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
   (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
   it proves, `source_sweep.rs`), whose rule lives in `../DETAILS.md` § Durability, "Cross-volume move". Inside one
-  volume it first sets aside `folders_that_stay.rs`, unlisted.
+  volume it first sets aside `folders_that_stay.rs`, unlisted, and refuses an agent's rename that would split a folder
+  (`rename_carries.rs`, which a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up

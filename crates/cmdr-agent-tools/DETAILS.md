@@ -664,14 +664,14 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
   one name too. ❌ Never `force`. One row whose rename is one call runs `rename_managed_as` (instant, `renamed`).
   Several rows, or one that copies (`Volume::rename_work`: an object store's folder or big file), run `start_renames`
   with the answers an agent's move starts with (`transfer::answers_for`), so a rename that runs as a move waits for
-  nobody, merges no folder, and answers `started` with the operation that really runs. A lone copying row re-asks
-  whether its name is taken right before it starts, so it refuses where the one-call rename would. The new names ride
-  `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start renames to
-  exactly them. A FOLDER's new name also asks about the ground ABOVE it (`gated`: `cautions_under` on the landing, the
-  anchored rules' `lies_above`): `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the shell runs it,
-  and no rule on the new path alone sees that. It's a `LandsInProtected` caution, so a person's yes covers exactly it
-  and direct mode refuses `needsPerson`. Over-asks for any folder renamed to a name an anchor passes through
-  (`Library`).
+  nobody, merges no folder, refuses one holding credentials (`HoldsProtected`, as the operation's end), and answers
+  `started` with the operation that really runs. A lone copying row re-asks whether its name is taken right before it
+  starts, so it refuses where the one-call rename would. The new names ride `WriteIntent::new_names`, so the question
+  lists old and new (`PathWriteItem::new_name`) and the start renames to exactly them. A FOLDER's new name also asks
+  about the ground ABOVE it (`gated`: `cautions_under` on the landing, the anchored rules' `lies_above`):
+  `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the shell runs it, and no rule on the new path alone
+  sees that. It's a `LandsInProtected` caution, so a person's yes covers exactly it and direct mode refuses
+  `needsPerson`. Over-asks for any folder renamed to a name an anchor passes through (`Library`).
 - **A compress reads in place and writes one new file.** Sources pass `check_sources`; entries inside a folder are the
   engine's leave-out (`sits_in`), so the archive never carries a `.ssh` or `.env` (counted `protected` in
   `operation_status`' `leftOut`). `destination` is the archive's own path (`.zip` or `.7z`; `format` adds the ending to

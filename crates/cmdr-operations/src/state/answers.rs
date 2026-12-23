@@ -85,8 +85,8 @@ impl WriteOperationState {
     /// merged: what the start's answers say (`StartAnswers::skips_folder_merges`), ❌ never
     /// inferred from their being there, or a batch rename's own rule
     /// (`target_names::FolderClash`), whoever started it. Any other move of a person's has no
-    /// answers and merges as it always has: a merge's one row names a folder that also holds files the move never touched, so it
-    /// voids the undo (`DirectoryMerge`).
+    /// answers and merges as it always has: a merge's one row names a folder that also holds
+    /// files the move never touched, so it voids the undo (`DirectoryMerge`).
     pub(crate) fn skips_folder_merges(&self) -> bool {
         self.target_names.skips_folder_merges()
             || self.answers.as_ref().is_some_and(|answers| answers.skips_folder_merges)

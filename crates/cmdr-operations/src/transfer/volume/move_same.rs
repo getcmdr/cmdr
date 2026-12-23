@@ -42,6 +42,7 @@ use super::item_identity::is_already_at;
 use super::listed_name::{TopLevel, top_level};
 use super::move_hints::{move_sources_in_order, top_level_move_hints};
 use super::preflight::{SourceHint, entry_kind_through_outages};
+use super::rename_carries::refuse_what_a_rename_carries;
 use super::rename_merge::{RenameMergeCtx, rename_merge_directory};
 use super::strategy::Replaces;
 use super::transfer_error::{PathRole, PathedVolumeError, WriteFailure};
@@ -440,20 +441,9 @@ pub async fn move_within_same_volume_with_progress(
         .map_err(|failure| failure.error);
     }
 
-    // An agent's rename carries every folder whole, so it walks them first and refuses on a
-    // protected entry, before anything moves (`crate::carried_protected`). A folder it can't list
-    // fails closed, as that folder's own read failure.
-    if let Some((protected, agreed)) = state.rename_must_not_carry() {
-        let walking = crate::carried_protected::Walking::Against(agreed);
-        match crate::carried_protected::carried_on(volume.as_ref(), protected, walking, source_paths, dest_app).await {
-            Ok(carried) => {
-                if let Some(carried) = carried.into_iter().next() {
-                    return Err(carried.refusal());
-                }
-            }
-            Err((path, e)) => return Err(WriteFailure::from(PathedVolumeError::new(PathRole::Source, &path, e)).error),
-        }
-    }
+    refuse_what_a_rename_carries(state, &volume, source_paths, dest_app)
+        .await
+        .map_err(|failure| failure.error)?;
 
     // Top-level hints, NOT a deep pre-flight scan. A same-volume move is a
     // rename — it transfers zero bytes, so there's no Size bar to feed (the FE
