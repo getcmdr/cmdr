@@ -68,6 +68,8 @@ pub(crate) struct DisplacedDestination {
     record: Option<TrackedRecord<AppPathBuf>>,
     /// What the person reads when it stays at its aside for the next sweep.
     waits_because: KeptAsideReason,
+    /// Whether what replaced it is at its name, so nobody misses it where it is.
+    replaced: bool,
     state: Arc<WriteOperationState>,
 }
 
@@ -214,14 +216,6 @@ async fn settle_unfinished_aside(displaced: DisplacedDestination, volume: &Arc<d
     }
 }
 
-/// Drops a record for a rename that never happened, so nothing is claimed to be
-/// on disk that isn't.
-fn retire(state: &Arc<WriteOperationState>, record: Option<&TrackedRecord<AppPathBuf>>) {
-    if let Some(record) = record {
-        in_flight_temps::retire(state, record);
-    }
-}
-
 /// The `.cmdr-temp-*` aside beside `original`, claimed as in flight: minted by the
 /// app path's own split and join (`staged_paths::aside_sibling`), so a POSIX server's
 /// `a\b.txt` sets aside BESIDE itself on Windows too, where `Path` minted it inside a
@@ -269,6 +263,7 @@ impl DisplacedDestination {
             is_directory,
             record,
             waits_because: KeptAsideReason::ReplaceInterrupted,
+            replaced: false,
             state: Arc::clone(state),
         }
     }
@@ -302,8 +297,15 @@ impl DisplacedDestination {
 
     /// Nothing was set aside after all: its record goes, so nothing is claimed
     /// to be on disk that isn't.
-    pub(crate) fn forget(self) {
-        retire(&self.state, self.record.as_ref());
+    pub(crate) fn forget(mut self) {
+        self.retire_record();
+    }
+
+    /// Nothing is at the aside any more, or never was.
+    fn retire_record(&mut self) {
+        if let Some(record) = self.record.take() {
+            in_flight_temps::retire(&self.state, &record);
+        }
     }
 
     /// Whether it was set aside can't be told while the share is out (or it
@@ -311,15 +313,23 @@ impl DisplacedDestination {
     /// sweep settles it, and the operation's failure or stop names the aside
     /// as where the original is (`WriteOperationState::kept_originals`), so the
     /// person whose file's name is empty knows where it went.
-    pub(crate) fn keep_for_arrival(self) {
+    ///
+    /// ❗ Dropping it does this too: a settle cut short (a Cancel, or the limit on a
+    /// last look at a server that isn't answering) leaves the original at its aside,
+    /// and nobody would have known until the next launch.
+    pub(crate) fn keep_for_arrival(mut self) {
         self.report_kept_at(&self.aside_app);
-        self.keep_record_for_arrival();
+        self.hand_record_over();
     }
 
     /// The record waits for the share's next arrival; the caller names where
     /// the original is itself.
-    fn keep_record_for_arrival(self) {
-        if let Some(record) = self.record {
+    fn keep_record_for_arrival(mut self) {
+        self.hand_record_over();
+    }
+
+    fn hand_record_over(&mut self) {
+        if let Some(record) = self.record.take() {
             in_flight_temps::keep_for_arrival(&self.state, record);
         }
     }
@@ -339,7 +349,8 @@ impl DisplacedDestination {
     ///
     /// A folder goes as a tree, and only here: the user answered Overwrite on a
     /// prompt naming both types, and what replaced it has fully landed.
-    pub(crate) async fn discard(self, volume: &Arc<dyn Volume>) {
+    pub(crate) async fn discard(mut self, volume: &Arc<dyn Volume>) {
+        self.replaced = true;
         let removed = if self.is_directory {
             remove_tree(volume, &self.aside_app, TreeRemoval::UserChoseOverwriteAcrossTypes)
                 .await
@@ -348,16 +359,14 @@ impl DisplacedDestination {
             volume.delete(&self.aside_app).await
         };
         match removed {
-            Ok(()) => retire(&self.state, self.record.as_ref()),
+            Ok(()) => self.retire_record(),
             Err(e) => {
                 log::warn!(
                     target: "copy",
                     "couldn't remove the displaced destination at {}: {e}. It keeps its record.",
                     LogPrivate::path(&self.aside_app), e = LogError(&e)
                 );
-                if let Some(record) = self.record {
-                    in_flight_temps::keep_for_arrival(&self.state, record);
-                }
+                self.keep_record_for_arrival();
             }
         }
     }
@@ -398,7 +407,7 @@ impl DisplacedDestination {
             }
         };
         if back {
-            retire(&self.state, self.record.as_ref());
+            self.retire_record();
             None
         } else {
             Some(self)
@@ -425,7 +434,7 @@ impl DisplacedDestination {
     /// more; a share that doesn't answer keeps the record for its next arrival,
     /// and the bytes are where the aside is. A rescue on the raw error would
     /// report a file that was already home as kept under its scratch name.
-    pub(crate) async fn restore(self, volume: &Arc<dyn Volume>) -> Option<KeptAside> {
+    pub(crate) async fn restore(mut self, volume: &Arc<dyn Volume>) -> Option<KeptAside> {
         let mut result = self.rename_home(volume).await;
         if let Err(cut_off) = &result
             && cut_off.transport_fault().is_some()
@@ -445,7 +454,7 @@ impl DisplacedDestination {
         }
         match result {
             Ok(()) => {
-                retire(&self.state, self.record.as_ref());
+                self.retire_record();
                 None
             }
             Err(e) => {
@@ -468,11 +477,9 @@ impl DisplacedDestination {
                 // the aside. Still on the aside means the sweep is the next one
                 // to try, so the record stays.
                 if kept_at == self.aside_app {
-                    if let Some(record) = self.record {
-                        in_flight_temps::keep_for_arrival(&self.state, record);
-                    }
+                    self.keep_record_for_arrival();
                 } else {
-                    retire(&self.state, self.record.as_ref());
+                    self.retire_record();
                 }
                 Some(KeptAside {
                     at: kept_at,
@@ -480,6 +487,16 @@ impl DisplacedDestination {
                 })
             }
         }
+    }
+}
+
+impl Drop for DisplacedDestination {
+    /// Nobody settled it: see [`DisplacedDestination::keep_for_arrival`].
+    fn drop(&mut self) {
+        if self.record.is_some() && !self.replaced {
+            self.report_kept_at(&self.aside_app);
+        }
+        self.hand_record_over();
     }
 }
 
