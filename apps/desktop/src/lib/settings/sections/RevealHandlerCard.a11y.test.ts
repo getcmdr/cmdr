@@ -32,7 +32,7 @@ import RevealHandlerCard from './RevealHandlerCard.svelte'
 
 /** A status with nothing standing in the way of the switch. */
 function unblocked(state: RevealHandlerState): RevealHandlerStatus {
-  return { state, blockedBy: null }
+  return { state, blockedBy: null, installedByHomebrew: false }
 }
 
 function container(): HTMLDivElement {
@@ -89,7 +89,11 @@ describe('RevealHandlerCard a11y', () => {
     // The reason is a tooltip, which no screen reader reads, so it's in the row as
     // `sr-only` text too. A disabled switch with no explanation anywhere would leave a
     // screen-reader user with a dead control and no idea why.
-    getRevealHandlerState.mockResolvedValue({ state: { kind: 'notRegistered' }, blockedBy: 'notInApplications' })
+    getRevealHandlerState.mockResolvedValue({
+      state: { kind: 'notRegistered' },
+      blockedBy: 'notInApplications',
+      installedByHomebrew: false,
+    })
 
     const target = await mountCard()
 

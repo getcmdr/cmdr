@@ -2802,6 +2802,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Je hebt Cmdr met Homebrew geïnstalleerd, dus zet dit uit voordat je ‘brew uninstall’ uitvoert.</lead> macOS blijft ‘Toon in Finder’ hierheen sturen, en zonder Cmdr doen die klikken stilletjes niets.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Verplaats Cmdr naar de map ‘Apps’ om dit aan te kunnen zetten. Vanaf de plek waar het nu draait, zou het verplaatsen of verwijderen van Cmdr elke klik op ‘Toon in Finder’ naar niets laten wijzen.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

@@ -2791,6 +2791,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Вы установили Cmdr через Homebrew, поэтому выключите этот параметр, прежде чем выполнять «brew uninstall».</lead> macOS продолжает направлять сюда команду «Показать в Finder», а без Cmdr нажатия ничего не делают.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Переместите Cmdr в папку «Программы», чтобы включить этот параметр. Пока Cmdr запущен из текущего места, после его перемещения или удаления каждое нажатие «Показать в Finder» будет вести в никуда.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

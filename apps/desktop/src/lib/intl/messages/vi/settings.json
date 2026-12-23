@@ -2792,6 +2792,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Bạn đã cài đặt Cmdr bằng Homebrew, nên hãy tắt mục này trước khi chạy “brew uninstall”.</lead> macOS vẫn tiếp tục gửi “Hiển thị trong Finder” đến đây, và khi không còn Cmdr thì những lần bấm đó lặng lẽ không làm gì cả.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Chuyển Cmdr vào thư mục Ứng dụng để bật được mục này. Từ nơi nó đang chạy hiện tại, việc chuyển hoặc xóa Cmdr sẽ khiến mọi lần bấm “Hiển thị trong Finder” trỏ vào chỗ trống.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

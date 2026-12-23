@@ -3144,7 +3144,8 @@
     "chosen": "发送",
     "confidence": "high",
     "exceptions": {
-      "settings.revealHandler.uninstallWarning": "macOS \"keeps sending\" the requests here reads 送到 (delivers to), not a report being sent."
+      "settings.revealHandler.uninstallWarning": "macOS \"keeps sending\" the requests here reads 送到 (delivers to), not a report being sent.",
+      "settings.revealHandler.uninstallWarningHomebrew": "macOS routes the command here (送到), nothing is sent as data; same sentence as settings.revealHandler.uninstallWarning"
     },
     "forms": "Sending… 正在发送…; send a report 发送一份报告",
     "sources": "standard"

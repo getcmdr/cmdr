@@ -24,14 +24,13 @@ pub mod finder_extension;
 // An E2E build records "Show in Finder" instead of doing it (`commands/file_actions.rs`).
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 pub mod finder_handoff;
+// In every POSIX host's tests too: it decides over plain paths and bytes.
+#[cfg(any(target_os = "macos", all(test, unix)))]
+mod homebrew;
 #[cfg(target_os = "macos")]
 pub mod registration;
 #[cfg(target_os = "macos")]
 pub mod service;
-
-/// The one door every arriving reveal comes through, under its old name.
-#[cfg(target_os = "macos")]
-pub use delivery::on_urls_opened;
 
 /// Typed `reveal-delivered` Tauri event: a reveal from another app just moved a pane.
 ///

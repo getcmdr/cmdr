@@ -2792,6 +2792,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>你是用 Homebrew 安装 Cmdr 的，所以运行“brew uninstall”之前，请先关闭这一项。</lead>macOS 仍会把“在 Finder 中显示”送到这里，而 Cmdr 一旦不在了，点按它就会悄悄没了反应。",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "把 Cmdr 移到你的“应用程序”文件夹，才能开启这一项。从它现在运行的位置，移动或删除 Cmdr 会让每一次点按“在 Finder 中显示”都指向空处。",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
