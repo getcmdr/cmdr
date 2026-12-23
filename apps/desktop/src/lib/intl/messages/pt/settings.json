@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colore os tamanhos dos arquivos na lista por faixa. Arco-íris usa verde, amarelo, laranja, vermelho e roxo. App usa tons da cor do app.",
+  "settings.appearance.sizeColors.description": "Colore os tamanhos dos arquivos por faixa em todo o Cmdr. Arco-íris usa verde, amarelo, laranja, vermelho e roxo. App usa tons da cor do app.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Nenhuma",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colore as datas de modificação na lista por idade. App desbota datas mais antigas em direção à cor padrão do texto. Murchar fica verde para arquivos recentes, amarelo para os que envelhecem e marrom para os antigos.",
+  "settings.appearance.dateColors.description": "Colore as datas por idade em todo o Cmdr. App desbota datas mais antigas em direção à cor padrão do texto. Murchar fica verde para arquivos recentes, amarelo para os que envelhecem e marrom para os antigos.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Nenhuma",
   "@settings.appearance.dateColors.opt.none": {

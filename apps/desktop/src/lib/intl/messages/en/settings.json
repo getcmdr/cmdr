@@ -272,9 +272,9 @@
     "description": "Label for the file-size coloring setting in Settings > Appearance > Colors and formats.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.sizeColors.description": "Color file sizes in the file list by tier. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app color.",
+  "settings.appearance.sizeColors.description": "Color file sizes by tier, everywhere in Cmdr. Rainbow uses green, yellow, orange, red, and purple. App uses shades of the app color.",
   "@settings.appearance.sizeColors.description": {
-    "description": "Help text for the size-colors setting. Explains that file sizes in the file list are tinted by size tier, and what the Rainbow and App options do. \"Rainbow\" and \"App\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
+    "description": "Help text for the size-colors setting. Explains that file sizes are tinted by size tier wherever Cmdr shows them (the file list, dialogs, and every other window, like Transfers and the file viewer), and what the Rainbow and App options do. \"Rainbow\" and \"App\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
     "screenshot": "settings-appearance.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
@@ -295,16 +295,16 @@
   },
   "settings.appearance.sizeColors.keywords": "size, color, tier, rainbow, app color, accent, shades, highlight",
   "@settings.appearance.sizeColors.keywords": {
-    "description": "Search keywords for the “Size colors” setting (settings.appearance.sizeColors.label) in Settings > Appearance > Colors and formats. What it does: colors file sizes in the list by how big they are; one option uses rainbow colors, the other (“App”) uses shades of the app’s accent color. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+    "description": "Search keywords for the “Size colors” setting (settings.appearance.sizeColors.label) in Settings > Appearance > Colors and formats. What it does: colors file sizes by how big they are; one option uses rainbow colors, the other (“App”) uses shades of the app’s accent color. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.appearance.dateColors.label": "Date colors",
   "@settings.appearance.dateColors.label": {
     "description": "Label for the modified-date coloring setting in Settings > Appearance > Colors and formats.",
     "screenshot": "settings-appearance.png"
   },
-  "settings.appearance.dateColors.description": "Color modified dates in the file list by age. App fades older dates toward the default text color. Wilting goes green for fresh files, yellow for aging, and brown for old.",
+  "settings.appearance.dateColors.description": "Color dates by age, everywhere in Cmdr. App fades older dates toward the default text color. Wilting goes green for fresh files, yellow for aging, and brown for old.",
   "@settings.appearance.dateColors.description": {
-    "description": "Help text for the date-colors setting. Explains that modified dates in the file list are tinted by file age, and what the App and Wilting options do. \"App\" and \"Wilting\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
+    "description": "Help text for the date-colors setting. Explains that dates are tinted by how old they are wherever Cmdr shows them (mostly modified dates, in the file list, dialogs, and every other window), and what the App and Wilting options do. \"App\" and \"Wilting\" are this setting's own option names (see its opt.* keys); keep them consistent with those translations.",
     "screenshot": "settings-appearance.png",
     "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
@@ -325,7 +325,7 @@
   },
   "settings.appearance.dateColors.keywords": "date, color, age, modified, wilting, app color, accent, fade, fresh, old",
   "@settings.appearance.dateColors.keywords": {
-    "description": "Search keywords for the “Date colors” setting (settings.appearance.dateColors.label) in Settings > Appearance > Colors and formats. What it does: colors modified dates in the list by how old they are; “App” fades older dates toward plain text, and “Wilting” goes green to yellow to brown as files age, like a plant wilting. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
+    "description": "Search keywords for the “Date colors” setting (settings.appearance.dateColors.label) in Settings > Appearance > Colors and formats. What it does: colors dates by how old they are; “App” fades older dates toward plain text, and “Wilting” goes green to yellow to brown as files age, like a plant wilting. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
   "settings.appearance.dateTimeFormat.label": "Date and time format",
   "@settings.appearance.dateTimeFormat.label": {

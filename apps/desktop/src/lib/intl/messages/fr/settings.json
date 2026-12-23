@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Colore les tailles de fichiers dans la liste des fichiers par palier. Arc-en-ciel utilise le vert, le jaune, l’orange, le rouge et le violet. App utilise des nuances de la couleur de l’app.",
+  "settings.appearance.sizeColors.description": "Colore les tailles de fichiers par palier, partout dans Cmdr. Arc-en-ciel utilise le vert, le jaune, l’orange, le rouge et le violet. App utilise des nuances de la couleur de l’app.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Aucune",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Colore les dates de modification dans la liste des fichiers par ancienneté. App estompe les dates anciennes vers la couleur de texte par défaut. Flétrissement va du vert pour les fichiers récents, au jaune pour ceux qui vieillissent, puis au brun pour les anciens.",
+  "settings.appearance.dateColors.description": "Colore les dates par ancienneté, partout dans Cmdr. App estompe les dates anciennes vers la couleur de texte par défaut. Flétrissement va du vert pour les fichiers récents, au jaune pour ceux qui vieillissent, puis au brun pour les anciens.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Aucune",
   "@settings.appearance.dateColors.opt.none": {

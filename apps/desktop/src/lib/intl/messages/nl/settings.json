@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Kleur bestandsgroottes in de bestandenlijst per niveau. Regenboog gebruikt groen, geel, oranje, rood en paars. App gebruikt tinten van de app-kleur.",
+  "settings.appearance.sizeColors.description": "Kleur bestandsgroottes overal in Cmdr per niveau. Regenboog gebruikt groen, geel, oranje, rood en paars. App gebruikt tinten van de app-kleur.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Geen",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Kleur bewerkingsdatums in de bestandenlijst per ouderdom. App laat oudere datums vervagen richting de standaard tekstkleur. Verwelken gaat van groen voor verse bestanden naar geel voor verouderende en bruin voor oude.",
+  "settings.appearance.dateColors.description": "Kleur datums overal in Cmdr per ouderdom. App laat oudere datums vervagen richting de standaard tekstkleur. Verwelken gaat van groen voor verse bestanden naar geel voor verouderende en bruin voor oude.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Geen",
   "@settings.appearance.dateColors.opt.none": {

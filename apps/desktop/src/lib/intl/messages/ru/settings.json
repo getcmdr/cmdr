@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Окрашивать размеры в списке файлов по величине. «Радуга» использует зеленый, желтый, оранжевый, красный и фиолетовый. «Приложение» использует оттенки цвета приложения.",
+  "settings.appearance.sizeColors.description": "Окрашивать размеры файлов по величине везде в Cmdr. «Радуга» использует зеленый, желтый, оранжевый, красный и фиолетовый. «Приложение» использует оттенки цвета приложения.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Нет",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Окрашивать даты изменения в списке файлов по давности. «Приложение» плавно приближает старые даты к цвету текста по умолчанию. «Увядание» окрашивает новые файлы в зеленый, стареющие в желтый, а старые в коричневый.",
+  "settings.appearance.dateColors.description": "Окрашивать даты по давности везде в Cmdr. «Приложение» плавно приближает старые даты к цвету текста по умолчанию. «Увядание» окрашивает новые файлы в зеленый, стареющие в желтый, а старые в коричневый.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Нет",
   "@settings.appearance.dateColors.opt.none": {

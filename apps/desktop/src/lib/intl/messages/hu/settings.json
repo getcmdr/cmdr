@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "A fájlméretek színezése a fájllistában méretkategória szerint. A Szivárvány zöldet, sárgát, narancsot, pirosat és lilát használ. Az App az appszín árnyalatait használja.",
+  "settings.appearance.sizeColors.description": "A fájlméretek színezése méretkategória szerint, mindenhol a Cmdrben. A Szivárvány zöldet, sárgát, narancsot, pirosat és lilát használ. Az App az appszín árnyalatait használja.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Nincs",
   "@settings.appearance.sizeColors.opt.none": {
@@ -274,9 +274,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "A módosítási dátumok színezése a fájllistában kor szerint. Az App a régebbi dátumokat az alapértelmezett szövegszín felé halványítja. A Hervadás zöld a friss fájloknál, sárga az öregedőknél, és barna a régieknél.",
+  "settings.appearance.dateColors.description": "A dátumok színezése kor szerint, mindenhol a Cmdrben. Az App a régebbi dátumokat az alapértelmezett szövegszín felé halványítja. A Hervadás zöld a friss fájloknál, sárga az öregedőknél, és barna a régieknél.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Nincs",
   "@settings.appearance.dateColors.opt.none": {

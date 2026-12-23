@@ -249,9 +249,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "Розфарбовує розміри файлів у списку файлів за діапазонами розміру. «Веселка» використовує зелений, жовтий, оранжевий, червоний і бузковий. «Програма» використовує відтінки кольору програми.",
+  "settings.appearance.sizeColors.description": "Розфарбовує розміри файлів за діапазонами розміру всюди в Cmdr. «Веселка» використовує зелений, жовтий, оранжевий, червоний і бузковий. «Програма» використовує відтінки кольору програми.",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "Немає",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "Розфарбовує дати змінення у списку файлів залежно від віку файлів. «Програма» поступово переводить старіші дати в типовий колір тексту. «Вʼянення» фарбує дати свіжих файлів у зелений, старіших у жовтий, а старих у коричневий.",
+  "settings.appearance.dateColors.description": "Розфарбовує дати залежно від їхньої давності всюди в Cmdr. «Програма» поступово переводить старіші дати в типовий колір тексту. «Вʼянення» фарбує дати свіжих файлів у зелений, старіших у жовтий, а старих у коричневий.",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "Немає",
   "@settings.appearance.dateColors.opt.none": {

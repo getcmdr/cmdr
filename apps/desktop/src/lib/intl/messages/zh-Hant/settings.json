@@ -248,9 +248,9 @@
   "@settings.appearance.sizeColors.label": {
     "sourceHash": "7598e9a"
   },
-  "settings.appearance.sizeColors.description": "依等級為檔案列表中的檔案大小上色。彩虹使用綠、黃、橙、紅、紫色。App 使用 App 顏色的不同深淺。",
+  "settings.appearance.sizeColors.description": "在 Cmdr 各處依等級為檔案大小上色。彩虹使用綠、黃、橙、紅、紫色。App 使用 App 顏色的不同深淺。",
   "@settings.appearance.sizeColors.description": {
-    "sourceHash": "e790d53"
+    "sourceHash": "c06601f"
   },
   "settings.appearance.sizeColors.opt.none": "無",
   "@settings.appearance.sizeColors.opt.none": {
@@ -273,9 +273,9 @@
   "@settings.appearance.dateColors.label": {
     "sourceHash": "25e5672"
   },
-  "settings.appearance.dateColors.description": "依新舊程度為檔案列表中的修改日期上色。App 讓較舊的日期逐漸淡向預設的文字顏色。枯萎讓最新的檔案顯綠、漸舊顯黃、最舊顯棕。",
+  "settings.appearance.dateColors.description": "在 Cmdr 各處依新舊程度為日期上色。App 讓較舊的日期逐漸淡向預設的文字顏色。枯萎讓最新的檔案顯綠、漸舊顯黃、最舊顯棕。",
   "@settings.appearance.dateColors.description": {
-    "sourceHash": "382ce25"
+    "sourceHash": "8fac4fa"
   },
   "settings.appearance.dateColors.opt.none": "無",
   "@settings.appearance.dateColors.opt.none": {
