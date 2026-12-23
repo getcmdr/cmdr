@@ -184,6 +184,8 @@ jiff = "1.0.3"
 criterion = { version = "0.8.1", features = ["html_reports"] }
 # Reading a journal's rows back.
 rusqlite = { version = "0.44", features = ["bundled", "collation", "fallible_uint"] }
+# Random batches of renames held to a plain model (`rename/batch_order_tests/random_batches_tests.rs`).
+proptest = "1.12.0"
 # Tarball fixtures for the read-only archive cells.
 tar = "0.4"
 # Scratch directories.

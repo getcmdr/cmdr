@@ -190,6 +190,22 @@ fn two_files_renamed_to_one_name_refuse_even_by_case_or_unicode_form() {
     }
 }
 
+/// Each group is one folder's (`parent`), so two folders may each get a file of one name.
+#[test]
+fn two_folders_may_each_rename_a_file_to_one_name() {
+    let group = |parent: &str| {
+        json!({
+            "verb": "rename",
+            "parent": parent,
+            "sourceVolumeId": "root",
+            "displayName": "x",
+            "renames": [{ "path": format!("{parent}/a.pdf"), "newName": "invoice.pdf" }],
+        })
+    };
+    let call = json!({ "groups": [group(DOWNLOADS), group(INVOICES)] });
+    assert_eq!(plan_sweep(&call, NOW, &local_facts()).expect("valid").groups.len(), 2);
+}
+
 /// Two files keeping one shared original name pass the shape checks, then refuse at the start
 /// of a both-local route (the native engines). The proposal asks the engine's own rule and
 /// refuses the whole call there; a remote route takes them, and named apart they land apart

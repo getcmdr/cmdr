@@ -22,6 +22,7 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::WriteSourceItemDoneEvent;
 
+mod random_batches_tests;
 mod stuck_undo_tests;
 
 const WAIT: Duration = Duration::from_secs(6);
@@ -44,7 +45,10 @@ fn empty_volume(renames: Renames) -> InMemoryVolume {
     let volume = InMemoryVolume::new(DRIVE).with_space_info(10_000_000, 10_000_000);
     match renames {
         Renames::InOneCall => volume,
-        Renames::ByCopying => volume.with_whole_publish().with_renames_by_copy(),
+        Renames::ByCopying => volume
+            .with_whole_publish()
+            .with_renames_by_copy()
+            .with_composed_new_names(),
     }
 }
 
@@ -105,6 +109,20 @@ async fn rows(volume: &dyn Volume, renames: &[(&str, &str)]) -> Vec<BulkRenameRo
     rows
 }
 
+/// [`rows`] for a folder on the disk.
+fn rows_on_disk(dir: &Path, renames: &[(&str, &str)]) -> Vec<BulkRenameRow> {
+    renames
+        .iter()
+        .enumerate()
+        .map(|(index, (from, to))| BulkRenameRow {
+            row_id: index.to_string(),
+            expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+            source: app_path_of(&dir.join(from)),
+            destination: app_path_of(&dir.join(to)),
+        })
+        .collect()
+}
+
 /// An engine and the journal it writes, as the app has them for as long as it's open. A test that
 /// runs many rounds one after another runs them all on one: each journal is a few files to make,
 /// open, and delete, and dozens per test, in tests side by side, took minutes on a slow Windows
@@ -134,16 +152,10 @@ impl Desk {
 
     /// Runs `renames` (names in `dir`) on the disk, as the volume `volume_id`.
     async fn run_on_disk(&self, volume_id: &str, dir: &Path, renames: &[(&str, &str)]) -> Ran {
-        let rows = renames
-            .iter()
-            .enumerate()
-            .map(|(index, (from, to))| BulkRenameRow {
-                row_id: index.to_string(),
-                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
-                source: app_path_of(&dir.join(from)),
-                destination: app_path_of(&dir.join(to)),
-            })
-            .collect();
+        self.run_rows_on_disk(volume_id, rows_on_disk(dir, renames)).await
+    }
+
+    async fn run_rows_on_disk(&self, volume_id: &str, rows: Vec<BulkRenameRow>) -> Ran {
         self.engine
             .volumes()
             .register(volume_id, crate::host::testing::scratch_disk_root());
@@ -496,6 +508,22 @@ const SHARED_NAMES: &[SharedName] = &[
         label: "a third onto a name of the swap after it",
         before: &["a/", "b", "c"],
         renames: &[("c", "a"), ("a", "b"), ("b", "a")],
+        after: &["a=b", "b=a", "c=c"],
+        skipped: 1,
+        swapped: 2,
+    },
+    SharedName {
+        label: "a folder onto a folder of the swap after it",
+        before: &["a/", "b/", "c/"],
+        renames: &[("c", "a"), ("a", "b"), ("b", "a")],
+        after: &["a=b", "b=a", "c=c"],
+        skipped: 1,
+        swapped: 2,
+    },
+    SharedName {
+        label: "a folder onto a file of a swap",
+        before: &["a/", "b", "c/"],
+        renames: &[("a", "b"), ("b", "a"), ("c", "b")],
         after: &["a=b", "b=a", "c=c"],
         skipped: 1,
         swapped: 2,
