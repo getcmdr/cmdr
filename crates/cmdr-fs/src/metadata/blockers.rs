@@ -16,6 +16,7 @@ use std::io;
 use std::path::Path;
 
 use super::{LandedMetadata, clear_blockers, open_parent_folder};
+use crate::os_error::OsErrorClass;
 
 /// What [`clear_blockers`] did to one item.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -148,6 +149,8 @@ pub fn remove_tree_clearing_blockers(root: &Path) -> io::Result<()> {
     match crate::dir_read::remove_dir_all(root) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Err(e),
+        // Refused for a link that leads out of the tree: clearing would go through it too.
+        Err(e) if OsErrorClass::of_io(&e) == Some(OsErrorClass::LinkLoop) => Err(e),
         Err(first) => {
             if !clear_tree(root) {
                 return Err(first);

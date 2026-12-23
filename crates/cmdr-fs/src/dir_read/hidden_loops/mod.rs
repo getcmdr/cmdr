@@ -40,7 +40,7 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-use crate::dir_read::{FileType, as_listed, read_dir};
+use crate::dir_read::{FileType, as_listed, lstat_listed, read_dir, walk};
 use crate::file_identity::{DeviceId, FileId, Follow, NodeStat, SizedNode};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
@@ -235,6 +235,54 @@ pub fn leads_back_to(folder: &Path) -> Option<&Path> {
     let facts = FolderFacts::from(&NodeStat::stat(&as_listed(folder)).ok()?);
     let up = Place::at_the_top(folder.parent()?).proven_above(folder, &facts)?;
     lap(folder, up).map(|(above, _)| above)
+}
+
+/// Whether `path` is a link back up its own path that its mount calls a folder. `false` for one
+/// the mount shows as a link (NFS, `sshfs`, a local disk): nothing walks into that, and it can
+/// be removed like any other.
+pub fn is_hidden_link_back_up(path: &Path) -> bool {
+    lstat_listed(path).is_ok_and(|stat| stat.metadata().is_dir()) && leads_back_to(path).is_some()
+}
+
+/// Whether a walk may go into `folder`, an item somebody selected: [`LoopGuard::enter`] with
+/// nothing walked above it, so a selected link back up is left out itself.
+pub fn enter_selected(folder: &Path) -> io::Result<Entering> {
+    let stat = lstat_listed(folder)?;
+    if !may_hide_links(folder) {
+        return Ok(Entering::Into(None));
+    }
+    Ok(match folder.parent() {
+        Some(parent) => Place::at_the_top(parent).enter(folder, &FolderFacts::from(&stat)),
+        None => Entering::Into(Some(Place::at_the_top(folder))),
+    })
+}
+
+/// Whether `path` is a hidden link back up, or holds one anywhere below. Walks the tree, and
+/// only on a mount whose listings may hide links.
+///
+/// # Errors
+///
+/// What the walk met: a folder that can't be read, or can't be told from a loop
+/// ([`too_deep_error`]). What vanished meanwhile is fine.
+pub(crate) fn holds_a_hidden_link_back_up(path: &Path) -> io::Result<bool> {
+    if !may_hide_links(path) || !lstat_listed(path)?.metadata().is_dir() {
+        return Ok(false);
+    }
+    if leads_back_to(path).is_some() {
+        return Ok(true);
+    }
+    let mut below = walk(path);
+    while let Some(entry) = below.next() {
+        if let Err(e) = entry
+            && e.io_error().kind() != io::ErrorKind::NotFound
+        {
+            return Err(e.into_io_error());
+        }
+        if below.loops_left_out() > 0 {
+            return Ok(true);
+        }
+    }
+    Ok(below.loops_left_out() > 0)
 }
 
 /// Which node a walk reaches at `path`, links followed (`Volume::reached_node`): the folder's

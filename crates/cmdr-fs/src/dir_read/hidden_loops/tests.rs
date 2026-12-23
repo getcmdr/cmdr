@@ -253,3 +253,37 @@ fn a_local_disk_asks_nothing() {
     let device = crate::file_identity::device_of(&fs::metadata(&dir).expect("stat"));
     assert!(LoopGuard::default().start(&dir, device).is_none());
 }
+
+/// An Overwrite clears the folder it replaced with this: walked, a link back up would take the
+/// files beside that folder. Nothing goes, so what the caller set aside is still whole.
+#[test]
+fn removing_a_folder_with_a_link_back_up_refuses_and_leaves_it_whole() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = share();
+        let _hidden = hide_links_under(&dir, ids);
+        let album = dir.join("album");
+        // A folder that holds the links, and one that is one.
+        for doomed in [album.clone(), album.join("up")] {
+            let refused = crate::dir_read::remove_dir_all(&doomed).expect_err("a loop is refused");
+            assert_eq!(OsErrorClass::of_io(&refused), Some(OsErrorClass::LinkLoop), "{ids:?}");
+            assert!(album.join("a.txt").exists() && album.join("sub").join("b.txt").exists());
+            assert!(dir.join("beside").join("other.txt").exists());
+        }
+    }
+}
+
+/// A mount that isn't a known local disk but shows its links: they go as links.
+#[test]
+fn removing_a_folder_whose_links_show_takes_the_links_alone() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = share();
+    let _mount = crate::testing::mount_showing_links_under(&dir);
+    crate::dir_read::remove_dir_all(dir.join("album")).expect("removed");
+    assert!(!dir.join("album").exists());
+    assert!(dir.join("beside").join("other.txt").exists());
+}

@@ -127,8 +127,18 @@ pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
 /// is removed itself, a link inside is never followed, and a child that vanished meanwhile is
 /// fine. On macOS and Linux it walks by descriptor, so a folder swapped for a link mid-delete
 /// can't redirect it (CVE-2022-21658, which `std` closed the same way).
+///
+/// # Errors
+///
+/// `OsErrorClass::LinkLoop`, with nothing removed, for a tree holding a link back up its own
+/// path that its mount calls a folder ([`hidden_loops`]): followed, it would take what's
+/// beside `path`. Only a mount whose listings may hide links is walked first.
 pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    platform::remove_dir_all(path.as_ref())
+    let path = path.as_ref();
+    if hidden_loops::holds_a_hidden_link_back_up(path)? {
+        return Err(hidden_loops::too_deep_error());
+    }
+    platform::remove_dir_all(path)
 }
 
 /// [`read_dir`] with a chosen close, so a test can make the OS refuse it.
