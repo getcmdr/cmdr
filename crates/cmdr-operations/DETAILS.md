@@ -2418,6 +2418,9 @@ streaming transfer/delete ops.
   happy path calls `free_and_remove` + `emit_changed` explicitly, then `guard.disarm()`s so the Drop is a no-op. No
   admission pass on completion (instant ops reserve no lanes, so nothing waits on them). Pinned by
   `manager::tests::run_instant_releases_busy_and_record_when_{dropped_midflight,op_panics}`.
+- **It's journaled inside `op`**, finalize included, ❌ never after `run_instant` returns: the Operation log re-reads a
+  row the moment `operations-changed` stops listing it, and finalize blocks until the ending is durable. A managed op
+  gets the same from finalizing before `on_settled`. Pinned by `journal_before_queue_tests.rs`.
 - **A state, for the outage wait alone.** An instant op has no driver, but its one volume call waits out a share that
   drops under it (`instant_outage.rs`, #571), and that wait reads its budget, Cancel, and Pause from a
   `WriteOperationState` (`Operations::instant_state`). `run_instant` registers it beside the record and the registry

@@ -367,142 +367,149 @@ async fn rename_managed_inner(
     let events = engine.host().operation_sink();
     let announce =
         super::instant_outage::instant_announce(events.as_deref(), op_id.as_str(), WriteOperationType::Rename);
+    let rename_state = Arc::clone(&state);
+    let rename = async move {
+        // Register both halves of the rename with the downloads watcher's
+        // ignore set BEFORE the syscall (no-ops outside ~/Downloads, and for a
+        // volume with no local twin).
+        if let Some((from, to)) = &natives {
+            host.announce(from);
+            host.announce(to);
+        } else if let Some(volume) = host.volumes().get(&volume_id) {
+            let _from = host.announce_app_on(volume.as_ref(), &from_app);
+            let _to = host.announce_app_on(volume.as_ref(), &to_app);
+        }
+
+        let Some((from, to)) = natives else {
+            // Volume-aware rename (MTP, SMB, and other non-local volumes).
+            // The volume's `rename` calls `notify_mutation` internally, so
+            // the listing cache updates automatically.
+            // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected
+            // upstream, so this is a normal file (incl. the `.zip` itself), which
+            // renames through its own volume, never the ArchiveVolume.
+            let Some(volume) = host.volumes().get(&volume_id) else {
+                return Err(super::mutation_error::unregistered_volume_refusal(
+                    host.volumes(),
+                    volume_id.clone(),
+                    from_app.wire().into_owned(),
+                )
+                .await);
+            };
+            // A share that drops under the rename is waited for, and the rename
+            // settled from both ends once it's back (`instant_outage.rs`). A taken
+            // name is reported by the NAME, matching the local branch and the live
+            // validation the user just saw; everything else rides as the volume's
+            // own typed answer.
+            let renamed = super::instant_outage::rename_riding_out_drops(
+                &rename_state,
+                announce.as_ref(),
+                &volume,
+                &from_app,
+                &to_app,
+                landing.may_land_on_an_entry(),
+            )
+            .await;
+            return renamed.map_err(|e| match e {
+                cmdr_fs::volume::VolumeError::AlreadyExists(_) => MutationError::AlreadyExists {
+                    name: app_name_of(&to_app),
+                },
+                other => MutationError::Volume { error: other },
+            });
+        };
+        {
+            // Local filesystem rename on the blocking pool.
+            let (from_syscall, to_syscall) = (from, to);
+            host.runtime()
+                .spawn_blocking(move || {
+                    // The kernel decides whether the name is free, in the same
+                    // syscall that takes it. A stat first and a plain
+                    // `std::fs::rename` after are two operations, and POSIX
+                    // rename replaces its target without a word: a file created
+                    // in between would be destroyed with no prompt and no way
+                    // back. `rename_no_replace` refuses instead.
+                    //
+                    // A self-rename (a case-only change on a case-insensitive
+                    // filesystem folds onto one entry) has to be allowed to land
+                    // on its own target, and so does a confirmed replace of a
+                    // folder (`Landing::MayReplace`), which `rename(2)` refuses
+                    // while the folder holds anything.
+                    let renamed = if landing.may_land_on_an_entry() {
+                        std::fs::rename(&from_syscall, &to_syscall)
+                    } else {
+                        super::displaced_entry::rename_no_replace(&from_syscall, &to_syscall)
+                    };
+                    // The two paths mean different things: `ENOENT` is the source
+                    // that's gone, `EEXIST` the destination that isn't free. A
+                    // taken name is reported BY NAME (the frontend words it in
+                    // ten locales), matching the volume branch above.
+                    renamed.map_err(|e| {
+                        if e.kind() == std::io::ErrorKind::AlreadyExists {
+                            return MutationError::AlreadyExists {
+                                name: name_of(&to_syscall),
+                            };
+                        }
+                        MutationError::Volume {
+                            error: crate::local_disk::rename_error(&e, &from_syscall, &to_syscall),
+                        }
+                    })
+                })
+                .await
+                .map_err(|e| MutationError::Unexpected {
+                    detail: format!("the rename task didn't finish: {e}").into(),
+                })??;
+
+            // Notify the listing cache about the rename (the volume path does
+            // this itself via `notify_mutation`; the local path must do it
+            // explicitly).
+            notify_rename_in_listing(host, &volume_id, &from_app, &to_app).await;
+            Ok(())
+        }
+    };
+    // Journaled inside the instant op, so the queue never drops an operation the
+    // history still calls running (`DETAILS.md` § "Managed instant ops").
+    let renamed_and_journaled = async {
+        let result = rename.await;
+        // Journal the rename as a single-item op: source → dest, one row (the whole
+        // subtree moves by one rename). Rollbackable iff unchanged (rechecked at
+        // rollback time) and nothing was replaced (`Landing::MayReplace`).
+        if let Some((from_path, to_path, meta, volume_snapshot)) = journal_snapshot {
+            use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind};
+            match &result {
+                Ok(()) => {
+                    let (is_dir, size, mtime) = match (&meta, &volume_snapshot) {
+                        (Some(m), _) => (m.is_dir(), Some(m.len() as i64), super::journal::mtime_secs(m)),
+                        (None, Some(v)) => (v.is_dir, v.size, v.mtime),
+                        (None, None) => (false, None, None),
+                    };
+                    let entry_type = if is_dir { EntryType::Dir } else { EntryType::File };
+                    // Split by the app path, so `a\b.txt` journals as one name on Windows (#1381).
+                    super::journal::record_volume_leaf(
+                        &scope,
+                        entry_type,
+                        &journal_volume_id,
+                        &from_path,
+                        Some((&journal_volume_id, &to_path)),
+                        size,
+                        mtime,
+                        false,
+                        ItemOutcome::Done,
+                    );
+                    // A replace the rename may have made took the original with it. A
+                    // `Rename` op's eligibility ignores the row's `overwrote`, so it's noted.
+                    if landing == Landing::MayReplace {
+                        super::journal::note_not_rollbackable(&scope, NotRollbackableReason::Overwrote);
+                    }
+                    super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
+                }
+                Err(_) => super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Failed),
+            }
+        }
+        result
+    };
     let result = engine
         .manager()
-        .run_instant(descriptor, Arc::clone(&state), async move {
-            // Register both halves of the rename with the downloads watcher's
-            // ignore set BEFORE the syscall (no-ops outside ~/Downloads, and for a
-            // volume with no local twin).
-            if let Some((from, to)) = &natives {
-                host.announce(from);
-                host.announce(to);
-            } else if let Some(volume) = host.volumes().get(&volume_id) {
-                let _from = host.announce_app_on(volume.as_ref(), &from_app);
-                let _to = host.announce_app_on(volume.as_ref(), &to_app);
-            }
-
-            let Some((from, to)) = natives else {
-                // Volume-aware rename (MTP, SMB, and other non-local volumes).
-                // The volume's `rename` calls `notify_mutation` internally, so
-                // the listing cache updates automatically.
-                // Plain `get`, not `resolve`: a rename INSIDE an archive is rejected
-                // upstream, so this is a normal file (incl. the `.zip` itself), which
-                // renames through its own volume, never the ArchiveVolume.
-                let Some(volume) = host.volumes().get(&volume_id) else {
-                    return Err(super::mutation_error::unregistered_volume_refusal(
-                        host.volumes(),
-                        volume_id.clone(),
-                        from_app.wire().into_owned(),
-                    )
-                    .await);
-                };
-                // A share that drops under the rename is waited for, and the rename
-                // settled from both ends once it's back (`instant_outage.rs`). A taken
-                // name is reported by the NAME, matching the local branch and the live
-                // validation the user just saw; everything else rides as the volume's
-                // own typed answer.
-                let renamed = super::instant_outage::rename_riding_out_drops(
-                    &state,
-                    announce.as_ref(),
-                    &volume,
-                    &from_app,
-                    &to_app,
-                    landing.may_land_on_an_entry(),
-                )
-                .await;
-                return renamed.map_err(|e| match e {
-                    cmdr_fs::volume::VolumeError::AlreadyExists(_) => MutationError::AlreadyExists {
-                        name: app_name_of(&to_app),
-                    },
-                    other => MutationError::Volume { error: other },
-                });
-            };
-            {
-                // Local filesystem rename on the blocking pool.
-                let (from_syscall, to_syscall) = (from, to);
-                host.runtime()
-                    .spawn_blocking(move || {
-                        // The kernel decides whether the name is free, in the same
-                        // syscall that takes it. A stat first and a plain
-                        // `std::fs::rename` after are two operations, and POSIX
-                        // rename replaces its target without a word: a file created
-                        // in between would be destroyed with no prompt and no way
-                        // back. `rename_no_replace` refuses instead.
-                        //
-                        // A self-rename (a case-only change on a case-insensitive
-                        // filesystem folds onto one entry) has to be allowed to land
-                        // on its own target, and so does a confirmed replace of a
-                        // folder (`Landing::MayReplace`), which `rename(2)` refuses
-                        // while the folder holds anything.
-                        let renamed = if landing.may_land_on_an_entry() {
-                            std::fs::rename(&from_syscall, &to_syscall)
-                        } else {
-                            super::displaced_entry::rename_no_replace(&from_syscall, &to_syscall)
-                        };
-                        // The two paths mean different things: `ENOENT` is the source
-                        // that's gone, `EEXIST` the destination that isn't free. A
-                        // taken name is reported BY NAME (the frontend words it in
-                        // ten locales), matching the volume branch above.
-                        renamed.map_err(|e| {
-                            if e.kind() == std::io::ErrorKind::AlreadyExists {
-                                return MutationError::AlreadyExists {
-                                    name: name_of(&to_syscall),
-                                };
-                            }
-                            MutationError::Volume {
-                                error: crate::local_disk::rename_error(&e, &from_syscall, &to_syscall),
-                            }
-                        })
-                    })
-                    .await
-                    .map_err(|e| MutationError::Unexpected {
-                        detail: format!("the rename task didn't finish: {e}").into(),
-                    })??;
-
-                // Notify the listing cache about the rename (the volume path does
-                // this itself via `notify_mutation`; the local path must do it
-                // explicitly).
-                notify_rename_in_listing(host, &volume_id, &from_app, &to_app).await;
-                Ok(())
-            }
-        })
+        .run_instant(descriptor, state, renamed_and_journaled)
         .await;
-
-    // Journal the rename as a single-item op: source → dest, one row (the whole
-    // subtree moves by one rename). Rollbackable iff unchanged (rechecked at
-    // rollback time) and nothing was replaced (`Landing::MayReplace`).
-    if let Some((from_path, to_path, meta, volume_snapshot)) = journal_snapshot {
-        use cmdr_operation_log::types::{EntryType, ExecutionStatus, ItemOutcome, NotRollbackableReason, OpKind};
-        match &result {
-            Ok(()) => {
-                let (is_dir, size, mtime) = match (&meta, &volume_snapshot) {
-                    (Some(m), _) => (m.is_dir(), Some(m.len() as i64), super::journal::mtime_secs(m)),
-                    (None, Some(v)) => (v.is_dir, v.size, v.mtime),
-                    (None, None) => (false, None, None),
-                };
-                let entry_type = if is_dir { EntryType::Dir } else { EntryType::File };
-                // Split by the app path, so `a\b.txt` journals as one name on Windows (#1381).
-                super::journal::record_volume_leaf(
-                    &scope,
-                    entry_type,
-                    &journal_volume_id,
-                    &from_path,
-                    Some((&journal_volume_id, &to_path)),
-                    size,
-                    mtime,
-                    false,
-                    ItemOutcome::Done,
-                );
-                // A replace the rename may have made took the original with it. A
-                // `Rename` op's eligibility ignores the row's `overwrote`, so it's noted.
-                if landing == Landing::MayReplace {
-                    super::journal::note_not_rollbackable(&scope, NotRollbackableReason::Overwrote);
-                }
-                super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Done);
-            }
-            Err(_) => super::journal::finalize_op(&scope, OpKind::Rename, ExecutionStatus::Failed),
-        }
-    }
     (result, InstantTarget::Volume)
 }
 
