@@ -98,13 +98,6 @@ pub(crate) fn resolve_choice<C>(
     }
 }
 
-/// Whether this macOS bundle id is a terminal Cmdr knows, which runs a file it's handed rather
-/// than showing it (`open_selection`).
-#[cfg(target_os = "macos")]
-pub(crate) fn is_known_terminal(bundle_id: &str) -> bool {
-    platform::is_known_terminal(bundle_id)
-}
-
 /// What `open_terminal_here` did, so the frontend acts on a variant rather than
 /// reading a sentence.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, specta::Type)]

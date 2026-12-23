@@ -39,7 +39,3 @@ pub(super) use imp::choice_display_name;
 /// `dir` to the native spelling its launch takes, and answers `NotALocalPath` (or
 /// `NoPlainPath` on Windows) when there's none.
 pub(super) use imp::open_in_terminal;
-
-/// Whether a bundle id is in the table (ids compare ignoring case, as LaunchServices does).
-#[cfg(target_os = "macos")]
-pub(super) use imp::is_known_terminal;

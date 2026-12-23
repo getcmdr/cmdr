@@ -44,7 +44,7 @@ impl Freedesktop {
 }
 
 impl Desktop for Freedesktop {
-    fn at(&self, path: &Path) -> AtPath {
+    fn at(&self, _path_text: &str, path: &Path) -> AtPath {
         super::stat(path)
     }
 
@@ -165,7 +165,7 @@ mod tests {
     #[tokio::test]
     async fn an_app_really_starts_once_with_every_file() {
         let dir = TestDir::new("open_selection_together");
-        let files = ["/x/b one.mkv", "/x/a \"two\".mkv"].map(PathBuf::from);
+        let files = [PathBuf::from("/x/b one.mkv"), PathBuf::from("/x/a \"two\".mkv")];
         started_with(&dir, "%F", &files).expect("fixture");
         wait_until_async(Duration::from_secs(30), "the app to write what it got", || {
             !starts(&dir).is_empty()
@@ -177,7 +177,7 @@ mod tests {
     #[tokio::test]
     async fn an_app_for_one_file_really_starts_once_per_file() {
         let dir = TestDir::new("open_selection_each");
-        let files = ["/x/a.mkv", "/x/b.mkv"].map(PathBuf::from);
+        let files = [PathBuf::from("/x/a.mkv"), PathBuf::from("/x/b.mkv")];
         started_with(&dir, "%f", &files).expect("fixture");
         wait_until_async(Duration::from_secs(30), "both starts to write what they got", || {
             starts(&dir).len() == 2

@@ -496,8 +496,3 @@ TC zh-CN labels: mask `名称规则` (not DC's `掩码`). `查找` / `替换为`
 - `主题` is only the color theme; the light/dark/system row is `浅色或深色模式` over `主题模式` (reads as a mode of the
   theme file) and `外观` (the section name). The card heading stays `主题`. Cmdr's own look is `样式`, never `外观`; a
   problem in a file is counted `处` (like `差异`); a TOML section `节`, a key `键`.
-
-## 打开多个选中的文件（`fileExplorer.openSelection.*`）
-
-标题用 `没有打开` 而不是 `没能打开`：有些文件是 Cmdr 有意不打开的（程序、脚本），有些稍后仍可能打开。`reason.*`
-省略宾语，下面列一个或多个文件名都通顺。

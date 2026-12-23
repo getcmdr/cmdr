@@ -34,12 +34,8 @@ pub(crate) mod windows_app_identity;
 #[cfg(any(target_os = "windows", test))]
 pub(crate) mod windows_shell_path;
 
-// Pure text too: which handler is a type's default, for "Open with" and F4's editors, and which
-// types run when opened, which `file_system/open_selection/programs.rs` reads on every OS.
-#[cfg_attr(
-    not(any(target_os = "windows", test)),
-    allow(dead_code, reason = "only Windows asks about handlers")
-)]
+// Pure text too: which handler is a type's default, for "Open with" and F4's editors.
+#[cfg(any(target_os = "windows", test))]
 pub(crate) mod windows_assoc_rules;
 
 // Plain file reads: which app the freedesktop MIME database opens a file with.
