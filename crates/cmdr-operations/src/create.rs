@@ -538,9 +538,11 @@ async fn refuse_unless_creatable(
     // The `std::fs` predicate reads the local disk, so it asks the folder's native
     // spelling: a remote volume's `/docs` on Windows has none (where `Path` read it as
     // the current drive's root), and the browser build has no disk at all.
-    if parent
-        .native_if_any()
-        .is_some_and(|native| cmdr_archive::path_crosses_archive_boundary(&native))
+    // Split by the app path first: the predicate splits at `/`, and a Windows native path
+    // has none.
+    if archive_edit::archive_and_inner(parent)
+        .and_then(|(archive, _inner)| archive.native_if_any())
+        .is_some_and(|archive| cmdr_archive::path_crosses_archive_boundary(&archive))
     {
         return Err(MutationError::ArchiveNotEditable);
     }
