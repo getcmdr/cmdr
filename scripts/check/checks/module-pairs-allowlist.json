@@ -13,7 +13,6 @@
     "background <-> reveal",
     "background <-> tools",
     "cli <-> menu",
-    "clipboard <-> commands",
     "clipboard <-> operations_host",
     "commands <-> file_system",
     "commands <-> index_host",

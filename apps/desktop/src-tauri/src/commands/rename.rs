@@ -16,10 +16,10 @@ use std::path::PathBuf;
 use tokio::time::Duration;
 
 use super::file_system::expand_tilde;
-use super::settled::broadcast_settled;
 use crate::file_system::volume::io_budget_for_volume;
 use crate::operations_host::{operations, refuse_instant_not_installed, wire};
 use crate::s3_costs;
+use crate::settled::broadcast_settled;
 use cmdr_fs::deadline::timeout_detached_typed;
 use cmdr_fs::volume::VolumeId;
 use cmdr_operations::{
