@@ -6,11 +6,12 @@ use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::types::OperationId;
 use std::ops::ControlFlow;
 use std::path::Path;
+use tokio_util::sync::CancellationToken;
 
 use super::*;
 use crate::archive_edit::fresh_pipeline::produce_into;
 use crate::archive_edit::fresh_plan::{FreshPlan, PlannedEntry, PlannedSource};
-use crate::archive_edit::fresh_validate::ReadBack;
+use crate::archive_edit::fresh_validate::{ReadBack, check_entry_names};
 use crate::archive_edit::fresh_zip::{FreshZipCancellation, FreshZipProgressObserver};
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
@@ -809,7 +810,7 @@ fn every_reader_quarantine_reason_is_refused_from_the_plan() {
     let deep = vec!["d"; 300].join("/");
     // One byte past what a zip's name field holds, which is the reader's path limit.
     let long = "n".repeat(usize::from(u16::MAX) + 1);
-    assert!(check_entry_names(&plan_of(&[&long[1..]])).is_ok());
+    assert!(check_entry_names(&plan_of(&[&long[1..]]), &CancellationToken::new()).is_ok());
     for (name, reason) in [
         ("x/..\\y.txt", ArchiveNameRefusal::ParentTraversal),
         (deep.as_str(), ArchiveNameRefusal::TooDeep),
@@ -818,23 +819,29 @@ fn every_reader_quarantine_reason_is_refused_from_the_plan() {
     ] {
         assert!(
             matches!(
-                check_entry_names(&plan_of(&["ok.txt", name])),
+                check_entry_names(&plan_of(&["ok.txt", name]), &CancellationToken::new()),
                 Err(WriteOperationError::ArchiveEntryNameRefused { reason: got, .. }) if got == reason
             ),
             "{reason:?}"
         );
     }
-    assert!(check_entry_names(&plan_of(&["ok.txt", "a\\b.txt"])).is_ok());
+    assert!(check_entry_names(&plan_of(&["ok.txt", "a\\b.txt"]), &CancellationToken::new()).is_ok());
 }
 
 #[test]
 fn a_file_where_another_entry_needs_a_folder_collides_but_folders_merge() {
     assert!(matches!(
-        check_entry_names(&plan_of(&["a", "a\\b.txt"])),
+        check_entry_names(&plan_of(&["a", "a\\b.txt"]), &CancellationToken::new()),
         Err(WriteOperationError::ArchiveEntryNamesCollide { entry, other, archive_path })
             if entry == "a\\b.txt" && other == "a" && archive_path == "a"
     ));
-    assert!(check_entry_names(&plan_of(&["a\\b/", "a/", "a/b/", "a/b/c.txt"])).is_ok());
+    assert!(
+        check_entry_names(
+            &plan_of(&["a\\b/", "a/", "a/b/", "a/b/c.txt"]),
+            &CancellationToken::new()
+        )
+        .is_ok()
+    );
 }
 
 #[test]
