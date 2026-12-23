@@ -84,16 +84,16 @@ pub(crate) struct BackgroundSettings {
 }
 
 impl BackgroundSettings {
-    /// Whether agents can reach this Cmdr (`mcp::config::agents_enabled`, the rule the socket's
+    /// Whether agents can reach this Cmdr (`settings::agent_access::agents_enabled`, the rule the socket's
     /// own start follows): the stored switch, the old one carried over, or the build's default.
     pub(crate) fn agents_on(&self) -> bool {
-        crate::mcp::config::agents_enabled(self.agents, self.legacy_http)
+        crate::settings::agent_access::agents_enabled(self.agents, self.legacy_http)
     }
 
-    /// Whether the person stored agents as on (`mcp::config::agents_stored_on`): what keeps Cmdr
+    /// Whether the person stored agents as on (`settings::agent_access::agents_stored_on`): what keeps Cmdr
     /// running with the window closed. Never the debug default and never `CMDR_MCP_ENABLED`.
     pub(crate) fn agents_stored_on(&self) -> bool {
-        crate::mcp::config::agents_stored_on_now(self.agents, self.legacy_http)
+        crate::settings::agent_access::agents_stored_on_now(self.agents, self.legacy_http)
     }
 }
 
@@ -112,7 +112,7 @@ pub(crate) fn parse_settings(contents: &str) -> BackgroundSettings {
         enabled: flag(SETTING_ENABLED),
         close_sheet_shown: flag(SETTING_CLOSE_SHEET_SHOWN),
         agents: stored.get("agents.enabled").and_then(serde_json::Value::as_bool),
-        legacy_http: crate::mcp::config::legacy_carry_over(
+        legacy_http: crate::settings::agent_access::legacy_carry_over(
             stored.get("_schemaVersion").and_then(serde_json::Value::as_u64),
             stored.get("developer.mcpEnabled").and_then(serde_json::Value::as_bool),
         ),
