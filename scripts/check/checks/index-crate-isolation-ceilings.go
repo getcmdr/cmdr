@@ -973,9 +973,13 @@ var surfaceGuardedCrates = []struct {
 		// matcher with what a caller hands it (names, volumes, sets), and the one glob
 		// translation search's name pattern shares. Flat, with no public module. A new
 		// item is argued in `crates/cmdr-scope/DETAILS.md` first.
+		//
+		// Raised on 2026-12-23, `RootPromises` 16 -> 19, for what an index that leaves
+		// folders out asks (#2150): `folder_line` with its typed refusal, and `Inside`,
+		// whether an excluded folder can be skipped whole.
 		Name: "cmdr-scope",
 		Ceilings: surfaceCeilings{
-			RootPromises:   16,
+			RootPromises:   19,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},
