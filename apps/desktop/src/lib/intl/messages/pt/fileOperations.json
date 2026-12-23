@@ -749,6 +749,14 @@
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
   },
+  "fileOperations.transferProgress.waitingForItemInUse": "Aguardando {name}, que está em uso…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Aguardando {countText} item que está em uso…} many {Aguardando {countText} itens que estão em uso…} other {Aguardando {countText} itens que estão em uso…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
+  },
   "fileOperations.transferProgress.outgrewCount": "Há mais do que a contagem inicial",
   "@fileOperations.transferProgress.outgrewCount": {
     "sourceHash": "e731adb"

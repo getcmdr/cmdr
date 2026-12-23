@@ -3845,6 +3845,8 @@ export type MessageKey =
   | 'fileOperations.transferProgress.undo'
   | 'fileOperations.transferProgress.undoUnavailableTooltip'
   | 'fileOperations.transferProgress.undoWaitingTooltip'
+  | 'fileOperations.transferProgress.waitingForItemInUse'
+  | 'fileOperations.transferProgress.waitingForItemsInUse'
   | 'fileOperations.transferProgress.waitingForVolume'
   | 'fileOperations.transferProgress.warningFileOverFolder'
   | 'fileOperations.transferProgress.warningFolderOverFile'

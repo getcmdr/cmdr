@@ -9,11 +9,11 @@ disposable cache. Hosted in `apps/desktop/src-tauri/src/operation_log_host/`.
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
 reconcile, then `interrupted.rs` ends every op a crash left running), `store/` (the DB, the migration ladder),
 `writer.rs` (+ `writer/prune.rs`), `capture.rs`, `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+
-`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `last_try.rs`, `originals.rs`,
-`copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves
-`action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+
-`tree/`: the item tree's axis, roles, per-folder summary, windowed view, THE selection resolver), `tree_backfill.rs`
-(the summary backfill); writer halves in `src/writer/tree_summary.rs`, `backfill.rs`.
+`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `wait_notice.rs`, `last_try.rs`,
+`originals.rs`, `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`,
+plus the leaves `action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`),
+`tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary, windowed view, THE selection resolver),
+`tree_backfill.rs` (the summary backfill); writer halves in `src/writer/tree_summary.rs`, `backfill.rs`.
 
 ## Must-knows
 

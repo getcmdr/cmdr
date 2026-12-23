@@ -1,5 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import type { OperationSnapshot, WriteConflictEvent, WriteProgressEvent } from '#lib/ipc/bindings.js'
+import type {
+  OperationSnapshot,
+  TransferActivity,
+  WriteCancelledEvent,
+  WriteConflictEvent,
+  WriteProgressEvent,
+} from '#lib/ipc/bindings.js'
 
 // Hoisted: `vi.mock`'s factory runs before the module body, so the mock it
 // closes over has to exist by then.
@@ -62,6 +68,15 @@ function snapshot(
     items: null,
     ...over,
   }
+}
+
+const NOT_ROLLED_BACK: WriteCancelledEvent['rollback'] = {
+  outcome: 'notRolledBack',
+  reversed: 0,
+  skips: [],
+  stagedLeftovers: [],
+  originalsStillInPlace: null,
+  recovered: [],
 }
 
 function progress(id: string, over: Partial<WriteProgressEvent> = {}): WriteProgressEvent {
@@ -550,6 +565,7 @@ describe('derived read state', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     })
@@ -577,6 +593,7 @@ describe('derived read state', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     })
@@ -584,6 +601,84 @@ describe('derived read state', () => {
     expect(session.bytesPerSecondDisplay).toBe(4096)
     expect(session.etaSecondsDisplay).toBe(58)
     dispose()
+  })
+
+  describe('the wait for a file in use', () => {
+    const waitingFor = (itemsInUse: { name: string | null; count: number } | null): TransferActivity | null =>
+      itemsInUse && {
+        inFlight: 0,
+        stillForSeconds: 0,
+        waitingOn: 'inUse',
+        openingSource: false,
+        sourceInboundBytesPerSecond: null,
+        reconnectingVolume: null,
+        itemsInUse,
+      }
+
+    function watching(): {
+      tick: (activity: TransferActivity | null) => void
+      line: () => unknown
+      dispose: () => void
+    } {
+      vi.useFakeTimers()
+      const { fanout, session, dispose } = harness()
+      return {
+        tick: (activity) => {
+          fanout._testEmit({ kind: 'progress', event: progress('a', { phase: 'rolling_back', activity }) })
+        },
+        line: () => session.activityDisplay?.itemsInUse ?? null,
+        dispose,
+      }
+    }
+
+    it('stays up between one busy file and the next, and goes soon after the last', () => {
+      const { tick, line, dispose } = watching()
+      const file = { name: 'a.jpg', count: 1 }
+      const several = { name: null, count: 2 }
+
+      tick(waitingFor(file))
+      expect(line()).toEqual(file)
+
+      // The try between two waits. However many ticks it takes, they don't hold the line up.
+      tick(null)
+      vi.advanceTimersByTime(300)
+      tick(null)
+      expect(line()).toEqual(file)
+      tick(waitingFor(several))
+      expect(line()).toEqual(several)
+      vi.advanceTimersByTime(5_000)
+      expect(line()).toEqual(several)
+
+      tick(null)
+      vi.advanceTimersByTime(300)
+      tick(null)
+      vi.advanceTimersByTime(100)
+      expect(line()).toBeNull()
+      dispose()
+    })
+
+    it('goes at once when the operation ends or is paused', () => {
+      const { tick, line, dispose } = watching()
+      tick(waitingFor({ name: 'a.jpg', count: 1 }))
+      const paused = waitingFor({ name: null, count: 1 })
+      tick(paused && { ...paused, waitingOn: 'paused', itemsInUse: null })
+      expect(line()).toBeNull()
+      dispose()
+
+      const ended = harness()
+      ended.fanout._testEmit({
+        kind: 'progress',
+        event: progress('a', { activity: waitingFor({ name: 'a.jpg', count: 1 }) }),
+      })
+      ended.fanout._testEmit({ kind: 'progress', event: progress('a', { activity: null }) })
+      expect(ended.session.activityDisplay).not.toBeNull()
+      ended.fanout._testEmit({
+        kind: 'cancelled',
+        event: { operationId: 'a', operationType: 'copy', filesProcessed: 1, rollback: NOT_ROLLED_BACK },
+      })
+      expect(ended.session.activityDisplay).toBeNull()
+      ended.dispose()
+    })
   })
 
   it('re-warms the ETA and drops the scan rates when the phase changes', () => {
@@ -673,6 +768,7 @@ describe('derived read state', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     })

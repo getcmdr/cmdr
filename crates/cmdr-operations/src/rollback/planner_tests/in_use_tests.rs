@@ -4,6 +4,7 @@
 use std::sync::Arc;
 
 use super::test_support::*;
+use crate::reversal_test_support::{wait_line, wait_lines};
 use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
 use crate::transfer::volume::stats_through_links::StatsThroughLinks;
 use cmdr_fs::app_path;
@@ -315,4 +316,62 @@ async fn an_archive_in_use_is_tried_once_more_at_the_end() {
 
     assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
     assert_eq!(held.tries_at("/a.zip"), 2);
+}
+
+/// A copy held past the half second is named until the wait is over, and a shorter hold says
+/// nothing. A second one turns the line into a count, so names never flicker past.
+#[tokio::test(start_paused = true)]
+async fn what_the_undo_waits_for_is_told_until_the_wait_is_over() {
+    /// How many tries each copy is held for, and what the line says meanwhile.
+    struct Case {
+        held_for: &'static [(&'static str, usize)],
+        says: &'static [&'static str],
+    }
+    let case = |held_for, says| Case { held_for, says };
+    for Case { held_for, says } in [
+        case(&[("c", 1)], &[]),
+        case(&[("c", 3)], &[]),
+        case(&[("c", 4)], &["c.jpg", "-"]),
+        case(&[("c", 4), ("b", 4), ("a", 4)], &["2", "-", "3", "-", "3", "-"]),
+    ] {
+        let (rig, _disk, _held) = copied(|volume| {
+            held_for.iter().fold(volume, |volume, (name, tries)| {
+                volume.holding(&format!("/photos/{name}.jpg"), *tries, busy_error())
+            })
+        })
+        .await;
+        let reversal = rig.reversal("telling");
+
+        let report = rig.rollback_driven_by("op", "inv-1", &reversal).await;
+
+        assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+        assert_eq!(wait_lines(&reversal.frames()), says, "{held_for:?}");
+    }
+}
+
+/// Cancel, pressed while the line is up: the undo stops there and then, not when the wait
+/// would have been over.
+#[tokio::test(start_paused = true)]
+async fn cancel_works_while_a_copy_in_use_is_named() {
+    let (rig, disk, held) = copied(|v| v.holding_for_good("/photos/c.jpg")).await;
+    let reversal = rig.reversal("canceled-while-named");
+    let canceler = async {
+        while !reversal.frames().iter().any(|frame| wait_line(frame).is_some()) {
+            // allowed-test-sleep: a tick of the paused clock, which takes no real time.
+            tokio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        reversal.stop();
+        tokio::time::Instant::now()
+    };
+
+    let (report, pressed_at) = tokio::join!(rig.rollback_driven_by("op", "inv-1", &reversal), canceler);
+
+    assert!(
+        pressed_at.elapsed() <= std::time::Duration::from_millis(25),
+        "stopped at once"
+    );
+    assert!(report.canceled);
+    assert_eq!(held.tries_at("/photos/c.jpg"), 4, "no last try after the stop");
+    assert_eq!(wait_lines(&reversal.frames()), ["c.jpg", "-"]);
+    assert!(exists(&disk, "/photos/c.jpg").await);
 }

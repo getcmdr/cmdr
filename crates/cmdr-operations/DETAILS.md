@@ -765,10 +765,16 @@ host that colors by it, like the app's OS progress bar (`apps/desktop/src-tauri/
 asks the method rather than matching variants, so a new person-held wait joins every reader at once.
 
 **`Reconnecting` names the one device wait that has a reason of its own**: a volume the transfer runs on went away, and
-the operation is waiting for it to come back (`src/transfer/DETAILS.md` § "Waiting out a volume that went away"). It's
-the only variant that carries a name, `TransferActivity::reconnecting_volume`, set exactly when the reason is
-`Reconnecting` (`state/activity.rs::reconnecting_volume`), because the queue window knows an operation's paths, not its
-volumes. It ranks under a pause and a prompt (both deliberate, both named elsewhere) and above every device wait.
+the operation is waiting for it to come back (`src/transfer/DETAILS.md` § "Waiting out a volume that went away"). It
+carries a name, `TransferActivity::reconnecting_volume`, set exactly when the reason is `Reconnecting`
+(`state/activity.rs::reconnecting_volume`), because the queue window knows an operation's paths, not its volumes. It
+ranks under a pause and a prompt (both deliberate, both named elsewhere) and above every device wait.
+
+**`InUse` is an undo giving an item a moment** because something else holds it, for seven seconds a run at most
+(`crates/cmdr-operation-log/DETAILS.md` § "An item something else holds"). `TransferActivity::items_in_use` rides with
+it, a name or a count, on the terms `reconnecting_volume` has. Both undos set it on the operation's state and send a
+frame on each edge: `ReversalRunner::report_waiting` and `WindDown::report_waiting`. A same-disk move back reports
+nothing else, so it hands over the frame to send. It ranks under a pause and is no human wait: the ETA counts it.
 
 **One classifier, two readers.** `WriteOperationState::activity(operation_id)` is the only place a wait is decided.
 `enrich_progress` puts it on every `write-progress` event; `status_cache::get_operation_status` puts it on every
