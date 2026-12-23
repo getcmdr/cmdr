@@ -281,3 +281,52 @@ async fn an_undo_a_crash_cut_off_after_it_removed_something_never_says_nothing_c
 
     assert_eq!(said(&rig), (RollbackState::PartiallyRolledBack, false));
 }
+
+/// A copied folder whose files the undo all keeps, beside an empty one it sweeps away:
+/// something the operation made is gone, so the row can't say nothing was rolled back.
+async fn a_swept_folder_beside_a_kept_file(built: bool) -> (RollbackState, bool) {
+    let rig = Rig::new();
+    let v = Arc::new(InMemoryVolume::new("V"));
+    rig.register("v", v.clone());
+    mkdir(&v, "/dst/empty").await;
+    put(&v, "/dst/a.txt", b"edited since").await;
+    let rows = vec![
+        file_unit(0, "v", "/src/a.txt", "v", "/dst/a.txt", 4),
+        dir_unit(1, "v", "/dst/empty"),
+    ];
+    rig.seed("op", OpKind::Copy, "v", Some("v"), RollbackState::Rollbackable, rows);
+    rig.put_originals("op").await;
+    let conn = cmdr_fs::sqlite_util::open(rig.writer.db_path()).expect("write connection");
+    // As a real copy counts: the file, never the folder around it.
+    conn.execute_batch("UPDATE operations SET items_done = 1, item_count = 1;")
+        .expect("the copy's own count");
+    if !built {
+        conn.execute_batch("UPDATE operations SET tree_summary = NULL; DELETE FROM operation_tree_dirs;")
+            .expect("an operation from before the item tree");
+    }
+    drop(conn);
+    let report = rig.rollback_as("op", "inv-1").await;
+    assert_eq!(
+        (report.reversed, report.skipped),
+        (1, 1),
+        "the folder went, the file stayed"
+    );
+    assert!(!exists(&v, "/dst/empty").await);
+    said(&rig)
+}
+
+#[tokio::test]
+async fn an_undo_that_swept_a_folder_away_never_says_nothing_came_back() {
+    assert_eq!(
+        a_swept_folder_beside_a_kept_file(true).await,
+        (RollbackState::PartiallyRolledBack, false)
+    );
+}
+
+#[tokio::test]
+async fn an_undo_of_an_older_operation_that_swept_a_folder_away_never_says_nothing_came_back() {
+    assert_eq!(
+        a_swept_folder_beside_a_kept_file(false).await,
+        (RollbackState::PartiallyRolledBack, false)
+    );
+}

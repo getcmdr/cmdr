@@ -45,8 +45,8 @@
 //! roll it back whatever that says (`DETAILS.md` § "No rollback of a rollback").
 
 use super::store::{
-    OperationRow, RollbackUnit, UnitReader, UnitReading, open_read_connection, read_rollback_progress_totals,
-    read_rollback_rows_page,
+    OperationRow, ROLLBACK_PAGE, RollbackUnit, UnitReader, UnitReading, open_read_connection,
+    read_rollback_progress_totals, read_rollback_rows_page,
 };
 pub use super::tree::rollback_filter::SelectionRefusal;
 use super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
@@ -57,10 +57,6 @@ use super::types::{
     SkipReason,
 };
 use super::writer::{OpenOperation, OperationLogWriter};
-
-/// Rows streamed per page from the journal — bounded so a huge op never
-/// materializes its full item list in memory.
-const ROLLBACK_PAGE: u32 = 512;
 
 /// Why a rollback request is refused at the operation level (before any item
 /// runs). Typed across IPC/MCP — never a message string.

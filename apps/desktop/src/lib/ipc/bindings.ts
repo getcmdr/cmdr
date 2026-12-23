@@ -20309,10 +20309,11 @@ export type OperationRow = {
    */
   inverseOpId: string | null
   /**
-   *  The row reads `partially_rolled_back`, yet no rollback of it has brought a
-   *  single item back: every one was skipped or left out. The state stays, since it
-   *  admits another try, but calling it "partly rolled back" would be untrue. `false`
-   *  in every other state. Resolved like [`Self::inverse_op_id`], not a column.
+   *  The row reads `partially_rolled_back`, yet no rollback of it took anything back,
+   *  not even an empty folder it had made: every item was skipped or left out. The
+   *  state stays, since it admits another try, but calling it "partly rolled back"
+   *  would be untrue. `false` in every other state. Resolved like
+   *  [`Self::inverse_op_id`], not a column.
    */
   nothingRolledBack: boolean
   sourceVolumeId: string | null
