@@ -673,8 +673,9 @@ mod home_row_probe {
     #[ignore = "reads the real home folder, from a terminal without Full Disk Access"]
     fn nothing_in_the_home_row_is_held_back_without_full_disk_access() {
         let home = home_dir().expect("a home folder");
+        // The Mac's own, which is always there: an account nobody ever opened a window in has none in its home.
         assert!(
-            held_back(&home.join("Library/Application Support/com.apple.TCC")),
+            held_back(Path::new("/Library/Application Support/com.apple.TCC")),
             "this terminal has Full Disk Access, so the probe can't tell: run it from one without"
         );
         let mut level: Vec<PathBuf> = folders_in(home)

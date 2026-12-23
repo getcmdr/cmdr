@@ -1043,7 +1043,7 @@ carry `reach` (the build refuses it otherwise), so tell the #1993 builders in fl
   `scripts/mcp-call.sh --socket list_volumes` behaves as before (no grant can exist live until G6a).
 - **Depends on**: G1, G4a2. NOW.
 - **Built** (2026-12-23, branch `holiday/1994-grants-door`): as scoped, tests over `tools/grant_rig.rs`; how it works:
-  `apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes. **Still open: a Mac runs the no-FDA probe**
+  `apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes. **Still open: a lived-in Mac runs the no-FDA probe**
   (`docs/notes/agent-access/home-row-without-full-disk-access.md`) and the dev-app check of an un-granted `--socket`
   call. Where it differs from the text above:
   - `about_item` refuses `unscopedTool`, not `contentsNotGranted`: rule 4 comes before rule 6. The contents cell uses
@@ -1535,7 +1535,8 @@ stored or shown as the agent's name.
    (`needsGrant`, or `agentNotAllowed` for a standing denial), and `request_access` reveals only the caller's own
    standing. Only a granted caller has a scope, and the Home row holds nothing Full Disk Access guards (`~/Library` and
    `~/.Trash` carved out on macOS). G4a2's `admit` cells, G6a's flip cells, G4a3's door cells
-   (`agent_path/scoped_tests.rs`, `granted_tests.rs`) and the no-FDA probe (a Mac still has to run it).
+   (`agent_path/scoped_tests.rs`, `granted_tests.rs`) and the no-FDA probe (it passed on a nearly empty home; a lived-in
+   one still has to run it).
 6. **No path leaves a scope** through a link, `..`, a spelling, a mount present when it's judged, or a different volume
    at the same mount point; a link swapped in later can't redirect a content read (the opened file is judged) or a write
    (the destination's physical identity is held). G1's containment and volume-identity cells, G4a3's door cells over
