@@ -18,6 +18,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::{Arc, Mutex};
 
 use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, TrackedRecord, VolumeHome};
+use super::super::super::put_back::put_back_on_volume;
 use super::super::super::state::WriteOperationState;
 use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
@@ -64,6 +65,8 @@ pub(crate) struct DisplacedDestination {
     /// scratch name with nothing that knows what it is. `None` for an operation
     /// that never named its destination volume, which production always does.
     record: Option<TrackedRecord<AppPathBuf>>,
+    /// What the person reads when it stays at its aside for the next sweep.
+    waits_because: KeptAsideReason,
     state: Arc<WriteOperationState>,
 }
 
@@ -264,6 +267,7 @@ impl DisplacedDestination {
             _aside: aside,
             is_directory,
             record,
+            waits_because: KeptAsideReason::ReplaceInterrupted,
             state: Arc::clone(state),
         }
     }
@@ -325,11 +329,7 @@ impl DisplacedDestination {
         self.state
             .kept_originals
             .lock_ignore_poison()
-            .push(RecoveredOriginal::at(
-                &self.original_app,
-                kept_at,
-                KeptAsideReason::ReplaceInterrupted,
-            ));
+            .push(RecoveredOriginal::at(&self.original_app, kept_at, self.waits_because));
     }
 
     /// The replacement landed, so the entry it replaced goes. Best-effort: a
@@ -361,6 +361,12 @@ impl DisplacedDestination {
         }
     }
 
+    /// The rename back to its name, tried again while something else holds the file
+    /// (`crate::put_back`), and never over anything.
+    async fn rename_home(&self, volume: &Arc<dyn Volume>) -> Result<(), VolumeError> {
+        put_back_on_volume(&self.state, volume.as_ref(), &self.aside_app, &self.original_app).await
+    }
+
     /// The replacement couldn't take the name, so the user's file goes back to
     /// it: one rename, classified as [`restore`](Self::restore) classifies it,
     /// but with no rescue. `Some(self)` when it couldn't go back: the aside
@@ -370,8 +376,8 @@ impl DisplacedDestination {
     /// its new bytes leave temp space under a ` (recovered)` name, and the
     /// original, still recognizable as the aside, goes home later on its own.
     #[must_use = "an original that couldn't go back must be kept for the volume's next sweep"]
-    pub(crate) async fn put_back(self, volume: &Arc<dyn Volume>) -> Option<Self> {
-        let back = match volume.rename(&self.aside_app, &self.original_app, false).await {
+    pub(crate) async fn put_back(mut self, volume: &Arc<dyn Volume>) -> Option<Self> {
+        let back = match self.rename_home(volume).await {
             Ok(()) => true,
             Err(cut_off) if cut_off.transport_fault().is_some() => matches!(
                 volume.get_metadata(&self.aside_app).await,
@@ -384,6 +390,9 @@ impl DisplacedDestination {
                     LogPrivate::path(&self.aside_app),
                     LogPrivate::path(&self.original_app), e = LogError(&e)
                 );
+                if e.is_in_use() {
+                    self.waits_because = KeptAsideReason::InUse;
+                }
                 false
             }
         };
@@ -399,9 +408,12 @@ impl DisplacedDestination {
     ///
     /// `None` when it did. `Some(kept)` when it couldn't, and the caller has to
     /// name `kept.at` in the failure the user reads, because it is the only
-    /// place their file is. Two ways, told apart by `kept.reason`: the share
+    /// place their file is. Three ways, told apart by `kept.reason`: the share
     /// stopped answering, so the bytes wait at the aside for its return
-    /// ([`KeptAsideReason::ReplaceInterrupted`]); or the rename back was
+    /// ([`KeptAsideReason::ReplaceInterrupted`]); something else still holds the
+    /// file after the tries, so they wait there for the next sweep, ❌ never under
+    /// a ` (recovered)` name whose hold may end a moment later
+    /// ([`KeptAsideReason::InUse`]); or the rename back was
     /// REFUSED (a folder holds the name), so they wear a ` (recovered)` name
     /// beside it, or the aside's if even that refused
     /// ([`KeptAsideReason::FolderTookName`]).
@@ -413,13 +425,13 @@ impl DisplacedDestination {
     /// and the bytes are where the aside is. A rescue on the raw error would
     /// report a file that was already home as kept under its scratch name.
     pub(crate) async fn restore(self, volume: &Arc<dyn Volume>) -> Option<KeptAside> {
-        let mut result = volume.rename(&self.aside_app, &self.original_app, false).await;
+        let mut result = self.rename_home(volume).await;
         if let Err(cut_off) = &result
             && cut_off.transport_fault().is_some()
         {
             match volume.get_metadata(&self.aside_app).await {
                 Err(VolumeError::NotFound(_)) => result = Ok(()),
-                Ok(_) => result = volume.rename(&self.aside_app, &self.original_app, false).await,
+                Ok(_) => result = self.rename_home(volume).await,
                 Err(_) => {
                     let at = self.aside_app.clone();
                     self.keep_record_for_arrival();
@@ -442,6 +454,14 @@ impl DisplacedDestination {
                     LogPrivate::path(&self.aside_app),
                     LogPrivate::path(&self.original_app), e = LogError(&e)
                 );
+                if e.is_in_use() {
+                    let at = self.aside_app.clone();
+                    self.keep_record_for_arrival();
+                    return Some(KeptAside {
+                        at,
+                        reason: KeptAsideReason::InUse,
+                    });
+                }
                 let kept_at = rescue_out_of_temp_space(volume.as_ref(), &self.aside_app, &self.original_app).await;
                 // The rescue either gave the bytes a real name or left them on
                 // the aside. Still on the aside means the sweep is the next one

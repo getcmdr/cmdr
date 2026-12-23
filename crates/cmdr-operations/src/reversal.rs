@@ -36,13 +36,13 @@ use std::path::Path;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_dir_clearing_blockers, remove_file_clearing_blockers};
 
-use cmdr_fs::os_error::OsErrorClass;
 use cmdr_operation_log::rollback::{InUseWaits, ItemResult, SkipTally, SnapshotVerdict, verify_snapshot};
 use cmdr_operation_log::types::SkipReason;
 
 #[cfg(test)]
 use super::ledger::CopyTransaction;
 use super::ledger::{WrittenFile, WrittenIdentity};
+use super::put_back::is_in_use;
 use super::state::WindDown;
 use super::types::{CancelRollback, CancelRollbackOutcome};
 
@@ -201,11 +201,6 @@ impl LastTry {
         let now = super::journal::mtime_secs(live);
         self.saw.replace(now).is_none_or(|before| before == now)
     }
-}
-
-/// Whether `e` says something else holds the item right now.
-pub(crate) fn is_in_use(e: &io::Error) -> bool {
-    OsErrorClass::of_io(e).is_some_and(OsErrorClass::is_in_use)
 }
 
 /// What an I/O refusal comes to: held by something else, or not doable.

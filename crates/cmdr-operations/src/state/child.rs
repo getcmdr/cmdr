@@ -8,8 +8,8 @@
 //! (the journal volumes, the destination's name rules, the entries placed), so a
 //! part takes a fresh state. What it SHARES with the run is everything a person
 //! or the engine reaches the run through by id: its intent, its pause gate, its
-//! conflict slot, a "Skip all" about refused names, its outage wait, the human-wait
-//! clock, its target binding, and a cancel that reaches the part's backends. So a click
+//! conflict slot, a "Skip all" about refused names, its outage wait, its waits for held originals, the
+//! human-wait clock, its target binding, and a cancel that reaches the part's backends. So a click
 //! on the run stops or parks whichever part is running, at the part's own boundaries.
 
 use std::sync::Arc;
@@ -46,6 +46,7 @@ impl WriteOperationState {
         child.outage = Arc::clone(&parent.outage);
         child.outage_policy = parent.outage_policy;
         child.cleanup_policy = parent.cleanup_policy;
+        child.put_back_waits = Arc::clone(&parent.put_back_waits);
         child.backend_cancel = parent.backend_cancel.child_token();
         child.stop_work = child.backend_cancel.child_token();
         child.backend_abort = parent.backend_abort.child_token();

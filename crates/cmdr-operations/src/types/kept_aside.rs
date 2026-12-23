@@ -46,7 +46,7 @@ impl RecoveredOriginal {
 /// Why a [`RecoveredOriginal`] isn't at its own name.
 ///
 /// ❗ The FE picks its copy from this, ❌ never from the cause's words or the
-/// shape of `kept_at`: the two cases need opposite advice (rename it back
+/// shape of `kept_at`: the cases need opposite advice (rename it back
 /// yourself vs. Cmdr puts it back by itself).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -61,4 +61,8 @@ pub enum KeptAsideReason {
     /// still-empty name on the share's next arrival, a listing of its folder,
     /// or the next launch (`in_flight_listeners.rs`).
     ReplaceInterrupted,
+    /// Something else still held the original (another app has it open) after the tries to
+    /// put it back (`put_back.rs`). It waits at its `.cmdr-temp-*` aside with its record, and
+    /// the same sweep puts it back.
+    InUse,
 }

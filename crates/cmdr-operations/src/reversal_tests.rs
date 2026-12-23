@@ -2,6 +2,7 @@
 //! difference.
 
 use super::*;
+use cmdr_fs::os_error::OsErrorClass;
 use std::fs;
 use std::path::PathBuf;
 

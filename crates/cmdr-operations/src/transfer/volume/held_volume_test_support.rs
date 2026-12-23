@@ -59,6 +59,13 @@ impl HeldVolume {
         self
     }
 
+    /// [`Self::holding`], for a path a cell learns only while it runs.
+    pub(crate) fn hold(&self, path: &AppPath, tries: usize, error: VolumeError) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.wire().to_string(), (tries, error));
+    }
+
     /// How often `path` was tried.
     pub(crate) fn tries_at(&self, path: &str) -> usize {
         self.tries

@@ -35,6 +35,8 @@ struct AnswerThenRollBack {
     state: Arc<WriteOperationState>,
     asked: AtomicBool,
     then: OperationIntent,
+    /// Presses Cancel again as the rollback starts.
+    stops_the_rollback: bool,
 }
 
 impl OperationEventSink for AnswerThenRollBack {
@@ -55,6 +57,9 @@ impl OperationEventSink for AnswerThenRollBack {
         // cancel the operation before it ever reached the clash.
         if e.phase == WriteOperationPhase::Copying && e.files_done >= 1 && !self.asked.swap(true, Ordering::SeqCst) {
             self.state.intent().set_for_test(self.then);
+        }
+        if e.phase == WriteOperationPhase::RollingBack && self.stops_the_rollback {
+            self.state.intent().set_for_test(OperationIntent::Stopped);
         }
         self.inner.emit_progress(e);
     }
@@ -98,6 +103,7 @@ fn a_rollback_mid_folder_over_file_overwrite_puts_the_file_back() {
         state: Arc::clone(&state),
         asked: AtomicBool::new(false),
         then: OperationIntent::RollingBack,
+        stops_the_rollback: false,
     };
     let config = WriteOperationConfig {
         conflict_resolution: ConflictResolution::Stop,
@@ -222,6 +228,7 @@ fn a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder()
         state: Arc::clone(&state),
         asked: AtomicBool::new(false),
         then: OperationIntent::Stopped,
+        stops_the_rollback: false,
     };
     let config = WriteOperationConfig {
         conflict_resolution: ConflictResolution::Stop,
@@ -231,6 +238,70 @@ fn a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder()
     let result = copy_files_with_progress_inner(
         &events,
         "op-folder-over-file-stop",
+        &state,
+        &[src_root.join("thing")],
+        &dst_root,
+        &config,
+    );
+    assert!(result.is_err(), "a stopped copy doesn't complete: {result:?}");
+
+    assert!(
+        fs::symlink_metadata(dst_root.join("thing")).unwrap().is_dir(),
+        "the half-built folder keeps what landed"
+    );
+    assert_eq!(
+        fs::read_to_string(dst_root.join("thing (recovered)")).ok().as_deref(),
+        Some("the user's only copy"),
+        "the displaced file must survive beside it; dst holds {:?}",
+        cmdr_fs::dir_read::read_dir(&dst_root)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().to_string())
+            .collect::<Vec<_>>()
+    );
+    let cancelled = events.inner.cancelled.lock().unwrap();
+    assert_eq!(cancelled.len(), 1, "the stopped copy emits one terminal event");
+    assert_eq!(
+        cancelled[0].rollback.recovered,
+        vec![super::super::types::RecoveredOriginal::new(
+            &dst_root.join("thing"),
+            &dst_root.join("thing (recovered)"),
+            super::super::types::KeptAsideReason::FolderTookName,
+        )],
+        "the cancel event names where the displaced original went"
+    );
+}
+
+/// ❗ A Rollback the person stopped before it was through leaves the same half folder at the
+/// name as a plain Stop, so the file it displaced is kept the same way, ❌ never dropped as if
+/// the copy had finished.
+#[test]
+fn a_stopped_rollback_keeps_the_users_file_beside_the_folder() {
+    let engine = TestOperations::new();
+    let temp_dir = TestDir::new(&format!("folder_over_file_stopped_rollback_{}", uuid::Uuid::new_v4()));
+    let src_root = temp_dir.join("src");
+    let dst_root = temp_dir.join("dst");
+    fs::create_dir_all(src_root.join("thing")).unwrap();
+    fs::create_dir_all(&dst_root).unwrap();
+    fs::write(src_root.join("thing/a.txt"), "source-a").unwrap();
+    fs::write(src_root.join("thing/b.txt"), "source-b").unwrap();
+    fs::write(dst_root.join("thing"), "the user's only copy").unwrap();
+
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
+    let events = AnswerThenRollBack {
+        inner: CollectorEventSink::new(),
+        state: Arc::clone(&state),
+        asked: AtomicBool::new(false),
+        then: OperationIntent::RollingBack,
+        stops_the_rollback: true,
+    };
+    let config = WriteOperationConfig {
+        conflict_resolution: ConflictResolution::Stop,
+        ..Default::default()
+    };
+
+    let result = copy_files_with_progress_inner(
+        &events,
+        "op-folder-over-file-stopped-rollback",
         &state,
         &[src_root.join("thing")],
         &dst_root,

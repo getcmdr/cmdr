@@ -419,8 +419,10 @@ fn failed_destination_stat_stops_the_restore_without_replacing_anything() {
     fs::write(&aside, "the original").unwrap();
     fs::write(&dest, "a new arrival").unwrap();
 
-    let err = restore_after_materialize_failure(&aside, &dest, |_| Err(std::io::Error::from_raw_os_error(libc::EIO)))
-        .expect_err("a stat that could not answer must stop the restore");
+    let err = restore_after_materialize_failure(&overwrite_state(), &aside, &dest, |_| {
+        Err(std::io::Error::from_raw_os_error(libc::EIO))
+    })
+    .expect_err("a stat that could not answer must stop the restore");
 
     assert_eq!(err.raw_os_error(), Some(libc::EIO), "the stat refusal must surface");
     assert_eq!(fs::read_to_string(&dest).unwrap(), "a new arrival");
@@ -437,7 +439,7 @@ fn restore_refuses_a_name_that_became_occupied_after_the_stat() {
     fs::write(&aside, "the original").unwrap();
     fs::write(&dest, "a new arrival").unwrap();
 
-    let err = restore_after_materialize_failure(&aside, &dest, |_| {
+    let err = restore_after_materialize_failure(&overwrite_state(), &aside, &dest, |_| {
         Err(std::io::Error::from(std::io::ErrorKind::NotFound))
     })
     .expect_err("an occupied name must stop the restore despite the stale stat");

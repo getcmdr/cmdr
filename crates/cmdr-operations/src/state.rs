@@ -331,6 +331,9 @@ pub struct WriteOperationState {
     /// Cloning one event per emit is cheap next to the IPC hop it is already
     /// making.
     last_progress: std::sync::Mutex<Option<WriteProgressEvent>>,
+    /// The waiting it may still do for an original it set aside and something else holds:
+    /// [`super::put_back`]. Shared with a synchronize run's parts.
+    pub(crate) put_back_waits: Arc<super::put_back_waits::PutBackWaits>,
     /// How far each total had to be raised to stay at or above what's done:
     /// [`super::raised_totals`].
     raised_totals: super::raised_totals::RaisedTotals,
@@ -425,6 +428,7 @@ impl WriteOperationState {
             kept_originals: std::sync::Mutex::new(Vec::new()),
             in_flight_ledger: None,
             last_progress: std::sync::Mutex::new(None),
+            put_back_waits: Arc::default(),
             raised_totals: super::raised_totals::RaisedTotals::default(),
             liveness: std::sync::Mutex::new(Some(Arc::new(()))),
             claimed_names: super::unique_name::ClaimedNames::default(),
@@ -649,16 +653,25 @@ impl WriteOperationState {
 
     /// A person's Stop or Rollback, atomically against any other stop. Returns
     /// the intent it moved from, or the one that refused. See [`IntentCell`].
+    ///
+    /// One that finds the operation winding down already ends its waiting for held originals
+    /// too ([`super::put_back`]): the person asked twice.
     pub(super) fn request_stop(&self, request: StopRequest) -> Result<OperationIntent, OperationIntent> {
-        self.intent.request_stop(request, || {
+        let answer = self.intent.request_stop(request, || {
             #[cfg(test)]
             self.pass_intent_write_gap();
-        })
+        });
+        if answer != Ok(OperationIntent::Running) {
+            self.put_back_waits.end();
+        }
+        answer
     }
 
     /// A teardown's stop: `Stopped`, keeping partials. Returns the intent it
-    /// moved from, or `Stopped` when the operation already was.
+    /// moved from, or `Stopped` when the operation already was. Held originals aren't
+    /// waited for: the next launch puts them back.
     pub(super) fn stop_for_teardown(&self) -> Result<OperationIntent, OperationIntent> {
+        self.put_back_waits.end();
         self.intent.stop_for_teardown(|| {
             #[cfg(test)]
             self.pass_intent_write_gap();
