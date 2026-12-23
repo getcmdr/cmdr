@@ -136,9 +136,9 @@ called a healthy drive silent (#2227). A listing's parse therefore reads through
 so a slow link still ticks. ❌ Only bytes that arrived are movement: a drive that stops partway still reaches the stall
 screen. The total is the file's size (plus each later part's as it opens), raised to the count when a parse reads a
 stretch twice. A cached index reads nothing and reports nothing. Because one backend read says nothing until it's whole,
-a remote source's read-ahead only grows while its reads come back within a second
-(`volume_remote_source.rs::next_read_ahead`). Pinned over the real watch by
-`crates/cmdr-listing/src/stall_archive_test.rs`.
+a remote source's read-ahead only grows while the next one still fits in half the watch, 4 s
+(`volume_remote_source.rs::next_read_ahead`). A doubled read takes at most twice as long, so a link that's fast but far
+still gets the whole 4 MiB window. Pinned over the real watch by `crates/cmdr-listing/src/stall_archive_test.rs`.
 
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
@@ -263,9 +263,10 @@ at ~10 MB/s on a 3.5 ms link. Now each source:
   parent that answers `NotSupported` (every backend but SMB) gets `read_range` per backend read instead; any other open
   failure stays an error, and the next read tries again.
 - Keeps the last backend read as a window and serves reads inside it from memory. A read that carries on where the
-  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB); any other read (a seek: the tail, a 7z
-  header, a sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big
-  entry reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
+  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB) and only while a read that long fits half the
+  stall watch ("Reading the contents list is a listing phase" above); any other read (a seek: the tail, a 7z header, a
+  sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big entry
+  reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
 - Holds at most one window: the old one goes before the next fetch.
 - Serializes its reads behind a tokio lock held across the backend call, so `close` waits out a read in flight and ❌
   never drops one (an MTP read dropped mid-transfer wedges the phone). Cancel stays between chunks: a dropped stream's

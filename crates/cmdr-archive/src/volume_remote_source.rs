@@ -28,19 +28,21 @@ use crate::ArchiveByteSource;
 /// a 3.5 ms link; 1 MiB left ~25% on the table (the bench note above).
 pub(super) const MAX_READ_AHEAD: usize = 4 * 1024 * 1024;
 
-/// The read-ahead window only grows while a backend read comes back within this
-/// long, and shrinks past twice it. A read says nothing until it's whole, so on a
-/// slow link a 4 MiB one would outlast the listing's 8 s stall watch and blame a
-/// drive that's answering (getcmdr/cmdr#2227). Past a second the round trip is a
-/// sliver of the read, so a bigger window would save nothing anyway.
-const STEADY_READ: Duration = Duration::from_secs(1);
+/// The longest a read-ahead may take: half the listing's 8 s stall watch. A read says
+/// nothing until it's whole, so on a slow link a 4 MiB one would outlast the watch and
+/// blame a drive that's answering (getcmdr/cmdr#2227).
+const LONGEST_READ: Duration = Duration::from_secs(4);
 
 /// How much a read carrying on where the window ends asks for, after one of
 /// `last` bytes that took `took`.
+///
+/// Twice the bytes take at most twice as long, whatever share of that was the round
+/// trip. So the window doubles as long as that fits, ❌ never by a guess that a read
+/// this long must be a slow link: with a long round trip, small reads are what's slow.
 fn next_read_ahead(last: usize, took: Duration) -> usize {
-    if took <= STEADY_READ {
+    if took * 2 <= LONGEST_READ {
         last.saturating_mul(2).min(MAX_READ_AHEAD)
-    } else if took <= STEADY_READ * 2 {
+    } else if took <= LONGEST_READ {
         last
     } else {
         last / 2
@@ -308,29 +310,43 @@ mod tests {
 
     const MIB: usize = 1024 * 1024;
 
+    /// What one decoder asks for at a time, the least a window can be.
+    const DECODER_ASK: usize = 256 * 1024;
+
     #[test]
     fn the_window_grows_only_while_the_link_keeps_up() {
         let after = |last, millis| next_read_ahead(last, Duration::from_millis(millis));
         assert_eq!(after(MIB, 40), 2 * MIB);
         assert_eq!(after(MAX_READ_AHEAD, 40), MAX_READ_AHEAD);
-        assert_eq!(after(MIB, 1_500), MIB, "a second and a half: big enough");
+        assert_eq!(after(MIB, 2_000), 2 * MIB, "twice as long is still short enough");
+        assert_eq!(after(MIB, 3_000), MIB, "twice as long wouldn't be");
         assert_eq!(after(2 * MIB, 5_000), MIB, "a link that got slower gets a smaller ask");
     }
 
-    /// At any steady speed down to 256 KiB (one decoder's ask) in half the stall window, no
-    /// read gets near the window.
+    /// At any steady speed down to one decoder's ask in half the stall window, no read gets
+    /// near the window.
     #[test]
     fn no_read_ahead_outlasts_the_stall_watch_on_a_slow_link() {
         for bytes_per_second in [64 * 1024, 100 * 1024, 512 * 1024, 3 * MIB] {
             let took = |bytes: usize| Duration::from_secs_f64(bytes as f64 / bytes_per_second as f64);
-            let mut ask = 256 * 1024;
+            let mut ask = DECODER_ASK;
             for _ in 0..20 {
-                assert!(
-                    took(ask) <= Duration::from_secs(4),
-                    "an ask of {ask} at {bytes_per_second} B/s"
-                );
-                ask = next_read_ahead(ask, took(ask)).max(256 * 1024);
+                assert!(took(ask) <= LONGEST_READ, "an ask of {ask} at {bytes_per_second} B/s");
+                ask = next_read_ahead(ask, took(ask)).max(DECODER_ASK);
             }
         }
+    }
+
+    /// Where the wait is the round trip and not the bytes (a far server, a parent that opens
+    /// the file again for each read), small reads are what's slow: at 1.5 s each, a 1 GB
+    /// archive takes over an hour and a half in 256 KiB ones, and some seven minutes in 4 MiB ones.
+    #[test]
+    fn a_fast_link_with_a_long_round_trip_still_gets_the_whole_window() {
+        let took = |bytes: usize| Duration::from_secs_f64(1.5 + bytes as f64 / (50 * MIB) as f64);
+        let mut ask = DECODER_ASK;
+        for _ in 0..6 {
+            ask = next_read_ahead(ask, took(ask)).max(DECODER_ASK);
+        }
+        assert_eq!(ask, MAX_READ_AHEAD);
     }
 }
