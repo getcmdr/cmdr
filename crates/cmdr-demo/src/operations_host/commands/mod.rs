@@ -83,11 +83,11 @@ impl DemoOperations {
     /// [`Self::box_destination`] for a write start: the text as sent, or the resolved place's.
     /// A refusal names no folder to write into, as the desktop's does; its one other answer, a
     /// connection that dropped, is nothing an in-memory volume has.
-    async fn transfer_destination(&self, volume_id: &str, text: String) -> Result<String, WriteOperationError> {
-        match self.box_destination(volume_id, &text).await {
+    async fn transfer_destination(&self, volume_id: &str, text: &str) -> Result<String, WriteOperationError> {
+        match self.box_destination(volume_id, text).await {
             Ok(Some(resolved)) => Ok(resolved.wire().into_owned()),
-            Ok(None) => Ok(text),
-            Err(_) => Err(WriteOperationError::DestinationNotFound { path: text }),
+            Ok(None) => Ok(text.to_string()),
+            Err(_) => Err(WriteOperationError::DestinationNotFound { path: text.to_string() }),
         }
     }
 
