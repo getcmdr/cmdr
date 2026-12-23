@@ -584,6 +584,9 @@ impl LinkPass<'_> {
 #[cfg(all(test, unix))] // Plants links and reads modes and dates off a real disk.
 #[path = "links_last_attack_tests.rs"]
 mod attack_tests;
+#[cfg(all(test, unix))] // Links on a real disk, behind one that folds case.
+#[path = "links_last_routes_tests.rs"]
+mod routes_tests;
 #[cfg(all(test, unix))] // Reads links back off a real disk, targets a Windows link can't hold among them.
 #[path = "links_last_tests.rs"]
 mod tests;

@@ -4,8 +4,9 @@
 //!
 //! 1. Whether the copies would land anything is asked again, since the run may have worked for hours
 //!    since its start.
-//! 2. The old entry is looked at again, whole. Anything the review didn't name in it, that changed
-//!    since, or that no path reaches, holds the replacement back, and nothing is touched.
+//! 2. The folders above it are still real ones (`run_landing_folder.rs`), and the old entry is
+//!    looked at again, whole. Anything the review didn't name in it, that changed since, or that
+//!    no path reaches, holds the replacement back, and nothing is touched.
 //! 3. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
 //!    settle (`in_flight_sweep.rs`).
 //! 4. Its copies run, every batch of them.
@@ -118,6 +119,13 @@ impl Runner {
             Ok(None) => {}
             Ok(Some(why)) => return self.leave_old(unit, &Differences::default(), why).await,
             Err(ending) => return Some(ending),
+        }
+        // Behind a folder that became a link stands somebody else's entry, however alike it looks.
+        if let Some(folder) = unit.place.parent() {
+            let volume = Arc::clone(self.volume(unit.side));
+            if let Err(why) = self.lands_in_its_folder(&*volume, unit.side, folder).await {
+                return self.leave_old(unit, &Differences::default(), why).await;
+            }
         }
         let is_directory = match self.look_again(unit).await {
             Ok(Look::AsReviewed { is_directory }) => Some(is_directory),
