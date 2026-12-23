@@ -5,6 +5,8 @@
 //! `delete/local_link_delete_tests.rs`, and the zip's in `archive_edit/copy_into_tests.rs`.
 
 use std::path::Path;
+#[cfg(unix)]
+use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -12,8 +14,14 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
 use crate::types::{SkipCause, WriteOperationConfig, WriteOperationType};
+#[cfg(unix)]
+use cmdr_fs::app_path::AppPath;
+#[cfg(unix)]
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+#[cfg(unix)]
+use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
 
 /// share/beside/other.txt, and share/album/{a.txt, sub/b.txt, up -> .., link -> ../beside}
 pub(crate) fn share(name: &str) -> TestDir {
@@ -28,6 +36,51 @@ pub(crate) fn share(name: &str) -> TestDir {
     symlink(Path::new("..").join("beside"), album.join("link")).expect("symlink");
     dir
 }
+
+/// A local volume over a share the OS mounted: its rows call a link the folder it points to.
+#[cfg(unix)] // `LocalPosixVolume`.
+pub(crate) struct MountedShare {
+    inner: Arc<dyn Volume>,
+}
+
+#[cfg(unix)]
+impl MountedShare {
+    pub(crate) fn at(dir: &Path) -> Arc<dyn Volume> {
+        Arc::new(Self {
+            inner: Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+                "Share",
+                dir.to_path_buf(),
+                crate::host::testing::pane_order_host(),
+            )),
+        })
+    }
+}
+
+#[cfg(unix)]
+crate::forward_volume_methods!(impl Volume for MountedShare, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn list_directory<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut rows = self.inner.list_directory(path, on_progress).await?;
+            rows.iter_mut().for_each(|row| row.is_symlink = false);
+            Ok(rows)
+        })
+    }
+
+    fn list_directory_as_source<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(path, None)
+    }
+});
 
 #[test]
 fn a_copy_takes_each_folder_once_and_counts_the_link_back_up_as_skipped() {

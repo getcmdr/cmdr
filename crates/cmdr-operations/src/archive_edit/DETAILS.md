@@ -278,16 +278,18 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   child cost one network round trip per file on SMB and SFTP and a whole parent listing per file on MTP. A symlink is
   skipped wherever it sits, selected or nested, and never followed: a nested one reads off its listing entry's
   `is_symlink`, and a selected one off `Volume::entry_kind` (an `lstat`) before its stat, because SFTP's `get_metadata`
-  follows the link and would pack its target. That kind check is the one extra round trip per SELECTED item. Special
-  files (fifo, socket, device) off the file-type bits of `permissions`: local and ADB listings carry the full `st_mode`,
-  SFTP carries the type bits alone (its permission bits stay unset, so copies keep carrying no SFTP mode), and SMB and
-  MTP report none, which never reads as special. Opening a FIFO blocks, and on SFTP it blocks the one `sftp-server`
-  every operation on the volume shares. The walk reports itself as the indeterminate `Scanning` phase (files,
-  directories, and bytes found so far, plus the directory being listed), throttled to the progress interval, with one
-  final unthrottled tally before `Compressing` starts. On one remote volume it applies the same lexical containment
-  rule; unrelated remote volume objects are not rejected merely because they expose no inode API. One matching remote
-  spelling is replaced under its stored name, several matches are ambiguous and refused, and a new name uses the
-  backend's preferred spelling.
+  follows the link and would pack its target. That kind check is the one extra round trip per SELECTED item. A folder
+  that is a link back up its own path, which a share lists as a plain folder, is skipped too, asked through
+  `cmdr_fs::volume::link_walk::descend_into` like the copy walk's: free where the row names its node (SMB, NFS), one
+  `stat` per folder on a local volume. Special files (fifo, socket, device) off the file-type bits of `permissions`:
+  local and ADB listings carry the full `st_mode`, SFTP carries the type bits alone (its permission bits stay unset, so
+  copies keep carrying no SFTP mode), and SMB and MTP report none, which never reads as special. Opening a FIFO blocks,
+  and on SFTP it blocks the one `sftp-server` every operation on the volume shares. The walk reports itself as the
+  indeterminate `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed),
+  throttled to the progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume
+  it applies the same lexical containment rule; unrelated remote volume objects are not rejected merely because they
+  expose no inode API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and
+  refused, and a new name uses the backend's preferred spelling.
 
   When the compress will move its sources (`remember_originals`), the walk also takes each file's exact look, onto the
   same `PlannedEntry` the undo's journal reads, for the permanent delete that may follow: `../delete/DETAILS.md` §

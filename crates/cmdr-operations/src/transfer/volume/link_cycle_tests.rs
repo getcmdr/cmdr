@@ -39,6 +39,13 @@ fn local_folder(dir: &Path) -> Arc<dyn Volume> {
 /// Copies `/tree` onto `dest`, bounded so an endless walk fails the test instead
 /// of hanging it.
 async fn copy_tree(dir: &Path, dest: Arc<InMemoryVolume>) -> (Result<(), WriteFailure>, Arc<CollectorEventSink>) {
+    copy_tree_of(local_folder(dir), dest).await
+}
+
+async fn copy_tree_of(
+    source: Arc<dyn Volume>,
+    dest: Arc<InMemoryVolume>,
+) -> (Result<(), WriteFailure>, Arc<CollectorEventSink>) {
     let engine = TestOperations::new();
     let events = Arc::new(CollectorEventSink::new());
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
@@ -52,7 +59,7 @@ async fn copy_tree(dir: &Path, dest: Arc<InMemoryVolume>) -> (Result<(), WriteFa
         events.clone(),
         "op-link-cycle",
         &state,
-        local_folder(dir),
+        source,
         &sources,
         dest,
         &dest_root,
@@ -247,7 +254,7 @@ async fn a_link_back_up_that_lists_as_a_folder_is_a_counted_skip_too() {
         let _hidden = hide_links_under(&dir, ids);
         let dest = no_links();
 
-        let (result, events) = copy_tree(&dir, dest.clone()).await;
+        let (result, events) = copy_tree_of(crate::hidden_loop_tests::MountedShare::at(&dir), dest.clone()).await;
 
         assert!(result.is_ok(), "{ids:?}: {result:?}");
         assert!(dest.exists(app_path!("/tree/sub/a.txt")).await);

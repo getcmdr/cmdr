@@ -25,6 +25,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::file_identity::Sameness;
 use cmdr_fs::rt::Runtime as Handle;
+use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use std::borrow::Cow;
 
@@ -226,8 +227,12 @@ async fn plan_sources_with_context(
     let order = TreeOrder::active(state.scope().host());
 
     for (top, top_name, top_meta) in tops {
-        let mut stack = vec![(top, top_name, top_meta)];
-        while let Some((path, inner, meta)) = stack.pop() {
+        let top_at = match top_meta.is_directory {
+            true => Some(walk_root(source.as_ref(), &top).await),
+            false => None,
+        };
+        let mut stack = vec![(top.clone(), top_name, top_meta, None)];
+        while let Some((path, inner, meta, above)) = stack.pop() {
             // A local entry's file, as the native engines spell it (`os_key_under` the volume's
             // root); one with no such spelling here reads through its volume.
             let local_file = local_root.as_ref().and_then(|root| os_key_under(root, &path));
@@ -248,6 +253,42 @@ async fn plan_sources_with_context(
                 .then_some(meta.permissions)
                 .filter(|mode| *mode != 0);
             if meta.is_directory {
+                // A share lists a link as the folder it points to, so one back up its own path
+                // would pack the same folder lap after lap (#2224): left out like any link.
+                let here = match &above {
+                    None => top_at.clone(),
+                    Some(above) => {
+                        let into = read_through_outages(
+                            state,
+                            source,
+                            &path,
+                            announce.as_ref(),
+                            volume_read_error,
+                            || async {
+                                // No link the listing marks gets here, so none is counted.
+                                let mut root_links = RootLinks::default();
+                                descend_into(
+                                    source.as_ref(),
+                                    &path,
+                                    false,
+                                    meta.node_id,
+                                    above,
+                                    &top,
+                                    &mut root_links,
+                                )
+                                .await
+                            },
+                        )
+                        .await?;
+                        match into {
+                            Descending::Into(here) => Some(here),
+                            Descending::LoopsBack => {
+                                skipped += 1;
+                                continue;
+                            }
+                        }
+                    }
+                };
                 entries.push(PlannedEntry {
                     name: format!("{}/", inner.trim_end_matches('/')),
                     original: path.clone(),
@@ -304,7 +345,7 @@ async fn plan_sources_with_context(
                         skipped += 1;
                         continue;
                     }
-                    stack.push((child_path, child_inner, child));
+                    stack.push((child_path, child_inner, child, here.clone()));
                 }
             } else {
                 let size = meta.size.ok_or_else(|| {

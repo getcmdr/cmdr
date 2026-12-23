@@ -90,3 +90,47 @@ async fn a_doubled_separator_in_a_selection_walks_its_children_canonically() {
     assert!(plan.is_ok(), "the plan packs the folder");
     assert_eq!(*source.listed.lock().unwrap(), ["/src//sub", "/src/sub/d"]);
 }
+
+/// #2224: a link back up its own path, on a share that lists it as the folder it leads to, is
+/// left out and counted like any link, and a link to a folder beside it still packs.
+#[cfg(unix)] // `LocalPosixVolume`.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_back_up_that_lists_as_a_folder_is_left_out_of_the_plan() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under, skip_without_symlinks};
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = crate::hidden_loop_tests::share("hidden-loop-plan");
+        let _hidden = hide_links_under(&dir, ids);
+        let source = crate::hidden_loop_tests::MountedShare::at(&dir);
+        let state = Arc::new(TestOperations::new().new_operation_state(Duration::ZERO));
+
+        let plan = plan_sources_with_context(
+            &source,
+            &[AppPath::from_listed_row("/album").expect("a row").into_owned()],
+            ConflictResolution::Stop,
+            &state,
+            None,
+            None,
+        )
+        .await
+        .unwrap_or_else(|_| panic!("{ids:?}: the walk ends"));
+
+        let mut names: Vec<&str> = plan.entries.iter().map(|entry| entry.name.as_str()).collect();
+        names.sort();
+        assert_eq!(
+            names,
+            [
+                "album/",
+                "album/a.txt",
+                "album/link/",
+                "album/link/other.txt",
+                "album/sub/",
+                "album/sub/b.txt"
+            ],
+            "{ids:?}"
+        );
+        assert_eq!(plan.skipped, 1, "{ids:?}");
+    }
+}

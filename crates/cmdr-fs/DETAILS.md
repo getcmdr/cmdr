@@ -863,8 +863,8 @@ its own, so the kernel's 40-link limit never applies).
 Users: `cmdr-smb`'s `scan_recursive` (ids, depth where none), the network index's `walk_descends` (each row's `node_id`,
 depth from the volume's root where a row names none), and through `link_walk.rs` the cross-volume copy walk
 (`cmdr-operations` `transfer/volume/link_cycle.rs`, every folder it descends, `transfer/volume/DETAILS.md` § "A followed
-link never leads back up its own path") and drag-out's folder fulfillment
-(`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`). A walk over OS paths asks `hidden_loops`, below:
+link never leads back up its own path"), the compress plan's walk (`archive_edit/fresh_plan.rs`) and drag-out's folder
+fulfillment (`apps/desktop/src-tauri/src/native_drag/fulfillment.rs`). A walk over OS paths asks `hidden_loops`, below:
 `dir_read::walk` and `walk_sizes` (Calculate size, the local volumes' copy scan, a copy into a zip, the Downloads
 watcher), and `cmdr-operations`' `scan_walker.rs` (the local copy, move, and delete scans and every local preview) and
 `scan_dry_run.rs`.
