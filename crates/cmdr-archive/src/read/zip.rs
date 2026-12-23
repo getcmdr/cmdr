@@ -20,6 +20,7 @@ use zip::result::ZipError;
 use cmdr_fs::rt::Runtime;
 
 use super::error::ArchiveError;
+use super::links::LinkTarget;
 use super::raw::RawEntry;
 use super::reader::{ArchiveEntryReader, CHUNK_SIZE, ChunkTx};
 use super::source::{ArchiveByteSource, SourceReader};
@@ -109,7 +110,7 @@ fn parse_in(source: &dyn ArchiveByteSource, local_zone: &TimeZone) -> Result<Vec
             let raw = RawEntry {
                 name: entry.name.clone(),
                 is_dir: is_dir_entry(&entry),
-                is_symlink: entry.kind() == EntryKind::Symlink,
+                link: (entry.kind() == EntryKind::Symlink).then_some(LinkTarget::InData),
                 size: Some(entry.uncompressed_size),
                 compressed_size: entry.compressed_size,
                 modified: Some(modified),

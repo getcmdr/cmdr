@@ -30,6 +30,9 @@ pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {
         // callers keep working.
         ArchiveError::NotFound(path) => VolumeError::NotFound(path),
         ArchiveError::IsADirectory(path) => VolumeError::IsADirectory(path),
+        // A link has nothing to copy but itself: one counted skip for whoever can't
+        // make it, ❌ never a stand-in file.
+        ArchiveError::IsALink(path) => VolumeError::NoContent(path),
         // A structurally broken archive or an entry whose bytes don't decode: a
         // fact about the data, typed so a copy says "damaged" with no Retry and
         // sends no error report (cmdr-reports#142).

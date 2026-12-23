@@ -28,6 +28,7 @@ fn file(size: Option<u64>) -> Entry {
     Entry {
         name: "a.txt".into(),
         kind: Kind::File,
+        link_target: None,
         size,
         segments: vec![super::entry::Segment::first(0, 0, 0)],
         packed_size: 10,

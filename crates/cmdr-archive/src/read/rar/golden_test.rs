@@ -12,6 +12,7 @@ use jiff::tz::TimeZone;
 use super::super::error::ArchiveError;
 use super::super::format::ArchiveFormat;
 use super::super::index::ArchiveIndex;
+use super::super::links::LinkPointsAt;
 use super::super::name::{SanitizedName, sanitize_entry_name};
 use super::super::source::ArchiveByteSource;
 use super::golden::{
@@ -179,8 +180,14 @@ fn check_listing(golden: &Golden) -> bool {
                 assert_eq!(node.mode, want_mode, "{fixture}: {path} mode");
             }
             match want.size {
-                // A symlink extracts to nothing, so it lists what its read
-                // delivers, whatever size RARLAB reports for its data.
+                // A symlink lists its target's length where that's its data (RAR 4).
+                GoldenSize::Known(size) if want.is_symlink => {
+                    assert!(
+                        [Some(0), Some(size)].contains(&node.size),
+                        "{fixture}: {path} size {:?}",
+                        node.size
+                    );
+                }
                 _ if want.is_symlink => assert_eq!(node.size, Some(0), "{fixture}: {path} size"),
                 GoldenSize::Known(size) => assert_eq!(node.size, Some(size), "{fixture}: {path} size"),
                 // Unknown lists as unknown, ❌ never a made-up zero.
@@ -463,13 +470,11 @@ async fn check_one_pass_copy(golden: &Golden) {
             assert!(all_servable, "{fixture}: a one-pass copy served what a read refuses");
             for (path, bytes) in members {
                 let want = &expected[&path];
-                if !want.is_symlink {
-                    assert_eq!(
-                        want.sha256.as_deref(),
-                        Some(sha256_hex(&bytes).as_str()),
-                        "{fixture}: {path}"
-                    );
-                }
+                assert_eq!(
+                    want.sha256.as_deref(),
+                    Some(sha256_hex(&bytes).as_str()),
+                    "{fixture}: {path}"
+                );
             }
         }
         Err(err) => {
@@ -572,7 +577,7 @@ async fn extract_all(
 }
 
 /// A folder copy serves a hard link after the pass, with its target's bytes,
-/// and a symlink as nothing.
+/// and leaves a symlink to its target.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_copy_serves_links_after_the_pass() {
     let golden = golden_named("cmdr5_links.rar");
@@ -581,10 +586,7 @@ async fn a_folder_copy_serves_links_after_the_pass() {
         .await
         .expect("extract");
     let order: Vec<&str> = members.iter().map(|(path, _)| path.as_str()).collect();
-    assert_eq!(
-        order,
-        ["links/aaaa.txt", "links/zzzz.txt", "links/syml.txt", "links/hard.txt"]
-    );
+    assert_eq!(order, ["links/aaaa.txt", "links/zzzz.txt", "links/hard.txt"]);
     let content = |path: &str| members.iter().find(|(p, _)| p == path).map(|(_, b)| sha256_hex(b));
     let target = golden
         .entries
@@ -592,7 +594,38 @@ async fn a_folder_copy_serves_links_after_the_pass() {
         .find(|e| e.path == "links/aaaa.txt")
         .expect("target");
     assert_eq!(content("links/hard.txt"), target.sha256);
-    assert_eq!(content("links/syml.txt"), Some(sha256_hex(b"")));
+}
+
+/// Every link of every fixture points where the tools that wrote or read it say.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn every_rar_link_points_where_its_golden_says() {
+    let mut checked = 0;
+    for golden in all_goldens() {
+        let fixture = &golden.fixture;
+        let Some((index, source)) = parse_listable(&golden) else {
+            continue;
+        };
+        let (expected, _) = expected_tree(&golden);
+        for (path, want) in expected.iter().filter(|(_, want)| want.is_symlink) {
+            let target = index
+                .link_target(
+                    path,
+                    Arc::clone(&source),
+                    golden.password.as_deref(),
+                    &Runtime::current(),
+                )
+                .await
+                .unwrap_or_else(|e| panic!("{fixture}: {path}: {e}"));
+            let Some(LinkPointsAt::Target(target)) = target else {
+                panic!("{fixture}: {path} is unreadable");
+            };
+            if let Some(want) = &want.symlink_target {
+                assert_eq!(&*target, want, "{fixture}: {path}");
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 0, "the goldens name targets");
 }
 
 /// A folder holding a member this reader can't serve (here an ARM-filtered

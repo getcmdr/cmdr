@@ -147,6 +147,7 @@ where
             dest_name_refused: false,
             replaces: &Replaces::Nothing,
             dest_name_claimed: false,
+            dest_name_was_taken: false,
             files_done_so_far: files_done,
             bytes_done_so_far: bytes_done,
             total_files,

@@ -33,6 +33,7 @@ use super::super::transfer_driver::{
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
+use super::links_last::{HeldSource, LinkPass, set_selected_links_aside};
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
@@ -181,6 +182,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     // Reuse the op-wide latch cell created above; the serial driver and the
     // deep merge share it so a "…all" choice propagates across both.
     let apply_to_all_cell = Arc::clone(&apply_to_all_cell);
+    // A stranger's archive has its links made last (`links_last.rs`): the ones selected
+    // here never reach the driver, and a folder with links in it is held below.
+    let (sources_first, selected_links) = set_selected_links_aside(&source_volume, source_paths, pre_skip_paths).await;
+    let source_paths = sources_first.as_slice();
+    let held_for_links: Arc<std::sync::Mutex<Vec<HeldSource>>> = Arc::default();
     let copied_paths_for_closure = Arc::clone(&copied_paths);
     let created_dirs_for_closure = Arc::clone(&created_dirs);
     let source_hints_arc: Arc<HashMap<AppPathBuf, SourceHint>> = Arc::new(std::mem::take(&mut source_hints));
@@ -250,10 +256,12 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
             let file_window = file_window.clone();
             let displaced = Arc::clone(&displaced);
             let links = Arc::clone(&links);
+            let held_for_links = Arc::clone(&held_for_links);
             let batch = batch.clone();
             move |ctx: TransferContext<'_, AppPath>| -> TransferFut<'_> {
                 let displaced = Arc::clone(&displaced);
                 let links = Arc::clone(&links);
+                let held_for_links = Arc::clone(&held_for_links);
                 let batch = batch.clone();
                 let op_probe_serial = op_probe_serial.clone();
                 let file_window = file_window.clone();
@@ -291,6 +299,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                 } else {
                     super::strategy::LandingName::ExpectedFree
                 };
+                let dest_name_was_taken = ctx.dest_name_was_taken;
                 let bytes_done_so_far = ctx.bytes_done_so_far;
                 Box::pin(async move {
                     log::debug!(
@@ -367,6 +376,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                         locked: None,
                         links: Some(&links),
                         batch: batch.as_deref(),
+                        root_was_there: dest_name_was_taken,
                     };
 
                     let staging = super::strategy::staging_for(&replaces, landing);
@@ -434,10 +444,15 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // replaced a file (a swap or in place), OR a
                             // deep-merge child replaced a dest file.
                             let source_overwrote = replaces.overwrites() || created.any_overwrote();
+                            // Links still to make: the source isn't done, so the
+                            // pass at the end reports it, once they're in.
+                            let waits_for_links = created.has_waiting_links();
                             // A folder that landed no file and left something
                             // out is a skip, the way the local engine reports
                             // one (`DETAILS.md` § "Per-source outcomes").
-                            let verdict = if source_is_dir
+                            let verdict = if waits_for_links {
+                                SourceVerdict::Done
+                            } else if source_is_dir
                                 && created.left_anything_out()
                                 && created.files.lock_ignore_poison().is_empty()
                             {
@@ -451,7 +466,9 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // A carried link joined the ledger like a walked leaf.
                             let by_leaves = source_is_dir || !created.files.lock_ignore_poison().is_empty();
                             // Whatever this source set aside is now fully replaced.
-                            displaced.landed_under(&dest_item_path);
+                            if !waits_for_links {
+                                displaced.landed_under(&dest_item_path);
+                            }
                             // For a DIRECTORY source, record the individual
                             // files and newly-created subdirs the op wrote —
                             // never the directory root — so rollback can't
@@ -459,7 +476,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // destroy dest-only files. For a FILE source,
                             // record the landed path; never a temp.
                             if by_leaves {
-                                let files = std::mem::take(&mut *created.files.lock_ignore_poison());
+                                let files = created.hand_over_landed();
                                 let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
                                 // Journal the per-leaf rows under the REAL volume
                                 // ids (dir source: rebased from `landed_path`, the
@@ -520,6 +537,15 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 copied_paths
                                     .lock_ignore_poison()
                                     .push(WrittenFile::volume_at(landed_path, bytes_copied));
+                            }
+                            if waits_for_links {
+                                held_for_links.lock_ignore_poison().push(HeldSource::folder(
+                                    source_path,
+                                    dest_item_path,
+                                    created,
+                                    leaf_progress,
+                                ));
+                                return Ok(TransferOutcome::Transferred { bytes: bytes_copied });
                             }
                             // Fold this source's deep-merge skips into the op-wide
                             // tally; a source that left nothing out is fully
@@ -627,6 +653,32 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     )
     .await;
 
+    // The links, now that no byte of this copy is still to come. Whether the driver got
+    // through or not, a held source's skips and rows are the pass's to record.
+    let went_through_the_rest = matches!(outcome.intent, PostLoopIntent::Completed);
+    leaf_ledger.reseed_finished(outcome.bytes_done);
+    let pass = LinkPass {
+        events: &*events,
+        operation_id,
+        state,
+        source_volume: &source_volume,
+        dest_volume: &dest_volume,
+        dest_root: dest_path,
+        config,
+        apply_to_all: &apply_to_all_cell,
+        links: &links,
+        journal_volumes,
+        leaf_ledger: &leaf_ledger,
+        displaced: &displaced,
+        copied_paths: &copied_paths,
+        op_probe: op_probe.as_ref(),
+    };
+    let mut held = std::mem::take(&mut *held_for_links.lock_ignore_poison());
+    held.extend(pass.hold_selected(selected_links, &source_hints_arc));
+    let links_made = pass.run(held, went_through_the_rest).await;
+    deep_skipped_files.fetch_add(links_made.deep_skipped_files, Ordering::Relaxed);
+    deep_skipped_bytes.fetch_add(links_made.deep_skipped_bytes, Ordering::Relaxed);
+
     // Every source is done (or the loop bailed). What runs from here is the
     // caller's cleanup, rollback, and finalize, which can be slow on its own —
     // a rollback re-verifies and deletes per file over the wire. Mirrors
@@ -646,10 +698,10 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
     let files_done = leaf_files_done.load(Ordering::Relaxed);
-    let bytes_done = outcome.bytes_done;
-    let files_skipped = outcome.files_skipped;
-    let bytes_skipped = outcome.bytes_skipped;
-    let went_through_all = matches!(outcome.intent, PostLoopIntent::Completed);
+    let bytes_done = outcome.bytes_done + links_made.bytes_done;
+    let files_skipped = outcome.files_skipped + links_made.skipped_whole.sources;
+    let bytes_skipped = outcome.bytes_skipped + links_made.skipped_whole.bytes;
+    let went_through_all = went_through_the_rest && !links_made.left_links;
     match outcome.intent {
         PostLoopIntent::Completed | PostLoopIntent::Cancelled => {
             // Both drop into the post-loop branch below, which keys off
@@ -661,6 +713,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
             copy_error = Some(WriteFailure::synthetic(err));
         }
     }
+    copy_error = copy_error.or(links_made.error);
 
     SerialOutcome {
         files_done,

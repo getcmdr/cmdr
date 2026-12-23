@@ -2673,6 +2673,53 @@ Pinned by `link_carry_tests.rs`, `conformance::assert_a_link_lands_verbatim` (lo
 cell), `operations_host/restic_copy_out_tests.rs` (a real repo, both destination shapes), and
 `operations_host/backend_suites/sftp_transfer_semantics_test.rs::sftp_integration_a_copy_onto_the_server_lands_links_as_links`.
 
+## An archive's links land last
+
+**Decision (#2314)**: a copy or move out of an archive lands its links as links, holding exactly the target the archive
+stores, wherever it points. An archive can come from a stranger, and a link plus a file behind it is how one writes
+outside the folder it's extracted to (CVE-2025-55188). A link does no harm by existing, only by being gone through. So a
+source that says `Volume::links_land_last` (the archive volume alone) has its links made by one pass, `links_last.rs`,
+after the operation's last file and folder, and nothing the operation does afterwards goes through one.
+
+**Who makes the link, and when**, for every format (zip, tar, 7z, RAR, LZH; a cabinet and a single compressed file hold
+none):
+
+| Route                                                | The walk                                         | The link                                                    |
+| ---------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
+| One selected link                                    | set aside before the driver runs                 | the pass, last of all                                       |
+| A folder, zip, plain tar, LZH                        | `merge.rs` notes it (`LinksLast::wait`)          | the pass                                                    |
+| A folder, one-pass extract (compressed tar, 7z, RAR) | the plan pass notes it, the decode never sees it | the pass                                                    |
+| Several selected files of a sequential archive       | a link is never batched                          | the pass                                                    |
+| Move out of a zip                                    | the same copy                                    | the pass; the zip loses a source only once its links landed |
+| "Extract here"                                       | the same copy, into the folder it makes          | the pass                                                    |
+| Drag out to another app                              | `native_drag/fulfillment.rs` walks by itself     | its own last step, into the folder it just made             |
+| Copy from an archive into another zip                | a counted skip: our zips hold no links           | none                                                        |
+| An agent's copy                                      | left out, counted `link`, as before              | none                                                        |
+
+**What keeps anything from being written, dated, marked, or deleted through one:**
+
+1. **Order.** The driver (always the serial one: an archive serves one read at a time) is done, every leaf drained,
+   before the pass makes its first link. So no byte of this operation can follow a link of this operation.
+2. **A link never takes a folder's place.** Not under "Overwrite all", not on an answer: a folder at the name is a
+   counted skip, and nobody is asked. So a path the operation wrote through can't turn into a link later, neither for
+   this operation's own late steps (dates, undo) nor for another one extracting beside it.
+3. **A link lands like a file**: made on a `.cmdr-tmp-*` name, then renamed. A free name is taken without replacing, so
+   a disk that calls `X` and `x` (or two spellings of `é`) one name refuses; an entry this operation placed is never
+   replaced (`placed_entries.rs`).
+4. **A folder on the way is asked again.** Before a link is made in a folder, and before a folder gets its dates, every
+   folder below the destination is a real one (`Volume::entry_kind`, which never follows).
+5. **A folder that "already exists" is entered only as a real folder.** A create that meets an entry the listing didn't
+   show (another extract's link, a look-alike) asks what it is.
+6. **A link carries nothing.** No date, mode, flag, xattr, or quarantine is ever set on it.
+7. **What stood there from an earlier extract** is a leaf to the walk, whatever it points at (`../DETAILS.md` §
+   "Symlinks are opaque to a move"): a folder meeting it is a type clash, a file replaces the link itself.
+8. **Undo and a stop take links first** (they landed last), each as the link, checked by its target.
+
+**When it can't be made** the link is left out, counted, and named by its reason at the end, and a move keeps the whole
+source in the zip: the destination holds no links, the target can't be read (`cmdr-archive` `read/DETAILS.md` §
+"Links"), or something has its name. ❌ Never a stand-in file: an archive's link has no bytes to read
+(`VolumeError::NoContent`). A stopped or failed operation makes none of the links still waiting.
+
 ## A followed link never leads back up its own path
 
 **Decision**: before the merge walk descends into ANY folder, `cmdr_fs::volume::link_walk::descend_into` (the policy

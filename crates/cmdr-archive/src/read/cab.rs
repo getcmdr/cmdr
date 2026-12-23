@@ -379,7 +379,7 @@ fn entry(file: &CabFile, continuity: &Continuity, zone: &TimeZone) -> Result<(Ra
         // never cuts a name.
         name: String::new(),
         is_dir: false,
-        is_symlink: false,
+        link: None,
         size: Some(u64::from(file.size)),
         // A file has no compressed size of its own: it's a range of its folder's
         // one stream.

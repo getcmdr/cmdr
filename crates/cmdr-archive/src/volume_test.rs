@@ -243,6 +243,37 @@ async fn a_symlink_entry_surfaces_as_a_symlink_not_a_directory() {
     assert!(!listed.is_directory);
 }
 
+/// A copy asks the volume where a link points and makes it itself; whatever asks for the
+/// link's bytes gets none, ❌ never the target as a small text file.
+#[tokio::test]
+async fn a_symlink_entry_hands_out_its_target_and_no_bytes() {
+    let archive = TestArchive::from_bytes(zip_with_symlink());
+    let volume = archive.volume();
+    assert!(volume.links_land_last());
+
+    let target = volume.read_link_target(&at(volume.root(), "link.txt")).await;
+    assert_eq!(target.expect("reads"), Some(std::path::PathBuf::from("real.txt")));
+    let of_a_file = volume.read_link_target(&at(volume.root(), "real.txt")).await;
+    assert_eq!(of_a_file.expect("reads"), None);
+
+    let opened = volume.open_read_stream(&at(volume.root(), "link.txt")).await;
+    assert!(matches!(opened.map(drop), Err(VolumeError::NoContent(_))));
+}
+
+/// Nothing to make a link of is nothing to copy: one counted skip, ❌ never a failure of
+/// everything around it.
+#[tokio::test]
+async fn a_symlink_with_an_unusable_target_has_nothing_to_copy() {
+    use crate::test_fixtures::{LinkItem, LinksFormat, links_archive};
+    let items = [LinkItem::Link("nul", b"a\0b"), LinkItem::Link("empty", b"")];
+    let archive = TestArchive::from_bytes(links_archive(LinksFormat::Zip, &items));
+    let volume = archive.volume();
+    for name in ["nul", "empty"] {
+        let target = volume.read_link_target(&at(volume.root(), name)).await;
+        assert!(matches!(target, Err(VolumeError::NoContent(_))), "{name}: {target:?}");
+    }
+}
+
 #[test]
 fn a_pre_1970_mtime_maps_to_none() {
     // A zip can't encode a pre-1970 timestamp (DOS time floors at 1980), so the

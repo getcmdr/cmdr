@@ -27,6 +27,7 @@ use jiff::tz::TimeZone;
 use super::error::ArchiveError;
 use super::lha_codec;
 use super::lha_header::{self, Header, HeaderError, Method, Mtime, Step, crc16_update};
+use super::links::LinkTarget;
 use super::name_encoding::ByteEncoding;
 use super::raw::{MAX_TREE_NODES, RawEntry};
 use super::reader::{ArchiveEntryReader, pump_read};
@@ -173,11 +174,17 @@ fn entry(header: Header, data_offset: u64, names: &NameDecoder, zone: &TimeZone)
     let file_type = header.unix_mode.map(|mode| mode & S_IFMT);
     let is_symlink = file_type == Some(S_IFLNK);
     let mut name = names.path(&header);
-    // A link records its target after a `|` in its own name (`link|../target`);
-    // the target isn't anything a listing needs.
-    if is_symlink && let Some(bar) = name.find('|') {
+    // A link records its target after a `|` in its own name (`link|../target`).
+    let link = is_symlink.then(|| {
+        let Some(bar) = name.find('|') else {
+            return LinkTarget::Unreadable;
+        };
+        // LHa for UNIX spells a level 0 header's separators `\`, the target's too, and
+        // reads every `\` back as one.
+        let target = LinkTarget::of_text(&name[bar + 1..].replace('\\', "/"));
         name.truncate(bar);
-    }
+        target
+    });
     // `-lhd-` is a folder; so is a stored member with a folder name and no file
     // name, which some writers make for an empty folder.
     let is_dir = !is_symlink
@@ -198,7 +205,7 @@ fn entry(header: Header, data_offset: u64, names: &NameDecoder, zone: &TimeZone)
     let raw = RawEntry {
         name,
         is_dir,
-        is_symlink,
+        link,
         size: Some(size),
         compressed_size: header.compressed_size,
         modified,
@@ -264,8 +271,13 @@ impl NameDecoder {
             Some(units) => utf16_text(units),
             None => bytes_encoding.decode(&sep_ff(&header.file_name)),
         };
-        // The sanitizer collapses a doubled separator and drops a trailing one.
-        if dir.is_empty() { file } else { format!("{dir}/{file}") }
+        // A link's target runs across the split (`link|../`, then `target`), so the
+        // separator is never doubled: the sanitizer would mend a name, not a target.
+        if dir.is_empty() || dir.ends_with('/') {
+            format!("{dir}{file}")
+        } else {
+            format!("{dir}/{file}")
+        }
     }
 }
 
