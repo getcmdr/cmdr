@@ -53,7 +53,7 @@ fn eligible_bundle() -> Option<PathBuf> {
         log::debug!("Not refreshing the Local Network registration: this copy isn't in an Applications folder");
         return None;
     }
-    super::installer::running_bundle().ok()
+    crate::install_location::running_bundle().ok()
 }
 
 /// Why LaunchServices didn't take the re-registration.

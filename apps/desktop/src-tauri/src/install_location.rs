@@ -13,8 +13,11 @@
 //! ❌ Not the same question as `updater::platform::macos::bundle_location::classify`, which asks whether an update
 //! can be WRITTEN into the bundle. A copy in `~/Applications` is writable and installed; a copy on
 //! a mounted disk image is neither.
+//!
+//! Which `.app` bundle this process runs from ([`running_bundle`]) lives here too, for everyone who
+//! has to know.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 /// The name of an Applications folder, in both places one is allowed to live.
 const APPLICATIONS: &str = "Applications";
@@ -41,14 +44,35 @@ pub fn in_an_applications_folder(bundle_path: &Path, home: Option<&Path>) -> boo
 /// A copy that isn't a `.app` at all (a dev build out of `target/`) answers `false` for the same
 /// reason a copy in `~/Downloads` does: nothing should point at it.
 pub fn running_copy_is_installed() -> bool {
-    crate::updater::platform::installer::running_bundle()
-        .is_ok_and(|bundle| in_an_applications_folder(&bundle, dirs::home_dir().as_deref()))
+    running_bundle().is_ok_and(|bundle| in_an_applications_folder(&bundle, dirs::home_dir().as_deref()))
+}
+
+/// Finds the running app's `.app` bundle path by walking up from `current_exe()`.
+///
+/// One lookup for everyone who has to know what this copy is: the updater, `dock/`, `cli/`, and
+/// `analytics/`.
+pub(crate) fn running_bundle() -> Result<PathBuf, String> {
+    let exe = std::env::current_exe().map_err(|e| format!("Couldn't get current exe: {e}"))?;
+    find_app_bundle_above(&exe).ok_or_else(|| format!("Couldn't find .app bundle in path: {}", exe.display()))
+}
+
+/// Pure walk: returns the closest ancestor of `start` whose own segment ends in `.app`,
+/// or `None` if no such ancestor exists. Split out from [`running_bundle`] so it can
+/// be unit-tested without touching `current_exe()`.
+fn find_app_bundle_above(start: &Path) -> Option<PathBuf> {
+    let mut path = start;
+    while path.parent().is_some() {
+        if path.extension().is_some_and(|ext| ext == "app") {
+            return Some(path.to_path_buf());
+        }
+        path = path.parent()?;
+    }
+    None
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::path::PathBuf;
 
     fn home() -> PathBuf {
         PathBuf::from("/Users/test_user_12")
@@ -139,5 +163,40 @@ mod tests {
         // The suite runs out of `target/`, with no `.app` ancestor. Every feature gated on this
         // is therefore off in development without anything having to remember to switch it off.
         assert!(!running_copy_is_installed());
+    }
+
+    #[test]
+    fn find_app_bundle_above_returns_bundle_for_installed_layout() {
+        let exe = Path::new("/Applications/Cmdr.app/Contents/MacOS/Cmdr");
+        assert_eq!(
+            find_app_bundle_above(exe),
+            Some(PathBuf::from("/Applications/Cmdr.app"))
+        );
+    }
+
+    #[test]
+    fn find_app_bundle_above_returns_bundle_for_user_applications_layout() {
+        let exe = Path::new("/Users/test_user_12/Applications/Cmdr.app/Contents/MacOS/Cmdr");
+        assert_eq!(
+            find_app_bundle_above(exe),
+            Some(PathBuf::from("/Users/test_user_12/Applications/Cmdr.app"))
+        );
+    }
+
+    #[test]
+    fn find_app_bundle_above_returns_none_for_dev_target_layout() {
+        // Regression for the noisy auto-error-reports observed in v0.21.0: dev builds run from
+        // `target/<triple>/release/Cmdr` have no `.app` ancestor, so the installer can't possibly
+        // succeed. The wrapping `is_running_from_app_bundle()` gate uses exactly this distinction.
+        let exe = Path::new("/Users/test_user_12/code/cmdr/target/aarch64-apple-darwin/release/Cmdr");
+        assert_eq!(find_app_bundle_above(exe), None);
+    }
+
+    #[test]
+    fn find_app_bundle_above_returns_none_for_worktree_target_layout() {
+        let exe = Path::new(
+            "/Users/test_user_12/code/cmdr/.claude/worktrees/feature/target/aarch64-apple-darwin/release/Cmdr",
+        );
+        assert_eq!(find_app_bundle_above(exe), None);
     }
 }

@@ -44,7 +44,6 @@
     "file_system <-> volumes",
     "icons <-> platform",
     "icons <-> volumes",
-    "install_location <-> updater",
     "intl <-> menu",
     "intl <-> system_events",
     "listing_host <-> listing_index_sizes",

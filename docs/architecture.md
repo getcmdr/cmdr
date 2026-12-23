@@ -458,7 +458,7 @@ All under `apps/desktop/src-tauri/src/`.
   a raw `NSMenu` from an `applicationDockMenu:` we add to tao's app delegate. Runs inside an AppKit callback, so it may
   neither panic nor block. See `apps/desktop/src-tauri/src/dock/menu/CLAUDE.md`
 - `install_location.rs`: macOS-only. Whether the running copy of Cmdr sits in an Applications folder, the one question
-  the Dock pin and the reveal handler must not answer differently. Distinct from
+  the Dock pin and the reveal handler must not answer differently, and which `.app` bundle that copy is. Distinct from
   `updater/platform/macos/bundle_location.rs` (can an update be written into the bundle)
 - `quick_look/`: macOS-only `QLPreviewPanel` integration (Shift+Space)
 - `drag_image_detection.rs`: macOS method swizzle for drag image size detection

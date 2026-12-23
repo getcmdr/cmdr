@@ -10,7 +10,7 @@ the verified installer and hand it to the Tauri updater plugin as Restart quits 
   install this is and why some never update), `handoff.rs` (staging the installer, the exit hand-off), `manifest.rs`
   (re-exports `crates/cmdr-update-manifest/CLAUDE.md`, the reader the release gate also runs), `signature.rs` (both
   keys, the signed version), `advisories.rs`, `security_events.rs`.
-- `platform/`: the per-OS last step. `macos/` holds `installer.rs` (extraction, the sync, `running_bundle()`),
+- `platform/`: the per-OS last step. `macos/` holds `installer.rs` (extraction, the sync),
   `bundle_location.rs`, and `local_network_refresh.rs`; `plugin.rs` is the Windows and Linux hand-off. The code
   signature check is `crates/cmdr-update-trust/CLAUDE.md`.
 
