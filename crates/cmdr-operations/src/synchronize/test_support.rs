@@ -23,7 +23,7 @@ pub(super) const WAIT: Duration = Duration::from_secs(10);
 /// Two folders on two volumes, on an engine journaling into its own log.
 pub(super) struct Rig {
     pub(super) engine: TestOperations,
-    pub(super) log: TestOperationLog,
+    pub(super) log: Arc<TestOperationLog>,
     pub(super) left: Arc<dyn Volume>,
     pub(super) right: Arc<dyn Volume>,
     pub(super) left_id: &'static str,
@@ -48,7 +48,12 @@ impl Rig {
 
     /// Two in-memory volumes built by the caller.
     pub(super) async fn with(left: InMemoryVolume, right: InMemoryVolume) -> Self {
-        let log = TestOperationLog::opened("synchronize");
+        Self::with_log(left, right, Arc::new(TestOperationLog::opened("synchronize"))).await
+    }
+
+    /// [`Self::with`], journaling into `log`: a cell with many runs shares one, since each is a
+    /// database of its own.
+    pub(super) async fn with_log(left: InMemoryVolume, right: InMemoryVolume, log: Arc<TestOperationLog>) -> Self {
         let engine = TestOperations::journaling_into(&log);
         let left: Arc<dyn Volume> = Arc::new(left);
         let right: Arc<dyn Volume> = Arc::new(right);
@@ -78,7 +83,7 @@ impl Rig {
 
     /// [`Self::local_mem`] with the right volume built by the caller.
     pub(super) async fn local_mem_with(right: InMemoryVolume) -> Self {
-        let log = TestOperationLog::opened("synchronize-local");
+        let log = Arc::new(TestOperationLog::opened("synchronize-local"));
         let engine = TestOperations::journaling_into(&log);
         let tmp = TestDir::new("synchronize_local");
         let left = crate::host::testing::scratch_disk_root();
