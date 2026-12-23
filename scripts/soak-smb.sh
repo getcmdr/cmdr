@@ -12,7 +12,7 @@
 #   CMDR_SOAK_ITERATIONS=500 ./scripts/soak-smb.sh
 #
 # The test source is `smb_soak_copy_loop` in
-# `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_soak_test.rs`.
+# `crates/cmdr-operations/tests/backend_suites/smb_soak_test.rs`.
 
 set -euo pipefail
 
@@ -45,7 +45,7 @@ while IFS= read -r kv; do
 done <<< "$port_env"
 echo "SMB auth container: 127.0.0.1:${SMB_CONSUMER_AUTH_PORT}"
 
-cd "$REPO_ROOT/apps/desktop/src-tauri"
+cd "$REPO_ROOT"
 
 RUST_LOG="${RUST_LOG:-info}" \
-    cargo test --release --lib smb_soak_copy_loop -- --ignored --nocapture
+    cargo test --release -p cmdr-operations --test backend_suites smb_soak_copy_loop -- --ignored --nocapture

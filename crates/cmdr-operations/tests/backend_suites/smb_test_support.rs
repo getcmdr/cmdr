@@ -1,11 +1,11 @@
-//! What the app-side SMB suites reach the fixture containers through.
+//! What the SMB suites reach the fixture containers through.
 //!
 //! The fixtures themselves are `cmdr_smb::volume::testing`, shared with the
 //! backend's own suites so both sides seed, clean up, and hash the same way. The
 //! one thing that differs across the seam is the host: a backend test wants a
-//! `VolumeHost` that answers nothing, and an app test wants the real wiring, so
-//! the listing cache, the index, and the activity tracker see what the share
-//! reports.
+//! `VolumeHost` that answers nothing, and a suite wants the one its engine runs
+//! under (`suite_host.rs`). The app compiles this file too, over its real wiring,
+//! so its listing cache, index, and activity tracker see what the share reports.
 
 pub(crate) use cmdr_smb::volume::testing::*;
 
@@ -16,17 +16,17 @@ pub(crate) use std::sync::Arc;
 pub(crate) use std::sync::atomic::Ordering;
 pub(crate) use std::time::Duration;
 
-pub(crate) use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream, WatchCoverage};
+pub(crate) use cmdr_fs::volume::{Volume, VolumeError, VolumeReadStream};
 
 use super::network_transfer_test_support::place_on;
 use cmdr_smb::volume::SmbVolume;
 
-/// Connects to the fixture container's `public` share, wired to THIS app.
+/// Connects to the fixture container's `public` share, wired to this suite's host.
 ///
 /// Shadows the crate's detached-host builder of the same name, so a suite on
-/// this side gets the app's wiring by writing what it always wrote.
+/// this side gets its host's wiring by writing what it always wrote.
 pub(crate) async fn make_docker_volume() -> SmbVolume {
-    make_docker_volume_with_host(crate::volume_host::host()).await
+    make_docker_volume_with_host(super::suite_host::volume_host()).await
 }
 
 /// A live share and a scratch directory of its own on it, already created, in

@@ -322,7 +322,7 @@ async fn smb_integration_many_files_at_full_concurrency_land_intact() {
     let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let source_paths: Vec<_> = source_names
         .iter()
@@ -516,7 +516,7 @@ async fn smb_integration_a_wedged_copy_is_caught_and_names_its_phase() {
     let source_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local_dir.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let source_paths: Vec<_> = source_names
         .iter()

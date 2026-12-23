@@ -32,8 +32,8 @@ use super::outage_proxy_test_support::OutageProxy;
 use super::smb_test_support::*;
 use outage_cell_test_support::{ProgressTap, capture_warnings, explained, stall_report};
 
-use crate::test_support::{wait_until_async, wait_until_async_while_moving};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{wait_until_async, wait_until_async_while_moving};
 use cmdr_fs::volume::ConnectionState;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_operations::testing::{
@@ -188,7 +188,7 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
 
     let proxy = OutageProxy::start(guest_port()).await;
     let through_proxy: Arc<dyn Volume> =
-        Arc::new(make_docker_volume_through(proxy.port(), crate::volume_host::host()).await);
+        Arc::new(make_docker_volume_through(proxy.port(), super::suite_host::volume_host()).await);
     let copys_volume = Arc::clone(&through_proxy);
 
     let local = tempfile::TempDir::new().expect("a local source dir");
@@ -200,7 +200,7 @@ async fn copy_through_a_cut(conflict_resolution: ConflictResolution) {
     let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     // An engine of the cell's own: the copy runs on a state registered there.
@@ -352,7 +352,7 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
 
     let proxy = Arc::new(OutageProxy::start(guest_port()).await);
     let through_proxy: Arc<dyn Volume> =
-        Arc::new(make_docker_volume_through(proxy.port(), crate::volume_host::host()).await);
+        Arc::new(make_docker_volume_through(proxy.port(), super::suite_host::volume_host()).await);
 
     let local = tempfile::TempDir::new().expect("a local source dir");
     let big = content(0).into_iter().cycle().take(BIG_FILE_BYTES).collect::<Vec<u8>>();
@@ -360,7 +360,7 @@ async fn smb_integration_a_cancel_while_the_share_is_out_reports_at_once_and_rem
     let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let engine = TestOperations::new();
@@ -753,11 +753,13 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
         })
         .await;
     }
-    // The app's own wiring, so the copy runs at the app's SMB concurrency (a
+    // The suites' host, so the copy runs at the app's SMB concurrency (a
     // window of ten): the deadlock this cell found needed a wide window.
     let through: Arc<dyn Volume> = Arc::new(
         in_an_up_half(&share, "the copy's own connection", || async {
-            connect_flaky(crate::volume_host::host()).await.ok_or("no connection")
+            connect_flaky(super::suite_host::volume_host())
+                .await
+                .ok_or("no connection")
         })
         .await,
     );
@@ -772,7 +774,7 @@ async fn smb_integration_an_overwrite_copy_rides_out_a_share_that_keeps_going_aw
     let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "src",
         local.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let engine = TestOperations::new();
@@ -958,12 +960,13 @@ async fn smb_integration_a_download_carries_on_after_a_long_outage_instead_of_st
         .expect("the file on the share");
 
     let proxy = Arc::new(OutageProxy::start(guest_port()).await);
-    let share: Arc<dyn Volume> = Arc::new(make_docker_volume_through(proxy.port(), crate::volume_host::host()).await);
+    let share: Arc<dyn Volume> =
+        Arc::new(make_docker_volume_through(proxy.port(), super::suite_host::volume_host()).await);
     let local = tempfile::TempDir::new().expect("a local destination dir");
     let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "dest",
         local.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let engine = TestOperations::new();
@@ -1068,11 +1071,11 @@ async fn smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_sta
     let disk: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "source",
         local.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let proxy = Arc::new(OutageProxy::start(guest_port()).await);
-    let through = make_docker_volume_through(proxy.port(), crate::volume_host::host()).await;
+    let through = make_docker_volume_through(proxy.port(), super::suite_host::volume_host()).await;
     // Small enough that half the file holds several checkpoints.
     set_checkpoint_every(&through, 2 * 1024 * 1024);
     let share: Arc<dyn Volume> = Arc::new(through);

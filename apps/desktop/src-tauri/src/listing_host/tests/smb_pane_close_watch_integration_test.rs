@@ -10,6 +10,7 @@
 
 use crate::operations_host::backend_suites::smb_test_support::*;
 use cmdr_fs::app_path;
+use cmdr_fs::volume::WatchCoverage;
 use cmdr_smb::volume::ConnectionState;
 
 /// Regression: closing a pane's listing must NOT tear down the SMB watcher.

@@ -26,9 +26,9 @@ use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{
     assert_no_staging_litter, clean_deep, read_all, self_describing_bytes, sha256, tree_fingerprint,
 };
-use crate::operations_host::app_engine;
-use crate::test_support::TestDir;
+use super::suite_host::suite_engine;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 use cmdr_operations::testing::new_operation_state;
 use cmdr_operations::testing::{CollectorEventSink, WriteOperationState};
@@ -91,7 +91,11 @@ pub(super) async fn names_in(volume: &dyn Volume, dir: &Path) -> Vec<String> {
 /// A local volume rooted at a fresh temp dir. The `TestDir` has to outlive it.
 pub(super) fn local_volume(what: &str) -> (TestDir, Arc<dyn Volume>) {
     let dir = TestDir::new(what);
-    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*dir, crate::volume_host::host()));
+    let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "Local",
+        &*dir,
+        super::suite_host::volume_host(),
+    ));
     (dir, volume)
 }
 
@@ -143,7 +147,7 @@ pub(super) async fn transfer(
     policy: ConflictResolution,
 ) -> Finished {
     let events = Arc::new(CollectorEventSink::new());
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let config = VolumeCopyConfig {
         conflict_resolution: policy,
         ..VolumeCopyConfig::default()

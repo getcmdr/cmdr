@@ -12,8 +12,7 @@
 //! (`an_existing_decomposed_entry_keeps_its_exact_bytes`).
 //!
 //! The scenarios are backend-blind and live in
-//! `network_look_alike_test_support.rs` (the compress one in
-//! `network_archive_test_support.rs`); the cells stay here because the lane
+//! `network_look_alike_test_support.rs`; the cells stay here because the lane
 //! selects them by the `webdav_integration_` prefix. Twins:
 //! `sftp_look_alike_test.rs`, `smb_look_alike_test.rs`.
 

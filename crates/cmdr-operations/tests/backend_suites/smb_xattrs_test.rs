@@ -18,8 +18,8 @@ use cmdr_operations::testing::{LostMetadata, LostMetadataClass, MetadataLeftBehi
 
 use super::network_transfer_test_support::{RunningCopy, clean_deep, run_copy, run_copy_on, self_describing_bytes};
 use super::smb_test_support::*;
-use crate::file_system::VolumeManager;
-use crate::test_support::TestDir;
+use super::suite_host::SuiteVolumes;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
 use cmdr_operation_log::types::Initiator;
@@ -81,7 +81,7 @@ fn local_volume(dir: &TestDir) -> Arc<dyn Volume> {
     Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &**dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ))
 }
 
@@ -92,7 +92,7 @@ fn left_behind(copy: &RunningCopy) -> Option<MetadataLeftBehind> {
 }
 
 async fn fruit_fixture() -> (Arc<dyn Volume>, PathBuf) {
-    let volume = make_docker_volume_through(smb2::testing::fruit_port(), crate::volume_host::host()).await;
+    let volume = make_docker_volume_through(smb2::testing::fruit_port(), super::suite_host::volume_host()).await;
     let base = test_dir_name();
     ensure_clean(&volume, &base).await;
     volume
@@ -205,12 +205,12 @@ async fn smb_integration_a_share_without_streams_lands_the_copy_and_names_the_ta
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_rollback_takes_back_tagged_copies_on_the_share() {
     let log = TestOperationLog::new("smb-xattrs-rollback-journal");
-    let engine = crate::operations_host::test_engine_journaling_into(&log);
+    let engine = super::suite_host::engine_journaling_into(&log);
     let (remote, dir) = fruit_fixture().await;
     let dir = cmdr_operations::testing::std_view(remote.root()).join(dir);
     let source = decorated_tree("smb_xattrs_rollback");
     let local = local_volume(&source);
-    let vm = VolumeManager::new();
+    let vm = SuiteVolumes::new();
     vm.register(
         &cmdr_fs::testing::test_volume_id("smb-xattrs-rollback-source"),
         Arc::clone(&local),

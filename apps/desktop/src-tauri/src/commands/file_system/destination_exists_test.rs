@@ -3,7 +3,7 @@
 //! spelling, beside `path_exists`, which stays byte-exact.
 //!
 //! `InMemoryVolume` matches names byte for byte, like an SMB share. Real Samba:
-//! `operations_host/backend_suites/smb_look_alike_test.rs`.
+//! `operations_host/backend_suites/archive_routing_integration_test.rs`.
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;

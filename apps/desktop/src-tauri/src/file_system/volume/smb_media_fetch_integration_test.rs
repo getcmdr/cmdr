@@ -6,8 +6,8 @@
 //! Every test here is `#[ignore]`d so default runs skip it. Start the containers
 //! with `./apps/desktop/test/smb-servers/start.sh`, then run
 //! `cargo nextest run smb_integration --run-ignored all`. Shared helpers come
-//! from `operations_host::backend_suites::smb_test_support`, where the app's SMB suites keep
-//! their fixture wiring.
+//! from `operations_host::backend_suites::smb_test_support`, the fixture wiring the write engine's SMB
+//! suites share.
 
 use crate::operations_host::backend_suites::smb_test_support::*;
 

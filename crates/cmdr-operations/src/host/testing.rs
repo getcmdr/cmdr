@@ -44,6 +44,12 @@ use super::{
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
 
+/// How many operations the app runs at once on an SMB volume until the person moves the
+/// setting. The backend suites run at it (`tests/backend_suites/suite_host.rs`), since a
+/// window this wide is what some of their cells need; the app pins the two together
+/// (`backend_settings.rs`).
+pub const APP_SMB_WIDTH: usize = 10;
+
 /// Records every engine-wide fact it hears.
 // DEFAULT-OK: a recorder that has heard nothing yet is exactly empty lists.
 #[derive(Default)]

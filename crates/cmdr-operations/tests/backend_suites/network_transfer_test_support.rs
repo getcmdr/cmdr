@@ -28,9 +28,9 @@ use cmdr_operation_log::types::OperationId;
 use sha2::{Digest, Sha256};
 
 use super::network_gated_source_test_support::{CANCEL_PAYLOAD_BYTES, gated_upload};
-use crate::operations_host::app_engine;
-use crate::test_support::TestDir;
+use super::suite_host::suite_engine;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::Operations;
@@ -223,7 +223,7 @@ impl RunningCopy {
     /// event and after every cleanup the driver owns. Anything the destination
     /// still holds at that point, it means to hold.
     pub(super) async fn settle(&self) {
-        crate::test_support::wait_until_async(budget(SETTLE_BUDGET), "the copy to settle", || {
+        cmdr_fs::testing::wait_until_async(budget(SETTLE_BUDGET), "the copy to settle", || {
             !self.events.settled.lock_ignore_poison().is_empty()
         })
         .await;
@@ -250,7 +250,7 @@ impl RunningCopy {
     /// is indistinguishable from a slow container. Ending the wait the moment
     /// the copy settles turns that case into a sentence about what the copy did.
     async fn await_one_conflict(&self) -> WriteConflictEvent {
-        crate::test_support::wait_until_async(
+        cmdr_fs::testing::wait_until_async(
             budget(CONFLICT_BUDGET),
             "the copy to raise its clash or settle without one",
             || {
@@ -314,7 +314,7 @@ pub(super) async fn start_copy<S: CopySource>(
     dest_path: PathBuf,
     config: VolumeCopyConfig,
 ) -> RunningCopy {
-    start_copy_on(app_engine(), label, source, source_paths, dest, dest_path, config).await
+    start_copy_on(suite_engine(), label, source, source_paths, dest, dest_path, config).await
 }
 
 /// [`start_copy`] on `engine`, for a cell that runs its copy on an engine of
@@ -363,6 +363,7 @@ pub(super) async fn start_copy_on<S: CopySource>(
 /// Starts one copy from two registered volume ids through `start_volume_copy`:
 /// the registry resolves both ends and anchors `dest_path`, the way the
 /// transfer dialog's copy starts.
+#[allow(dead_code, reason = "the app's phone cells call it, which compile this file too")]
 pub(super) async fn start_copy_by_id(
     label: &str,
     source_volume_id: String,
@@ -374,7 +375,7 @@ pub(super) async fn start_copy_by_id(
     let collector = Arc::new(CollectorEventSink::new());
     let events: Arc<dyn OperationEventSink> = collector.clone();
 
-    let started = app_engine()
+    let started = suite_engine()
         .start_volume_copy(
             events,
             source_volume_id,
@@ -389,7 +390,7 @@ pub(super) async fn start_copy_by_id(
         .unwrap_or_else(|e| panic!("{label}: the copy must START; it was refused with {e:?}"));
 
     RunningCopy {
-        engine: app_engine().clone(),
+        engine: suite_engine().clone(),
         events: collector,
         operation_id: OperationId::from_wire(started.operation_id),
         label: label.to_string(),
@@ -404,7 +405,7 @@ pub(super) async fn run_copy<S: CopySource>(
     dest: Arc<dyn Volume>,
     dest_path: PathBuf,
 ) -> RunningCopy {
-    run_copy_on(app_engine(), label, source, source_paths, dest, dest_path).await
+    run_copy_on(suite_engine(), label, source, source_paths, dest, dest_path).await
 }
 
 /// [`run_copy`] on `engine`; see [`start_copy_on`].
@@ -502,7 +503,7 @@ pub(super) async fn a_directory_tree_lands_intact_on_the_server(remote: Arc<dyn 
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     // The fingerprint at the SOURCE end, taken through the volume the copy reads
@@ -568,7 +569,7 @@ pub(super) async fn a_seeded_tree_lands_intact_off_the_server(remote: Arc<dyn Vo
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -619,7 +620,7 @@ pub(super) async fn a_cancelled_upload_leaves_nothing_behind(remote: Arc<dyn Vol
     // run — bytes offered, nothing ingested — satisfy every "nothing was left
     // behind" claim below without a byte ever landing.
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(
+    cmdr_fs::testing::wait_until_async(
         budget(SETTLE_BUDGET),
         "the upload to get two chunks into the server",
         || source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2,
@@ -688,7 +689,7 @@ pub(super) async fn an_overwrite_answer_replaces_the_destination_bytes(remote: A
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     // `Stop` is what makes the driver ask rather than decide, which is the whole
@@ -758,7 +759,7 @@ pub(super) async fn a_pre_existing_destination_still_probes_each_name(remote: Ar
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let running = start_copy(
@@ -842,7 +843,7 @@ pub(super) async fn awkward_names_survive_a_round_trip(remote: Arc<dyn Volume>, 
     let source: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*out_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let expected = tree_fingerprint(source.as_ref(), Path::new("names")).await;
     assert_eq!(
@@ -869,7 +870,7 @@ pub(super) async fn awkward_names_survive_a_round_trip(remote: Arc<dyn Volume>, 
     let back: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*back_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         "awkward-names-off-server",

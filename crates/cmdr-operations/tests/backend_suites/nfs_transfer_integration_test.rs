@@ -30,8 +30,8 @@ use super::network_transfer_test_support::{
     budget, clean_deep, read_all, run_copy, self_describing_bytes, sha256, start_copy,
 };
 use super::nfs_test_support::fixture;
-use crate::ignore_poison::IgnorePoison;
-use crate::test_support::TestDir;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalPosixVolume;
 
 /// Big enough to cross several WRITE and READ chunks rather than ride in one
@@ -45,7 +45,7 @@ fn local_volume(dir: &TestDir) -> Arc<dyn Volume> {
     Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &**dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ))
 }
 
@@ -182,7 +182,7 @@ async fn nfs_integration_a_paused_upload_resumes_and_lands() {
     )
     .await;
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the upload", || {
+    cmdr_fs::testing::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the upload", || {
         source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2
     })
     .await;

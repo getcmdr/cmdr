@@ -35,7 +35,7 @@ use super::network_transfer_test_support::{
     run_copy, self_describing_bytes, sha256,
 };
 use super::sftp_test_support::{SftpFixture, fixture, fixture_on};
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalPosixVolume;
 
 /// Big enough to cross the read and write windows rather than ride in one
@@ -67,7 +67,7 @@ async fn sftp_integration_copying_off_a_server_lands_every_byte() {
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -117,7 +117,7 @@ async fn sftp_integration_copying_onto_a_server_lands_every_byte() {
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     local
         .create_file(
@@ -244,7 +244,7 @@ async fn sftp_integration_a_tagged_upload_reports_its_tags_and_an_untagged_one_n
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let left_behind = |copy: &super::network_transfer_test_support::RunningCopy| {

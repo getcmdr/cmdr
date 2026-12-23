@@ -10,7 +10,7 @@
 //! This pairs with `smb_soak_test.rs`.
 
 use super::smb_test_support::*;
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::smb_volume_id;
 use cmdr_fs::volume::{StreamLength, WriteMode};
@@ -100,10 +100,10 @@ async fn smb_integration_copy_100_unique_files_no_cross_contamination() {
     let dest_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "dest",
         local_dir.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
     let config = VolumeCopyConfig::default();
 
@@ -300,7 +300,7 @@ async fn connect_docker_smb_volume(port: u16, mount_label: &str) -> SmbVolume {
         MountAnchor::at_share_root(&mount_path),
         &volume_id,
         params,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     )
     .await
     .unwrap_or_else(|e| panic!("connect to 127.0.0.1:{port} failed: {e:?}"))
@@ -363,7 +363,7 @@ async fn run_concurrent_write_pass(
 
     log::info!(
         "regression: pre-uploading {} to {unique_prefix}",
-        crate::pluralize::pluralize(n_conflicts as u64, "conflicting file")
+        cmdr_fs::pluralize::pluralize(n_conflicts as u64, "conflicting file")
     );
     for i in 0..n_conflicts {
         let name = format!("f_{i:04}.bin");
@@ -389,14 +389,14 @@ async fn run_concurrent_write_pass(
     let src_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
         "regression-src",
         local_dir.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let dst_vol: Arc<dyn Volume> = vol.clone() as Arc<dyn Volume>;
     let source_rel_paths: Vec<PathBuf> = (0..n_files)
         .map(|i| local_dir.path().join(format!("f_{i:04}.bin")))
         .collect();
 
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
     let config = VolumeCopyConfig {
         conflict_resolution: cmdr_operations::ConflictResolution::OverwriteSmaller,
@@ -504,8 +504,8 @@ async fn smb_integration_concurrent_streaming_writes_no_deadlock() {
         .and_then(|v| v.parse().ok())
         .unwrap_or(10494);
     let logger = install_mutex_capture_logger();
-    let prior_concurrency = crate::file_system::smb_concurrency();
-    crate::file_system::set_smb_concurrency(8);
+    let prior_concurrency = super::suite_host::smb_concurrency();
+    super::suite_host::set_smb_concurrency(8);
 
     let vol = Arc::new(connect_docker_smb_volume(port, "cmdr-regression-maxreadsize").await);
     let mount_path = cmdr_operations::testing::std_view(vol.root());
@@ -523,7 +523,7 @@ async fn smb_integration_concurrent_streaming_writes_no_deadlock() {
     .await;
 
     // Always restore concurrency, even on panic, before resuming the unwind.
-    crate::file_system::set_smb_concurrency(prior_concurrency);
+    super::suite_host::set_smb_concurrency(prior_concurrency);
     if let Err(p) = result {
         std::panic::resume_unwind(p);
     }

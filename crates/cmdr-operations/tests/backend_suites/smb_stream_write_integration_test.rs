@@ -39,7 +39,7 @@ async fn smb_integration_write_from_stream_local_source_large_file() {
     std::fs::write(local_tmp.join("import-large.bin"), &data).unwrap();
 
     let local_vol =
-        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), super::suite_host::volume_host());
 
     let smb_path = format!("{}/import-large.bin", dir);
     let progress_calls = AtomicUsize::new(0);
@@ -126,7 +126,7 @@ async fn smb_integration_staged_write_of_a_name_at_the_byte_limit_lands() {
     let local_tmp = TestDir::new("smb-long-name");
     std::fs::write(local_tmp.join("book.epub"), &data).unwrap();
     let local_vol =
-        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), super::suite_host::volume_host());
 
     for name in [
         format!("{}.epub", "a".repeat(250)),
@@ -194,7 +194,7 @@ async fn smb_integration_staged_write_of_a_name_past_the_byte_limit_is_an_invali
     let local_tmp = TestDir::new("smb-too-long-name");
     std::fs::write(local_tmp.join("book.epub"), &data).unwrap();
     let local_vol =
-        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), crate::volume_host::host());
+        cmdr_local::LocalVolume::local_folder("local-src", local_tmp.to_path_buf(), super::suite_host::volume_host());
 
     // 150 Greek letters: 300 bytes, which a Windows server would hold (150
     // UTF-16 units) but a Linux one can't.

@@ -18,7 +18,7 @@ use cmdr_fs::volume::conformance::{SOURCE_DATE_SECS, assert_write_from_stream_ke
 
 use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{clean_deep, run_copy, self_describing_bytes};
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 
 /// What `path` lists as its modification date, which the scenarios insist on.
@@ -55,7 +55,7 @@ pub(super) async fn a_copy_onto_the_server_keeps_the_source_date(
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -144,7 +144,7 @@ pub(super) async fn copied_folders_onto_the_server_keep_their_dates(
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -182,7 +182,7 @@ pub(super) async fn copied_folders_off_the_server_keep_their_dates(remote: Arc<d
     let seed: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Seed",
         &*seed_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         "dated-folders-seed",
@@ -219,7 +219,7 @@ pub(super) async fn copied_folders_off_the_server_keep_their_dates(remote: Arc<d
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         "dated-folders-off-server",
@@ -276,7 +276,7 @@ pub(super) async fn a_copy_off_the_server_keeps_the_date_it_lists(remote: Arc<dy
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         "dated-off-server",
@@ -350,7 +350,7 @@ pub(super) async fn a_copy_onto_the_server_keeps_the_creation_dates(remote: Arc<
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*fixture,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -437,7 +437,7 @@ pub(super) async fn a_copy_off_the_server_keeps_the_creation_dates(remote: Arc<d
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         "birth-off-server",
