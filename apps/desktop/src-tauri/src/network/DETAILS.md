@@ -476,7 +476,8 @@ mount-table watcher and GVFS watch), off the calling thread.
 - **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share; on
   Linux the GVFS shares its watch last saw are in it too),
   both stores, and `fresh_discovered_hosts`. A server any manual entry or share-history row already is (by
-  `SmbServer::is`) is skipped, and the write re-checks by id under `STORE_LOCK`, so passes are idempotent.
+  `SmbServer::is`) is skipped, and the write asks the entries again under `STORE_LOCK`, so passes are idempotent and two
+  running at once never save one server twice.
 - **Keyed by the mount's own spelling, port included**, ❌ never by `smb_share_parent::made_host`'s resolved address,
   which flips between an IP and a `.local` name with discovery timing (launches would save one NAS again and again). An
   mDNS service name in `statfs` is no hostname, so it's keyed by its `.local` one (`service_name_to_hostname`), which
