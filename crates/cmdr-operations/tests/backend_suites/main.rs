@@ -39,6 +39,8 @@ mod network_look_alike_test_support;
 mod network_move_drift_test_support;
 mod network_safety_test_support;
 mod network_semantics_test_support;
+// A mirror that swaps a folder and a file, finished and stopped partway.
+mod network_mirror_test_support;
 // Filing onto a server, each item under its own name, then undone.
 mod network_named_leaves_test_support;
 // "A copy keeps the source's date", onto a server and off it, for every backend.

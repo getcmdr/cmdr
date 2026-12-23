@@ -2,12 +2,14 @@
 //! whose old entry goes for good. ❗ However it ends, the old entry or its full replacement is
 //! there under its name.
 //!
-//! 1. The old entry is looked at again, whole. Anything the review didn't name in it, that
-//!    changed since, or that no path reaches, holds the replacement back, and nothing is touched.
-//! 2. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
+//! 1. Whether the copies would land anything is asked again, since the run may have worked for hours
+//!    since its start.
+//! 2. The old entry is looked at again, whole. Anything the review didn't name in it, that changed
+//!    since, or that no path reaches, holds the replacement back, and nothing is touched.
+//! 3. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
 //!    settle (`in_flight_sweep.rs`).
-//! 3. Its copies run, every batch of them.
-//! 4. A complete replacement lets the reviewed files go, each checked once more, and the folders
+//! 4. Its copies run, every batch of them.
+//! 5. A complete replacement lets the reviewed files go, each checked once more, and the folders
 //!    once they're empty: ❌ never the whole tree. What's left is kept beside it. Anything less
 //!    than complete brings the old entry back to its name, and what had landed is kept beside it.
 //!
