@@ -1951,18 +1951,24 @@
     "screenshot": "transfer-error-source_not_connected.png"
   },
   "errors.write.noLongerConnected.title": "Not connected anymore",
-  "errors.write.noLongerConnected.message": "The phone or server holding these files isn’t connected anymore, so nothing has changed.",
-  "errors.write.noLongerConnected.suggestion": "Plug the phone back in, or open the server from the volume switcher, then try again.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected anymore, so nothing has changed.} other {The drive, phone, or server holding these files isn’t connected anymore, so nothing has changed.}}",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Reconnect the drive, phone, or server, then try again.} other {Reconnect the drive, phone, or server, then try again.}}",
   "@errors.write.noLongerConnected.title": {
-    "description": "Title of the copy, move, or delete error dialog when the phone or server holding the selected files was connected earlier but isn't any more (a phone unplugged while its search results were still on screen), so the operation didn't start. Distinct from errors.write.notConnected.title (\"Not connected yet\", for one Cmdr never connected) and from \"Device disconnected\" (a connection that dropped mid-operation). Plain text.",
+    "description": "Title of the copy, move, or delete error dialog when the drive, phone, or server holding the selected files was connected earlier but isn't any more (a USB drive or phone unplugged while its files were still on screen), so the operation didn't start. Distinct from errors.write.notConnected.title (\"Not connected yet\", for one Cmdr never connected) and from \"Device disconnected\" (a connection that dropped mid-operation). Plain text.",
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "@errors.write.noLongerConnected.message": {
-    "description": "Body of the copy, move, or delete error dialog when the phone or server that holds the selected files is no longer connected. Cmdr refused before reading or changing anything, and the end of the sentence promises that. Plain text, a raw errors.* string (no ICU). It has to read right for copy, move, and delete alike, so don't name one action.",
+    "description": "Body of the copy, move, or delete error dialog when the drive, phone, or server that holds the selected files is no longer connected. By then Cmdr can't tell which of the three it was, so the sentence names them all. Cmdr refused before reading or changing anything, and the end of the sentence promises that. Plain text, a raw errors.* string (no ICU). It has to read right for copy, move, and delete alike, so don't name one action.",
+    "identicalBranches": {
+      "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
+    },
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "@errors.write.noLongerConnected.suggestion": {
-    "description": "Recovery suggestion in the same dialog. A phone comes back by plugging its cable in again; a server by choosing it in the \"volume switcher\", the dropdown at the top of each pane where a person picks a drive, phone, or server (use the same term as the commands.paneLeftVolumeChooser.label key). Plain text.",
+    "description": "Recovery suggestion in the same dialog. \"Reconnect\" has to fit all three: a drive or phone is plugged in again, a server is opened again. Plain text.",
+    "identicalBranches": {
+      "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
+    },
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "errors.write.destinationExists.title": "File already exists",

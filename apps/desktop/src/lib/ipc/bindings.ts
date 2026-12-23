@@ -1511,10 +1511,10 @@ export const commands = {
       | { type: 'destination_not_connected'; path: string }
       /**
        *  The volume holding the sources left the registry, and nothing lists or
-       *  saves it any more: a phone that was unplugged, or a server that went
-       *  away, typically under a search-results pane still showing its files.
-       *  Refused before anything is read. `path` is the first source as the
-       *  caller sent it.
+       *  saves it any more: a USB drive or phone that was unplugged, or a server
+       *  that went away, under a pane still showing its files. With the volume
+       *  gone, nothing here says which it was. Refused before anything is read.
+       *  `path` is the first source as the caller sent it.
        *
        *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
        *  the volume switcher" would send the user looking for one. ❌ Never a bare
@@ -32283,10 +32283,10 @@ export type WriteOperationError =
   | { type: 'destination_not_connected'; path: string }
   /**
    *  The volume holding the sources left the registry, and nothing lists or
-   *  saves it any more: a phone that was unplugged, or a server that went
-   *  away, typically under a search-results pane still showing its files.
-   *  Refused before anything is read. `path` is the first source as the
-   *  caller sent it.
+   *  saves it any more: a USB drive or phone that was unplugged, or a server
+   *  that went away, under a pane still showing its files. With the volume
+   *  gone, nothing here says which it was. Refused before anything is read.
+   *  `path` is the first source as the caller sent it.
    *
    *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
    *  the volume switcher" would send the user looking for one. ❌ Never a bare

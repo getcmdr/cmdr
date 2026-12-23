@@ -640,9 +640,12 @@
   "@fileOperations.transferDialog.scanRetry": {
     "description": "Button beside the message about a size scan that couldn't finish. Starts the scan over. Short control label."
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "The phone or server holding these files isn’t connected anymore, so Cmdr can’t copy from it.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected anymore, so Cmdr can’t copy from it.} other {The drive, phone, or server holding these files isn’t connected anymore, so Cmdr can’t copy from it.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "description": "Shown in the copy or move dialog, in place of the file and size counts' usual notice, when the phone or server the selected files live on is no longer connected (typically a phone unplugged while its search results were still on screen). There's no 'Try again' button and the confirm button is disabled, because neither can help until the device or server is back. Says 'copy' even in the move dialog, since reading the files is the part that can't happen."
+    "description": "Shown in the copy or move dialog, in place of the file and size counts' usual notice, when the drive, phone, or server the selected files live on is no longer connected (typically a USB drive or phone unplugged while its files were still on screen). By then Cmdr can't tell which of the three it was, so the sentence names them all. There's no 'Try again' button and the confirm button is disabled, because neither can help until the drive, phone, or server is back. Says 'copy' even in the move dialog, since reading the files is the part that can't happen.",
+    "identicalBranches": {
+      "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
+    }
   },
   "fileOperations.transferDialog.conflictsUnknown": "We couldn’t check what’s already at the destination. You’ll be asked about anything that clashes.",
   "@fileOperations.transferDialog.conflictsUnknown": {

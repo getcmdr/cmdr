@@ -457,11 +457,9 @@ describe('getUserFriendlyMessage', () => {
       const message = getUserFriendlyMessage(error, 'copy')
       expect(message.title).toBe('Not connected anymore')
       expect(message.message).toBe(
-        'The phone or server holding these files isn’t connected anymore, so nothing has changed.',
+        'The drive, phone, or server holding these files isn’t connected anymore, so nothing has changed.',
       )
-      expect(message.suggestion).toBe(
-        'Plug the phone back in, or open the server from the volume switcher, then try again.',
-      )
+      expect(message.suggestion).toBe('Reconnect the drive, phone, or server, then try again.')
       expect(getErrorDisplayMeta(error)).toEqual({ category: 'needs_action', retryHint: false })
     })
 
