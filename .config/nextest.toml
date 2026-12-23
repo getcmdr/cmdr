@@ -233,6 +233,15 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# A drive pulled in the middle of a batch rename, on a real APFS image
+# (`cmdr-operations`'s `rename::real_image`, macOS-only, `#[ignore]`d). Same group; 60 s, since
+# the test attaches and detaches two images, with a remount each.
+# allowed-unmatched-nextest-filter: macos-only, hdiutil and diskutil have no Linux counterpart
+filter = 'test(rename::real_image::)'
+test-group = 'disk-image'
+slow-timeout = { period = "60s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # Change attributes' mount wall on a real APFS image (`cmdr-operations`'s `attributes::real_image`,
 # macOS-only, `#[ignore]`d): a recursive change of a folder holding a mounted drive changes the
 # folder's own items and never enters the drive. Same group and 30 s cap as the delete's.
