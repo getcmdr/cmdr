@@ -2,7 +2,7 @@
 
 The crates.io release of `rfd` 0.18.0 (checksum `c4b9d485…bed93`, as `Cargo.lock` pinned it; upstream
 `PolyMeilex/rfd` at `2d35d7d0`), swapped in through the root `Cargo.toml`'s `[patch.crates-io]`. It reaches the app
-through `tauri-plugin-dialog` 2.9.0. Everything here is the published package byte for byte, apart from the three changes
+through `tauri-plugin-dialog` 2.9.0. Everything here is the published package byte for byte, apart from the four changes
 below and the one file left out:
 
 - `Cargo.lock`: a path dependency resolves through the workspace lockfile, so it was never read, and `osv` would scan
@@ -48,9 +48,16 @@ and, when it was refused, says a restart fixes it. A flag keeps the public API u
 a third state without changing every signature `tauri-plugin-dialog` calls. Goes with Change 2, or earlier if upstream
 grows a typed way to say the panel was refused.
 
+## Change 4: Escape answers a translated Cancel
+
+`src/backend/macos/message_dialog.rs`, marked `CMDR-PATCH`: the second button of an `OkCancelCustom` alert gets the Escape
+key equivalent. AppKit gives it only to a button whose title is the English "Cancel", so a translated one left Escape
+dead. The app's `confirmDialog` (`apps/desktop/src/lib/utils/confirm-dialog.ts`) asks through this. Cmdr's own addition,
+not upstream; `apps/desktop/src-tauri/src/commands/confirm_dialog.rs` does the same for its own alert.
+
 ## Dropping it
 
-Each change goes when an rfd release carries it (and `tauri-plugin-dialog` reaches that release); with all three gone,
+Each change goes when an rfd release carries it (and `tauri-plugin-dialog` reaches that release); with all four gone,
 delete this folder, its `[patch.crates-io]` line, and its `exclude` entry. Keep the weak link in `build.rs` for as long
 as Catalina is the floor. `desktop-rust-vendor-patch-applied` fails as soon as a bump past 0.18.0 makes cargo resolve
 crates.io again.
