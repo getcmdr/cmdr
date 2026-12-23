@@ -376,7 +376,17 @@ pub struct FakeVolumeProvider {
     mount_kinds: RwLock<std::collections::HashMap<PathBuf, FakeMountKind>>,
     /// Inverted so `Default` means a table that reads fine.
     table_unreadable: RwLock<bool>,
+    /// Runs on the next [`VolumeProvider::mount_identity`] read; see `on_identity_read`.
+    #[cfg(test)]
+    identity_hook: RwLock<Option<ReadHook>>,
+    /// Runs on the next [`VolumeProvider::volume_used_bytes`] read; see `on_space_read`.
+    #[cfg(test)]
+    space_hook: RwLock<Option<ReadHook>>,
 }
+
+/// What a test runs, once, when the index asks the host something.
+#[cfg(test)]
+type ReadHook = Box<dyn FnOnce() + Send + Sync>;
 
 /// A fake mount's `(source, fs_type)`, as [`FakeVolumeProvider::set_mount_kind`] set it.
 #[cfg(any(test, feature = "testing"))]
@@ -384,6 +394,20 @@ type FakeMountKind = (Option<String>, Option<String>);
 
 #[cfg(any(test, feature = "testing"))]
 impl FakeVolumeProvider {
+    /// Run `hook` the next time the index reads a mount's identity, which a start does
+    /// right before it takes the volume's slot: the one place a test can get in between.
+    #[cfg(test)]
+    pub(crate) fn on_identity_read(&self, hook: impl FnOnce() + Send + Sync + 'static) {
+        *self.identity_hook.write_ignore_poison() = Some(Box::new(hook));
+    }
+
+    /// Run `hook` the next time the index reads a volume's used space, which a scan start
+    /// does with the volume's manager out of the registry and its ground already taken.
+    #[cfg(test)]
+    pub(crate) fn on_space_read(&self, hook: impl FnOnce() + Send + Sync + 'static) {
+        *self.space_hook.write_ignore_poison() = Some(Box::new(hook));
+    }
+
     /// An empty host, wrapped for injection.
     pub fn shared() -> Arc<Self> {
         Arc::new(Self::default())
@@ -456,6 +480,15 @@ impl FakeVolumeProvider {
     }
 }
 
+/// Run a hook and disarm it, with its lock already released: the hook may read the host too.
+#[cfg(test)]
+fn run_once(slot: &RwLock<Option<ReadHook>>) {
+    let hook = slot.write_ignore_poison().take();
+    if let Some(hook) = hook {
+        hook();
+    }
+}
+
 #[cfg(any(test, feature = "testing"))]
 impl VolumeProvider for FakeVolumeProvider {
     fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
@@ -490,6 +523,8 @@ impl VolumeProvider for FakeVolumeProvider {
     }
 
     fn mount_identity(&self, root: &Path) -> Option<MountIdentity> {
+        #[cfg(test)]
+        run_once(&self.identity_hook);
         self.mounts.read_ignore_poison().get(root).copied()
     }
 
@@ -531,6 +566,8 @@ impl VolumeProvider for FakeVolumeProvider {
     }
 
     fn volume_used_bytes(&self, _path: &Path) -> Option<u64> {
+        #[cfg(test)]
+        run_once(&self.space_hook);
         None
     }
 

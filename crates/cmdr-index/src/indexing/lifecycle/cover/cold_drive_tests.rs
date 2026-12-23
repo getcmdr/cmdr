@@ -296,6 +296,10 @@ mod rescans;
 /// Turning a drive's indexing off and back on faster than a teardown finishes.
 mod toggles;
 
+/// Turning a drive's indexing off and back on while the walk the stop cancelled still
+/// holds the drive.
+mod off_on;
+
 /// Stopping a removable drive's index for an eject, whatever window it lands in.
 mod removals;
 

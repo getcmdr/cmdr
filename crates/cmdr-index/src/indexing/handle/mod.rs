@@ -447,7 +447,7 @@ impl Index {
         // pass it; off, so a concurrent reconnect can't slip in behind the stop.
         crate::indexing::lifecycle::master::set_master_enabled(enabled);
         if !enabled {
-            state::stop_all_indexing();
+            crate::indexing::lifecycle::master::stop_every_drive();
         }
     }
 

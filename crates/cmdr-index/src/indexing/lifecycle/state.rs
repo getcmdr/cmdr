@@ -57,12 +57,14 @@ mod scan_control;
 mod space_pause;
 mod startup;
 mod supervisor;
+mod sweep;
 mod teardown;
 mod walk_database;
 
 pub use auto_start::{should_auto_start, should_auto_start_indexing};
 pub(crate) use freshness_bridge::{apply_freshness_event, bump_current_epoch_for, get_freshness};
 pub(crate) use queries::registered_mtp_volume_ids_for_device;
+use queries::started_as;
 pub(in crate::indexing::lifecycle) use queries::stays_paused_for_space;
 pub(crate) use queries::{
     all_registered_volume_ids, awaits_its_first_scan, index_failure, is_active_and_staying, is_being_torn_down,
@@ -75,7 +77,9 @@ pub(crate) use relocation::follow_the_move;
 #[cfg(any(test, feature = "testing"))]
 pub use reservation::reserve_initializing_index_for_test;
 pub(crate) use reservation::{is_initializing_phase, try_reserve_initializing_phase};
-pub(in crate::indexing::lifecycle) use scan_control::{Handover, off_the_registry, resume_the_phases};
+pub(in crate::indexing::lifecycle) use scan_control::{
+    Handover, off_the_registry, resume_the_phases, run_the_owed_scan,
+};
 pub use scan_control::{force_scan, stop_scan, trigger_verification};
 #[cfg(test)]
 pub(crate) use scan_control::{rescan_with_phases_owed_for_test, set_ground_in_flux_for_test, while_detached_for_test};
@@ -93,9 +97,11 @@ pub(crate) use startup::{
 #[cfg(test)]
 pub(crate) use supervisor::fail_index_for_test;
 pub(crate) use supervisor::spawn_failure_supervisor;
+pub(crate) use sweep::stop_all_indexing;
+pub(in crate::indexing::lifecycle) use sweep::stop_all_indexing_while;
 pub(crate) use teardown::reset_to_not_indexed;
 pub use teardown::{RemovableStop, clear_every_index, disable_drive_index_persist_intent};
-pub(crate) use teardown::{clear_index, stop_all_indexing, stop_removable_volume};
+pub(crate) use teardown::{clear_index, stop_removable_volume};
 #[cfg(test)]
 pub(crate) use teardown::{stop_indexing, while_stopping_for_test};
 

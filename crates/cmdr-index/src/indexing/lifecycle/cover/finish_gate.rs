@@ -1,6 +1,6 @@
-//! Parks a walk thread between its last write and its release: the rows it wrote
-//! are on their way to the database, and the branch set hasn't heard the walk
-//! ended. Test builds only.
+//! Parks a walk between its last write and its release: the rows it wrote are on
+//! their way to the database, and nothing has heard the walk ended (the branch set
+//! for a cover walk, the claim table for a whole-volume scan). Test builds only.
 //!
 //! A stop that lands in that gap meets rows on disk for ground the walk still
 //! holds, and nothing joins the walk thread, so the gap is a one-in-dozens race
@@ -72,9 +72,10 @@ impl Drop for FinishGate {
     }
 }
 
-/// Called on the walk thread between the walk and its release: parks there if a
-/// gate is armed for the volume, until the test releases it.
-pub(super) fn arrive(volume_id: &str) {
+/// Called between a walk and its release (a cover walk's thread, or the task that ends a
+/// whole-volume scan): parks there if a gate is armed for the volume, until the test
+/// releases it. Blocks, so an async caller goes through `spawn_blocking`.
+pub(in crate::indexing::lifecycle) fn arrive(volume_id: &str) {
     let state = {
         let mut armed = ARMED.lock_ignore_poison();
         let Some(index) = armed.iter().position(|(id, _)| id == volume_id) else {

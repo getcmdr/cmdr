@@ -35,6 +35,14 @@
 //! A relaunch already resumes the volume and settles it, so a stored window would
 //! buy no behavior — it would only describe a wait nobody is still waiting on.
 //!
+//! ## Ground somebody else holds doesn't wait for the clock
+//!
+//! A machine leaves ground another walk holds to that walk, and stops short when nothing
+//! else is left. Turning a drive off and straight back on during its first index does
+//! exactly that: the walk the stop cancelled still holds what the new machine wants. That
+//! ground has a moment it comes free, so [`wait_for_the_ground`] notes the volume and the
+//! walk's ending resumes it ([`the_ground_came_free`]), with the ladder still behind it.
+//!
 //! ## The rule that makes it safe
 //!
 //! **Two machines walking one volume is the failure the whole subsystem is built
@@ -51,7 +59,7 @@ use std::time::Duration;
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::manager::PhaseResume;
-use super::{master, state};
+use super::{cover, master, state};
 
 /// How long to wait before each successive attempt. The last entry repeats
 /// forever; see the module docs for why each step is what it is.
@@ -68,6 +76,9 @@ struct RetryWindow {
     opened_at: u64,
     /// Index into [`BACKOFF`], saturated at its last entry.
     step: usize,
+    /// Whether the ground it stopped short of was another walk's, so that walk's ending
+    /// resumes it.
+    waits_for_ground: bool,
 }
 
 impl RetryWindow {
@@ -105,7 +116,47 @@ pub(in crate::indexing::lifecycle) fn arm(volume_id: &str, now: u64) {
         .or_insert(RetryWindow {
             opened_at: now,
             step: 0,
+            waits_for_ground: false,
         });
+}
+
+/// Have the walk that holds any of `left` resume this volume when it ends. Asked by a
+/// machine that just armed its ladder with `left` still to walk; a no-op when nobody holds
+/// it.
+pub(in crate::indexing::lifecycle) fn wait_for_the_ground(volume_id: &str, left: &[String]) {
+    let held = || !cover::ground_being_walked(volume_id, left).is_empty();
+    if !held() {
+        return;
+    }
+    if let Some(window) = WAITING.lock_ignore_poison().get_mut(volume_id) {
+        window.waits_for_ground = true;
+    }
+    // The walk can end between the question and the note, and then nobody would answer it.
+    if !held() {
+        the_ground_came_free(volume_id);
+    }
+}
+
+/// A walk on this volume let its ground go: resume the first index that was waiting for it.
+///
+/// Spawned, like the owed rescan it runs beside (`rescan_request::run_if_owed`): the caller
+/// can be a walk's own thread, which still holds the volume. ❌ It never ends the ladder: a
+/// volume whose manager is out for a moment answers "nothing to cover", and the ladder is
+/// what comes back for it.
+pub(in crate::indexing::lifecycle) fn the_ground_came_free(volume_id: &str) {
+    let waited = WAITING
+        .lock_ignore_poison()
+        .get_mut(volume_id)
+        .is_some_and(|window| std::mem::take(&mut window.waits_for_ground));
+    if !waited || !master::master_enabled() {
+        return;
+    }
+    let volume_id = volume_id.to_string();
+    crate::indexing::host::runtime::spawn(async move {
+        if state::resume_the_phases(&volume_id) == PhaseResume::Started {
+            log::info!("Completion retry: the walk in '{volume_id}'s way ended, so its phases pick the rest up now");
+        }
+    });
 }
 
 /// Take this volume's attempt if its window has elapsed.

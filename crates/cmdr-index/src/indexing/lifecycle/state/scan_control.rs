@@ -16,7 +16,8 @@ use super::{INDEX_REGISTRY, IndexInstance, IndexPhase};
 use crate::indexing::hold::HoldKind;
 use crate::indexing::lifecycle::cover;
 use crate::indexing::lifecycle::manager::{IndexManager, PhaseResume};
-use crate::indexing::lifecycle::rescan_request::{RescanOutcome, ScanStartError};
+use crate::indexing::lifecycle::master;
+use crate::indexing::lifecycle::rescan_request::{self, RescanOutcome, ScanStartError};
 use crate::indexing::reconcile::verifier;
 
 /// Flip a Running volume's "a bulk producer owns this ground" flag, so a test can pin
@@ -156,36 +157,92 @@ pub fn force_scan(volume_id: &str) -> Result<RescanOutcome, String> {
     // falsely marking the index complete — so a NAS "Rescan now" indexed zero
     // entries.
     let detached = off_the_registry(volume_id, "a manual rescan (force_scan)", |mgr| {
-        cover::remember_rescan(volume_id);
-        match mgr.force_rescan("manual start") {
-            Ok(()) | Err(ScanStartError::AlreadyScanning) => {
-                cover::forget_rescan(volume_id);
-                Ok(RescanOutcome::Started)
-            }
-            Err(ScanStartError::GroundBeingWalked) => {
-                log::info!("force_scan: '{volume_id}' is being walked; its scan runs when that walk ends");
-                Ok(RescanOutcome::DeferredUntilSearchEnds)
-            }
-            Err(ScanStartError::GroundBeingRewritten) => {
-                log::info!("force_scan: '{volume_id}' is being rebuilt; its scan runs when that run ends");
-                Ok(RescanOutcome::DeferredUntilScanEnds)
-            }
-            Err(ScanStartError::Internal(diagnostic)) => {
-                cover::forget_rescan(volume_id);
-                Err(diagnostic)
-            }
-        }
+        scan_or_remember(volume_id, mgr, "manual start")
     })?;
     match detached {
         Handover::Restored(result) => result,
         Handover::TornDownWhileAway(result) => {
             log::info!("force_scan: '{volume_id}' was torn down during scan start; the teardown ran instead");
-            // Whatever we just promised, this volume stopped indexing while we
-            // were detached; a request left behind would rescan a drive nobody
-            // is indexing any more.
-            cover::forget_rescan(volume_id);
+            // Whatever we just promised went with the teardown, and a request left behind
+            // would rescan a drive nobody is indexing any more. ❌ Not a bare `forget`: a
+            // start behind that teardown may be waiting for a walk of its own by now.
+            forget_a_rescan_nobody_will_run(volume_id);
             result
         }
+    }
+}
+
+/// Try the scan, leaving it remembered when a holder is in the way. The request is recorded
+/// first and dropped by an attempt that got somewhere ([`force_scan`] says why).
+fn scan_or_remember(volume_id: &str, mgr: &mut IndexManager, trigger: &str) -> Result<RescanOutcome, String> {
+    cover::remember_rescan(volume_id);
+    match mgr.force_rescan(trigger) {
+        Ok(()) | Err(ScanStartError::AlreadyScanning) => {
+            cover::forget_rescan(volume_id);
+            Ok(RescanOutcome::Started)
+        }
+        Err(ScanStartError::GroundBeingWalked) => {
+            log::info!("'{volume_id}' is being walked; its scan ({trigger}) runs when that walk ends");
+            Ok(RescanOutcome::DeferredUntilSearchEnds)
+        }
+        Err(ScanStartError::GroundBeingRewritten) => {
+            log::info!("'{volume_id}' is being rebuilt; its scan ({trigger}) runs when that run ends");
+            Ok(RescanOutcome::DeferredUntilScanEnds)
+        }
+        Err(ScanStartError::Internal(diagnostic)) => {
+            cover::forget_rescan(volume_id);
+            Err(diagnostic)
+        }
+    }
+}
+
+/// Run the scan this volume remembers, if it still remembers one. `None` when there was
+/// nothing to run.
+///
+/// ⚠️ **The request is taken with the manager in hand, ❌ never before.** Taken first, a
+/// volume whose manager was out for a moment (a "Rescan now", a completion retry) or still
+/// standing up lost it, and with it the walk a start is waiting for. Left alone, it's asked
+/// about again by whoever ends that window: the handback, and the start itself.
+pub(in crate::indexing::lifecycle) fn run_the_owed_scan(volume_id: &str) -> Result<Option<RescanOutcome>, String> {
+    let ran = off_the_registry(volume_id, "a remembered scan", |mgr| {
+        if !cover::take_rescan(volume_id) {
+            return Ok(None);
+        }
+        // The master switch outranks a request made before it went off. Dropping the
+        // request rather than keeping it matches what master-off does to every other
+        // pending intent: the volumes to resume are recomputed from per-drive intent
+        // when it comes back on.
+        if !master::master_enabled() {
+            log::info!("Rescan request: dropping '{volume_id}'s remembered scan, drive indexing is off");
+            return Ok(None);
+        }
+        scan_or_remember(volume_id, mgr, "a remembered scan").map(Some)
+    });
+    match ran {
+        Ok(Handover::Restored(result)) => result,
+        Ok(Handover::TornDownWhileAway(_)) => {
+            forget_a_rescan_nobody_will_run(volume_id);
+            Ok(None)
+        }
+        Err(e) => {
+            forget_a_rescan_nobody_will_run(volume_id);
+            log::debug!("Rescan request: '{volume_id}' has no manager to scan with right now: {e}");
+            Ok(None)
+        }
+    }
+}
+
+/// Drop a remembered scan on a volume that isn't indexing any more, and keep it on one
+/// that is. Asked under the registry lock, which is what a start remembers its walk under
+/// too, so neither can miss the other.
+fn forget_a_rescan_nobody_will_run(volume_id: &str) {
+    let reg = INDEX_REGISTRY.lock_ignore_poison();
+    let alive = matches!(
+        reg.get(volume_id).map(|i| &i.phase),
+        Some(IndexPhase::Initializing { .. } | IndexPhase::Running(_) | IndexPhase::Detached { .. })
+    );
+    if !alive {
+        cover::forget_rescan(volume_id);
     }
 }
 
@@ -396,6 +453,9 @@ fn hand_the_manager_back(volume_id: &str, mgr: Box<IndexManager>, start_phases: 
                 // than its index truncated, and the machine starts here — on the far
                 // side of the registry restore, never inside the window above.
                 super::startup::start_pending_phases(volume_id);
+                // A holder that ended while the manager was out found nobody to run the
+                // scan it owed, so the handback asks again.
+                rescan_request::run_if_owed(volume_id);
             }
             Handover::Restored(())
         }

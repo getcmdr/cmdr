@@ -18,8 +18,9 @@ use super::{
 use crate::indexing::events::IndexEvent;
 use crate::indexing::lifecycle::freshness::{Freshness, FreshnessEvent};
 use crate::indexing::lifecycle::manager::{IndexManager, StartCause};
+use crate::indexing::lifecycle::rescan_request::{self, ScanStartError};
 use crate::indexing::lifecycle::signals::apply_freshness_event_on;
-use crate::indexing::lifecycle::{freshness, lifecycle_bus, master};
+use crate::indexing::lifecycle::{cover, freshness, lifecycle_bus, master};
 use crate::indexing::read::enrichment::ReadPool;
 use crate::indexing::read::pending_sizes::PendingSizes;
 use crate::indexing::store::IndexStore;
@@ -381,6 +382,18 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
         return Ok(());
     };
 
+    // The master switch again, now that this volume is one the switch going off can see: it
+    // moves first and then stops every REGISTERED volume, so a switch-off that landed
+    // between the check at the top and this reservation missed this one, and it would index
+    // on with indexing off.
+    if activation == Activation::IndexTheVolume && !master::master_enabled() {
+        log::info!("start_indexing: '{volume_id}' stops before it starts, drive indexing just went off");
+        if !work.cancel.is_cancelled() {
+            remove_instance_and_handles(volume_id);
+        }
+        return Ok(());
+    }
+
     // THIS start's stop signal, kept behind while `work` moves on into the manager.
     // It is what tells us, at the re-lock below, whether the slot we reserved is
     // still ours: a teardown that meets `Initializing` cancels it and frees the
@@ -445,6 +458,23 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
         // writer is the only thing that will write through it.
         Activation::WriterOnly => Ok(()),
     };
+    // Another walk still holds the drive: one the last stop cancelled and that hasn't
+    // noticed yet (a stop never waits for a walk), or a search's. ❌ Not a failure, which
+    // left the setting on with no index behind it until a relaunch (#2085). The volume
+    // comes up without its walk, and that walk is remembered below, in the critical section
+    // that installs the manager, so the holder's ending runs it.
+    let (scan_result, waits_for_its_walk) = match scan_result {
+        Err(ScanStartError::GroundBeingRewritten | ScanStartError::GroundBeingWalked) => (Ok(()), true),
+        // Impossible here (a fresh manager has no machine yet), and it would mean the walk
+        // this start wants is already running.
+        Err(ScanStartError::AlreadyScanning) => (Ok(()), false),
+        Err(ScanStartError::Internal(diagnostic)) => (Err(diagnostic), false),
+        Ok(()) => (Ok(()), false),
+    };
+    if waits_for_its_walk && !reservation.is_cancelled() {
+        log::info!("start_indexing: another walk still holds '{volume_id}'; its own runs when that one ends");
+        manager.report_the_wait();
+    }
     // Read before the manager moves into the registry: a volume the phase machine
     // is about to cover needs its branches back first, exactly like a search-built
     // one, and then the machine started on the far side of that.
@@ -473,6 +503,12 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             if let Some(instance) = reg.get_mut(volume_id) {
                 instance.phase = IndexPhase::Running(Box::new(manager));
             }
+            // ⚠️ Under the SAME lock, so a stop drops it (`forget_rescan`) whichever side of
+            // this it lands: one that came first cancelled this start and never gets here,
+            // one that comes after finds a running manager and forgets the walk as it drains.
+            if waits_for_its_walk {
+                cover::remember_rescan(volume_id);
+            }
             drop(reg);
             log::info!("start_indexing: done, '{volume_id}' IndexManager is Running");
 
@@ -492,6 +528,8 @@ fn start_the_volume(volume_id: &str, request: StartRequest) -> Result<(), String
             // when nothing verified them. ❌ Moving `branches::resumed_for` earlier is
             // not an equivalent fix: it restores the branch set but not the bump.
             start_pending_phases(volume_id);
+            // The holder may have ended before the walk was remembered, with nothing to run.
+            rescan_request::run_if_owed(volume_id);
 
             // Watch for a fatal storage failure: if the writer trips its signal, the
             // supervisor fails this volume (stop + `Failed` phase) instead of letting

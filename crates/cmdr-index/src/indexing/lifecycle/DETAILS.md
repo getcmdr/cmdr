@@ -21,9 +21,11 @@ concurrently without corrupting each other. Every invariant below holds independ
     `WriterOnly` start does: evict an index whose coverage this build refuses, and stamp/seed the empty one that
     replaces it.
   - `teardown.rs` — `stop_indexing`, `clear_index`, `clear_every_index`, `reset_to_not_indexed`,
-    `disable_drive_index_persist_intent`, `remove_instance_and_handles`, and `stop_all_indexing`, all sharing the
+    `disable_drive_index_persist_intent`, and `remove_instance_and_handles`, all sharing the
     withdraw-then-publish-`ShuttingDown`-then-drop-the-guard-then-drain ordering. Plus `stop_removable_volume`, the one
     stop that waits for the volume to be let go.
+  - `sweep.rs` — `stop_all_indexing` and the form the master switch uses, which gives up once the switch is back on (§
+    "The two indexing switches").
   - `relocation.rs` — `follow_the_move`, restarting a renamed drive at its new mount point (§ "A drive whose mount point
     moved").
   - `scan_control.rs` — `force_scan`, `stop_scan`, `trigger_verification`, plus `off_the_registry` and the
@@ -68,7 +70,8 @@ concurrently without corrupting each other. Every invariant below holds independ
   manager (a replay fallback, a live loop's backlog, the reconciler) comes back in through, re-resolving the manager by
   volume id. `manager/watch_rearm.rs` is its sibling for a watch the OS ended (`LiveLoopEnd::WatchLost`): it retires the
   dead watcher (only if it's still the lost one) and rescans, re-watches the branches, or re-checks a root that doesn't
-  answer, behind a per-volume backoff (`../watch/DETAILS.md` § "When the OS ends the watch").
+  answer, behind a per-volume backoff (`../watch/DETAILS.md` § "When the OS ends the watch"). `manager/wait.rs` is what
+  a volume says about itself while its walk waits for another one (§ "A start waits the same way").
 - **`manager/`'s submodules import what they use, and a top-level `use super::*` here is not free.** `cargo-modules`
   resolves such a glob to every item the parent re-exports, so each child gains a phantom edge to every sibling: while
   `start.rs` and `phased.rs` carried one, `manager.rs`'s seven child-only imports all printed as `manager` edges and
@@ -209,12 +212,17 @@ walking with nothing holding it (`manager/phased.rs`).
 A machine that runs out of passes with ground still on its frontier leaves the drive unmarked (`phases/DETAILS.md` §
 "Completion, derived rather than remembered" for when and why). `completion_retry.rs` is what goes back for it: an
 in-memory per-volume backoff of **1 min → 5 min → 15 min**, the last step repeating, each attempt being the ordinary
-resume. Three things wire it, and each is one line:
+resume. Four things wire it, and each is one line:
 
 - **Armed** by `Machine::finish`, only when the machine wasn't CANCELLED. A machine somebody stopped (a teardown, the
   master switch, `report_a_vanished_volume_if_that_is_what_happened`) didn't run out of passes, and retrying a drive
   nothing is indexing any more would wake it every minute until the app quits.
 - **Reset** by the completion sequence and by every teardown path, beside `cover::forget_rescan`.
+- **Resumed early** when the ground it stopped short of was another walk's: `Machine::finish` notes that
+  (`completion_retry::wait_for_the_ground`), and the walk's ending resumes the volume through
+  `rescan_request::run_if_owed`. Turning a drive off and straight back on during its first index gets here: the walk the
+  stop cancelled still holds the ground the new machine wants, which would otherwise wait out the first minute. Anchor:
+  `cover::cold_drive_tests::off_on::a_first_index_whose_ground_was_held_carries_on_when_it_comes_free`.
 - **Nudged** by the volume's own 30 s maintenance tick in `state/startup.rs`, which already carries
   `ClearAbandonedIfDue` for the same reason: a per-volume timer that dies with the writer channel, so ❌ nothing here
   invents a second scheduling concept.
@@ -614,6 +622,28 @@ search's walk and the phase machine, each still reading after the drain),
 `state::tests::a_removable_stop_waits_for_the_start_it_cancelled`,
 `state::tests::a_removable_stop_never_waits_on_a_drive_that_already_left`, and `hold::tests` (the wake, the per-kind
 counts, generations, and the linked cancel).
+
+## A stopped volume says nothing more
+
+`IndexManager::shutdown` reports `Idle` twice: at once, for whoever stopped the volume, and again after the drain, as
+this life's last word. The frontend keeps a step on screen until something reports its end, and the drain itself can
+still report steps (the writer finishing an aggregate).
+
+Whatever outlives `shutdown` therefore checks the volume's stop signal (`work.cancel`) before it reports anything. ❌
+The old order was the bug: a cancelled scan's completion task published `Aggregating` and `Reconciling` after the stop's
+`Idle` and then returned, so the popover showed "Catch up on recent changes" for the rest of the session (#2085). The
+three that outlive it:
+
+- **`scan_completion.rs`**: a stopped volume's walk records what it FINISHED, if the drain still has a writer to take
+  it, and reports nothing.
+- **`manager/network_scan.rs`**: the same, ahead of its three arms. ⚠️ Its cancel arm resets the volume by id
+  (`reset_to_not_indexed`), which would throw away the index a user had just turned back on.
+- **`phases/mod.rs`**: `Machine::finish` reports `Idle` only for a machine nobody stopped, since a new one may already
+  be reporting its own steps.
+
+The progress reporter of a whole-volume scan ends with the volume too (`ending_with`): the walk only NOTICES a stop, and
+a tick in between would put the live row back. Anchor:
+`cover::cold_drive_tests::off_on::a_stopped_walk_reports_nothing_after_the_stop`.
 
 ## A drive whose mount point moved (`state/relocation.rs`)
 
@@ -1165,6 +1195,38 @@ bound is that the volume waits for at most one walk, so five impatient clicks ar
   time, so a stopped drive is owed nothing
   (`cover::cold_drive_tests::rescans::a_drive_that_stopped_indexing_is_owed_no_rescan`).
 
+- **The request is spent with the manager in hand, ❌ never before** (`state::run_the_owed_scan`). A fire that finds the
+  manager out for something else leaves the request alone, and whoever ends that window asks again: the handback
+  (`hand_the_manager_back`), and a start once its manager is installed. Taken first, it was lost to a "Rescan now" or a
+  completion retry holding the manager for a moment. A volume that isn't indexing any more drops it, asked under the
+  registry lock. Anchor: `cover::cold_drive_tests::off_on::an_owed_walk_survives_meeting_a_detached_manager`.
+
+#### A start waits the same way
+
+A stop never waits for the walk it cancels, so a start right behind it can meet that walk still holding the volume: a
+cancel is a request, and one slow directory puts seconds between the two. The start used to FAIL on
+`GroundBeingRewritten` and take its instance down with it, so the setting read on with no index behind it until a
+relaunch (#2085). Now the refusal reaches `state/startup.rs` typed (`IndexManager::resume_or_scan` → `ScanStartError`),
+and either `GroundBeing…` keeps the instance and remembers its walk:
+
+- **The walk is remembered in the critical section that installs the manager as `Running`**, so a stop on either side of
+  it drops the walk: one that came first cancelled the start, one that comes after forgets it as it drains. The start
+  then asks `run_if_owed` itself, for a holder that ended before there was anything to run.
+- **It never reads `Fresh`** (`manager/wait.rs`). A journaled volume loads `Fresh` on the promise of a replay that isn't
+  running and nothing watches it, so it goes `Stale` and its epoch is bumped, which makes its rows read as stale too.
+  One loaded `Stale` stays so. One with no finished walk keeps the `Scanning` its start announced, ❌ not `Stale`: its
+  first walk is on its way, and a stale badge offers a rescan of an index that isn't there.
+- **It reports `Idle`**, since nothing works on it until its own walk starts.
+- **The old scan's ending touches nothing of the new life.** Everything it would report or reset it names by volume id,
+  which is the new instance's by then (§ "A stopped volume says nothing more").
+
+❌ Don't make the stop wait instead: only the removable stop may (§ "When a volume has been let go"), and a read that
+hangs outlasts any bound. A journal replay is the exception to the wait: it walks nothing, so it runs without the ground
+and logs it (`start_replay`). The old holder's writer is gone with its life, so the two can't write over each other.
+
+Anchors: `cover::cold_drive_tests::off_on`, which holds the old walk open with `cover/finish_gate.rs`, and
+`cover::network_tests::a_share_turned_off_and_on_during_its_first_scan_gets_a_new_scan`.
+
 ### What the walk leaves watched
 
 A walk that covered ground and left nothing watching it is a snapshot of a folder taken once, which is what the plan's
@@ -1366,12 +1428,26 @@ of a silent no-op: `enable_drive_index` → `EnableIndexingOutcome::IndexingDisa
 one shape to match), `start_indexing_for_smb` → `DriveIndexRefusal::IndexingDisabled` (refused BEFORE the os_mount
 upgrade, so a refused start can't clear the drive's `user_disabled` marker as a side effect).
 
-Toggling the master switch never writes per-drive intent, in either direction. Off runs `stop_all_indexing`, which is
-`stop_indexing` per volume and so leaves the markers alone (see `../transports/CLAUDE.md` for why that separation is
-load-bearing). On walks `master::drives_to_resume` (root plus every registered volume whose persisted intent says yes,
-minus the already-active ones) and routes each through the normal per-drive enable, so each transport's own gate still
-applies and an offline share simply waits for its reconnect resume. Net effect: any number of master toggles round-trips
-to exactly the set of drives the user chose.
+Toggling the master switch never writes per-drive intent, in either direction. Off runs `master::stop_every_drive`,
+which is `stop_indexing` per volume and so leaves the markers alone (see `../transports/CLAUDE.md` for why that
+separation is load-bearing). On walks `master::drives_to_resume` (root plus every registered volume whose persisted
+intent says yes, minus the already-active ones) and routes each through the normal per-drive enable, so each transport's
+own gate still applies and an offline share simply waits for its reconnect resume. Net effect: any number of master
+toggles round-trips to exactly the set of drives the user chose.
+
+**The last flip wins, however fast they come.** Three windows would let a drive disagree with the switch:
+
+- A start checks the switch, then registers its volume, and a switch-off landing in between sweeps past a drive it can't
+  see. So `start_the_volume` asks again once it has registered.
+- The off sweep drains one drive after another, up to seconds each, so the switch can be back on before the last one's
+  turn, and `drives_to_resume` already skipped that one as indexing. So the sweep (`master::stop_every_drive`) stops
+  stopping once the switch is on, and starts the drive it was on again.
+- A drive whose stop is claimed but not carried out still reads `is_active`, so `drives_to_resume` asks
+  `is_active_and_staying`.
+
+Anchors, in `cover::cold_drive_tests::off_on`: `a_start_overtaken_by_a_switch_off_indexes_nothing`,
+`a_switch_off_overtaken_by_a_switch_on_leaves_its_drives_indexing`, and
+`a_drive_about_to_stop_is_on_the_list_to_resume`.
 
 The FE mirrors this rather than re-deriving it: `getDriveIndexingEnabled()` (reactive settings) makes the per-drive
 badge menu and the `Indexing > Drive indexing` sub-rows render as overridden while the master is off.
