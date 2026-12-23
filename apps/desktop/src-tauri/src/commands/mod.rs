@@ -26,6 +26,7 @@ pub mod go_to_path;
 pub mod icons;
 pub mod importance;
 pub mod indexing;
+pub mod known_dialogs;
 pub mod licensing;
 pub mod logging;
 pub mod mcp;
