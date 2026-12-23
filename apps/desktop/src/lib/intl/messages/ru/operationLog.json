@@ -232,9 +232,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Оригинала больше нет, поэтому Cmdr сохранил эту копию, чтобы не удалить единственную оставшуюся.",
+  "operationLog.skipReason.originalGone": "Оригинала больше нет, или он изменился после копирования. Возможно, осталась только эта копия, поэтому Cmdr ее сохранил.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Этот объект исчез или изменился после упаковки: {path}. Возможно, единственная копия осталась в этом архиве, поэтому Cmdr его сохранил.",
   "@operationLog.skipReason.archiveOriginalGone": {

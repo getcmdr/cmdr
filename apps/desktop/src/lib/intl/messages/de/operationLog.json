@@ -235,9 +235,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Das Original ist weg, deshalb hat Cmdr diese Kopie behalten, statt die einzige verbliebene zu löschen.",
+  "operationLog.skipReason.originalGone": "Das Original ist weg oder hat sich seit dem Kopieren geändert. Diese Kopie ist vielleicht die einzige verbliebene, deshalb hat Cmdr sie behalten.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Seit dem Packen ist {path} verschwunden oder hat sich geändert. Dieses Archiv enthält vielleicht die einzige Kopie, deshalb hat Cmdr es behalten.",
   "@operationLog.skipReason.archiveOriginalGone": {

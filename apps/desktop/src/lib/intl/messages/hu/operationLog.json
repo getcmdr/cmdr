@@ -232,9 +232,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Az eredeti már nincs meg, ezért a Cmdr megtartotta ezt a másolatot, ahelyett hogy törölné az egyetlen megmaradt példányt.",
+  "operationLog.skipReason.originalGone": "Az eredeti már nincs meg, vagy megváltozott a másolás óta. Lehet, hogy ez az egyetlen megmaradt példány, ezért a Cmdr megtartotta.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Ez az elem már nincs meg, vagy megváltozott, mióta a Cmdr ebbe az archívumba tömörítette: {path}. Lehet, hogy ebben az archívumban van az egyetlen másolat, ezért a Cmdr megtartotta.",
   "@operationLog.skipReason.archiveOriginalGone": {

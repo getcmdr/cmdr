@@ -231,9 +231,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "原本的檔案已經不在了，所以 Cmdr 保留這個副本，而不是把僅剩的一份刪掉。",
+  "operationLog.skipReason.originalGone": "原本的檔案已經不在了，或是在拷貝之後有了變動。這個副本可能是僅剩的一份，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Cmdr 打包之後，{path} 已經不在了，或是有了變動。這個封存檔裡可能有僅存的副本，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.archiveOriginalGone": {

@@ -232,9 +232,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Оригіналу більше немає, тож Cmdr залишив цю копію, щоб не видалити єдину, яка лишилася.",
+  "operationLog.skipReason.originalGone": "Оригіналу більше немає, або він змінився після копіювання. Можливо, лишилася тільки ця копія, тож Cmdr залишив її.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Цей елемент зник або змінився, відколи Cmdr його запакував: {path}. Можливо, єдина копія лишилася в цьому архіві, тож Cmdr залишив архів.",
   "@operationLog.skipReason.archiveOriginalGone": {

@@ -231,9 +231,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "原文件已经没有了，所以 Cmdr 保留了这个副本，没有把唯一剩下的这一份删掉。",
+  "operationLog.skipReason.originalGone": "原文件已经不在了，或者在拷贝之后有了改动。这个副本可能是唯一剩下的一份，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Cmdr 打包之后，{path} 已经不在了，或者有了改动。这个压缩文件里可能有唯一的副本，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.archiveOriginalGone": {

@@ -233,9 +233,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "O original não existe mais, então o Cmdr manteve esta cópia em vez de apagar a única que restou.",
+  "operationLog.skipReason.originalGone": "O original não existe mais ou mudou depois da cópia. Talvez esta seja a única cópia que restou, então o Cmdr a manteve.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} não existe mais ou mudou depois que o Cmdr criou este arquivo compactado. Talvez a única cópia esteja aqui, então o Cmdr manteve o arquivo compactado.",
   "@operationLog.skipReason.archiveOriginalGone": {

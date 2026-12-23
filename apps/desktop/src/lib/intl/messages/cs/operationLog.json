@@ -232,9 +232,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Původní soubor už neexistuje, takže Cmdr tuto kopii ponechal, aby nesmazal jedinou, která zbyla.",
+  "operationLog.skipReason.originalGone": "Původní soubor už neexistuje nebo se od zkopírování změnil. Tato kopie může být poslední, která zbyla, takže ji Cmdr ponechal.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Tato položka zmizela nebo se změnila od chvíle, kdy ji Cmdr zabalil: {path}. V tomto archivu může být její jediná kopie, takže ho Cmdr ponechal.",
   "@operationLog.skipReason.archiveOriginalGone": {
