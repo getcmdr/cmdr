@@ -10,7 +10,7 @@ use cmdr_fs::rt::Runtime;
 
 use super::super::extract::ExtractStep;
 use super::super::source::{ArchiveByteSource, BytesSource};
-use super::super::tar_fixtures::{CODECS, FOLDER, Member, SYMLINK, file, link, member, open, tar_of};
+use super::super::tar_fixtures::{CODECS, FOLDER, Member, SYMLINK, file, link, member, open, parse, tar_of};
 use super::super::{ArchiveError, ArchiveFormat, ArchiveIndex, TarCodec};
 use super::MAX_REPEATED_BYTES;
 
@@ -666,5 +666,18 @@ async fn zeros_a_link_does_carry_are_its_data() {
             assert_eq!(archive.read("a").await.as_ref(), Ok(&data), "{codec:?}");
             assert_eq!(archive.read("b").await.as_ref(), Ok(&data), "{codec:?}");
         }
+    }
+}
+
+/// A damaged header after a link that claims a size is damage, ❌ never the link's
+/// data: its file read as the header's bytes.
+#[test]
+fn a_damaged_header_never_passes_for_a_links_data() {
+    let mut tar = tar_of(&[file("a", "contents"), link("l", "a").claims(512), file("next", "")]);
+    let next = 1024 + 512;
+    assert!(tar[next..].starts_with(b"next"));
+    tar[next] = b'N';
+    for codec in CODECS {
+        assert!(matches!(parse(codec, &tar), Err(ArchiveError::Corrupt(_))), "{codec:?}");
     }
 }

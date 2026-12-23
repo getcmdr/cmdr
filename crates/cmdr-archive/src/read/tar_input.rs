@@ -241,7 +241,10 @@ impl TarInput {
     fn link_has_data(&mut self) -> io::Result<bool> {
         self.look(2)?;
         let ends_here = self.ahead.iter().all(|byte| *byte == 0);
-        let has_data = self.header_at(0).is_none() && (self.is_pax || !ends_here);
+        // One whose checksum fails is damage to report, not the link's data.
+        let says_header = self.ahead.iter().skip(257).take(5).eq(b"ustar");
+        let is_header = says_header || self.header_at(0).is_some();
+        let has_data = !is_header && (self.is_pax || !ends_here);
         self.may_be_end = has_data && ends_here;
         Ok(has_data)
     }

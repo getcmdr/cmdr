@@ -767,12 +767,12 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
   every name sharing the file, as bsdtar extracts it. GNU tar ignores such data.
 - **A size with no data behind it** is what POSIX 1988 asked writers for. The `tar` crate takes a size at its word and
   would read the members after the link as its data, so `TarInput::link_has_data` looks at what follows: a header means
-  no data. What looks like the archive's end means the same, unless a pax header went by; then it's data if it holds
-  more than zeros or a member follows (`InputState::ends_in_links_zeros`, known only once the scan is through). bsdtar
-  3.7.2 believes every size in a pax tar and so loses the next member, or zeros the file at the archive's end; GNU tar
-  1.35 believes none. Two cases stay undecidable, and read as GNU tar has them: without a pax header, data that starts
-  with 1 KiB of zeros is the archive's end, and a link's data that starts with a tar header (the file is a tar itself)
-  is the next members.
+  no data, a damaged one (the `ustar` magic without the checksum) included, which then fails the archive. What looks
+  like the archive's end means the same, unless a pax header went by; then it's data if it holds more than zeros or a
+  member follows (`InputState::ends_in_links_zeros`, known only once the scan is through). bsdtar 3.7.2 believes every
+  size in a pax tar and so loses the next member, or zeros the file at the archive's end; GNU tar 1.35 believes none.
+  Two cases stay undecidable, and read as GNU tar has them: without a pax header, data that starts with 1 KiB of zeros
+  is the archive's end, and a link's data that starts with a tar header (the file is a tar itself) is the next members.
 - **A link with as much data as its file already has** leaves the file's in place. Honest data is the same, and a size
   that ran into the archive's end would replace it with zeros.
 - **Xattrs** come from the target when the link has none (GNU tar records them once; bsdtar repeats them), within the
