@@ -236,7 +236,8 @@ async fn plan_sources_with_context(
                 return Err(EditError::Cancelled);
             }
             if let Some(why) = unpackable(&meta) {
-                if source_paths.contains(&path) {
+                // A picked item's name in the archive is a single one.
+                if !inner.contains('/') {
                     left_out.note_top(&path, why, meta.is_directory);
                 } else {
                     left_out.note(&path, why);
