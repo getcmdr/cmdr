@@ -319,6 +319,54 @@ async fn the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus() {
         .unwrap();
 }
 
+/// ❗ A connection made while `gvfsd-fuse` is frozen asks whether its share is still there. Behind
+/// a look that never ends, each of them kept a blocking thread for good.
+#[test]
+fn a_look_that_never_answers_holds_up_no_other_thread() {
+    use std::sync::mpsc;
+
+    static READING: Mutex<Option<mpsc::Sender<()>>> = Mutex::new(None);
+    static THAW: Mutex<Option<mpsc::Receiver<()>>> = Mutex::new(None);
+    let (reading, is_reading) = mpsc::channel();
+    let (thaw, frozen) = mpsc::channel();
+    *READING.lock_ignore_poison() = Some(reading);
+    *THAW.lock_ignore_poison() = Some(frozen);
+    let folder = Arc::new(ShareFolder {
+        dir: "/run/user/1000/gvfs".to_string(),
+        read: |_| {
+            let frozen = THAW.lock_ignore_poison().take().expect("read once");
+            READING
+                .lock_ignore_poison()
+                .take()
+                .expect("read once")
+                .send(())
+                .unwrap();
+            frozen.recv().expect("thawed");
+            None
+        },
+        known: Mutex::default(),
+    });
+    let looking = std::thread::spawn({
+        let folder = Arc::clone(&folder);
+        move || folder.look()
+    });
+    is_reading.recv().unwrap();
+
+    let (answered, answer) = mpsc::channel();
+    let asking = std::thread::spawn({
+        let folder = Arc::clone(&folder);
+        move || {
+            folder.drop_if_gone(&share_path(&folder, SHARE));
+            answered.send(()).unwrap();
+        }
+    });
+    let in_time = answer.recv_timeout(Duration::from_secs(1));
+    thaw.send(()).unwrap();
+    looking.join().unwrap();
+    asking.join().unwrap();
+    assert!(in_time.is_ok(), "waited for the frozen folder");
+}
+
 /// The shares `smb_mounts` answers with, by path.
 fn smb_mount_paths() -> Vec<String> {
     let mounts = crate::volumes::smb_mounts().expect("the mount table is readable");

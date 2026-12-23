@@ -298,11 +298,15 @@ impl ShareFolder {
 
     /// Registers the shares that came since the last read, drops the ones that went, and
     /// tells the frontend. Answers the ones that came.
+    ///
+    /// ❗ Reads before it locks: a frozen `gvfsd-fuse` never answers, and everyone after `known`
+    /// ([`drop_if_gone`](Self::drop_if_gone), one blocking thread per connection made) would pile
+    /// up behind it.
     fn look(&self) -> Vec<String> {
-        let mut known = self.known.lock_ignore_poison();
         let Some(current) = self.read() else {
             return Vec::new();
         };
+        let mut known = self.known.lock_ignore_poison();
         super::gvfs_shares::note_listed(&current);
         if current == *known {
             return Vec::new();

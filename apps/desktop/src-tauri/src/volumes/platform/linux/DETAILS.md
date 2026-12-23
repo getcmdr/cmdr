@@ -78,7 +78,7 @@ covers a share anyone mounts or unmounts, Cmdr included.
   session serves the share again (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went
   away"). Without the connection on mount, a share remounted in the file manager would stay on the slow mount, and the
   copy would wait out its 15 minutes. `let_go_if_unmounted` lets go of a connection that lands after its share
-  unmounted, whichever path made it.
+  unmounted, whichever automatic path made it.
 - **Its server joins the Servers list**, as a CIFS share's does (`network/DETAILS.md` § "Servers behind mounted
   shares").
 - **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
