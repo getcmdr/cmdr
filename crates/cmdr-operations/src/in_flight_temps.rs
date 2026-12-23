@@ -24,7 +24,7 @@
 //! and the instance lock already keeps two processes off one data dir. What is
 //! recorded and still on disk at startup is ours.
 //!
-//! ## Four things get recorded, and only one of them is disposable
+//! ## Five things get recorded, and only one of them is disposable
 //!
 //! A **temp** (`.cmdr-tmp-*`) holds bytes on their way in; nothing else has
 //! them, so a leftover is garbage and goes. A **landing** is the same file once
@@ -38,7 +38,10 @@
 //! landed, and removing it would be the one unrecoverable mistake this whole
 //! module exists to prevent. A **staging directory** (`.cmdr-staging-<op>`) is a
 //! cross-filesystem move's half-built tree, which can be the only copy of
-//! everything in it when the drive left before Phase 3 ran.
+//! everything in it when the drive left before Phase 3 ran. A **parked item**
+//! (`.cmdr-bulk-rename-…`) is a whole file or folder a batch rename holds under a
+//! name of ours while two names swap (`in_flight_parked.rs`): a leftover one gets
+//! a name back, and is never removed.
 //!
 //! So a record carries its [`ItemKind`], and `in_flight_sweep.rs` acts per kind.
 //!
@@ -124,6 +127,7 @@ use super::held_volumes::is_switched_off;
 use super::state::WriteOperationState;
 use super::sync_primitives::{self as primitives, Mutex, MutexGuard, Once, mpsc, thread};
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::OperationLog;
 use log_writer::LogWriter;
 
 /// The persisted log's filename inside the app data dir.
@@ -208,14 +212,18 @@ struct LedgerInner {
     store: Mutex<Store>,
     /// Guards the one-time install of this ledger's volume-arrival listener.
     arrival_listener: Once,
+    /// The engine's operation log, whose rows follow an item a batch rename parked once the
+    /// sweep gave it a name (`in_flight_sweep_parked.rs`).
+    history: OperationLog,
 }
 
 impl Ledger {
-    /// A ledger with no log open and nothing recorded.
-    pub(super) fn new() -> Self {
+    /// A ledger with no log open and nothing recorded, beside `history`.
+    pub(super) fn new(history: OperationLog) -> Self {
         Self(Arc::new(LedgerInner {
             store: Mutex::new(Store::default()),
             arrival_listener: Once::new(),
+            history,
         }))
     }
 
@@ -455,15 +463,18 @@ pub(super) async fn track_in(
 /// ledgers (the in-memory one only for a temp, `is_temp`), its line queued and
 /// not waited for: a temp's.
 fn record<A: Listed>(state: &WriteOperationState, record: Record, absolute: A, is_temp: bool) -> TrackedRecord<A> {
-    let (tracked, mut store) = insert(state, record, absolute, is_temp);
-    append(&mut store, tracked.record.add_op(), &tracked.record);
+    if is_temp {
+        absolute.clone().list(state);
+    }
+    let mut store = Ledger::of(state).store();
+    store.recorded.insert(record.clone());
+    append(&mut store, record.add_op(), &record);
     drop(store);
-    tracked
+    TrackedRecord { record, absolute }
 }
 
 /// [`record`] for anything but a temp, with the writer telling `written`
-/// whether the line reached the log. Answers at once instead (`Some`) when
-/// there's no line to wait for, and `written` never runs.
+/// whether the line reached the log ([`Ledger::record_confirmed`]).
 fn record_confirmed<A: Listed>(
     state: &WriteOperationState,
     record: Record,
@@ -477,38 +488,11 @@ fn record_confirmed<A: Listed>(
             ..
         })
     );
-    let (tracked, mut store) = insert(state, record, absolute, is_temp);
-    let answered = match (&store.log, encode_line(tracked.record.add_op(), &tracked.record)) {
-        (None, _) if !store.keeps_a_log => Some(OnDisk::NotKept),
-        (None, _) | (Some(_), None) => Some(OnDisk::Missing),
-        (Some(log), Some(line)) => {
-            let length = line.len() as u64;
-            if log.append_then(line, written) {
-                store.logged_bytes += length;
-                None
-            } else {
-                Some(OnDisk::Missing)
-            }
-        }
-    };
-    drop(store);
-    (tracked, answered)
-}
-
-/// [`record`] and [`record_confirmed`]'s shared body: the in-memory halves,
-/// with the store still held for the line.
-fn insert<A: Listed>(
-    state: &WriteOperationState,
-    record: Record,
-    absolute: A,
-    is_temp: bool,
-) -> (TrackedRecord<A>, MutexGuard<'_, Store>) {
     if is_temp {
         absolute.clone().list(state);
     }
-    let mut store = Ledger::of(state).store();
-    store.recorded.insert(record.clone());
-    (TrackedRecord { record, absolute }, store)
+    let answered = Ledger::of(state).record_confirmed(&record, written);
+    (TrackedRecord { record, absolute }, answered)
 }
 
 /// The record the local engine's `kind` at `absolute` gets in `home`, every
@@ -629,6 +613,27 @@ impl SweepHandle {
 }
 
 impl Ledger {
+    /// Records `record`, with the writer telling `written` whether the line reached
+    /// the log. Answers at once instead (`Some`) when there's no line to wait for,
+    /// and `written` never runs.
+    fn record_confirmed(&self, record: &Record, written: impl FnOnce(bool) + Send + 'static) -> Option<OnDisk> {
+        let mut store = self.store();
+        store.recorded.insert(record.clone());
+        match (&store.log, encode_line(record.add_op(), record)) {
+            (None, _) if !store.keeps_a_log => Some(OnDisk::NotKept),
+            (None, _) | (Some(_), None) => Some(OnDisk::Missing),
+            (Some(log), Some(line)) => {
+                let length = line.len() as u64;
+                if log.append_then(line, written) {
+                    store.logged_bytes += length;
+                    None
+                } else {
+                    Some(OnDisk::Missing)
+                }
+            }
+        }
+    }
+
     /// Waits, at most [`FLUSH_WAIT`], for everything queued so far to reach the
     /// log file. The wait happens with the store released.
     fn flush_log(&self) {
@@ -754,6 +759,10 @@ mod log_writer;
 #[path = "in_flight_landing.rs"]
 mod landing;
 pub(super) use landing::{NotOnDisk, back_to_temp, hold_aside, hold_for_landing};
+
+#[path = "in_flight_parked.rs"]
+mod parked;
+pub(super) use parked::{Parked, ParkedItems};
 
 #[path = "in_flight_records.rs"]
 mod records;

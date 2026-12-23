@@ -65,3 +65,19 @@ pub enum KeptLeftover {
         kept_name: String,
     },
 }
+
+/// An item a batch rename, or its undo, left under a private name has a name again: Cmdr was
+/// cut off, or the drive went, while two names swapped or a name changed only its case.
+///
+/// ❗ Belongs to NO operation, like [`LeftoversKeptEvent`]: the leftover sweep found it
+/// (`crates/cmdr-operations/src/in_flight_sweep_parked.rs`), often before any window is there
+/// to hear it. Once per item: the record retires the moment the item has its name.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct RenamedItemBack {
+    /// The name it had before it was hidden (`IMG_1.JPG`).
+    pub name_before: String,
+    /// The name it has now: that one, the one it was on its way to, or, when both were
+    /// taken, a ` (recovered)` one.
+    pub name_now: String,
+}

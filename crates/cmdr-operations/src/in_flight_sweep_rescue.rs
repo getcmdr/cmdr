@@ -17,6 +17,8 @@ pub(super) enum Rescued {
     Landing,
     /// A landing's temp that isn't the size it was recorded at.
     UnprovenLanding,
+    /// An item a batch rename parked under a private name.
+    Parked,
 }
 
 /// Keeps an aside's (or a landing's) bytes under a ` (recovered)` name beside
@@ -76,6 +78,13 @@ pub(super) async fn keep_beside<S: Surface>(
                         "the new bytes for {} never finished landing, and the name is taken, so they're kept at {}",
                         LogPrivate::new(LogKind::FilePath, S::log_text(destination)),
                         LogPrivate::new(LogKind::FilePath, S::log_text(candidate.borrow()))
+                    ),
+                    Rescued::Parked => log::warn!(
+                        target: "copy",
+                        "a batch rename that was cut off left {} under a private name, and both its names are taken, \
+                         so it's kept at {}",
+                        LogPrivate::new(LogKind::Path, S::log_text(destination)),
+                        LogPrivate::new(LogKind::Path, S::log_text(candidate.borrow()))
                     ),
                     Rescued::UnprovenLanding => log::warn!(
                         target: "copy",

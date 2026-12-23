@@ -10,8 +10,8 @@ use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::host::{EngineEvents, InstantMutationFact, OperationErrorReport};
 use cmdr_operations::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 
 use super::wire::{self, VolumesBusyChanged, emit};
@@ -41,6 +41,9 @@ impl EngineEvents for DemoEngineEvents {
     fn leftovers_kept(&self, notice: LeftoversKeptEvent) {
         emit(&*self.sink, wire::LEFTOVERS_KEPT, &notice);
     }
+
+    /// Nothing outlives the page, so no crash leaves an item hidden for the next one to find.
+    fn renamed_item_back(&self, _notice: RenamedItemBack) {}
 
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
 

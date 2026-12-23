@@ -12,7 +12,7 @@ use std::borrow::Borrow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 
 use super::Outcome;
 use crate::carry::{Beside, Carried, ToTheEnd, carry, carry_back, keep_beside};
@@ -63,6 +63,8 @@ pub(super) trait Surface {
 
     /// The last name, as a person reads it (lossy), for the kind check and the notices.
     fn name_of(path: &Self::Path) -> Option<String>;
+    /// The last name as the operation log spells it, `None` for one it can't.
+    fn journal_name(path: &Self::Path) -> Option<String>;
     /// `path`'s text for a log line, which the caller marks (`LogPrivate::new`).
     fn log_text(path: &Self::Path) -> &Self::LogText;
     /// The bare ` (recovered)` sibling of `destination`, or `None` when it has none.
@@ -229,6 +231,12 @@ impl Surface for LocalSurface {
         path.file_name().map(|n| n.to_string_lossy().into_owned())
     }
 
+    fn journal_name(path: &Path) -> Option<String> {
+        Self::Path::file_name(path)
+            .and_then(|name| AppNameBuf::from_native_os(name).ok())
+            .map(|name| name.wire().into_owned())
+    }
+
     fn log_text(path: &Path) -> &Path {
         path
     }
@@ -346,6 +354,10 @@ impl Surface for VolumeSurface {
     /// `to_string_lossy` read for a name that isn't text.
     fn name_of(path: &AppPath) -> Option<String> {
         path.file_name().map(|name| name.shown().into_owned())
+    }
+
+    fn journal_name(path: &AppPath) -> Option<String> {
+        path.file_name().map(|name| name.wire().into_owned())
     }
 
     fn log_text(path: &AppPath) -> &AppPath {

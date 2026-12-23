@@ -143,10 +143,8 @@ impl TrackedItem {
             ItemHome::VolumeSpace { .. } => stored_volume_path(path, spelling),
             ItemHome::Local | ItemHome::Mount { .. } => Ok(RecordPath::Native(path.to_path_buf())),
         };
-        let destination = kind.destination().map(|d| in_home(d)).transpose()?;
+        let kind = kind.try_map_destination(|name| in_home(&name))?;
         let path = in_home(&path)?;
-        // `map_destination` asks exactly the kinds `destination` answers for.
-        let kind = kind.map_destination(move |_| destination.expect("a kind with a destination"));
         Ok(Self { kind, home, path })
     }
 }

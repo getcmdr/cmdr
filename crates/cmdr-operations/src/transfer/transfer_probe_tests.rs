@@ -21,7 +21,7 @@ use crate::test_support::placeholder_conflict;
 use crate::testing::TestOperations;
 use crate::testing::app_path_buf as at;
 use crate::types::WriteOperationPhase;
-use crate::types::{LeftoversKeptEvent, OperationsChanged};
+use crate::types::{LeftoversKeptEvent, OperationsChanged, RenamedItemBack};
 use crate::types::{
     WriteConflictCompareProgressEvent, WriteConflictComparedEvent, WriteOperationType, WriteProgressEvent,
 };
@@ -1017,6 +1017,7 @@ impl EngineEvents for TableWatchingEvents {
     fn volumes_busy_changed(&self, _volume_ids: Vec<String>) {}
     fn transfer_started(&self, _volume_ids: &[String]) {}
     fn transfer_finished(&self, _volume_ids: &[String]) {}
+    fn renamed_item_back(&self, _notice: RenamedItemBack) {}
     fn leftovers_kept(&self, _notice: LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
     fn rollback_settled(

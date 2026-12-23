@@ -22,6 +22,8 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_of};
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
 use crate::types::WriteSourceItemDoneEvent;
 
+mod cut_off_tests;
+mod dying_drive;
 mod stuck_undo_tests;
 
 const WAIT: Duration = Duration::from_secs(6);
@@ -429,27 +431,9 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
     {
         let what = format!("{} on {volume_id}", batch.label);
         let dir = TestDir::new("batch_order_disk");
-        for name in batch.before {
-            match name.strip_suffix('/') {
-                Some(folder) => {
-                    std::fs::create_dir(dir.join(folder)).expect("seed");
-                    std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
-                }
-                None => std::fs::write(dir.join(name), name).expect("seed"),
-            }
-        }
+        seed_on_disk(&dir, batch.before);
         let before = held_on_disk(&dir);
-        let rows = batch
-            .renames
-            .iter()
-            .enumerate()
-            .map(|(index, (from, to))| BulkRenameRow {
-                row_id: index.to_string(),
-                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
-                source: app_path_of(&dir.join(from)),
-                destination: app_path_of(&dir.join(to)),
-            })
-            .collect();
+        let rows = rows_on_disk(&dir, batch.renames);
         desk.engine
             .volumes()
             .register(volume_id, crate::host::testing::scratch_disk_root());
@@ -471,16 +455,7 @@ async fn on_the_disk_an_edited_item_and_a_taken_name_stay_and_are_counted() {
         for name in ["edited", "first", "fine"] {
             std::fs::write(dir.join(name), name).expect("seed");
         }
-        let rows = [("edited", "edited 2"), ("first", "taken"), ("fine", "fine 2")]
-            .iter()
-            .enumerate()
-            .map(|(index, (from, to))| BulkRenameRow {
-                row_id: index.to_string(),
-                expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
-                source: app_path_of(&dir.join(from)),
-                destination: app_path_of(&dir.join(to)),
-            })
-            .collect();
+        let rows = rows_on_disk(&dir, &[("edited", "edited 2"), ("first", "taken"), ("fine", "fine 2")]);
         std::fs::write(dir.join("edited"), "saved over").expect("an edit");
         std::fs::write(dir.join("taken"), "a newcomer").expect("a newcomer");
         let engine = TestOperations::new();
@@ -507,6 +482,33 @@ async fn on_the_disk_an_edited_item_and_a_taken_name_stay_and_are_counted() {
             "{volume_id}"
         );
     }
+}
+
+/// [`seeded`]'s items in a folder on the disk.
+fn seed_on_disk(dir: &Path, items: &[&str]) {
+    for name in items {
+        match name.strip_suffix('/') {
+            Some(folder) => {
+                std::fs::create_dir(dir.join(folder)).expect("seed");
+                std::fs::write(dir.join(folder).join(format!("was {folder}")), folder).expect("seed");
+            }
+            None => std::fs::write(dir.join(name), name).expect("seed"),
+        }
+    }
+}
+
+/// [`rows`] for a folder on the disk.
+fn rows_on_disk(dir: &Path, renames: &[(&str, &str)]) -> Vec<BulkRenameRow> {
+    renames
+        .iter()
+        .enumerate()
+        .map(|(index, (from, to))| BulkRenameRow {
+            row_id: index.to_string(),
+            expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+            source: app_path_of(&dir.join(from)),
+            destination: app_path_of(&dir.join(to)),
+        })
+        .collect()
 }
 
 /// [`holds`] for a folder on the disk.

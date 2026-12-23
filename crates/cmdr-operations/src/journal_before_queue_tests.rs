@@ -21,7 +21,7 @@ use crate::host::testing::FakeVolumes;
 use crate::host::{EngineEvents, InstantMutationFact, OperationErrorReport};
 use crate::testing::{CollectorEventSink, compress_start, rename_target};
 use crate::types::{
-    ConflictResolution, LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent,
+    ConflictResolution, LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
     WriteConflictComparedEvent, WriteProgressEvent,
 };
 
@@ -46,6 +46,7 @@ impl EngineEvents for JournalAsTheyLeave {
     fn volumes_busy_changed(&self, _: Vec<String>) {}
     fn transfer_started(&self, _: &[String]) {}
     fn transfer_finished(&self, _: &[String]) {}
+    fn renamed_item_back(&self, _: RenamedItemBack) {}
     fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _: InstantMutationFact) {}
     fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}

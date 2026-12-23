@@ -18,8 +18,8 @@ use cmdr_operations::host::{
     TreeFailure,
 };
 use cmdr_operations::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 
 /// Typed `volumes-busy-changed` Tauri event. Wraps the busy volume-ID list in a
@@ -84,6 +84,10 @@ impl EngineEvents for TauriEngineEvents {
         if let Err(e) = wire::LeftoversKept(notice).emit(app) {
             log::warn!(target: "copy", "couldn't tell the frontend about the kept leftovers: {e}");
         }
+    }
+
+    fn renamed_item_back(&self, notice: RenamedItemBack) {
+        super::renamed_items_back::queue(self.app.as_ref(), notice);
     }
 
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {

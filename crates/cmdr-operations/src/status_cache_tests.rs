@@ -395,6 +395,7 @@ impl EngineEvents for GatedBusyEvents {
     fn operations_changed(&self, _snapshot: crate::types::OperationsChanged) {}
     fn transfer_started(&self, _volume_ids: &[String]) {}
     fn transfer_finished(&self, _volume_ids: &[String]) {}
+    fn renamed_item_back(&self, _notice: crate::types::RenamedItemBack) {}
     fn leftovers_kept(&self, _notice: crate::types::LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _fact: super::super::host::InstantMutationFact) {}
     fn rollback_settled(
