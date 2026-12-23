@@ -8,8 +8,9 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
 - `params.rs`: `WebdavConnectionParams` and the store key (`scheme://host:port`, scoped by username). `https_first.rs`:
   `http` tries `https` first.
 - `errors.rs`: `WebdavConnectError`, the status table (`map_refusal` by `Attempted`). `tls_trust.rs`: certificate pins.
-- `transport.rs`: `WebdavClient`, PROPFIND, connect probe. `digest.rs`: Digest sign-in. `propfind.rs`: `multistatus`
-  parsing. `urls.rs`: remote paths as URLs. `chunking.rs`: Nextcloud's chunked-upload URLs and plan.
+- `transport.rs`: `WebdavClient`, PROPFIND, connect probe; `transport/sign_in.rs`: signing and sending. `digest.rs`:
+  Digest's arithmetic. `propfind.rs`: `multistatus` parsing. `urls.rs`: remote paths as URLs. `chunking.rs`: Nextcloud's
+  chunked-upload URLs and plan.
 - `volume/`: `mod.rs` (the volume, `connect_webdav_volume`, `send`), `paths.rs`, `query.rs`, `streams.rs` (GET),
   `writes.rs` (the PUT), `read_ahead.rs`, `unknown_length.rs`, `chunked_upload.rs`, `mutation.rs`, `delete_aside.rs`,
   `copy.rs`, `scan.rs`, `reconnect.rs` (`http_session` hooks), `volume_impl.rs`, `testing.rs` (fixtures, `testing`
@@ -17,9 +18,9 @@ The WebDAV backend: a `Volume` over one `reqwest` client and one account, shaped
 
 ## Must-knows
 
-- ❗ **`reqwest` stays in `transport.rs`, `errors.rs`, `streams.rs`, `writes.rs`, `chunked_upload.rs`, and
-  `volume/mod.rs`'s `send`.** Everything else works in `Url`s, `StatusCode`s, and `PropfindEntry`s. Its features: a
-  subset of the app's, or reqwest enters the graph twice.
+- ❗ **`reqwest` stays in `transport.rs` and its `sign_in.rs`, `errors.rs`, `streams.rs`, `writes.rs`,
+  `chunked_upload.rs`, and `volume/mod.rs`'s `send`.** Everything else works in `Url`s, `StatusCode`s, and
+  `PropfindEntry`s. Its features: a subset of the app's, or reqwest enters the graph twice.
 - ❌ **Never classify by message.** A status by number plus `Attempted`; a `reqwest::Error` by `is_timeout` /
   `is_connect` / `is_request`; a TLS refusal by its `rustls::Error`, in `tls_trust.rs` only.
 - ❗ **A pin trusts one certificate macOS refused**, ❌ never a broken handshake (`tls_trust.rs`).

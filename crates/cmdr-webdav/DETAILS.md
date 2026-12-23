@@ -30,8 +30,8 @@ without it (2026-10-02).
 
 Some servers (a hardened Apache, older NAS firmware) take only Digest (RFC 7616): the client proves it knows the
 password with a hash over the method, the request target, and a nonce the server hands out, so the password itself never
-crosses the network. `digest.rs` reads the challenge and signs, pure; `transport.rs`'s `Auth` holds which sign-in a
-client uses.
+crosses the network. `digest.rs` reads the challenge and signs, pure; `transport/sign_in.rs`'s `Auth` holds which
+sign-in a client uses.
 
 **Which one: Basic wherever the server offers it, Digest only where it doesn't.** So a server that worked over Basic
 keeps sending exactly the requests it did. The probe finds out:

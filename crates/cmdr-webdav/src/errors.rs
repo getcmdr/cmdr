@@ -69,7 +69,7 @@ pub(crate) enum Attempted {
 }
 
 /// Marks a 401 that turned down the Digest nonce and not the account, which
-/// `transport.rs` puts on the answer when it can't sign the request again itself.
+/// `transport/sign_in.rs` puts on the answer when it can't sign the request again itself.
 #[derive(Clone, Copy)]
 pub(crate) struct NonceRanOut;
 

@@ -1,8 +1,8 @@
 //! Digest sign-in (RFC 7616, and the RFC 2617 and RFC 2069 forms older servers
 //! still speak): reading `WWW-Authenticate`, picking the scheme, and signing.
 //!
-//! Pure: no `reqwest`, no clock of its own. `transport.rs` sends what this
-//! signs and hands back what the server answered. Why it's shaped this way, and
+//! Pure: no `reqwest`, no clock of its own. `transport/sign_in.rs` sends what
+//! this signs and hands back what the server answered. Why it's shaped this way, and
 //! what stays unsupported: `DETAILS.md` § "Digest".
 //!
 //! ❗ Everything here is a secret or derived from one: ❌ no type that holds a
