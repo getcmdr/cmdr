@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, other {Đã bỏ qua {countText} mục vì đích không chứa được liên kết.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "“{name}” trong “{folderName}”",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

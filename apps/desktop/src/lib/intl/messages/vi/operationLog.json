@@ -236,6 +236,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "Cmdr đã bỏ qua mục này vì đích không chứa được liên kết.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Mục này đã trở lại như cũ rồi.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

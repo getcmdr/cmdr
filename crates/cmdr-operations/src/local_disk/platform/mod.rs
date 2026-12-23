@@ -107,6 +107,9 @@ pub(crate) use imp::is_locked_item;
 /// the person can grant (Windows' Developer Mode), rather than a destination that holds no
 /// links. Always `false` off Windows.
 pub(crate) use imp::link_needs_privilege;
+/// Whether a refused link creation is Linux's FAT or exFAT driver, whose `EPERM` a locked
+/// folder answers too: the mount under the link tells them apart. Always `false` off Linux.
+pub(crate) use imp::link_refused_by_a_fat_driver;
 /// Whether `path` wears a lock the OS would otherwise walk past, so a permanent delete
 /// or an Overwrite refuses it up front as `FileLocked` (the Locked advice): Windows'
 /// read-only attribute on a FILE, which `std::fs::remove_file` deletes through and a

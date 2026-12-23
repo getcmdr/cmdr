@@ -401,6 +401,22 @@ where
     Ok(())
 }
 
+/// Makes a link on a `.cmdr-tmp-*` sibling of `dest` and takes it away again: whether the
+/// destination holds links, asked while what stands at `dest` is untouched. Tracked like any
+/// staged write, so a crash in between leaves a name the sweep clears.
+pub(super) fn try_out_link(
+    state: &Arc<WriteOperationState>,
+    dest: Announced<'_>,
+    make_link: impl FnOnce(&Path) -> Result<(), WriteOperationError>,
+) -> Result<(), WriteOperationError> {
+    let temp = StagingTemp::mint_with_uuid(dest.path(), cmdr_fs::staging::scratch_uuid(), state.liveness_token());
+    state.scope().host().announce(temp.path());
+    let temp_record = in_flight_temps::track(state, ItemKind::Temp, temp.path());
+    let made = make_link(temp.path());
+    discard_temp(state, &temp_record);
+    made
+}
+
 /// [`land_temp`], and when the TEMP refuses it (`uchg`, a `deny delete` ACL):
 /// clear those, retry once, and fold what was cleared into `landed` so it goes
 /// back on the landed file. The landing rename is the probe, so an ordinary
@@ -452,7 +468,8 @@ fn land_temp_clearing_blockers(
 fn discard_temp(state: &Arc<WriteOperationState>, temp: &TrackedRecord) {
     // A temp thrown away owes no sync.
     state.barriers.forget(temp.absolute());
-    let settled = match fs::remove_file(temp.absolute()) {
+    // `remove_leaf`, since the temp may be a link: Windows removes a folder link as a folder.
+    let settled = match crate::local_disk::platform::remove_leaf(temp.absolute()) {
         Ok(()) => true,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => !destination_has_left(state),
         Err(e) => {

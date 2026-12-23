@@ -87,6 +87,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "137523b"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Se omitió {countText} elemento porque el destino no puede guardar enlaces.} many {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.} other {Se omitieron {countText} elementos porque el destino no puede guardar enlaces.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "3e35ef2"
+  },
   "transfer.outOfReach.stayed": "{count, plural, one {{countText} elemento sigue donde estaba, igual que la carpeta que lo contiene: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
   "@transfer.outOfReach.stayed": {
     "sourceHash": "ee888b2"

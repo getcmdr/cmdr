@@ -2636,6 +2636,9 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
     at (`../DETAILS.md`, deliberate: a NAS copy of a linked cloud folder should hold the files). When that's gone, a
     counted skip (§ above).
   - Destination can't hold, source has no bytes (restic onto SMB): a counted skip (§ above).
+  - Destination's backend holds links, its file system doesn't (a FAT or exFAT stick, from any source whose links can be
+    read): each link is left out and counted (`LinkNotHeld`), ❌ never followed, as the local engine leaves it out
+    (`../DETAILS.md` § "Links a drive can't hold"). A selected one is one leaf with no bytes, like a carried one.
   - A source with no seam yet (NFS, ADB, archives, git, SMB): the older route. NFS could join: it has `READLINK`, and
     only `SYMLINK` is missing from its protocol layer.
 - **A move never carries** (`MergeCtx::links` is `None`, #570: `../DETAILS.md` § "Symlinks are opaque to a move"), and
@@ -2651,12 +2654,13 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 - **The conflict decision comes before any write, so the proof does too.** A link meets a clash as a leaf, a folder as a
   merge, so "can this destination hold it?" has to be settled before the resolver runs. `can_hold_links` is the
   backend's word, and the filesystem under it has the last one (exFAT on a local volume), so the first link that turns
-  up makes one on a tracked temp and removes it. One write and one delete per operation, none if no link appears. A
-  refusal after a good proof (a target the protocol can't carry) is `NoContent`: a counted skip. A proof Windows refuses
-  for want of the privilege (`PermissionDenied` carrying `ERROR_PRIVILEGE_NOT_HELD`,
-  `error_classification::volume_link_needs_privilege`) still counts as holding links: the drive does, so each link then
-  fails as `LinksNeedDeveloperMode`, which says what to turn on, ❌ never a silent copy of what it points at (#1376;
-  `link_carry_windows_tests.rs`).
+  up makes one on a tracked temp and removes it. One write and one delete per operation, none if no link appears. Only
+  the typed `NotSupported` says "holds none"; a refusal about the folder (no permission) says nothing about links, so
+  the older route runs and meets it by name. A refusal after a good proof (a target the protocol can't carry) is
+  `NoContent`: a counted skip. A proof Windows refuses for want of the privilege (`PermissionDenied` carrying
+  `ERROR_PRIVILEGE_NOT_HELD`, `error_classification::volume_link_needs_privilege`) still counts as holding links: the
+  drive does, so each link then fails as `LinksNeedDeveloperMode`, which says what to turn on, ❌ never a silent copy of
+  what it points at (#1376; `link_carry_windows_tests.rs`).
 - **A carried link has no bytes**: a selected one is left out of the scan (walking what it points at would count, and
   reserve room for, a tree this copy never writes) and counted as one file; a nested one credits what the scan counted.
   `LocalPosixVolume`'s scan now counts a nested link as one entry, as the shared `scan_walk` and the preview always did.

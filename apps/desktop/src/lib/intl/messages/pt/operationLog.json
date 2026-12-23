@@ -237,6 +237,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "O Cmdr ignorou este item porque o destino não pode armazenar links.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Este item já tinha voltado ao que era.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

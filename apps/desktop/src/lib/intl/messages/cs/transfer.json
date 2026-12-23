@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr přeskočil {countText} položku, protože cíl neumí uložit odkazy.} few {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} many {Cmdr přeskočil {countText} položky, protože cíl neumí uložit odkazy.} other {Cmdr přeskočil {countText} položek, protože cíl neumí uložit odkazy.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "„{name}“ ve složce „{folderName}“",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

@@ -34,7 +34,7 @@ mod short_names;
 mod write_verdict;
 
 #[cfg(unix)]
-pub use local_posix::LocalPosixVolume;
+pub use local_posix::{LocalPosixVolume, refused_by_a_fat_driver};
 /// A Windows link as a local copy carries it, a junction as a junction and a symlink with its
 /// file or folder kind (`local_windows/links.rs`); macOS and Linux copy a link with
 /// `read_link` plus `symlink(2)`.

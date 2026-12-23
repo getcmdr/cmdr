@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.} other {Hoppade över {countText} objekt eftersom målet inte kan lagra länkar.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "”{name}” i ”{folderName}”",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

@@ -236,6 +236,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "Cmdr omitió esto porque el destino no puede guardar enlaces.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Esto ya estaba como antes.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

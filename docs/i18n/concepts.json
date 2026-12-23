@@ -2323,6 +2323,18 @@
       {
         "key": "fileOperations.attributes.onlyLinks",
         "why": "\"links\" here are symbolic links (the symlink concept), shortened in prose."
+      },
+      {
+        "key": "errors.write.linksNotSupported.message",
+        "why": "\"links\" here are symbolic links and junctions (the symlink concept), as in the title"
+      },
+      {
+        "key": "transfer.skipReason.linkNotHeld",
+        "why": "\"links\" here are symbolic links and junctions (the symlink concept)"
+      },
+      {
+        "key": "operationLog.skipReason.linkNotHeld",
+        "why": "\"links\" here are symbolic links and junctions (the symlink concept)"
       }
     ],
     "note": "The DFS sense (a folder in an SMB share that points to another server: `*.linkTargetUnreachable`, `*.linkNeedsConsent`, the SMB link sign-ins) shares the word: Windows and Samba call it a DFS link. A filesystem symlink is the `symlink` concept.",

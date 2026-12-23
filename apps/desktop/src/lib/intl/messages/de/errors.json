@@ -2429,9 +2429,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "Das Dateisystem am Ziel kann keine symbolischen Verknüpfungen speichern, darum hat Cmdr die Verknüpfung nicht unter {path} angelegt. Dort hat sich nichts geändert.",
+  "errors.write.linksNotSupported.message": "Das Dateisystem am Ziel kann keine Verknüpfungen speichern, darum hat Cmdr diese Verknüpfung nicht unter {path} angelegt. Dort hat sich nichts geändert.",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {Kopiere auf ein Laufwerk, das mit APFS oder Mac OS Extended formatiert ist, oder lass die Verknüpfung beim Kopieren weg.} windows {Kopiere auf ein Laufwerk, das mit NTFS formatiert ist, oder lass die Verknüpfung beim Kopieren weg.} other {Kopiere auf ein Laufwerk mit einem Linux-Dateisystem wie ext4, oder lass die Verknüpfung beim Kopieren weg.}}",
   "@errors.write.linksNotSupported.suggestion": {

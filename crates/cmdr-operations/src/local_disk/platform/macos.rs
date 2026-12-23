@@ -4,7 +4,7 @@ use std::path::Path;
 
 pub(crate) use super::unix::{
     HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES, change_time, copy_link, create_dir_with_mode, folder_volume, free_bytes,
-    link_needs_privilege, mode_of, remove_leaf, set_mode, with_mode, write_probe,
+    link_needs_privilege, link_refused_by_a_fat_driver, mode_of, remove_leaf, set_mode, with_mode, write_probe,
 };
 
 /// What `lstat` says of a path's BSD flags (`st_flags`).

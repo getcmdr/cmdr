@@ -123,6 +123,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустив {countText} елемент, бо місце призначення не може зберігати посилання.} few {Cmdr пропустив {countText} елементи, бо місце призначення не може зберігати посилання.} many {Cmdr пропустив {countText} елементів, бо місце призначення не може зберігати посилання.} other {Cmdr пропустив {countText} елемента, бо місце призначення не може зберігати посилання.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "«{name}» у папці «{folderName}»",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

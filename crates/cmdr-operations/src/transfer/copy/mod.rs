@@ -33,6 +33,7 @@ use super::super::types::{
 };
 use super::super::unique_name::{create_unique_dir, next_available_name};
 use super::super::validation::{lands_on_itself, validate_file_sizes_for_filesystem};
+use super::links_left_out::LinksLeftOut;
 use super::named_destination::Landings;
 use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
@@ -505,6 +506,7 @@ pub(crate) fn copy_files_with_progress_inner(
     };
 
     let mut file_iter = files_for_loop.iter();
+    let mut links = LinksLeftOut::new(sources, &scan_result.files);
 
     let outcome = drive_transfer_serial_sync(
         events,
@@ -561,6 +563,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &mut data_covered,
                 // Lands where it stays, so the ACL and flags go on at once.
                 None,
+                &mut links,
                 &row,
             )?;
             let bytes_delta = local_bytes.saturating_sub(ctx.bytes_done_so_far);
@@ -572,7 +575,7 @@ pub(crate) fn copy_files_with_progress_inner(
                     // A copy leaves its source exactly where it was.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: None,
+                    skip_reason: links.reason_for(&finished.source_path),
                 });
             }
 
@@ -744,7 +747,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 already_gone: None,
                 attribute_skips: None,
                 left_out: None,
-                skip_reasons: Vec::new(),
+                skip_reasons: state.skip_counts.take_reasons(),
                 out_of_reach: state.out_of_reach([]),
             });
             Ok(())

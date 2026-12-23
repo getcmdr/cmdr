@@ -56,6 +56,11 @@ pub(crate) fn link_needs_privilege(e: &std::io::Error) -> bool {
     e.raw_os_error() == i32::try_from(ERROR_PRIVILEGE_NOT_HELD).ok()
 }
 
+/// Windows' FAT and exFAT answer with a code that says so (`ErrorKind::Unsupported`).
+pub(crate) fn link_refused_by_a_fat_driver(_e: &std::io::Error, _link: &Path) -> bool {
+    false
+}
+
 /// A folder link (a junction, a folder symlink) goes through `RemoveDirectoryW`, as the link
 /// (`cmdr_local::remove_leaf`, #1386).
 pub(crate) fn remove_leaf(path: &Path) -> std::io::Result<()> {
