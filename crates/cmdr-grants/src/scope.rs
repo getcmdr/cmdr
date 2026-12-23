@@ -1,4 +1,4 @@
-//! The scope a socket caller works in: what a grant (or the baseline) names, resolved against the places the host
+//! The scope a socket caller works in: what a grant names, resolved against the places the host
 //! says exist right now, and judged one physical place at a time.
 //!
 //! Pure data in, pure answers out. The host resolves a path to its physical place (links followed, `..` answered
@@ -340,27 +340,10 @@ impl ResolvedScope {
         }
     }
 
-    /// What a caller with no live grant gets: Home minus every lent folder and every carve-out, no other volume, no
-    /// contents. What any process running as the user reaches without a consent prompt.
-    pub fn baseline(host: Arc<HostPlaces>, never: Arc<dyn NeverGrantable>) -> ResolvedScope {
-        let home_only = Allowance {
-            places: GrantPlaces::Broad {
-                places: BroadPlaces {
-                    home: HomeRow::On {
-                        lent: Default::default(),
-                    },
-                    ..BroadPlaces::NONE
-                },
-            },
-            contents: false,
-        };
-        ResolvedScope::build(host, never, &home_only)
-    }
-
     /// The scope of the agent `key` for this call: its grant's places cut to `limits` when it stands `Granted` at
-    /// `now`, and the baseline for every other standing (never seen, pending, expired, removed, not allowed, grants
-    /// off). The lookup and the scope come from the one `set`, so a caller can't build a grant's scope for an agent
-    /// that doesn't stand on one.
+    /// `now`, and `None` for every other standing (never seen, pending, expired, removed, not allowed, grants off):
+    /// no grant means no scope at all, so there's nothing such a caller could be judged inside. The lookup and the
+    /// scope come from the one `set`, so a caller can't build a grant's scope for an agent that doesn't stand on one.
     pub fn for_agent(
         set: &GrantSet,
         key: &AgentKey,
@@ -368,12 +351,12 @@ impl ResolvedScope {
         limits: &GrantLimits,
         host: Arc<HostPlaces>,
         never: Arc<dyn NeverGrantable>,
-    ) -> ResolvedScope {
+    ) -> Option<ResolvedScope> {
         match (set.standing(key, now, limits), set.get(AgentId::of(key))) {
             (Standing::Granted { .. }, Some(AgentRecord::Allowed(grant))) => {
-                ResolvedScope::for_grant(grant, limits, host, never)
+                Some(ResolvedScope::for_grant(grant, limits, host, never))
             }
-            _ => ResolvedScope::baseline(host, never),
+            _ => None,
         }
     }
 
