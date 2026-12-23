@@ -366,7 +366,7 @@ fn a_stopped_rescore_keeps_its_batch_for_the_next_one() {
     let dir = tempfile::tempdir().expect("temp");
     install_index_for(dir.path(), VOLUME);
     let scheduler = ImportanceScheduler::new(dir.path().to_path_buf());
-    let home = ImportanceScheduler::home_dir();
+    let home = boot_home();
     // Unfloored wherever `$HOME` points, so the batch gate lets it through.
     let batch = vec![format!("{home}/importance-stop-tests/changed")];
     let mut notices = crate::importance::read::subscribe(VOLUME);

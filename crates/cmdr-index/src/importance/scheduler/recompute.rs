@@ -217,7 +217,7 @@ pub fn recompute_index_to_db(
     // A dev tool measuring a database file has no volume behind it, so no stop signal.
     let never = CancellationToken::new();
     // A measurement points at a boot-disk index (the tool's whole use so far).
-    let space = PathSpace::new(home, crate::importance::classify::Disk::Boot);
+    let space = PathSpace::new(home, crate::importance::classify::Disk::boot());
     let mut folders = walk_index_folders(&conn, space, &never).map_err(|e| e.to_string())?;
     // Read the footprint while the walk's output is still the only thing resident,
     // so the number is the walk's cost rather than the whole pass's.
@@ -311,7 +311,7 @@ pub fn measure_last_used_sample(
 
     let conn = IndexStore::open_read_connection(index_db).map_err(|e| e.to_string())?;
     let never = CancellationToken::new();
-    let space = PathSpace::new(home, crate::importance::classify::Disk::Boot);
+    let space = PathSpace::new(home, crate::importance::classify::Disk::boot());
     let mut folders = walk_index_folders(&conn, space, &never).map_err(|e| e.to_string())?;
     let total = folders.len();
     let home_prefix = format!("{}/", home.trim_end_matches('/'));

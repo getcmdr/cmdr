@@ -678,7 +678,10 @@ user who turns the toast back on mid-wake silently misses the one it was about t
 to avoid is the per-folder `lookup`. `importance.rs` caches it for 60 s behind a bounded map —
 folders repeat heavily across batches, and a stale weight only misprices one wake. Opened with
 `available_for(&volume_id)`, ❌ not `SignalSet::all()`, because a network volume degrades its
-signal set. `WeightLookup` maps to `FolderImportance` variant for variant, never through
+signal set. The tap names folders in full (`/Volumes/backup/projects`, `C:/Users/…`) and a store keeps them below
+its volume's root, so `read_importance` strips that root first (`location/store_path.rs`); without it every folder
+on an external drive or on Windows read as `Unknown`. `with_kind` then keeps a drive's own `Library` or `tmp` from
+flooring as the OS's. `WeightLookup` maps to `FolderImportance` variant for variant, never through
 `score()` (the `CLAUDE.md` must-know says what that collapse would cost).
 
 ## The window is the APP's, not the crate's

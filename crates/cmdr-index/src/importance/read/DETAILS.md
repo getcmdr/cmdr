@@ -16,10 +16,10 @@ answering from the unlinked file. Why more open connections is affordable: `inde
 memory is one process-wide slab".
 
 `open(data_dir, volume_id, available)` doesn't touch the DB until the first read, so it's cheap and never fails on a
-missing file. `open_at(db_path, available)` serves a caller that already has a path (the dev tuning surface).
-`with_path_space(home, kind)` overrides the home dir and the volume kind the floored-vs-unscored derivation needs
-(path-class and hidden/system priors are home-relative; defaults to `$HOME`); `with_weights` overrides the weights
-`explain` re-scores with.
+missing file. `open_at(db_path, available)` serves a caller that already has a path (the dev tuning surface). The
+floored-vs-unscored derivation classifies against this user's home and, by default, the boot disk; `with_kind(kind)`
+names another volume's kind. A reader of another volume's floors needs it, or that drive's own top-level `Library` reads
+as the boot disk's. `with_weights` overrides the weights `explain` re-scores with.
 
 ## The calls
 

@@ -13,25 +13,40 @@
 
 use super::scorer::PathClass;
 use crate::IndexVolumeKind;
+use cmdr_fs::app_path::PathFlavor;
 
 /// Whose absolute paths a volume's index stores, which decides whether the boot
 /// disk's own layout rules ([`SYSTEM_ROOTS`], [`TEMP_ROOTS`]) apply. Typed from the
 /// volume's kind ([`Disk::of`]), ❌ never from its id string.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Disk {
-    /// The boot disk: index paths ARE the machine's paths, so `/Library` is the OS's.
+    /// The boot disk of a Mac or a Linux machine: index paths ARE the machine's paths,
+    /// so `/Library` is the OS's.
     Boot,
+    /// Windows' boot disk. Its index paths start at the drive (`C:/Windows` is
+    /// `/Windows`), its layout is Windows' own ([`WINDOWS_SYSTEM_ROOTS`]), and its paths
+    /// compare without case, as the OS does. A variant rather than a `cfg`, so every OS
+    /// tests it.
+    WindowsBoot,
     /// Any other volume (an external drive, a share): index paths are relative to
     /// the volume's root, so a top-level `Library` is the user's own folder.
     Other,
 }
 
 impl Disk {
+    /// This machine's boot disk.
+    pub fn boot() -> Self {
+        match PathFlavor::HOST {
+            PathFlavor::Posix => Disk::Boot,
+            PathFlavor::Windows => Disk::WindowsBoot,
+        }
+    }
+
     /// The disk a volume of this kind is. Only [`IndexVolumeKind::Local`] is the
     /// boot disk.
     pub fn of(kind: IndexVolumeKind) -> Self {
         match kind {
-            IndexVolumeKind::Local => Disk::Boot,
+            IndexVolumeKind::Local => Disk::boot(),
             IndexVolumeKind::LocalExternal | IndexVolumeKind::Smb | IndexVolumeKind::Mtp | IndexVolumeKind::Adb => {
                 Disk::Other
             }
@@ -43,7 +58,8 @@ impl Disk {
 /// rules) and the [`Disk`] the path lives on (for the boot disk's own roots).
 #[derive(Debug, Clone, Copy)]
 pub struct PathSpace<'a> {
-    /// The user's home directory; empty when unresolved (no home-relative rule fires).
+    /// The user's home directory as an index path of the boot disk ([`boot_home`]);
+    /// empty when unresolved (no home-relative rule fires).
     pub home: &'a str,
     /// Whether the volume's paths are the boot disk's.
     pub disk: Disk,
@@ -53,6 +69,86 @@ impl<'a> PathSpace<'a> {
     /// A path space for `home` on `disk`.
     pub fn new(home: &'a str, disk: Disk) -> Self {
         Self { home, disk }
+    }
+}
+
+/// The user's home folder as an index path of the boot disk: `/Users/test_user_1` on macOS and
+/// Linux, and on Windows too, where the OS says `C:\Users\test_user_1` and the index starts at the
+/// drive. Empty when there's no home folder, or it's on another drive: every path then
+/// classifies without the home-relative rules, which is safe.
+///
+/// ❌ Never `$HOME`: Windows normally doesn't set it.
+pub(crate) fn boot_home() -> String {
+    home_in_index(
+        cmdr_fs::tilde::home_folder(),
+        crate::indexing::paths::routing::root_mount_root().as_deref(),
+    )
+}
+
+/// [`boot_home`] over an explicit home (an app path) and the root the boot disk's index
+/// is mounted at (`None` where that's `/`).
+fn home_in_index(app_home: Option<String>, boot_root: Option<&str>) -> String {
+    let in_index = match boot_root {
+        None => app_home,
+        Some(root) => app_home.and_then(|home| cmdr_fs::volume::app_paths::rebase(&home, root, "/")),
+    };
+    in_index.unwrap_or_default()
+}
+
+impl Disk {
+    /// The disk's own machine-owned roots, or none on a disk that isn't the boot one.
+    fn system_roots(self) -> &'static [&'static [&'static str]] {
+        match self {
+            Disk::Boot => &[TEMP_ROOTS, SYSTEM_ROOTS],
+            Disk::WindowsBoot => &[WINDOWS_SYSTEM_ROOTS],
+            Disk::Other => &[],
+        }
+    }
+
+    /// The home-relative folders that hold machine data.
+    fn home_cache_folders(self) -> &'static [&'static str] {
+        match self {
+            Disk::Boot | Disk::Other => HOME_CACHE_FOLDERS,
+            Disk::WindowsBoot => WINDOWS_HOME_CACHE_FOLDERS,
+        }
+    }
+
+    /// `path.strip_prefix(prefix)`, without case on Windows' boot disk. No allocation:
+    /// it runs several times per folder in every pass.
+    fn strip_prefix<'p>(self, path: &'p str, prefix: &str) -> Option<&'p str> {
+        match self {
+            Disk::Boot | Disk::Other => path.strip_prefix(prefix),
+            Disk::WindowsBoot => {
+                let mut rest = path.chars();
+                for want in prefix.chars() {
+                    let got = rest.next()?;
+                    if got != want && !got.to_lowercase().eq(want.to_lowercase()) {
+                        return None;
+                    }
+                }
+                Some(rest.as_str())
+            }
+        }
+    }
+
+    /// Whether `path` is `root` or sits under it. Whole names only, so `/var/tmpfoo`
+    /// doesn't match `/var/tmp`.
+    fn is_at_or_under(self, path: &str, root: &str) -> bool {
+        self.strip_prefix(path, root)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    }
+
+    /// Whether `path` is `{home}/{folder}` or sits under it. Strips prefixes rather than
+    /// building the candidate path: a full recompute classifies every folder on the volume,
+    /// so a formatted string per candidate would be millions of throwaway allocations.
+    /// Without a home, nothing is: the disk's own `/Documents` is no home folder.
+    fn is_at_or_under_home_folder(self, path: &str, home: &str, folder: &str) -> bool {
+        if home.is_empty() {
+            return false;
+        }
+        self.strip_prefix(path, home)
+            .and_then(|rest| rest.strip_prefix('/'))
+            .is_some_and(|rest| self.is_at_or_under(rest, folder))
     }
 }
 
@@ -237,29 +333,34 @@ pub fn is_project_marker(folded_child_name: &str) -> bool {
 /// it's the marker promotion [`path_class_with_marker`] layers on at assembly time,
 /// since it depends on directory contents, not the path alone.
 ///
-/// The absolute roots are the boot disk's own layout, so they apply only on
-/// [`Disk::Boot`]: on a share, `/Library` is a top-level folder of the user's.
+/// The absolute roots are the boot disk's own layout, so they apply only there: on a
+/// share, `/Library` is a top-level folder of the user's. Windows' boot disk has its own
+/// lists ([`WINDOWS_SYSTEM_ROOTS`], [`WINDOWS_HOME_CACHE_FOLDERS`]), compared without case.
 /// ❌ They also never classify `$HOME`, anything under it, or an ancestor of it: a
 /// home living under one (Fedora Silverblue's `/var/home/x`) would otherwise floor,
 /// and the floor would switch the whole feature off.
 pub fn path_class<'a>(path: &str, space: impl Into<PathSpace<'a>>) -> PathClass {
     let PathSpace { home, disk } = space.into();
-    if disk == Disk::Boot
-        && !is_on_home_branch(path, home)
-        && (is_at_or_under_any(path, TEMP_ROOTS) || is_at_or_under_any(path, SYSTEM_ROOTS))
-    {
+    let is_machine_owned = || {
+        disk.system_roots()
+            .iter()
+            .copied()
+            .flatten()
+            .any(|root| disk.is_at_or_under(path, root))
+    };
+    if is_machine_owned() && !is_on_home_branch(path, home, disk) {
         return PathClass::SystemOrCache;
     }
     if is_inside_package(path) {
         return PathClass::SystemOrCache;
     }
-    for cache in HOME_CACHE_FOLDERS {
-        if is_at_or_under(path, home, cache) {
+    for cache in disk.home_cache_folders() {
+        if disk.is_at_or_under_home_folder(path, home, cache) {
             return PathClass::SystemOrCache;
         }
     }
     for content in HOME_CONTENT_FOLDERS {
-        if is_at_or_under(path, home, content) {
+        if disk.is_at_or_under_home_folder(path, home, content) {
             return PathClass::UserContent;
         }
     }
@@ -272,6 +373,10 @@ pub fn path_class<'a>(path: &str, space: impl Into<PathSpace<'a>>) -> PathClass 
 /// cache at 0.84). Dot-prefixed stores (`.cargo`, `.npm`, `.rustup`) already floor
 /// as hidden.
 const HOME_CACHE_FOLDERS: &[&str] = &["Library", "go/pkg"];
+
+/// [`HOME_CACHE_FOLDERS`] on Windows' boot disk, where apps keep their data, caches, and
+/// per-user installs in `AppData` and `Library` is a folder like any other.
+const WINDOWS_HOME_CACHE_FOLDERS: &[&str] = &["AppData", "go/pkg"];
 
 /// Absolute roots whose subtrees are machine-owned: the OS (`/System`, `/Library`,
 /// `/usr`, `/bin`, `/sbin`, `/private/etc`, `/private/var`, and their firmlinked
@@ -298,6 +403,26 @@ const SYSTEM_ROOTS: &[&str] = &[
     "/opt/homebrew",
     "/opt/local",
     "/nix",
+];
+
+/// [`SYSTEM_ROOTS`] on Windows' boot disk ([`Disk::WindowsBoot`]), as its index spells
+/// them: Windows itself, the installed programs and their shared data, and the folders
+/// Setup, recovery, and the Recycle Bin keep at the drive's root. `/Users/Default` is the
+/// template a new account is copied from, empty `Documents` and `Downloads` included.
+const WINDOWS_SYSTEM_ROOTS: &[&str] = &[
+    "/Windows",
+    "/Program Files",
+    "/Program Files (x86)",
+    "/ProgramData",
+    "/Users/Default",
+    "/$Recycle.Bin",
+    "/System Volume Information",
+    "/Recovery",
+    "/PerfLogs",
+    "/Windows.old",
+    "/$WinREAgent",
+    "/$Windows.~BT",
+    "/$Windows.~WS",
 ];
 
 /// Folder-name suffixes of an app bundle, whose `Contents` (and everything under it)
@@ -345,13 +470,13 @@ fn ends_with_ignore_ascii_case(name: &str, suffix: &str) -> bool {
 }
 
 /// Whether `path` is `$HOME`, under it, or one of its ancestors: the paths the
-/// absolute [`SYSTEM_ROOTS`] and [`TEMP_ROOTS`] must never claim.
-fn is_on_home_branch(path: &str, home: &str) -> bool {
+/// absolute roots ([`Disk::system_roots`]) must never claim.
+fn is_on_home_branch(path: &str, home: &str, disk: Disk) -> bool {
     let home = home.trim_end_matches('/');
     if home.is_empty() {
         return false;
     }
-    is_at_or_above_home(path, home) || path.strip_prefix(home).is_some_and(|rest| rest.starts_with('/'))
+    is_at_or_above_home(path, home, disk) || disk.is_at_or_under(path, home)
 }
 
 /// Home-relative folders whose subtrees are `UserContent`.
@@ -450,7 +575,7 @@ pub fn path_class_with_marker<'a>(path: &str, space: impl Into<PathSpace<'a>>, m
         Some(depth) if depth <= MARKER_REACH => matches!(class, PathClass::Neutral),
         _ => false,
     };
-    if !promotes || !marker_can_promote(path, space.home, class) {
+    if !promotes || !marker_can_promote(path, space, class) {
         return class;
     }
     PathClass::ProjectRoot
@@ -458,20 +583,21 @@ pub fn path_class_with_marker<'a>(path: &str, space: impl Into<PathSpace<'a>>, m
 
 /// Whether a project marker found at `path` may raise it to `ProjectRoot`. The
 /// exemptions are documented on [`path_class_with_marker`].
-fn marker_can_promote(path: &str, home: &str, class: PathClass) -> bool {
-    !matches!(class, PathClass::SystemOrCache) && !is_at_or_above_home(path, home) && !is_volume_root(path)
+fn marker_can_promote(path: &str, space: PathSpace<'_>, class: PathClass) -> bool {
+    !matches!(class, PathClass::SystemOrCache)
+        && !is_at_or_above_home(path, space.home, space.disk)
+        && !is_volume_root(path)
 }
 
 /// Whether `path` IS `$HOME` or one of its ancestors (`/Users`, `/`). An empty
 /// `home` (unresolved) has no ancestors.
-fn is_at_or_above_home(path: &str, home: &str) -> bool {
+fn is_at_or_above_home(path: &str, home: &str, disk: Disk) -> bool {
     let path = path.trim_end_matches('/');
     let home = home.trim_end_matches('/');
     if home.is_empty() {
         return false;
     }
-    home.strip_prefix(path)
-        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+    disk.is_at_or_under(home, path)
 }
 
 // ── The scoring policy a store's rows were computed under ────────────
@@ -512,16 +638,28 @@ const SCORING_RULES_VERSION: &str = "4";
 /// change re-weights the stored signals without a rescan; only a change to the
 /// SIGNALS themselves invalidates a row.
 pub fn scoring_policy_fingerprint() -> String {
-    crate::fingerprint::fingerprint_of(&scoring_policy_parts())
+    crate::fingerprint::fingerprint_of(&scoring_policy_parts(Disk::boot()))
 }
 
 /// The policy's contents, flattened for hashing. Each list is preceded by its own
 /// label, so moving a name from one list to another changes the fingerprint even
-/// though the flat set of names didn't. Split out from
+/// though the flat set of names didn't.
+///
+/// `boot` is this machine's boot disk: Windows' lists are in Windows' stamp only, so a
+/// change to them never costs a Mac or a Linux machine a full pass, and the other way
+/// round. The first builds with them re-arm every Windows store scored without a home
+/// folder. Split out from
 /// [`scoring_policy_fingerprint`] so a test can perturb one list and check the
 /// stamp moves.
-fn scoring_policy_parts() -> Vec<&'static str> {
-    let mut parts: Vec<&str> = vec!["rules", SCORING_RULES_VERSION, "temp_roots"];
+fn scoring_policy_parts(boot: Disk) -> Vec<&'static str> {
+    let mut parts: Vec<&str> = vec!["rules", SCORING_RULES_VERSION];
+    if boot == Disk::WindowsBoot {
+        parts.push("windows_system_roots");
+        parts.extend_from_slice(WINDOWS_SYSTEM_ROOTS);
+        parts.push("windows_home_cache");
+        parts.extend_from_slice(WINDOWS_HOME_CACHE_FOLDERS);
+    }
+    parts.push("temp_roots");
     parts.extend_from_slice(TEMP_ROOTS);
     parts.push("mount_prefixes");
     parts.extend_from_slice(cmdr_fs::mount_layout::user_mount_prefixes());
@@ -540,31 +678,6 @@ fn scoring_policy_parts() -> Vec<&'static str> {
     parts.push("denylist");
     parts.extend_from_slice(cmdr_fs::system_dirs::SYSTEM_DIR_EXCLUDES);
     parts
-}
-
-/// Whether `path` IS one of `roots` or sits under one: the absolute-path
-/// counterpart of [`is_at_or_under`], for the roots that don't live under the home
-/// directory. Guarded the same way, so `/var/tmpfoo` doesn't match `/var/tmp`.
-fn is_at_or_under_any(path: &str, roots: &[&str]) -> bool {
-    roots.iter().any(|root| {
-        path.strip_prefix(root)
-            .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
-    })
-}
-
-/// Whether `path` IS `{home}/{folder}` or sits under it. Compares by stripping prefixes
-/// rather than building the candidate path: a full recompute classifies every folder on
-/// the volume, so a formatted string per candidate per folder is millions of throwaway
-/// allocations a pass.
-fn is_at_or_under(path: &str, home: &str, folder: &str) -> bool {
-    let Some(rest) = path
-        .strip_prefix(home)
-        .and_then(|rest| rest.strip_prefix('/'))
-        .and_then(|rest| rest.strip_prefix(folder))
-    else {
-        return false;
-    };
-    rest.is_empty() || rest.starts_with('/')
 }
 
 #[cfg(test)]
