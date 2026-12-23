@@ -33,6 +33,9 @@ pub enum LineProblem {
     RelativePath,
     /// Two slashes in a row.
     EmptyPathPart,
+    /// A `/` at the end of a name or a glob (`dist/`). gitignore reads it as "folders only", which a
+    /// scope can't say yet, so it's kept free. `dist` covers the folder and what's in it.
+    SlashAfterPattern,
     /// A `.` or `..` in a path.
     DotPathPart,
 }
@@ -153,6 +156,10 @@ fn parse_target(chars: &[Char]) -> Result<Target, LineProblem> {
     } else {
         floating(chars)?
     };
+    // A literal path names one entry whatever kind it is, so a `/` after it adds nothing.
+    if !matches!(shape, Shape::Folder { .. }) && chars.last().is_some_and(|last| last.is('/')) {
+        return Err(LineProblem::SlashAfterPattern);
+    }
     Ok(Target::Pattern(Pattern(shape)))
 }
 

@@ -92,7 +92,7 @@ fn an_exclamation_mark_excludes() {
 
 #[test]
 fn a_name_matches_anywhere_however_its_written() {
-    for line in ["dist", "dist/", "**/dist", "**/dist/", "**/dist/**", "**/**/dist"] {
+    for line in ["dist", "**/dist", "**/dist/**", "**/**/dist"] {
         assert_eq!(shape(line), name("dist"), "{line:?}");
     }
     assert_eq!(shape("My photos"), name("My photos"));
@@ -158,7 +158,7 @@ fn a_wildcard_in_a_name_is_a_name_glob() {
     let mut tokens = vec![Token::AnyRun];
     tokens.extend(literal(".tm"));
     tokens.push(Token::AnyOne);
-    for line in ["*.tm?", "**/*.tm?", "*.tm?/"] {
+    for line in ["*.tm?", "**/*.tm?", "**/*.tm?/**"] {
         assert_eq!(
             shape(line),
             Shape::NameGlob {
@@ -261,6 +261,29 @@ fn a_line_that_cant_be_used_says_why() {
     ] {
         assert_eq!(problem(line), why, "{line:?}");
     }
+}
+
+#[test]
+fn a_slash_after_a_name_or_a_glob_is_refused_until_it_means_something() {
+    // In gitignore it means "folders only". Read as nothing, a saved scope full of `dist/` would
+    // change its meaning the day a line can say that.
+    for line in [
+        "dist/",
+        "!dist/",
+        "*.tmp/",
+        "**/dist/",
+        "**/",
+        "**/web/dist/",
+        "/a/*/",
+        "~/**/b/",
+        "C:/",
+    ] {
+        assert_eq!(problem(line), LineProblem::SlashAfterPattern, "{line:?}");
+    }
+    // A whole path names one entry, whatever kind it is, so there the slash says nothing.
+    assert_eq!(shape("/photos/"), folder(Place::Boot, "/photos"));
+    // And an escaped one isn't a thing: no name holds a slash.
+    assert_eq!(problem("dist\\/"), LineProblem::UnknownEscape);
 }
 
 #[test]

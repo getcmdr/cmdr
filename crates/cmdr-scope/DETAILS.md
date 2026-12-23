@@ -43,8 +43,11 @@ Settled here in the stricter or plainer direction, so each can be loosened witho
 
 - **A path that starts nowhere (`photos/2019`, `C:/Users`) is refused** (`RelativePath`). gitignore anchors it at the
   repository; a scope has no such root.
-- **A name rule doesn't tell files from folders**, and a trailing `/` adds nothing. So `!*.tmp` also covers a folder
-  named `x.tmp`, and the crate can't tell a folders-only consumer which lines are about files.
+- **A name rule doesn't tell files from folders.** So `!*.tmp` also covers a folder named `x.tmp`, and the crate can't
+  tell a folders-only consumer which lines are about files.
+- **A `/` after a name or a glob (`dist/`) is refused** (`SlashAfterPattern`). gitignore reads it as "folders only".
+  Accepted as a plain `dist`, it would change what saved scopes mean the day a line can say that, and quietly let files
+  back in. It also catches `C:/`. After a whole path (`/photos/`, `~/`) it adds nothing, since a path names one entry.
 - **A `/` rule on Windows** is on the boot drive, in that drive's own path space. There's no `C:/…` spelling;
   `[label]/…` names a drive.
 
