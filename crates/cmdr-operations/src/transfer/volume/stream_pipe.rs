@@ -22,7 +22,7 @@ use super::super::transfer_probe::{TaskPhase, note_task_retry, set_task_phase};
 use super::super::volume_outage::{
     self, LostConnection, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure,
 };
-use super::piped_file::PipedFile;
+use super::piped_file::{PipedFile, listed_date};
 use super::preflight::SourceFileFacts;
 use super::sequential_batch::SequentialBatch;
 use super::server_side_copy::{ServerSideCopy, try_server_side_copy};
@@ -197,6 +197,9 @@ pub(super) async fn stream_pipe_source(
     // that land in ~/Downloads.
     let announced_dest = announce_app_on(state.scope().host(), &**dest_volume, dest_app);
 
+    let listed_at = source_facts.listed_dates.modified_at;
+    let listed_at = listed_date(state, &**source_volume, source_app, listed_at, &**dest_volume).await;
+
     // The server can copy for itself: the bytes never leave it. A pure
     // optimization, so anything short of a clean success falls through to the
     // streaming runner below rather than failing the file, and a landing the
@@ -217,7 +220,7 @@ pub(super) async fn stream_pipe_source(
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
             state.claimed_names.release_placeholder(dest_app);
             state.placed.note_app(dest_app);
-            return Ok(piped);
+            return Ok(piped.or_listed_at(listed_at));
         }
         ServerSideCopy::Streams => None,
         ServerSideCopy::LandingCutOff {
@@ -253,8 +256,11 @@ pub(super) async fn stream_pipe_source(
         write_to_continue: None,
         measured: None,
         measures_first: false,
+        source_modified: None,
     };
-    run.run_to_the_end(fault).await
+    run.run_to_the_end(fault)
+        .await
+        .map(|piped| piped.or_listed_at(listed_at))
 }
 
 /// Lands a symlink at `dest_path`, holding `target` verbatim: the target is
@@ -302,6 +308,7 @@ pub(super) async fn land_link(
         write_to_continue: None,
         measured: None,
         measures_first: false,
+        source_modified: None,
     };
     match run.run_to_the_end(None).await {
         Ok(_) => Ok(()),
@@ -396,6 +403,9 @@ struct FileRun<'a> {
     /// then, which is what keeps the resend from looping
     /// (`retry::resends_measured`).
     measures_first: bool,
+    /// When the source was last modified, by the latest open's stream
+    /// ([`PipedFile::source_modified`]). A write carried on reads that same version.
+    source_modified: Option<u64>,
 }
 
 /// A cut-off landing, with what its file's landed tail still needs.
@@ -497,7 +507,7 @@ impl FileRun<'_> {
     /// One pass over the checkpoints, in order. `Ok` is the landed file.
     async fn checkpoints(&mut self) -> Result<PipedFile, Stop> {
         if let Some(bytes) = self.settle_unanswered_create().await? {
-            return Ok(PipedFile::unreported(bytes));
+            return Ok(PipedFile::unreported(bytes, self.source_modified));
         }
         if let Some(piped) = self.resume_landing().await? {
             return Ok(piped);
@@ -647,7 +657,11 @@ impl FileRun<'_> {
         set_task_phase(TaskPhase::Finalizing);
         match cut_off.give_up(self.dest_volume).await {
             Ok(()) => ControlFlow::Break(Ok(self
-                .landed(PipedFile::unreported(bytes), lost_metadata, &after_landing)
+                .landed(
+                    PipedFile::unreported(bytes, self.source_modified),
+                    lost_metadata,
+                    &after_landing,
+                )
                 .await)),
             Err(_) if stopped => ControlFlow::Break(Err(volume_outage::cancelled()).at_destination(self.dest_app)),
             Err(failure) => ControlFlow::Break(Err(

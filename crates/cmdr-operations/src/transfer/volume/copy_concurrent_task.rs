@@ -49,6 +49,8 @@ pub(super) struct CopyTaskSuccess {
     pub(super) recorded_path: AppPathBuf,
     pub(super) source_is_dir: bool,
     pub(super) bytes: u64,
+    /// When a FILE source was last modified, for its journal row.
+    pub(super) source_modified: Option<u64>,
     /// Whether this source replaced any existing dest file (a top-level file→file
     /// swap, or a deep-merge child overwrite). Feeds the operation-log
     /// eligibility: a copy that overwrote isn't rollbackable (the original is gone).
@@ -347,6 +349,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             recorded_path: dest_path,
             source_is_dir: by_leaves,
             bytes,
+            source_modified: created.source_modified(),
             // Overwrote iff a top-level file→file Overwrite replaced a file (a
             // swap, or an in-place write on a whole-publishing destination), OR
             // a deep-merge child replaced an existing dest file. Feeds the

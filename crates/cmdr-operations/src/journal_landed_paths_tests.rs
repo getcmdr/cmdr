@@ -67,8 +67,9 @@ fn write_tar_gz(path: &Path, files: &[(&str, &[u8])]) {
 }
 
 /// Each landed file's row names its node, and its source is the entry's path
-/// inside the archive: the shape a reader tells an extract from a copy by.
-fn assert_extracted(log: &TestOperationLog, archive: &Path, landed: &[PathBuf]) {
+/// inside the archive: the shape a reader tells an extract from a copy by. It dates
+/// the entry as `source` does, which is what the extract's undo rechecks.
+async fn assert_extracted(log: &TestOperationLog, source: &dyn Volume, archive: &Path, landed: &[PathBuf]) {
     let units = units(log, "op");
     let archive = AppPathBuf::from_native(archive).expect("a test path is text");
     for path in landed {
@@ -79,6 +80,9 @@ fn assert_extracted(log: &TestOperationLog, archive: &Path, landed: &[PathBuf]) 
             "the row's source is inside the archive: {}",
             unit.source_path.wire()
         );
+        let entry = source.get_metadata(&unit.source_path).await.expect("the entry");
+        assert!(entry.modified_at.is_some(), "the fixture dates its entries");
+        assert_eq!(unit.source_mtime, entry.modified_at.map(|secs| secs as i64));
     }
 }
 
@@ -89,6 +93,7 @@ async fn an_extract_out_of_a_zip_onto_a_local_disk_records_each_landed_node() {
     let work = tempfile::tempdir().expect("work");
     let zip = work.path().join("bundle.zip");
     write_zip(&zip, &[("readme.txt", b"hello"), ("docs/a.txt", b"aaa")]);
+    let source = archive_at(&zip, ArchiveFormat::Zip);
     let out = work.path().join("out");
     std::fs::create_dir_all(&out).expect("mk out");
 
@@ -96,7 +101,7 @@ async fn an_extract_out_of_a_zip_onto_a_local_disk_records_each_landed_node() {
         &engine,
         "op",
         OpKind::Copy,
-        archive_at(&zip, ArchiveFormat::Zip),
+        Arc::clone(&source),
         &[zip.join("readme.txt"), zip.join("docs")],
         local_disk(&out),
         &out,
@@ -104,7 +109,8 @@ async fn an_extract_out_of_a_zip_onto_a_local_disk_records_each_landed_node() {
     .await;
 
     assert_eq!(std::fs::read(out.join("docs/a.txt")).expect("extracted"), b"aaa");
-    assert_extracted(&log, &zip, &[out.join("readme.txt"), out.join("docs/a.txt")]);
+    let landed = [out.join("readme.txt"), out.join("docs/a.txt")];
+    assert_extracted(&log, &*source, &zip, &landed).await;
 }
 
 /// A compressed tar reads front to back, so a folder in it lands through the
@@ -127,7 +133,7 @@ async fn a_one_pass_extract_out_of_a_compressed_tar_records_each_landed_node() {
         &engine,
         "op",
         OpKind::Copy,
-        source,
+        Arc::clone(&source),
         &[archive.join("docs")],
         local_disk(&out),
         &out,
@@ -135,7 +141,8 @@ async fn a_one_pass_extract_out_of_a_compressed_tar_records_each_landed_node() {
     .await;
 
     assert_eq!(std::fs::read(out.join("docs/sub/b.txt")).expect("extracted"), b"bravo");
-    assert_extracted(&log, &archive, &[out.join("docs/a.txt"), out.join("docs/sub/b.txt")]);
+    let landed = [out.join("docs/a.txt"), out.join("docs/sub/b.txt")];
+    assert_extracted(&log, &*source, &archive, &landed).await;
 }
 
 // ── Overwrite and merge ──────────────────────────────────────────────────────

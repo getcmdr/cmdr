@@ -541,6 +541,7 @@ impl UnsettledSource {
                 true,
                 &files,
                 None,
+                None,
                 &crate::journal_landed::LandedReadBack::default(),
                 self.created.any_overwrote(),
             );
@@ -595,6 +596,7 @@ impl Settlements {
             recorded_path,
             source_is_dir,
             bytes,
+            source_modified,
             overwrote,
             created_files,
             created_dirs: task_created_dirs,
@@ -646,6 +648,7 @@ impl Settlements {
                 source_is_dir,
                 &created_files,
                 (!source_is_dir).then_some(bytes as i64),
+                source_modified,
                 &landed,
                 overwrote,
             );
@@ -720,6 +723,7 @@ impl Settlements {
                     &failed_dest,
                     true,
                     &created_files,
+                    None,
                     None,
                     &crate::journal_landed::LandedReadBack::default(),
                     overwrote,

@@ -50,6 +50,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         })
         .collect();
     writer
@@ -121,6 +122,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
                     dest_identity: None,
                     tags: None,
                     attributes: None,
+                    source_mtime: None,
                 }],
             )
             .expect("record");
@@ -215,6 +217,7 @@ fn a_compress_keeps_its_originals_until_its_pruned() {
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             })
             .collect();
         writer.record_originals(&op_id, 2, originals).expect("record");
@@ -493,6 +496,7 @@ fn size_prune_removes_a_rolled_back_pair_together() {
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         })
         .collect();
     writer

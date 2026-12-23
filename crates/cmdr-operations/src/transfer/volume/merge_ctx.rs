@@ -21,6 +21,7 @@ use super::super::super::types::VolumeCopyConfig;
 use super::super::transfer_probe::{OperationProbe, TaskRow};
 use super::displaced_destination::DisplacedLedger;
 use super::link_carry::LinkCarry;
+use super::piped_file::PipedFile;
 use super::preflight::SourceHint;
 use super::source_sweep::{SourceLedger, SourceStamp};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -207,6 +208,9 @@ pub(super) struct CreatedPaths {
     // move's source sweep removes exactly this and nothing else
     // (`source_sweep.rs`). `None` on a copy, which never sweeps.
     pub source_ledger: Option<Mutex<SourceLedger>>,
+    // When a top-level FILE source was last modified, for its journal row. `files` lists
+    // no top-level file (the caller owns that path's bookkeeping), so its date rides here.
+    source_modified: Mutex<Option<u64>>,
 }
 
 impl CreatedPaths {
@@ -256,12 +260,26 @@ impl CreatedPaths {
             .map(|ledger| std::mem::take(&mut *ledger.lock_ignore_poison()))
             .unwrap_or_default()
     }
-    /// Notes a file the copy landed at `path`, with the landed modified time
-    /// its write reported (`LandedModified::Unknown` when it reported none).
-    pub(super) fn record_file(&self, path: AppPathBuf, size: u64, landed: cmdr_fs::volume::LandedModified) {
-        self.files
-            .lock_ignore_poison()
-            .push(WrittenFile::volume_at(path, size).landed_at(landed));
+
+    /// Notes a file the copy landed at `path`: its bytes, the landed modified time its
+    /// write reported (`LandedModified::Unknown` when it reported none), and its source's.
+    pub(super) fn record_file(&self, path: AppPathBuf, piped: PipedFile) {
+        self.files.lock_ignore_poison().push(
+            WrittenFile::volume_at(path, piped.bytes)
+                .landed_at(piped.landed)
+                .copied_from(piped.source_modified),
+        );
+    }
+
+    /// Notes when a top-level FILE source was last modified, as its copy read it.
+    pub(super) fn note_source_modified(&self, modified: Option<u64>) {
+        *self.source_modified.lock_ignore_poison() = modified;
+    }
+
+    /// What [`Self::note_source_modified`] noted; `None` for a folder source, whose files
+    /// each carry their own.
+    pub(super) fn source_modified(&self) -> Option<u64> {
+        *self.source_modified.lock_ignore_poison()
     }
 
     /// Notes a symlink the copy landed at `path`, holding `target`.

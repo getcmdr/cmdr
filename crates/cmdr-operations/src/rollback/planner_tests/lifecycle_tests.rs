@@ -347,6 +347,7 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             })
             .collect();
         if !items.is_empty() {

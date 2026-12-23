@@ -52,6 +52,8 @@ pub(super) struct HeldSource {
     pub(super) created_dirs: Vec<AppPathBuf>,
     /// The bytes a FILE source's copy wrote, for its journal row.
     pub(super) bytes: u64,
+    /// When a FILE source was last modified, for its journal row.
+    pub(super) source_modified: Option<u64>,
     /// Whether it replaced anything at the destination (move eligibility).
     pub(super) overwrote: bool,
 }
@@ -277,6 +279,7 @@ impl HeldSweeps {
             held.is_dir,
             &held.created_files,
             (!held.is_dir).then_some(held.bytes as i64),
+            held.source_modified,
             &landed,
             held.overwrote,
         );

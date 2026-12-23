@@ -118,6 +118,7 @@ fn leaf(seq: i64, dir: &str, name: &str, role: RowRole) -> JournalItem {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 

@@ -120,10 +120,11 @@ pub(super) struct SourceFileFacts {
     /// `open_read_stream_with_hint`, which lets SMB take its one-round-trip
     /// compound read for a file that fits in one READ.
     pub size: Option<u64>,
-    /// The source's modification and creation dates. A FILE's travel on its
-    /// read stream instead; these are what a copied FOLDER gets once its
-    /// contents land (`folder_metadata.rs`).
-    pub folder_dates: SourceFolderDates,
+    /// The source's modification and creation dates, as listed. A copied FOLDER gets
+    /// them once its contents land (`folder_metadata.rs`). A FILE's travel on its read
+    /// stream instead; the journal falls back to this one when no stream told it
+    /// (`PipedFile::or_listed_at`).
+    pub listed_dates: SourceFolderDates,
 }
 
 impl SourceFileFacts {
@@ -132,7 +133,7 @@ impl SourceFileFacts {
     pub(super) fn from_entry(entry: &cmdr_fs::entry::FileEntry) -> Self {
         Self {
             size: entry.size,
-            folder_dates: SourceFolderDates::of_entry(entry),
+            listed_dates: SourceFolderDates::of_entry(entry),
         }
     }
 
@@ -141,7 +142,7 @@ impl SourceFileFacts {
     pub(super) fn from_hint(hint: Option<SourceHint>) -> Self {
         Self {
             size: hint.and_then(|h| h.size),
-            folder_dates: SourceFolderDates {
+            listed_dates: SourceFolderDates {
                 modified_at: hint.and_then(|h| h.modified_at),
                 created_at: hint.and_then(|h| h.created_at),
             },

@@ -51,6 +51,7 @@ fn remove_one_leaf(
             None,
             Some(progress_bytes as i64),
             None,
+            None,
             false,
             cmdr_operation_log::types::ItemOutcome::Done,
             None,
