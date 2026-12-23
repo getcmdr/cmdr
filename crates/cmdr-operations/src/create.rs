@@ -258,28 +258,31 @@ async fn create_directory_managed_inner(
         state: &state,
         announce: announce.as_ref(),
     };
-    let result = engine
-        .manager()
-        .run_instant(
-            descriptor,
-            Arc::clone(&state),
-            create_entry_core_on(
-                engine.host(),
-                volume_id,
-                &parent,
-                &name,
-                CreatedKind::Folder,
-                Some(&wait),
-            ),
+    // Journaled inside the instant op, so the queue never drops an operation the
+    // history still calls running (`DETAILS.md` § "Managed instant ops").
+    let create = async {
+        let result = create_entry_core_on(
+            engine.host(),
+            volume_id,
+            &parent,
+            &name,
+            CreatedKind::Folder,
+            Some(&wait),
         )
         .await;
-    super::journal::journal_instant_create(
-        &scope,
-        cmdr_operation_log::types::OpKind::CreateFolder,
-        cmdr_operation_log::types::EntryType::Dir,
-        &journal_volume_id,
-        result.as_ref().ok().map(|created| &*created.app),
-    );
+        super::journal::journal_instant_create(
+            &scope,
+            cmdr_operation_log::types::OpKind::CreateFolder,
+            cmdr_operation_log::types::EntryType::Dir,
+            &journal_volume_id,
+            result.as_ref().ok().map(|created| &*created.app),
+        );
+        result
+    };
+    let result = engine
+        .manager()
+        .run_instant(descriptor, Arc::clone(&state), create)
+        .await;
     let created = match result {
         Ok(created) => created,
         // A create that never landed is still a create the user asked for, so it
@@ -358,28 +361,31 @@ async fn create_file_managed_inner(
         state: &state,
         announce: announce.as_ref(),
     };
-    let result = engine
-        .manager()
-        .run_instant(
-            descriptor,
-            Arc::clone(&state),
-            create_entry_core_on(
-                engine.host(),
-                volume_id,
-                &parent,
-                &name,
-                CreatedKind::EmptyFile,
-                Some(&wait),
-            ),
+    // Journaled inside the instant op, so the queue never drops an operation the
+    // history still calls running (`DETAILS.md` § "Managed instant ops").
+    let create = async {
+        let result = create_entry_core_on(
+            engine.host(),
+            volume_id,
+            &parent,
+            &name,
+            CreatedKind::EmptyFile,
+            Some(&wait),
         )
         .await;
-    super::journal::journal_instant_create(
-        &scope,
-        cmdr_operation_log::types::OpKind::CreateFile,
-        cmdr_operation_log::types::EntryType::File,
-        &journal_volume_id,
-        result.as_ref().ok().map(|created| &*created.app),
-    );
+        super::journal::journal_instant_create(
+            &scope,
+            cmdr_operation_log::types::OpKind::CreateFile,
+            cmdr_operation_log::types::EntryType::File,
+            &journal_volume_id,
+            result.as_ref().ok().map(|created| &*created.app),
+        );
+        result
+    };
+    let result = engine
+        .manager()
+        .run_instant(descriptor, Arc::clone(&state), create)
+        .await;
     let created = match result {
         Ok(created) => created,
         Err(e) => return (Err(e), InstantTarget::Volume),

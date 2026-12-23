@@ -40,7 +40,6 @@
         closeOperationLog,
         loadMoreOperations,
         markOperationRollingBack,
-        refreshOperation,
     } from './operation-log-trigger.svelte'
     import {
         rollbackAction,
@@ -146,8 +145,6 @@
         try {
             const dispatch = await rollbackOperation(opId, 'user', selection)
             markOperationRollingBack(opId, dispatch.inverseOpId)
-            // The tree goes read-only while the reversal runs: the backend now says `rolling_back`.
-            if (tree.opId === opId) tree.refresh()
             return { status: 'dispatched', inverseOpId: dispatch.inverseOpId }
         } catch (e) {
             const refusal = asRollbackRefusal(e)
@@ -163,14 +160,22 @@
     }
 
     /**
-     * The operation's reversal has ended: re-read its header, and its tree when it's the
-     * one shown, since outcomes changed. The picks go with it: they described a state
-     * that's gone, and "Roll back the rest" is the natural next press.
+     * The shown operation moved on (it ended, a reversal started or ended), so its tree reads
+     * again: the outcomes changed, and it goes read-only while a reversal runs. An ending takes
+     * the picks with it: they described a state that's gone, and "Roll back the rest" is the
+     * natural next press.
      */
-    function handleReversalEnded(ended: OperationRow): void {
-        void refreshOperation(ended.opId)
-        if (tree.opId === ended.opId) tree.refresh({ resetSelection: true })
-    }
+    let shownBefore: OperationRow | undefined
+    $effect(() => {
+        const before = shownBefore
+        const now = op
+        shownBefore = now
+        if (now === undefined || before?.opId !== now.opId) return
+        if (before.executionStatus === now.executionStatus && before.rollbackState === now.rollbackState) return
+        untrack(() => {
+            if (tree.opId === now.opId) tree.refresh({ resetSelection: now.rollbackState !== 'rollingBack' })
+        })
+    })
 
     /** Narrower than this, the list stacks above the detail: side by side, the tree would be too thin to read. */
     const STACK_BELOW_PX = 640
@@ -343,14 +348,7 @@
                  and stopped from here. It commands that operation, never this one;
                  `RollbackControls.svelte` holds the reasoning. -->
             {#if op !== undefined && op.rollbackState === 'rollingBack' && op.inverseOpId !== null}
-                {@const shown = op}
-                <RollbackControls
-                    inverseOpId={op.inverseOpId}
-                    describedBy="op-head-{op.opId}"
-                    onEnded={() => {
-                        handleReversalEnded(shown)
-                    }}
-                />
+                <RollbackControls inverseOpId={op.inverseOpId} describedBy="op-head-{op.opId}" />
             {/if}
             <Button variant={bar === null ? 'primary' : 'secondary'} onclick={closeOperationLog}
                 >{tString('operationLog.dialog.close')}</Button

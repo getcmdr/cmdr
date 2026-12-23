@@ -109,20 +109,25 @@ impl super::Operations {
                 }
             }
         };
+        // Journaled inside the instant op, so the queue never drops an operation the
+        // history still calls running (`DETAILS.md` § "Managed instant ops").
+        let write_and_journal = async {
+            let result = write.await;
+            super::journal::journal_instant_create(
+                &scope,
+                OpKind::CreateFile,
+                EntryType::File,
+                &volume_id_str,
+                result.as_ref().ok().map(|(path_app, _)| &**path_app),
+            );
+            result
+        };
         // Its state waits for nothing: a paste claims its numbered name by the create's own
         // refusal, so a drop fails it at once (`instant_outage.rs`, "Not covered").
         let result = self
             .manager()
-            .run_instant(descriptor, self.instant_state(), write)
+            .run_instant(descriptor, self.instant_state(), write_and_journal)
             .await;
-
-        super::journal::journal_instant_create(
-            &scope,
-            OpKind::CreateFile,
-            EntryType::File,
-            &volume_id_str,
-            result.as_ref().ok().map(|(path_app, _)| &**path_app),
-        );
         let (new_path_app, final_name) = result?;
 
         // Synthetic listing diff so the new file appears and the FE cursor-lands
