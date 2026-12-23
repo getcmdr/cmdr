@@ -51,14 +51,16 @@
   `FORMATS`, so a seed keeps its format), and a single compressed file under every codec; walks the tree asserting every
   listed path is safe, consistent, and within the length limit, then reads up to 256 KiB from each of the first three
   files. A tar goes through its one-pass extract as well, and both reads have to agree: the same bytes, and as many as
-  the listing says. Tar seeds for what its headers can say: `hard-links`, `pax-records`, and `sparse`. RAR seeds:
-  `seeds/archive_index/` `*.rar.bin`, the RAR fixtures behind a `0x0c` byte. The selector's high bit (`PASSWORD_BIT`)
-  gives a RAR the fixtures' password for the parse and the reads, so header decryption (RAR 5's encryption header and
-  per-header AES, RAR 4's salted blocks), the KDF caps, and the wrong-password blame path run; the low seven bits pick
-  the format, and other formats ignore the bit (7z's 2^19-round KDF would cost every input tens of milliseconds). Its
-  seeds are `*.pw.rar.bin` behind `0x8c`: the header-encrypted fixtures, both sets' first parts, and the data-encrypted
-  `cmdr*_encrypted`. The target turns on `cmdr_archive::fuzzing::cheap_rar_kdf` at init: real keys memoized across
-  inputs, and a RAR 5 cost past 2^15 refused `TooLarge`, so only a mutated salt pays for a derivation
+  the listing says. Links, in every format: none is a folder or holds anything, none opens or comes out of the one-pass
+  extract as a file, and a target that reads is one a link can hold (`links.*` seeds, one per format, and
+  `hard-links-to-links.tar`). Tar seeds for what its headers can say: `hard-links`, `pax-records`, and `sparse`. RAR
+  seeds: `seeds/archive_index/` `*.rar.bin`, the RAR fixtures behind a `0x0c` byte. The selector's high bit
+  (`PASSWORD_BIT`) gives a RAR the fixtures' password for the parse and the reads, so header decryption (RAR 5's
+  encryption header and per-header AES, RAR 4's salted blocks), the KDF caps, and the wrong-password blame path run; the
+  low seven bits pick the format, and other formats ignore the bit (7z's 2^19-round KDF would cost every input tens of
+  milliseconds). Its seeds are `*.pw.rar.bin` behind `0x8c`: the header-encrypted fixtures, both sets' first parts, and
+  the data-encrypted `cmdr*_encrypted`. The target turns on `cmdr_archive::fuzzing::cheap_rar_kdf` at init: real keys
+  memoized across inputs, and a RAR 5 cost past 2^15 refused `TooLarge`, so only a mutated salt pays for a derivation
   (`crates/cmdr-archive/src/read/rar/fuzz_kdf.rs`).
 - `rar_headers`: the RAR 5 header and RAR 4 block parsers and the walk through `cmdr_archive::fuzzing` (RAR 4 blocks
   after a RAR 4 signature; otherwise RAR 5 headers, with or without the signature); asserts a header that parsed also
