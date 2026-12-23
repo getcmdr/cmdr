@@ -600,5 +600,9 @@
   "viewer.error.deviceDisconnected": "Enheten, telefonen eller servern med den här filen har kopplats från. Försök igen så fort den är tillbaka.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Direktanslutningar stängdes av, så Cmdr slutade läsa den här filen. Försök igen för att läsa den utan direktanslutning.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

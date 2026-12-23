@@ -2521,6 +2521,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "A conexão direta do Cmdr com {volumeName} foi desativada antes de a movimentação terminar.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "O arquivo {name} já está completo em {volumeName}, com um nome temporário, e recebe o próprio nome na próxima vez que o Cmdr se conectar a {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3145,9 +3149,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Conexão direta desativada",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "As conexões diretas foram desativadas, então o Cmdr fechou a que estava usando para ler `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Abra esta pasta de novo para acessá-la sem uma conexão direta. Se o compartilhamento não estiver mais conectado, abra-o em **Servidores**, onde você pode reativar as conexões diretas.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "A conexão com este compartilhamento não pode ser criptografada, e o ajuste “Sempre exigir criptografia SMB” está ativado no Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "As conexões diretas acabaram de ser desativadas, então a alteração não foi feita. Tente de novo para fazê-la sem uma conexão direta.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "O servidor não confirmou os ajustes de segurança que combinou com o Cmdr, então o Cmdr fechou a conexão.",
   "@errors.volume.negotiationInvalid": {
@@ -3168,6 +3188,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Entre com uma conta, não como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Configurações.} linuxGnome {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nas Preferências.} linuxKde {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” em Configurar Cmdr.} other {Inicie a sessão com uma conta em vez de entrar como convidado, ou ative a criptografia SMB no servidor. Você também pode desativar “Sempre exigir criptografia SMB” nos Ajustes.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "As conexões diretas foram desativadas",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "O Cmdr fechou a conexão direta com {volumeName}, então a operação parou no meio do caminho. O que já tinha sido feito continua feito, e nada mais foi alterado.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Para fazer o resto, inicie a operação de novo. Se o compartilhamento {volumeName} não estiver mais conectado, abra-o primeiro em Servidores.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "O servidor não confirmou esta conexão",
   "@errors.listing.smbNegotiationInvalid.title": {

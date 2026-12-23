@@ -1655,9 +1655,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {När det är aktiverat ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för Finder och andra appar.} windows {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemanslutningen finns kvar för Utforskaren och andra appar.} other {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för din filhanterare och andra appar.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {När det är aktiverat ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för Finder och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.} windows {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemanslutningen finns kvar för Utforskaren och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.} other {När det här är på ansluter Cmdr direkt till SMB-resurser för snabbare filåtgärder. Systemmonteringen finns kvar för din filhanterare och andra appar. Om du stänger av det här stänger Cmdr genast direktanslutningarna, även mitt i en överföring.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "direkt, snabb, anslutning, nätverk, prestanda",
   "@settings.network.directSmbConnection.keywords": {

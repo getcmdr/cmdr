@@ -1053,7 +1053,10 @@
     "accept": ["conclu", "pronto", "termin"],
     "forms": "operation log status Concluído, matched to queue.row.status",
     "confidence": "confirmed",
-    "sources": "macOS Finder pt-BR; queue.row.status"
+    "sources": "macOS Finder pt-BR; queue.row.status",
+    "exceptions": {
+      "errors.write.directConnectionOff.message": "Prose, not a status: “What was already done stays done” → “O que já tinha sido feito continua feito”."
+    }
   },
   "double-click": {
     "chosen": "clique duplo",

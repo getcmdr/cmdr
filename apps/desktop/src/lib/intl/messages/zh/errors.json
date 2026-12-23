@@ -2520,6 +2520,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "这次移动还没完成，Cmdr 到 {volumeName} 的直接连接就关闭了。",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "{name} 已经完整地存到 {volumeName} 上，只是暂时用的是临时名称。Cmdr 下次连接到 {volumeName} 时，会给它换上正式的名称。",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3144,9 +3148,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "直接连接已关闭",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "直接连接已关闭，所以 Cmdr 关掉了正在用来读取 `{path}` 的那个连接。",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "再次进入这个文件夹，Cmdr 就会不通过直接连接来打开它。如果这个共享已经断开连接，请从 **服务器** 中打开它，在那里可以重新启用直接连接。",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "这个共享的连接无法加密，而 Cmdr 已开启“始终要求 SMB 加密”。",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "直接连接刚刚关闭了，所以这项操作没有进行。再试一次，Cmdr 就会不通过直接连接来完成它。",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "服务器没有确认和 Cmdr 商定好的安全设置，所以 Cmdr 关闭了连接。",
   "@errors.volume.negotiationInvalid": {
@@ -3167,6 +3187,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。} linuxGnome {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“首选项”中关闭“始终要求 SMB 加密”。} linuxKde {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“配置 Cmdr”中关闭“始终要求 SMB 加密”。} other {请用账户登录，不要以客人身份连接，或者在服务器上开启 SMB 加密。你也可以在“设置”中关闭“始终要求 SMB 加密”。}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "直接连接已关闭",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr 关闭了到 {volumeName} 的直接连接，所以这项操作中途停下了。已经完成的部分保持不变，其他内容都没有动过。",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "要完成剩下的部分，请再执行一次这项操作。如果 {volumeName} 已经断开连接，请先从“服务器”中打开它。",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "服务器没有确认这个连接",
   "@errors.listing.smbNegotiationInvalid.title": {

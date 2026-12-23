@@ -596,5 +596,9 @@
   "viewer.error.deviceDisconnected": "存放这个文件的驱动器、手机或服务器已断开连接。等它重新连上后再试一次。",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "直接连接已关闭，所以 Cmdr 停止读取这个文件。重试一下，Cmdr 就会不通过直接连接来读取它。",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

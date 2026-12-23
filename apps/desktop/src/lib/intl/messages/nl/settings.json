@@ -1657,9 +1657,9 @@
   "@settings.network.directSmbConnection.label": {
     "sourceHash": "407c4f1"
   },
-  "settings.network.directSmbConnection.description": "{platform, select, macos {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps.} windows {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemverbinding blijft voor Verkenner en andere apps.} other {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor je bestandsbeheerder en andere apps.}}",
+  "settings.network.directSmbConnection.description": "{platform, select, macos {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor Finder en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.} windows {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemverbinding blijft voor Verkenner en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.} other {Als dit is ingeschakeld, maakt Cmdr rechtstreeks verbinding met SMB-shares voor snellere bestandsbewerkingen. De systeemkoppeling blijft voor je bestandsbeheerder en andere apps. Als je dit uitschakelt, verbreekt Cmdr de rechtstreekse verbindingen meteen, ook tijdens een overdracht.}}",
   "@settings.network.directSmbConnection.description": {
-    "sourceHash": "06e2844"
+    "sourceHash": "6e64162"
   },
   "settings.network.directSmbConnection.keywords": "rechtstreeks, direct, snel, sneller, verbinding, verbinden, netwerk, prestaties",
   "@settings.network.directSmbConnection.keywords": {

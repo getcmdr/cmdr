@@ -842,7 +842,7 @@
   },
   "direct-connection": {
     "chosen": "connexion directe",
-    "accept": ["se connecter directement", "connectez-vous directement", "connecté directement"],
+    "accept": ["se connecter directement", "connectez-vous directement", "connecté directement", "connexions directes"],
     "confidence": "high",
     "forms": "Asking for a direct connection to a share → Demande de connexion directe à un partage",
     "sources": "catalog (fileExplorer.pane.connectedDirectlyToast, settings.network.directSmbConnection.description)"
@@ -1183,7 +1183,11 @@
     "chosen": "Terminé",
     "confidence": "high",
     "forms": "status Terminé (masculine, agreeing with the implied operation); almost done → bientôt terminé",
-    "sources": "catalog (queue.row.status)"
+    "sources": "catalog (queue.row.status)",
+    "exceptions": {
+      "errors.write.directConnectionOff.message": "Prose, not a status: “What was already done stays done” → “Ce qui était déjà fait reste fait”.",
+      "errors.write.sourceNotRemoved.directConnectionOff": "Prose, not a status: “before the move was done” → “avant la fin du déplacement”."
+    }
   },
   "double-click": {
     "accept": ["double-cliqu"],

@@ -596,5 +596,9 @@
   "viewer.error.deviceDisconnected": "Megszakadt a kapcsolat azzal a meghajtóval, telefonnal vagy szerverrel, amelyen ez a fájl van. Amint ismét elérhető, próbáld újra.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "A közvetlen kapcsolatok ki lettek kapcsolva, ezért a Cmdr abbahagyta ennek a fájlnak az olvasását. Próbáld újra, ezúttal közvetlen kapcsolat nélkül.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

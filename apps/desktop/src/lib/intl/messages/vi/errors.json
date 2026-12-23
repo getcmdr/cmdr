@@ -2521,6 +2521,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Kết nối trực tiếp của Cmdr tới {volumeName} đã được tắt trước khi việc di chuyển xong.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "{name} đã có đầy đủ trên {volumeName} nhưng đang mang tên tạm, và sẽ được đặt đúng tên vào lần tới Cmdr kết nối với {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3145,9 +3149,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Đã tắt kết nối trực tiếp",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Kết nối trực tiếp đã được tắt, nên Cmdr đã đóng kết nối đang dùng để đọc `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Hãy vào lại thư mục này để mở mà không dùng kết nối trực tiếp. Nếu mục chia sẻ không còn kết nối nữa, hãy mở từ danh sách **Máy chủ**, nơi bạn có thể bật lại kết nối trực tiếp.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Kết nối tới mục chia sẻ này không mã hóa được, còn Cmdr đang bật “Luôn yêu cầu mã hóa SMB”.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Kết nối trực tiếp vừa được tắt, nên thao tác này chưa được thực hiện. Hãy thử lại để thực hiện mà không dùng kết nối trực tiếp.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Máy chủ không xác nhận các thiết lập bảo mật đã thống nhất với Cmdr, nên Cmdr đã đóng kết nối.",
   "@errors.volume.negotiationInvalid": {
@@ -3168,6 +3188,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cài đặt.} linuxGnome {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Tùy thích.} linuxKde {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cấu hình Cmdr.} other {Hãy đăng nhập bằng một tài khoản thay vì với tư cách khách, hoặc bật mã hóa SMB trên máy chủ. Bạn cũng có thể tắt “Luôn yêu cầu mã hóa SMB” trong Cài đặt.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Đã tắt kết nối trực tiếp",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr đã đóng kết nối trực tiếp tới {volumeName}, nên thao tác này dừng giữa chừng. Những gì đã làm xong vẫn giữ nguyên, và phần còn lại không bị động đến.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Để làm nốt phần còn lại, hãy bắt đầu lại thao tác. Nếu {volumeName} không còn kết nối nữa, trước tiên hãy mở từ danh sách Máy chủ.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Máy chủ không xác nhận kết nối này",
   "@errors.listing.smbNegotiationInvalid.title": {

@@ -536,6 +536,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "直接連線已關閉",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "不是已儲存的伺服器",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"

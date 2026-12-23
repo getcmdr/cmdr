@@ -537,6 +537,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "прямі підʼєднання вимкнено",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "такого сервера немає серед збережених",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"

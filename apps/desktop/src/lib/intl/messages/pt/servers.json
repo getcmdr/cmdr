@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "Ativar e abrir",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "Desconectar",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -158,6 +162,14 @@
   "servers.refusal.unreachable": "O Cmdr não conseguiu alcançar {host}.",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "As conexões diretas a compartilhamentos SMB estão desativadas, e o compartilhamento “{share}” é mantido apenas dentro do Cmdr, então não há outra forma de abri-lo.",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "A conexão direta está desativada para “{share}”, e este compartilhamento é mantido apenas dentro do Cmdr, então não há outra forma de abri-lo.",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "Se o servidor estiver ligado, confira se o Cmdr tem permissão em {localNetwork}.",
   "@servers.refusal.localNetworkHint": {

@@ -596,5 +596,9 @@
   "viewer.error.deviceDisconnected": "O disco, celular ou servidor que guarda este arquivo foi desconectado. Quando ele voltar, tente de novo.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "As conexões diretas foram desativadas, então o Cmdr parou de ler este arquivo. Tente de novo para ler sem uma conexão direta.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

@@ -2521,6 +2521,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Mielőtt az áthelyezés befejeződött volna, ki lett kapcsolva a Cmdr közvetlen kapcsolata ezzel a megosztással: {volumeName}.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "„{name}” már teljesen ott van a célhelyen ({volumeName}), csak ideiglenes néven. A saját nevét akkor kapja meg, amikor a Cmdr legközelebb kapcsolódik ide: {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3145,9 +3149,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Közvetlen kapcsolat kikapcsolva",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "A közvetlen kapcsolatok ki lettek kapcsolva, ezért a Cmdr lezárta azt, amelyen keresztül ezt olvasta: `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Lépj be újra ebbe a mappába, és közvetlen kapcsolat nélkül nyílik meg. Ha a megosztás már nincs csatlakoztatva, nyisd meg a **Szerverek** listából, ahol vissza is kapcsolhatod a közvetlen kapcsolatokat.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "A megosztás kapcsolata nem titkosítható, a Cmdrben pedig be van kapcsolva a „Mindig kötelező SMB-titkosítás” beállítás.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "A közvetlen kapcsolatok épp most lettek kikapcsolva, ezért ez nem történt meg. Próbáld újra, ezúttal közvetlen kapcsolat nélkül.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "A szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat, ezért a Cmdr lezárta a kapcsolatot.",
   "@errors.volume.negotiationInvalid": {
@@ -3168,6 +3188,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxGnome {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.} linuxKde {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Cmdr beállításaiban.} other {Jelentkezz be egy fiókkal vendég helyett, vagy kapcsold be az SMB-titkosítást a szerveren. A „Mindig kötelező SMB-titkosítás” beállítást is kikapcsolhatod a Beállításokban.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "A közvetlen kapcsolatok ki lettek kapcsolva",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "A Cmdr lezárta a közvetlen kapcsolatát ezzel a megosztással: {volumeName}, ezért ez a művelet félbeszakadt. Ami már elkészült, az kész marad, a többihez pedig semmi sem nyúlt.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "A többihez indítsd el újra a műveletet. Ha {volumeName} már nincs csatlakoztatva, előbb nyisd meg a Szerverek listából.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "A szerver nem erősítette meg ezt a kapcsolatot",
   "@errors.listing.smbNegotiationInvalid.title": {

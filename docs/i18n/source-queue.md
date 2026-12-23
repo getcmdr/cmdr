@@ -625,3 +625,5 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
   with no warning, so `i18n:apply` could refuse a value translated from older English. Also wanted: a dry run of the
   termbase check on a `values.json`, and a "same as this key" value for keys that share a sentence. The reference pile
   was absent, so the new terms came from rulings and shipped neighbors. (all)
+- Switched-off direct connections batch (#2336, four translators): a sentence added to a per-OS value needs every branch
+  retyped, so three of them scripted it; an "append to each branch" form in `values.json` would do. (all)

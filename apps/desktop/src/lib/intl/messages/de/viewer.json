@@ -599,5 +599,9 @@
   "viewer.error.deviceDisconnected": "Die Verbindung zum Laufwerk, Telefon oder Server mit dieser Datei wurde getrennt. Sobald sie wieder steht, versuche es erneut.",
   "@viewer.error.deviceDisconnected": {
     "sourceHash": "7ab9d80"
+  },
+  "viewer.error.directConnectionOff": "Direkte Verbindungen wurden ausgeschaltet, deshalb hat Cmdr aufgehört, diese Datei zu lesen. Versuche es erneut, um sie ohne direkte Verbindung zu lesen.",
+  "@viewer.error.directConnectionOff": {
+    "sourceHash": "2ea9de4"
   }
 }

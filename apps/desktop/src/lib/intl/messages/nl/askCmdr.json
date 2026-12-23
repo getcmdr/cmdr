@@ -538,6 +538,10 @@
   "@askCmdr.tool.outcome.connection.unreachable": {
     "sourceHash": "80aae90"
   },
+  "askCmdr.tool.outcome.connection.directConnectionOff": "directe verbindingen staan uit",
+  "@askCmdr.tool.outcome.connection.directConnectionOff": {
+    "sourceHash": "22ecb94"
+  },
   "askCmdr.tool.outcome.connection.notSaved": "geen opgeslagen server",
   "@askCmdr.tool.outcome.connection.notSaved": {
     "sourceHash": "1ac6950"

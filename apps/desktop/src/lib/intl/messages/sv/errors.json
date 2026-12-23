@@ -2521,6 +2521,10 @@
   "@errors.write.sourceNotRemoved.suggestion": {
     "sourceHash": "8d2fc8b"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Cmdrs direktanslutning till {volumeName} stängdes av innan flytten var klar.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "sourceHash": "ed2d8ce"
+  },
   "errors.write.newFilesKept.landing.one": "{name} finns komplett på {volumeName} under ett tillfälligt namn och får sitt riktiga namn nästa gång Cmdr ansluter till {volumeName}.",
   "@errors.write.newFilesKept.landing.one": {
     "sourceHash": "ae7aea2"
@@ -3145,9 +3149,25 @@
   "@errors.listing.smbEncryptionRequired.suggestion": {
     "sourceHash": "c91f084"
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direktanslutning avstängd",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "sourceHash": "97d4b7b"
+  },
+  "errors.listing.smbDirectConnectionOff.explanation": "Direktanslutningar stängdes av, så Cmdr stängde den som användes för att läsa `{path}`.",
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "sourceHash": "da9dc58"
+  },
+  "errors.listing.smbDirectConnectionOff.suggestion": "Gå till den här mappen igen för att öppna den utan direktanslutning. Om den delade mappen inte är ansluten längre öppnar du den från **Servrar**, där du kan slå på direktanslutningar igen.",
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "sourceHash": "cfeaac2"
+  },
   "errors.volume.encryptionRequired": "Anslutningen till den här delade mappen kan inte krypteras och inställningen ”Kräv alltid SMB-kryptering” är aktiverad i Cmdr.",
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
+  },
+  "errors.volume.directConnectionOff": "Direktanslutningar stängdes just av, så det här blev inte gjort. Försök igen för att göra det utan direktanslutning.",
+  "@errors.volume.directConnectionOff": {
+    "sourceHash": "db42da3"
   },
   "errors.volume.negotiationInvalid": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen.",
   "@errors.volume.negotiationInvalid": {
@@ -3168,6 +3188,18 @@
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.} linuxGnome {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.} linuxKde {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i ”Anpassa Cmdr”.} other {Logga in med ett konto i stället för som gäst, eller slå på SMB-kryptering på servern. Du kan också stänga av ”Kräv alltid SMB-kryptering” i Inställningar.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {
     "sourceHash": "a7fe1d2"
+  },
+  "errors.write.directConnectionOff.title": "Direktanslutningar stängdes av",
+  "@errors.write.directConnectionOff.title": {
+    "sourceHash": "d80d7cc"
+  },
+  "errors.write.directConnectionOff.message": "Cmdr stängde sin direktanslutning till {volumeName}, så åtgärden stoppades halvvägs. Det som redan var klart förblir klart och inget annat har rörts.",
+  "@errors.write.directConnectionOff.message": {
+    "sourceHash": "ab71284"
+  },
+  "errors.write.directConnectionOff.suggestion": "Starta åtgärden igen för att göra resten. Om {volumeName} inte är ansluten längre öppnar du först den delade mappen från Servrar.",
+  "@errors.write.directConnectionOff.suggestion": {
+    "sourceHash": "337c9d1"
   },
   "errors.listing.smbNegotiationInvalid.title": "Servern bekräftade inte den här anslutningen",
   "@errors.listing.smbNegotiationInvalid.title": {

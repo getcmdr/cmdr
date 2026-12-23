@@ -111,6 +111,10 @@
   "@servers.paneState.tryAgain": {
     "sourceHash": "d8b8392"
   },
+  "servers.paneState.switchOnDirect": "啟用並開啟",
+  "@servers.paneState.switchOnDirect": {
+    "sourceHash": "81bf294"
+  },
   "servers.paneState.disconnect": "中斷連線",
   "@servers.paneState.disconnect": {
     "sourceHash": "acfc5be"
@@ -158,6 +162,14 @@
   "servers.refusal.unreachable": "Cmdr 連不上 {host}。",
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
+  },
+  "servers.refusal.directConnectionOffForAll": "SMB 共享資料夾的直接連線已關閉，而「{share}」只在 Cmdr 內使用，所以沒有別的方式可以開啟它。",
+  "@servers.refusal.directConnectionOffForAll": {
+    "sourceHash": "1337985"
+  },
+  "servers.refusal.directConnectionOffForShare": "「{share}」的直接連線已關閉，而這個共享資料夾只在 Cmdr 內使用，所以沒有別的方式可以開啟它。",
+  "@servers.refusal.directConnectionOffForShare": {
+    "sourceHash": "8497a77"
   },
   "servers.refusal.localNetworkHint": "如果伺服器開著，請確認已在「{localNetwork}」裡允許 Cmdr。",
   "@servers.refusal.localNetworkHint": {
