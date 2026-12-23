@@ -43,6 +43,10 @@ impl LiveSearch for FakeSearch {
         self.next.lock().expect("the answer").take().expect("one run per cell")
     }
 
+    fn volume_of(&self, _: &SearchQuery, _: Option<&str>) -> Option<String> {
+        Some("root".to_string())
+    }
+
     fn home_dir(&self) -> Option<String> {
         Some("/test_home".to_string())
     }
@@ -381,9 +385,17 @@ async fn a_host_with_no_grant_fact_offers_no_advice() {
 #[tokio::test]
 async fn an_ai_search_answer_leads_with_the_translators_reading_and_caveat() {
     let host = host_over(&FakeSearch::answering(Ok(settled())));
+    let query = serde_json::from_value(json!({
+        "namePattern": "*invoice*", "minSize": null, "maxSize": null,
+        "modifiedAfter": null, "modifiedBefore": null, "isDirectory": null
+    }))
+    .expect("a query");
+    let searched = run_search(&host, query, Duration::from_secs(1))
+        .await
+        .unwrap_or_else(|failure| panic!("{failure:?}"));
     let answer = shape_ai_search(
         &host,
-        settled(),
+        searched,
         true,
         Some("Read 'invoices' as a name."),
         "name matches *invoice*".to_string(),

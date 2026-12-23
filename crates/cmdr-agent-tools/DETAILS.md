@@ -612,9 +612,11 @@ every read here asks (#2152):
   both search tools (`complete: false`, `missedChanges`, and the same note).
 - **Who doesn't**: a live read, a volume that lost nothing (byte for byte the answer it always gave), an offline index
   (its own note says more), and a search that walked its whole scope off the drive (`CoverageKind::Live`).
-- **The order matters**: `list_dir`, `folder_sizes`, and `find_copies` read the index's standing BEFORE its rows, so a
-  rescan that ends in between can't vouch for rows read without it. `search` learns its volume only from the run, so it
-  asks after.
+- **The order matters**: every read asks for the index's standing BEFORE its rows, so a rescan that ends in between
+  can't vouch for rows read without it. A search can run for a minute, so it asks after its run too, and either answer
+  is enough. `LiveSearch::volume_of` names the volume before the run does.
+- **Spelling doesn't hide a rescan**: paths are compared folded (`cmdr_fs::name_fold`), since the index finds a folder
+  in any case and Unicode form where the OS does.
 - **The note names `about_item`**: it asks the disk, answers `notFound` for what's gone, and leaves a cloud-only file's
   bytes alone. ❌ Not `inspect_file`, whose content read downloads one, and ❌ not the `indexing` tool's rescan: a full
   walk of a boot disk takes about 20 minutes and a person's yes.

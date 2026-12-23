@@ -30,6 +30,11 @@ pub trait LiveSearch: Send + Sync {
     /// the same search run again continues from where this one left off.
     fn run(&self, query: SearchQuery, on_index: Option<&str>, budget: Duration) -> Result<LiveAnswer, LiveSearchError>;
 
+    /// The volume whose index a [`run`](Self::run) of `query` would answer from, `None` when that
+    /// run would refuse. Asked before the run, so how the index stood when its rows were read is
+    /// known.
+    fn volume_of(&self, query: &SearchQuery, on_index: Option<&str>) -> Option<String>;
+
     /// This machine's home folder, as an app path: what `~` in a scope means.
     fn home_dir(&self) -> Option<String>;
 }

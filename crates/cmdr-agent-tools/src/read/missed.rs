@@ -7,6 +7,7 @@
 //! sees the folder they're in re-read; an agent acts on rows alone, so its reads say it.
 
 use cmdr_fs::firmlinks::normalize_path;
+use cmdr_fs::name_fold::fold_name;
 use cmdr_index::{Freshness, IndexStatusResponse};
 use serde::Serialize;
 
@@ -47,9 +48,15 @@ impl IndexVolumeFact {
         }
         let touched = match ground {
             None => !self.rescans_due.is_empty(),
-            Some(paths) => paths
-                .iter()
-                .any(|path| IndexStatusResponse::walk_affects(&self.rescans_due, &normalize_path(path))),
+            Some(_) if self.rescans_due.is_empty() => false,
+            // Folded, because the index finds a folder in any case and either Unicode form where the
+            // OS does. A twin that differs only in case is doubted along with it.
+            Some(paths) => {
+                let due: Vec<String> = self.rescans_due.iter().map(|due| fold_name(due).into_owned()).collect();
+                paths
+                    .iter()
+                    .any(|path| IndexStatusResponse::walk_affects(&due, &fold_name(&normalize_path(path))))
+            }
         };
         touched.then_some(MissedChanges::RescanDue)
     }
