@@ -1574,7 +1574,7 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
-  "fileOperations.leftovers.originalKept": "Název {name} v umístění {volumeName} teď patří něčemu jinému, takže Cmdr původní položku ponechal jako {keptName}.",
+  "fileOperations.leftovers.originalKept": "Název {name} v umístění {volumeName} teď patří něčemu jinému, takže Cmdr původní položku ponechal jako {keptName}.",
   "@fileOperations.leftovers.originalKept": {
     "sourceHash": "01adbc3"
   },

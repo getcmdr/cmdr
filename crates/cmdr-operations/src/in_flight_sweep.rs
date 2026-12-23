@@ -64,7 +64,6 @@ use std::sync::Arc;
 use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, TrackedItem, records};
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
-use crate::unique_name::RESCUE_NAME_ATTEMPTS;
 use cmdr_fs::app_path::{AppPath, Namer, PathArithmetic};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
 
@@ -685,102 +684,6 @@ async fn finish_landing<S: Surface>(surface: &S, temp: &S::Path, destination: &S
     }
 }
 
-/// Whose bytes [`recover`] is keeping, for the line it logs.
-#[derive(Clone, Copy)]
-enum Rescued {
-    /// An aside: bytes that were already the user's.
-    Aside,
-    /// A landing's temp: the complete new bytes a transfer was putting there.
-    Landing,
-    /// A landing's temp that isn't the size it was recorded at.
-    UnprovenLanding,
-}
-
-/// Keeps an aside's (or a landing's) bytes under a ` (recovered)` name beside
-/// where they belong, because something else is standing at their own name.
-///
-/// The same convention `DisplacedEntry::keep_as_recovered_sibling` and the
-/// volume engine's rescue use, so a person meets one shape of rescued file
-/// rather than three.
-///
-/// An aside's new name is said out loud: the person's own file or folder isn't where they left it.
-async fn recover<S: Surface>(
-    surface: &S,
-    aside: &S::Path,
-    destination: &S::Path,
-    rescued: Rescued,
-    tell: Tell<'_>,
-) -> Outcome {
-    let Some(kept) = keep_beside(surface, aside, destination, rescued).await else {
-        return Outcome::Deferred;
-    };
-    if matches!(rescued, Rescued::Aside) {
-        announce_original_kept::<S>(tell.host, tell.drive_name, destination, kept.borrow());
-    }
-    Outcome::Recovered
-}
-
-/// [`recover`], answering the name the bytes are kept under, or `None` when
-/// they couldn't move and stay where they are (the record kept for a later try).
-///
-/// The names split and join as the surface's paths do (`Surface::recovered`): a
-/// volume's by the app path, so on Windows a POSIX server's `a\b.txt` stays one
-/// name (`std::path` read it as `b.txt` in `a`, and the rescue went into a
-/// folder `a`); the local disk's by the OS's own rules.
-async fn keep_beside<S: Surface>(
-    surface: &S,
-    aside: &S::Path,
-    destination: &S::Path,
-    rescued: Rescued,
-) -> Option<S::Owned> {
-    let recovered = S::recovered(destination)?;
-    let mut candidates = S::candidates(recovered.borrow());
-    // The bare ` (recovered)` name first; the candidates start at ` (1)`.
-    let mut candidate = recovered.clone();
-    loop {
-        match surface.rename_no_replace(aside, candidate.borrow()).await {
-            Renaming::Renamed => {
-                match rescued {
-                    Rescued::Aside => log::warn!(
-                        target: "copy",
-                        "{} was displaced by something that never finished landing, and its own name is taken, \
-                         so it's kept at {}",
-                        LogPrivate::new(LogKind::Path, S::log_text(destination)),
-                        LogPrivate::new(LogKind::Path, S::log_text(candidate.borrow()))
-                    ),
-                    Rescued::Landing => log::warn!(
-                        target: "copy",
-                        "the new bytes for {} never finished landing, and the name is taken, so they're kept at {}",
-                        LogPrivate::new(LogKind::FilePath, S::log_text(destination)),
-                        LogPrivate::new(LogKind::FilePath, S::log_text(candidate.borrow()))
-                    ),
-                    Rescued::UnprovenLanding => log::warn!(
-                        target: "copy",
-                        "an unfinished landing for {} isn't the size it was recorded at, so it's kept at {}",
-                        LogPrivate::new(LogKind::FilePath, S::log_text(destination)),
-                        LogPrivate::new(LogKind::FilePath, S::log_text(candidate.borrow()))
-                    ),
-                }
-                return Some(candidate);
-            }
-            Renaming::Occupied => {}
-            // A read-only destination or a dead mount refuses every candidate
-            // identically, so trying more of them buys nothing.
-            Renaming::Refused => return None,
-        }
-        if candidates.attempts() >= RESCUE_NAME_ATTEMPTS {
-            log::warn!(
-                target: "copy",
-                "every ` (N)` variant of {} is taken, so {} keeps its scratch name for now",
-                LogPrivate::new(LogKind::Path, S::log_text(recovered.borrow())),
-                LogPrivate::new(LogKind::Path, S::log_text(aside))
-            );
-            return None;
-        }
-        candidate = candidates.next_name()?;
-    }
-}
-
 /// Says what the sweep did, so a leftover that survives leaves a trail.
 fn report(tally: &SweepTally) {
     if tally.is_empty() {
@@ -796,9 +699,12 @@ fn report(tally: &SweepTally) {
 
 #[path = "in_flight_sweep_notices.rs"]
 mod notices;
+#[path = "in_flight_sweep_rescue.rs"]
+mod rescue;
 #[path = "in_flight_sweep_surface.rs"]
 mod surface;
-use notices::{announce_landing_kept, announce_leftovers_kept, announce_original_kept, announce_replacement_undone};
+use notices::{announce_landing_kept, announce_leftovers_kept, announce_replacement_undone};
+use rescue::{Rescued, keep_beside, recover};
 use surface::{LocalSurface, Removal, Renaming, RescueNames, Standing, Surface, VolumeSurface};
 
 #[cfg(test)]
