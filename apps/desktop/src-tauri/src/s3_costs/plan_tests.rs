@@ -280,6 +280,7 @@ fn the_policy_decides_which_known_clashes_are_overwritten() {
         clash(10, 5, Some(200), Some(100)),
         clash(10, 20, Some(100), Some(200)),
         clash(10, 10, None, Some(100)),
+        clash(10, 30, Some(102), Some(100)),
     ];
     let sizes = |resolution| -> Vec<u64> {
         overwritten(&ClashPlan {
@@ -290,7 +291,7 @@ fn the_policy_decides_which_known_clashes_are_overwritten() {
         .map(|overwrite| overwrite.replaced.size)
         .collect()
     };
-    assert_eq!(sizes(ConflictResolution::Overwrite), [5, 20, 10]);
+    assert_eq!(sizes(ConflictResolution::Overwrite), [5, 20, 10, 30]);
     assert_eq!(
         sizes(ConflictResolution::OverwriteSmaller),
         [5],
@@ -299,7 +300,7 @@ fn the_policy_decides_which_known_clashes_are_overwritten() {
     assert_eq!(
         sizes(ConflictResolution::OverwriteOlder),
         [5],
-        "strictly older, both dates known"
+        "older by more than two seconds, both dates known"
     );
     assert!(sizes(ConflictResolution::Skip).is_empty());
     assert!(sizes(ConflictResolution::Rename).is_empty());

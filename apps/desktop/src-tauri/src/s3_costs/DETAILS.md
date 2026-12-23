@@ -33,8 +33,8 @@ the_engine_sends_what_the_estimate_counts` on both fixtures.
   nothing: its upload or server copy reports the date it stored. Counted with recording on, the default.
 - **Overwrites** (a copy's or a move's, `CostEstimateRequest.clashes`): the dialog sends the conflict check's file
   clashes and its policy; `plan::overwritten` decides which the policy overwrites the way the transfer does (strictly
-  smaller, strictly older), and each one is `replace_object` at the destination plus, for an upload, `upload_over`. A
-  server-side copy replaces in one request, so only `replace_object`.
+  smaller, older by more than two seconds), and each one is `replace_object` at the destination plus, for an upload,
+  `upload_over`. A server-side copy replaces in one request, so only `replace_object`.
 - **Move**: the copy, plus `check_move_within` for a move within one account, then the source sweep: `sweep_folder`
   per folder (one `DeleteObjects` per level) with a `swept_object` per file inside, and a `delete_object` per selected
   file. This is also F2's rename by move: the prefilled Move dialog runs the same scan. Before that, `estimate_rename`

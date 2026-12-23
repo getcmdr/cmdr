@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use super::super::OperationEventSink;
+use super::super::conflict_age::is_older;
 use super::super::journal::PackedOriginal;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume_outage::OutageAnnounce;
@@ -519,7 +520,7 @@ async fn prompt_duplicate_source(
         destination_size: destination_size.map(|bytes| KnownSize::Exact { bytes }),
         source_modified,
         destination_modified,
-        destination_is_newer: matches!((source_modified, destination_modified), (Some(source), Some(dest)) if dest > source),
+        destination_is_newer: is_older(source_modified, destination_modified),
         size_difference: match (destination_size, source_size) {
             (Some(dest), Some(source)) => i64::try_from(dest)
                 .ok()
@@ -567,10 +568,14 @@ async fn reduce_duplicate_conditional(
             (Some(incoming), Some(existing)) if existing < incoming => ConflictResolution::Overwrite,
             _ => ConflictResolution::Skip,
         },
-        ConflictResolution::OverwriteOlder => match (incoming.modified_at, existing.modified_at) {
-            (Some(incoming), Some(existing)) if existing < incoming => ConflictResolution::Overwrite,
-            _ => ConflictResolution::Skip,
-        },
+        ConflictResolution::OverwriteOlder => {
+            let secs = |entry: &FileEntry| entry.modified_at.and_then(|value| i64::try_from(value).ok());
+            if is_older(secs(&existing), secs(&incoming)) {
+                ConflictResolution::Overwrite
+            } else {
+                ConflictResolution::Skip
+            }
+        }
         other => other,
     }
 }

@@ -15,7 +15,7 @@ use std::sync::Arc;
 // ======================================================================
 //
 // Same data-safety contract as the local-FS path: a destination is
-// overwritten ONLY when strictly smaller / strictly older than the source.
+// overwritten ONLY when strictly smaller, or older by more than two seconds.
 // The volume side has two extra wrinkles the local side doesn't:
 //   1. Size hints from the caller (preview scan) can short-circuit the `get_metadata` round-trip;
 //      tests cover both hint-provided and hint-absent paths.
@@ -212,6 +212,33 @@ async fn volume_older_skips_when_dest_equal_mtime() {
     .expect("the stats answer");
 
     assert_eq!(resolved, ConflictResolution::Skip);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn volume_older_counts_times_two_seconds_apart_as_equal() {
+    let src: Arc<dyn Volume> = volume_with_file("src", "/f.bin", 100, Some(1_600_000_003));
+
+    for (dest_modified, expected) in [
+        (1_600_000_002, ConflictResolution::Skip),
+        (1_600_000_001, ConflictResolution::Skip),
+        (1_600_000_000, ConflictResolution::Overwrite),
+    ] {
+        let dst: Arc<dyn Volume> = volume_with_file("dst", "/f.bin", 100, Some(dest_modified));
+        let resolved = reduce_volume_conditional_resolution(
+            &state(),
+            ConflictResolution::OverwriteOlder,
+            &src,
+            app_path!("/f.bin"),
+            &dst,
+            app_path!("/f.bin"),
+            None,
+            None,
+        )
+        .await
+        .expect("the stats answer");
+
+        assert_eq!(resolved, expected, "destination modified at {dest_modified}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

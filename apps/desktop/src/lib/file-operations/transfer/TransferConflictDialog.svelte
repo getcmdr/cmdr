@@ -26,6 +26,10 @@
 
     const log = getAppLogger('transferProgress')
 
+    /** Two dates this close count as the same age, so neither file is labeled newer. The engine's own number
+     *  (`cmdr-operations`' `conflict_age.rs`), behind `destinationIsNewer` and "Overwrite all older". */
+    const SAME_AGE_TOLERANCE_SECS = 2
+
     interface Props {
         /** The conflict to resolve (one clash; the BE re-prompts per remaining clash). */
         conflictEvent: WriteConflictEvent
@@ -76,7 +80,11 @@
      *  that differ) with the whole path on hover. */
     const destinationFolder = $derived(containingFolder(conflictEvent.destinationPath))
     const existingIsNewer = $derived(conflictEvent.destinationIsNewer)
-    const newIsNewer = $derived(!existingIsNewer && conflictEvent.sourceModified !== conflictEvent.destinationModified)
+    const newIsNewer = $derived(
+        conflictEvent.sourceModified !== null &&
+            conflictEvent.destinationModified !== null &&
+            conflictEvent.sourceModified - conflictEvent.destinationModified > SAME_AGE_TOLERANCE_SECS,
+    )
     const sizeDiff = $derived(conflictEvent.sizeDifference)
     const existingIsLarger = $derived(sizeDiff !== null && sizeDiff > 0)
     const newIsLarger = $derived(sizeDiff !== null && sizeDiff < 0)

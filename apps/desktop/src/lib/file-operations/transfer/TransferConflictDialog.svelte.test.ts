@@ -96,6 +96,35 @@ describe('the file the prompt is about', () => {
   })
 })
 
+describe('which file the prompt calls newer', () => {
+  /** The rows wearing the "(newer)" label: the existing file's, then the new one's. */
+  async function newerRows(event: Partial<WriteConflictEvent>): Promise<boolean[]> {
+    const target = await mountDialog({ ...conflict('/Volumes/FAT/f001'), ...event })
+    return [...target.querySelectorAll('.conflict-file')].map((row) => row.querySelector('.newer') !== null)
+  }
+
+  it('calls neither newer when the times are two seconds apart or less', async () => {
+    // FAT keeps time in two-second steps, and "Overwrite all older" skips such a pair.
+    const destinationModified = 1_700_000_000
+    expect(await newerRows({ sourceModified: destinationModified + 1, destinationModified })).toEqual([false, false])
+    expect(await newerRows({ sourceModified: destinationModified + 2, destinationModified })).toEqual([false, false])
+    expect(await newerRows({ sourceModified: destinationModified - 2, destinationModified })).toEqual([false, false])
+  })
+
+  it('labels the newer file past the two seconds', async () => {
+    const destinationModified = 1_700_000_000
+    expect(await newerRows({ sourceModified: destinationModified + 3, destinationModified })).toEqual([false, true])
+    expect(
+      await newerRows({ sourceModified: destinationModified - 3, destinationModified, destinationIsNewer: true }),
+    ).toEqual([true, false])
+  })
+
+  it('calls neither newer when one of the times is unknown', async () => {
+    expect(await newerRows({ sourceModified: null })).toEqual([false, false])
+    expect(await newerRows({ destinationModified: null })).toEqual([false, false])
+  })
+})
+
 describe('a clash with a name the destination spells differently', () => {
   // `café` composed and `café` decomposed print identically, so without a word
   // the prompt reads as an ordinary clash and nothing says an Overwrite lands

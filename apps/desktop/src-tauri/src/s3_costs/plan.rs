@@ -8,6 +8,10 @@ use serde::Deserialize;
 use crate::file_system::volume::ScannedFile;
 use cmdr_operations::{ConflictResolution, ScanCostFacts};
 
+/// Two dates this close count as the same age, as they do to the transfer
+/// (`cmdr-operations`' `conflict_age.rs`).
+const SAME_AGE_TOLERANCE_SECS: u64 = 2;
+
 /// The operation a dialog is about to start.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
@@ -49,16 +53,16 @@ pub(super) struct Overwrite {
 }
 
 /// The clashes `plan.resolution` overwrites, decided the way the transfer
-/// does (`transfer/volume/conflict.rs`): strictly smaller, strictly older
-/// with both dates known. Stop asks about each one as it comes, so none is
-/// assumed; Skip and Rename overwrite nothing.
+/// does (`transfer/volume/conflict.rs`): strictly smaller, older by more than
+/// two seconds with both dates known. Stop asks about each one as it comes, so
+/// none is assumed; Skip and Rename overwrite nothing.
 pub(super) fn overwritten(plan: &ClashPlan) -> Vec<Overwrite> {
     let overwrites = |clash: &KnownClash| match plan.resolution {
         ConflictResolution::Overwrite => true,
         ConflictResolution::OverwriteSmaller => clash.dest_size < clash.source_size,
         ConflictResolution::OverwriteOlder => matches!(
             (clash.source_modified, clash.dest_modified),
-            (Some(source), Some(dest)) if dest < source
+            (Some(source), Some(dest)) if source.saturating_sub(dest) > SAME_AGE_TOLERANCE_SECS
         ),
         ConflictResolution::Stop | ConflictResolution::Skip | ConflictResolution::Rename => false,
     };
