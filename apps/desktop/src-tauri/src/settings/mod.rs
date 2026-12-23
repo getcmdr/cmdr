@@ -1,5 +1,6 @@
 //! Settings module: loads settings from tauri-plugin-store's JSON file at startup.
 
+pub(crate) mod agent_access;
 mod ai_gates;
 mod archive_extensions;
 mod ask_cmdr;

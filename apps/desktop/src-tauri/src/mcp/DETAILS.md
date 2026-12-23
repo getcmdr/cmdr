@@ -61,7 +61,7 @@ What the bundled `cmdr mcp` (`crates/cmdr-cli/DETAILS.md`) forwards to, and the 
   (`developer.mcpEnabled`), so the two switches never touch each other. `stop_mcp_server` (shutdown, data wipe) stops both;
   `stop_http_and_wait` is the door's disable and `rebind_interactive`'s retire step stops the door alone
   (`rebinding_the_http_door_leaves_the_agent_socket_listening`). A socket that won't start is the caller's error.
-- **The environment's say** (`CMDR_MCP_ENABLED`): `config::resolve_enabled`, a pure rule over `E2E_HONORED`
+- **The environment's say** (`CMDR_MCP_ENABLED`): `settings::agent_access::resolve_enabled`, a pure rule over `E2E_HONORED`
   (`test_mode/build_kind.rs`, the one constant `HTTP_DOOR` shares). Honored only in debug and `playwright-e2e` builds, where it
   decides both doors. A release build reads past it, since an env var can be set for every process at once
   (`launchctl setenv`); `a_release_build_ignores_cmdr_mcp_enabled` pins the release arm from a debug test.

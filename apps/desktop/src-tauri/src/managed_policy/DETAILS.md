@@ -130,7 +130,7 @@ Every key only turns something off or narrows it. Absent or forced to its permis
   (`crates/cmdr-smb/DETAILS.md` § "Requiring encryption"). The macOS kernel mount Finder uses isn't covered: macOS
   negotiates it (decided 2026-11-04, #932).
 
-- **`DisableAgentAccess`** (bool): no agent socket at all. `mcp::config::agents_enabled` and `agents_stored_on` answer
+- **`DisableAgentAccess`** (bool): no agent socket at all. `settings::agent_access::agents_enabled` and `agents_stored_on` answer
   `false` whatever the stored switch, the legacy carry-over, the build default, or `CMDR_MCP_ENABLED` say;
   `mcp::set_agent_socket(true)` refuses (`access_refusal`, checked before the bind and again after it, so a policy
   arriving mid-start ends with no socket); a policy change that turns it on stops the running socket
