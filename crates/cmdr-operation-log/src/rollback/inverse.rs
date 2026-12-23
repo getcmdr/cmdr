@@ -206,6 +206,29 @@ async fn landed_node_holds(volume: &dyn Volume, path: &AppPath, unit: &RollbackU
     }
 }
 
+/// The verdict on an item to move back that isn't where the op left it (`sides`: there, then
+/// home).
+async fn gone_from_where_it_landed(sides: [(&dyn Volume, &AppPath); 2]) -> ItemResult {
+    let [_, (home, home_path)] = sides;
+    match home.get_metadata(home_path).await {
+        Ok(_) => missing_item(&sides),
+        Err(VolumeError::NotFound(_)) => vanished_item(&sides),
+        Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
+    }
+}
+
+/// [`gone_from_where_it_landed`] for an item whose new name the undo already gave back to the
+/// batch's item that had it first (`store::name_given_back`), whatever sits there.
+pub(super) async fn moved_on(volumes: &dyn VolumeLookup, unit: &RollbackUnit) -> ItemResult {
+    let (Some(from_id), Some(from_path)) = (&unit.dest_volume_id, &unit.dest_path) else {
+        return ItemResult::Skipped(SkipReason::Failed);
+    };
+    let (Some(from), Some(to)) = (volumes.get(from_id), volumes.get(&unit.source_volume_id)) else {
+        return ItemResult::Skipped(SkipReason::Failed);
+    };
+    gone_from_where_it_landed([(&*from, from_path), (&*to, &unit.source_path)]).await
+}
+
 async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, unit: &RollbackUnit) -> ItemResult {
     if !unit.awaits_reversal() {
         return ItemResult::Skipped(SkipReason::Failed);
@@ -237,13 +260,7 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
         // back home (an earlier undo, Finder's Put Back) is the end state we wanted; absent
         // from home too (trash emptied, deleted since) means nothing came back, and the
         // undo must say so rather than credit a restore that never happened.
-        Err(VolumeError::NotFound(_)) => {
-            return match to_volume.get_metadata(to_app).await {
-                Ok(_) => missing_item(&sides),
-                Err(VolumeError::NotFound(_)) => vanished_item(&sides),
-                Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-            };
-        }
+        Err(VolumeError::NotFound(_)) => return gone_from_where_it_landed(sides).await,
         Err(e) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
     };
     // It must be the very node the op left there, when the op recorded which: the

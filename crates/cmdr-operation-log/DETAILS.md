@@ -792,20 +792,52 @@ swap of two files, editing one and pressing undo made the other disappear from t
 
 So `src/rollback/rotation.rs` holds a rotation's rows, with their results, until its last hop:
 
-- **It's home**: every row is booked as it went.
-- **It isn't**: every hop already undone is done again the other way round, newest first, through the same checks and
-  retries as any undo (`go_forward_again` reverses the flipped row). Each item is back under the name it had before the
-  undo, and booked once, with a reason. The refused last hop is ❌ not booked, or the report would name the private name
-  and count one item twice; its row stays `done`, so "Roll back the rest" takes it.
-- **Its item never went onto the private name** (it was the one held): the last hop isn't tried at all. Tried, it would
-  find another item at its old name and be booked as already gone, and a later undo would strand the item.
+- **It's home**: every row is booked as it went. The first item took two hops, so its second is booked uncounted
+  (`record_uncounted`): a report counts items.
+- **It isn't**: every hop already undone is done again the other way round, newest first, through the same checks as any
+  undo (`go_forward_again` reverses the flipped row). Each item is back under the name it had before the undo, and
+  booked once, with a reason. The refused last hop is ❌ not booked, or the report would name the private name and count
+  one item twice; its row stays `done`, so "Roll back the rest" takes it.
+- **Its item never went onto the private name** (it was the one held, or it's gone): the last hop isn't tried at all.
+  Tried, it would find another item at its old name and be booked as already gone, and a later undo would strand the
+  item. Nobody is moved back either, since nobody is hidden: with one item of a swap deleted, the other goes home.
 - **The undo stops, or a selection leaves the last hop out**: the same way back, and after a stop nothing is booked for
   the items that went there and back.
+- **A selection takes the last hop without the first** (`Rotations::lone_last_hop`): the row is left out, ❌ never
+  booked as done because another item sits at the old name.
 
-A rotation's rows are consecutive, and each hop goes back to the name the one before it left, which is how a row that
-isn't part of it is told apart. A quit in the middle can still leave an item on the private name; its rows are all
-unbooked then, so undoing again brings it home. Pinned by
-`crates/cmdr-operations/src/rename/batch_order_tests/stuck_undo_tests.rs`.
+What keeps the item from staying hidden on the way:
+
+- **The way back has its own waits** (`Rotations::way_back`), and ❌ neither a stop nor a pause cuts them short. They're
+  bounded, and an undo that used its allowance up on held files still gets them.
+- **A pause doesn't park the run while an item is on the private name** (`holds_one_away`, `InUseWaits::set_parks`): it
+  parks after the rotation.
+- **A quit in the middle** is finished by the next undo. It takes an item that's on the private name already for moved
+  (`already_away`), whoever has its new name by now. Right before the last hop, the others are written down as home
+  (`book_ahead`): a quit right after it would otherwise leave a finished swap with every row untouched, and the next
+  undo would swap two folders again, since their rows hold nothing to tell them apart by.
+
+One case is left: the item in the middle can't go home, and then something holds the first one, or takes its name, for
+longer than the way back waits (about half a second). It stays on the private name, the report names it there, and "Roll
+back the rest" brings it home.
+
+A rotation's rows are consecutive, and each hop goes back to the name the one before it left, in whichever case or
+spelling (`a → B, b → A`), which is how a row that isn't part of it is told apart. Pinned by
+`crates/cmdr-operations/src/rename/batch_order_tests/stuck_undo_tests.rs`, where a drive dies before and after every
+single rename of an undo, and every choice of a rotation's rows is rolled back alone.
+
+### A name the batch handed on
+
+In `a → b, b → c`, two items had the name `b`. A rename's row records no node, and a folder's no size or date either, so
+the recheck can't say which of the two is there now. The batch's own rows can:
+
+- **An item found at neither end is gone**, even when its old name is taken by another that couldn't go back:
+  `Vanished`, ❌ not `AlreadyGone` (`src/rollback/names.rs`, which remembers whose items stayed in this run).
+- **"Roll back the rest" never takes the wrong item home.** When an earlier undo gave a name back to the item that had
+  it first (its row is `rolled_back`), what's there isn't the later row's item (`store::name_given_back`), so that row
+  only asks whether its item is home already or gone (`inverse::moved_on`).
+
+Names match folded, the way the batch's plan matched them.
 
 ### What counts as already gone
 

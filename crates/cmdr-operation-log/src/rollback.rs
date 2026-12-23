@@ -440,6 +440,10 @@ pub async fn execute_rollback_with_selection(
     let mut waits = InUseWaits::default();
     let mut held_back = HeldBack::default();
     let mut rotations = Rotations::default();
+    let mut stayed = StayedNames::default();
+    let original_op_id = original.operation_id();
+    let resumed_rename =
+        original.kind == OpKind::Rename && original.rollback_state == RollbackState::PartiallyRolledBack;
     let mut sweep = FolderSweep {
         volumes,
         writer,
@@ -469,10 +473,10 @@ pub async fn execute_rollback_with_selection(
         // Page on the raw rows, never the kept ones: a page the selection keeps none of
         // would otherwise read again forever.
         before = last.seq;
-        let page = match admit_page(&conn, &reader, filter.as_mut(), &rows) {
+        let (page, given_back) = match admit_page(&conn, &reader, filter.as_mut(), &rows, resumed_rename) {
             Ok(admitted) => {
                 left_out += admitted.left_out;
-                admitted.units
+                (admitted.units, admitted.given_back)
             }
             Err(e) => {
                 log::warn!(target: "operation_log", "rollback: page read failed: {e}");
@@ -531,8 +535,13 @@ pub async fn execute_rollback_with_selection(
             // Park here, BEFORE the item is verified — never between "verified
             // unchanged" and the act, where a ten-minute pause would leave a stale
             // verification authorizing a destructive one. A stop wins over a pause,
-            // so re-ask the moment the park lets go.
-            runner.wait_while_paused().await;
+            // so re-ask the moment the park lets go. ❗ Never with an item on a rotation's
+            // private name: a pause lasts as long as a person likes, and hides it that long.
+            let parks = !rotations.holds_one_away();
+            waits.set_parks(parks);
+            if parks {
+                runner.wait_while_paused().await;
+            }
             if runner.should_stop() {
                 canceled = true;
                 break 'pages;
@@ -542,15 +551,28 @@ pub async fn execute_rollback_with_selection(
                 stand.announce(runner, Some(&unit));
             }
             let mut last_try = LastTry::default();
-            let hands = Hands {
+            let mut hands = Hands {
                 volumes,
                 runner,
                 originals: &mut originals,
-                waits: &mut waits,
+                writer,
+                original_op_id: &original_op_id,
             };
-            rotations.meet(original.kind, &unit, hands, &mut acc).await;
+            rotations.meet(original.kind, &unit, hands.lend(), &mut acc).await;
+            if let Some(private) = rotations.lone_last_hop(&conn, original.kind, &unit, &original_op_id)
+                && !rotation::is_there(volumes, &unit.source_volume_id, private).await
+            {
+                left_out += 1;
+                if credits {
+                    stand.credit(&unit);
+                }
+                continue;
+            }
+            rotations.book_ahead(&unit, &hands);
             let result = if rotations.has_nothing_to_bring_home(&unit) {
                 ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
+            } else if given_back.contains(&unit.seq) {
+                moved_on(volumes, &unit).await
             } else {
                 reverse_with_retries(
                     volumes,
@@ -563,11 +585,13 @@ pub async fn execute_rollback_with_selection(
                 )
                 .await
             };
+            let result = rotations.already_away(&unit, result, volumes).await;
+            let result = stayed.judge(original.kind, &unit, result);
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
             // reason the skip column exists to explain, and an unrecorded item is one
-            // an idempotent retry simply re-attempts.
-            if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
+            // an idempotent retry simply re-attempts. An item found home is no such skip.
+            if matches!(result, ItemResult::Skipped(reason) if !reason.counts_as_reversed()) && runner.should_stop() {
                 canceled = true;
                 break 'pages;
             }
@@ -583,7 +607,8 @@ pub async fn execute_rollback_with_selection(
                 volumes,
                 runner,
                 originals: &mut originals,
-                waits: &mut waits,
+                writer,
+                original_op_id: &original_op_id,
             };
             rotations.settle(unit, result, hands, &mut acc).await;
         }
@@ -598,7 +623,8 @@ pub async fn execute_rollback_with_selection(
         volumes,
         runner,
         originals: &mut originals,
-        waits: &mut waits,
+        writer,
+        original_op_id: &original_op_id,
     };
     rotations.abandon(canceled || read_failed, hands, &mut acc).await;
 
@@ -682,33 +708,6 @@ pub async fn execute_rollback_with_selection(
     }
 }
 
-/// End a run that never streamed a row: the inverse op is `failed`, and the original
-/// goes back to how it was, since nothing was reversed.
-fn abandon_run(
-    writer: &OperationLogWriter,
-    original: &OperationRow,
-    inverse_op_id: &OperationId,
-    inv_kind: OpKind,
-) -> RollbackReport {
-    finalize_inverse(
-        writer,
-        inverse_op_id,
-        inv_kind,
-        ExecutionStatus::Failed,
-        InverseTotals::default(),
-    );
-    let final_state = untouched_state(original.rollback_state);
-    let _ = writer.set_rollback_state(&original.operation_id(), final_state, None);
-    RollbackReport {
-        reversed: 0,
-        skipped: 0,
-        left_out: 0,
-        skips: Vec::new(),
-        canceled: false,
-        final_state,
-    }
-}
-
 /// Whether reversing `unit` moves the bar: every [`UnitRole::Selectable`] row, file
 /// or folder unit. A folder a copy or move made around its files is a leftover the
 /// sweep removes, not something a person is waiting on. The totals count the same
@@ -736,6 +735,7 @@ mod in_use;
 mod inverse;
 mod last_try;
 mod live_roots;
+mod names;
 mod order;
 mod originals;
 mod page;
@@ -750,7 +750,7 @@ mod target;
 use action_table::inverse_action;
 use action_table::{InverseAction, item_action, sweeps_folders_last};
 use attributes::restore_attributes;
-use bookkeeping::{InverseTotals, RunAcc, finalize_inverse, inverse_planned_item_count};
+use bookkeeping::{RunAcc, abandon_run, finalize_inverse, inverse_planned_item_count};
 use copy_links::LinksSinceCopy;
 use folder_sweep::{FolderSweep, HeldFolders};
 pub use gate::{
@@ -758,9 +758,10 @@ pub use gate::{
 };
 pub use in_use::InUseWaits;
 use in_use::{HeldBack, reverse_with_retries};
-use inverse::reverse_item;
+use inverse::{moved_on, reverse_item};
 use last_try::LastTry;
 use live_roots::LiveRoots;
+use names::StayedNames;
 pub use order::undo_order;
 use originals::{OriginalChecks, PackedOriginals};
 use page::admit_page;

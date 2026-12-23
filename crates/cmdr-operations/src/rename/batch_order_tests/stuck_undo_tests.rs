@@ -3,6 +3,9 @@
 //! name or its new one, never under a rotation's private name and never mixed into another,
 //! and a held one goes home with "Roll back the rest" once it's let go.
 
+use cmdr_operation_log::query::{RollbackSelection, SelectionBase, SelectionToggle};
+use cmdr_operation_log::rollback::{execute_rollback, execute_rollback_with_selection, reconcile_rolling_back_on_open};
+use cmdr_operation_log::store::read_typed_rollback_units;
 use cmdr_operation_log::types::SkipReason;
 
 use super::*;
@@ -143,4 +146,439 @@ async fn a_swap_with_one_file_edited_since_stays_swapped() {
             "two files, two lines: {skips:?}"
         );
     }
+}
+
+/// The hops `ran`'s batch journaled, as `(from, to)` paths in the order they ran.
+fn hops_of(ran: &Ran) -> Vec<(AppPathBuf, AppPathBuf)> {
+    ran.log.writer().flush_blocking().expect("the journal drains");
+    let conn = open_read_connection(ran.log.db()).expect("a read connection");
+    let mut units = read_typed_rollback_units(&conn, &ran.operation, i64::MAX, 100).expect("the rows read");
+    units.sort_by_key(|unit| unit.seq);
+    units
+        .into_iter()
+        .map(|unit| (unit.source_path, unit.dest_path.expect("a rename has two ends")))
+        .collect()
+}
+
+/// A drive on which the app dies: at the `at`th rename after [`Self::dies_at`], which is made
+/// first or not, nothing answers any more.
+struct DyingDrive {
+    inner: Arc<InMemoryVolume>,
+    /// How many renames are left, and whether the last one is still made.
+    left: std::sync::Mutex<Option<(usize, bool)>>,
+    died: tokio::sync::Notify,
+}
+
+impl DyingDrive {
+    fn dies_at(&self, at: usize, made: bool) {
+        *self.left.lock_ignore_poison() = Some((at, made));
+    }
+
+    /// Whether this rename is the last, and if so whether it's made.
+    fn is_last(&self) -> Option<bool> {
+        let mut left = self.left.lock_ignore_poison();
+        let (count, made) = left.as_mut()?;
+        *count -= 1;
+        (*count == 0).then_some(*made)
+    }
+}
+
+crate::forward_volume_methods!(impl Volume for DyingDrive, inner => every_other_method {
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn rename<'a>(
+        &'a self,
+        from: &'a AppPath,
+        to: &'a AppPath,
+        force: bool,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let Some(made) = self.is_last() else {
+                return self.inner.rename(from, to, force).await;
+            };
+            if made {
+                self.inner.rename(from, to, force).await?;
+            }
+            self.died.notify_one();
+            std::future::pending().await
+        })
+    }
+});
+
+/// ❗ The app dies at any rename of an undo, right before it or right after: the next undo
+/// brings every item home, and ❌ never swaps two folders that were home already, which their
+/// rows couldn't tell. With one item held, so the undo was on its way back: the same, once
+/// it's let go.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn an_undo_that_died_at_any_rename_is_finished_by_the_next_one() {
+    let mut cells = tokio::task::JoinSet::new();
+    for batch in BATCHES {
+        for held in std::iter::once(None).chain((0..batch.after.len()).map(Some)) {
+            for made in [false, true] {
+                cells.spawn(die_at_every_rename(batch, held, made));
+            }
+        }
+    }
+    let mut deaths = 0;
+    while let Some(cell) = cells.join_next().await {
+        deaths += cell.expect("a cell");
+    }
+    assert!(deaths > 50, "too few deaths to prove much: {deaths}");
+}
+
+/// Runs `batch`, then undoes it on a drive that dies at its first rename, on a fresh one that
+/// dies at its second, and so on, until an undo outlives its drive. How often it died.
+async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: bool) -> usize {
+    for at_rename in 1.. {
+        let volume = seeded(Renames::InOneCall, batch.before).await;
+        let before = holds(&volume).await;
+        let drive = Arc::new(DyingDrive {
+            inner: Arc::clone(&volume),
+            left: std::sync::Mutex::default(),
+            died: tokio::sync::Notify::new(),
+        });
+        let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, batch.renames).await;
+        let landed = holds(&volume).await;
+        // Held by an edit: like a holder, it never goes back, but it costs no wait.
+        let edited = held.map(|index| landed[index].split_once('=').expect("name=was").0);
+        let edited = match edited {
+            Some(name) if !volume.is_directory(&at(&format!("/d/{name}"))).await.expect("a kind") => Some(name),
+            Some(_) => return at_rename - 1,
+            None => None,
+        };
+        let path = edited.map(|name| at(&format!("/d/{name}")));
+        let was = match &path {
+            Some(path) => volume.get_metadata(path).await.expect("a stat").modified_at,
+            None => None,
+        };
+        let content = edited.map(|name| {
+            let entry = landed.iter().find(|entry| entry.starts_with(&format!("{name}=")));
+            entry
+                .expect("landed")
+                .split_once('=')
+                .expect("name=was")
+                .1
+                .as_bytes()
+                .to_vec()
+        });
+        if let (Some(path), Some(content)) = (&path, &content) {
+            volume.replace_file_from_outside(path, content.clone(), 2_000_000_000);
+        }
+        let what = format!(
+            "{}, {edited:?} edited, died at rename {at_rename} (made: {made})",
+            batch.label
+        );
+
+        ran.log.writer().flush_blocking().expect("the journal drains");
+        let conn = open_read_connection(ran.log.db()).expect("a read connection");
+        let row = read_operation(&conn, &ran.operation).expect("read").expect("a row");
+        let writer = ran.log.writer();
+        let id = OperationId::from_wire(&ran.operation);
+        writer
+            .set_rollback_state(&id, RollbackState::RollingBack, None)
+            .expect("rolling back");
+        let runner = crate::rollback::Reversal::on(&ran.engine, "dying");
+        drive.dies_at(at_rename, made);
+        let inverse = cmdr_operation_log::new_operation_id();
+        let outlived = tokio::select! {
+            _ = execute_rollback(&**ran.engine.volumes(), &writer, &row, &inverse, Initiator::User, runner.runner()) => true,
+            () = drive.died.notified() => false,
+        };
+        if outlived {
+            return at_rename - 1;
+        }
+        *drive.left.lock_ignore_poison() = None;
+        // The next launch.
+        writer.flush_blocking().expect("the journal drains");
+        reconcile_rolling_back_on_open(&writer);
+
+        let report = ran.undo_what_goes().await;
+        assert_each_is_findable(batch, &holds(&volume).await, &what);
+        if let (Some(path), Some(content), Some(was)) = (&path, content, was) {
+            // Wherever it is by now, the edit is taken back.
+            assert!(
+                volume.get_metadata(path).await.is_ok(),
+                "{what}: the edited one never moves"
+            );
+            volume.replace_file_from_outside(path, content, was);
+            ran.undo_what_goes().await;
+        }
+        assert_eq!(holds(&volume).await, before, "{what}: {report:?}");
+    }
+    unreachable!("an undo has an end")
+}
+
+/// ❗ One item of a swap or a cycle was deleted since. Whoever can go home does, and
+/// "Roll back the rest" never carries one off to another's name: a folder's row has no date
+/// or size to tell them apart by.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_item_keeps_none_of_the_others_from_going_home() {
+    for (before, renames) in [
+        (&["a/", "b/"][..], &[("a", "b"), ("b", "a")][..]),
+        (&["a/", "b/", "c/"], &[("a", "b"), ("b", "c"), ("c", "a")]),
+        (&["a", "b", "c"], &[("a", "b"), ("b", "c"), ("c", "a")]),
+        (&["a/", "b/", "c/"], &[("a", "b"), ("b", "c"), ("c", "e")]),
+    ] {
+        for (own, now) in renames {
+            let what = format!("{renames:?}, {own} deleted");
+            let volume = seeded(Renames::InOneCall, before).await;
+            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, renames).await;
+            let gone = at(&format!("/d/{now}"));
+            if volume.is_directory(&gone).await.expect("a kind") {
+                let inner = at(&format!("/d/{now}/was {own}"));
+                volume.delete(&inner).await.expect("delete");
+            }
+            volume.delete(&gone).await.expect("delete");
+            let home: Vec<String> = before
+                .iter()
+                .map(|name| name.trim_end_matches('/'))
+                .filter(|name| name != own)
+                .map(|name| format!("{name}={name}"))
+                .collect();
+
+            let report = ran.undo_what_goes().await;
+            assert_eq!(holds(&volume).await, home, "{what}: {report:?}");
+            assert_eq!(
+                (report.restored as usize, report.skipped),
+                (home.len(), 1),
+                "{what}: {report:?}"
+            );
+            assert_eq!(report.operations[0].skips[0].reason, SkipReason::Vanished, "{what}");
+
+            let again = ran.undo_what_goes().await;
+            assert_eq!(holds(&volume).await, home, "{what}, the rest too: {again:?}");
+        }
+    }
+}
+
+/// ❗ One item is held and another was deleted: the deleted one is reported as gone, ❌ never
+/// as back because the held one sits under its old name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_deleted_item_isnt_called_home_when_another_holds_its_old_name() {
+    for renames in [
+        &[("a", "b"), ("b", "c"), ("c", "a")][..],
+        // A chain, whose rows aren't a rotation's.
+        &[("a", "b"), ("b", "c"), ("c", "e")],
+    ] {
+        let volume = seeded(Renames::InOneCall, &["a", "b", "c"]).await;
+        let before = holds(&volume).await;
+        let drive = Arc::new(HeldVolume::over(&volume));
+        let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, renames).await;
+        // `a`'s item, now `b`, is held; `b`'s, now `c`, is deleted.
+        drive.hold_for_good("/d/b");
+        volume.delete(&at("/d/c")).await.expect("delete");
+
+        let report = ran.undo_what_goes().await;
+
+        let reason_of = |name: &str| {
+            let skips = &report.operations[0].skips;
+            skips
+                .iter()
+                .find(|skip| skip.example_name == name)
+                .map(|skip| skip.reason)
+        };
+        assert_eq!(reason_of("b"), Some(SkipReason::InUse), "{report:?}");
+        assert_eq!(reason_of("c"), Some(SkipReason::Vanished), "{report:?}");
+        assert_eq!(report.restored, 1, "only c went home: {report:?}");
+
+        drive.let_go("/d/b");
+        ran.undo_what_goes().await;
+        let home: Vec<_> = before.into_iter().filter(|entry| entry != "b=b").collect();
+        assert_eq!(holds(&volume).await, home, "{renames:?}: after it was let go");
+    }
+}
+
+/// ❗ Stopped while something briefly holds the item that has to step off the private name
+/// again: the way back waits for it like any undo does, or the stop would leave it hidden.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stop_still_waits_out_whoever_briefly_holds_the_hidden_item() {
+    let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
+    let stop: Arc<std::sync::Mutex<Option<crate::Operations>>> = Arc::default();
+    let stopping = Arc::clone(&stop);
+    let drive = Arc::new(HeldVolume::over(&volume).on_refusal(move |_, _| {
+        if let Some(engine) = &*stopping.lock_ignore_poison() {
+            engine.cancel_all_write_operations();
+        }
+    }));
+    let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, &[("a", "b"), ("b", "a")]).await;
+    let landed = holds(&volume).await;
+    *stop.lock_ignore_poison() = Some((*ran.engine).clone());
+    let (_, private) = hops_of(&ran).remove(0);
+    drive.hold_for_good("/d/a");
+    drive.hold_times(&private.wire(), 2);
+
+    ran.undo_what_goes().await;
+
+    assert_eq!(holds(&volume).await, landed);
+}
+
+/// ❗ Paused while an item sits on the private name, with the next one briefly held: the undo
+/// finishes the swap before it parks, or the pause would hide the item for as long as it lasts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pause_never_keeps_an_item_hidden() {
+    let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
+    let before = holds(&volume).await;
+    let undo: Arc<std::sync::Mutex<Option<crate::Operations>>> = Arc::default();
+    let pausing = Arc::clone(&undo);
+    let paused = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let was_paused = Arc::clone(&paused);
+    let drive = Arc::new(HeldVolume::over(&volume).on_refusal(move |_, _| {
+        if let Some(engine) = &*pausing.lock_ignore_poison() {
+            let running = engine.list_operations();
+            let undo = OperationId::from_wire(&running[0].operation_id);
+            was_paused.store(engine.pause_write_operation(&undo), std::sync::atomic::Ordering::SeqCst);
+        }
+    }));
+    let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, &[("a", "b"), ("b", "a")]).await;
+    *undo.lock_ignore_poison() = Some((*ran.engine).clone());
+    drive.hold_times("/d/a", 1);
+
+    // Nobody lets it go on: with the swap undone there's nothing left to park before.
+    let report = tokio::time::timeout(WAIT, ran.undo_what_goes()).await.expect("it ends");
+
+    assert!(paused.load(std::sync::atomic::Ordering::SeqCst), "the pause took");
+    assert_eq!(holds(&volume).await, before, "{report:?}");
+}
+
+/// ❗ Any choice of a swap's or a cycle's rows, which the log lists one per hop: every item
+/// stays findable, no row is called done that isn't, and "Roll back the rest" brings all home.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn any_part_of_a_rotation_rolled_back_strands_no_item() {
+    const SWAP: Batch = Batch {
+        label: "a swap",
+        before: &["a", "b"],
+        renames: &[("a", "b"), ("b", "a")],
+        after: &["a=b", "b=a"],
+        swapped: 2,
+    };
+    const CYCLE: Batch = Batch {
+        label: "a cycle",
+        before: &["a", "b", "c"],
+        renames: &[("a", "b"), ("b", "c"), ("c", "a")],
+        after: &["a=c", "b=a", "c=b"],
+        swapped: 3,
+    };
+    for batch in [&SWAP, &CYCLE] {
+        let hops = batch.renames.len() + 1;
+        for chosen in 0..1u32 << hops {
+            let what = format!("{}, rows {chosen:0hops$b}", batch.label);
+            let volume = seeded(Renames::InOneCall, batch.before).await;
+            let before = holds(&volume).await;
+            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+            assert_eq!(hops_of(&ran).len(), hops);
+            let writer = ran.log.writer();
+            let conn = open_read_connection(ran.log.db()).expect("a read connection");
+            let row = read_operation(&conn, &ran.operation).expect("read").expect("a row");
+            writer
+                .set_rollback_state(
+                    &OperationId::from_wire(&ran.operation),
+                    RollbackState::RollingBack,
+                    None,
+                )
+                .expect("rolling back");
+            let selection = RollbackSelection {
+                base: SelectionBase::Nothing,
+                toggles: (0..hops)
+                    .filter(|hop| chosen & (1 << hop) != 0)
+                    .map(|hop| SelectionToggle::Item {
+                        seq: hop as i64,
+                        on: true,
+                    })
+                    .collect(),
+            };
+            let runner = crate::rollback::Reversal::on(&ran.engine, "part");
+
+            let report = execute_rollback_with_selection(
+                &**ran.engine.volumes(),
+                &writer,
+                &row,
+                &cmdr_operation_log::new_operation_id(),
+                Initiator::User,
+                Some(&selection),
+                runner.runner(),
+            )
+            .await;
+
+            let left = holds(&volume).await;
+            assert_each_is_findable(batch, &left, &format!("{what}: {report:?}"));
+            assert_eq!(
+                report.final_state == RollbackState::RolledBack,
+                left == before,
+                "{what}: {left:?}, {report:?}"
+            );
+            if left != before {
+                ran.undo_what_goes().await;
+            }
+            assert_eq!(holds(&volume).await, before, "{what}, then the rest");
+        }
+    }
+}
+
+/// A name someone took since: the whole rotation stays, and goes home once it's free.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_case_change_whose_old_name_is_taken_stays_visible() {
+    // This volume's names are exact, so `Note` is free for another file.
+    let volume = seeded(Renames::InOneCall, &["Note"]).await;
+    let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, &[("Note", "NOTE")]).await;
+    volume.create_file(&at("/d/Note"), b"new").await.expect("a newcomer");
+
+    let report = ran.undo_what_goes().await;
+
+    assert_eq!(holds(&volume).await, ["NOTE=Note", "Note=new"], "{report:?}");
+    assert_eq!((report.restored, report.skipped), (0, 1), "{report:?}");
+    volume.delete(&at("/d/Note")).await.expect("the newcomer goes");
+    ran.undo_what_goes().await;
+    assert_eq!(holds(&volume).await, ["Note=Note"]);
+}
+
+/// A clean undo counts items, ❌ never hops: a swap of two files took three renames.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_swap_undone_counts_two_items() {
+    let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
+    let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, &[("a", "b"), ("b", "a")]).await;
+    let report = ran.undo_what_goes().await;
+    assert_eq!((report.restored, report.skipped), (2, 0), "{report:?}");
+}
+
+/// ❗ A swap that changes case too, on a disk that folds it: `b → A` takes the name `a → B`
+/// frees, though the two spell it differently.
+#[cfg(target_os = "macos")]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_swap_that_changes_case_too_is_undone_on_the_disk() {
+    let dir = TestDir::new("swap_and_case");
+    std::fs::write(dir.join("a"), "a").expect("seed");
+    std::fs::write(dir.join("b"), "b").expect("seed");
+    let rows = [("a", "B"), ("b", "A")]
+        .iter()
+        .enumerate()
+        .map(|(index, (from, to))| BulkRenameRow {
+            row_id: index.to_string(),
+            expected_fingerprint: crate::SourceFingerprint::capture_local(&dir.join(from)).expect("a fingerprint"),
+            source: app_path_of(&dir.join(from)),
+            destination: app_path_of(&dir.join(to)),
+        })
+        .collect();
+    let log = TestOperationLog::opened("swap-and-case");
+    let engine = TestOperations::journaling_into(&log);
+    engine.register_local_root();
+    let events = Arc::new(CollectorEventSink::new());
+    let started = engine
+        .start_renames(events.clone(), "root".to_string(), rows, Initiator::User, None)
+        .await
+        .expect("the batch starts");
+    settled(&events).await;
+    assert_eq!(held_on_disk(&dir), ["A=b", "B=a"]);
+    let ran = Ran {
+        engine,
+        log,
+        events,
+        operation: started.operation.operation_id,
+        swaps_left_out: 0,
+    };
+
+    let report = ran.undo_what_goes().await;
+
+    assert_eq!(held_on_disk(&dir), ["a=a", "b=b"], "{report:?}");
 }

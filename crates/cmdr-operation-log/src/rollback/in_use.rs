@@ -52,15 +52,26 @@ const HELD_BACK_CAP: usize = 10_000;
 #[derive(Debug)]
 pub struct InUseWaits {
     left: Duration,
+    /// Whether a pause parks the run between two tries. ❗ Not while a rotation's item sits on its
+    /// private name, which a pause would hide for as long as it lasts.
+    parks: bool,
 }
 
 impl Default for InUseWaits {
     fn default() -> Self {
-        Self { left: WAIT_ALLOWANCE }
+        Self {
+            left: WAIT_ALLOWANCE,
+            parks: true,
+        }
     }
 }
 
 impl InUseWaits {
+    /// Whether a pause may park the tries that follow.
+    pub(super) fn set_parks(&mut self, parks: bool) {
+        self.parks = parks;
+    }
+
     /// How long to wait before trying an item again that came to `result` after `retries`
     /// retries. `None` when nothing holds it (it's decided), and once the item had its tries
     /// or the phase its waiting.
@@ -162,8 +173,8 @@ impl Retries {
 
 /// [`reverse_item`], tried again on the spot while something else holds the item.
 ///
-/// A pause parks between the tries, BEFORE the item is checked again, and a stop ends them
-/// at once, answering [`SkipReason::InUse`] with the stop still readable off the runner.
+/// A pause parks between the tries, BEFORE the item is checked again (unless
+/// [`InUseWaits::set_parks`] says it can't), and a stop ends them at once, answering [`SkipReason::InUse`] with the stop still readable off the runner.
 pub(super) async fn reverse_with_retries(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
@@ -187,7 +198,9 @@ pub(super) async fn reverse_with_retries(
         if !InUseWaits::wait(wait, &|| runner.should_stop()).await {
             return result;
         }
-        runner.wait_while_paused().await;
+        if waits.parks {
+            runner.wait_while_paused().await;
+        }
         if runner.should_stop() {
             return result;
         }

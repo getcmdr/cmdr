@@ -61,6 +61,13 @@ impl HeldVolume {
             .insert(path.to_string(), (usize::MAX, busy_error()));
     }
 
+    /// Refuse the next `tries` tries on `path` as in use, from now on.
+    pub(crate) fn hold_times(&self, path: &str, tries: usize) {
+        self.held
+            .lock_ignore_poison()
+            .insert(path.to_string(), (tries, busy_error()));
+    }
+
     /// Whatever held `path` lets it go.
     pub(crate) fn let_go(&self, path: &str) {
         self.held.lock_ignore_poison().remove(path);
