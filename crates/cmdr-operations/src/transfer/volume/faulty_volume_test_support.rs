@@ -315,6 +315,17 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         self.inner.can_hold_links()
     }
 
+    fn links_land_last(&self) -> bool {
+        self.inner.links_land_last()
+    }
+
+    fn links_among<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
+        self.inner.links_among(paths)
+    }
+
     fn max_concurrent_ops(&self) -> usize {
         self.concurrency.unwrap_or_else(|| self.inner.max_concurrent_ops())
     }

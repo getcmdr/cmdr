@@ -800,6 +800,30 @@ once.
 - **Decision: ❌ no real hard links on disk.** `docs/threat-model.md` rules them out: a later write through one name
   would change the other, on an archive's say.
 
+## Links
+
+A link lists as a link and has no bytes: `open_read` refuses it (`ArchiveError::IsALink`), and the one-pass extract
+leaves it out, ❌ never an empty file or a file holding the target. `ArchiveIndex::link_target` answers where it points,
+as text and exactly as stored. How a copy makes it, and why that's safe:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land last".
+
+| Format | What makes it a link                               | Where its target is                                   |
+| ------ | -------------------------------------------------- | ----------------------------------------------------- |
+| Zip    | the Unix mode in the external attributes           | the entry's data, read (and decrypted) when asked     |
+| 7z     | the Unix mode in the attributes (p7zip's `0x8000`) | the entry's data; all links' in one decode, then held |
+| Tar    | the entry's kind                                   | pax `linkpath`, else GNU's long link, else the header |
+| RAR 5  | the redirection record, types 1 to 3               | the record                                            |
+| RAR 4  | the Unix mode                                      | the entry's stored data                               |
+| LZH    | the Unix mode                                      | after the `\|` in its name                            |
+
+- **A tar's hard link to a link is that link** (`tar_links.rs`).
+- **A target nobody can use is `Unreadable`**, and the link is left out: an empty one, one with a NUL, one over
+  `MAX_LINK_TARGET_BYTES`, one that isn't text, one behind a damaged pax record, an absolute Windows one in a RAR. A
+  newline is fine: a target may hold one.
+- **A tar's target in an old encoding** is decoded like the archive's names (`name_decode.rs`), since that's how the
+  file it points at is called now. With no such name to tell the encoding by, or when two names had to be numbered
+  apart, it's unreadable: a guess would land a link that leads nowhere.
+
 ## LZH / LHA (`lha.rs`, `lha_header.rs`, `lha_codec.rs`)
 
 `.lzh` and `.lha` are `ArchiveFormat::Lha`, read-only. An LZH is a run of members, each a header followed by its stored

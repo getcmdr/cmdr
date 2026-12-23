@@ -134,10 +134,10 @@ pub(super) fn entry_role(path: &str, raw: &RawEntry, layout: SidecarLayout) -> E
     match layout {
         SidecarLayout::MacosxFolder => match apple_double::classify_macosx(path) {
             MacosxEntry::Outside => EntryRole::Item,
-            MacosxEntry::Sidecar(target) if !raw.is_dir && !raw.is_symlink => EntryRole::MacosxSidecar(target),
+            MacosxEntry::Sidecar(target) if !raw.is_dir && !raw.is_symlink() => EntryRole::MacosxSidecar(target),
             MacosxEntry::Sidecar(_) | MacosxEntry::Other => EntryRole::MacosxOther,
         },
-        SidecarLayout::Siblings if !raw.is_dir && !raw.is_symlink => {
+        SidecarLayout::Siblings if !raw.is_dir && !raw.is_symlink() => {
             apple_double::sibling_sidecar_target(path).map_or(EntryRole::Item, EntryRole::SiblingCandidate)
         }
         SidecarLayout::Siblings | SidecarLayout::None => EntryRole::Item,

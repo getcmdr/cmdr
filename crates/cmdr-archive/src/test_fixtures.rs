@@ -12,8 +12,10 @@ use zip::{CompressionMethod, System, ZipWriter};
 
 mod cab;
 mod lha;
+mod links;
 pub use cab::*;
 pub use lha::*;
+pub use links::*;
 
 /// A file to write into a fixture zip.
 pub struct FixtureFile {

@@ -70,11 +70,17 @@ impl LinkCarry {
         dest_root: &AppPath,
     ) -> Self {
         let mut carry = Self {
-            possible: !Arc::ptr_eq(source_volume, dest_volume) && dest_volume.can_hold_links(),
+            // An agent never makes a link out of a stranger's archive: it can't follow
+            // one either, so the person would get a door nobody agreed to.
+            possible: !Arc::ptr_eq(source_volume, dest_volume)
+                && dest_volume.can_hold_links()
+                && !(state.protected.is_some() && source_volume.links_land_last()),
             dest_root: Some(dest_root.to_owned()),
             ..Self::default()
         };
-        if !carry.possible {
+        // A selected link of an archive isn't asked about here: the driver sets it aside
+        // whole, for the pass at the end (`links_last.rs`).
+        if !carry.possible || source_volume.links_land_last() {
             return carry;
         }
         let read: Vec<Option<(AppPathBuf, PathBuf)>> = stream::iter(source_paths.to_vec())

@@ -462,6 +462,35 @@ pub trait Volume: Send + Sync {
         false
     }
 
+    /// Whether the links this volume lists are a stranger's, so a copy makes them only
+    /// after every file and folder of the whole operation is in place, and nothing it does
+    /// goes through one. An archive says so: a link in one, and a file of the same archive
+    /// behind it, is how an extract gets to write outside its folder (CVE-2025-55188).
+    ///
+    /// `true` promises that a link has no bytes here: reading one is
+    /// [`VolumeError::NoContent`], ❌ never its target's text.
+    fn links_land_last(&self) -> bool {
+        false
+    }
+
+    /// Which of `paths` are links here, for a copy that sets them aside before it starts
+    /// ([`links_land_last`](Self::links_land_last)). One that can't be told is left out of
+    /// the answer, and its own read says why.
+    fn links_among<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<AppPathBuf>> + Send + 'a>> {
+        Box::pin(async move {
+            let mut links = Vec::new();
+            for path in paths {
+                if matches!(self.entry_kind(path).await, Ok(EntryKind::Symlink)) {
+                    links.push(path.clone());
+                }
+            }
+            links
+        })
+    }
+
     /// Makes `path` a symlink holding `target` VERBATIM: never resolved, rebased,
     /// or checked, whether it points at nothing, or out of the volume.
     ///

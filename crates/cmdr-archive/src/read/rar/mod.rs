@@ -19,6 +19,7 @@ use zeroize::Zeroizing;
 
 use super::error::ArchiveError;
 use super::extract::{SubtreeMember, SubtreeTx};
+use super::links::LinkTarget;
 use super::raw::{MAX_TREE_NODES, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, StoredTap};
 use super::source::ArchiveByteSource;
@@ -201,15 +202,13 @@ fn parse_bounded(
 fn raw_entry(entry: &Entry) -> RawEntry {
     let is_dir = entry.kind == Kind::Dir;
     let is_symlink = entry.kind == Kind::Symlink;
-    // A symlink extracts to nothing (`read::Plan::Nothing`), so it lists the
-    // zero bytes its read delivers, ❌ never its header's size (RAR 4 and some
-    // RAR 5 writers store the target as data): a one-pass write declares the
-    // listed length, and a mismatch fails the whole copy `SourceChanged`.
-    let empty = is_dir || is_symlink;
+    // A symlink lists its target's length where that's its data (RAR 4), like a
+    // zip's, and nothing where the target sits in its header.
+    let empty = is_dir || (is_symlink && entry.link_target != Some(LinkTarget::InData));
     RawEntry {
         name: held_name(&entry.name).to_string(),
         is_dir,
-        is_symlink,
+        link: is_symlink.then(|| entry.link_target.clone().unwrap_or(LinkTarget::Unreadable)),
         // An unknown size (RAR 5 file flag 0x8) lists as unknown, ❌ never a
         // made-up `0`: its read declares no length and the copy measures it.
         size: if empty { Some(0) } else { entry.size },
@@ -348,6 +347,33 @@ impl RarStore {
             Some(tap) => reader.with_stored_tap(tap),
             None => reader,
         })
+    }
+
+    /// Opens the data of the RAR 4 link at `inner`, which is its target, decrypted
+    /// like any stored entry's and checked like one.
+    pub(super) fn open_link_data(
+        &self,
+        inner: &str,
+        source: Arc<dyn ArchiveByteSource>,
+        password: Option<&str>,
+        runtime: &Runtime,
+    ) -> Result<ArchiveEntryReader, ArchiveError> {
+        let index = *self
+            .files
+            .get(inner)
+            .ok_or_else(|| ArchiveError::NotFound(inner.to_string()))?;
+        let plan = read::link_plan(&self.entries, index, password.is_some())?;
+        let entries = Arc::clone(&self.entries);
+        let volumes = Arc::clone(&self.volumes);
+        let password = password.map(|password| Zeroizing::new(password.to_string()));
+        let length = entries.get(index).and_then(|entry| entry.size);
+        Ok(ArchiveEntryReader::spawn_with(runtime, length, move |tx| {
+            let password = password.as_deref().map(String::as_str);
+            let parts = Parts::new(source.as_ref(), &volumes);
+            if let Err(err) = read::serve(&parts, &entries, &plan, password, &tx) {
+                tx.send_err(err);
+            }
+        }))
     }
 
     /// The one-pass producer for `wanted` (sanitized path → member), matched to
