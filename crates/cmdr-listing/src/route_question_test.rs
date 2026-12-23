@@ -11,7 +11,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::app_path;
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::unique_test_id;
@@ -41,8 +41,8 @@ enum Silent {
     TheWholeMount,
 }
 
-/// The drive the container is on. A file is at the container's path, so it's no folder
-/// there, which the drive says once it answers at all.
+/// The drive the container is on, whose root lists. A file is at the container's path, so
+/// it's no folder there, which the drive says once it answers at all.
 struct Drive {
     /// Set when its reads block until the server is back.
     back: Option<watch::Receiver<bool>>,
@@ -69,6 +69,9 @@ impl Volume for Drive {
         Box::pin(async move {
             if let Some(back) = &self.back {
                 until_back(back.clone()).await;
+            }
+            if path == app_path!("/") {
+                return Ok(Vec::new());
             }
             Err(VolumeError::NotADirectory(path.wire().into_owned()))
         })
@@ -100,7 +103,7 @@ async fn until_back(mut back: watch::Receiver<bool>) {
     }
 }
 
-/// A server with one container on it, silent until the test says it's back.
+/// A server with a container it's silent about until the test says it's back, and a healthy one.
 struct Rig {
     engine: TestEngine,
     volume_id: String,
@@ -138,6 +141,10 @@ impl Rig {
             .create_file(app_path!("/box/a.txt"), b"a")
             .await
             .expect("seed a row");
+        inside
+            .create_directory(app_path!("/healthy"))
+            .await
+            .expect("seed the other root");
 
         let (server, back) = watch::channel(false);
         let drive = Drive {
@@ -145,13 +152,18 @@ impl Rig {
         };
         let volume_id = unique_test_id("route-question");
         engine.volumes.register(&volume_id, Arc::new(drive) as Arc<dyn Volume>);
+        let inside: Arc<dyn Volume> = Arc::new(inside);
         engine
             .volumes
-            .route(&volume_id, app_path!("/box"), Arc::new(inside), kind);
+            .route(&volume_id, app_path!("/box"), Arc::clone(&inside), kind);
+        engine.volumes.route(&volume_id, app_path!("/healthy"), inside, kind);
 
         let questions = Arc::new(Questions::default());
         let counted = Arc::clone(&questions);
-        engine.volumes.check_routes_with(Arc::new(move || {
+        engine.volumes.check_routes_with(Arc::new(move |path| {
+            if !path.starts_with(app_path!("/box")) {
+                return Box::pin(async { None });
+            }
             counted.asked.fetch_add(1, Ordering::SeqCst);
             counted.under_way.fetch_add(1, Ordering::SeqCst);
             let under_way = UnderWay(Arc::clone(&counted));
@@ -190,6 +202,18 @@ impl Rig {
         Arc<StreamingListingState>,
         JoinHandle<Result<(), VolumeError>>,
     ) {
+        self.open_at("/box")
+    }
+
+    /// Opens any other path the same way.
+    fn open_at(
+        &self,
+        path: &'static str,
+    ) -> (
+        TestListingGuard,
+        Arc<StreamingListingState>,
+        JoinHandle<Result<(), VolumeError>>,
+    ) {
         let guard = TestListingGuard::adopt(&self.engine, unique_test_id("route-question-listing"));
         let state = Arc::new(StreamingListingState::with_stall_watch(StallWatch {
             policy: StallPolicy::PRODUCTION,
@@ -197,7 +221,7 @@ impl Rig {
         }));
         let (engine, watched) = (Listings::clone(&self.engine), Arc::clone(&state));
         let (id, volume_id) = (guard.id().to_string(), self.volume_id.clone());
-        let task = tokio::spawn(async move { engine.read_with(&watched, &request(&id, &volume_id, "/box")).await });
+        let task = tokio::spawn(async move { engine.read_with(&watched, &request(&id, &volume_id, path)).await });
         (guard, state, task)
     }
 
@@ -371,6 +395,30 @@ async fn trying_again_piles_up_no_questions_and_leaves_none_running() {
     // Longer than any abandoned question may run, and the server still hasn't said a word.
     let_pass(Duration::from_secs(600)).await;
     assert_eq!(rig.questions.under_way.load(Ordering::SeqCst), 0);
+}
+
+/// Four hanging questions about one container say nothing about the rest of the server: the way
+/// back out of it opens at once, and so does another container.
+#[tokio::test(start_paused = true)]
+async fn questions_hanging_on_one_container_hold_up_no_other_path() {
+    let rig = Rig::new(RoutedKind::Archive, Silent::Unanswered).await;
+    let hanging: Vec<_> = (0..MAX_READS_ON_A_HUNG_VOLUME).map(|_| rig.open()).collect();
+    let_pass(StallPolicy::PRODUCTION.stall_after + LOOK).await;
+    assert_eq!(
+        rig.questions.under_way.load(Ordering::SeqCst),
+        MAX_READS_ON_A_HUNG_VOLUME,
+        "test setup: as many as may hang"
+    );
+
+    for path in ["/", "/healthy"] {
+        let (_guard, _state, task) = rig.open_at(path);
+        let opened = tokio::time::timeout(LOOK, task).await;
+        opened
+            .unwrap_or_else(|_| panic!("{path} waited"))
+            .unwrap()
+            .expect("it opens");
+    }
+    drop(hanging);
 }
 
 /// A path that routes nowhere is asked about without a task, so an ordinary folder opens as
