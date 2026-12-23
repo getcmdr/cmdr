@@ -407,7 +407,10 @@ impl<'m> Layout<'m> {
         let (kind, state, files, bytes, skipped, failed) = match model.folder(key) {
             Some(agg) => {
                 let in_flight = self.in_flight.get(&key.get()).copied();
-                let bytes_done = (agg.bytes_done + in_flight.unwrap_or(0)).min(agg.bytes_total);
+                let bytes_done = agg
+                    .bytes_done
+                    .saturating_add(in_flight.unwrap_or(0))
+                    .min(agg.bytes_total);
                 (
                     TreeRowKind::Folder,
                     model.folder_state(key, in_flight.is_some()),

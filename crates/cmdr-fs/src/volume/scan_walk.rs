@@ -412,8 +412,8 @@ fn walk_directory<'a>(
                 let size = entry.size.unwrap_or(0);
                 keep(files, &entry);
                 into.file_count += 1;
-                into.total_bytes += size;
-                into.dedup_bytes += size;
+                into.total_bytes = into.total_bytes.saturating_add(size);
+                into.dedup_bytes = into.dedup_bytes.saturating_add(size);
                 boundary.file(&child, size).await?;
             }
             if opening.is_none() {
