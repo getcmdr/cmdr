@@ -99,6 +99,28 @@ fn something_mounted_that_no_volume_covers_is_never_the_disk_below_it() {
     );
 }
 
+/// macOS can report a mount through its Data volume's spelling of `/`, and a place is compared without it.
+#[test]
+fn a_mount_named_through_the_data_volume_is_a_mount_all_the_same() {
+    let mut machine = machine("data-volume");
+    let through_data =
+        |place: &Path| Path::new("/System/Volumes/Data").join(place.strip_prefix("/").expect("absolute"));
+    let (fuse, usb) = (machine.root.join("home/fuse"), machine.root.join("home/usb"));
+    machine
+        .volumes
+        .volumes
+        .push(fact("vol-usb", &through_data(&usb), VolumeKind::Local));
+    machine.mounts = Some(vec![
+        "/".into(),
+        "/System/Volumes/Data".into(),
+        through_data(&fuse),
+        usb.clone(),
+    ]);
+    assert_ne!(machine.volume_of(&fuse.join("x")), root_volume_id());
+    assert_eq!(machine.volume_of(&usb.join("x")), VolumeId::from_wire("vol-usb"));
+    assert_eq!(machine.volume_of(&machine.root.join("home/x")), root_volume_id());
+}
+
 #[test]
 fn a_missing_fact_means_no_scope() {
     let mut machine = machine("missing");
@@ -172,6 +194,10 @@ fn each_os_names_its_own_lent_folders_and_only_a_mac_carves_out_library_and_the_
             "no cloud row"
         );
         assert!(lent.contains(&(LentFolder::Documents, known.documents.clone().into_iter().collect())));
+        assert!(
+            lent.contains(&(LentFolder::Downloads, vec![home.join("Downloads")])),
+            "a folder the OS doesn't name is where it usually is, never plain home ground"
+        );
         assert!(carve_outs(os, home).is_empty());
     }
 }
