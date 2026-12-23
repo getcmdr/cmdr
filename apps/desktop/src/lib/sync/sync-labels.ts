@@ -8,6 +8,8 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { withoutEscapes } from '#lib/path/escape.js'
+import { lastName } from '#lib/path/grammar.js'
 import type { IconName } from '#lib/ui/icons/icon-map.js'
 import type {
   ActionRefusal,
@@ -185,6 +187,13 @@ export function problemText(error: SyncError): string {
   if (error.type === 'actionRefused') return refusalText(error.refusal)
   if (error.type === 'guardRefused') {
     return error.refusals.length > 0 ? guardText(error.refusals[0]) : tString('sync.problem.couldntStart')
+  }
+  // Two look-alike files never start, however often it's tried: say what the transfers say.
+  if (error.type === 'couldntStart' && error.error.type === 'shares_its_name') {
+    return joinSentences([
+      tString('errors.write.sharesItsName.message', { name: withoutEscapes(lastName(error.error.path)) }),
+      tString('errors.write.sharesItsName.suggestion'),
+    ])
   }
   return tString(PLAIN_PROBLEM_KEYS[error.type])
 }

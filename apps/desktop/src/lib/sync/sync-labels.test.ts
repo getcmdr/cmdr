@@ -76,6 +76,16 @@ describe('words', () => {
       expect(text.toLowerCase()).not.toMatch(/error|failed/)
     }
   })
+
+  it('says why a run with two look-alike files can’t start, where trying again would never help', () => {
+    const text = problemText({
+      type: 'couldntStart',
+      error: { type: 'shares_its_name', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    })
+    expect(text).toContain('two items called “caf\u00e9.txt”')
+    expect(text).toContain('connect to it directly')
+    expect(text).not.toContain('Try again')
+  })
 })
 
 describe('picking past the mode’s promise', () => {
