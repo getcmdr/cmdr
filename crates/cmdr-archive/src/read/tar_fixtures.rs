@@ -116,6 +116,13 @@ pub(super) fn push(tar: &mut Vec<u8>, member: &Member) {
     tar.resize(tar.len().next_multiple_of(512), 0);
 }
 
+/// Makes the checksum of `header` hold again after a change to it.
+pub(super) fn seal(header: &mut [u8]) {
+    header[148..156].fill(b' ');
+    let sum: u32 = header.iter().map(|byte| u32::from(*byte)).sum();
+    header[148..156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+}
+
 pub(super) fn tar_of(members: &[Member]) -> Vec<u8> {
     let mut tar = Vec::new();
     for each in members {

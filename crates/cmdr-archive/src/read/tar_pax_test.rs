@@ -4,7 +4,7 @@
 //! run on 2026-12-23) was the oracle.
 
 use super::super::tar_fixtures::{
-    CODECS, FOLDER, GLOBAL_PAX, Member, SYMLINK, file, link, member, open, parse, tar_of,
+    CODECS, FOLDER, GLOBAL_PAX, Member, SYMLINK, file, link, member, open, parse, seal, tar_of,
 };
 use super::super::{ArchiveError, TarCodec};
 use super::{Malformed, PaxRecords};
@@ -277,9 +277,7 @@ async fn records_count_without_the_ustar_magic() {
     for at in kinds {
         if matches!(tar[at + 156], b'x' | b'L') && tar[at] != b'b' {
             tar[at + 257..at + 265].fill(0);
-            tar[at + 148..at + 156].fill(b' ');
-            let sum: u32 = tar[at..at + 512].iter().map(|byte| u32::from(*byte)).sum();
-            tar[at + 148..at + 156].copy_from_slice(format!("{sum:06o}\0 ").as_bytes());
+            seal(&mut tar[at..at + 512]);
         }
     }
     let archive = open(TarCodec::Plain, &tar);
@@ -376,4 +374,31 @@ async fn a_size_field_of_nothing_but_nuls_is_zero() {
         parse(TarCodec::Plain, &tar_of(&[odd])),
         Err(ArchiveError::Corrupt(_))
     ));
+}
+
+/// The folder of a ustar name longer than 100 bytes has a field of its own, which
+/// counts whatever version the header gives after its magic, as `tar -x` has it (GNU
+/// tar 1.35 and bsdtar 3.5.3, run on 2026-12-23). Without it, two files with one name
+/// in two folders are one.
+#[tokio::test]
+async fn a_ustar_names_folder_counts_whatever_the_headers_version() {
+    for version in [b"00", b"\0\0", b"  ", b"0 "] {
+        let mut tar = tar_of(&[file("name", "one"), file("name", "two")]);
+        for (at, folder) in [(0, b"d/one"), (1024, b"d/two")] {
+            let header = &mut tar[at..at + 512];
+            header[263..265].copy_from_slice(version);
+            header[345..350].copy_from_slice(folder);
+            seal(header);
+        }
+        for codec in CODECS {
+            let archive = open(codec, &tar);
+            for (path, contents) in [("d/one/name", "one"), ("d/two/name", "two")] {
+                assert_eq!(
+                    archive.read(path).await.as_deref(),
+                    Ok(contents.as_bytes()),
+                    "{codec:?} {version:?} {path}"
+                );
+            }
+        }
+    }
 }

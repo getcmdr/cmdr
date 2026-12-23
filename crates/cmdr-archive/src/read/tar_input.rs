@@ -37,6 +37,9 @@ const BLOCK: usize = 512;
 /// The magic of GNU tar's own headers, version included.
 const GNU_MAGIC: &[u8; 8] = b"ustar  \0";
 
+/// The magic of POSIX's headers, whose version comes after it.
+const USTAR_MAGIC: &[u8; 6] = b"ustar\0";
+
 /// The kind Solaris tar gives a pax header, `x` in all but name.
 const SOLARIS_PAX: u8 = b'X';
 
@@ -198,8 +201,13 @@ impl TarInput {
         };
         if sparse.is_some() || header.entry_size().ok() != Some(stored) {
             header.set_size(stored);
-            header.set_cksum();
         }
+        let magic = &mut header.as_mut_bytes()[257..265];
+        if magic.starts_with(USTAR_MAGIC) {
+            // The `tar` crate leaves a name's folder out for any other version.
+            magic[USTAR_MAGIC.len()..].copy_from_slice(b"00");
+        }
+        header.set_cksum();
         self.hand_out(header);
         self.passing = padded(stored)?;
         self.metadata_left = MAX_MEMBER_METADATA_BYTES;

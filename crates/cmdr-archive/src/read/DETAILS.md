@@ -713,7 +713,8 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
 - **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
   (`Unreadable::Continued`): bsdtar extracts that rest as the file.
 - **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, and so does
-  Solaris's own kind of pax header (`X`), as in `tar -x`.
+  Solaris's own kind of pax header (`X`), as in `tar -x`. Nor does the version after `ustar`: the crate takes a name's
+  folder (its `prefix` field) only from version `00`, so `TarInput` writes that one.
 
 GNU tar 1.35 and bsdtar 3.7.2 (Linux, 2026-12-23) were the oracle, on hand-made tars. They disagree on a global `size`:
 GNU tar and POSIX apply it, bsdtar passes over global headers.
