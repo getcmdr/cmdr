@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::log_private::LogPrivate;
 
-use super::capture::{FinalizeInputs, OperationJournal, WriterJournal};
+use super::capture::{FinalizeInputs, IntendedRows, OperationJournal, WriterJournal};
 use super::interrupted::end_interrupted_on_open;
 use super::recording::Recording;
 use super::retention::{self, RetentionLimitsSource};
@@ -248,6 +248,18 @@ impl OpJournal {
         if let Some(journal) = &self.journal {
             journal.record_items(&self.op_id, items);
         }
+    }
+
+    /// How many items a metadata write intends at a time: how many rows a crash can leave pending,
+    /// and how often the operation waits for the database.
+    pub const INTENDED_CHUNK: usize = 256;
+
+    /// Record `rows` as about to be written, at most [`Self::INTENDED_CHUNK`] of them, in the order
+    /// their items will be, and wait until the history has them. The caller then writes, reports
+    /// each write, and settles. Where the history can't take them, the same calls record each write
+    /// after it. ❗ Waits for the database, so an async caller goes through a blocking thread.
+    pub fn intend(&self, rows: Vec<JournalItem>) -> IntendedRows {
+        IntendedRows::commit(&self.op_id, self.journal.as_ref(), rows)
     }
 
     /// Record a batch of the originals a compress packed, out of `total` in all, for its

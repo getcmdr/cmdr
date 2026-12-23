@@ -34,6 +34,7 @@ pub(crate) mod held {
     use std::sync::{Arc, Mutex, mpsc};
 
     use super::super::{CHANNEL_CAPACITY, JournalItem, OperationLogWriter, WriteMessage};
+    use crate::store::OperationLogStoreError;
 
     pub(crate) struct HeldWriter {
         queued: mpsc::Receiver<WriteMessage>,
@@ -43,6 +44,8 @@ pub(crate) mod held {
     pub(crate) enum Queued {
         /// A batch of rows.
         Rows(Vec<JournalItem>),
+        /// Rows to commit before their items are written; the sender answers whether they are.
+        Intended(Vec<JournalItem>, mpsc::Sender<Result<(), OperationLogStoreError>>),
         /// Somebody waits until everything queued before this is written; dropping the sender
         /// tells them it is.
         CaughtUp(mpsc::Sender<()>),
@@ -76,6 +79,7 @@ pub(crate) mod held {
     fn sort(message: WriteMessage) -> Queued {
         match message {
             WriteMessage::RecordItems { items, .. } => Queued::Rows(items),
+            WriteMessage::IntendItems { items, reply, .. } => Queued::Intended(items, reply),
             WriteMessage::Flush(done) => Queued::CaughtUp(done),
             WriteMessage::FinalizeOperation { .. } => Queued::End,
             _ => Queued::Other,

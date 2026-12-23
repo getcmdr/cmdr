@@ -234,6 +234,13 @@ enum WriteMessage {
         op_id: String,
         items: Vec<JournalItem>,
     },
+    /// Rows recorded before their items are written: all of them commit, or none does.
+    IntendItems {
+        op_id: String,
+        items: Vec<JournalItem>,
+        reply: mpsc::Sender<Result<(), OperationLogStoreError>>,
+    },
+    SettleItems(SettledRows),
     RecordOriginals(OriginalsBatch),
     NoteOriginalHeldBy(OriginalHeldBy),
     FinalizeOperation {
@@ -526,6 +533,14 @@ fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::Contro
             }
         }
         WriteMessage::RecordItems { op_id, items } => apply_record_items(conn, &op_id, &items),
+        WriteMessage::IntendItems { op_id, items, reply } => {
+            let _ = reply.send(apply_intend_items(conn, &op_id, &items));
+        }
+        WriteMessage::SettleItems(rows) => {
+            if let Err(e) = apply_settle_items(conn, &rows) {
+                log::warn!(target: "operation_log", "settle_items({}) failed, so its rows stay pending: {e}", rows.op_id);
+            }
+        }
         WriteMessage::RecordOriginals(batch) => apply_record_originals(conn, &batch),
         WriteMessage::NoteOriginalHeldBy(note) => apply_note_original_held_by(conn, &note),
         WriteMessage::FinalizeOperation { finalize, reply } => {
@@ -622,7 +637,7 @@ fn apply_record_items(conn: &mut Connection, op_id: &str, items: &[JournalItem])
     };
     let mut summary = SummaryBatch::begin(&tx, op_id);
     for item in items {
-        match insert_one_item(&tx, op_id, item, summary.axis()) {
+        match insert_one_item(&tx, op_id, item, item.outcome, summary.axis()) {
             Ok(facts) => summary.add_inserted(&facts),
             // Drop this row, keep going — the op must not fail for a journal
             // problem, and finalize's completeness count will catch the hole.
@@ -637,13 +652,14 @@ fn apply_record_items(conn: &mut Connection, op_id: &str, items: &[JournalItem])
     }
 }
 
-/// Insert one row and answer what the tree summary reads of it. A DIR row's own
+/// Insert one row as `outcome` and answer what the tree summary reads of it. A DIR row's own
 /// folder is interned on the op's `axis` (`self_dir_id`); if that fails the row still
 /// inserts with none, and the summary batch marks the op unbuilt.
 fn insert_one_item(
     conn: &Connection,
     op_id: &str,
     item: &JournalItem,
+    outcome: ItemOutcome,
     axis: TreeAxis,
 ) -> Result<RowFacts, OperationLogStoreError> {
     let source_dir_id = intern_dir(conn, &item.source_volume_id, &item.source_dir)?;
@@ -686,7 +702,7 @@ fn insert_one_item(
             dest_name_folded,
             item.size,
             item.mtime,
-            item.outcome.as_token(),
+            outcome.as_token(),
             item.overwrote as i64,
             item.dest_identity.map(|id| id.inode as i64),
             item.dest_identity.map(|id| id.birth_nanos),
@@ -702,7 +718,7 @@ fn insert_one_item(
         seq: item.seq,
         entry_type: item.entry_type,
         row_role: item.row_role,
-        outcome: item.outcome,
+        outcome,
         skip_reason: None,
         size: item.size,
         source_dir_id,
@@ -783,6 +799,9 @@ use originals::{OriginalHeldBy, OriginalsBatch, apply_note_original_held_by, app
 /// Which outside agent an operation is credited to, and the credits that arrive first.
 mod attribution;
 use attribution::{WriterState, apply_attribute, apply_open_credited};
+/// Rows recorded before their item's write, and what became of them.
+mod intend;
+use intend::{SettledRows, apply_intend_items, apply_settle_items};
 
 /// Taking a staged write's rows back: the rows and the tree summary, one transaction.
 mod retract;
