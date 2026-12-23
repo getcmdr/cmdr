@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::Inner;
 use crate::ListingLookupError;
+use crate::listing_id::ListingId;
 use crate::name_filter::NameFilter;
 use crate::operations::PaneMarks;
 use crate::pane_selection::PaneSelection;
@@ -65,7 +66,7 @@ impl Inner {
     #[cfg(test)]
     pub(crate) fn set_listing_name_filter(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         pattern: Option<&str>,
         include_hidden: bool,
         cursor_filename: Option<&str>,
@@ -93,7 +94,7 @@ impl Inner {
 
     pub(crate) fn set_listing_name_filter_guarded(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         pattern: Option<&str>,
         include_hidden: bool,
         marks: PaneMarks<'_>,
@@ -118,7 +119,7 @@ impl Inner {
     )]
     pub(crate) fn set_listing_name_filter_inner(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         pattern: Option<&str>,
         include_hidden: bool,
         marks: PaneMarks<'_>,

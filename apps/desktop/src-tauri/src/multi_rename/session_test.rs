@@ -28,7 +28,7 @@ fn new_names(rows: &[super::plan::PreviewRow]) -> Vec<&str> {
 fn a_moved_row_takes_its_neighbors_place_and_the_counter_follows() {
     let (_dir, listing) = folder("multi-rename-move", &["a.txt", "b.txt", "c.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     let before = app_multi_rename()
         .preview(&session.session_id, &numbered())
@@ -64,7 +64,7 @@ fn a_moved_row_takes_its_neighbors_place_and_the_counter_follows() {
 fn at_either_end_the_row_stays_and_the_preview_still_holds() {
     let (_dir, listing) = folder("multi-rename-move-ends", &["a.txt", "b.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     let shown = app_multi_rename()
         .preview(&session.session_id, &numbered())
@@ -94,7 +94,7 @@ fn at_either_end_the_row_stays_and_the_preview_still_holds() {
 fn a_row_past_the_end_is_refused() {
     let (_dir, listing) = folder("multi-rename-move-past", &["a.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
 
     assert!(matches!(
@@ -108,7 +108,7 @@ fn a_row_past_the_end_is_refused() {
 async fn a_move_retires_the_preview_on_screen_so_apply_waits_for_the_next() {
     let (dir, listing) = folder("multi-rename-move-apply", &["a.txt", "b.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     let shown = app_multi_rename()
         .preview(&session.session_id, &numbered())
@@ -153,7 +153,7 @@ fn moving_in_a_closed_session_says_so() {
 fn range_samples_say_what_a_range_takes_from_each_file_the_preview_lists() {
     let (dir, listing) = folder("multi-rename-range-samples", &["Beach day.jpg", "IMG_2041.jpg", "x.md"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     app_multi_rename()
         .preview(&session.session_id, &numbered())
@@ -192,7 +192,7 @@ fn range_samples_say_what_a_range_takes_from_each_file_the_preview_lists() {
 fn range_samples_refuse_a_token_that_isnt_a_range_and_wait_for_a_moved_rows_preview() {
     let (_dir, listing) = folder("multi-rename-range-refusals", &["a.txt", "b.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     app_multi_rename()
         .preview(&session.session_id, &numbered())

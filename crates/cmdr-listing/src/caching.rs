@@ -40,7 +40,7 @@ impl Inner {
         let mut out: Vec<ListingSummary> = cache
             .iter()
             .map(|(id, listing)| ListingSummary {
-                listing_id: ListingId::new(id.clone()),
+                listing_id: id.clone(),
                 volume_id: listing.volume_id.clone(),
                 path: listing.path.as_path().to_owned(),
                 entry_count: listing.entries().len(),
@@ -66,7 +66,7 @@ impl Inner {
         &self,
         volume_id: Option<&VolumeId>,
         parent_path: &AppPath,
-    ) -> Vec<String> {
+    ) -> Vec<ListingId> {
         let key = volume_id.map(|vid| (vid, self.listing_path(vid, parent_path)));
         let cache = self.cache.read_ignore_poison();
 
@@ -100,7 +100,7 @@ impl Inner {
     /// Used by `FullRefresh` when the SMB watcher emits `STATUS_NOTIFY_ENUM_DIR` for
     /// the share root but no listing matches that exact path (the user may be browsing
     /// a subdirectory).
-    pub(crate) fn find_listings_on_volume(&self, volume_id: &VolumeId) -> Vec<(String, AppPathBuf)> {
+    pub(crate) fn find_listings_on_volume(&self, volume_id: &VolumeId) -> Vec<(ListingId, AppPathBuf)> {
         let cache = self.cache.read_ignore_poison();
 
         cache
@@ -114,7 +114,7 @@ impl Inner {
     ///
     /// Used by `refresh_listing` so the short-circuit check can ask the volume
     /// `listing_watch_coverage(path)` without two separate cache reads.
-    pub(crate) fn get_listing_volume_id_and_path(&self, listing_id: &str) -> Option<(VolumeId, AppPathBuf)> {
+    pub(crate) fn get_listing_volume_id_and_path(&self, listing_id: &ListingId) -> Option<(VolumeId, AppPathBuf)> {
         let cache = self.cache.read_ignore_poison();
         cache
             .get(listing_id)
@@ -191,7 +191,7 @@ impl Inner {
                 let backend_read = handed_over
                     .start()
                     .and_then(|start| start.downcast_ref::<ReadInFlight>());
-                let read = self.start_read(listings.iter().map(String::as_str));
+                let read = self.start_read(&listings);
                 match self.prepare_handed_over(volume_id, parent_path, entries) {
                     Some(prepared) => {
                         for listing_id in &listings {
@@ -241,7 +241,7 @@ impl Inner {
     /// MTP→SMB copies: 9 files copied, 3 stuck at half size (watcher stat'd
     /// mid-write, self-notify lost the race against `insert_entry_sorted`'s
     /// duplicate guard).
-    pub(crate) fn notify_added(self: &Arc<Self>, listing_id: &str, entry: FileEntry) {
+    pub(crate) fn notify_added(self: &Arc<Self>, listing_id: &ListingId, entry: FileEntry) {
         self.upsert_entry(listing_id, entry, None);
     }
 
@@ -249,7 +249,7 @@ impl Inner {
     /// already wrote the name (`Inner::insert_entry_sorted_since`).
     pub(crate) fn upsert_entry(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         mut entry: FileEntry,
         since: Option<ReadGeneration>,
     ) {
@@ -271,12 +271,12 @@ impl Inner {
     /// parent). See `remove_entry_by_name`. The name goes straight through: joining it
     /// onto the parent with `Path::join` and splitting it off again split a remote name
     /// holding `\` on Windows, and removed the wrong row.
-    pub(crate) fn notify_removed(self: &Arc<Self>, listing_id: &str, name: &str) {
+    pub(crate) fn notify_removed(self: &Arc<Self>, listing_id: &ListingId, name: &str) {
         let _ = self.remove_entry_by_name(listing_id, name);
     }
 
     /// Updates an entry in the cache and queues a modify (or, when its sort key changed, a move) change.
-    fn notify_modified(self: &Arc<Self>, listing_id: &str, mut entry: FileEntry) {
+    fn notify_modified(self: &Arc<Self>, listing_id: &ListingId, mut entry: FileEntry) {
         // Preserve already-loaded Finder tags across this re-stat (see `carry_forward_deferred`).
         self.carry_forward_deferred(listing_id, &mut entry);
 

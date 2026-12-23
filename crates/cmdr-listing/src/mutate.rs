@@ -15,6 +15,7 @@ use crate::cached_listing::CachedListing;
 use crate::diff::{DiffChange, PaneRows};
 use crate::diff_emitter::Publish;
 use crate::host::ScratchVisibility;
+use crate::listing_id::ListingId;
 use crate::look_alike::{Incoming, LookAlike};
 use crate::patch_log::Observed;
 use crate::read_generation::ReadGeneration;
@@ -36,7 +37,7 @@ pub(crate) fn row_text_of(path: &Path) -> String {
 struct Locked<'l, 'p> {
     listing: &'l mut CachedListing,
     publish: &'l Publish<'p>,
-    listing_id: &'l str,
+    listing_id: &'l ListingId,
     collator: &'l Arc<NameCollator>,
     visibility: ScratchVisibility,
 }
@@ -96,19 +97,23 @@ fn overtaken<T>(listing: &CachedListing, name: &str, since: Option<ReadGeneratio
 
 impl Inner {
     /// [`Self::insert_entry_sorted_since`] for a patch: never skipped.
-    pub(crate) fn insert_entry_sorted(self: &Arc<Self>, listing_id: &str, entry: FileEntry) -> Option<PaneRows> {
+    pub(crate) fn insert_entry_sorted(self: &Arc<Self>, listing_id: &ListingId, entry: FileEntry) -> Option<PaneRows> {
         self.insert_entry_sorted_since(listing_id, entry, None)
     }
 
     /// [`Self::update_entry_sorted_since`] for a patch: never skipped.
-    pub(crate) fn update_entry_sorted(self: &Arc<Self>, listing_id: &str, new_entry: FileEntry) -> Option<PaneRows> {
+    pub(crate) fn update_entry_sorted(
+        self: &Arc<Self>,
+        listing_id: &ListingId,
+        new_entry: FileEntry,
+    ) -> Option<PaneRows> {
         self.update_entry_sorted_since(listing_id, new_entry, None)
     }
 
     /// [`Self::remove_entry_by_name_since`] for a patch: never skipped.
     pub(crate) fn remove_entry_by_name(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         name: &str,
     ) -> Option<(PaneRows, FileEntry)> {
         self.remove_entry_by_name_since(listing_id, name, None)
@@ -116,7 +121,7 @@ impl Inner {
 
     /// What a patch changed, once its lock is gone: a folder that has to be read again to tell
     /// is on its way (`Self::reread_for_look_alike`).
-    fn settled<T>(self: &Arc<Self>, listing_id: &str, patched: Patched<T>) -> Option<T> {
+    fn settled<T>(self: &Arc<Self>, listing_id: &ListingId, patched: Patched<T>) -> Option<T> {
         match patched {
             Patched::Row(row) => Some(row),
             Patched::Nothing => None,
@@ -146,7 +151,7 @@ impl Inner {
     /// that patch saw a newer disk. Every other caller goes through the plain name.
     pub(crate) fn insert_entry_sorted_since(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         entry: FileEntry,
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
@@ -154,7 +159,12 @@ impl Inner {
         self.settled(listing_id, patched)
     }
 
-    fn insert_entry(&self, listing_id: &str, entry: FileEntry, since: Option<ReadGeneration>) -> Patched<PaneRows> {
+    fn insert_entry(
+        &self,
+        listing_id: &ListingId,
+        entry: FileEntry,
+        since: Option<ReadGeneration>,
+    ) -> Patched<PaneRows> {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
@@ -227,7 +237,7 @@ impl Inner {
     /// order that stops each removal shifting an entry a later one still points at.
     pub(crate) fn remove_entries_by_paths(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         paths: &[PathBuf],
     ) -> Vec<(PaneRows, FileEntry)> {
         let (removed, unsure) = self.remove_paths(listing_id, paths);
@@ -239,7 +249,7 @@ impl Inner {
 
     /// [`Self::remove_entries_by_paths`]' body, plus whether a path named a file that only looks
     /// like a row's, which stays until the folder is read again.
-    fn remove_paths(&self, listing_id: &str, paths: &[PathBuf]) -> (Vec<(PaneRows, FileEntry)>, bool) {
+    fn remove_paths(&self, listing_id: &ListingId, paths: &[PathBuf]) -> (Vec<(PaneRows, FileEntry)>, bool) {
         let visibility = self.scratch_visibility();
         let mut cache = self.write_cache();
         let Some((listing, publish)) = cache.get_mut(listing_id) else {
@@ -341,7 +351,7 @@ impl Inner {
     /// `since`: as on [`Self::insert_entry_sorted_since`].
     pub(crate) fn remove_entry_by_name_since(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         name: &str,
         since: Option<ReadGeneration>,
     ) -> Option<(PaneRows, FileEntry)> {
@@ -351,7 +361,7 @@ impl Inner {
 
     fn remove_named(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         name: &str,
         since: Option<ReadGeneration>,
     ) -> Patched<(PaneRows, FileEntry)> {
@@ -399,7 +409,7 @@ impl Inner {
     }
 
     /// Checks whether a cached listing contains an entry with the given path.
-    pub(crate) fn has_entry(&self, listing_id: &str, path: &str) -> bool {
+    pub(crate) fn has_entry(&self, listing_id: &ListingId, path: &str) -> bool {
         let cache = self.cache.read_ignore_poison();
         cache
             .get(listing_id)
@@ -408,7 +418,7 @@ impl Inner {
 
     /// Whether a cached listing holds a row that looks like `path`'s name in another Unicode
     /// spelling, the same file or not: whether a removal of it has anything to settle.
-    pub(crate) fn has_look_alike(&self, listing_id: &str, path: &str) -> bool {
+    pub(crate) fn has_look_alike(&self, listing_id: &ListingId, path: &str) -> bool {
         let cache = self.cache.read_ignore_poison();
         cache.get(listing_id).is_some_and(|listing| {
             last_name(path).is_some_and(|name| listing.look_alike(name, Incoming::Gone) != LookAlike::None)
@@ -427,7 +437,7 @@ impl Inner {
     /// the listing or entry wasn't found. `since`: as on [`Self::insert_entry_sorted_since`].
     pub(crate) fn update_entry_sorted_since(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         new_entry: FileEntry,
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
@@ -435,7 +445,12 @@ impl Inner {
         self.settled(listing_id, patched)
     }
 
-    fn update_entry(&self, listing_id: &str, new_entry: FileEntry, since: Option<ReadGeneration>) -> Patched<PaneRows> {
+    fn update_entry(
+        &self,
+        listing_id: &ListingId,
+        new_entry: FileEntry,
+        since: Option<ReadGeneration>,
+    ) -> Patched<PaneRows> {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
@@ -556,7 +571,7 @@ impl Inner {
     /// removal, so it must never route through here), and a package is carried
     /// only onto a non-symlink folder of the same name. Revoking a package is
     /// `apply_packages_to_listing`'s job.
-    pub(crate) fn carry_forward_deferred(&self, listing_id: &str, entry: &mut FileEntry) {
+    pub(crate) fn carry_forward_deferred(&self, listing_id: &ListingId, entry: &mut FileEntry) {
         let cache = self.cache.read_ignore_poison();
         let Some(listing) = cache.get(listing_id) else {
             return;
@@ -579,7 +594,7 @@ impl Inner {
     /// re-asking a visible range is silent. The rows are few (dotted folders on
     /// screen that macOS calls packages), so each goes through
     /// `update_entry_sorted` rather than a batch of its own.
-    pub(crate) fn apply_packages_to_listing(&self, listing_id: &str, updates: Vec<(String, bool)>) {
+    pub(crate) fn apply_packages_to_listing(&self, listing_id: &ListingId, updates: Vec<(String, bool)>) {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
@@ -656,7 +671,7 @@ impl Inner {
     /// **The whole batch is one pass.** Rows are found through the listing's path map
     /// (`path_index.rs`), so a 500-path enrichment chunk holds the write lock for the
     /// length of the chunk rather than 500 walks of the listing.
-    pub(crate) fn apply_tags_to_listing(&self, listing_id: &str, updates: Vec<(String, Vec<TagRef>)>) {
+    pub(crate) fn apply_tags_to_listing(&self, listing_id: &ListingId, updates: Vec<(String, Vec<TagRef>)>) {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();

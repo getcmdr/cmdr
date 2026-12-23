@@ -6,6 +6,7 @@
 //! walk. The helpers that patch these records are `mutate.rs`, the diff they
 //! queue is `diff_emitter.rs`, and the orphan reaper is `orphan_reaper.rs`.
 
+use crate::listing_id::ListingId;
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashMap;
@@ -37,7 +38,10 @@ impl Inner {
     ///
     /// Normal directories keep the shared-lock path and do not scan or clone entries.
     /// A drifted projection is rechecked and published under the mutation lock.
-    pub(crate) fn reconciled_cache(&self, ids: &[&str]) -> RwLockReadGuard<'_, HashMap<String, CachedListing>> {
+    pub(crate) fn reconciled_cache(
+        &self,
+        ids: &[&ListingId],
+    ) -> RwLockReadGuard<'_, HashMap<ListingId, CachedListing>> {
         // Read once, before the lock: the settings are engine state, and every
         // listing in this pass reconciles to the same answer.
         let visibility = self.scratch_visibility();
@@ -67,7 +71,7 @@ impl Inner {
     }
 
     /// Whether the cache holds `listing_id`.
-    pub(crate) fn contains(&self, listing_id: &str) -> bool {
+    pub(crate) fn contains(&self, listing_id: &ListingId) -> bool {
         self.cache.read_ignore_poison().contains_key(listing_id)
     }
 }
@@ -554,7 +558,12 @@ impl CachedListing {
 
     /// Commit projection drift BEFORE any consumer interprets old row indices.
     /// Both sides come from captured decisions, never a second ownership sample.
-    pub(crate) fn reconcile_scratch(&mut self, listing_id: &str, visibility: ScratchVisibility, publish: &Publish<'_>) {
+    pub(crate) fn reconcile_scratch(
+        &mut self,
+        listing_id: &ListingId,
+        visibility: ScratchVisibility,
+        publish: &Publish<'_>,
+    ) {
         let next = self.scratch_projection.live(visibility);
         if next == self.scratch_projection {
             return;
@@ -618,7 +627,7 @@ impl CachedListing {
     pub(crate) fn publish_changes(
         &mut self,
         publish: &Publish<'_>,
-        listing_id: &str,
+        listing_id: &ListingId,
         changes: Vec<super::diff::DiffChange>,
     ) {
         self.publish_changes_and_sort(publish, listing_id, changes, None);
@@ -631,7 +640,7 @@ impl CachedListing {
     pub(crate) fn publish_changes_and_sort(
         &mut self,
         publish: &Publish<'_>,
-        listing_id: &str,
+        listing_id: &ListingId,
         changes: Vec<super::diff::DiffChange>,
         effective_sort_by: Option<SortColumn>,
     ) {
@@ -676,7 +685,7 @@ impl CachedListing {
     fn publish_transition(
         &mut self,
         publish: &Publish<'_>,
-        listing_id: &str,
+        listing_id: &ListingId,
         changes: Vec<super::diff::DiffChange>,
         effective_sort_by: Option<SortColumn>,
     ) {

@@ -22,7 +22,7 @@ use crate::{Inner, ListingLookupError};
 
 /// The cache under its read lock.
 type CacheRead<'a> =
-    std::sync::RwLockReadGuard<'a, std::collections::HashMap<String, crate::cached_listing::CachedListing>>;
+    std::sync::RwLockReadGuard<'a, std::collections::HashMap<ListingId, crate::cached_listing::CachedListing>>;
 
 /// Paths per tag read: one chunk is one read permit on the host's side.
 pub(crate) const TAG_CHUNK: usize = 500;
@@ -161,7 +161,7 @@ async fn read_chunk(
 /// a file locked away): they keep the tags they had, so under a Tags sort they rank by those
 /// (as untagged when none was ever read) until a later read (the visible range, the watcher)
 /// answers.
-pub(crate) fn note_unread(listing_id: &str, unread: usize) {
+pub(crate) fn note_unread(listing_id: &ListingId, unread: usize) {
     if unread > 0 {
         log::warn!(
             target: "tags",
@@ -223,7 +223,7 @@ impl Inner {
     /// one off. Idempotent, so a pane can push on every input change.
     pub(crate) fn set_listing_wants(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         wants: ListingWants,
     ) -> Result<(), ListingLookupError> {
         let launch = {
@@ -246,7 +246,7 @@ impl Inner {
     /// it's complete), or a re-sort that moved onto or off Tags. Leaving the Tags sort with no
     /// pane wanting tags calls them off, so a later Tags sort reads them again rather than
     /// trusting a `Settled` the watcher stopped keeping fresh.
-    pub(crate) fn replan_tag_sweep(self: &Arc<Self>, listing_id: &str) {
+    pub(crate) fn replan_tag_sweep(self: &Arc<Self>, listing_id: &ListingId) {
         let launch = {
             let mut cache = self.write_cache();
             let Some((listing, _publish)) = cache.get_mut(listing_id) else {
@@ -261,7 +261,7 @@ impl Inner {
     }
 
     /// Whether `sweep_id` is still the sweep allowed to write for `listing_id`.
-    fn tag_sweep_is_current(&self, listing_id: &str, sweep_id: u64) -> bool {
+    fn tag_sweep_is_current(&self, listing_id: &ListingId, sweep_id: u64) -> bool {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
         self.cache
             .read_ignore_poison()
@@ -271,10 +271,10 @@ impl Inner {
 
     /// Spawns the sweep task. It holds the engine weakly, so a dropped engine ends it,
     /// and re-checks it's still the current sweep before every write.
-    fn spawn_tag_sweep(self: &Arc<Self>, listing_id: &str, launch: SweepLaunch) {
+    fn spawn_tag_sweep(self: &Arc<Self>, listing_id: &ListingId, launch: SweepLaunch) {
         let weak = self.downgrade();
         let reader = Arc::clone(&self.tag_reader);
-        let listing_id = listing_id.to_string();
+        let listing_id = listing_id.clone();
         let SweepLaunch { id, volume_id, paths } = launch;
         self.runtime.spawn(async move {
             let current = |weak: &std::sync::Weak<Inner>| {
@@ -308,7 +308,7 @@ impl Inner {
     }
 
     /// Records that `done` of `total` rows are read, and tells a waiting re-sort's pane.
-    fn note_tag_sweep_progress(&self, listing_id: &str, sweep_id: u64, done: usize, total: usize) {
+    fn note_tag_sweep_progress(&self, listing_id: &ListingId, sweep_id: u64, done: usize, total: usize) {
         let report = {
             let mut cache = self.write_cache();
             let Some((listing, _publish)) = cache.get_mut(listing_id) else {
@@ -324,7 +324,7 @@ impl Inner {
         // Outside the lock: the seam is the host's.
         if report {
             self.events.progress(
-                &ListingId::new(listing_id),
+                listing_id,
                 ListingProgress::in_phase(ListingPhase::ReadingTags {
                     done: done as u64,
                     total: total as u64,
@@ -334,7 +334,7 @@ impl Inner {
     }
 
     /// Marks every row's tags read, if `sweep_id` is still the sweep, and wakes waiters.
-    fn settle_tag_sweep(&self, listing_id: &str, sweep_id: u64) {
+    fn settle_tag_sweep(&self, listing_id: &ListingId, sweep_id: u64) {
         let mut cache = self.write_cache();
         let Some((listing, _publish)) = cache.get_mut(listing_id) else {
             return;
@@ -354,7 +354,7 @@ impl Inner {
     /// (`ListingLookupError::Superseded`), so Escape or another pick never waits for tags.
     pub(crate) async fn hold_for_tags(
         self: &Arc<Self>,
-        listing_id: &str,
+        listing_id: &ListingId,
         sort_by: SortColumn,
     ) -> Result<(), ListingLookupError> {
         let (mine, mut changes, launch) = {
@@ -423,7 +423,7 @@ impl Inner {
     pub(crate) fn listings_wanting_tags(&self, ids: Vec<ListingId>) -> Vec<ListingId> {
         let cache = self.cache_read();
         ids.into_iter()
-            .filter(|id| cache.get(id.as_str()).is_some_and(|listing| listing.wants_tags()))
+            .filter(|id| cache.get(id).is_some_and(|listing| listing.wants_tags()))
             .collect()
     }
 

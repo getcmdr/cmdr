@@ -20,13 +20,13 @@ impl Listings {
     /// Stops waiting on `id`'s read. The read itself is never aborted: it
     /// detaches, and the pane hears `Cancelled`.
     pub fn cancel(&self, id: &ListingId) {
-        self.inner.cancel_listing(id.as_str());
+        self.inner.cancel_listing(id);
     }
 
     /// Drops `id` from the engine: its rows, its pending diffs, and (after the
     /// removal) every observer's hold on it.
     pub fn end(&self, id: &ListingId) {
-        self.inner.list_directory_end(id.as_str());
+        self.inner.list_directory_end(id);
     }
 
     /// Ends every listing (each read in flight cancelled first), for a frontend that went away
@@ -38,11 +38,6 @@ impl Listings {
     /// The panes' heartbeat: stamps every listing in `ids` as still on screen
     /// and returns the ones the engine no longer holds, which the pane re-lists.
     pub fn keep_alive(&self, ids: &[ListingId]) -> Vec<ListingId> {
-        let ids: Vec<String> = ids.iter().map(|id| id.as_str().to_string()).collect();
-        self.inner
-            .keep_listings_alive(&ids)
-            .into_iter()
-            .map(ListingId::new)
-            .collect()
+        self.inner.keep_listings_alive(ids)
     }
 }

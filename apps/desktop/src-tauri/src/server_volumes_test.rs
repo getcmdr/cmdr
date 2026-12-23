@@ -150,13 +150,12 @@ async fn path_exists_on_a_saved_server_nobody_connected_answers_that_it_couldnt_
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn listing_a_saved_server_nobody_connected_says_it_is_not_connected() {
     use crate::listing_host::listings;
-    use cmdr_fs::testing::unique_test_id;
-    use cmdr_listing::testing::{TestListingGuard, read_to_end, request};
+    use cmdr_listing::testing::{TestListingGuard, read_to_end, request, unique_listing_id};
 
     let host = "198.51.100.49";
     sftp_known_servers::remember(saved_sftp(host, true));
 
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("saved-server-listing"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("saved-server-listing"));
     let pane_path = format!("sftp://test_user_1@{host}:2222/srv/data/photos");
     let outcome = read_to_end(
         listings(),

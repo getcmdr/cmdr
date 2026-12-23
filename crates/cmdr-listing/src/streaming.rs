@@ -129,7 +129,7 @@ impl Inner {
         // Store state for cancellation
         self.streaming
             .write_ignore_poison()
-            .insert(request.id.as_str().to_string(), Arc::clone(&state));
+            .insert(request.id.clone(), Arc::clone(&state));
 
         // A strong handle: the read ends.
         let engine = Arc::clone(self);
@@ -137,11 +137,11 @@ impl Inner {
             let result = engine.read_directory_with_progress(&state, &request).await;
 
             // Clean up streaming state
-            engine.streaming.write_ignore_poison().remove(request.id.as_str());
+            engine.streaming.write_ignore_poison().remove(&request.id);
 
             report_failure(
                 engine.events.as_ref(),
-                request.id.as_str(),
+                &request.id,
                 &request.volume_id,
                 &request.path,
                 result,
@@ -155,14 +155,14 @@ impl Inner {
 /// its cancel token first. An `Ok` was already reported, as complete or cancelled.
 pub(crate) fn report_failure(
     events: &dyn ListingEvents,
-    listing_id: &str,
+    listing_id: &ListingId,
     volume_id: &VolumeId,
     path: &AppPath,
     result: Result<(), VolumeError>,
 ) {
     if let Err(error) = result {
         events.finished(
-            &ListingId::new(listing_id),
+            listing_id,
             ListingEnd::Failed {
                 volume_id: volume_id.clone(),
                 path: path.to_owned(),
@@ -212,7 +212,7 @@ impl Inner {
             dir_sort_mode,
             wants,
         } = request;
-        let (listing_id, volume_id, path) = (listing_id.as_str(), volume_id, &**path);
+        let path = &**path;
         let (include_hidden, sort_by, sort_order, dir_sort_mode) =
             (*include_hidden, *sort_by, *sort_order, *dir_sort_mode);
 
@@ -230,7 +230,6 @@ impl Inner {
         );
 
         let events = &self.events;
-        let id = ListingId::new(listing_id);
         let cancelled = || ListingEnd::Cancelled {
             volume_id: volume_id.clone(),
             path: path.to_owned(),
@@ -238,12 +237,12 @@ impl Inner {
 
         // Emit opening event - this is the slow part for network folders
         // (SMB connection establishment, directory handle creation, MTP queries)
-        events.opening(&id);
+        events.opening(listing_id);
 
         // Check cancellation before starting
         if session.cancel().is_cancelled() {
             benchmark::log_event("read_directory_with_progress CANCELLED (before read)");
-            events.finished(&id, cancelled());
+            events.finished(listing_id, cancelled());
             return Ok(());
         }
 
@@ -255,11 +254,11 @@ impl Inner {
         let total_start = crate::rt::now();
         let read_start = crate::rt::now();
         let on_stalled =
-            |on, cloud_file: Option<&cmdr_fs::cloud_files::OnlineOnlyFile>| events.stalled(&id, on, cloud_file);
+            |on, cloud_file: Option<&cmdr_fs::cloud_files::OnlineOnlyFile>| events.stalled(listing_id, on, cloud_file);
         let on_progress: Arc<dyn Fn(ListingProgress) + Send + Sync> = {
             let events = Arc::clone(events);
-            let id = id.clone();
-            Arc::new(move |progress| events.progress(&id, progress))
+            let listing_id = listing_id.clone();
+            Arc::new(move |progress| events.progress(&listing_id, progress))
         };
         let question = RouteQuestion {
             runtime: &self.runtime,
@@ -280,7 +279,7 @@ impl Inner {
             // from `(volume_id, path)` — eviction-safe (see `refresh.rs`).
             let Some(resolved) = ask_until_answered(&question, &mut silence, session.stall()).await else {
                 benchmark::log_event("read_directory_with_progress CANCELLED (during the route)");
-                events.finished(&id, cancelled());
+                events.finished(listing_id, cancelled());
                 return Ok(());
             };
             let is_routed = resolved.is_routed();
@@ -334,7 +333,7 @@ impl Inner {
             ReadOutcome::Listed(listed) => listed,
             // A cancel that landed while the listing waited to ask the route again.
             ReadOutcome::Refused(_) if session.cancel().is_cancelled() => {
-                events.finished(&id, cancelled());
+                events.finished(listing_id, cancelled());
                 return Ok(());
             }
             ReadOutcome::Refused(error) => return Err(error),
@@ -344,7 +343,7 @@ impl Inner {
                 // abandons an in-flight PTP transaction and wedges the phone
                 // (`mtp/connection/CLAUDE.md`). The backend sees the token and unwinds
                 // at its own safe boundary while the user gets a prompt cancel.
-                events.finished(&id, cancelled());
+                events.finished(listing_id, cancelled());
                 return Ok(());
             }
         };
@@ -361,12 +360,12 @@ impl Inner {
         benchmark::log_event_value("read_dir COMPLETE, entries", entries.len());
 
         // Emit read-complete event (before sorting/caching) so UI can show "All N files loaded"
-        events.read_complete(&id, entries.len());
+        events.read_complete(listing_id, entries.len());
 
         // Check cancellation one more time before finalizing
         if session.cancel().is_cancelled() {
             benchmark::log_event("read_directory_with_progress CANCELLED (after read)");
-            events.finished(&id, cancelled());
+            events.finished(listing_id, cancelled());
             return Ok(());
         }
 
@@ -406,11 +405,11 @@ impl Inner {
         // Only where the volume reads tags (`effective()` is Tags only then).
         if listing.effective().column() == SortColumn::Tags {
             let end = self
-                .hold_first_load_for_tags(&id, volume_id, &mut listing, session.cancel())
+                .hold_first_load_for_tags(listing_id, volume_id, &mut listing, session.cancel())
                 .await;
             if end == ChunkEnd::Cancelled {
                 benchmark::log_event("read_directory_with_progress CANCELLED (while reading tags)");
-                events.finished(&id, cancelled());
+                events.finished(listing_id, cancelled());
                 return Ok(());
             }
         }
@@ -440,11 +439,11 @@ impl Inner {
                 // Out of the lock before reporting: no seam runs under it.
                 drop(cache);
                 benchmark::log_event("read_directory_with_progress CANCELLED (at cache insert)");
-                events.finished(&id, cancelled());
+                events.finished(listing_id, cancelled());
                 return Ok(());
             }
 
-            cache.insert(listing_id.to_string(), listing);
+            cache.insert(listing_id.clone(), listing);
         }
         // A pane that wants tags the hold didn't read starts its sweep now, so it runs
         // while the pane paints.
@@ -459,7 +458,7 @@ impl Inner {
         // `host/observers.rs`.
         let watcher_start_t = crate::rt::now();
         self.listing_opened(&OpenedListing {
-            id: &id,
+            id: listing_id,
             volume_id,
             volume: volume.as_ref(),
             path,
@@ -485,7 +484,7 @@ impl Inner {
         // Emit completion event
         let emit_t = crate::rt::now();
         events.finished(
-            &id,
+            listing_id,
             ListingEnd::Complete {
                 volume_id: volume_id.clone(),
                 path: asked_path.to_owned(),
@@ -500,7 +499,7 @@ impl Inner {
         );
         let to_complete_emit_ms = crate::rt::since(emit_t).as_millis();
         if cmdr_fs::archive_format::archive_extensions_generation() != names_generation {
-            self.spawn_full_refresh(volume_id.clone(), cached_path.clone(), vec![listing_id.to_string()]);
+            self.spawn_full_refresh(volume_id.clone(), cached_path.clone(), vec![listing_id.clone()]);
         }
         let total_ms = crate::rt::since(total_start).as_millis();
 
@@ -575,7 +574,7 @@ impl Inner {
         )
         .await;
         if let ChunkEnd::Finished { unread } = end {
-            note_unread(id.as_str(), unread);
+            note_unread(id, unread);
             listing.mark_tags_settled();
         }
         end
@@ -602,7 +601,7 @@ impl Inner {
     ///
     /// Cancels its token, which both the background task's checks and the `select!`
     /// racing the read observe.
-    pub(crate) fn cancel_listing(&self, listing_id: &str) {
+    pub(crate) fn cancel_listing(&self, listing_id: &ListingId) {
         if let Some(state) = self.streaming.read_ignore_poison().get(listing_id) {
             state.cancel.cancel();
             benchmark::log_event_value("cancel_listing", listing_id);

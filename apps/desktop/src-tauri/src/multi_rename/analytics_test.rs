@@ -21,7 +21,7 @@ use cmdr_operations::testing::CollectorEventSink;
 async fn an_apply_reports_multi_rename_applied_from_the_engines_exit() {
     let (_dir, listing) = folder("multi-rename-analytics", &["plain.txt"]);
     let session = app_multi_rename()
-        .open(listing.id(), true, None, 0)
+        .open(listing.id().as_str(), true, None, 0)
         .expect("the session opens");
     let spec = MultiRenameSpec {
         remove_diacritics: false,

@@ -16,9 +16,8 @@ use crate::adb::test_support::{
     a_fake_phone, a_listed_phone, dial, dials_seen, phone, registry_and_provider_agree, retire_phone,
 };
 use crate::file_system::volume::manager::get_volume_manager;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_listing::host::ListingEvents;
-use cmdr_listing::testing::{RecordingEvents, TestListingGuard, read_to_end, request};
+use cmdr_listing::testing::{RecordingEvents, TestListingGuard, read_to_end, request, unique_listing_id};
 
 /// An endpoint whose server accepts connections and never says anything, so a
 /// dial against it hangs until something calls it off. `at_without_adb` because
@@ -325,7 +324,7 @@ async fn a_pane_on_an_adb_path_lists_the_phone_through_the_listing_pipeline() {
 
     let sink = Arc::new(RecordingEvents::new());
     let engine = crate::listing_host::engine_reporting_to(Arc::clone(&sink) as Arc<dyn ListingEvents>);
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("adb-pane-listing"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("adb-pane-listing"));
     let pane_path = format!("adb://{SERIAL}/sdcard");
     let outcome = read_to_end(&engine, &request(listing.id(), &volume_id, &pane_path)).await;
     assert!(outcome.is_ok(), "the listing pipeline reads the phone; got {outcome:?}");
@@ -403,7 +402,7 @@ async fn listing_a_listed_phone_nobody_dialed_says_it_is_not_connected() {
     list_undialed_phone(SERIAL);
 
     let engine = crate::listing_host::listings();
-    let listing = TestListingGuard::adopt(engine, unique_test_id("adb-undialed-listing"));
+    let listing = TestListingGuard::adopt(engine, unique_listing_id("adb-undialed-listing"));
     let pane_path = format!("adb://{SERIAL}/sdcard");
     let outcome = read_to_end(
         engine,

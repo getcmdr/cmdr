@@ -26,7 +26,7 @@ impl Listings {
     ) -> Result<ResortResult, ListingLookupError> {
         let (sort_by, sort_order, dir_sort_mode) = order;
         self.inner.resort_listing(
-            id.as_str(),
+            id,
             sort_by,
             sort_order,
             dir_sort_mode,
@@ -49,17 +49,17 @@ impl Listings {
         marks: PaneMarks<'_>,
         expected_sequence: Option<u64>,
     ) -> Result<ResortResult, ListingLookupError> {
-        self.inner.hold_for_tags(id.as_str(), order.0).await?;
+        self.inner.hold_for_tags(id, order.0).await?;
         let result = self.resort(id, order, include_hidden, marks, expected_sequence)?;
         // Whether the listing still needs its tags follows its sort too (`fact_sweep.rs`).
-        self.inner.replan_tag_sweep(id.as_str());
+        self.inner.replan_tag_sweep(id);
         Ok(result)
     }
 
     /// Says what the pane showing `id` wants read for its rows. Starts the tag sweep when
     /// tags are wanted and unread, and calls one off when they stop being wanted.
     pub fn set_wants(&self, id: &ListingId, wants: ListingWants) -> Result<(), ListingLookupError> {
-        self.inner.set_listing_wants(id.as_str(), wants)
+        self.inner.set_listing_wants(id, wants)
     }
 
     /// The listings in `ids` whose pane wants tags, for a watcher's re-read to skip the
@@ -78,7 +78,7 @@ impl Listings {
         marks: PaneMarks<'_>,
     ) -> Result<ResortResult, ListingLookupError> {
         self.inner.set_listing_include_hidden(
-            id.as_str(),
+            id,
             include_hidden,
             expected_sequence,
             marks.cursor_filename,
@@ -99,14 +99,8 @@ impl Listings {
         on_no_match: OnNoMatch,
         expected_sequence: Option<u64>,
     ) -> Result<NameFilterResult, ListingLookupError> {
-        self.inner.set_listing_name_filter_guarded(
-            id.as_str(),
-            pattern,
-            include_hidden,
-            marks,
-            on_no_match,
-            expected_sequence,
-        )
+        self.inner
+            .set_listing_name_filter_guarded(id, pattern, include_hidden, marks, on_no_match, expected_sequence)
     }
 
     /// Which scratch files the user asked to see.

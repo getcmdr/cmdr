@@ -70,7 +70,7 @@ async fn smb_integration_a_pane_in_an_accented_folder_survives_the_upgrade_to_a_
     let respelled = || {
         listing
             .engine()
-            .location(&listing.listing_id())
+            .location(listing.id())
             .is_some_and(|(_, path)| path.wire() == album)
     };
     wait_until_async(Duration::from_secs(5), "the open listing to be respelled", respelled).await;

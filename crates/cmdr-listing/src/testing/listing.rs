@@ -7,8 +7,8 @@ use std::sync::atomic::Ordering;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::testing::unique_test_id;
 
+use super::unique_listing_id;
 use crate::Listings;
 use crate::cached_listing::CachedListing;
 use crate::listing_id::ListingId;
@@ -26,27 +26,22 @@ use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 /// `let _ = …`, which ends it at once.
 pub struct TestListingGuard {
     engine: Listings,
-    listing_id: String,
+    listing_id: ListingId,
 }
 
 impl TestListingGuard {
     /// Takes ownership of `listing_id` in `engine`, a listing a read opened
     /// rather than one this fixture inserted, so the test doesn't end it by hand.
-    pub fn adopt(engine: &Listings, listing_id: impl Into<String>) -> Self {
+    pub fn adopt(engine: &Listings, listing_id: ListingId) -> Self {
         Self {
             engine: engine.clone(),
-            listing_id: listing_id.into(),
+            listing_id,
         }
     }
 
     /// The listing id. Pass it wherever a test would have used a literal.
-    pub fn id(&self) -> &str {
+    pub fn id(&self) -> &ListingId {
         &self.listing_id
-    }
-
-    /// The listing id, as the public API takes it.
-    pub fn listing_id(&self) -> ListingId {
-        ListingId::new(&self.listing_id)
     }
 
     /// The engine holding this listing.
@@ -214,7 +209,7 @@ impl TestListing {
     /// `let _ = …`: a `_` binding ends the listing before the test runs.
     pub fn insert(self, engine: &Listings, tag: &str) -> TestListingGuard {
         let inner = &engine.inner;
-        let listing_id = unique_test_id(tag);
+        let listing_id = unique_listing_id(tag);
         let listing = CachedListing::new(
             inner,
             test_volume_id(&self.volume_id),
