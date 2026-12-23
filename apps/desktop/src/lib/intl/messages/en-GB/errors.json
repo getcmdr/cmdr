@@ -71,6 +71,10 @@
   "@errors.write.cancelled.message.copy": {
     "sourceHash": "da308bc"
   },
+  "errors.write.cancelled.message.other": "It was cancelled before it finished.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
+  },
   "errors.write.cancelled.message.move": "The move operation was cancelled.",
   "@errors.write.cancelled.message.move": {
     "sourceHash": "6369672"

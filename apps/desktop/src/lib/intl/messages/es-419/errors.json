@@ -395,6 +395,10 @@
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "a3cf96c"
   },
+  "errors.write.cancelled.message.other": "Se canceló la operación antes de que terminara.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "6b947b7"
+  },
   "errors.write.cancelled.message.copy": "Se canceló la operación de copia.",
   "@errors.write.cancelled.message.copy": {
     "sourceHash": "68f3c38"
@@ -410,6 +414,10 @@
   "errors.write.cancelled.message.trash": "{platform, select, windows {Se canceló el movimiento a la Papelera de reciclaje.} other {Se canceló el movimiento al basurero.}}",
   "@errors.write.cancelled.message.trash": {
     "sourceHash": "0b9d43d"
+  },
+  "errors.write.deviceDisconnected.message.other": "Se desconectó el dispositivo antes de que terminara la operación.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "a22c849"
   },
   "errors.write.deviceDisconnected.message.copy": "Se desconectó el dispositivo durante la copia.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -594,6 +602,10 @@
   "errors.write.ioError.title.trash": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.ioError.title.trash": {
     "sourceHash": "953a646"
+  },
+  "errors.write.ioError.message.other": "Algo salió mal con uno de los elementos.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "966af0a"
   },
   "errors.write.ioError.message.copy": "No se pudo copiar el archivo.",
   "@errors.write.ioError.message.copy": {
@@ -834,6 +846,10 @@
   "errors.write.fallback.title.trash": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.fallback.title.trash": {
     "sourceHash": "953a646"
+  },
+  "errors.write.fallback.message.other": "Algo salió mal en el camino.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "7e632ca"
   },
   "errors.write.fallback.message.copy": "Algo salió mal al copiar.",
   "@errors.write.fallback.message.copy": {
