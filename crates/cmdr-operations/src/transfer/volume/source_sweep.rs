@@ -149,7 +149,7 @@ pub(crate) enum Swept {
 ///
 /// ❗ Noted BEFORE each request and taken back only on a plain refusal or a
 /// listing that still shows the file. A delete whose answer was lost with the
-/// share may have happened, and a file someone else removed first has its only
+/// share, or was a server's own fault, may have happened, and a file someone else removed first has its only
 /// copy at the destination. Missing either would leave the undo without that
 /// file, while one listed here that never went is skipped by the undo's own check
 /// (its old place is taken).
@@ -173,10 +173,17 @@ impl Removals {
 
     /// Reads the answer to a request for `file`.
     fn answered(&self, file: &AppPath, answer: &Result<(), VolumeError>) {
-        let gone = |e: &VolumeError| {
-            e.transport_fault().is_some() || matches!(e, VolumeError::NotFound(_) | VolumeError::DeletePending(_))
+        // Gone, or nobody knows: a server's own fault (S3's 500) names no errno.
+        let may_be_gone = |e: &VolumeError| {
+            e.transport_fault().is_some()
+                || matches!(
+                    e,
+                    VolumeError::NotFound(_)
+                        | VolumeError::DeletePending(_)
+                        | VolumeError::IoError { raw_os_error: None, .. }
+                )
         };
-        if answer.as_ref().is_err_and(|e| !gone(e)) {
+        if answer.as_ref().is_err_and(|e| !may_be_gone(e)) {
             self.still_there(file);
         }
     }

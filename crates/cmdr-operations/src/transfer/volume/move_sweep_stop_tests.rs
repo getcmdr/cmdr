@@ -376,6 +376,44 @@ async fn a_refusal_inside_a_folder_undoes_what_went() {
     }
 }
 
+/// A server that answers a removal with a fault of its own (S3's 500, after its retries) says
+/// nothing about the file, so the history lists it: had it gone, only that row brings it home. It
+/// hadn't here, and the undo finds its place taken and leaves both.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_removal_nobody_knows_the_end_of_is_in_the_history() {
+    use super::super::faulty_volume::{FaultyOp, FaultyVolume};
+
+    const UNKNOWN: &str = "/d/sub2/four.txt";
+    let mut run = MoveRun::of(None).await;
+    let fault = VolumeError::IoError {
+        message: "simulated 500".into(),
+        raw_os_error: None,
+    };
+    let faulty = FaultyVolume::wrapping(Arc::clone(&run.memory))
+        .failing_call_at(FaultyOp::Delete, UNKNOWN, 1, fault)
+        .arc();
+    run.source = WatchedSource::batching(Arc::clone(&faulty) as Arc<dyn Volume>, None);
+
+    run.watched(ConflictResolution::Stop, |_, _| {})
+        .await
+        .expect_err("the fault ends the move");
+
+    assert!(faulty.fault_fired(FaultyOp::Delete));
+    let row = (UNKNOWN.to_string(), UNKNOWN.to_string());
+    assert!(run.journaled_files().contains(&row), "{:?}", run.journaled_files());
+
+    let report = run.undo().await;
+
+    assert!(
+        report
+            .skips
+            .iter()
+            .any(|group| group.reason == SkipReason::RestoreTargetOccupied && group.count == 1),
+        "{report:?}"
+    );
+    assert_eq!(MoveRun::files_on(&run.memory).await, everything(), "all home, once");
+}
+
 /// A Pause deep inside a folder, a save over an original it hasn't reached, a Resume, and the
 /// move's end: the saved one stays, each other file is in the history once, and the undo puts
 /// everything back without touching the save.
