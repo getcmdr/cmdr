@@ -345,11 +345,20 @@ mod tests {
             ),
             Some(ExpectedTotals { files: 43, bytes: 1224 })
         );
-        assert_eq!(
-            sum_expected_totals(&conn, &[documents, PathBuf::from("D:/Users/note.txt")], Some("C:/")),
-            None,
-            "a source on another drive isn't in this index"
-        );
+        // One source this index doesn't hold, and the bar would run against part of the job.
+        for elsewhere in [
+            "D:/Users/note.txt",
+            "//testnas/Users/note.txt",
+            "//testnas/c$/Users/note.txt",
+            "/Users/note.txt",
+            "C:Users/note.txt",
+        ] {
+            assert_eq!(
+                sum_expected_totals(&conn, &[documents.clone(), PathBuf::from(elsewhere)], Some("C:/")),
+                None,
+                "{elsewhere} isn't in this index"
+            );
+        }
     }
 
     /// Counts every statement `conn` runs from here on.
