@@ -974,6 +974,9 @@ pub async fn copy_volumes_with_progress(
         }
     });
 
+    let landing = source_paths.iter().filter(|source| !pre_skip_paths.contains(*source));
+    super::naming::expect_picked_items(state, &dest_volume, dest_path, landing, &config.leaves);
+
     let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // The concurrent path keeps its own bulk-skip emit so its shared atomics

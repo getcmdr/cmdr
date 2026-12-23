@@ -13,10 +13,15 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::super::super::look_alike::{LookAlike, look_alike_in};
+use super::super::super::state::WriteOperationState;
+use super::super::super::types::TransferLeaves;
 use super::super::super::unique_name::AppNameCandidates;
 use super::super::super::unique_name::ClaimedNames;
+use super::listed_name::{ListedName, TopLevel, top_level};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::numbered_names::{split_extension, split_sequence};
 use cmdr_fs::volume::Volume;
 
 /// A name this operation has taken, and whether taking it PUT SOMETHING ON DISK.
@@ -41,6 +46,75 @@ impl ClaimedName {
             reserved_on_disk: false,
         }
     }
+}
+
+/// Whether `name` ends in a ` (N)`, before its extension or whole: the only names a pick can take.
+fn is_numbered(name: &str) -> bool {
+    let (stem, _) = split_extension(name);
+    [name, stem]
+        .iter()
+        .any(|text| split_sequence(text).0.len() < text.len())
+}
+
+/// Notes what this operation's own items in `dir` are called, so a pick there steps past them:
+/// `a.txt` lands as `a (2).txt` when the source holds an `a (1).txt` too. Only the numbered
+/// names, so a big folder costs the ledger nothing. ❗ Before anything lands in `dir`.
+pub(super) fn expect_incoming<'a>(
+    claimed: &ClaimedNames,
+    dest_volume: &Arc<dyn Volume>,
+    dir: &AppPath,
+    names: impl Iterator<Item = ListedName<'a>>,
+) {
+    claimed.expect_on_volume(
+        names
+            .filter(|name| is_numbered(&name.app.wire()))
+            .filter_map(|name| name.respelled_for(dest_volume.namer()).under(dir).ok()),
+    );
+}
+
+/// [`expect_incoming`] for the picked items themselves, each under the name the drivers give it.
+pub(super) fn expect_picked_items<'a>(
+    state: &WriteOperationState,
+    dest_volume: &Arc<dyn Volume>,
+    dest_path: &AppPath,
+    sources: impl Iterator<Item = &'a AppPathBuf>,
+    leaves: &TransferLeaves,
+) {
+    for source in sources {
+        let chosen = leaves
+            .chosen_name_at(source)
+            .or_else(|| state.target_names.chosen_for(source));
+        if let TopLevel::At(lands_at) = top_level(dest_path, source, chosen) {
+            let name = lands_at.file_name().map(ListedName::app);
+            expect_incoming(&state.claimed_names, dest_volume, dest_path, name.into_iter());
+        }
+    }
+}
+
+/// What stands at `path` for an item about to land there: `seen`, what the destination showed, or
+/// the pick of this operation that holds the name. Two picked folders can merge into one, and the
+/// second is listed after the first handed out a number, which may not be on the destination yet.
+/// A folder meeting a folder's pick is no clash: they merge, as folders do.
+pub(super) fn seen_or_handed_out(
+    claimed: &ClaimedNames,
+    path: AppPathBuf,
+    seen: Option<FileEntry>,
+    lands_as_a_folder: bool,
+) -> (AppPathBuf, Option<FileEntry>) {
+    if seen.is_some() {
+        return (path, seen);
+    }
+    let pick = claimed
+        .picked_on_volume(&path)
+        .filter(|pick| !(pick.is_directory && lands_as_a_folder));
+    let Some(pick) = pick else {
+        return (path, None);
+    };
+    let Some(name) = pick.path.file_name().map(AppName::to_owned) else {
+        return (path, None);
+    };
+    let entry = FileEntry::new(name, pick.path.clone(), pick.is_directory, false);
+    (pick.path, Some(entry))
 }
 
 /// Finds a unique filename on a volume by appending " (1)", " (2)", etc.
@@ -73,7 +147,8 @@ impl ClaimedName {
 /// walk past what's already there, which is what the probe alone can't do for a
 /// directory (never reserved) or for the concurrent driver resolving several
 /// top-level sources at once. Without it `photo.jpg` and `photo (1).jpg`
-/// duplicated together both land on `photo (2).jpg`.
+/// duplicated together both land on `photo (2).jpg`. The ledger also holds the names
+/// the operation's other items land under themselves ([`expect_incoming`]).
 ///
 /// Naming itself is not this function's business: the candidates come from
 /// `unique_name::NameCandidates`, the same sequence the local-FS namer walks, so a
@@ -98,6 +173,9 @@ pub(super) async fn find_unique_volume_name(
     } else {
         AppNameCandidates::for_file(path)
     };
+    // How many names the destination was asked about. The ledger's own don't count: a
+    // folder of `trip (1).jpg` to `trip (2000).jpg` steps past all of them at no cost.
+    let mut asked = 0;
 
     loop {
         // A folder that can't hold the name (a drive folder and a `\`) has no
@@ -115,8 +193,8 @@ pub(super) async fn find_unique_volume_name(
         // from was spelled in.
         let new_path = spelled_for(dest_volume, candidate);
 
-        if !claimed.claim_on_volume(&new_path) {
-            // Spoken for by another source of this same operation.
+        if claimed.is_spoken_for_on_volume(&new_path) {
+            // Handed out by this same operation, or the name another of its items has.
             candidates.advance();
             continue;
         }
@@ -126,41 +204,47 @@ pub(super) async fn find_unique_volume_name(
             // so no concurrent writer can sneak a file in before our write lands.
             // A pick with no native place has nothing to reserve: it leaks to the write
             // attempt, as a reservation that failed does.
-            let Some(local_path) = resolve_local_path(root, &new_path) else {
-                return ClaimedName::probed(new_path);
+            let mut reserved = false;
+            let reserve = || {
+                let Some(local_path) = resolve_local_path(root, &new_path) else {
+                    return true;
+                };
+                match cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &local_path) {
+                    Ok(_) => {
+                        reserved = true;
+                        true
+                    }
+                    // Anything but a taken name (parent unwritable, ENOSPC, …) leaks back
+                    // to the caller's write attempt, which has its own error path.
+                    Err(e) => e.kind() != std::io::ErrorKind::AlreadyExists,
+                }
             };
-            match cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &local_path) {
-                Ok(_) => {
+            if claimed.claim_on_volume(&new_path, is_directory, reserve) {
+                if reserved {
                     // On the op's ledger until a write lands on it, so a write
                     // that never does can't leave it behind.
                     claimed.hold_placeholder(&new_path);
-                    return ClaimedName {
-                        path: new_path,
-                        reserved_on_disk: true,
-                    };
                 }
-                Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
-                    candidates.advance();
-                }
-                Err(_) => {
-                    // Anything else (parent unwritable, ENOSPC, …) leaks back to
-                    // the caller's write attempt, which has its own error path.
-                    return ClaimedName::probed(new_path);
-                }
+                return ClaimedName {
+                    path: new_path,
+                    reserved_on_disk: reserved,
+                };
             }
-        } else {
-            // Non-local backend: best-effort `exists()` probe. Re-check right
-            // before returning to keep the residual window as narrow as we can.
+        } else if !dest_volume.exists(&new_path).await
+            && !holds_a_look_alike(dest_volume, &new_path).await
+            && claimed.claim_on_volume(&new_path, is_directory, || true)
+        {
+            // Non-local backend: best-effort `exists()` probe, right before
+            // returning to keep the residual window as narrow as we can.
             // A byte-exact backend also holds names in other spellings, which
             // the probe can't see and which are just as taken.
-            if !dest_volume.exists(&new_path).await && !holds_a_look_alike(dest_volume, &new_path).await {
-                return ClaimedName::probed(new_path);
-            }
-            candidates.advance();
+            return ClaimedName::probed(new_path);
         }
+        candidates.advance();
 
         // Safety limit to prevent an infinite loop.
-        if candidates.attempts() > 1000 {
+        asked += 1;
+        if asked > 1000 {
             // Extremely unlikely to happen.
             return ClaimedName::probed(candidates.current().unwrap_or_else(|| path.to_owned()));
         }
