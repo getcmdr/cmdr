@@ -7,7 +7,7 @@
 
 use std::collections::BTreeMap;
 
-use rusqlite::Connection;
+use rusqlite::{Connection, Transaction};
 
 use super::op_state::apply_open;
 use super::{OpenOperation, OperationLogWriter, WriteMessage};
@@ -104,10 +104,13 @@ impl HeldAttributions {
 
 /// Store a credit, or hold it while the operation has no row. A failure logs and drops it.
 pub(super) fn apply_attribute(conn: &Connection, held: &mut HeldAttributions, op_id: String, agent: OperationAgent) {
-    match has_row(conn, &op_id) {
-        Ok(true) => insert_or_log(conn, &op_id, &agent),
-        Ok(false) => held.hold(op_id, agent),
-        Err(e) => log::warn!(target: "operation_log", "attribute_operation({op_id}) failed: {e}"),
+    let stored = match has_row(conn, &op_id) {
+        Ok(true) => agents::insert(conn, &op_id, &agent),
+        Ok(false) => return held.hold(op_id, agent),
+        Err(e) => Err(e),
+    };
+    if let Err(e) = stored {
+        log::warn!(target: "operation_log", "attribute_operation({op_id}) failed: {e}");
     }
 }
 
@@ -123,15 +126,20 @@ pub(super) fn apply_open_credited(
     };
     let tx = conn.unchecked_transaction()?;
     apply_open(&tx, open)?;
-    insert_or_log(&tx, open.op_id.as_str(), &agent);
-    tx.commit()?;
-    Ok(())
+    match credit_and_commit(tx, open.op_id.as_str(), &agent) {
+        Ok(()) => Ok(()),
+        // The row went with its transaction (a full disk ends all of it, whichever statement
+        // found it full), so it opens again by itself.
+        Err(e) => {
+            log::warn!(target: "operation_log", "attribute_operation({}) failed: {e}", open.op_id);
+            apply_open(conn, open)
+        }
+    }
 }
 
-fn insert_or_log(conn: &Connection, op_id: &str, agent: &OperationAgent) {
-    if let Err(e) = agents::insert(conn, op_id, agent) {
-        log::warn!(target: "operation_log", "attribute_operation({op_id}) failed: {e}");
-    }
+fn credit_and_commit(tx: Transaction<'_>, op_id: &str, agent: &OperationAgent) -> Result<(), OperationLogStoreError> {
+    agents::insert(&tx, op_id, agent)?;
+    Ok(tx.commit()?)
 }
 
 fn has_row(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {

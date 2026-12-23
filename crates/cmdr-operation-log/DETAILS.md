@@ -228,7 +228,7 @@ fifth, `operation_originals`, § "A compress's originals must still be there", a
   (`TreeSummaryState`, `built` or NULL) and `outcome_generation`.
 - **`OperationRow.inverse_op_id` is read-side only, and every reader fills it.** It's the mirror of the stored
   `rolls_back_op_id` (the newest operation reversing THIS one), resolved through the partial `operations_rolls_back`
-  index by `store::fill_from_inverses` right after the mapper runs, because the mapper holds a `Row` and not the
+  index by `store::fill_beside_the_row` right after the mapper runs, because the mapper holds a `Row` and not the
   connection. Every reader that hands an `OperationRow` out calls it, so a `None` always means "nothing reverses this"
   rather than "this reader did not look". While a row reads `rolling_back` the field names the LIVE reversal, which is
   what lets the history dialog offer it Pause and Cancel without a second round trip. A reversal that still waits in the
@@ -626,7 +626,11 @@ carries it on every read, `OperationSearchFilters::agent_id` asks for one agent'
   transaction (`src/writer/attribution.rs`). `release_attributions` drops what's held for operations that are over, and
   its `done` tells the host the rest is stored. Past 16,384 held the oldest goes, with a warning.
 - **No row, no credit**: with recording off, or for an operation cancelled in the queue, nothing is stored and nothing
-  is said. A credit that can't be stored logs and is dropped; the operation's row opens regardless.
+  is said.
+- **A credit costs its operation nothing, stored or read**: one that can't be stored logs and is dropped, and the row
+  opens regardless. When the open's transaction fails with the credit in it, the row opens again by itself: SQLite ends
+  the WHOLE transaction on a full disk, so catching the credit's own error isn't enough. One that can't be read logs and
+  reads as no agent (`agents::fill`), since a rollback reads its operation through the same function.
 - **The first credit stands**, and the credit goes with its operation: `ON DELETE CASCADE`, so no prune path can forget
   it (every connection sets `foreign_keys = ON`).
 - **`agent_label` is the name the OS gives the agent; `client_name` is what the agent calls itself**, ❌ never stored or
@@ -1260,7 +1264,7 @@ name search shows one; `get_operation` still reads one by id.
   undo held every row back as `Failed`. A redo that never worked was a dead button, and making it work is a feature
   nobody asked for.
 - **The inverse's rows stay**, internally: the startup reconcile reads every inverse's `done` rows (§ "The
-  `rolling_back` state machine"), `OperationRow.inverse_op_id` (`store::fill_from_inverses`) is how the dialog's
+  `rolling_back` state machine"), `OperationRow.inverse_op_id` (`store::fill_beside_the_row`) is how the dialog's
   `RollbackControls` find the running reversal, and retention guards a rolling-back op's inverse target.
 - Pinned by `crates/cmdr-operations/src/rollback/planner_tests/redo_tests.rs` (move, rename, copy, and a stored
   `rollbackable` refused first), `tag_tests.rs::the_undo_of_a_tag_write_is_never_rolled_back`, the MCP cell
