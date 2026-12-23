@@ -368,8 +368,9 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
 /// so leaving it out is how a caller would learn "nothing reverses this" from a
 /// reader that simply never asked.
 ///
-/// One prepared statement per field reused across the batch, each probe index-served
-/// (the inverse's by the partial `operations_rolls_back` index, the agent's by its key). Newest wins, matching
+/// One prepared statement per field reused across the batch, each probe index-served (the
+/// inverse's by the partial `operations_rolls_back` index, the agent's by its key). An agent
+/// that can't be read costs only itself ([`agents::fill`]). Newest wins, matching
 /// [`read_inverse_op`]: an operation reversed, stopped midway, and reversed again
 /// has several inverses, and the live one is the last.
 pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
@@ -385,8 +386,8 @@ pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) 
             .optional()?;
         row.nothing_rolled_back =
             row.rollback_state == RollbackState::PartiallyRolledBack && !brought_back::anything(conn, &row.op_id)?;
-        row.agent = agents::read(conn, &row.op_id)?;
     }
+    agents::fill(conn, rows);
     Ok(())
 }
 

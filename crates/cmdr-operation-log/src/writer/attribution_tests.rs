@@ -2,7 +2,7 @@
 
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use super::attribution::{HeldAttributions, MAX_HELD};
+use super::attribution::{HeldAttributions, MAX_HELD, apply_open_credited};
 use super::tests::fresh;
 use super::*;
 use crate::OperationLog;
@@ -223,7 +223,8 @@ fn a_released_credit_is_dropped_and_the_caller_hears_when_the_rest_is_stored() {
     );
 }
 
-/// A credit the store can't take costs the operation nothing: its row opens and ends.
+/// A credit the store can't take costs the operation nothing: its row opens and ends, and it reads
+/// back whole, so it can still be undone.
 #[test]
 fn a_credit_that_cant_be_stored_never_costs_the_operation_its_row() {
     let (store, writer, _dir) = fresh();
@@ -236,11 +237,34 @@ fn a_credit_that_cant_be_stored_never_costs_the_operation_its_row() {
     writer.attribute_operation(&op("before"), agent(1)).expect("credit");
     finish(&writer, "before", 2);
 
-    let status: String = store
-        .conn()
-        .query_row("SELECT execution_status FROM operations", [], |row| row.get(0))
+    let row = read_operation(store.conn(), "before")
+        .expect("credits that can't be read never hide the operation")
         .expect("the row");
-    assert_eq!(status, "done");
+    assert_eq!(row.execution_status, ExecutionStatus::Done);
+    assert_eq!(row.rollback_state, RollbackState::Rollbackable);
+    assert_eq!(row.agent, None);
+}
+
+/// Room for the operation's row and none for its credit: the credit is what goes. SQLite ends the
+/// whole transaction on a full disk, the row in it included.
+#[test]
+fn a_disk_too_full_for_the_credit_still_takes_the_operation() {
+    let (store, writer, _dir) = fresh();
+    writer.shutdown();
+    let conn = open_write_connection(writer.db_path()).expect("the writer's own kind of connection");
+    let pages: i64 = conn
+        .query_row("PRAGMA page_count", [], |row| row.get(0))
+        .expect("page count");
+    conn.query_row(&format!("PRAGMA max_page_count = {pages}"), [], |_| Ok(()))
+        .expect("no page more");
+    let wants_pages = OperationAgent {
+        client_name: Some("x".repeat(100_000)),
+        ..agent(1)
+    };
+
+    apply_open_credited(&conn, &header("full", 1), Some(wants_pages)).expect("the row opens");
+
+    assert_eq!(credited(store.conn(), "full"), None);
 }
 
 #[test]
