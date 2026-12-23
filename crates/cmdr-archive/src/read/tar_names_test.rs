@@ -340,3 +340,23 @@ fn a_latin1_traversal_name_is_quarantined() {
         assert_eq!(index.quarantined().len(), 1, "{codec:?}");
     }
 }
+
+/// Past 8 GiB a file's size doesn't fit the header, so a pax tar puts it in a
+/// record and leaves 0 (GNU tar 1.35) or a cut-off number (bsdtar 3.7.2) there.
+#[tokio::test]
+async fn a_size_in_a_pax_record_is_the_size() {
+    let mut builder = ::tar::Builder::new(Vec::new());
+    builder
+        .append_pax_extensions([("size", b"8".as_slice())])
+        .expect("append the pax record");
+    let mut tar = builder.get_ref().clone();
+    tar.extend_from_slice(header(b"big", EntryType::Regular, 0).as_bytes());
+    tar.extend_from_slice(b"contents");
+    tar.resize(tar.len().next_multiple_of(512) + 1024, 0);
+
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(tar));
+    let index =
+        ArchiveIndex::parse(Arc::clone(&source), ArchiveFormat::Tar(TarCodec::Plain), None).expect("parse the tar");
+    assert_eq!(index.get("big").expect("listed").size, Some(8));
+    assert_eq!(read(&index, &source, "big").await, b"contents");
+}
