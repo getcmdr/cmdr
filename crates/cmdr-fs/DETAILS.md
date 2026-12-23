@@ -785,9 +785,10 @@ which is most of such a walk's time, so the Windows arm lists each folder throug
 entry's size, attributes, reparse tag, and 128-bit id (#1830). `dir_read/platform/bulk_records.rs` reads the records,
 pure and bounds-checked, so its tests run on every OS.
 
-- **It lists a folder whole or not at all.** Any trouble (a locked folder, a record that makes no sense) discards what
-  it read, and the ordinary listing reads the folder from scratch and words the refusal. A filesystem that refuses the
-  query (`NotOffered`) is asked once per walk, and its files are then read one by one, as `walk` reads them.
+- **It lists a folder whole or not at all.** Any trouble (a locked folder, a record that makes no sense, a reparse point
+  with no tag) discards what it read, and the ordinary listing reads the folder from scratch and words the refusal. A
+  filesystem that refuses the query (`NotOffered`) is asked once per walk, and its files are then read one by one, as
+  `walk` reads them.
 - **Hard links dedup by id alone.** No directory query carries a link count, so `SeenNodes` keeps every listed file's
   id, and `WalkEntry::is_first_sighting` opens a file only when its id came up before, to confirm it has several names:
   a server that hands one id to many files must not lose bytes. The folder's own volume serial completes each id

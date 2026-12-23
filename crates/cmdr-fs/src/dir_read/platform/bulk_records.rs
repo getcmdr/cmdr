@@ -46,7 +46,7 @@ pub(crate) fn records(buffer: &[u8]) -> Option<Vec<Record>> {
         if !is_dot_entry(&name) {
             out.push(Record {
                 name,
-                kind: kind_of(u32_at(rest, FILE_ATTRIBUTES)?, u32_at(rest, REPARSE_POINT_TAG)?),
+                kind: kind_of(u32_at(rest, FILE_ATTRIBUTES)?, u32_at(rest, REPARSE_POINT_TAG)?)?,
                 len: u64::try_from(i64::from_le_bytes(bytes_at(rest, END_OF_FILE)?)).ok()?,
                 node: u128::from_le_bytes(bytes_at(rest, FILE_ID)?),
             });
@@ -75,15 +75,21 @@ fn bytes_at<const N: usize>(record: &[u8], at: usize) -> Option<[u8; N]> {
 
 /// What an entry wearing `attributes` is, by `std`'s own rule for a Windows `FileType`: a
 /// reparse point is a link only when its tag names another entry (a symlink, a junction), so a
-/// OneDrive placeholder or a deduplicated file stays the file it is.
-fn kind_of(attributes: u32, tag: u32) -> Kind {
-    if attributes & ATTRIBUTE_REPARSE_POINT != 0 && tag & NAME_SURROGATE != 0 {
+/// OneDrive placeholder or a deduplicated file stays the file it is. `None` for a reparse point
+/// with no tag: a server that left it out may mean a link, and a folder link read as a plain
+/// folder sends the walk through it, round and round when it points back up.
+fn kind_of(attributes: u32, tag: u32) -> Option<Kind> {
+    let reparse = attributes & ATTRIBUTE_REPARSE_POINT != 0;
+    if reparse && tag == 0 {
+        return None;
+    }
+    Some(if reparse && tag & NAME_SURROGATE != 0 {
         Kind::Symlink
     } else if attributes & ATTRIBUTE_DIRECTORY != 0 {
         Kind::Dir
     } else {
         Kind::File
-    }
+    })
 }
 
 #[cfg(test)]

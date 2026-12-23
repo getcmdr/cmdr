@@ -76,15 +76,29 @@ fn an_id_wider_than_64_bits_is_read_whole() {
 #[test]
 fn only_a_reparse_point_that_names_another_entry_is_a_link() {
     let reparse = ATTRIBUTE_REPARSE_POINT;
-    assert_eq!(kind_of(reparse, TAG_SYMLINK), Kind::Symlink);
-    assert_eq!(kind_of(reparse | ATTRIBUTE_DIRECTORY, TAG_JUNCTION), Kind::Symlink);
-    assert_eq!(kind_of(reparse, TAG_CLOUD), Kind::File, "a OneDrive placeholder");
-    assert_eq!(kind_of(reparse | ATTRIBUTE_DIRECTORY, TAG_CLOUD), Kind::Dir);
+    assert_eq!(kind_of(reparse, TAG_SYMLINK), Some(Kind::Symlink));
+    assert_eq!(
+        kind_of(reparse | ATTRIBUTE_DIRECTORY, TAG_JUNCTION),
+        Some(Kind::Symlink)
+    );
+    assert_eq!(kind_of(reparse, TAG_CLOUD), Some(Kind::File), "a OneDrive placeholder");
+    assert_eq!(kind_of(reparse | ATTRIBUTE_DIRECTORY, TAG_CLOUD), Some(Kind::Dir));
     assert_eq!(
         kind_of(0x20, TAG_SYMLINK),
-        Kind::File,
+        Some(Kind::File),
         "a tag means nothing without the attribute"
     );
+}
+
+/// A folder link whose tag the server left out would read as a plain folder, and the walk would
+/// go through it, round and round when it points back up. The ordinary listing reads the tag from
+/// another field.
+#[test]
+fn a_reparse_point_with_no_tag_refuses_the_whole_listing() {
+    for attributes in [ATTRIBUTE_REPARSE_POINT, ATTRIBUTE_REPARSE_POINT | ATTRIBUTE_DIRECTORY] {
+        let buffer = packed(&[record("a", 0x20, 0, 1, 1), record("link", attributes, 0, 0, 2)]);
+        assert_eq!(records(&buffer), None, "{attributes:#x}");
+    }
 }
 
 /// A name past the buffer, an odd name length, a next record that overlaps this one or sits
