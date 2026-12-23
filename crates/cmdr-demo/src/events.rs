@@ -129,13 +129,13 @@ impl DemoEvents {
         }
     }
 
-    fn failed(&self, listing_id: &str, path: &AppPath, error: &VolumeError) {
+    fn failed(&self, id: &ListingId, path: &AppPath, error: &VolumeError) {
         let mut listing_error = listing_error_at(error, path);
         enrich_with_provider_at(&mut listing_error, path);
         self.send(
             "listing-error",
             ListingErrorEvent {
-                listing_id,
+                listing_id: id.as_str(),
                 message: error.to_string(),
                 error: Some(listing_error),
                 top_folder_parent: None,
@@ -238,7 +238,7 @@ impl ListingEvents for DemoEvents {
                 );
             }
             ListingEnd::Cancelled { .. } => self.send("listing-cancelled", ListingIdEvent { listing_id }),
-            ListingEnd::Failed { path, error, .. } => self.failed(listing_id, &path, &error),
+            ListingEnd::Failed { path, error, .. } => self.failed(id, &path, &error),
         }
     }
 

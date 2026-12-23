@@ -22,7 +22,12 @@ pub fn invoke(listings: &Listings, command: &str, args: Value) -> Result<Value, 
     match command {
         "count_folder_sizes" => {
             let a: CountArgs = parse(command, args)?;
-            answer(count(listings, &a.listing_id, a.include_hidden, a.paths.as_deref()))
+            answer(count(
+                listings,
+                &ListingId::from_wire(a.listing_id),
+                a.include_hidden,
+                a.paths.as_deref(),
+            ))
         }
         // No count runs past its own call, so none is ever running to stop.
         "cancel_folder_size_count" => ok(false),
@@ -35,19 +40,18 @@ pub fn invoke(listings: &Listings, command: &str, args: Value) -> Result<Value, 
 /// reading would land.
 fn count(
     listings: &Listings,
-    listing_id: &str,
+    listing_id: &ListingId,
     include_hidden: bool,
     only: Option<&[String]>,
 ) -> Result<FolderSizeCountOutcome, CountFolderSizesError> {
-    let id = ListingId::new(listing_id);
     let gone = || CountFolderSizesError::Gone {
         listing_id: listing_id.to_string(),
     };
-    if listings.location(&id).is_none() {
+    if listings.location(listing_id).is_none() {
         return Err(gone());
     }
     let planned = listings
-        .with_rows(&id, include_hidden, |rows| {
+        .with_rows(listing_id, include_hidden, |rows| {
             rows.iter()
                 .filter(|entry| entry.is_directory && !entry.is_symlink)
                 .filter(|entry| only.is_none_or(|paths| paths.iter().any(|path| entry.path == *path)))
@@ -56,9 +60,9 @@ fn count(
         })
         .map_err(|_| gone())?;
     // A count is the pane using its listing.
-    listings.keep_alive(std::slice::from_ref(&id));
+    listings.keep_alive(std::slice::from_ref(listing_id));
     if planned > 0 {
-        listings.refresh_index_sizes(&id);
+        listings.refresh_index_sizes(listing_id);
     }
     Ok(FolderSizeCountOutcome {
         counted: planned,
