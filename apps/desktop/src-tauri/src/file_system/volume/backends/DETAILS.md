@@ -49,6 +49,7 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
 
 2. **Mount detection** (`volumes/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.
+   On Linux, a GVFS share that mounts gets the same attempt from `volumes/platform/linux/gvfs_watcher.rs`.
 
 3. **Pane open** (`network::smb_pane_upgrade::upgrade_on_pane_open`, from `list_directory_start_streaming`): a pane
    landing on an OS-mounted share Cmdr hasn't upgraded tries that one share, behind a 60 s per-share cooldown.

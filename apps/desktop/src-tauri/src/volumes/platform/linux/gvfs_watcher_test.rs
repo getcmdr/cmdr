@@ -1,5 +1,4 @@
 use super::*;
-use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
 use crate::test_support::{TestDir, wait_until_async};
 use std::cell::RefCell;
@@ -59,6 +58,48 @@ fn a_share_mounted_later_is_registered_and_its_unmount_noticed() {
     fs::remove_dir(dir.join(SHARE)).unwrap();
     folder.look();
     assert!(get_volume_manager().get(&id).is_none(), "and gone with its folder");
+}
+
+/// Only a share that came gets a direct connection, one that comes back included: a copy
+/// that was running when it went is waiting for exactly that.
+#[test]
+fn a_look_answers_the_shares_that_came() {
+    let (dir, folder) = gvfs_dir("gvfs-came");
+    fs::create_dir(dir.join(OTHER_SHARE)).unwrap();
+    folder.take_stock();
+    assert!(folder.look().is_empty(), "there at startup");
+    let path = share_path(&folder, SHARE);
+
+    fs::create_dir(dir.join(SHARE)).unwrap();
+    assert_eq!(folder.look(), std::slice::from_ref(&path));
+    assert!(folder.look().is_empty(), "already told");
+
+    fs::remove_dir(dir.join(SHARE)).unwrap();
+    assert!(folder.look().is_empty(), "gone is no arrival");
+    fs::create_dir(dir.join(SHARE)).unwrap();
+    assert_eq!(folder.look(), [path]);
+}
+
+/// A mount and an unmount close together: the direct connection the mount started lands
+/// after the unmount, and would keep a gone share registered for good.
+#[test]
+fn a_connection_that_lands_after_the_unmount_is_let_go() {
+    let (dir, folder) = gvfs_dir("gvfs-late-connection");
+    fs::create_dir(dir.join(OTHER_SHARE)).unwrap();
+    folder.take_stock();
+    let (gone_path, stays_path) = (share_path(&folder, SHARE), share_path(&folder, OTHER_SHARE));
+    let (late, late_is_retired) = RetiringVolume::at(&gone_path);
+    let (stays, stays_is_retired) = RetiringVolume::at(&stays_path);
+    let _late = TestVolumeRegistration::install("test-gvfs-late-gone", late);
+    let _stays = TestVolumeRegistration::install("test-gvfs-late-stays", stays);
+
+    folder.drop_if_gone(&gone_path);
+    folder.drop_if_gone(&stays_path);
+
+    assert!(get_volume_manager().get("test-gvfs-late-gone").is_none());
+    assert!(late_is_retired());
+    assert!(get_volume_manager().get("test-gvfs-late-stays").is_some());
+    assert!(!stays_is_retired());
 }
 
 #[test]

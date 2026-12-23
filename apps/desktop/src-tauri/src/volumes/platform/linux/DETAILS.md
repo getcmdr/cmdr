@@ -72,6 +72,12 @@ covers a share anyone mounts or unmounts, Cmdr included.
   was, which makes the later two a net, not the usual path.
 - **The first read happens before the subscription, and a round follows it**, so a share that goes in between isn't
   missed.
+- **A share that mounts gets Cmdr's direct connection**, as a share Finder mounts does on macOS (`lifecycle.rs`), with
+  the same limits: session credentials only, and the per-share switch holds. An unmount ends the direct session,
+  whoever unmounts, so a copy over it waits ("Waiting for public to come back…") and carries on only once a direct
+  session serves the share again (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went
+  away"). Without the connection on mount, a share remounted in the file manager would stay on the slow mount, and the
+  copy would wait out its 15 minutes. `drop_if_gone` lets go of a connection that lands after its share unmounted.
 - **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
   the bus and takes every share along, with nothing left to send a signal (gvfs 1.54.4, `dbus-daemon` killed and
   started again: the folder emptied, and the next `gio mount` started a new `gvfsd`, 2026-12-23).

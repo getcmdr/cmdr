@@ -9,6 +9,7 @@
 //! `DETAILS.md` § "Watching GVFS shares".
 
 use super::watcher::{emit_volume_mounted, emit_volume_unmounted};
+use crate::file_system::volume::manager::get_volume_manager;
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use futures_util::{Stream, StreamExt};
@@ -60,7 +61,7 @@ async fn watch_gvfs(gvfs_dir: String) {
     let folder = Arc::new(ShareFolder::new(gvfs_dir));
     // What's mounted already is discovery's to register, so it's no news here.
     on_blocking_pool(&folder, ShareFolder::take_stock).await;
-    match keep_watching(subscribe, || on_blocking_pool(&folder, ShareFolder::look)).await {
+    match keep_watching(subscribe, || look_and_connect(&folder)).await {
         Ok(()) => info!("Stopped watching for GVFS shares: the session bus closed and didn't come back"),
         Err(why) => info!("Not watching for GVFS shares: {why}"),
     }
@@ -115,11 +116,54 @@ async fn subscribe() -> Result<impl Stream<Item = ()> + Unpin, NoSignals> {
     Ok(signals.await??)
 }
 
-/// Runs `read` off the async runtime: a dead share can block a read of the folder.
-async fn on_blocking_pool(folder: &Arc<ShareFolder>, read: fn(&ShareFolder)) {
+/// Looks at the folder, and connects directly to each share that came.
+async fn look_and_connect(folder: &Arc<ShareFolder>) {
+    let came = on_blocking_pool(folder, ShareFolder::look).await.unwrap_or_default();
+    if !crate::file_system::is_direct_smb_enabled() {
+        return;
+    }
+    for path in came {
+        tauri::async_runtime::spawn(try_direct_connection(Arc::clone(folder), path));
+    }
+}
+
+/// Tries Cmdr's direct connection to a share that mounted, as macOS does for a share Finder
+/// mounts (`volumes/platform/lifecycle.rs`): best-effort, and from what this run already
+/// knows, since a mount is no request to sign in.
+///
+/// ❗ Nothing else would make this connection: the pane-open upgrade reads the mount table,
+/// which has no GVFS share. A copy waiting for a share that was unmounted needs it too, since
+/// it carries on only once a direct connection serves the share again.
+async fn try_direct_connection(folder: Arc<ShareFolder>, path: String) {
+    let Some(share) = super::get_smb_mount_info(&path) else {
+        return;
+    };
+    crate::network::smb_upgrade::resolve_and_register_smb_volume(
+        &share.server,
+        &share.share,
+        &path,
+        share.port,
+        share.username.as_deref(),
+        crate::network::os_mount_notice::FallbackNotice::Announce,
+        crate::network::smb_server_address::CredentialLookup::SessionOnly,
+    )
+    .await;
+    on_blocking_pool(&folder, move |folder| folder.drop_if_gone(&path)).await;
+}
+
+/// Runs `job` off the async runtime: a dead share can block a read of the folder, and
+/// letting go of a share waits for its session. `None` when it panicked.
+async fn on_blocking_pool<T: Send + 'static>(
+    folder: &Arc<ShareFolder>,
+    job: impl FnOnce(&ShareFolder) -> T + Send + 'static,
+) -> Option<T> {
     let folder = Arc::clone(folder);
-    if let Err(e) = tokio::task::spawn_blocking(move || read(&folder)).await {
-        error!("Reading the GVFS shares didn't finish: {e}");
+    match tokio::task::spawn_blocking(move || job(&folder)).await {
+        Ok(answer) => Some(answer),
+        Err(e) => {
+            error!("Reading the GVFS shares didn't finish: {e}");
+            None
+        }
     }
 }
 
@@ -196,16 +240,17 @@ impl ShareFolder {
     }
 
     /// Registers the shares that came since the last read, drops the ones that went, and
-    /// tells the frontend.
-    fn look(&self) {
+    /// tells the frontend. Answers the ones that came.
+    fn look(&self) -> Vec<String> {
         let mut known = self.known.lock_ignore_poison();
         let Some(current) = self.read() else {
-            return;
+            return Vec::new();
         };
         if current == *known {
-            return;
+            return Vec::new();
         }
-        for path in current.difference(&known) {
+        let came: Vec<String> = current.difference(&known).cloned().collect();
+        for path in &came {
             debug!("GVFS SMB share mounted: {}", LogPrivate::dir_path(path));
             emit_volume_mounted(path);
         }
@@ -214,6 +259,24 @@ impl ShareFolder {
             emit_volume_unmounted(path);
         }
         *known = current;
+        crate::volume_broadcast::emit_volumes_changed();
+        came
+    }
+
+    /// Lets go of the share at `path` when it unmounted while a direct connection to it was
+    /// being made: [`look`](Self::look) has dropped it by then, and the connection put it back.
+    fn drop_if_gone(&self, path: &str) {
+        // Held to the end, so a `look` can't bring the share back in between.
+        let known = self.known.lock_ignore_poison();
+        let is_registered = || get_volume_manager().find_by_root(crate::volumes::os_mount_path(path));
+        if known.contains(path) || is_registered().is_none() {
+            return;
+        }
+        debug!(
+            "GVFS SMB share unmounted while Cmdr was connecting to it: {}",
+            LogPrivate::dir_path(path)
+        );
+        emit_volume_unmounted(path);
         crate::volume_broadcast::emit_volumes_changed();
     }
 
