@@ -23,6 +23,12 @@ fn to_native_windows_reported_spells_each_name_as_it_is() {
     ] {
         assert_eq!(win(app).to_native_windows_reported(), Ok(wide(reported)), "{app}");
     }
+    let long = format!("C:/{}", ["a name of twenty chars"; 20].join("/"));
+    assert_eq!(
+        win(&long).to_native_windows_reported(),
+        Ok(wide(&long.replace('/', r"\"))),
+        "a listing reports a path past MAX_PATH too"
+    );
     assert_eq!(
         win("C:/x/a:b").to_native_windows_reported(),
         Err(NativeRefusal::ForbiddenCharacter)
