@@ -787,6 +787,7 @@ pub async fn move_volumes_with_progress(
                 out_of_reach: state.out_of_reach(source_paths.iter().map(|source| failed_path_text(source))),
                 top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
                 skip_reasons: state.skip_counts.take_reasons(),
+                kept_aside: Vec::new(),
                 ..WriteCompleteEvent::counted(
                     operation_id,
                     WriteOperationType::Move,

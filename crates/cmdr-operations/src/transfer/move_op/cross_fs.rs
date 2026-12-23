@@ -843,6 +843,7 @@ pub(super) fn move_with_staging(
         left_out: None,
         skip_reasons: Vec::new(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
+        kept_aside: Vec::new(),
     });
 
     Ok(())

@@ -101,6 +101,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         left_out: None,
         skip_reasons: Vec::new(),
         out_of_reach: None,
+        kept_aside: Vec::new(),
     }
 }
 

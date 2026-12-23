@@ -8,7 +8,6 @@
 //! and the person's home folder. Each refuses the WHOLE run with the typed error
 //! the single-verb starts already use, so nothing half-starts.
 
-use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -25,8 +24,9 @@ use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
 use super::super::twin_names::shared_names;
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
-use super::parts::{PartKind, Parts};
-use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
+use super::parts::Parts;
+use super::plan::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan};
+use super::run::drive;
 use super::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, root_of, volume_id_of};
 
 impl crate::Operations {
@@ -283,13 +283,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
             }
         }
     }
-    // Every file first, in plan order; then the folders, deepest first, each
-    // only once it's empty (`run.rs`). A stable sort keeps the plan's order within.
-    deletes.sort_by_key(|d| match d.target {
-        super::TargetExpectation::Directory => (1, std::cmp::Reverse(d.depth)),
-        _ => (0, std::cmp::Reverse(0)),
-    });
-    Ok(Plan { deletes, batches })
+    Ok(Plan::new(deletes, batches))
 }
 
 /// The replaced entry's place under `root`, for a step that belongs to a type
@@ -379,83 +373,5 @@ fn not_under_its_root(text: &str) -> WriteOperationError {
     WriteOperationError::InvalidName {
         path: text.to_string(),
         message: "a synchronize step names a place under its folder, as plain names".into(),
-    }
-}
-
-impl Plan {
-    /// Each part kind in the order the run first reaches it, with how many
-    /// items it plans.
-    pub(super) fn part_order(&self) -> Vec<(PartKind, u64)> {
-        let mut order: Vec<(PartKind, u64)> = Vec::new();
-        let kinds = self
-            .deletes
-            .iter()
-            .map(|d| (d.part_kind(), 1))
-            .chain(self.batches.iter().map(|b| {
-                let kind = PartKind::Copy {
-                    from: b.from,
-                    overwrite: b.overwrite,
-                };
-                (kind, b.items.len() as u64)
-            }));
-        for (kind, items) in kinds {
-            match order.iter_mut().find(|(k, _)| *k == kind) {
-                Some((_, planned)) => *planned += items,
-                None => order.push((kind, items)),
-            }
-        }
-        order
-    }
-
-    /// Every copy's landing and what it held at review time: the run's target
-    /// binding (`target_binding.rs`).
-    pub(super) fn copy_landings(&self) -> Vec<(AppPathBuf, super::TargetExpectation)> {
-        self.batches
-            .iter()
-            .flat_map(|b| &b.items)
-            .map(|item| (item.landing.clone(), item.target.clone()))
-            .collect()
-    }
-
-    /// Whether the run writes anything on `side`.
-    fn writes_on(&self, side: SyncSide) -> bool {
-        self.deletes.iter().any(|d| d.side == side) || self.batches.iter().any(|b| b.from.other() == side)
-    }
-
-    /// Whether the run trashes anything on `side`.
-    fn trashes_on(&self, side: SyncSide) -> bool {
-        self.deletes
-            .iter()
-            .any(|d| d.side == side && matches!(d.via, DeleteVia::Trash))
-    }
-
-    /// Marks the steps on `side` whose path is one of `shared`, the names two files share. Two
-    /// steps for one such path are one: a path reaches one file.
-    fn mark_shared_names(&mut self, side: SyncSide, shared: &HashSet<AppPathBuf>) {
-        if shared.is_empty() {
-            return;
-        }
-        let mut met = HashSet::new();
-        self.deletes.retain_mut(|item| {
-            item.shares_its_name |= item.side == side && shared.contains(&item.path);
-            item.side != side || !item.shares_its_name || met.insert(item.path.clone())
-        });
-        let mut met = HashSet::new();
-        for batch in self.batches.iter_mut().filter(|batch| batch.from == side) {
-            batch.items.retain_mut(|item| {
-                item.shares_its_name = shared.contains(&item.source);
-                !item.shares_its_name || met.insert(item.source.clone())
-            });
-        }
-    }
-
-    /// The paths the run copies off `side`.
-    fn copied_from(&self, side: SyncSide) -> impl Iterator<Item = &AppPathBuf> {
-        (self.batches.iter().filter(move |b| b.from == side)).flat_map(|b| b.items.iter().map(|item| &item.source))
-    }
-
-    /// The paths the run removes from `side`.
-    fn removed_on(&self, side: SyncSide) -> impl Iterator<Item = &AppPathBuf> {
-        self.deletes.iter().filter(move |d| d.side == side).map(|d| &d.path)
     }
 }

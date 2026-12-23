@@ -86,6 +86,7 @@ mod attributes;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod carried_protected;
+mod carry;
 mod check_ended;
 mod compress_estimate;
 mod conflict;

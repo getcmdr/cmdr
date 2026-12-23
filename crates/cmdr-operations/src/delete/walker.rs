@@ -344,6 +344,7 @@ pub(crate) fn delete_files_with_progress_inner(
         left_out: None,
         skip_reasons: Vec::new(),
         out_of_reach: state.out_of_reach([]),
+        kept_aside: Vec::new(),
     });
 
     Ok(())

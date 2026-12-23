@@ -15,12 +15,13 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 
 use super::Outcome;
+use crate::carry::{Beside, Carried, TO_THE_END, carry, carry_back, keep_beside};
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::unique_name::{AppNameCandidates, NameCandidates, recovered_sibling, recovered_sibling_app};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_file_clearing_blockers};
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 /// Which filesystem answers a record's paths, and the four primitives the rules
 /// need from it, on the paths that filesystem speaks.
@@ -43,6 +44,13 @@ pub(super) trait Surface {
     /// Removes a directory ONLY if it is empty.
     async fn remove_empty_dir(&self, path: &Self::Path) -> Removal;
     async fn rename_no_replace(&self, from: &Self::Path, to: &Self::Path) -> Renaming;
+    /// Brings what a stopped move left at `aside` back into the folder at `home`, on a store that
+    /// moves a folder file by file (`carry.rs`). `Refused` everywhere else, where a folder moves
+    /// whole or not at all.
+    async fn gather(&self, aside: &Self::Path, home: &Self::Path) -> Renaming;
+    /// Moves the FOLDER at `path` to a ` (unfinished)` name beside it, and answers that name.
+    /// `None` when it isn't a folder, or it stays.
+    async fn keep_unfinished(&self, path: &Self::Path) -> Option<Self::Owned>;
 
     /// The last name, as a person reads it (lossy), for the kind check and the notices.
     fn name_of(path: &Self::Path) -> Option<String>;
@@ -188,6 +196,16 @@ impl Surface for LocalSurface {
         }
     }
 
+    async fn gather(&self, _aside: &Path, _home: &Path) -> Renaming {
+        Renaming::Refused
+    }
+
+    /// Only the volume engine sets a file aside for a folder that lands over several copies
+    /// (`ItemKind::HeldForFolder`), and its records are never this surface's.
+    async fn keep_unfinished(&self, _path: &Path) -> Option<PathBuf> {
+        None
+    }
+
     fn name_of(path: &Path) -> Option<String> {
         path.file_name().map(|n| n.to_string_lossy().into_owned())
     }
@@ -252,21 +270,23 @@ impl Surface for VolumeSurface {
     }
 
     async fn rename_no_replace(&self, from: &AppPath, to: &AppPath) -> Renaming {
-        // `force = false` is the backends' no-clobber rename, the same one
-        // `displaced_destination` leans on.
-        match self.0.rename(from, to, false).await {
-            Ok(()) => Renaming::Renamed,
-            Err(VolumeError::AlreadyExists(_)) => Renaming::Occupied,
-            Err(e) => {
-                log::debug!(
-                    target: "copy",
-                    "couldn't put {} at {}: {e}",
-                    LogPrivate::path(from),
-                    LogPrivate::path(to), e = LogError(&e)
-                );
-                Renaming::Refused
-            }
+        // The backends' no-clobber rename, the same one `displaced_destination` leans on, and file
+        // by file where a store has none for this entry.
+        self.moved(carry(&*self.0, from, to, TO_THE_END).await, from, to)
+    }
+
+    async fn gather(&self, aside: &AppPath, home: &AppPath) -> Renaming {
+        if !self.0.renames_can_copy() {
+            return Renaming::Refused;
         }
+        self.moved(carry_back(&*self.0, aside, home).await, aside, home)
+    }
+
+    async fn keep_unfinished(&self, path: &AppPath) -> Option<AppPathBuf> {
+        if !matches!(self.0.entry_kind(path).await, Ok(EntryKind::Directory)) {
+            return None;
+        }
+        keep_beside(&*self.0, path, path, Beside::Unfinished).await
     }
 
     /// The name as a person reads it: each escape as U+FFFD, what its `std::path` value's
@@ -285,6 +305,24 @@ impl Surface for VolumeSurface {
 
     fn candidates(recovered: &AppPath) -> AppNameCandidates<'_> {
         AppNameCandidates::for_file(recovered)
+    }
+}
+
+impl VolumeSurface {
+    fn moved(&self, carried: Result<Carried, VolumeError>, from: &AppPath, to: &AppPath) -> Renaming {
+        match carried {
+            Ok(Carried::Whole) => Renaming::Renamed,
+            Ok(Carried::InPart) | Err(VolumeError::AlreadyExists(_)) => Renaming::Occupied,
+            Err(e) => {
+                log::debug!(
+                    target: "copy",
+                    "couldn't put {} at {}: {e}",
+                    LogPrivate::path(from),
+                    LogPrivate::path(to), e = LogError(&e)
+                );
+                Renaming::Refused
+            }
+        }
     }
 }
 

@@ -945,6 +945,7 @@ pub async fn move_within_same_volume_with_progress(
                 left_out: None,
                 skip_reasons: state.skip_counts.take_reasons(),
                 out_of_reach: None,
+                kept_aside: Vec::new(),
             });
             Ok(())
         }

@@ -13,9 +13,11 @@
 //!
 //! - `start.rs`: the start's refusals (a routed root, an unwritable side, a
 //!   step outside its root, the home folder) and the managed spawn.
+//! - `plan.rs`: the steps resolved under their roots and put in run order.
 //! - `run.rs`: the admitted run: file deletes, then empty folders deepest
-//!   first, then copies batched per destination folder, each item re-checked
-//!   right before it acts. A run never deletes recursively.
+//!   first, then copies batched per destination folder, then the type
+//!   replacements (`run_replacement.rs`), each item re-checked right before it
+//!   acts. A run never deletes recursively.
 //! - `parts.rs`: each kind of work as an operation of its own in the journal,
 //!   which is what keeps undo's eligibility rules unchanged.
 //! - `part_sink.rs`: the sink a part's driver speaks into.
@@ -31,6 +33,7 @@ use super::types::SpaceShortfall;
 
 mod part_sink;
 mod parts;
+mod plan;
 mod retry;
 mod run;
 mod start;
@@ -131,7 +134,8 @@ pub enum SyncStep {
         /// The type replacement this delete makes room for (as on
         /// [`SyncStep::Copy`]). The unit's removals and copies go together: when
         /// no copy into it still has the source the plan saw, nothing of the
-        /// old entry is removed.
+        /// old entry is removed, and a permanent removal runs only once the
+        /// replacement is complete.
         replacement: Option<String>,
     },
 }
@@ -212,6 +216,14 @@ mod real_fat_tests;
 mod refused_by_rules_tests;
 #[cfg(test)]
 mod refused_folder_tests;
+#[cfg(test)]
+mod replacement_review_tests;
+#[cfg(test)]
+mod replacement_test_support;
+#[cfg(test)]
+mod replacement_tests;
+#[cfg(test)]
+mod staged_volume_test_support;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

@@ -28,8 +28,8 @@
       "property": "shuttle:shuttle_a_launch_sweep_racing_a_new_copy_removes_only_what_the_last_run_left",
       "why": "the launch sweep settles everything the ledger holds rather than what it replayed, so it deletes a partial this run's copy is still writing",
       "file": "crates/cmdr-operations/src/in_flight_sweep.rs",
-      "find": "    for record in &without_superseded_temps(ledger, locals.to_vec()) {",
-      "replace": "    let held: Vec<Record> = ledger.store().recorded.iter().chain(locals).cloned().collect(); for record in &without_superseded_temps(ledger, held) {",
+      "find": "    for record in &without_superseded(ledger, locals.to_vec()) {",
+      "replace": "    let held: Vec<Record> = ledger.store().recorded.iter().chain(locals).cloned().collect(); for record in &without_superseded(ledger, held) {",
       "expect": "the sweep removed a partial this run's copy is still writing"
     }
   ]
