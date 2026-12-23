@@ -91,6 +91,14 @@
     },
     "visibility": "screenReader"
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} file in this archive isn’t listed: its name can’t be shown safely.} other {{countText} files in this archive aren’t listed: their names can’t be shown safely.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "description": "One quiet line above the file list while the user browses inside an archive (a zip, a tar) that holds files Cmdr leaves out of the list. Their names could point to a place outside the archive’s folder, or clash with another file’s, which happens in damaged, very old, or malicious archives. It shows in every folder of the archive. Matter-of-fact, no alarm: nothing broke, and nobody did anything wrong. “Listed” means shown in the file list.",
+    "placeholders": {
+      "count": "how many files aren’t shown, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    }
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nothing selected} one {{countText} selected} other {{countText} selected}}",
   "@fileExplorer.pane.selectedCount": {
     "description": "For screen readers only (never shown): how many files and folders are selected in the pane, said once the user pauses after selecting or deselecting, as in “3 selected”, or “Nothing selected” when the last one is deselected.",

@@ -40,7 +40,13 @@ fn child_names(children: &HashMap<Arc<str>, Vec<Arc<str>>>, dir: &str) -> Vec<St
 /// Builds the tree with effectively no caps (each is tested separately by passing
 /// a small one).
 fn build(seeds: Vec<NodeSeed>) -> BuiltTree {
-    build_tree(seeds, usize::MAX, PathBudget::new(usize::MAX)).expect("an uncapped build fits")
+    build_tree(
+        seeds,
+        usize::MAX,
+        PathBudget::new(usize::MAX),
+        &mut UnlistedFiles::default(),
+    )
+    .expect("an uncapped build fits")
 }
 
 #[test]
@@ -121,10 +127,16 @@ fn leaf_and_parent_helpers() {
 fn tree_building_fails_when_node_count_exceeds_the_cap() {
     // Six single-node files plus the root is 7 nodes; a cap of 5 must fail.
     let seeds: Vec<NodeSeed> = (0..6).map(|i| file_seed(&format!("f{i}.txt"), 1)).collect();
-    let err = build_tree(seeds.clone(), 5, PathBudget::new(usize::MAX)).unwrap_err();
+    let err = build_tree(
+        seeds.clone(),
+        5,
+        PathBudget::new(usize::MAX),
+        &mut UnlistedFiles::default(),
+    )
+    .unwrap_err();
     assert!(matches!(err, ArchiveError::TooManyItems { max: 5 }), "got {err:?}");
     // The same seeds fit comfortably under a generous cap.
-    assert!(build_tree(seeds, 1_000, PathBudget::new(usize::MAX)).is_ok());
+    assert!(build_tree(seeds, 1_000, PathBudget::new(usize::MAX), &mut UnlistedFiles::default()).is_ok());
 }
 
 /// Every folder on the way counts with its own path; one already there costs
@@ -133,9 +145,15 @@ fn tree_building_fails_when_node_count_exceeds_the_cap() {
 fn tree_building_fails_when_its_paths_exceed_the_budget() {
     // `aa`, `aa/bb`, and `aa/bb/c1` are 2 + 5 + 8 bytes; `aa/bb/c2` adds 8.
     let seeds = vec![file_seed("aa/bb/c1", 1), file_seed("aa/bb/c2", 1)];
-    let err = build_tree(seeds.clone(), usize::MAX, PathBudget::new(22)).unwrap_err();
+    let err = build_tree(
+        seeds.clone(),
+        usize::MAX,
+        PathBudget::new(22),
+        &mut UnlistedFiles::default(),
+    )
+    .unwrap_err();
     assert!(matches!(err, ArchiveError::PathsTooLong { max: 22 }), "got {err:?}");
-    assert!(build_tree(seeds, usize::MAX, PathBudget::new(23)).is_ok());
+    assert!(build_tree(seeds, usize::MAX, PathBudget::new(23), &mut UnlistedFiles::default()).is_ok());
 }
 
 #[test]

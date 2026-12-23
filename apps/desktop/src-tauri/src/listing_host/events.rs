@@ -62,6 +62,10 @@ pub struct ListingCompleteEvent {
     /// How many hidden items revealing hidden files would add, counted only when
     /// `total_count` is zero: what the pane's empty state says. Zero otherwise.
     pub hidden_count: usize,
+    /// How many files the volume holds that no listing of it shows: an archive's, whose names
+    /// aren't safe to show or whose place another entry takes. The pane says so in one line, in
+    /// every folder of the archive. Zero everywhere else.
+    pub unlisted_count: usize,
     /// Root path of the volume this listing belongs to
     pub volume_root: String,
     /// The directory in its volume's own spelling, when that differs from the
@@ -457,6 +461,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             listing_id: listing_id.to_string(),
             total_count: end.total_count,
             hidden_count: end.hidden_count,
+            unlisted_count: end.unlisted_count,
             volume_root: end.volume_root.wire().into_owned(),
             stored_path: end.stored_path.map(|path| path.wire().into_owned()),
             effective_sort_by: end.effective_sort_by,
@@ -577,6 +582,7 @@ struct Completed<'a> {
     listed_path: &'a AppPath,
     total_count: usize,
     hidden_count: usize,
+    unlisted_count: usize,
     volume_root: &'a AppPath,
     /// The engine's answer: the PANE's volume's top, which a routed container's root never is.
     at_volume_top: bool,
@@ -612,6 +618,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                 path,
                 total_count,
                 hidden_count,
+                unlisted_count,
                 volume_root,
                 at_volume_top,
                 stored_path,
@@ -626,6 +633,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                         listed_path: &listed_path,
                         total_count,
                         hidden_count,
+                        unlisted_count,
                         volume_root: &volume_root,
                         at_volume_top,
                         stored_path,

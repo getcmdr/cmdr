@@ -99,6 +99,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} archivo sigue en el archivo comprimido, porque no es seguro usar su nombre. Conserva el archivo comprimido para no perderlo.} many {{countText} archivos siguen en el archivo comprimido, porque no es seguro usar sus nombres. Conserva el archivo comprimido para no perderlos.} other {{countText} archivos siguen en el archivo comprimido, porque no es seguro usar sus nombres. Conserva el archivo comprimido para no perderlos.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} elemento está bloqueado por macOS, así que se ha quedado donde estaba.} many {{countText} elementos están bloqueados por macOS, así que se han quedado donde estaban.} other {{countText} elementos están bloqueados por macOS, así que se han quedado donde estaban.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

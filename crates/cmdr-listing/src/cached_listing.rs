@@ -203,6 +203,11 @@ pub(crate) struct CachedListing {
     /// its count moved off this, so a dotfile coming or going in a folder that
     /// looks empty still reaches the pane's empty state.
     reported_hidden_count: usize,
+    /// How many files the volume that last read this listing holds and doesn't list
+    /// (`Volume::unlisted_files`): an archive's, which the pane says in a line of its own.
+    unlisted_files: usize,
+    /// The one the pane last heard: a re-read that moves only this count still publishes.
+    reported_unlisted_files: usize,
 }
 
 impl CachedListing {
@@ -247,6 +252,7 @@ impl CachedListing {
             ListedForms::Claimed(forms) => forms,
             ListedForms::Unchanged => UnicodeForms::CantTell,
         };
+        let unlisted_files = facts.unlisted_files.unwrap_or(0);
         let scratch_projection =
             ScratchProjection::for_entries(&entries, &ScratchProjection::default(), engine.scratch_visibility());
         Self {
@@ -276,6 +282,8 @@ impl CachedListing {
             reads_in_flight: 0,
             patch_log: PatchLog::default(),
             reported_hidden_count: 0,
+            unlisted_files,
+            reported_unlisted_files: unlisted_files,
         }
     }
 
@@ -360,6 +368,9 @@ impl CachedListing {
         }
         if let ListedForms::Claimed(forms) = facts.forms {
             self.unicode_forms = forms;
+        }
+        if let Some(count) = facts.unlisted_files {
+            self.unlisted_files = count;
         }
         let after = self.effective().column();
         (before != after).then_some(after)
@@ -635,7 +646,8 @@ impl CachedListing {
         changes: Vec<super::diff::DiffChange>,
         effective_sort_by: Option<SortColumn>,
     ) {
-        if changes.is_empty() && effective_sort_by.is_none() && !self.hidden_count_moved() {
+        let unlisted_moved = self.unlisted_files != self.reported_unlisted_files;
+        if changes.is_empty() && effective_sort_by.is_none() && !unlisted_moved && !self.hidden_count_moved() {
             return;
         }
         self.publish_transition(publish, listing_id, changes, effective_sort_by);
@@ -673,6 +685,11 @@ impl CachedListing {
         now != self.reported_hidden_count
     }
 
+    /// How many files this listing's volume holds and doesn't list.
+    pub(crate) fn unlisted_files(&self) -> usize {
+        self.unlisted_files
+    }
+
     fn publish_transition(
         &mut self,
         publish: &Publish<'_>,
@@ -684,6 +701,7 @@ impl CachedListing {
         let sequence = self.advance_sequence();
         let total_count = self.pane_rows().len();
         let hidden_count = self.report_hidden_count(self.include_hidden, total_count);
+        self.reported_unlisted_files = self.unlisted_files;
         publish.enqueue(
             listing_id,
             super::diff::DirectoryDiffBatch {
@@ -691,6 +709,7 @@ impl CachedListing {
                 sequence,
                 total_count,
                 hidden_count,
+                unlisted_count: self.unlisted_files,
                 changes,
                 effective_sort_by,
             },

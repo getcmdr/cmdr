@@ -73,6 +73,7 @@ import type {
   WriteOperationError,
 } from '#lib/file-explorer/types.js'
 import type { CompletionView, TransferCompletePayload } from '#lib/file-explorer/pane/dialogs/dialog-props.js'
+import { completionPayload } from './completion-payload'
 import type { ProgressAtStop, WriteCompleteEvent } from '#lib/tauri-commands/index.js'
 import type { OperationRow, ProgressStep, RollbackSupport, SizeEstimate } from '#lib/ipc/bindings.js'
 import { pluralize } from '#lib/utils/pluralize.js'
@@ -136,26 +137,6 @@ interface TransferDone {
    *  `startedAt`) to its completion, or `null` when the view never heard when it
    *  started. */
   elapsedMs: number | null
-}
-
-/** What the parent hears about a completion, nulls where the wire leaves a field out. */
-function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
-  return {
-    filesProcessed: event.filesProcessed,
-    filesSkipped: event.filesSkipped,
-    bytesProcessed: event.bytesProcessed,
-    appearedDuringMove: event.appearedDuringMove ?? null,
-    topLevelSkipped: event.topLevelSkipped ?? null,
-    refused: event.refused ?? null,
-    metadataLeftBehind: event.metadataLeftBehind ?? null,
-    lockedKept: event.lockedKept ?? null,
-    durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
-    alreadyGone: event.alreadyGone ?? null,
-    attributeSkips: event.attributeSkips ?? null,
-    leftOut: event.leftOut ?? null,
-    skipReasons: event.skipReasons ?? [],
-    outOfReach: event.outOfReach ?? null,
-  }
 }
 
 const EMPTY_SCAN: ScanReadout = {

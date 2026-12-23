@@ -255,6 +255,16 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} file is still in the archive, because its name isn’t safe to use. Keep the archive so you don’t lose it.} other {{countText} files are still in the archive, because their names aren’t safe to use. Keep the archive so you don’t lose them.}}",
+  "@transfer.unlistedInArchive": {
+    "description": "Two sentences after “Copied 2 files” or “Moved 1 folder” in the toast that says a copy or move finished, when the items came out of an archive (a zip, a tar) that also holds files Cmdr couldn’t show or copy. Their names could point to a place outside the destination folder, or clash with another file’s. The user may be about to delete the archive, thinking they have everything, so telling them to keep it is the point. Calm: what they picked did arrive. “it” and “them” in the last sentence are the files, not the archive. fileExplorer.pane.unlistedInArchive says the same while browsing.",
+    "placeholders": {
+      "count": "how many files stayed in the archive, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} item is locked by macOS, so it stayed where it was.} other {{countText} items are locked by macOS, so they stayed where they were.}}",
   "@transfer.systemLockedKept": {
     "description": "Extra sentence appended to the move-complete toast when some of the moved items are locked by macOS itself (a system-level lock only an administrator can lift), so the move couldn't take them and left them in their original folder. The user wasn't asked about these, because no answer could have moved them. Keep it calm and matter-of-fact: everything else moved.",

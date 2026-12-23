@@ -157,7 +157,15 @@ describe('unsettledBy', () => {
   it('names a diff whose predecessor never arrived', () => {
     const rowState = readyRowState()
     rowState.receive([
-      { fromSequence: 3, sequence: 4, totalCount: 1, hiddenCount: 0, changes: [], effectiveSortBy: null },
+      {
+        fromSequence: 3,
+        sequence: 4,
+        totalCount: 1,
+        hiddenCount: 0,
+        unlistedCount: 0,
+        changes: [],
+        effectiveSortBy: null,
+      },
     ])
 
     expect(rowState.unsettledBy()).toEqual(['diffGap'])

@@ -99,6 +99,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} fichier est encore dans l’archive, car son nom ne peut pas être utilisé sans risque. Gardez l’archive pour ne pas le perdre.} many {{countText} fichiers sont encore dans l’archive, car leurs noms ne peuvent pas être utilisés sans risque. Gardez l’archive pour ne pas les perdre.} other {{countText} fichiers sont encore dans l’archive, car leurs noms ne peuvent pas être utilisés sans risque. Gardez l’archive pour ne pas les perdre.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} élément est verrouillé par macOS, il est donc resté à sa place.} many {{countText} éléments sont verrouillés par macOS, ils sont donc restés à leur place.} other {{countText} éléments sont verrouillés par macOS, ils sont donc restés à leur place.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

@@ -12664,6 +12664,11 @@ export type DirectoryDiffBatch = {
    *  looks empty.
    */
   hiddenCount: number
+  /**
+   *  How many files the volume holds that no listing of it shows (`Volume::unlisted_files`):
+   *  an archive's. Like `hidden_count`, a batch with no changes may exist for this alone.
+   */
+  unlistedCount: number
   // The row changes, in the order they apply.
   changes: DiffChange[]
   /**
@@ -16644,6 +16649,12 @@ export type ListingCompleteEvent = {
    *  `total_count` is zero: what the pane's empty state says. Zero otherwise.
    */
   hiddenCount: number
+  /**
+   *  How many files the volume holds that no listing of it shows: an archive's, whose names
+   *  aren't safe to show or whose place another entry takes. The pane says so in one line, in
+   *  every folder of the archive. Zero everywhere else.
+   */
+  unlistedCount: number
   // Root path of the volume this listing belongs to
   volumeRoot: string
   /**
@@ -25895,6 +25906,11 @@ export type SessionCompleteEvent = {
   foldersSucceeded: number
   // Leaf names of items that failed (empty on full success).
   failures: string[]
+  /**
+   *  How many files the archive the items came from holds that no listing shows, so they didn't
+   *  come along (`WriteCompleteEvent::unlisted_in_archive`). Zero for every other source.
+   */
+  unlistedInArchive: number
 }
 
 export type SessionDiagnosticsDto = {
@@ -32384,6 +32400,13 @@ export type WriteCompleteEvent = {
    *  means everything was in reach. See [`OutOfReach`].
    */
   outOfReach?: OutOfReach | null
+  /**
+   *  How many files the archive a copy or move took its items from holds that no listing shows,
+   *  so they didn't come along: their names aren't safe to put in a folder, or another entry has
+   *  their place. Zero, the ordinary case, says nothing. Counted for the whole archive, whichever
+   *  items were picked: a refused name says nothing true about the folder it belongs to.
+   */
+  unlistedInArchive?: number
 }
 
 /**

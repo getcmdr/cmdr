@@ -99,6 +99,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} soubor zůstal v archivu, protože jeho název není bezpečné použít. Archiv si nechte, ať o něj nepřijdete.} few {{countText} soubory zůstaly v archivu, protože jejich názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.} many {{countText} souboru zůstalo v archivu, protože názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.} other {{countText} souborů zůstalo v archivu, protože jejich názvy není bezpečné použít. Archiv si nechte, ať o ně nepřijdete.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} položka je zamčená systémem macOS, takže zůstala na místě.} few {{countText} položky jsou zamčené systémem macOS, takže zůstaly na místě.} many {{countText} položky je zamčeno systémem macOS, takže zůstalo na místě.} other {{countText} položek je zamčeno systémem macOS, takže zůstaly na místě.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

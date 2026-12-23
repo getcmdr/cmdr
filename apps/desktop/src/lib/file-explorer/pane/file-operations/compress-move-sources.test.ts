@@ -48,6 +48,7 @@ function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCo
     attributeSkips: null,
     skipReasons: [],
     outOfReach: null,
+    unlistedInArchive: 0,
     ...overrides,
   }
 }

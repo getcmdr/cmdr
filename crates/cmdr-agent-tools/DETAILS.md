@@ -302,11 +302,12 @@ and the journal call it a copy, so undo and `operation_status` read it as one).
   GiB declared (`tooManyEntries`, `tooLarge`; `Limits` in `extract.rs`, a person extracts past them in Cmdr). The byte
   cap is by what the archive declares: free space is the engine's refusal at the start.
 - **Hostile names are the layer's and the reader's, in this order**: the reader's sanitizer drops a `..` member or an
-  over-deep one from the tree (counted in the answer's `archiveEntriesRejected`, never named: a name is untrusted text),
-  and reads an absolute name as relative, so it lands inside the destination. A top-level entry is gated as a source
-  (`.ssh` refuses `protected`, wherever it sits and in whatever case) and as a landing (`LaunchAgents` refuses
-  `writeProtected`); a deeper one is judged by the engine where it lands, left out and listed in `operation_status`'s
-  `outcome.leftOut`. A link member stays in the archive. ❌ Nothing here classifies a name.
+  over-deep one from the tree (counted in the answer's `archiveEntriesRejected`, off the same
+  `ArchiveIndex::unlisted_files` the window's count is, and never named: a name is untrusted text), and reads an
+  absolute name as relative, so it lands inside the destination. A top-level entry is gated as a source (`.ssh` refuses
+  `protected`, wherever it sits and in whatever case) and as a landing (`LaunchAgents` refuses `writeProtected`); a
+  deeper one is judged by the engine where it lands, left out and listed in `operation_status`'s `outcome.leftOut`. A
+  link member stays in the archive. ❌ Nothing here classifies a name.
 - **A bomb is judged from the directory before a byte lands** (`crates/cmdr-agent-tools/src/write/extract/shape.rs`,
   `looksLikeBomb`, with `sign` and the declared and packed sizes): `ratio` (the whole archive past 200 to 1),
   `entryRatio` (one entry past 500 to 1), `nestedArchive` (an entry named like an archive, 16 KiB or more, shrinking

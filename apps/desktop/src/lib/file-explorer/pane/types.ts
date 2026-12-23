@@ -207,6 +207,8 @@ export interface SwapState {
   totalCount: number
   /** The hidden items the pane's empty state names: it travels with the rows. */
   hiddenCount: number
+  /** The files the listing's archive holds and can't show: it travels with the rows. */
+  unlistedCount: number
   /** The column the listing's rows are ordered by: it travels with them. */
   effectiveSortBy: SortColumn | null
   cursorIndex: number

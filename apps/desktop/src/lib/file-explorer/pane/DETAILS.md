@@ -30,7 +30,11 @@ after the UI or the backend they talk to:
 - `connect/`: the dialers behind a remote wait (saved place, phone, SMB reconnect, share mount, live retry) and the one
   typed state `RemoteConnectView` renders.
 - `chrome/`: the location bar (`LocationBar.svelte` + `breadcrumb-bar.ts`), pane chrome keys, the status footer's rules
-  and its disk-usage edge, the function key bar.
+  and its disk-usage edge, the function key bar, and `PaneNote.svelte`: the one quiet line above the list that says
+  something true of what the pane shows. Inside an archive holding files no pane can show, that's how many
+  (`listing/unlisted-files-text.ts`), in every folder of it. The count is Rust's `unlistedCount`
+  (`crates/cmdr-listing/DETAILS.md` § "The hidden count"), and `listing-presentation.svelte.ts` keeps it through a load,
+  or the line would blink and jump the rows. ❌ Never the names: they're untrusted.
 - `dialogs/`: `DialogManager` and the dialog state machine (`dialog-state*.ts`), the unlock prompt.
 - `file-operations/`: the copy / move / delete / paste / duplicate / trash entry points and the operation-start gate
   (mirrors `crates/cmdr-operations/`).

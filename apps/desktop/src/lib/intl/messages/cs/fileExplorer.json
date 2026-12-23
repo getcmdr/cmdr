@@ -60,6 +60,10 @@
     "sourceHash": "c357dc8",
     "sameAsSourceJustification": "Placeholder-only frame: two already-translated parts joined by a period and a space, which is this language’s own sentence break."
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, one {{countText} soubor v tomto archivu není v seznamu: jeho název nejde bezpečně zobrazit.} few {{countText} soubory v tomto archivu nejsou v seznamu: jejich názvy nejde bezpečně zobrazit.} many {{countText} souboru v tomto archivu není v seznamu: názvy nejde bezpečně zobrazit.} other {{countText} souborů v tomto archivu není v seznamu: jejich názvy nejde bezpečně zobrazit.}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {Nic není vybráno} one {Vybrána {countText} položka} few {Vybrány {countText} položky} many {Vybráno {countText} položky} other {Vybráno {countText} položek}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"

@@ -165,6 +165,19 @@ async fn a_link_nobody_could_make_stays_out_and_the_folder_still_lands() {
     assert!(drag.dropped("app/bad").symlink_metadata().is_err());
 }
 
+/// The toast says what else the archive holds that no pane shows (#2240).
+#[tokio::test]
+async fn an_item_out_of_an_archive_counts_the_files_the_archive_cant_show() {
+    let shown = LinkItem::File("app/code", b"code");
+    let drag = Drag::of(LinksFormat::Zip, &[shown, LinkItem::File("app/../up.txt", b"up")]);
+    let outcome = drag.out("app", "app").await.expect("lands");
+    assert_eq!(outcome.unlisted_in_archive, 1);
+
+    let drag = Drag::of(LinksFormat::Zip, &[LinkItem::File("app/code", b"code")]);
+    let outcome = drag.out("app", "app").await.expect("lands");
+    assert_eq!(outcome.unlisted_in_archive, 0);
+}
+
 /// Finder leaves a file where one dragged item goes: the link takes its place, ❌ never written
 /// through, and with no scratch left beside it.
 #[tokio::test]

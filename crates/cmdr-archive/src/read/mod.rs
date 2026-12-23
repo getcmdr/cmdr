@@ -67,6 +67,7 @@ mod tar_links;
 mod tar_member;
 mod tar_pax;
 mod tar_sparse;
+mod unlisted;
 mod zip;
 mod zip_times;
 
@@ -92,6 +93,8 @@ mod tar_encodings_test;
 mod tar_fixtures;
 #[cfg(test)]
 mod tar_names_test;
+#[cfg(test)]
+mod unlisted_test;
 #[cfg(test)]
 mod zip_codec_test;
 #[cfg(test)]

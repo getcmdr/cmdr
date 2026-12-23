@@ -121,7 +121,7 @@ macro_rules! forward_volume_methods {
             leads_to_another_drive, has_trash, listing_watch_coverage, watch_listing, listing_path, supports_export,
             supports_share_links, share_link, metadata_caps, supported_dates, unicode_forms, is_writable, mount_class,
             capabilities, max_concurrent_ops, operations_are_local, extraction_is_sequential, unknown_length_files,
-            open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
+            unlisted_files, open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
             scan_for_copy_batch_with_boundary, scan_for_conflicts, get_space_info, get_live_space_info,
             get_space_info_at, write_access_at, space_poll_interval, local_path, stands_in_for_own_disk,
             local_backing_file, supports_streaming, supports_unknown_length_writes, supports_atomic_replace_rename,
@@ -489,6 +489,7 @@ macro_rules! forward_volume_methods {
     (@one $i:ident $w:tt, unknown_length_files) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, unknown_length_files(path: &'a ::cmdr_fs::app_path::AppPath) -> usize);
     };
+    (@one $i:ident $w:tt, unlisted_files) => { $crate::forward_volume_methods!(@sync $i $w, unlisted_files() -> usize); };
     (@one $i:ident $w:tt, open_sequential_extract) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, open_sequential_extract(paths: &'a [::cmdr_fs::app_path::AppPathBuf])
             -> Result<Box<dyn ::cmdr_fs::volume::SequentialExtract>, ::cmdr_fs::volume::VolumeError>);

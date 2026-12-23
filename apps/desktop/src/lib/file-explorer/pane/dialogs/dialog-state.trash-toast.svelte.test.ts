@@ -115,6 +115,7 @@ const ONE_FILE: TransferCompletePayload = {
   leftOut: null,
   skipReasons: [],
   outOfReach: null,
+  unlistedInArchive: 0,
 }
 
 /** One file went, one the OS turned down and left in the pane. */

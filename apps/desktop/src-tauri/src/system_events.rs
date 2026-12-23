@@ -223,4 +223,7 @@ pub struct SessionCompleteEvent {
     pub folders_succeeded: usize,
     /// Leaf names of items that failed (empty on full success).
     pub failures: Vec<String>,
+    /// How many files the archive the items came from holds that no listing shows, so they didn't
+    /// come along (`WriteCompleteEvent::unlisted_in_archive`). Zero for every other source.
+    pub unlisted_in_archive: usize,
 }

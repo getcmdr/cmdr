@@ -1679,6 +1679,17 @@ pub trait Volume: Send + Sync {
         Box::pin(async { 0 })
     }
 
+    /// How many files this volume holds that its listings leave out, so nobody sees them and no
+    /// copy brings them along: an archive's, whose names could lead out of the folder a copy lands
+    /// in, or whose place in the tree another entry takes. The pane and a copy's completion say so.
+    ///
+    /// For the whole volume, ❌ never per folder: a refused name says nothing true about where it
+    /// belongs. No I/O: it's what the volume's last listing, scan, or read already knew, so ask
+    /// after one of those. Default `0`: a filesystem lists what it holds.
+    fn unlisted_files(&self) -> usize {
+        0
+    }
+
     /// Opens a ONE-PASS extractor over every file at or under `paths` (any mix of
     /// files and folders), for a SEQUENTIAL source (see
     /// [`extraction_is_sequential`](Self::extraction_is_sequential)). Decoding the

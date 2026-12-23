@@ -108,6 +108,8 @@ impl Drop for Session {
                 files_succeeded: summary.files_succeeded,
                 folders_succeeded: summary.folders_succeeded,
                 failures: summary.failures,
+                // Only a success says what the archive still holds, and Explorer tells those itself.
+                unlisted_in_archive: 0,
             });
         }
     }

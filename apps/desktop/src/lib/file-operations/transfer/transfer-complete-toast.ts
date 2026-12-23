@@ -54,6 +54,7 @@ import { composeOutOfReachToast, countsWithinReach } from './out-of-reach-toast'
 import { trashRefusedCountSentence } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
 import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
+import { unlistedInArchiveSentences } from './unlisted-in-archive'
 
 export interface TransferCompleteToastInput {
   operationType: TransferOperationType
@@ -103,6 +104,9 @@ export interface TransferCompleteToastInput {
    *  here ("already at the target" would be untrue), and a folder it kept never counts as moved:
    *  a warning of its own names it (`out-of-reach-toast.ts`). */
   outOfReach?: OutOfReach | null
+  /** How many files the archive the items came from still holds that no pane shows. Adds one sentence
+   *  that says so and to keep the archive: whoever deletes it now loses them. */
+  unlistedInArchive?: number
 }
 
 /**
@@ -113,7 +117,11 @@ export interface TransferCompleteToastInput {
  * list, ❌ never as one paragraph.
  */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
-  const sentences = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
+  const sentences = joinSentences([
+    composeOutcome(input),
+    ...unlistedInArchiveSentences(input.unlistedInArchive),
+    ...leftBehindInCompletion(input),
+  ])
   const outcome = withLockedKept(withMetadataLeftBehind(sentences, input), input.lockedKept)
   return [outcome, ...skipReasonSentences(input.skipReasons)].join('\n')
 }
@@ -146,7 +154,7 @@ export interface CompletionToastContext {
 
 /**
  * Plans the toasts for a completed operation. A trash the OS refused part of, or a copy whose
- * files aren't confirmed on the disk, or an archive that's missing items, takes the level down to
+ * files aren't confirmed on the disk, or an archive that's missing items or still holds some nobody saw, takes the level down to
  * `warn`: nothing about any of them may read as a clean success. `info` for the all-skipped case (nothing moved; a neutral outcome),
  * `success` everywhere else, including mixed. `keptOpen`: the progress dialog stays on its done
  * state, which says the counts, the skips, and what the OS refused, so only a completion toast
@@ -185,6 +193,7 @@ export function planCompletionToasts(
 /** `warn` for an ending that mustn't read as a clean success, `info` when every item was skipped. */
 function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: boolean): NonErrorToastLevel {
   if (somethingUnsettled || leftOutSentences(input.leftOut).length > 0) return 'warn'
+  if (unlistedInArchiveSentences(input.unlistedInArchive).length > 0) return 'warn'
   const { filesProcessed, filesSkipped } = countsWithinReach(input)
   return filesSkipped > 0 && filesSkipped === filesProcessed ? 'info' : 'success'
 }
@@ -227,15 +236,19 @@ function everyItemWasAlreadyGone(alreadyGone: AlreadyGone | null | undefined): b
 
 /**
  * Whether the completion toast says more than the counts: what a move left in the source, what
- * the destination couldn't store, or Locked items kept. A progress dialog kept open on its done
+ * the destination couldn't store, Locked items kept, or files an archive still holds. A progress dialog kept open on its done
  * state says the counts and the skips, never these, so a toast carrying one still has to speak.
  */
 function completionToastCarriesMore(
-  input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept'>,
+  input: Pick<
+    TransferCompleteToastInput,
+    'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept' | 'unlistedInArchive'
+  >,
 ): boolean {
   const { metadataLeftBehind, lockedKept } = input
   return (
     leftBehindInCompletion(input).length > 0 ||
+    unlistedInArchiveSentences(input.unlistedInArchive).length > 0 ||
     (metadataLeftBehind?.classes.length ?? 0) > 0 ||
     (lockedKept?.skipped ?? 0) > 0 ||
     (lockedKept?.systemLocked ?? 0) > 0

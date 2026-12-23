@@ -368,6 +368,7 @@ describe('createListingLoader — the effective sort column travels with the row
       listingId: 'partner',
       totalCount: 2,
       hiddenCount: 0,
+      unlistedCount: 0,
       effectiveSortBy: 'modified',
       cursorIndex: 0,
       selectedIndices: [],

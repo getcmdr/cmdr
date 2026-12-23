@@ -184,6 +184,8 @@ pub(super) struct EditLeftovers {
     top_level_skipped: Option<TopLevelSkipped>,
     /// What it couldn't take along because no path reaches it (`crate::out_of_reach`).
     out_of_reach: Option<OutOfReach>,
+    /// What the archive its sources came from holds that no listing shows (`Volume::unlisted_files`).
+    unlisted_in_source: usize,
 }
 
 impl EditLeftovers {
@@ -254,7 +256,14 @@ impl EditLeftovers {
             left_out: None,
             top_level_skipped: None,
             out_of_reach: None,
+            unlisted_in_source: 0,
         }
+    }
+
+    /// Carries what an archive the sources came from holds that no listing shows.
+    pub(super) fn with_unlisted_in_source(mut self, count: usize) -> Self {
+        self.unlisted_in_source = count;
+        self
     }
 
     /// Carries what the edit couldn't take along. `moved_folders`: the folders a move into the
@@ -376,6 +385,7 @@ pub(super) fn emit_archive_terminal(
             left_out: left.left_out,
             skip_reasons: Vec::new(),
             out_of_reach: left.out_of_reach,
+            unlisted_in_archive: left.unlisted_in_source,
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

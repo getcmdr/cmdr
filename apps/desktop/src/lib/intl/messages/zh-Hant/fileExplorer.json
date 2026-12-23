@@ -59,6 +59,10 @@
   "@fileExplorer.pane.locationHiddenItems": {
     "sourceHash": "c357dc8"
   },
+  "fileExplorer.pane.unlistedInArchive": "{count, plural, other {這個封存檔裡有 {countText} 個檔案沒有列出：無法安全顯示它們的名稱。}}",
+  "@fileExplorer.pane.unlistedInArchive": {
+    "sourceHash": "9136693"
+  },
   "fileExplorer.pane.selectedCount": "{count, plural, =0 {未選取項目} other {已選取 {countText} 個項目}}",
   "@fileExplorer.pane.selectedCount": {
     "sourceHash": "f88241d"

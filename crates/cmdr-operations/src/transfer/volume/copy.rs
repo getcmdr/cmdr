@@ -1218,6 +1218,7 @@ pub async fn copy_volumes_with_progress(
             out_of_reach: state.out_of_reach([]),
             top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
             skip_reasons: state.skip_counts.take_reasons(),
+            unlisted_in_archive: source_volume.unlisted_files(),
             ..WriteCompleteEvent::counted(
                 operation_id,
                 WriteOperationType::Copy,

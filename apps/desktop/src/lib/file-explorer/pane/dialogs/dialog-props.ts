@@ -187,6 +187,8 @@ export interface TransferCompletePayload {
   /** What stayed behind because no path on this computer reaches it. `null` when everything was in
    *  reach, which is the ordinary case. */
   outOfReach: OutOfReach | null
+  /** How many files the archive the items came from still holds that no pane shows. Zero outside one. */
+  unlistedInArchive: number
 }
 
 /**

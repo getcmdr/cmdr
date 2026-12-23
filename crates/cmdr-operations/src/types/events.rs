@@ -218,6 +218,12 @@ pub struct WriteCompleteEvent {
     /// means everything was in reach. See [`OutOfReach`].
     #[serde(default)]
     pub out_of_reach: Option<OutOfReach>,
+    /// How many files the archive a copy or move took its items from holds that no listing shows,
+    /// so they didn't come along: their names aren't safe to put in a folder, or another entry has
+    /// their place. Zero, the ordinary case, says nothing. Counted for the whole archive, whichever
+    /// items were picked: a refused name says nothing true about the folder it belongs to.
+    #[serde(default)]
+    pub unlisted_in_archive: usize,
 }
 
 impl WriteCompleteEvent {
@@ -260,6 +266,7 @@ impl WriteCompleteEvent {
             left_out: None,
             skip_reasons: Vec::new(),
             out_of_reach: None,
+            unlisted_in_archive: 0,
         }
     }
 }

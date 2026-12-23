@@ -36,6 +36,7 @@ use super::raw::{PathBudget, RawEntry, TreeLimits, held_name};
 use super::reader::ArchiveEntryReader;
 use super::sidecars::{self, EntryRole, HeldXattrs, LazySidecar, SidecarLayout};
 use super::source::ArchiveByteSource;
+use super::unlisted::UnlistedFiles;
 use crate::apple_double;
 
 /// One node in the synthetic tree: a file, a directory (explicit or implied),
@@ -293,6 +294,7 @@ pub(super) struct BuiltIndex<H> {
     nodes: HashMap<Arc<str>, NodeFacts>,
     children: HashMap<Arc<str>, Vec<Arc<str>>>,
     quarantined: Vec<(String, QuarantineReason)>,
+    unlisted_files: usize,
     has_encrypted: bool,
     /// Read handles for the entries that ended up as real file nodes, plus each
     /// lazy sidecar's (keyed by the sidecar's own path, which no node has).
@@ -310,6 +312,7 @@ impl<H> BuiltIndex<H> {
             nodes: self.nodes,
             children: self.children,
             quarantined: self.quarantined,
+            unlisted_files: self.unlisted_files,
             has_encrypted: self.has_encrypted,
             held_xattrs: self.held_xattrs,
             lazy_sidecars: self.lazy_sidecars,
@@ -334,6 +337,8 @@ pub struct ArchiveIndex {
     /// Raw names dropped by the sanitizer, with the reason. Kept for diagnostics
     /// and tests (a hostile `../evil` never reaches the tree, but we record it).
     quarantined: Vec<(String, QuarantineReason)>,
+    /// How many files the tree has no node for ([`Self::unlisted_files`]).
+    unlisted_files: usize,
     has_encrypted: bool,
     /// The xattrs the parse already read for an item, by its inner path: a tar's
     /// pax records and paired `._name` sidecars.
@@ -565,6 +570,17 @@ impl ArchiveIndex {
     /// Names the sanitizer dropped, with the reason. Empty for a clean archive.
     pub fn quarantined(&self) -> &[(String, QuarantineReason)] {
         &self.quarantined
+    }
+
+    /// How many files the archive holds that this tree can't show, so no copy brings them along:
+    /// ones with a name the sanitizer refused, and ones whose place another entry takes (a file
+    /// stored beneath a file, or at a folder's own path).
+    ///
+    /// Files only: a tar of `.` opens with a `./` entry the sanitizer refuses as empty, and a
+    /// folder holds no contents to miss. An older version of a file under the same name isn't
+    /// counted either: the newer one is there.
+    pub fn unlisted_files(&self) -> usize {
+        self.unlisted_files
     }
 
     /// Opens a streaming, chunk-by-chunk reader over the decompressed bytes of
@@ -873,6 +889,7 @@ pub(super) fn build_index_within<H>(
     limits: TreeLimits,
 ) -> Result<BuiltIndex<H>, ArchiveError> {
     let mut quarantined: Vec<(String, QuarantineReason)> = Vec::new();
+    let mut unlisted = UnlistedFiles::default();
     let mut has_encrypted = false;
 
     // Pass 1: sanitize every name once and say what it is.
@@ -884,7 +901,12 @@ pub(super) fn build_index_within<H>(
         let name = std::mem::take(&mut raw.name);
         names.take(name.len())?;
         match sanitize_entry_name(&name) {
-            SanitizedName::Quarantined(reason) => quarantined.push((held_name(&name).to_string(), reason)),
+            SanitizedName::Quarantined(reason) => {
+                if !raw.is_dir {
+                    unlisted.note(&name);
+                }
+                quarantined.push((held_name(&name).to_string(), reason));
+            }
             SanitizedName::Accepted(path) => {
                 let role = sidecars::entry_role(&path, &raw, layout);
                 accepted.push((Arc::from(path), role, raw, handle));
@@ -953,7 +975,7 @@ pub(super) fn build_index_within<H>(
         }
     }
 
-    let (nodes, children) = build_tree(seeds, limits.nodes, PathBudget::new(limits.path_bytes))?;
+    let (nodes, children) = build_tree(seeds, limits.nodes, PathBudget::new(limits.path_bytes), &mut unlisted)?;
     // A file the tree dropped (shadowed by a directory, or blocked by a file
     // ancestor) must not stay readable via `open_read`: keep a handle only for
     // paths that ended up as real file nodes.
@@ -972,6 +994,7 @@ pub(super) fn build_index_within<H>(
         nodes,
         children,
         quarantined,
+        unlisted_files: unlisted.count(),
         has_encrypted,
         files,
         held_xattrs,
@@ -988,14 +1011,19 @@ type BuiltTree = (HashMap<Arc<str>, NodeFacts>, HashMap<Arc<str>, Vec<Arc<str>>>
 /// Builds the directory tree from accepted entry seeds. Pure — no I/O — so the
 /// synthetic-dir logic (implied ancestors, explicit-vs-implied, collisions) is
 /// unit-tested directly. `TooManyItems` past `max_nodes` nodes, `PathsTooLong`
-/// past `paths`.
-fn build_tree(seeds: Vec<NodeSeed>, max_nodes: usize, mut paths: PathBudget) -> Result<BuiltTree, ArchiveError> {
+/// past `paths`. Notes each file that got no node in `unlisted`.
+fn build_tree(
+    seeds: Vec<NodeSeed>,
+    max_nodes: usize,
+    mut paths: PathBudget,
+    unlisted: &mut UnlistedFiles,
+) -> Result<BuiltTree, ArchiveError> {
     let mut tree = Tree::default();
     tree.nodes.insert(Arc::from(""), NodeFacts::dir(None));
 
     for seed in seeds {
         let held = tree.path_bytes;
-        tree.place(seed);
+        tree.place(seed, unlisted);
 
         // Backstops against the many-entries amplification axis: refuse an
         // oversized tree rather than risk an OOM. One seed adds at most
@@ -1022,12 +1050,16 @@ struct Tree {
 }
 
 impl Tree {
-    /// Places one entry and the ancestors its path implies.
-    fn place(&mut self, seed: NodeSeed) {
+    /// Places one entry and the ancestors its path implies, or notes a file with no place left
+    /// in `unlisted`.
+    fn place(&mut self, seed: NodeSeed, unlisted: &mut UnlistedFiles) {
         // Path collisions are resolved first-writer-wins. If an ancestor path is
         // already a FILE, this entry can't be placed under it — drop it rather
         // than leaving it as an unreachable orphan.
         if !self.ensure_ancestors(&seed.path) {
+            if !seed.facts.is_dir {
+                unlisted.note(&seed.path);
+            }
             return;
         }
         if seed.facts.is_dir {
@@ -1040,7 +1072,7 @@ impl Tree {
         match self.nodes.get_mut(&seed.path) {
             // Yield to an existing directory at this path (the directory, with
             // children, wins).
-            Some(node) if node.is_dir => {}
+            Some(node) if node.is_dir => unlisted.note(&seed.path),
             // An earlier file of the same name: the later duplicate wins.
             Some(node) => *node = seed.facts,
             None => self.insert(seed.path, seed.facts),

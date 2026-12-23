@@ -483,6 +483,7 @@ pub(crate) fn trash_files_with_progress(
         left_out: None,
         skip_reasons: Vec::new(),
         out_of_reach: state.out_of_reach([]),
+        unlisted_in_archive: 0,
     });
 
     // Log partial failures

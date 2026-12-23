@@ -151,6 +151,9 @@ export interface ListingLoaderDeps {
    */
   getHiddenCount: () => number
   setHiddenCount: (count: number) => void
+  /** The files the listing's archive holds and can't show (`unlistedCount` on `listing-complete`), zero outside one. */
+  getUnlistedCount: () => number
+  setUnlistedCount: (count: number) => void
   /**
    * The column the shown rows are ordered by (`null` before any listing landed).
    * Written only together with the rows it describes: a landed listing, a swap.
@@ -346,6 +349,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     if (!preserveTotalCount) {
       deps.setTotalCount(0)
       deps.setHiddenCount(0)
+      deps.setUnlistedCount(0)
     }
     deps.setLoading(false)
     deps.setOpeningFolder(false)
@@ -513,6 +517,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.selection.clearSelection()
     deps.setTotalCount(0) // Reset to show empty list immediately
     deps.setHiddenCount(0)
+    deps.setUnlistedCount(0)
     deps.clearEntryUnderCursor() // Clear old under-the-cursor entry info
 
     // Store the load for use in event handlers, and as the one a cancel would stop
@@ -808,6 +813,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     if (payload.shareListAccount) noteShareListAccount(load.path, payload.shareListAccount)
     deps.setTotalCount(payload.totalCount)
     deps.setHiddenCount(payload.hiddenCount)
+    deps.setUnlistedCount(payload.unlistedCount)
     // With the count, before any await: the rows that land now are in this column's
     // order, and the rows still on screen until then keep the column they were in.
     deps.setEffectiveSortBy(payload.effectiveSortBy)
@@ -942,6 +948,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
       listingId: deps.getListingId(),
       totalCount: deps.getTotalCount(),
       hiddenCount: deps.getHiddenCount(),
+      unlistedCount: deps.getUnlistedCount(),
       effectiveSortBy: deps.getEffectiveSortBy(),
       cursorIndex: deps.getCursorIndex(),
       selectedIndices: deps.selection.getSelectedIndices(),
@@ -962,6 +969,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     trackLanded(state.listingId)
     deps.setTotalCount(state.totalCount)
     deps.setHiddenCount(state.hiddenCount)
+    deps.setUnlistedCount(state.unlistedCount)
     deps.setEffectiveSortBy(state.effectiveSortBy)
     deps.setLastSequence(state.lastSequence)
 
@@ -1038,6 +1046,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.selection.clearSelection()
     deps.setTotalCount(0)
     deps.setHiddenCount(0)
+    deps.setUnlistedCount(0)
     deps.setLoading(false)
     deps.setOpeningFolder(false)
     deps.setStalled(null)

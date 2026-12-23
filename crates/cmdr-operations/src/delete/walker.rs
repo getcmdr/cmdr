@@ -328,22 +328,8 @@ pub(crate) fn delete_files_with_progress_inner(
 
     // Emit completion
     events.emit_complete(WriteCompleteEvent {
-        operation_id: operation_id.to_string(),
-        operation_type: WriteOperationType::Delete,
-        files_processed: files_done,
-        files_skipped: 0,
-        bytes_processed: bytes_done,
-        appeared_during_move: None,
-        top_level_skipped: None,
-        refused: None,
-        metadata_left_behind: None,
-        durability_unconfirmed: None,
-        locked_kept: None,
-        already_gone: None,
-        attribute_skips: None,
-        left_out: None,
-        skip_reasons: Vec::new(),
         out_of_reach: state.out_of_reach([]),
+        ..WriteCompleteEvent::counted(operation_id, WriteOperationType::Delete, files_done, 0, bytes_done)
     });
 
     Ok(())

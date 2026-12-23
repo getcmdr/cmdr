@@ -99,6 +99,10 @@
   "@transfer.lockedSkipped": {
     "sourceHash": "5b9d086"
   },
+  "transfer.unlistedInArchive": "{count, plural, one {{countText} bestand zit nog in het archief, omdat de naam niet veilig te gebruiken is. Bewaar het archief, zodat je het bestand niet kwijtraakt.} other {{countText} bestanden zitten nog in het archief, omdat de namen niet veilig te gebruiken zijn. Bewaar het archief, zodat je ze niet kwijtraakt.}}",
+  "@transfer.unlistedInArchive": {
+    "sourceHash": "b31c272"
+  },
   "transfer.systemLockedKept": "{count, plural, one {{countText} onderdeel is door macOS beveiligd en is daarom gebleven waar het was.} other {{countText} onderdelen zijn door macOS beveiligd en zijn daarom gebleven waar ze waren.}}",
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"

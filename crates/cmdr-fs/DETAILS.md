@@ -2534,6 +2534,10 @@ how far the decode is through the compressed file), which a copy bases its bar a
 length; a wrapper forwards it. `Volume::unknown_length_files` names such files for the copy's scan, which counts each as
 nothing in `CopyScanResult::total_bytes` and must not hand a conflict or "overwrite smaller" that `0`.
 
+`Volume::unlisted_files` counts what a volume holds and no listing of it shows: an archive's files with an unsafe name
+or no place in the tree (`crates/cmdr-archive/src/read/DETAILS.md` § "Zip Slip guarantee"). It does no I/O, so a
+listing, a scan, or a read comes first; a wrapper forwards it.
+
 `VolumeReadStream::modified_at` carries the source file's own date beside its bytes, from whatever the opening already
 read (a local `stat`, an S3 GET's headers), so a destination that stores dates as data (S3's `x-amz-meta-mtime`) keeps
 it without a second request. A required method, so no backend skips it by omission; `None` means "store no date", ❌
