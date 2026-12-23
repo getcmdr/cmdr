@@ -651,9 +651,9 @@ The rules at this edge:
   `C:/` takes the Move dialog's `/Users/x` as `C:/Users/x` (a same-root move once handed the engine the bare `/Users/x`,
   which its `from_wire` refused as "a path shaped for another OS"). The other same-root commands (delete, trash,
   rename, create) take row or pane paths, never the box.
-- **A `..` in the box is the person's, and the backend resolves it** (`wire_path::destination`): the part before the
-  first `..` anchors on the root, then `AppHost::on_volume(dest).resolve_typed(…, TypedBy::Person)` asks the volume
-  doing the write, so `x/link/../dst` (with `x/link -> real/sub`) is `real/dst`, where `ls` puts it. The probes resolve
+- **A `..` in the box is the person's, and the backend resolves it** (`wire_path::destination`, over the
+  rule the browser demo shares, `cmdr_fs::typed_destination`): the part before the first `..` anchors on the root, then
+  `AppHost::on_volume(dest)` asks the volume doing the write, so `x/link/../dst` (with `x/link -> real/sub`) is `real/dst`, where `ls` puts it. The probes resolve
   inside their own detached budget (a hung volume is "couldn't tell"), and the starts (`copy_between_volumes`,
   `move_between_volumes`, `compress_files`) and `scan_volume_for_conflicts` take `transfer_destination` /
   `box_destination`, so the engine never sees a `..`. A refusal is typed: a volume that didn't answer in 2 s is

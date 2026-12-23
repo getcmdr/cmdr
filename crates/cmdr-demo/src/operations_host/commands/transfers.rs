@@ -6,12 +6,13 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::deadline::{Deadline, TimedOut};
-use cmdr_fs::volume::{SpaceInfo, WriteAccess, anchor_at_root};
+use cmdr_fs::volume::{SpaceInfo, VolumeError, WriteAccess, anchor_at_root};
+use cmdr_operation_log::rollback::VolumeLookup;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction,
     LockedSourcesAnswer, LockedSourcesAnswerOutcome, ScanPreviewPurpose, SourceItemInput, SourcesGoneAnswerOutcome,
-    TrashRoutingAnswer, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig,
+    TrashRoutingAnswer, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, VolumeScanError,
     WriteOperationConfig,
 };
 use serde::Deserialize;
@@ -53,13 +54,17 @@ impl DemoOperations {
                     Ok(sources) => sources,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
+                let dest_path = match self.transfer_destination(&a.dest_volume_id, a.dest_path).await {
+                    Ok(dest_path) => dest_path,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.start_volume_copy(
                         self.op_sink(),
                         a.source_volume_id,
                         sources,
                         a.dest_volume_id,
-                        a.dest_path,
+                        dest_path,
                         a.config.unwrap_or_default(),
                         a.initiator,
                         None,
@@ -73,13 +78,17 @@ impl DemoOperations {
                     Ok(sources) => sources,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
+                let dest_path = match self.transfer_destination(&a.dest_volume_id, a.dest_path).await {
+                    Ok(dest_path) => dest_path,
+                    Err(refused) => return answer(Err::<(), _>(refused)),
+                };
                 answer(
                     e.start_volume_move(
                         self.op_sink(),
                         a.source_volume_id,
                         sources,
                         a.dest_volume_id,
-                        a.dest_path,
+                        dest_path,
                         a.config.unwrap_or_default(),
                         a.initiator,
                         None,
@@ -172,13 +181,22 @@ impl DemoOperations {
             }
             "scan_volume_for_conflicts" => {
                 let a: ConflictScanArgs = parse(command, args)?;
+                let dest_path = match self.box_destination(&a.volume_id, &a.dest_path).await {
+                    Ok(Some(resolved)) => resolved.wire().into_owned(),
+                    Ok(None) => a.dest_path,
+                    Err(_) => {
+                        return answer(Err::<(), _>(VolumeScanError::Volume {
+                            error: VolumeError::NotFound(a.dest_path),
+                        }));
+                    }
+                };
                 answer(
                     e.scan_volume_for_conflicts_within(
                         Deadline::new(CONFLICT_CHECK_BUDGET),
                         a.check_id,
                         a.volume_id,
                         a.source_items,
-                        a.dest_path,
+                        dest_path,
                         a.source_volume_id,
                         a.source_paths.and_then(|texts| self.wire_paths(&texts).ok()),
                     )
@@ -204,14 +222,19 @@ impl DemoOperations {
             }
             "destination_write_access" => {
                 let a: DestArgs = parse(command, args)?;
-                if a.dest_volume_id != self.volume_id {
+                let Some(volume) = self.volumes.get(&a.dest_volume_id) else {
                     return ok(WriteAccess::Unknown);
-                }
-                // The desktop's `resolve_dest_path` with no `~` to expand (the volume has no
-                // local path); a box naming no place on the volume has no known access.
-                match anchor_at_root(self.volume.root(), &a.dest_path) {
-                    Ok(dest) => ok(self.volume.write_access_at(&dest).await),
-                    Err(_) => ok(WriteAccess::Unknown),
+                };
+                // With no `..`, the desktop's `resolve_dest_path` with no `~` to expand (the volume
+                // has no local path); a box naming no place on the volume has no known access.
+                let dest = match self.box_destination(&a.dest_volume_id, &a.dest_path).await {
+                    Ok(Some(resolved)) => Some(resolved),
+                    Ok(None) => anchor_at_root(volume.root(), &a.dest_path).ok(),
+                    Err(_) => None,
+                };
+                match dest {
+                    Some(dest) => ok(volume.write_access_at(&dest).await),
+                    None => ok(WriteAccess::Unknown),
                 }
             }
             "resolve_write_conflict" => {

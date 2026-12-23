@@ -22,7 +22,13 @@ pub fn parse(text: &str) -> Result<AppPathBuf, NotAnAppPath> {
 /// Whether one of `text`'s names is `..` (`/`-separated, and `\` too on Windows). `..x` and `x..`
 /// are ordinary names.
 pub fn has_dot_dot_name(text: &str) -> bool {
-    let windows = PathFlavor::HOST == PathFlavor::Windows;
+    has_dot_dot_name_in(text, PathFlavor::HOST)
+}
+
+/// [`has_dot_dot_name`] read with `flavor`, for a host whose paths aren't this OS's (the browser
+/// demo's volume is POSIX everywhere).
+pub fn has_dot_dot_name_in(text: &str, flavor: PathFlavor) -> bool {
+    let windows = flavor == PathFlavor::Windows;
     text.split(|c| c == '/' || (windows && c == '\\'))
         .any(|name| name == "..")
 }

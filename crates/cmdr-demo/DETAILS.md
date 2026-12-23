@@ -284,7 +284,8 @@ store (`InMemoryVolume::subtree_totals`, counting the way `cmdr-index`'s aggrega
   pass with nothing found collects every path it could ask (the target and each ancestor), those are read (links
   followed, as `metadata` follows them: `InMemoryVolume::canonicalize`, then `get_metadata`), and the second pass
   classifies over the answers.
-- `~` is the tree's `home`; spelling is POSIX. No archive branch: the demo browses no archives.
+- `~` is the tree's `home`; spelling is POSIX (`typed_paths.rs`'s `DemoTypedPaths`, the `TypedPathHost` the write
+  dialogs' destination box reads through too). No archive branch: the demo browses no archives.
 - **Recent paths** (`get_recent_paths`, `add_recent_path`, `remove_recent_path`, `clear_recent_paths`) last the session,
   by `cmdr-recents`' rules over the resolved path, capped at 10 (the desktop's `MAX_RECENTS`).
 - **The Selection dialog's recent selections** (`selection_recents.rs`) likewise: in memory for the visit, by
@@ -412,8 +413,14 @@ here crosses at `to_native`.
   a `FileEntry.path` becomes an app path through `invoke.rs`'s `demo_path`, which parses as POSIX even where the native
   tests run on Windows (`from_wire` reads only drives there). It normalizes as `Path`'s own compare read the text (`//`,
   `.`, a trailing `/`), and refuses relative text and a `..` name, which `Path` would root at `/` or climb by text: such
-  a question finds nothing (pinned by `operations_host/commands_test.rs`'
+  a question finds nothing, a typed destination's `..` aside (next bullet; pinned by `operations_host/commands_test.rs`'
   `the_path_questions_find_nothing_at_text_that_names_no_app_path`). No pane spells either.
+- **A `..` typed in the transfer dialog's destination box resolves** by the desktop's own rule
+  (`cmdr_fs::typed_destination`, `crates/cmdr-fs/DETAILS.md` § "Typed `..`: the volume answers it"), through
+  `operations_host/commands/mod.rs`' `box_destination`: the copy and move starts, `scan_volume_for_conflicts`,
+  `destination_write_access`, and `path_exists` / `destination_exists` all name one folder, and the engine never sees a
+  `..`. `~` in such text is the home folder, as on the desktop. Text with no `..` crosses as sent, and a source's `..`
+  is still refused. Pinned by `operations_host/typed_destination_test.rs`.
 - **Into the store's own helpers**: the typed doors (`import_folder_at`, `import_file_at`, `with_link_target_at`,
   `subtree_totals`); `tree.rs` reads the page's paths through `AppPath::from_listed_row` (so its `file_name` / `parent`
   checks answer as `Path`'s did).
@@ -460,8 +467,9 @@ here crosses at `to_native`.
   as on the desktop (`crates/cmdr-operations/DETAILS.md` § "Scan preview volume pick"). The demo's host routes nothing
   (`routes_over_its_parent` is `false`) and has no local disk, so a preview reads the volume its id names, and an id
   nothing holds is refused with `SourceNotConnected`.
-- **No host work around writes**: no `~` expansion, no S3 cost pricing (`check_rename_validity` prices nothing), no
-  analytics, no indexing priority, and `get_volume_space` answers the one volume's live space for every path.
+- **No host work around writes**: no `~` expansion in a destination with no `..`, no S3 cost pricing
+  (`check_rename_validity` prices nothing), no analytics, no indexing priority, and `get_volume_space` answers the one
+  volume's live space for every path.
 - **Search** (`search.rs`): recent searches last the session; a scope resolves its symlinks through
   `InMemoryVolume::canonicalize` (the tree's `symlinkTarget`s, stored by `tree.rs`) where the desktop calls `realpath`,
   with exact-case names, so a scope spelled in another case through a link stays the literal (still matched

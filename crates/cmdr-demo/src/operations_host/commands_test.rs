@@ -13,7 +13,7 @@ use crate::events::EventSink;
 use crate::tree::DemoTree;
 
 #[derive(Default)]
-struct Collector(Mutex<Vec<(String, Value)>>);
+pub(super) struct Collector(Mutex<Vec<(String, Value)>>);
 
 impl EventSink for Collector {
     fn emit(&self, event: &str, payload: Value) {
@@ -33,7 +33,7 @@ impl Collector {
             .map(|(_, p)| p.clone())
     }
 
-    fn count(&self, event: &str) -> usize {
+    pub(super) fn count(&self, event: &str) -> usize {
         let events = self.0.lock().expect("collector lock");
         events.iter().filter(|(name, _)| name == event).count()
     }
@@ -48,7 +48,7 @@ impl Collector {
     }
 
     /// Waits for `operation_id`'s `write-settled`, and answers its terminal event.
-    async fn settled(&self, operation_id: &str) -> String {
+    pub(super) async fn settled(&self, operation_id: &str) -> String {
         let of = |p: &Value| p["operationId"] == operation_id;
         self.wait_for("write-settled", of).await;
         ["write-complete", "write-cancelled", "write-error"]
@@ -101,7 +101,7 @@ fn demo() -> (Demo, Arc<Collector>) {
     (demo, events)
 }
 
-async fn call(demo: &Demo, command: &str, args: Value) -> Value {
+pub(super) async fn call(demo: &Demo, command: &str, args: Value) -> Value {
     demo.invoke(command, args)
         .await
         .unwrap_or_else(|e| panic!("{command} refused: {e}"))
@@ -136,11 +136,11 @@ async fn names(demo: &Demo, id: &str) -> Vec<String> {
         .collect()
 }
 
-fn config(conflict_resolution: &str) -> Value {
+pub(super) fn config(conflict_resolution: &str) -> Value {
     json!({ "progressIntervalMs": 50, "conflictResolution": conflict_resolution, "maxConflictsToShow": 100 })
 }
 
-async fn copy(demo: &Demo, sources: &[&str], dest: &str, conflict_resolution: &str) -> String {
+pub(super) async fn copy(demo: &Demo, sources: &[&str], dest: &str, conflict_resolution: &str) -> String {
     let started = call(
         demo,
         "copy_between_volumes",
@@ -549,9 +549,9 @@ async fn the_path_questions_see_every_write() {
 }
 
 /// The path questions read the page's text as the app path it names: a sloppy spelling of a
-/// real path still finds it, and text naming no app path (relative, or holding a `..` whose
-/// meaning is the volume's, not the text's) finds nothing, where `Path` would root it at `/`
-/// or climb by text.
+/// real path still finds it, and text naming no app path (relative, empty) finds nothing, where
+/// `Path` would root it at `/`. A `..` resolves only where a person types one (`path_exists`
+/// answers the destination box); in a row's path (`stat_paths_kinds`) it finds nothing.
 #[tokio::test(flavor = "multi_thread")]
 async fn the_path_questions_find_nothing_at_text_that_names_no_app_path() {
     let (demo, _events) = demo();
@@ -560,7 +560,9 @@ async fn the_path_questions_find_nothing_at_text_that_names_no_app_path() {
         ("//Users/you/./a.txt", true),
         ("/Users/you/", true),
         ("Users/you/a.txt", false),
-        ("/Users/you/gone/../a.txt", false),
+        // A person's `..` in the destination box resolves, so the check and the copy agree.
+        ("/Users/you/gone/../a.txt", true),
+        ("/Users/you/gone/../missing.txt", false),
         ("", false),
     ] {
         let answer = call(&demo, "path_exists", json!({ "volumeId": "root", "path": path })).await;
