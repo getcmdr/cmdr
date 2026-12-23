@@ -287,6 +287,7 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
@@ -318,6 +319,7 @@ fn seed_rolling_back(rig: &Rig, original: &[Row], inverses: &[Inverse<'_>]) {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(inv_id),
                 kind: OpKind::Delete,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some("dst".into()),
                 dest_volume_id: None,
@@ -504,6 +506,7 @@ async fn reconcile_with_no_inverse_row_returns_to_rollbackable_and_a_reissue_res
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),

@@ -46,6 +46,7 @@ fn journal_op(
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -88,6 +89,7 @@ fn journal_inverse_of(writer: &OperationLogWriter, inverse_op_id: &str, original
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(inverse_op_id),
             kind: OpKind::Delete,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,

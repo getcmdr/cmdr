@@ -19,6 +19,7 @@ fn open_move(journal: &WriterJournal, op_id: &str) {
     journal.open(OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Move,
+        archive_subkind: None,
         initiator: Initiator::Agent,
         source_volume_id: Some("root".into()),
         dest_volume_id: Some("root".into()),

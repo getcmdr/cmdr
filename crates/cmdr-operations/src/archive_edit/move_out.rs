@@ -183,6 +183,7 @@ impl crate::Operations {
                 open_archive_op_between(
                     state.scope(),
                     &op_id,
+                    ArchiveSubkind::Edit,
                     initiator,
                     &journal_source_volume_id,
                     &journal_dest_volume_id,

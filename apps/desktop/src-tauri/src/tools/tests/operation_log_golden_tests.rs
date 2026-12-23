@@ -100,6 +100,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
             .open_operation(OpenOperation {
                 op_id: id.clone(),
                 kind: op.kind,
+                archive_subkind: None,
                 initiator: op.initiator,
                 source_volume_id: Some("root".to_string()),
                 dest_volume_id: Some("root".to_string()),

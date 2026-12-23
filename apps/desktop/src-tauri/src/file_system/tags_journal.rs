@@ -126,6 +126,7 @@ impl TagWrites {
         let journal = log.journal_open(OpenOperation {
             op_id: op_id.clone(),
             kind: OpKind::Tag,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some(first.source_volume_id.clone()),
             dest_volume_id: None,

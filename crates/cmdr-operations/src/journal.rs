@@ -128,6 +128,7 @@ pub(super) fn open_local_op(
     scope.open_journal(OpenOperation {
         op_id: op_id.clone(),
         kind,
+        archive_subkind: None,
         initiator,
         source_volume_id: Some(scope.local_header_ids().0.to_string()),
         // A both-local transfer between two volumes names its destination's.
@@ -157,6 +158,7 @@ pub(super) fn open_volume_op(
     scope.open_journal(OpenOperation {
         op_id: op_id.clone(),
         kind,
+        archive_subkind: None,
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),
         dest_volume_id: dest_volume_id.map(str::to_string),
@@ -801,8 +803,14 @@ impl ArchiveProvenance {
 /// records the parent (archive) volume, which may be remote (SMB / MTP). The
 /// op opens `not_rollbackable` until [`finalize_archive_op`] computes eligibility
 /// from the subkind + net-new flag.
-pub(super) fn open_archive_op(scope: &OpScope, op_id: &OperationId, initiator: Initiator, parent_volume_id: &str) {
-    open_archive_op_between(scope, op_id, initiator, parent_volume_id, parent_volume_id, 0);
+pub(super) fn open_archive_op(
+    scope: &OpScope,
+    op_id: &OperationId,
+    subkind: ArchiveSubkind,
+    initiator: Initiator,
+    parent_volume_id: &str,
+) {
+    open_archive_op_between(scope, op_id, subkind, initiator, parent_volume_id, parent_volume_id, 0);
 }
 
 /// Open a fresh compress in the journal: the sources live on `source_volume_id`
@@ -817,12 +825,21 @@ pub(super) fn open_compress_op(
     parent_volume_id: &str,
     item_count: u64,
 ) {
-    open_archive_op_between(scope, op_id, initiator, source_volume_id, parent_volume_id, item_count);
+    open_archive_op_between(
+        scope,
+        op_id,
+        ArchiveSubkind::Compress,
+        initiator,
+        source_volume_id,
+        parent_volume_id,
+        item_count,
+    );
 }
 
 pub(super) fn open_archive_op_between(
     scope: &OpScope,
     op_id: &OperationId,
+    subkind: ArchiveSubkind,
     initiator: Initiator,
     source_volume_id: &str,
     dest_volume_id: &str,
@@ -831,6 +848,7 @@ pub(super) fn open_archive_op_between(
     scope.open_journal(OpenOperation {
         op_id: op_id.clone(),
         kind: OpKind::ArchiveEdit,
+        archive_subkind: Some(subkind),
         initiator,
         source_volume_id: Some(source_volume_id.to_string()),
         dest_volume_id: Some(dest_volume_id.to_string()),

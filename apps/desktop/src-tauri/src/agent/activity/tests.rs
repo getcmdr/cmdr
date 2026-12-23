@@ -183,6 +183,7 @@ fn journal(writer: &OperationLogWriter, op_id: &str, initiator: Initiator, start
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some("root".to_string()),
             dest_volume_id: None,

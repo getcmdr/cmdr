@@ -945,6 +945,54 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
     }
 }
 
+/// The history says what a zip edit is from its first moment, not only once it ends (#2263).
+#[tokio::test]
+async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
+    use cmdr_operation_log::store::{open_read_connection, read_operation};
+    use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
+
+    let log = TestOperationLog::new("a_running_copy_into_a_zip_is_journaled_as_an_edit");
+    let engine = TestOperations::journaling_into(&log);
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("target.zip");
+    write_simple_zip(&archive, "old.txt", b"old");
+    std::fs::write(tmp.path().join("new.txt"), b"new bytes").expect("write source");
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "src",
+        tmp.path().to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ));
+    let events = PhaseGateSink::new(WriteOperationPhase::Copying);
+    let start = engine
+        .route_archive_copy_into_with_provenance(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            source,
+            vec![crate::testing::app_path_of(&tmp.path().join("new.txt"))],
+            crate::testing::app_path_of(&archive),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            false,
+            None,
+            None,
+            super::super::journal::ArchiveProvenance::edit(Initiator::User),
+            crate::types::TransferLeaves::default(),
+        )
+        .await
+        .expect("start the copy");
+    wait_until_async(Duration::from_secs(5), "the edit to be under way", || events.entered()).await;
+
+    log.writer().flush_blocking().expect("flush the journal");
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    events.release();
+
+    assert_eq!(
+        (running.execution_status, running.archive_subkind),
+        (ExecutionStatus::Running, Some(ArchiveSubkind::Edit))
+    );
+}
+
 // ---- AppleDouble sidecars (macOS) -------------------------------------------
 
 /// A copy INTO a zip carries a tagged file's and a tagged folder's xattrs as

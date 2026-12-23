@@ -359,6 +359,7 @@ pub async fn execute_rollback_with_selection(
     if let Err(e) = writer.open_operation(OpenOperation {
         op_id: inverse_op_id.clone(),
         kind: inv_kind,
+        archive_subkind: None,
         initiator,
         source_volume_id: original.source_volume_id.clone(),
         dest_volume_id: original.dest_volume_id.clone(),

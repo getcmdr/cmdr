@@ -86,6 +86,7 @@ impl FakeJournal {
             .open_operation(OpenOperation {
                 op_id: id.clone(),
                 kind: OpKind::Copy,
+                archive_subkind: None,
                 initiator: Initiator::Agent,
                 source_volume_id: Some("root".to_string()),
                 dest_volume_id: Some("root".to_string()),

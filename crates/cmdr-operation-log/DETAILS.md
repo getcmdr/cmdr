@@ -426,12 +426,13 @@ The per-kind record points:
   `OperationLog::journal_open` once the action ends (§ "A tag write restores the exact prior value").
 - **compress** (`archive_edit`) — spawns directly (not through `start_write_operation`), so `copy_into.rs`'s deferred
   carries its OWN open/finalize bracket. The compress driver supplies the `archive_edit` subkind + a net-new flag
-  (probed before the seed overwrites the target) via `ArchiveProvenance` — the journal can't derive them, both compress
-  and zip-inner edit share durable `OpKind::ArchiveEdit`, while live progress identifies compress separately. A net-new
-  compress records the created archive as its single `rollback_unit` item (with a size/mtime snapshot for the rollback
-  drift recheck), lists what it packed beside the items for the undo to check (§ "A compress's originals must still be
-  there"), and finalizes `rollbackable`; an overwrite of a prior archive is `not_rollbackable`; a plain into-archive
-  edit journals its header only (not rollbackable in v1).
+  (probed before the seed overwrites the target) via `ArchiveProvenance`. The subkind is written when the row OPENS, so
+  a running compress reads as one, and one a crash cut off keeps its name; finalize writes the same. The journal can't
+  derive either: both compress and zip-inner edit share durable `OpKind::ArchiveEdit`, while live progress identifies
+  compress separately. A net-new compress records the created archive as its single `rollback_unit` item (with a
+  size/mtime snapshot for the rollback drift recheck), lists what it packed beside the items for the undo to check (§ "A
+  compress's originals must still be there"), and finalizes `rollbackable`; an overwrite of a prior archive is
+  `not_rollbackable`; a plain into-archive edit journals its header only (not rollbackable in v1).
 
 ### Search-leaf enumeration (`crates/cmdr-operations/src/journal_search.rs`)
 

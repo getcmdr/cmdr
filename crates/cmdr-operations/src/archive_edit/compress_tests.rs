@@ -447,7 +447,7 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
     let dest = tmp.path().join("bundle.zip");
     assert!(!dest.exists(), "the target must be net-new");
 
-    let events = Arc::new(CollectorEventSink::new());
+    let events = PhaseGateSink::new(WriteOperationPhase::FinishingCompression);
     let start = engine
         .compress_start(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
@@ -463,6 +463,20 @@ async fn compress_journals_subkind_and_net_new_from_the_driver() {
         )
         .await
         .expect("start compress");
+
+    // While it runs, the history already says what it is, ❌ never "Edited an archive" (#2263).
+    wait_until_async(Duration::from_secs(5), "the compress to be under way", || {
+        events.entered()
+    })
+    .await;
+    log.writer().flush_blocking().expect("flush the journal");
+    let conn = open_read_connection(&jdb).expect("read conn");
+    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    assert_eq!(
+        (running.execution_status, running.archive_subkind),
+        (ExecutionStatus::Running, Some(ArchiveSubkind::Compress))
+    );
+    events.release();
 
     // Poll the journal itself so this cell asserts the persisted status and not
     // only the terminal event's in-memory observation.

@@ -76,6 +76,7 @@ impl Journal {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind,
+                archive_subkind: None,
                 initiator,
                 source_volume_id: Some(source_volume.to_string()),
                 dest_volume_id: Some(dest_volume.to_string()),
