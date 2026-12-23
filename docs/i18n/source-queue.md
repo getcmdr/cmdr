@@ -8,6 +8,8 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 
 ## Open
 
+- `errors.write.sourceChangedInCompress.suggestion` is a plain value that names a download, and Ukrainian says
+  "викачати" on macOS but "завантажити" on Windows, so it ships the macOS verb everywhere; make it per-OS. (uk)
 - Synchronize folders batch (#1721), English side: `sync.guard.emptySideWouldMirror` says "Check that the right drive is
   connected", where "right" reads as the right side (hu, cs); `commands.synchronizeFoldersSkip.label` "Skip or plan
   again" is unclear (hu, cs, nl); `sync.timeOffset` "Right clock offset" reads as "correct" too (cs). David reviews the

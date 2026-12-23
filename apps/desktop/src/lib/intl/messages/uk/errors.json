@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Файл змінився під час архівування",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Файл {path} змінився, поки Cmdr його архівував, тож Cmdr не зберіг архів. Ваші файли лишаються там, де були.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Якщо інша програма досі записує дані в цей файл, наприклад викачує його чи веде в ньому журнал, зачекайте, доки вона закінчить, або не додавайте цей файл до архіву. Потім спробуйте ще раз.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr не замінив цей файл",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

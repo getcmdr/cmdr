@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "En fil ändrades under komprimeringen",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Filen {path} ändrades medan Cmdr komprimerade filen, så Cmdr sparade inget arkiv. Dina filer ligger kvar där de var.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Om en annan app fortfarande skriver till filen, till exempel när något hämtas eller loggas, vänta tills appen är klar eller låt bli att ta med filen. Försök sedan igen.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr ersatte inte den här filen",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

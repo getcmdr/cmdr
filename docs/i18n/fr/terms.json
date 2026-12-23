@@ -767,7 +767,7 @@
     "sources": "macOS Finder (Finish Copying → Terminer la copie; LA33 « endommagée ou incomplète »)"
   },
   "compress": {
-    "accept": ["compression", "compressé", "compressez", "compresse"],
+    "accept": ["compression", "compressé", "compressez", "compresse", "compressait"],
     "avoid": [
       {
         "form": "Comprimer",

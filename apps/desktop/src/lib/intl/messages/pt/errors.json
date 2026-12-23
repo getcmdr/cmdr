@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Um arquivo mudou durante a compressão",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "O arquivo em {path} mudou enquanto o Cmdr o comprimia, então o Cmdr não salvou nenhum arquivo compactado. Seus arquivos continuam onde estavam.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Se outro app ainda estiver gravando no arquivo, como acontece com downloads e arquivos de registro, espere esse app terminar ou deixe o arquivo de fora. Depois tente de novo.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "O Cmdr não substituiu este arquivo",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

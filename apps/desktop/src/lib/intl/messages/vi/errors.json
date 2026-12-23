@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Có một tệp đã thay đổi trong lúc nén",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Tệp tại {path} đã thay đổi trong lúc Cmdr đang nén, nên Cmdr không lưu tệp nén nào. Các tệp của bạn vẫn ở nguyên chỗ cũ.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Nếu một ứng dụng khác vẫn đang ghi vào tệp này, như khi tải về hoặc ghi nhật ký, hãy chờ ứng dụng đó ghi xong hoặc bỏ tệp này ra khỏi lần nén. Sau đó hãy thử lại.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr đã không thay thế tệp này",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

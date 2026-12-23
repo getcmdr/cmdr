@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Egy fájl megváltozott tömörítés közben",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Ez a fájl megváltozott, miközben a Cmdr tömörítette: {path}. A Cmdr ezért nem mentett archívumot, és a fájljaid ott maradnak, ahol voltak.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Ha egy másik app még ír a fájlba, például letöltés vagy naplózás közben, várd meg, amíg végez, vagy hagyd ki a fájlt. Aztán próbáld újra.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "A Cmdr nem cserélte le ezt a fájlt",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

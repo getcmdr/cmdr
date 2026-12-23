@@ -2341,6 +2341,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "有檔案在壓縮時變動了",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "位於 {path} 的檔案在 Cmdr 壓縮時變動了，所以 Cmdr 沒有儲存封存檔。你的檔案仍留在原本的位置。",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "如果還有其他 App 在寫入這個檔案（例如正在下載，或在寫記錄檔），請等那個 App 完成寫入，或者壓縮時不要包含這個檔案。然後再試一次。",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr 沒有取代這個檔案",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

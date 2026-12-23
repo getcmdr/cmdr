@@ -731,6 +731,14 @@
   "@errors.write.sourceChanged.message": {
     "sourceHash": "6751aad"
   },
+  "errors.write.sourceChangedInCompress.title": "Un archivo cambió durante la compresión",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "07780db"
+  },
+  "errors.write.sourceChangedInCompress.message": "El archivo {path} cambió mientras Cmdr lo comprimía, así que Cmdr no guardó ningún archivo comprimido. Tus archivos siguen donde estaban.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "c2129a9"
+  },
   "errors.write.serverConnectionLost.title": "Se perdió la conexión con {volumeName}",
   "@errors.write.serverConnectionLost.title": {
     "sourceHash": "9edd944"
