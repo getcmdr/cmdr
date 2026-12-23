@@ -4576,5 +4576,11 @@
     "forms": "Visa skillnader…; Första skillnaden; the adjective Different → Olika",
     "confidence": "high",
     "sources": "TC sv 1314; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativ dataström",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternativa dataströmmar"]
   }
 }

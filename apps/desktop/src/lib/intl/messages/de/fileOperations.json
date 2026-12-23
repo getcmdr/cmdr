@@ -1654,6 +1654,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Dieses Laufwerk kann die Zusatzdaten nicht speichern, die manche Apps zu Dateien ablegen (alternative Datenströme), etwa bei „{example}“. Beim Bewegen gehen sie verloren.} other {Dieses Laufwerk kann die Zusatzdaten nicht speichern, die manche Apps zu Dateien ablegen (alternative Datenströme), etwa bei „{example}“. Die Kopien haben sie dann nicht.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Dateien in dieser Übertragung",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

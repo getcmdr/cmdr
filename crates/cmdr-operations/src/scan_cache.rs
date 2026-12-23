@@ -92,6 +92,8 @@ pub(super) struct CachedScanResult {
     /// leaves out something else isn't a hit: its totals and file list would
     /// name files it won't write, or miss ones it will.
     os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Which item holds an extra data stream, once a dialog asked (`stream_losses.rs`).
+    found_stream: super::stream_losses::FoundStream,
 }
 
 impl CachedScanResult {
@@ -153,6 +155,7 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 
@@ -179,6 +182,7 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 }

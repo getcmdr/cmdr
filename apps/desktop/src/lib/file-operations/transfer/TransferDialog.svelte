@@ -18,6 +18,7 @@
     import { createTransferDestNameRules } from './transfer-dest-name-rules.svelte'
     import { formatInteger } from '#lib/intl/number-format.js'
     import { namePortabilitySummary } from './transfer-name-portability'
+    import { createTransferLeftBehindStreams } from './transfer-left-behind-streams.svelte'
     import { conflictPolicyFromMcpName } from './conflict-policy'
     import {
         dispatchedConflictPolicy,
@@ -569,6 +570,16 @@
                 (activeOperationType === 'move' && isInsideSignedPackage(sourceFolderPath))),
     )
 
+    // What the destination's drive can't store of the scanned items, said before anything is
+    // copied or moved. Never blocks Confirm.
+    const leftBehindStreams = createTransferLeftBehindStreams({
+        getFinishedPreviewId: () =>
+            scan.scanComplete && !isRenameMode && activeOperationType !== 'compress' ? scan.previewId : null,
+        getVolumeId: () => targetVolumeId,
+        getPath: () => targetPath,
+        getDestroyed: () => destroyed,
+    })
+
     const namePortability = $derived(
         isRenameMode ? null : namePortabilitySummary(scan.namePortability, destNameRules.current),
     )
@@ -1074,6 +1085,14 @@
                                 countText: formatInteger(namePortability.count),
                                 alsoLinux: namePortability.alsoLinux ? 'yes' : 'no',
                                 example: namePortability.example,
+                            })}
+                        </p>
+                    {/if}
+                    {#if !pathError && !targetRefusal && leftBehindStreams.example !== null}
+                        <p class="path-warning type-small" role="status" data-left-behind-streams>
+                            {tString('fileOperations.transferDialog.streamsLeftBehind', {
+                                verb: activeOperationType,
+                                example: leftBehindStreams.example,
                             })}
                         </p>
                     {/if}

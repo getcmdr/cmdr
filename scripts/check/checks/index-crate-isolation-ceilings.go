@@ -821,11 +821,17 @@ var surfaceGuardedCrates = []struct {
 		// `write-conflict-compared` payloads `EngineEvents` takes). The first comparison has
 		// no verb: the engine starts it. Stopping it with its clash takes the conflict slot,
 		// which only the engine holds.
+		//
+		// Raised to 70 methods on 2026-12-23 for the transfer dialog's word about extra data
+		// streams a FAT or exFAT stick can't hold, before a move loses them (#1841):
+		// `find_stream_left_behind` looks through the finished preview's items, which only the
+		// engine holds, and the look has to end when an operation takes them. No existing verb
+		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   125,
-			HandleMethods:  69,
+			HandleMethods:  70,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

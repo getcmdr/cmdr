@@ -1149,6 +1149,15 @@ in yellow under the path box, ❌ never blocking Confirm:
   the same rules: a refusal is the red path error, a warning a yellow line.
 - **Before the rules answer**, POSIX's apply (no warning), and a typed path is held to this OS's limits.
 
+## Extra data the destination can't store
+
+On Windows, a FAT or exFAT stick holds files' own bytes alone, so the alternate data streams other apps keep with them
+don't arrive (#1841; why a line and not a question: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data
+streams"). `transfer-left-behind-streams.svelte.ts` asks `findStreamLeftBehind` once the scan is done, and again as the
+typed destination settles; a yellow line under the path box names one such item, with a move's own ending, since a move
+loses the data. ❌ Never blocks Confirm, and ❌ never waits: a person faster than the answer hears it from the
+completion toast (`alternateStreams`). It asks nothing on macOS and Linux, in rename mode, or for a compress.
+
 ## When the dialog can't find out
 
 Both pre-confirm questions reach a volume that can stop answering, and each has a settled shape for "I couldn't".

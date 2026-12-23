@@ -4696,5 +4696,10 @@
     "forms": "显示差异…; 第一处差异 (classifier 处); the adjective Different → 不同",
     "confidence": "high",
     "sources": "DC zh (发现以下差异); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "备用数据流",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
   }
 }

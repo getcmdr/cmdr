@@ -234,5 +234,11 @@
     "description": "One kind of file information a copy couldn’t carry to its destination, as it appears inside the list in transfer.metadataLeftBehind (“…, so they stayed behind: {classes}.”), so write it as a lowercase plural noun phrase that reads in a list after a colon. This one: the date a folder was last changed.",
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
+  "transfer.metadataClass.alternateStreams": "extra data from other apps (alternate data streams)",
+  "@transfer.metadataClass.alternateStreams": {
+    "description": "One kind of file information a copy couldn’t carry to its destination, as it appears inside the list in transfer.metadataLeftBehind (“…, so they stayed behind: {classes}.”), so write it as a lowercase noun phrase that reads in a list after a colon. Only Windows shows it, for a copy onto a FAT or exFAT USB stick. This one: alternate data streams, a Windows feature that lets an app keep its own hidden data beside a file. Use the same words as in fileOperations.transferDialog.streamsLeftBehind, with Microsoft’s own term in your language in the parentheses.",
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   }
 }

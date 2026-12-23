@@ -98,5 +98,9 @@
   "transfer.metadataClass.folderDates": "дати змінення папок",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "додаткові дані інших програм (альтернативні потоки даних)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

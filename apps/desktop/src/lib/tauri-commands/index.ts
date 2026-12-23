@@ -37,6 +37,7 @@ export {
   setSelfDragResolvedOperation,
   getPathLimits,
   getNameRules,
+  findStreamLeftBehind,
   pathExists,
   pathExistsChecked,
   destinationExists,

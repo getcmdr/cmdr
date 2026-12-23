@@ -5022,5 +5022,11 @@
     "match": ["differences", "first difference"],
     "sense": "What sets two compared files or folders apart, as the compare window, folder sync, and the File already exists prompt show it (Show differences, First difference). The noun, not the adjective different.",
     "distinct": ["diff-change"]
+  },
+  "alternate-data-stream": {
+    "en": "alternate data stream",
+    "match": ["alternate data stream", "alternate data streams"],
+    "sense": "Data an app keeps beside a file's own bytes on a Windows (NTFS) drive, hidden from Explorer. FAT and exFAT drives can't hold any.",
+    "distinct": ["attribute", "metadata"]
   }
 }

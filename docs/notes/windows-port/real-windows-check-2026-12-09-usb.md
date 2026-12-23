@@ -56,7 +56,8 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - Pass: `tree` (three levels), a 64 MiB random file, a hidden + read-only file, and small files: "Copy complete: 9 files
   (0 skipped, 0 refused, 67.11 MB)" through `WindowsCopyFileEx`, about 3 MB/s on this stick. SHA-256 of the 64 MiB file
   equal; Hidden and ReadOnly kept; folder dates kept.
-- Fail: `ads.txt`, with a named stream `extra`, arrives with its main stream only, and nothing says so. #1841.
+- Fail: `ads.txt`, with a named stream `extra`, arrives with its main stream only, and nothing says so. #1841 (says so
+  since, before the copy and after it; not yet rechecked on a stick).
 - Seen: the copy dialog's destination field read `/t1` for a multi-item copy and `D:/t1/jlink` for one item, neither in
   Windows' own spelling (`D:\t1`).
 
@@ -72,7 +73,7 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - Pass (the naming dialog): "Folder names here can't end with a space or a period" for `trail.`, and ""CON" is reserved
   by Windows, so it can't be a folder name here" for `CON`, OK disabled.
 - Fail (a source named with a trailing period): `trailing-dot.` on NTFS (made through `\\?\`) lists fine but its copy
-  fails as `source_not_found`, "Couldn't find the file". #1842.
+  fails as `source_not_found`, "Couldn't find the file". #1842 (fixed since; not yet rechecked on a stick).
 - Seen: the New folder dialog, opened over MCP, came up with no focus in its field (three Tabs reached it); the eject
   question's ✕ crowds its two-line title. Both possibly from driving the window from a background task, not filed.
 

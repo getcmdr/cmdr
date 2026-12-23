@@ -1651,6 +1651,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Den här enheten kan inte lagra de extra data som vissa appar sparar ihop med filer (alternativa dataströmmar), till exempel för ”{example}”. Vid flytt försvinner de.} other {Den här enheten kan inte lagra de extra data som vissa appar sparar ihop med filer (alternativa dataströmmar), till exempel för ”{example}”. Kopiorna får dem inte.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Filer i den här överföringen",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

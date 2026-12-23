@@ -595,6 +595,16 @@ fn same_path_set(a: &[AppPathBuf], b: &[AppPathBuf]) -> bool {
     left == right
 }
 
+/// The result a settled preview still holds.
+fn settled_result<'a>(previews: &'a HashMap<String, PreviewEntry>, preview_id: &str) -> Option<&'a CachedScanResult> {
+    match &previews.get(preview_id)?.phase {
+        PreviewPhase::Settled {
+            result: Some(cached), ..
+        } => Some(cached),
+        _ => None,
+    }
+}
+
 impl ScanPreviews {
     /// The cost facts of a settled preview, without consuming the entry, or `None`
     /// while it's in flight, after it failed, or once it's gone.
@@ -637,6 +647,21 @@ impl ScanPreviews {
                 .map(|(_, scan)| scan.total_bytes)
                 .collect(),
         })
+    }
+
+    /// Where a settled preview keeps which of its items holds an extra data stream
+    /// (`stream_losses.rs`), or `None` once it's gone.
+    pub(crate) fn found_stream(&self, preview_id: &str) -> Option<crate::stream_losses::FoundStream> {
+        Some(Arc::clone(&settled_result(&self.read(), preview_id)?.found_stream))
+    }
+
+    /// Up to `count` of the files and folders a settled LOCAL walk listed, from the `from`th on,
+    /// without consuming the entry; empty past the last, `None` once the preview is gone.
+    pub(crate) fn local_paths_from(&self, preview_id: &str, from: usize, count: usize) -> Option<Vec<PathBuf>> {
+        let previews = self.read();
+        let cached = settled_result(&previews, preview_id)?;
+        let files = cached.files.iter().map(|file| &file.path);
+        Some(files.chain(&cached.dirs).skip(from).take(count).cloned().collect())
     }
 
     /// Reads the cached totals for `preview_id` without consuming the entry. Keeps
@@ -685,6 +710,7 @@ impl ScanPreviews {
             scanned_files: None,
             tree: None,
             os_junk: OsJunkFiles::Include,
+            found_stream: crate::stream_losses::FoundStream::default(),
         };
         self.write().insert(
             preview_id,

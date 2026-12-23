@@ -54,6 +54,7 @@ pub mod disk;
 pub mod durable;
 pub mod entry;
 pub mod error_detail;
+pub mod extra_streams;
 pub mod file_extension;
 pub mod file_identity;
 pub mod file_provider;

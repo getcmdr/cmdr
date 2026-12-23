@@ -282,6 +282,9 @@ pub enum LostMetadataClass {
     ExtendedAttributes,
     /// A folder's modification date.
     FolderDates,
+    /// Windows' alternate data streams: what another app keeps beside a file's or folder's own
+    /// bytes. The download mark (`Zone.Identifier`) never counts.
+    AlternateStreams,
 }
 
 /// The top-level items a batch trash could not take, when the rest of the batch

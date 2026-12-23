@@ -6791,5 +6791,11 @@
     "forms": "the set of differences → «Показать различия…», «Различия между файлами …»; one spot in a file → «Первое отличие»",
     "confidence": "high",
     "sources": "DC ru (Найдены следующие различия; отличие in the differ); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "альтернативный поток данных",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["альтернативные потоки данных"]
   }
 }

@@ -61,20 +61,7 @@ pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules
         return NameRules::POSIX;
     };
     let volume_id = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&dir));
-    // Anchored on its volume's root like the transfer's own destination
-    // (`resolve_dest_path`), the boot volume's too: on Windows its root is `C:/`, and the
-    // dialog's `/Users/x` is `C:/Users/x` there.
-    let dir = match get_volume_manager().get(&volume_id) {
-        // A local volume's folder, anchored on its root; a `..` in typed text resolves on the
-        // volume, as the transfer's own destination does (`wire_path::destination`).
-        Some(volume) if volume.local_path().is_some() => match cmdr_operations::resolve_dest_path(&volume, &dir) {
-            Ok(anchored) => Some(anchored),
-            Err(_) => crate::commands::wire_path::destination(&volume, &dir).await.ok(),
-        },
-        _ if volume_id == "root" => crate::commands::wire_path::read_on_volume(&expand_tilde(&dir)).ok(),
-        // A volume serving its own I/O answers by its backend, whatever the folder.
-        _ => crate::commands::wire_path::read_on_volume(&dir).ok(),
-    };
+    let dir = destination_folder(&volume_id, &dir).await;
     let engine = engine.clone();
     // The engine probes a local folder at its native spelling (`to_native`).
     blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
@@ -84,6 +71,41 @@ pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules
 }
 
 const NAME_RULES_TIMEOUT: Duration = Duration::from_secs(2);
+
+/// A destination a dialog shows as `dir` on `volume_id`, anchored on its volume's root like the
+/// transfer's own (`resolve_dest_path`), the boot volume's too: on Windows its root is `C:/`, and
+/// the dialog's `/Users/x` is `C:/Users/x` there. `None` for text that names no folder.
+async fn destination_folder(volume_id: &str, dir: &str) -> Option<cmdr_fs::app_path::AppPathBuf> {
+    match get_volume_manager().get(volume_id) {
+        // A local volume's folder, anchored on its root; a `..` in typed text resolves on the
+        // volume, as the transfer's own destination does (`wire_path::destination`).
+        Some(volume) if volume.local_path().is_some() => match cmdr_operations::resolve_dest_path(&volume, dir) {
+            Ok(anchored) => Some(anchored),
+            Err(_) => crate::commands::wire_path::destination(&volume, dir).await.ok(),
+        },
+        _ if volume_id == "root" => crate::commands::wire_path::read_on_volume(&expand_tilde(dir)).ok(),
+        // A volume serving its own I/O answers by its backend, whatever the folder.
+        _ => crate::commands::wire_path::read_on_volume(dir).ok(),
+    }
+}
+
+/// The name of one scanned item whose extra data (Windows' alternate data streams) the drive
+/// holding `dir` on `volume_id` can't store, for the transfer dialog's line before anything is
+/// copied or moved (`cmdr_operations::Operations::find_stream_left_behind`). `None` when nothing
+/// would stay behind, and whenever nobody can say. Only Windows ever finds one.
+///
+/// No deadline: it may open every item of the finished scan `preview_id`, and it stops by itself
+/// once that scan goes, taken by the transfer or dropped with its dialog.
+#[tauri::command]
+#[specta::specta]
+pub async fn find_stream_left_behind(preview_id: String, volume_id: String, dir: String) -> Option<String> {
+    let engine = crate::operations_host::operations().ok()?.clone();
+    let dir = destination_folder(&volume_id, &dir).await?;
+    tokio::task::spawn_blocking(move || engine.find_stream_left_behind(&preview_id, &volume_id, &dir))
+        .await
+        .ok()
+        .flatten()
+}
 
 /// Returns `TimedOut<bool>` so the frontend can distinguish a real "doesn't exist"
 /// from "we couldn't tell" (timeout, an SMB volume in `Disconnected` state, or a

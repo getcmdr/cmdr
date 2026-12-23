@@ -210,6 +210,7 @@ mod start_clock;
 use start_clock::StartClock;
 mod state;
 mod status_cache;
+mod stream_losses;
 mod summary;
 mod sync_primitives;
 mod synchronize;

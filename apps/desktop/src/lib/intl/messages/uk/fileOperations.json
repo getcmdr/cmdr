@@ -1649,6 +1649,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Цей диск не може зберігати додаткові дані, які деякі програми зберігають разом із файлами (альтернативні потоки даних), як-от у «{example}». Після переміщення вони зникнуть.} other {Цей диск не може зберігати додаткові дані, які деякі програми зберігають разом із файлами (альтернативні потоки даних), як-от у «{example}». У копіях їх не буде.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "Файли в цій операції",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

@@ -134,8 +134,9 @@ owns its real body. Remove a line when its body lands.
 - `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: a file takes `CopyFileExW`
   (`transfer/windows_copy.rs`: streams, attributes, block clone, SMB offload; staged, cancellable, live progress), and
   the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no alternate
-  data streams or attributes beyond Hidden (`copy/folder_metadata.rs`), and a write through the volume engine
-  (`LocalWindowsVolume::write_from_stream`, the cross-volume routes) streams the main stream only.
+  data streams (it says so only onto a drive that can't hold any, #1841) or attributes beyond Hidden
+  (`copy/folder_metadata.rs`), and a write through the volume engine (`LocalWindowsVolume::write_from_stream`, the
+  cross-volume routes) streams the main stream only.
 - `cmdr_fs::file_identity` on Windows (`file_identity/platform/windows.rs`), tasks 35 and 36: the path readers are real
   (`FileId::at`, `same_node_at`, `device_at`, through a handle), but every `Metadata` reader (`FileId::of`, `device_of`,
   `link_count`) answers `None`, since stable std's `Metadata` carries no id, serial, or link count there. So a walk's

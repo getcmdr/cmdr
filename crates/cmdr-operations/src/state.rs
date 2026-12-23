@@ -93,6 +93,8 @@ pub struct WriteOperationState {
     /// starts (`name_rules.rs::DestinationNames`), so the engine refuses one
     /// before any write instead of letting the driver strip or rewrite it.
     pub(crate) destination_names: crate::name_rules::DestinationNames,
+    /// Whether this transfer's destination drops extra data streams (`stream_losses.rs`).
+    pub(crate) destination_streams: crate::stream_losses::DestinationStreams,
     /// The question a queued operation asks when sources left while it waited:
     /// armed by `queued_sources.rs`, answered by `continue_without_gone_sources`,
     /// and abandoned by a cancel exactly like [`conflict_slot`](Self::conflict_slot).
@@ -385,6 +387,7 @@ impl WriteOperationState {
             conflict_dispatch_lock: tokio::sync::Mutex::new(()),
             refused_names: Arc::default(),
             destination_names: crate::name_rules::DestinationNames::default(),
+            destination_streams: crate::stream_losses::DestinationStreams::default(),
             sources_gone: SourcesGoneSlot::default(),
             locked_sources: LockedSourcesSlot::new(Arc::clone(&human_wait)),
             waited_in_queue: AtomicBool::new(false),

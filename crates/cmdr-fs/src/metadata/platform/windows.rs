@@ -86,19 +86,14 @@ pub(crate) fn write_xattrs(item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutco
     }
 }
 
-/// `FILE_NAMED_STREAMS`: the volume keeps alternate data streams (NTFS, ReFS; not FAT or
-/// exFAT). `winnt.h`'s value; `windows-sys` files it under a feature this crate doesn't need.
-const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
-
 /// Writes `value` as the `Zone.Identifier` stream of the open `file`, through the file's
 /// own final path. `NotApplicable` on a volume without streams.
 fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
     use std::os::windows::io::AsRawHandle as _;
-    let handle = file.as_raw_handle();
-    if !volume_keeps_streams(handle) {
+    if crate::extra_streams::volume_of_open_keeps_extra_streams(file) != Some(true) {
         return ClassOutcome::NotApplicable;
     }
-    let Some(path) = final_path_of(handle) else {
+    let Some(path) = final_path_of(file.as_raw_handle()) else {
         return ClassOutcome::Refused;
     };
     let mut stream = path.into_os_string();
@@ -115,26 +110,6 @@ fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
             ClassOutcome::Refused
         }
     }
-}
-
-fn volume_keeps_streams(handle: std::os::windows::io::RawHandle) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
-    let mut flags: u32 = 0;
-    // SAFETY: `handle` is the live handle of the open `File` the caller borrows; every
-    // buffer argument is null with a zero length, and `flags` is a live out-param.
-    let ok = unsafe {
-        GetVolumeInformationByHandleW(
-            handle,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            &raw mut flags,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    ok != 0 && flags & FILE_NAMED_STREAMS != 0
 }
 
 /// The open file's path, verbatim (`\\?\C:\…`), so past `MAX_PATH` too.

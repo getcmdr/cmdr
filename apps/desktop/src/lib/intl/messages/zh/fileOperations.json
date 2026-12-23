@@ -1647,6 +1647,10 @@
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {这个驱动器无法存储某些 App 随文件保存的额外数据（备用数据流），比如“{example}”上的。移动后，这些数据会丢失。} other {这个驱动器无法存储某些 App 随文件保存的额外数据（备用数据流），比如“{example}”上的。副本里不会有这些数据。}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
+  },
   "fileOperations.transferTree.treeLabel": "这次传输中的文件",
   "@fileOperations.transferTree.treeLabel": {
     "sourceHash": "29a637d"

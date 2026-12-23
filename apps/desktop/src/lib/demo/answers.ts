@@ -254,6 +254,8 @@ export const appAnswers = {
   estimateOperationCost: () => [],
   // The delete dialog asks on every volume; with no S3, no bucket keeps versions.
   getS3BucketVersioning: () => null,
+  // The in-memory volume's files hold nothing but their contents, so a copy loses none of them.
+  findStreamLeftBehind: none,
   getVolumeIndexStatusById: (p) => ({
     volumeId: p.volumeId as string,
     enabled: false,

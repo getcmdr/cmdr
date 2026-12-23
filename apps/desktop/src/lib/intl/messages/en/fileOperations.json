@@ -2618,6 +2618,14 @@
       "example": "one of the affected names, as it is, like \"12:30 notes.txt\""
     }
   },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {This drive can’t store the extra data some apps keep with files (alternate data streams), like with “{example}”. A move loses it.} other {This drive can’t store the extra data some apps keep with files (alternate data streams), like with “{example}”. The copies won’t have it.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "description": "WARNING line in the copy/move dialog, shown before anything is copied or moved, only on Windows, when the destination is a drive that holds file contents alone (a FAT or exFAT USB stick) and at least one of the items has an alternate data stream: a Windows feature that lets an app keep its own hidden data beside a file. The transfer still goes ahead, and the files themselves arrive whole; only that extra data doesn’t. The move branch is the serious one: the originals go, so the extra data is gone too. “alternate data streams” is the technical name for the people who know it: use Microsoft’s own term in your language, in the parentheses.",
+    "placeholders": {
+      "verb": "\"move\" for a move; anything else is a copy",
+      "example": "the name of one of the items that has such data, as it is, like \"report.docx\"; there may be more"
+    }
+  },
   "fileOperations.transferTree.treeLabel": "Files in this transfer",
   "@fileOperations.transferTree.treeLabel": {
     "description": "Screen-reader name of the live file tree in the copy/move/compress progress dialog and under a running row in the operation queue window. The tree lists every selected file and folder with its own progress. Not shown on screen. The tree also serves a compress (into a new zip), so a word wider than your “transfer” term, like “operation”, is fine.",
