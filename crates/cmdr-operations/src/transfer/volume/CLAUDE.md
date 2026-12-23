@@ -1,6 +1,6 @@
 # Cross-volume transfer (copy + move)
 
-Copy and move across every volume backend. File map: `DETAILS.md` § Files. Shared: `../CLAUDE.md`.
+File map: `DETAILS.md` § Files. Shared: `../CLAUDE.md`.
 
 - **A facade: outside code uses only `transfer::volume::<item>`**, re-exported from `mod.rs`; ❌ never widen a
   submodule.
@@ -19,9 +19,9 @@ Copy and move across every volume backend. File map: `DETAILS.md` § Files. Shar
   changes stay. A drop re-runs it WHOLE, ❌ no blind retry. Barrier first: `held_sweeps.rs`.
 - **❌ Never fabricate a destination size for the conflict dialog**: `None` (a fake `0` breaks "Overwrite all smaller").
 - **Skip the dest pre-check ONLY for a dir THIS op created** (`DirectoryCreation::Created`), ❌ never one that looks
-  empty. Every name asks `landing.rs`, and an unanswerable probe fails the item. § "Look-alike names and new-name
-  spelling".
+  empty. Every name asks `landing.rs` (§ "Look-alike names"); an unanswerable probe fails the item.
 - **EVERY folder the walk descends asks `link_cycle.rs`**: one back up its path is endless (ERR-BGEKC).
+- **An archive's links land LAST** (`links_last.rs`), ❌ nothing written or dated after one.
 - **A listed name joins ONLY as a `listed_name.rs::ListedName`**, ❌ never a raw `join` (`../x` escapes). § "Listed
   names are untrusted".
 
@@ -47,9 +47,9 @@ Copy and move across every volume backend. File map: `DETAILS.md` § Files. Shar
 - **A LOCAL `max_concurrent_ops` must ❌ NOT bound a REMOTE peer** (`copy.rs::transfer_concurrency`, ❌ never a
   `min()`). The concurrent driver SPAWNS its tasks (ERR-8MEX6), watches `stop_work`, and DRAINS on a failure, ❌ never
   aborts first. EVERY driver sets its `DriverPhase`.
-- **ONE `FileWindow` per operation** (`merge_ctx.rs::MergeCtx`), taken by every merge leaf and top-level FILE task
-  (width 1 keeps MTP serial), ❌ never per level or source. A walker ❌ never recurses holding a permit, awaits without
-  polling its leaves (`LeafPool::drive`: one may hold the share's reconnect), or returns undrained.
+- **ONE `FileWindow` per operation** (`merge_ctx.rs::MergeCtx`), taken by every merge leaf and top-level FILE task , ❌
+  never per level or source. A walker ❌ never recurses holding a permit, awaits without polling its leaves
+  (`LeafPool::drive`: one may hold the share's reconnect), or returns undrained.
 - **A failure carries its path AND side** (`transfer_error.rs::PathedVolumeError`), set where the item is known. Source
   streams go through `source_reads::watch`, ❌ never bare. § "Naming the item that failed".
 - **Test traps**: a `*_tests.rs` here is a `#[path]` CHILD (`super::` one level shallower); a `FaultyVolume` cell
