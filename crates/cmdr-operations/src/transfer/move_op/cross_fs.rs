@@ -96,6 +96,16 @@ fn holds_a_staged_file(path: &Path) -> bool {
         .unwrap_or(true)
 }
 
+/// Takes back what a stopped or failed move staged: the ledger's files and folders first, then the
+/// staging folder with whatever else is in it, in the background (it may block on a network mount).
+///
+/// ❗ In this order, ❌ never at once: on Windows two threads removing one tree trip each other, and
+/// the background removal tries once, so the folder stayed on the person's drive.
+fn clear_staging(transaction: CopyTransaction, staging_dir: PathBuf) {
+    drop(transaction);
+    remove_staging_tree_in_background(staging_dir);
+}
+
 /// Performs cross-filesystem move using atomic staging pattern.
 /// This ensures source files remain intact if the operation fails.
 /// `already_in_place`: see `move_with_rename`.
@@ -378,8 +388,7 @@ pub(in crate::transfer) fn move_with_staging(
     })();
 
     if let Err(e) = copy_result {
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir.clone());
+        clear_staging(transaction, staging_dir);
         let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
         let e = event.error.clone();
         events.emit_error(event);
@@ -412,7 +421,7 @@ pub(in crate::transfer) fn move_with_staging(
         &mut created_dirs,
         &dir_remap,
     ) {
-        remove_staging_tree_in_background(staging_dir.clone());
+        clear_staging(transaction, staging_dir);
         let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
         let e = event.error.clone();
         events.emit_error(event);
@@ -608,8 +617,7 @@ pub(in crate::transfer) fn move_with_staging(
     })();
 
     if let Err(e) = rename_result {
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir);
+        clear_staging(transaction, staging_dir);
         let event = transfer_stop_event(operation_id, WriteOperationType::Move, state, e, None);
         let e = event.error.clone();
         events.emit_error(event);

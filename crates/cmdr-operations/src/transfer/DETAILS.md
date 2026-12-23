@@ -367,6 +367,15 @@ now keeps Phase 4's result, runs Phase 5, and only then propagates. Safe by cons
 staged tree into place, so the folder is an empty shell whichever way Phase 4 ended, and `remove_dir` refuses a
 non-empty directory. Pinned by `move_op_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
 
+**A stop before Phase 4 clears the staging folder in two steps, one after the other** (`cross_fs.rs::clear_staging`):
+the `CopyTransaction`'s `Drop` net takes back the files and folders it recorded, then
+`remove_staging_tree_in_background` removes the folder with whatever is left. ❌ Never start the second while the first
+runs. Two threads removing one tree get in each other's way on Windows, the background removal gives up after one try,
+and an empty `.cmdr-staging-<op>` stayed at the destination until the next launch's sweep (verified on GitHub's
+`windows-latest`, runs 51425163201 and 51429965542, 2026-12-23). ❌ Nor leave all of it to the background thread: a quit
+or a pulled drive would then meet a full folder, which the sweep keeps (`../../DETAILS.md`). Pinned by
+`links_left_out_tests.rs::a_move_stopped_anywhere_loses_nothing`.
+
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
 tick at zero before the loop, throttled ticks inside it, and a closing tick at full — the same shape `delete/walker.rs`
 uses. It ran silently until it didn't, and the cost was a lie on every surface: the last progress the frontend had was

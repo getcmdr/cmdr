@@ -24,6 +24,7 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId,
 
 use super::copy::copy_files_with_progress_inner;
 use super::move_op::test_support::{move_with_staging, run_cross_fs_move_with};
+use crate::cancellable::staging_handover;
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::host::testing::FakeVolumes;
 use crate::journal;
@@ -427,10 +428,14 @@ async fn an_undone_move_brings_all_of_it_home(rig: &Rig) {
 
 /// A move stopped by hand, at each file it copies and at each original it clears: whatever left
 /// the source is on the drive, no staging folder stays, and an undo brings it home.
+///
+/// The staging folder is handed to its background removal empty: while the move's own ledger still
+/// deleted in there, the two met over one item, and on Windows the folder stayed.
 async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
     let sources = rig.plant();
     let before = tree(&rig.src);
     let mut stopped_after_landing = 0;
+    let mut handed_to_background = 0;
     // A real stick is slow, so it gets every fifth moment.
     let step = if rig.on_a_stick { 5 } else { 1 };
     for stop_at in (1..).step_by(step) {
@@ -444,9 +449,16 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
             stop_at,
         });
         let config = config(ConflictResolution::Stop);
+        staging_handover::take();
         let ended = move_with_staging(&*events, &op_id, &state, &sources, &rig.drive, &config, 0);
         let stopped = matches!(ended, Err(WriteOperationError::Cancelled { .. }));
         assert!(stopped || ended.is_ok(), "stop {stop_at}: {ended:?}");
+        let handed_over = staging_handover::take();
+        assert!(
+            handed_over.iter().all(Vec::is_empty),
+            "stop {stop_at}: the ledger was still to delete {handed_over:?}"
+        );
+        handed_to_background += handed_over.len();
         journal::finalize_op(
             state.scope(),
             OpKind::Move,
@@ -501,6 +513,7 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
         std::fs::create_dir_all(rig.src.join("proj/empty")).expect("the folder an undo leaves out");
     }
     assert!(stopped_after_landing > 0, "a stop met the clearing of the originals");
+    assert!(handed_to_background > 0, "a stop left a staging folder to clear");
 }
 
 /// Waits for the background cleanup of a stopped move's staging folder. A timeout says what is
