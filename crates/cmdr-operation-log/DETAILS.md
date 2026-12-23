@@ -1429,7 +1429,8 @@ op ended):
   is the reconcile's call.
 - Search coverage becomes `top_level_only(interrupted)`: rows the op never got to write are missing, and a coverage note
   it held never reached finalize, so it can't honestly claim `full`. The tree words a folder unit with no recorded
-  contents as `NotRecorded` off the same coverage (`src/tree/layout/rows.rs`).
+  contents as `NotRecorded` off the same coverage (`src/tree/layout/rows.rs`), and a renamed folder always: a rename
+  never looks inside, so ❌ it can't be called empty.
 - `operations` has no status index: the step scans it once per launch, as `ops_in_rolling_back` does (the table is small
   next to its items).
 

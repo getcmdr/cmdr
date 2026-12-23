@@ -95,6 +95,10 @@ impl Layout {
 
         let listing = size_of(&deepest);
         let unexpandable = (listing == 0).then(|| match &own {
+            // A rename journals the folder alone and never looks inside.
+            Some(facts) if owns_contents(self.kind, facts) && self.kind == OpKind::Rename => {
+                UnexpandableReason::NotRecorded
+            }
             Some(facts) if owns_contents(self.kind, facts) && self.coverage == SearchCoverage::TopLevelOnly => {
                 if self.coverage_reason == Some(SearchCoverageReason::Capped) {
                     UnexpandableReason::Capped

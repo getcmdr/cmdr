@@ -250,6 +250,30 @@ fn a_trash_of_one_folder_is_that_folder_as_the_one_top_row() {
     assert_eq!(view.rows[0].unexpandable, Some(UnexpandableReason::Capped));
 }
 
+/// A rename journals the folder alone, however much is in it, so the log can't call it empty.
+#[test]
+fn a_renamed_folder_is_never_called_empty() {
+    let j = journal();
+    j.open("op", OpKind::Rename);
+    j.record(
+        "op",
+        vec![item(
+            0,
+            EntryType::Dir,
+            RowRole::RollbackUnit,
+            ("v", "/home", "A"),
+            Some(("v", "/home", "B")),
+            None,
+        )],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+
+    assert_eq!(
+        tree(&j, "op", &request()).rows[0].unexpandable,
+        Some(UnexpandableReason::NotRecorded)
+    );
+}
+
 #[test]
 fn an_unexpandable_folder_says_why_from_the_op_coverage() {
     let j = journal();
