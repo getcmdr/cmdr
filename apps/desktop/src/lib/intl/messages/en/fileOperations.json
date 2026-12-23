@@ -2231,6 +2231,21 @@
       "count": "the same number of items (drives the singular/plural form of the noun)"
     }
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "Left {name} where it is: it’s in use, maybe by another app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "description": "One line in the bulleted list of what a cancelled copy or move’s undo left behind. This version is used when the reason applies to exactly ONE item, so the line names it. This reason: something else is using the item right now (another app has it open, or the server or system is still busy with it), and it still was after Cmdr tried several times over a few seconds. Cmdr can’t tell who is using it, hence “maybe”; nothing is wrong with the drive. The item stays where the copy or move put it. Sentence case.",
+    "placeholders": {
+      "name": "the item’s own name as it is on disk right now, e.g. invoice-2026.pdf. Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it."
+    }
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Left {countText} item where it is: it’s in use, maybe by another app.} other {Left {countText} items where they are: they’re in use, maybe by another app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "description": "The same line as fileOperations.cancelRollback.reason.inUse.named, used when the reason applies to two or more items, so it counts them instead of naming one. Two keys rather than one plural, because naming versus counting is a display choice your language’s plural categories can’t express. Sentence case.",
+    "placeholders": {
+      "countText": "how many items this reason applies to, already formatted for display (e.g. 1,234). Two or more in English, but keep the one branch: Russian and Ukrainian “one” also covers 21, 31, and so on",
+      "count": "the same number of items (drives the singular/plural form of the noun)"
+    }
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Couldn’t remove {name}, an unfinished copy left at the destination. It’s safe to delete, and Cmdr tries again the next time it connects there.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "description": "Last line of the toast after a cancelled copy or move, when Cmdr’s own half-written working file is still sitting at the destination because the drive or server answered and wouldn’t let Cmdr take it away (usually a file a stopped write still holds open). This version is used when there is exactly ONE, so the line names it. What {name} holds is a scratch name Cmdr invented, like holiday.jpg.cmdr-tmp-4d1f9c, and naming it is the point: it is what the user would look for at the destination. This is NOT one of the deliberate choices the fileOperations.cancelRollback.reason.* lines describe: those are Cmdr protecting the user’s files, this is Cmdr’s own leftover that it couldn’t clear yet, so it reads as a straight account rather than as care. The second sentence carries two claims that must both stay true. (a) Deleting it by hand loses nothing, because the file it was copying is still whole at the source. (b) Cmdr asks once more a few seconds later on its own, and after that the next time it connects to that drive or server (a reconnect, or the next launch), so say \"the next time it connects\", never a time. Stay conversational and never use the words \"error\" or \"failed\". Sentence case.",

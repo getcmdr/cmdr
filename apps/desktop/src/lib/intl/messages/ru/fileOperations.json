@@ -1413,6 +1413,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "Оставлено на месте: {name}. Объект сейчас используется, возможно, другим приложением.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Оставлено на месте: {countText} объект, который сейчас используется, возможно, другим приложением.} few {Оставлено на месте: {countText} объекта, которые сейчас используются, возможно, другим приложением.} many {Оставлено на месте: {countText} объектов, которые сейчас используются, возможно, другим приложением.} other {Оставлено на месте: {countText} объекта, которые сейчас используются, возможно, другим приложением.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Не удалось убрать незавершенную копию в месте назначения: {name}. Ее можно спокойно удалить, а Cmdr попробует еще раз, когда в следующий раз подключится туда.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

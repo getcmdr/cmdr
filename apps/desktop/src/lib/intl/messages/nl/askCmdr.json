@@ -1440,6 +1440,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} ongemoeid gelaten: in gebruik, misschien door een andere app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} onderdeel ongemoeid gelaten: in gebruik, misschien door een andere app.} other {{countText} onderdelen ongemoeid gelaten: in gebruik, misschien door een andere app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kon {countText} {count, plural, one {groep} other {groepen}} niet ongedaan maken. Het bewerkingenlogboek heeft de details.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

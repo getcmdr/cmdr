@@ -1436,6 +1436,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} lämnades som den är: den används, kanske av en annan app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} objekt lämnades som det är: det används, kanske av en annan app.} other {{countText} objekt lämnades som de är: de används, kanske av en annan app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kunde inte ångra {countText} {count, plural, one {omgång} other {omgångar}}. Detaljerna finns i åtgärdsloggen.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

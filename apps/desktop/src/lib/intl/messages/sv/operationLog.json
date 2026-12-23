@@ -261,6 +261,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Det här användes, kanske av en annan app, så Cmdr lät det vara.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr kunde inte se i åtgärdsloggen exakt var det här objektet ligger, så Cmdr lät det vara.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

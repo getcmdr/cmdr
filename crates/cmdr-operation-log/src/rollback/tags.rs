@@ -39,7 +39,8 @@ pub(super) async fn restore_tags(
     let live = match answer {
         Some(Ok(value)) => value,
         Some(Err(VolumeError::NotFound(_))) => return vanished_item(&[(&*volume, app)]),
-        Some(Err(_)) | None => return ItemResult::Skipped(SkipReason::Failed),
+        Some(Err(e)) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
+        None => return ItemResult::Skipped(SkipReason::Failed),
     };
     match live.as_deref() {
         Some(value) if value == tags.after.as_slice() => {}
@@ -60,6 +61,7 @@ pub(super) async fn restore_tags(
     {
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => vanished_item(&[(&*volume, app)]),
-        Err(_) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
+        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

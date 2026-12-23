@@ -260,6 +260,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Esto estaba en uso, quizá por otra app, así que Cmdr lo dejó como estaba.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr no pudo saber por el registro de operaciones dónde está exactamente este elemento, así que lo dejó como estaba.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

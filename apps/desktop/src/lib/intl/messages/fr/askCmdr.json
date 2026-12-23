@@ -1438,6 +1438,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} laissé tel quel : il est utilisé, peut-être par une autre app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} élément laissé tel quel : il est utilisé, peut-être par une autre app.} many {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.} other {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr n’a pas pu annuler {countText} {count, plural, one {lot} many {lots} other {lots}}. L’historique des opérations donne les détails.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

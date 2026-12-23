@@ -26159,6 +26159,12 @@ export type SkipReason =
    */
   | 'locked'
   /**
+   *  Something else held the item (another app has it open, or the system called it
+   *  busy) and still did when the undo last tried. It retries first
+   *  (`rollback/in_use.rs`), so this is never a first answer.
+   */
+  | 'inUse'
+  /**
    *  The row's stored path names no place undo can act on (relative text, a `..`
    *  name, or anything else the typed app path refuses), so the undo never touches
    *  it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.

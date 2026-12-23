@@ -447,6 +447,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "c6a72f2"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} se quedó como está: está en uso, quizá por otra app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "a24fd54"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} elemento se quedó como está: está en uso, quizá por otra app.} many {{countText} elementos se quedaron como están: están en uso, quizá por otra app.} other {{countText} elementos se quedaron como están: están en uso, quizá por otra app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "4f50559"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr no pudo deshacer {countText} {count, plural, one {lote} many {lotes} other {lotes}}. El registro de operaciones tiene los detalles.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "7e9182d"

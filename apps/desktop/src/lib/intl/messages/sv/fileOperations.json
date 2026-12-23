@@ -1415,6 +1415,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} lämnades där den ligger: den används, kanske av en annan app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} objekt lämnades där det ligger: det används, kanske av en annan app.} other {{countText} objekt lämnades där de ligger: de används, kanske av en annan app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Det gick inte att radera {name}, en ofullständig kopia som blev kvar på målplatsen. Du kan radera den utan risk, och Cmdr försöker igen nästa gång Cmdr ansluter dit.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

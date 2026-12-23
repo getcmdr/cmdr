@@ -260,6 +260,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Položka se používala, možná jinou aplikací, proto ji Cmdr nechal na místě.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr z historie operací nepoznal, kde přesně tato položka je, takže ji nechal beze změny.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

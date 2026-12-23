@@ -1414,6 +1414,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "„{name}” változatlan maradt: használatban van, talán egy másik app használja.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} elem változatlan maradt: használatban van, talán egy másik app használja.} other {{countText} elem változatlan maradt: használatban vannak, talán egy másik app használja őket.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Nem sikerült eltávolítani: „{name}”. Ez egy hiányos másolat, amely a célhelyen maradt. Nyugodtan törölheted, a Cmdr pedig újra megpróbálja, amikor legközelebb kapcsolódik oda.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

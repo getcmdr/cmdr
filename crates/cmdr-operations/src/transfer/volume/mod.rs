@@ -173,6 +173,11 @@ mod forward_volume_tests;
 #[path = "faulty_volume_test_support.rs"]
 mod faulty_volume;
 
+/// A volume on which something else holds a path (`HeldVolume`).
+#[cfg(test)]
+#[path = "held_volume_test_support.rs"]
+pub(crate) mod held_volume;
+
 /// A destination's flush report parks its task on the destination (ERR-Z3MBR).
 #[cfg(test)]
 mod flush_wait_tests;

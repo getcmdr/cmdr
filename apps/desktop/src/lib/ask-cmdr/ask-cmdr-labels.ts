@@ -552,6 +552,10 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
     named: 'askCmdr.renameUndo.skipReason.vanished.named',
     counted: 'askCmdr.renameUndo.skipReason.vanished.counted',
   },
+  inUse: {
+    named: 'askCmdr.renameUndo.skipReason.inUse.named',
+    counted: 'askCmdr.renameUndo.skipReason.inUse.counted',
+  },
   // Only a REMOVAL meets a lock it can't clear, and a rename's undo renames back.
   locked: null,
   // Only undoing a copy or a compress checks an original, and a rename's undo renames back.

@@ -259,6 +259,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "這個項目當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒有動它。",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr 無法從操作記錄確定這個項目的確切位置，所以讓它維持原樣。",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

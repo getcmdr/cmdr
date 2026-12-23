@@ -259,6 +259,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "这一项当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没有动它。",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

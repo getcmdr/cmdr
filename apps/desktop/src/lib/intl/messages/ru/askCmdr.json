@@ -1434,6 +1434,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Оставлено как есть: {name}. Объект сейчас используется, возможно, другим приложением.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Оставлено как есть: {countText} объект, который сейчас используется, возможно, другим приложением.} few {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.} many {Оставлено как есть: {countText} объектов, которые сейчас используются, возможно, другим приложением.} other {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не удалось отменить {countText} {count, plural, one {пакет} few {пакета} many {пакетов} other {пакета}}. Подробности в журнале операций.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

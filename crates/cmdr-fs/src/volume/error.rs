@@ -637,6 +637,15 @@ impl VolumeError {
         self.raw_os_error().map(OsErrorClass::of_code)
     }
 
+    /// Whether something else holds the item right now, so the same request may well go
+    /// through a moment later: a typed refusal ([`FileInUse`](Self::FileInUse),
+    /// [`DeletePending`](Self::DeletePending)) or a code whose class says so.
+    #[must_use]
+    pub fn is_in_use(&self) -> bool {
+        matches!(self, Self::FileInUse(_) | Self::DeletePending(_))
+            || self.os_class().is_some_and(OsErrorClass::is_in_use)
+    }
+
     /// `, errno=13` for a log line when the variant carries an errno, and nothing otherwise.
     #[must_use]
     pub fn errno_field(&self) -> ErrnoField {

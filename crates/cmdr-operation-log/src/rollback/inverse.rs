@@ -116,7 +116,7 @@ async fn landed_file_unchanged(
         // Already gone ⇒ the desired end state already holds (idempotent), as long
         // as the volume still reaches the path.
         Err(VolumeError::NotFound(_)) => return Err(missing_item(&[(volume, app)])),
-        Err(_) => return Err(ItemResult::Skipped(SkipReason::Failed)),
+        Err(e) => return Err(ItemResult::Skipped(SkipReason::of_refusal(&e))),
     };
     // It must be the very node the op landed, when the op recorded which: a file
     // saved over the copy since can share its size and date.
@@ -139,7 +139,7 @@ fn removal_verdict(removed: Result<(), ActRefusal>, volume: &dyn Volume, path: &
         Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Locked),
         // Only an attributes write answers it; a removal that did would have changed nothing.
         Err(ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Drift),
-        Err(ActRefusal::Volume(_)) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
 }
 
@@ -174,7 +174,7 @@ async fn remove_dir_if_empty(
             removal_verdict(removed, &*volume, app)
         }
         Ok(_) => ItemResult::Skipped(SkipReason::DirNotEmpty),
-        Err(_) => ItemResult::Skipped(SkipReason::Failed),
+        Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
 }
 
@@ -195,7 +195,7 @@ async fn landed_node_holds(volume: &dyn Volume, path: &AppPath, unit: &RollbackU
         Ok(Some(live)) if live == recorded => Ok(()),
         Ok(Some(_)) => Err(SkipReason::Drift),
         Ok(None) => Err(SkipReason::UnverifiablePrecondition),
-        Err(_) => Err(SkipReason::Failed),
+        Err(e) => Err(SkipReason::of_refusal(&e)),
     }
 }
 
@@ -234,10 +234,10 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
             return match to_volume.get_metadata(to_app).await {
                 Ok(_) => missing_item(&sides),
                 Err(VolumeError::NotFound(_)) => vanished_item(&sides),
-                Err(_) => ItemResult::Skipped(SkipReason::Failed),
+                Err(e) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
             };
         }
-        Err(_) => return ItemResult::Skipped(SkipReason::Failed),
+        Err(e) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
     };
     // It must be the very node the op left there, when the op recorded which: the
     // Trash gives a freed name to the next item trashed under it, and a folder's
@@ -294,6 +294,7 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
             ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
         }
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&sides),
-        Err(_) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
+        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

@@ -37,7 +37,7 @@ pub(super) async fn restore_attributes(
     let live = match volume.read_attributes(path).await {
         Ok(state) => state,
         Err(VolumeError::NotFound(_)) => return vanished_item(&[(&*volume, path)]),
-        Err(_) => return ItemResult::Skipped(SkipReason::Failed),
+        Err(e) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
     };
     let recorded_kind = match unit.entry_type {
         EntryType::Dir => EntryKind::Directory,
@@ -71,6 +71,7 @@ pub(super) async fn restore_attributes(
         Err(ActRefusal::Volume(VolumeError::PermissionDenied { .. })) if live.system_locked => {
             ItemResult::Skipped(SkipReason::Locked)
         }
-        Err(_) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
+        Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Failed),
     }
 }

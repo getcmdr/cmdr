@@ -1418,6 +1418,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} laissé sur place : il est utilisé, peut-être par une autre app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} élément laissé sur place : il est utilisé, peut-être par une autre app.} many {{countText} éléments laissés sur place : ils sont utilisés, peut-être par une autre app.} other {{countText} éléments laissés sur place : ils sont utilisés, peut-être par une autre app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr n’a pas pu supprimer {name}, une copie incomplète restée à destination. Vous pouvez la supprimer sans risque, et Cmdr réessaiera la prochaine fois qu’il se connectera à cet endroit.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

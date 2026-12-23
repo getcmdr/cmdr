@@ -171,6 +171,14 @@ impl OsErrorClass {
         platform::code_of(self)
     }
 
+    /// Whether something else holds the item right now, so the same call may well go
+    /// through a moment later: [`Busy`](Self::Busy) or
+    /// [`InUseByAnotherApp`](Self::InUseByAnotherApp).
+    #[must_use]
+    pub fn is_in_use(self) -> bool {
+        matches!(self, Self::Busy | Self::InUseByAnotherApp)
+    }
+
     /// Whether this means "the link went away", not "the request was refused".
     ///
     /// The one transport set: the transfer engine's per-file retry and outage wait,

@@ -206,6 +206,20 @@ describe('readCancelRollback', () => {
       expect(refused?.reasons).toContain('Couldn’t undo report.pdf. Its drive may be disconnected or read-only.')
     })
 
+    it('says an item in use is in use, and never blames the drive', () => {
+      const one = readCancelRollback(
+        rollback({ outcome: 'partiallyRolledBack', reversed: 10, skips: [skip('inUse', 1, 'café.jpg')] }),
+        'copy',
+      )
+      expect(one?.reasons).toEqual(['Left café.jpg where it is: it’s in use, maybe by another app.'])
+      expect(one?.level).toBe('warn')
+      const several = readCancelRollback(
+        rollback({ outcome: 'partiallyRolledBack', reversed: 10, skips: [skip('inUse', 1234)] }),
+        'copy',
+      )
+      expect(several?.reasons).toEqual(['Left 1,234 items where they are: they’re in use, maybe by another app.'])
+    })
+
     it('never uses the words error or failed in front of a person', () => {
       const readout = readCancelRollback(
         rollback({ outcome: 'partiallyRolledBack', reversed: 1, skips: [skip('failed', 7)] }),
@@ -242,6 +256,8 @@ describe('readCancelRollback', () => {
         'restoreTargetOccupied',
         'dirNotEmpty',
         'failed',
+        'locked',
+        'inUse',
       ]
       for (const reason of reasons) {
         const readout = readCancelRollback(

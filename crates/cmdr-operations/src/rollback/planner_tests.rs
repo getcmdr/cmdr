@@ -15,6 +15,7 @@ mod control_tests;
 mod copy_original_tests;
 mod dir_sweep_tests;
 mod escape_names_tests;
+mod in_use_tests;
 mod landed_node_tests;
 mod lifecycle_tests;
 mod page_error_tests;

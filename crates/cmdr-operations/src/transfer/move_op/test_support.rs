@@ -13,6 +13,11 @@ pub(crate) fn make_state(engine: &TestOperations, progress_interval_ms: u64) -> 
     Arc::new(engine.new_operation_state(std::time::Duration::from_millis(progress_interval_ms)))
 }
 
+/// The wind-down of an operation nobody stops, for a cell that reverses a bare ledger.
+pub(crate) fn winding_down() -> WindDown {
+    WindDown::of(&make_state(&TestOperations::new(), 0))
+}
+
 /// A sink that answers a Locked-items question with `answer`, from inside its
 /// emit, the way a surface may.
 pub(crate) fn answering_sink(state: &Arc<WriteOperationState>, answer: LockedSourcesAnswer) -> Arc<CollectorEventSink> {

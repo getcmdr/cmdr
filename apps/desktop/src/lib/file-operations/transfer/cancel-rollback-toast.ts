@@ -100,6 +100,10 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
     named: 'fileOperations.cancelRollback.reason.locked.named',
     counted: 'fileOperations.cancelRollback.reason.locked.counted',
   },
+  inUse: {
+    named: 'fileOperations.cancelRollback.reason.inUse.named',
+    counted: 'fileOperations.cancelRollback.reason.inUse.counted',
+  },
   alreadyGone: null,
   // Only the journal's restore-move (an undo of a FINISHED move, trash, or rename) reports it;
   // an in-flight reversal reads a missing item as `alreadyGone`.
@@ -132,10 +136,11 @@ function reasonLine(group: SkipBreakdown): string | null {
  * Every other reason is Cmdr protecting something, which is `info`; `failed`
  * means the undo asked and was turned down, which is worth a colour that says
  * "look at this" and may be worth retrying once the drive is back. `locked` is
- * turned down too: a lock only an administrator can lift.
+ * turned down too (a lock only an administrator can lift), and so is `inUse`.
  */
 function levelFor(skips: SkipBreakdown[]): NonErrorToastLevel {
-  return skips.some((group) => group.reason === 'failed' || group.reason === 'locked') ? 'warn' : 'info'
+  const turnedDown: SkipReason[] = ['failed', 'locked', 'inUse']
+  return skips.some((group) => turnedDown.includes(group.reason)) ? 'warn' : 'info'
 }
 
 /**

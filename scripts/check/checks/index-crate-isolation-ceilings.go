@@ -656,13 +656,19 @@ var surfaceGuardedCrates = []struct {
 		// initiators started. `recent_operations` pages by offset (a page shifts when
 		// an op lands) and `search_operations` takes one initiator and orders by end
 		// time; the keyset over the table's own columns belongs beside the schema.
+		//
+		// Raised 98 -> 99 on 2026-12-23 for an item something else holds (#2230): in
+		// `rollback`, `InUseWaits`, how long a reversal waits before it tries such an item
+		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
+		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
+		// points on the same file.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 98,
+			SubsystemItems: 99,
 		},
 	},
 	{

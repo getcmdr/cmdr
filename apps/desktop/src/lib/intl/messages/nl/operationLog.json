@@ -262,6 +262,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Dit onderdeel was in gebruik, misschien door een andere app, dus Cmdr heeft het laten staan.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr kon uit het bewerkingenlogboek niet precies opmaken waar dit onderdeel staat, dus heeft het dit ongemoeid gelaten.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

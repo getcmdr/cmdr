@@ -738,6 +738,38 @@ fork any of them.
    three case-sensitive `InMemoryVolume` cells that must skip and keep the occupant's bytes, and a macOS cell on the
    real (case-insensitive) temp dir that must restore a case-only file and folder rename.
 
+### An item something else holds
+
+Another app has the file open, a server is still closing it, a scanner is reading it: the volume answers "in use"
+(`VolumeError::is_in_use`: `FileInUse`, `DeletePending`, or a code whose `OsErrorClass::is_in_use`, `EBUSY` and Windows'
+sharing and lock violations). Most holders let go within a second, so the undo tries again before it reports
+`SkipReason::InUse` (`src/rollback/in_use.rs`):
+
+- **On the spot**, up to three more times, after 50, 150, and 300 ms.
+- **Once more at the end** of the file rows, after a one-second wait and before the folder sweep, so a file that goes
+  then doesn't leave its folder behind. Held-back items stay in memory, 10,000 at most; past that an item is reported
+  right away.
+
+❗ **A retry is the whole item again, through `reverse_item`**: identity, snapshot, original, restore target, and only
+then the act. Whoever held the file may have saved over it, and ❌ a loop around the bare act would delete that. A pause
+parks before each try, a stop ends the waiting within 25 ms.
+
+**The waiting is bounded over the run**: the tries on the spot share three seconds per phase (files, then folders), so
+thousands of held files cost one extra call each, never half a second each.
+
+Not every item gets every try (`Retries::of`):
+
+- **Renames and attributes changes only on the spot**: their neighbours' undo depends on the order (a name another
+  rename frees, access a folder gives back).
+- **Folders only on the spot**: they already go last, deepest first.
+- **A compress's archive only at the end**: each try checks every original it packed, which can take minutes.
+- **A restore to another volume not at all**: it copies the file home and then deletes it here. When that delete met the
+  holder, a second run would find its own copy at home and report the place as taken. It's still reported as `InUse`.
+
+On a stop, what was held back is recorded as `InUse` (it was), and the item the stop interrupted as nothing. The
+in-flight reversals use the same waits: `crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with
+that identity".
+
 ### What counts as already gone
 
 An item a volume answers `NotFound` about (or `exists` false) is `SkipReason::AlreadyGone`, which counts as reversed:
@@ -1783,7 +1815,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 97
+`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 99
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -1794,7 +1826,8 @@ and raised by two for where an item landed (`query::landed_at` and its answer `L
 other read answers by an item's DESTINATION, and the rule that keeps the answer honest (a row speaks only for the node
 it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
 raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
-neither the offset-paged recent feed nor the single-initiator, end-ordered search answers
+neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
+waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds")
 (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
 (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
 caller. By module:

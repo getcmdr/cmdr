@@ -58,8 +58,8 @@
       "property": "fuzz:write_sequences",
       "why": "the volume rollback counts its first entry reversed without removing it, so the outcome says rolled back while a new file stays",
       "file": "crates/cmdr-operations/src/transfer/volume/cleanup.rs",
-      "find": "let result = reverse_written_file(&runtime, volume, &entry).await;",
-      "replace": "let result = if tally.processed() == 0 { ItemResult::Reversed } else { reverse_written_file(&runtime, volume, &entry).await };",
+      "find": "Box::pin(reverse_written_file(&runtime, volume, &entry))",
+      "replace": "{ let first = tally.processed() == 0; let (runtime, entry) = (&runtime, &entry); Box::pin(async move { if first { ItemResult::Reversed } else { reverse_written_file(runtime, volume, entry).await } }) }",
       "input": "fuzz/seeds/write_sequences/a-rollback-after-the-first-landing-takes-it-back",
       "expect": "a rollback left new files"
     },

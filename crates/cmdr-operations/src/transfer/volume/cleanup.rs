@@ -17,7 +17,9 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::in_flight_temps;
 use super::super::super::ledger::{WrittenFile, WrittenIdentity};
-use super::super::super::reversal::{PresentRecheck, ReversalTally, drained, recheck_volume, recheck_volume_link};
+use super::super::super::reversal::{
+    PresentRecheck, ReversalTally, drained, recheck_volume, recheck_volume_link, with_retries,
+};
 use super::super::super::state::{WindDown, WriteOperationState};
 use super::super::super::types::{
     StagedLeftoverFate, StagedLeftovers, WriteOperationError, WriteOperationPhase, WriteOperationType,
@@ -34,7 +36,7 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{ConnectionState, EntryKind, Volume, VolumeError};
-use cmdr_operation_log::rollback::ItemResult;
+use cmdr_operation_log::rollback::{InUseWaits, ItemResult};
 use cmdr_operation_log::types::SkipReason;
 
 use cmdr_fs::staging::STAGING_TEMP_MARKER as TEMP_INFIX;
@@ -70,6 +72,9 @@ const STALE_TEMP_MIN_AGE: Duration = Duration::from_secs(60 * 60);
 /// bar drains over the LEDGER's own length, so it reaches zero whether an entry was removed,
 /// left alone, or refused to go. What got left, and why, comes back in the returned
 /// [`ReversalTally`].
+///
+/// A file something else holds is tried again on the spot, then once more after every other
+/// file and before the folders (`reversal.rs`), each time rechecked first.
 #[allow(
     clippy::too_many_arguments,
     reason = "Needs the full progress state at cancellation time to emit reverse progress"
@@ -108,6 +113,10 @@ pub(super) async fn volume_rollback_with_progress(
     };
     emit(None, files_at_cancel, bytes_at_cancel);
 
+    let stop = || wind_down.stop_requested();
+    let mut waits = InUseWaits::default();
+    let mut held: Vec<WrittenFile<AppPathBuf>> = Vec::new();
+
     // Delete newest first, draining the ledger as they go. The intent is read
     // BEFORE the pop: an entry taken off the ledger and then left standing would
     // be a file on the volume nothing claims any more.
@@ -119,6 +128,12 @@ pub(super) async fn volume_rollback_with_progress(
                 tally.processed(),
                 paths_to_process,
             );
+            // These were found in use, whatever the stop left unlooked at.
+            for file in &held {
+                tally.record_named(ItemResult::Skipped(SkipReason::InUse), || {
+                    label_of(&file.path).unwrap_or_default()
+                });
+            }
             tally.mark_canceled();
             return tally;
         }
@@ -128,7 +143,15 @@ pub(super) async fn volume_rollback_with_progress(
         };
         // Rechecked here, one item before the act — ❌ never in a batch, where a
         // verification would age while other items were processed.
-        let result = reverse_written_file(&runtime, volume, &entry).await;
+        let result = with_retries(&mut waits, wind_down, || {
+            Box::pin(reverse_written_file(&runtime, volume, &entry))
+        })
+        .await;
+        if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
+            // Its last try comes once the others are done, so it isn't decided yet.
+            held.push(entry);
+            continue;
+        }
         tally.record_named(result, || label_of(&entry.path).unwrap_or_default());
 
         // Throttled progress events with decreasing values. The counters advance
@@ -147,17 +170,37 @@ pub(super) async fn volume_rollback_with_progress(
         }
     }
 
+    if !held.is_empty() {
+        let mut trying = InUseWaits::settle(&stop).await;
+        for file in &held {
+            trying = trying && !stop();
+            let result = if trying {
+                reverse_written_file(&runtime, volume, file).await
+            } else {
+                ItemResult::Skipped(SkipReason::InUse)
+            };
+            tally.record_named(result, || label_of(&file.path).unwrap_or_default());
+        }
+        if !trying {
+            tally.mark_canceled();
+            return tally;
+        }
+    }
+
     // Prune the directories this operation newly created, deepest-first.
     // `created_dirs` is in creation order (shallowest first), so iterating in
     // reverse empties leaves before their parents are tried.
+    let mut waits = InUseWaits::default();
     for dir in created_dirs.iter().rev() {
         if wind_down.stop_requested() {
             tally.mark_canceled();
             return tally;
         }
-        tally.record_named(prune_created_dir_if_empty(&runtime, volume, dir).await, || {
-            label_of(dir).unwrap_or_default()
-        });
+        let result = with_retries(&mut waits, wind_down, || {
+            Box::pin(prune_created_dir_if_empty(&runtime, volume, dir))
+        })
+        .await;
+        tally.record_named(result, || label_of(dir).unwrap_or_default());
     }
 
     // The frame that lands on zero, so a run whose last items fell inside the
@@ -182,7 +225,10 @@ async fn reverse_written_file(
                 LogPrivate::file_path(&entry.path),
                 e = LogError(e)
             );
-            ItemResult::Skipped(SkipReason::UnverifiablePrecondition)
+            ItemResult::Skipped(match e.is_in_use() {
+                true => SkipReason::InUse,
+                false => SkipReason::UnverifiablePrecondition,
+            })
         }
     };
     let written_at = &entry.path;
@@ -232,7 +278,7 @@ fn removal_result(path: &AppPath, removed: Result<(), RemovalRefused>) -> ItemRe
                 LogPrivate::file_path(path),
                 e = LogError(&e)
             );
-            ItemResult::Skipped(SkipReason::Failed)
+            ItemResult::Skipped(SkipReason::of_refusal(&e))
         }
     }
 }
@@ -485,7 +531,7 @@ async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, 
                         LogPrivate::dir_path(dir_app),
                         LogError(&e)
                     );
-                    ItemResult::Skipped(SkipReason::Failed)
+                    ItemResult::Skipped(SkipReason::of_refusal(&e))
                 }
             }
         }
@@ -504,7 +550,7 @@ async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, 
                 LogPrivate::dir_path(dir_app),
                 LogError(&e)
             );
-            ItemResult::Skipped(SkipReason::Failed)
+            ItemResult::Skipped(SkipReason::of_refusal(&e))
         }
     }
 }

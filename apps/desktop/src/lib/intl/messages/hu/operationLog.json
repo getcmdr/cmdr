@@ -260,6 +260,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Ez használatban volt, talán egy másik app használta, ezért a Cmdr nem nyúlt hozzá.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "A Cmdr a műveletnaplóból nem tudta pontosan megállapítani, hol van ez az elem, ezért nem nyúlt hozzá.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

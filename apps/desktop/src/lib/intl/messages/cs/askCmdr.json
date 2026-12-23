@@ -1434,6 +1434,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Cmdr nechal položku „{name}“ beze změny: používá se, možná jinou aplikací.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Cmdr nechal {countText} položku beze změny: používá se, možná jinou aplikací.} few {Cmdr nechal {countText} položky beze změny: používají se, možná jinou aplikací.} many {Cmdr nechal {countText} položky beze změny: používají se, možná jinou aplikací.} other {Cmdr nechal {countText} položek beze změny: používají se, možná jinou aplikací.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr nemohl odvolat {countText} {count, plural, one {dávku} few {dávky} many {dávky} other {dávek}}. Podrobnosti najdete v historii operací.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

@@ -263,6 +263,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Das Objekt wurde gerade verwendet, vielleicht von einer anderen App, deshalb hat Cmdr es behalten.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr konnte aus dem Vorgangsprotokoll nicht genau erkennen, wo sich dieses Objekt befindet, und hat es deshalb unverändert gelassen.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

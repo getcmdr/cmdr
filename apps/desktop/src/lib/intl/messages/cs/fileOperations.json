@@ -1414,6 +1414,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "Cmdr nechal položku „{name}“ na místě: používá se, možná jinou aplikací.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Cmdr nechal {countText} položku na místě: používá se, možná jinou aplikací.} few {Cmdr nechal {countText} položky na místě: používají se, možná jinou aplikací.} many {Cmdr nechal {countText} položky na místě: používají se, možná jinou aplikací.} other {Cmdr nechal {countText} položek na místě: používají se, možná jinou aplikací.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Nedokončenou kopii „{name}“ v cíli se nepodařilo odstranit. Můžete ji bez obav smazat a Cmdr to zkusí znovu, až se tam příště připojí.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

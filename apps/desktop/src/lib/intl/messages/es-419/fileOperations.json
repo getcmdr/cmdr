@@ -255,6 +255,14 @@
   "@fileOperations.cancelRollback.reason.failed.counted": {
     "sourceHash": "1b072fe"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} se quedó donde está: está en uso, quizá por otra app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "6c6443a"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} elemento se quedó donde está: está en uso, quizá por otra app.} many {{countText} elementos se quedaron donde están: están en uso, quizá por otra app.} other {{countText} elementos se quedaron donde están: están en uso, quizá por otra app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "9747143"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr no pudo eliminar {name}, una copia parcial que se quedó en el destino. Puedes borrarla sin problema, y Cmdr lo volverá a intentar la próxima vez que se conecte a ese lugar.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "f06c777"

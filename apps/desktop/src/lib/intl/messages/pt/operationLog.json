@@ -261,6 +261,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Este item estava em uso, talvez por outro app, então o Cmdr não mexeu nele.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "O Cmdr não conseguiu saber pelo registro de operações onde exatamente este item está, então não mexeu nele.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

@@ -195,9 +195,9 @@ explains why the history engine's loop has the same shape.
 
 **One vocabulary with the history path.** `operation_log::rollback::verify_snapshot` decides what "the size changed"
 means for both, and the verdicts are `SkipReason`s (`Drift`, `UnverifiablePrecondition`, `RestoreTargetOccupied`,
-`DirNotEmpty`, `AlreadyGone`, `Failed`, `Locked`). ❌ Don't fork either: a user shouldn't meet two answers to one
-question. Locally the node id is checked first (exact), then the size through `verify_snapshot`; on a volume the size is
-all there is.
+`DirNotEmpty`, `AlreadyGone`, `Failed`, `Locked`, `InUse`). ❌ Don't fork either: a user shouldn't meet two answers to
+one question. Locally the node id is checked first (exact), then the size through `verify_snapshot`; on a volume the
+size is all there is.
 
 **`AlreadyGone` counts as reversed**, not as a skip: the end state the reversal wanted already holds, and a person
 doesn't need telling about it.
@@ -212,6 +212,15 @@ reversal then removes goes the same way. A plain item costs exactly the removal 
 (`schg`, root-only) is `SkipReason::Locked`. ❌ Never clear inside `LocalPosixVolume::delete`: that's also F8's path,
 and F8 must never unlock the user's own file. Why and how: `crates/cmdr-fs/DETAILS.md` § "`metadata`: what a copy keeps,
 and when it goes on".
+
+**What something else holds is tried again.** `EBUSY`, a Windows sharing violation, and a server's "in use" mostly pass
+within a second, so all three reversals try such a file again on the spot, then once more after every other file and
+before the folders; a folder is tried again on the spot. Waits, bounds, and the why are the history engine's
+(`cmdr_operation_log::rollback::InUseWaits`; `crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
+❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run`, `with_retries` for a volume, and
+`try_held_once_more`): a file replaced while it was held stays. A stop ends the waiting at once, and a file already
+found held is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`),
+because no portable test can make the OS call a file busy.
 
 **The move path carries a SECOND guard**, the one the history engine pins alongside the recheck: the restore is
 non-destructive. `fs::rename` replaces its target silently and there is no backup to put back, so an original source

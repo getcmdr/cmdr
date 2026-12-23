@@ -260,6 +260,10 @@
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
   },
+  "operationLog.skipReason.inUse": "Mục này đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr giữ nguyên nó.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
+  },
   "operationLog.skipReason.unreadablePath": "Cmdr không xác định được chính xác vị trí của mục này từ nhật ký thao tác, nên giữ nguyên mục này.",
   "@operationLog.skipReason.unreadablePath": {
     "sourceHash": "9fc06ef"

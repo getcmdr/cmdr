@@ -23,7 +23,7 @@ use crate::durability::flush_touched_directories;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::locked_sources::{LockedScan, plan_locked_local};
-use crate::state::{OperationIntent, WriteOperationState};
+use crate::state::{OperationIntent, WindDown, WriteOperationState};
 use crate::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use crate::types::{
     CancelRollback, SourceItemOutcome, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
@@ -411,7 +411,7 @@ pub(super) fn move_with_rename(
     // so we must emit the event here.
     if let Err(WriteOperationError::Cancelled { .. }) = &result {
         let rollback = match state.intent().load() {
-            OperationIntent::RollingBack => move_tx.rollback().into_cancel_rollback(),
+            OperationIntent::RollingBack => move_tx.rollback(&WindDown::of(state)).into_cancel_rollback(),
             _ => CancelRollback::none(),
         };
 
@@ -441,7 +441,7 @@ pub(super) fn move_with_rename(
             operation_id,
             move_tx.renamed_items().count()
         );
-        let rollback = move_tx.rollback().into_cancel_rollback();
+        let rollback = move_tx.rollback(&WindDown::of(state)).into_cancel_rollback();
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,

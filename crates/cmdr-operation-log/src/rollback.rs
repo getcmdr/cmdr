@@ -437,6 +437,8 @@ pub async fn execute_rollback_with_selection(
         writer,
         op_id: &original.op_id,
     };
+    let mut waits = InUseWaits::default();
+    let mut held_back = HeldBack::default();
     let mut before = i64::MAX;
     'pages: loop {
         // Also asked per page, not only per item: a narrow selection over a big op
@@ -521,7 +523,7 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.announce(runner, Some(&unit));
             }
-            let result = reverse_item(volumes, runner, original.kind, &unit, packed).await;
+            let result = reverse_with_retries(volumes, runner, original.kind, &unit, packed, &mut waits).await;
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
             // reason the skip column exists to explain, and an unrecorded item is one
@@ -530,6 +532,11 @@ pub async fn execute_rollback_with_selection(
                 canceled = true;
                 break 'pages;
             }
+            // Something else still holds it: it goes to the end of the line, undecided, so
+            // the bar doesn't count it yet.
+            let Some(unit) = held_back.keep(original.kind, unit, &result) else {
+                continue;
+            };
             if credits {
                 stand.credit(&unit);
             }
@@ -538,6 +545,40 @@ pub async fn execute_rollback_with_selection(
         // Flush this page's side-effects durably (bounded memory: never buffer the
         // whole op's inverse rows; and a crash mid-stream leaves the inverse op's
         // recorded outcomes for the reconcile to read).
+        acc.flush(writer, inverse_op_id, &original.operation_id());
+    }
+
+    // What something else held gets its last try here, before the folders that would
+    // otherwise stay for it. After a stop or an unread page nothing is tried any more, but
+    // each was found in use, so each is recorded as that.
+    if !held_back.is_empty() {
+        let mut trying = !read_failed && !canceled && InUseWaits::settle(&|| runner.should_stop()).await;
+        for (tried, unit) in held_back.into_units().iter().enumerate() {
+            if tried > 0 && tried % ROLLBACK_PAGE as usize == 0 {
+                acc.flush(writer, inverse_op_id, &original.operation_id());
+            }
+            let mut result = ItemResult::Skipped(SkipReason::InUse);
+            if trying {
+                runner.wait_while_paused().await;
+                trying = !runner.should_stop();
+            }
+            if trying {
+                let credits = credits_progress(original.kind, unit);
+                if credits {
+                    stand.announce(runner, Some(unit));
+                }
+                result = reverse_item(volumes, runner, original.kind, unit, packed).await;
+                if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
+                    // The stop answered, not the item.
+                    trying = false;
+                    result = ItemResult::Skipped(SkipReason::InUse);
+                } else if credits {
+                    stand.credit(unit);
+                }
+            }
+            acc.record(unit, result);
+        }
+        canceled |= !trying && !read_failed;
         acc.flush(writer, inverse_op_id, &original.operation_id());
     }
 
@@ -552,6 +593,7 @@ pub async fn execute_rollback_with_selection(
     // launch's reconcile reads "nothing came back" and resets the op to rollbackable.
     if !canceled && !read_failed {
         deferred_dirs.sort_by_key(|u| std::cmp::Reverse(stored_depth(&u.source_path)));
+        let mut waits = InUseWaits::default();
         for (swept, unit) in deferred_dirs.iter().enumerate() {
             if swept > 0 && swept % ROLLBACK_PAGE as usize == 0 {
                 acc.flush(writer, inverse_op_id, &original.operation_id());
@@ -569,7 +611,7 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.announce(runner, Some(unit));
             }
-            let result = reverse_item(volumes, runner, original.kind, unit, packed).await;
+            let result = reverse_with_retries(volumes, runner, original.kind, unit, packed, &mut waits).await;
             // As in the file loop: a skip that coincides with a stop IS the stop, so it
             // records nothing (no held-back folder with a stored reason).
             if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
@@ -696,6 +738,7 @@ pub(crate) mod action_table;
 mod attributes;
 mod bookkeeping;
 mod gate;
+mod in_use;
 mod inverse;
 mod live_roots;
 mod order;
@@ -714,6 +757,8 @@ use bookkeeping::{InverseTotals, RunAcc, finalize_inverse, inverse_planned_item_
 pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };
+pub use in_use::InUseWaits;
+use in_use::{HeldBack, reverse_with_retries};
 use inverse::reverse_item;
 use live_roots::LiveRoots;
 pub use order::undo_order;

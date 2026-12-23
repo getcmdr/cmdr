@@ -184,6 +184,8 @@ export function skipReasonNotice(reason: SkipReason): MessageKey {
       return 'operationLog.skipReason.failed'
     case 'locked':
       return 'operationLog.skipReason.locked'
+    case 'inUse':
+      return 'operationLog.skipReason.inUse'
     case 'unreadablePath':
       return 'operationLog.skipReason.unreadablePath'
     case 'targetChanged':

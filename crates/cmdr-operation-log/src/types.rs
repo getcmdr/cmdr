@@ -293,6 +293,10 @@ token_enum! {
         /// process can't clear (`schg`, which only root can), so it can't be removed.
         /// A user flag or an ACL the copy carried over is cleared, never reported here.
         Locked => "locked",
+        /// Something else held the item (another app has it open, or the system called it
+        /// busy) and still did when the undo last tried. It retries first
+        /// (`rollback/in_use.rs`), so this is never a first answer.
+        InUse => "in_use",
         /// The row's stored path names no place undo can act on (relative text, a `..`
         /// name, or anything else the typed app path refuses), so the undo never touches
         /// it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -312,6 +316,13 @@ token_enum! {
         /// everything in it is one. Only a transfer's `source_item_done` carries it; no
         /// rollback stores it.
         NoContent => "no_content",
+    }
+}
+
+impl SkipReason {
+    /// Why an item a volume refused stays: held by something else, or not doable.
+    pub fn of_refusal(refused: &cmdr_fs::volume::VolumeError) -> Self {
+        if refused.is_in_use() { Self::InUse } else { Self::Failed }
     }
 }
 

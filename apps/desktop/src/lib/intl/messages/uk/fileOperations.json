@@ -1413,6 +1413,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "Залишено на місці: {name}. Цей елемент зараз використовується, можливо, іншою програмою.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Залишено на місці: {countText} елемент, який зараз використовується, можливо, іншою програмою.} few {Залишено на місці: {countText} елементи, які зараз використовуються, можливо, іншою програмою.} many {Залишено на місці: {countText} елементів, які зараз використовуються, можливо, іншою програмою.} other {Залишено на місці: {countText} елемента, які зараз використовуються, можливо, іншою програмою.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Не вдалося видалити незавершену копію в місці призначення: {name}. Її можна видалити без ризику, а Cmdr спробує ще раз, коли наступного разу підʼєднається туди.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

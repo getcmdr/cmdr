@@ -1418,6 +1418,14 @@
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
   },
+  "fileOperations.cancelRollback.reason.inUse.named": "Habe {name} am neuen Ort gelassen: das Objekt wird gerade verwendet, vielleicht von einer anderen App.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Habe {countText} Objekt am neuen Ort gelassen: es wird gerade verwendet, vielleicht von einer anderen App.} other {Habe {countText} Objekte am neuen Ort gelassen: sie werden gerade verwendet, vielleicht von einer anderen App.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
+  },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr konnte {name} nicht entfernen: eine unvollständige Kopie, die am Ziel geblieben ist. Du kannst sie gefahrlos löschen, und Cmdr versucht es erneut, wenn es sich das nächste Mal mit dem Ziel verbindet.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
     "sourceHash": "dbf80b7"

@@ -1436,6 +1436,14 @@
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
   },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Habe {name} unverändert gelassen: das Objekt wird gerade verwendet, vielleicht von einer anderen App.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Habe {countText} Objekt unverändert gelassen: es wird gerade verwendet, vielleicht von einer anderen App.} other {Habe {countText} Objekte unverändert gelassen: sie werden gerade verwendet, vielleicht von einer anderen App.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr konnte {countText} {count, plural, one {Gruppe} other {Gruppen}} nicht widerrufen. Details stehen im Vorgangsprotokoll.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"
