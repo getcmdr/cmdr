@@ -702,7 +702,9 @@ there; Cmdr says it, twice:
   with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
   them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
   drops streams.
-- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not.
+- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not. A move notes each
+  file that went that way (`DestinationStreams::note_copied_without`), so its original stays for its streams even where
+  the drive keeps them: the dialog never warns about such a drive.
 - **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
   only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.
 - Pinned on the Windows lane by `stream_losses_tests.rs` (whose sweep cells play the streams, so they run everywhere)

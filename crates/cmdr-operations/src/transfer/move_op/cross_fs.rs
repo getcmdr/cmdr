@@ -830,7 +830,7 @@ pub(super) fn move_with_staging(
 
     state.count_files_left_out(scan_result.files.iter().map(|file| file.path.as_path()));
     let unreached = state.unreached_as_skipped();
-    if !config.warned_of_lost_streams && !state.destination_streams.keeps_all_at(destination) {
+    if !config.warned_of_lost_streams {
         state.metadata_losses.streams_stayed_with_their_originals();
     }
     // Emit completion. The move succeeded; anything the sweep left behind rides

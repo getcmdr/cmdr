@@ -149,6 +149,33 @@ fn an_original_that_would_lose_streams_goes_only_after_a_warning() {
     }
 }
 
+/// A drive that keeps streams still gets none of a file `CopyFileExW` couldn't copy there: the
+/// plain copy that stands in for it carries the file's own bytes alone, and no dialog can have
+/// said so before.
+#[test]
+fn an_original_copied_without_its_streams_stays_on_a_drive_that_keeps_them_too() {
+    let dir = TestDir::new("stream_losses_plain_copy");
+    let (src, dst) = (dir.join("src"), dir.join("dst"));
+    fs::create_dir(&src).expect("src");
+    fs::create_dir(&dst).expect("dst");
+    let picks = ["tagged and whole.txt", "tagged.txt", "plain.txt"].map(|name| src.join(name));
+    for pick in &picks {
+        fs::write(pick, "same").expect("a file");
+    }
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    state.destination_streams.keep_all_for_test();
+    state.destination_streams.pretend_for_test(pretended_streams);
+    for copied_plainly in &picks[1..] {
+        state.destination_streams.note_copied_without(copied_plainly);
+    }
+
+    let done = move_to(&state, &picks, &dst, false);
+
+    assert_eq!(picks.each_ref().map(|pick| pick.exists()), [false, true, false]);
+    assert_eq!(done.appeared_during_move.map(|left| left.streams_kept_count), Some(1));
+}
+
 /// A Cancel counts every original that's still in its place: the ones the sweep never reached,
 /// and the ones it went past because they stay for their streams or because they changed.
 #[test]

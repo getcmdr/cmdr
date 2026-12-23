@@ -19,12 +19,14 @@
 //! **A copy onto a drive that keeps streams pays one volume question, ❌ nothing per file**
 //! ([`DestinationStreams`]): only a drive that drops them makes the engine list a source's streams.
 
+use std::collections::HashSet;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::extra_streams::{holds_extra_stream_at, try_holds_extra_stream_at, volume_keeps_extra_streams};
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// What this operation's destination does with extra streams, asked once per operation (the
 /// destination folder and everything under it sit on one filesystem).
@@ -33,6 +35,9 @@ use cmdr_fs::extra_streams::{holds_extra_stream_at, try_holds_extra_stream_at, v
 pub(crate) struct DestinationStreams {
     /// `Some(None)` once asked: a volume that can't say.
     keeps: OnceLock<Option<bool>>,
+    /// Originals whose copy got their own bytes alone, whatever the volume keeps
+    /// ([`Self::note_copied_without`]).
+    copied_without: Mutex<HashSet<PathBuf>>,
     #[cfg(test)]
     pretended: OnceLock<fn(&Path) -> io::Result<bool>>,
 }
@@ -53,11 +58,18 @@ impl DestinationStreams {
         self.keeps_at(landing) == Some(true)
     }
 
+    /// `original` was copied by the plain loop, which leaves every stream behind (Windows, where
+    /// `CopyFileExW` can't copy to that place).
+    #[allow(dead_code, reason = "only Windows' native copy has the plain loop stand in for it")]
+    pub(crate) fn note_copied_without(&self, original: &Path) {
+        self.copied_without.lock_ignore_poison().insert(original.to_path_buf());
+    }
+
     /// Whether a move to `landing` loses something for good when it deletes `original`, a file or a
     /// folder, by its own streams right now. ❗ Any doubt is a yes, unlike [`Self::drops_at`]'s: a volume
     /// that can't say, and an original whose streams didn't list. One that's gone has none left.
     pub(crate) fn would_lose(&self, landing: &Path, original: &Path) -> bool {
-        if self.keeps_all_at(landing) {
+        if self.keeps_all_at(landing) && !self.copied_without.lock_ignore_poison().contains(original) {
             return false;
         }
         match self.streams_of(original) {
@@ -78,6 +90,12 @@ impl DestinationStreams {
     #[cfg(test)]
     pub(crate) fn drop_all_for_test(&self) {
         let _ = self.keeps.set(Some(false));
+    }
+
+    /// Plays an NTFS disk, for an OS whose volumes can't say.
+    #[cfg(test)]
+    pub(crate) fn keep_all_for_test(&self) {
+        let _ = self.keeps.set(Some(true));
     }
 
     /// Plays NTFS originals, for an OS or a failure that has none: `streams_of` answers for each.
