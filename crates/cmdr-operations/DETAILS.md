@@ -1377,8 +1377,8 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   person's batch, which would also change how links, protected files, and Locked items are answered. An agent's tool
   passes its own `StartAnswers` to `start_renames`, so its batch never waits for a person, and refuses a folder that
   holds protected entries before anything moves (§ "An agent's write: answers at start"); a review approved in the app
-  passes none. A single rename a person starts (`start_rename_as_move`, or the dialog's `start_rename_by_move`) keeps
-  its config's policy, and merges; one with an agent's initiator answers for itself and never merges
+  passes none. A single rename a person starts (`rename/as_move.rs`, or the dialog's `start_rename_by_move`) keeps its
+  config's policy, and merges; one with an agent's initiator answers for itself and never merges
   (`rename/single_as_move_tests.rs`), and `rename_items` sends its lone copying row through `start_renames` too. ❗ A
   swap (`a ↔ b`) is left out: it would need a temporary name, and a move onto a FOLDER that's still there merges into
   it. `RenamesStarted::swaps_left_out` counts its rows; the review's apply (`apply_bulk_rename`) hands the count to the

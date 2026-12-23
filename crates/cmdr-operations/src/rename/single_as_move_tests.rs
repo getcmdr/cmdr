@@ -12,7 +12,7 @@ use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::types::Initiator;
 
-use super::start_rename_as_move;
+use super::as_move::start_rename_as_move;
 use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::testing::TestOperations;
 

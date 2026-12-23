@@ -27,8 +27,8 @@ use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
 use super::routed_writes::{route_serving, routed_mutation_refusal};
-use super::target_names::FolderClash;
 use super::types::{ReadOnlySide, WriteOperationType};
+use as_move::start_rename_as_move;
 use cmdr_archive::mutator::Changeset;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -36,6 +36,7 @@ use cmdr_fs::volume::{RenameWork, Volume};
 use cmdr_operation_log::types::{Initiator, OpKind, OperationId};
 use landing::{ForcedLanding, Landing, forced_landing};
 
+mod as_move;
 mod bulk;
 mod landing;
 mod preflight;
@@ -500,70 +501,6 @@ struct VolumeSnapshot {
     is_dir: bool,
     size: Option<i64>,
     mtime: Option<i64>,
-}
-
-/// Starts the background move a rename that copies runs as
-/// (`routing/renames.rs`): `from` moves into `to`'s folder under `to`'s name. A
-/// confirmed replace (`force`) runs under Overwrite.
-///
-/// Anything else meets a clash only by a race, since the name was checked free just
-/// above. A person's then asks, and a folder merges, as their moves do. ❗ An agent's
-/// answers for itself (`StartAnswers`): nobody may be there to ask, so what met the taken
-/// name stays where it is, and two folders never merge, `force` or not.
-async fn start_rename_as_move(
-    engine: &super::Operations,
-    from: &AppPath,
-    to: &AppPath,
-    force: bool,
-    volume_id: &str,
-    initiator: Initiator,
-) -> Result<(), MutationError> {
-    let events = engine
-        .host()
-        .operation_sink()
-        .ok_or_else(|| MutationError::Unexpected {
-            detail: "the operation manager isn't ready to start a move".into(),
-        })?;
-    let parent = to.parent().ok_or(MutationError::CantRenameVolumeRoot)?;
-    let by_agent = initiator != Initiator::User;
-    let config = super::types::VolumeCopyConfig {
-        conflict_resolution: if force {
-            super::types::ConflictResolution::Overwrite
-        } else {
-            super::types::ConflictResolution::Stop
-        },
-        answers: (by_agent && !force).then(super::types::StartAnswers::skipping_clashes),
-        ..super::types::VolumeCopyConfig::default()
-    }
-    .held_to_its_answers();
-    let folder_clash = if by_agent {
-        FolderClash::Skip
-    } else {
-        FolderClash::Merge
-    };
-    engine
-        .start_renames_by_move(
-            events,
-            volume_id.to_string(),
-            vec![(from.to_owned(), app_name_of(to))],
-            parent.wire().into_owned(),
-            config,
-            folder_clash,
-            initiator,
-            None,
-        )
-        .await
-        .map(|started| {
-            log::info!(
-                target: "volume",
-                "rename of {} runs as move {} on '{volume_id}'",
-                LogPrivate::path(from),
-                started.operation_id
-            );
-        })
-        .map_err(|e| MutationError::Unexpected {
-            detail: cmdr_fs::error_detail::ErrorDetail::after("the move a rename runs as couldn't start: ", e),
-        })
 }
 
 /// Where a volume rename of `from` to `to` really lands (`look_alike.rs`).
