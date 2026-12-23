@@ -185,7 +185,8 @@ impl CoveredHalf {
         if self.entries.is_empty() {
             self.entries = other.entries;
         } else if !other.entries.is_empty() {
-            self.entries = ranking::merge_ranked(self.entries, other.entries, query, path_prefix, ctx);
+            self.entries =
+                ranking::merge_ranked(self.entries, other.entries, query, path_prefix, &ctx.rules, ctx.weights);
             self.entries.truncate(query.effective_limit());
         }
         self

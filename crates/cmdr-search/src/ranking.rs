@@ -33,7 +33,6 @@ use cmdr_fs::path_hash::{PrehashedState, hash_path};
 use rayon::prelude::*;
 
 use super::arena::{SearchIndex, hash_path_from_index};
-use super::context::SearchContext;
 use super::name_rules::NameRules;
 use super::query::to_index_relative;
 use super::types::{PatternType, SearchQuery, SearchResultEntry, SearchSort};
@@ -334,14 +333,13 @@ pub(crate) fn merge_ranked(
     b: Vec<SearchResultEntry>,
     query: &SearchQuery,
     path_prefix: &str,
-    ctx: &SearchContext<'_>,
+    rules: &NameRules,
+    weights: &ImportanceWeights,
 ) -> Vec<SearchResultEntry> {
-    let stem = stem_for(query, &ctx.rules);
-    let case_insensitive = query
-        .case_sensitive
-        .map_or(ctx.rules.case_insensitive_by_default, |on| !on);
+    let stem = stem_for(query, rules);
+    let case_insensitive = query.case_sensitive.map_or(rules.case_insensitive_by_default, |on| !on);
     let weight_of = |entry: &SearchResultEntry| {
-        if ctx.weights.is_empty() {
+        if weights.is_empty() {
             return 0.0;
         }
         // Weights are keyed on the index's own paths. A file takes its folder's, a folder its own.
@@ -354,7 +352,7 @@ pub(crate) fn merge_ranked(
             Some(("", _)) | None => "/",
             Some((folder, _)) => folder,
         };
-        ctx.weights.weight_for_hash(hash_path(folder))
+        weights.weight_for_hash(hash_path(folder))
     };
     // Bigger is better, and `None` is last: an unknown size or date leads in neither direction.
     let key = |entry: &SearchResultEntry| -> (MatchQuality, Option<f64>) {
