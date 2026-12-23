@@ -102,7 +102,7 @@ pub use boundary::{
 pub use confirmer::{AddedFormatMemo, ArchiveConfirmer};
 pub use read::{
     ArchiveByteSource, ArchiveEntryReader, ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveIndexCache, ArchiveNode,
-    BytesSource, DEFAULT_TAIL_CACHE_LEN, HeaderTarget, LinkPointsAt, LocalFileSource, QuarantineReason, SanitizedName,
+    BytesSource, DEFAULT_TAIL_CACHE_LEN, LinkPointsAt, LocalFileSource, QuarantineReason, SanitizedName,
     SubtreeExtractReader, SubtreeMember, TailCachedSource, TarCodec, format_for_name, format_for_path,
     sanitize_entry_name,
 };

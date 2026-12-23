@@ -51,9 +51,7 @@ pub(super) enum Plan {
 /// encrypted entry without one is `Encrypted` (the prompt), but only for a
 /// cipher this reader can decrypt.
 pub(super) fn plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
-    let entry = entries
-        .get(index)
-        .ok_or_else(|| corrupt("an entry index out of range"))?;
+    let entry = entry_at(entries, index)?;
     match entry.kind {
         Kind::Symlink => Ok(Plan::Nothing),
         Kind::Dir => Err(ArchiveError::IsADirectory(entry.name.clone())),
@@ -64,27 +62,24 @@ pub(super) fn plan(entries: &[Entry], index: usize, has_password: bool) -> Resul
     }
 }
 
-/// What reading the target of the RAR 4 link at `index` streams: its own stored
-/// data. A link is never part of a solid group, which holds regular files alone.
+fn entry_at(entries: &[Entry], index: usize) -> Result<&Entry, ArchiveError> {
+    entries.get(index).ok_or_else(|| corrupt("an entry index out of range"))
+}
+
+/// What reading the target of the RAR 4 link at `index` streams: its own stored data.
 pub(super) fn link_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
-    let entry = entries
-        .get(index)
-        .ok_or_else(|| corrupt("an entry index out of range"))?;
+    let entry = entry_at(entries, index)?;
     if entry.method != Method::Stored {
         return Err(ArchiveError::Unsupported("a compressed RAR link".to_string()));
     }
     servable_size(entry, true, has_password)?;
     stored_fits(entry)?;
-    Ok(Plan::Data {
-        run: vec![index],
-        codec: None,
-    })
+    let run = vec![index];
+    Ok(Plan::Data { run, codec: None })
 }
 
 fn data_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
-    let entry = entries
-        .get(index)
-        .ok_or_else(|| corrupt("an entry index out of range"))?;
+    let entry = entry_at(entries, index)?;
     let start = entry
         .group_start
         .ok_or_else(|| corrupt("a solid member with no earlier member to continue"))?;
@@ -226,7 +221,7 @@ pub(super) fn crypts_for(
 ) -> Result<Vec<Option<Crypt>>, ArchiveError> {
     run.iter()
         .map(|&at| {
-            let entry = entries.get(at).ok_or_else(|| corrupt("an entry index out of range"))?;
+            let entry = entry_at(entries, at)?;
             let Some(encryption) = &entry.encryption else {
                 return Ok(None);
             };
@@ -448,7 +443,7 @@ fn unpack_run(
 ) -> Result<bool, ArchiveError> {
     let members = run
         .iter()
-        .map(|at| entries.get(*at).ok_or_else(|| corrupt("an entry index out of range")))
+        .map(|at| entry_at(entries, *at))
         .collect::<Result<Vec<&Entry>, ArchiveError>>()?;
     if crypts.len() != members.len() {
         return Err(corrupt("a run whose decryption doesn't match its members"));

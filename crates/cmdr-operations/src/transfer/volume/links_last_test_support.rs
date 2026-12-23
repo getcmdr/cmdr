@@ -24,8 +24,8 @@ use cmdr_fs::volume::{
 use cmdr_local::LocalVolume;
 use unicode_normalization::UnicodeNormalization;
 
-use super::super::copy::copy_volumes_with_progress;
-use super::super::transfer_error::WriteFailure;
+use super::copy::copy_volumes_with_progress;
+use super::transfer_error::WriteFailure;
 use crate::event_sinks::CollectorEventSink;
 use crate::host::OperationEventSink;
 use crate::state::WriteOperationState;
@@ -106,6 +106,20 @@ impl Scene {
         state: &Arc<WriteOperationState>,
         events: Arc<dyn OperationEventSink>,
     ) -> Result<(), WriteFailure> {
+        self.copy_as("archive-links-op", inner, dest, policy, state, events)
+            .await
+    }
+
+    /// [`Self::copy_with`] as the operation `id`, for one with a row in the history.
+    pub(crate) async fn copy_as(
+        &self,
+        id: &str,
+        inner: &[&str],
+        dest: Arc<dyn Volume>,
+        policy: ConflictResolution,
+        state: &Arc<WriteOperationState>,
+        events: Arc<dyn OperationEventSink>,
+    ) -> Result<(), WriteFailure> {
         let sources: Vec<PathBuf> = inner
             .iter()
             .map(|inner| match *inner {
@@ -120,7 +134,7 @@ impl Scene {
         };
         copy_volumes_with_progress(
             events,
-            "archive-links-op",
+            id,
             state,
             self.source(),
             &crate::testing::app_paths_of(&sources),
@@ -134,8 +148,13 @@ impl Scene {
     /// Everything beside `out/`: what no extract may touch, however the archive is made.
     pub(crate) fn around(&self) -> Vec<Seen> {
         let mut seen = Vec::new();
-        look(&self.dir, Path::new(""), &mut seen);
-        seen.retain(|seen| !seen.path.starts_with("out") && !seen.path.as_os_str().is_empty());
+        for entry in std::fs::read_dir(&*self.dir).expect("list") {
+            let name = entry.expect("an entry").file_name();
+            if name != "out" {
+                look(&self.dir, name.as_ref(), &mut seen);
+            }
+        }
+        seen.sort_by(|a, b| a.path.cmp(&b.path));
         seen
     }
 }
