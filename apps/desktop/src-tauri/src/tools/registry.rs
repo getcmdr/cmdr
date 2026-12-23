@@ -466,10 +466,12 @@ macro_rules! mcp_tools {
                 pane_inside: None,
                 write: None,
             };
-            // Only under a grant, where `admit` asks where the pane is.
+            // Only under a grant, where `admit` asks where the pane is. The turn is held to the end of the call.
+            let _turn = super::granted::pane_turn(ctx, &facts, name).await?;
+            let mut held = None;
             if ctx.scope().is_some() && super::granted::asks_about_the_pane(&facts) {
                 validate_params(name, params)?;
-                facts.pane_inside = super::granted::pane_inside(app, ctx, name, params).await;
+                held = super::granted::judge_the_pane(app, ctx, name, params, &mut facts).await?;
             }
             let verdict = super::policy::admit(ctx.caller(), &facts);
             if let super::policy::Verdict::Refuse(refusal) = verdict {
@@ -493,7 +495,7 @@ macro_rules! mcp_tools {
             let (params, ctx, verdict): (&Value, &ToolCtx, _) = match cleared {
                 Some(cleared) => {
                     typed = std::borrow::Cow::Owned(cleared.params);
-                    walked = ctx.having_walked(cleared.walked).having_asked(cleared.asked);
+                    walked = ctx.having_walked(cleared.walked).having_asked(cleared.asked).holding(held);
                     (&typed, &walked, cleared.verdict)
                 }
                 None => {

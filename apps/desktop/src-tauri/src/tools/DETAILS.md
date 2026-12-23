@@ -418,6 +418,13 @@ hands a granted call to `clear`.
   or a Windows `~1` short name, is judged by the name the folder lists (`respelled`).
 - **The walked places ride along** (`WalkedPlaces` in `CallCtx`), so `list_dir` and `folder_sizes` list the place the door
   resolved and don't walk again.
+- **A link says nothing about what it leads to.** An agent can put one to anywhere in a folder of its own, so no answer to
+  a scoped caller tells a link to a folder from a dead one (`ToolCtx::reads_through_links`, the crate's `LinkRows`):
+  `list_dir`, `list_pane_files`, `propose_rename_plan`, and `multi_rename`, which reads no media fields off one either. ❗ A
+  new tool that lists entries or stats one has to ask the same.
+- **What a place shows can come from elsewhere, so it's outside** (`shows_what_isnt_there`,
+  `reads_a_part_behind_a_link`): a repository's branches and history under `.git` (git takes the nearest repository above, or
+  the one a `.git` file names), a backup's snapshots, and a RAR archive with a link beside it that could be a later part.
 - **`..` past the edge refuses**, for a write too, and nobody is asked: only looking could say where it leads, so there's no
   honest question to put.
 
@@ -436,21 +443,40 @@ hands a granted call to `clear`.
 
 **A pane tool** (`reach: Pane`) needs everything it acts on, lands in, or writes to inside (`granted::pane_places`), judged
 before the window hears of the call. One place outside refuses `paneOutsideGrant`; a missing fact refuses `paneUnknown`.
-The facts come from the window's own mirror (`PaneStateStore`), never from the disk:
+The facts come from the window, never from the disk (`granted/window.rs`):
+
+- **The window is asked first** (`mcp-panes-now`): it pushes both panes and their tabs, and says where each pane is and which
+  one has focus. A pane its mirror contradicts, or a window that doesn't answer, is unknown. The mirror alone trails by a
+  debounce, doesn't cover every kind of pane, and takes `sort` or `set_view_mode` for a focus change the window never made.
+- **One granted pane call at a time** (`pane_turn`), from the judgement to the answer: two steps back at once are each fine
+  alone. A `Sensitive` one doesn't take the turn, since a person can take minutes to answer.
+- **The handler holds the pane to what was judged** (`HeldPane`, `ToolCtx::refuse_if_the_pane_moved`, `paneMoved`): the
+  folder for `mkdir`, `mkfile`, `multi_rename`, and `list_pane_files`, the entries too for `tag`, and the one entry for
+  `open_under_cursor` (`onlyPath`, checked by the window as it opens).
+- **A pane's own write is judged like the path tools'** (`pane_write`): in the folder a link leads the pane to, never over a
+  place outside, and only when undo can reverse it. What would ask there refuses `needsPerson`: a pane tool has no question of
+  its own, and `create_folder` does.
+
+What each one touches:
+
 
 - `copy`, `move`, and `compress` need BOTH panes: their dialog writes into the other one, and what it reports names it.
 - `nav_back` and `nav_forward` read `TabInfo.history`, the two folders one step away, which the frontend pushes for this.
 - `open_under_cursor` is judged where the cursor's row leads; `mkdir`, `mkfile`, and `tag` by each entry they write.
+- `sort` and `set_view_mode` are pane tools: they name a pane, and a sort by tags reads its files.
 - `select_volume` lands on the volume's last-used folder, which only the window knows, so the whole volume has to be
-  inside. `tab reopen` and a folder-wide tag rename are unknown for the same reason.
+  inside, and the window gets the judged volume's id alone. `tab reopen` and a folder-wide tag rename are unknown for the same reason.
 - `tab close` counts every tab it could land on.
-- ⚠️ The mirror can trail the window by a moment, so a person navigating as an agent calls can put one pane action in the
-  folder they moved to. The dialogs a person confirms still stand (`docs/threat-model.md` § Other local processes).
+- ⚠️ A person navigating in the moment between the judgement and the window's own step can still put one step (`nav_back`,
+  `scroll_to`, a dialog that opens) in the folder they moved to. Nothing is written there, and the dialogs a person confirms
+  still stand (`docs/threat-model.md` § Other local processes).
 
 **What a grant can't filter yet refuses.** An entry whose answer names places the door doesn't judge declares
 `Reach::Unscoped(reason)`, and a `Filters` one stays `Pending` until its milestone. `compare_folders`,
 `propose_suggestions`, and `unlock` are `Unscoped` because they go past their path fields: down into folders the grant
-leaves out, or naming another archive in a refusal.
+leaves out, or naming another archive in a refusal. So is `propose_server`: it says when a server is saved already, and
+rewrites a waiting suggestion by its id. `remove_manual_server` asks a person about a server nobody saved too, so only a yes
+says which exist.
 
 **`ToolCtx` can't be built half-right.** Its caller, agent, scope, and walked places are private, and each constructor sets
 them from one source: `for_socket` takes the lookup whole, so a granted caller always comes with its scope, and nobody

@@ -33,6 +33,7 @@ use crate::grants::{AgentCall, Lookup};
 use crate::test_support::TestDir;
 use crate::ui_state::PaneStateStore;
 use crate::ui_state::dialog_state::SoftDialogTracker;
+use crate::ui_state::pane_state::PaneState;
 
 /// Every place a walk was about to look at, in order.
 #[derive(Clone, Default)]
@@ -124,7 +125,29 @@ pub(super) struct Rig {
     root: PathBuf,
     scope: AgentScope,
     volumes: VolumeFacts,
+    window: Arc<Mutex<Window>>,
     _dir: TestDir,
+}
+
+/// What the window does when it's asked where its panes are.
+#[derive(Clone)]
+pub(super) enum Window {
+    /// The mirror is right: it answers what the store holds.
+    AsMirrored,
+    /// It shows this, and pushes it when asked, whatever the store held until then.
+    Shows(Box<Shown>),
+    /// It says the left pane is here, and its push never lands.
+    SaysLeftIsAt(String),
+    /// It can't say.
+    Breaks,
+}
+
+/// Both panes, and the one with focus.
+#[derive(Clone)]
+pub(super) struct Shown {
+    pub(super) focused: &'static str,
+    pub(super) left: PaneState,
+    pub(super) right: PaneState,
 }
 
 /// The home every rig starts with.
@@ -232,6 +255,8 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         .build()
         .expect("a mock window");
     app.state::<SoftDialogTracker>().register_known(Vec::new());
+    let window = Arc::new(Mutex::new(Window::AsMirrored));
+    answer_for_the_window(&app, &window);
     Rig {
         app,
         touched,
@@ -239,7 +264,38 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         root,
         scope: AgentScope::new(Arc::new(resolved), ground),
         volumes,
+        window,
         _dir: dir,
+    }
+}
+
+/// Plays the window's half of the round trips a pane tool makes before it acts.
+fn answer_for_the_window(app: &App<MockRuntime>, window: &Arc<Mutex<Window>>) {
+    use tauri::Emitter;
+    for event in ["mcp-panes-now", "mcp-sync-state", "mcp-scroll-to"] {
+        let (handle, window) = (app.handle().clone(), window.clone());
+        app.listen_any(event, move |asked| {
+            let asked: Value = serde_json::from_str(asked.payload()).expect("a payload");
+            let store = handle.state::<PaneStateStore>();
+            let window = window.lock().expect("no poison in a test").clone();
+            if let Window::Shows(shown) = &window {
+                store.set_left(shown.left.clone());
+                store.set_right(shown.right.clone());
+            }
+            let (focused, left) = match &window {
+                Window::Shows(shown) => (shown.focused.to_string(), shown.left.path.clone()),
+                Window::SaysLeftIsAt(left) => (store.get_focused_pane(), left.clone()),
+                Window::AsMirrored | Window::Breaks => (store.get_focused_pane(), store.get_left().path),
+            };
+            let answer = serde_json::json!({
+                "requestId": asked["requestId"],
+                "ok": !matches!(window, Window::Breaks),
+                "focused": focused,
+                "left": left,
+                "right": store.get_right().path,
+            });
+            handle.emit("mcp-response", answer).expect("the answer goes out");
+        });
     }
 }
 
@@ -338,6 +394,22 @@ impl Rig {
 
     pub(super) fn scope(&self) -> &AgentScope {
         &self.scope
+    }
+
+    /// What the window does from now on.
+    pub(super) fn window(&self, window: Window) {
+        *self.window.lock().expect("no poison in a test") = window;
+    }
+
+    /// How often `event` reached the window, from now on.
+    pub(super) fn heard(&self, event: &'static str) -> Arc<Mutex<Vec<Value>>> {
+        let heard = Arc::new(Mutex::new(Vec::new()));
+        let into = heard.clone();
+        self.app.listen_any(event, move |event| {
+            let payload = serde_json::from_str(event.payload()).unwrap_or(Value::Null);
+            into.lock().expect("no poison in a test").push(payload);
+        });
+        heard
     }
 
     pub(super) fn volumes(&self) -> &VolumeFacts {

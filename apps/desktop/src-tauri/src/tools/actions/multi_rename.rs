@@ -580,6 +580,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         .volume_id
         .clone()
         .ok_or_else(|| ToolError::internal("The pane's volume isn't available yet"))?;
+    ctx.refuse_if_the_pane_moved(&state.path, &[])?;
     let paths = pane_target_paths(app, &pane, &state, request.names.as_deref()).await?;
     let folder = read_on_volume(&state.path)
         .map_err(|why| ToolError::internal(format!("The pane's folder isn't a place Cmdr can name: {why}")))?;

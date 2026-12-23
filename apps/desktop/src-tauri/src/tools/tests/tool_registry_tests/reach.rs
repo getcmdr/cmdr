@@ -11,8 +11,6 @@ use crate::tools::{Reach, ToolId, tool_reach};
 /// Names and touches no place.
 const EXPECTED_NOTHING_REACH_TOOL_NAMES: &[&str] = &[
     "toggle_hidden",
-    "set_view_mode",
-    "sort",
     "switch_pane",
     "swap_panes",
     "quit",
@@ -80,6 +78,8 @@ const EXPECTED_PANE_REACH_TOOL_NAMES: &[&str] = &[
     "tab",
     "go_to_latest_download",
     "list_pane_files",
+    "sort",
+    "set_view_mode",
 ];
 
 /// How a scope-filtering tool's filter stands. `Pending` until the commit that implements the filter sets it

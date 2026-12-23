@@ -20,6 +20,7 @@ use crate::security_log::{ContentTool, SecurityEvent};
 use crate::test_mode::{self, AutomatedRun};
 
 mod tool_ctx;
+pub(super) use tool_ctx::HeldPane;
 pub use tool_ctx::ToolCtx;
 
 /// Who's calling a tool. Decides what [`admit`] answers, what a dialog says about who started it, what
@@ -105,7 +106,8 @@ pub struct CallFacts {
     pub reach: Reach,
     /// Whether the pane (and a navigating tool's destination) is inside the scope; `None` when a fact is missing.
     pub pane_inside: Option<bool>,
-    /// The write's judgement, once the dispatch made one.
+    /// The write's judgement, once the dispatch made one: a path tool's, or what a pane tool writes with
+    /// nobody asked.
     pub write: Option<WriteJudgement>,
 }
 
@@ -243,7 +245,16 @@ fn admit_socket(standing: Standing, facts: &CallFacts) -> Verdict {
         Access::ReadContents => Verdict::Refuse(Refusal::ContentsNotGranted),
         // Rules 7 to 9: writes.
         Access::LightWrite | Access::Sensitive => match (facts.reach, facts.write) {
-            (Reach::Pane, _) if access == Access::LightWrite => Verdict::Allow,
+            // A pane tool that writes by itself: the pane is inside, and the rest of rule 8 holds for it too.
+            // It has no question of its own to put, so what would ask refuses.
+            (Reach::Pane, Some(judgement)) => match judge_write(&judgement) {
+                Verdict::Allow if access == Access::LightWrite => Verdict::Allow,
+                Verdict::Allow => Verdict::Ask,
+                Verdict::Refuse(refusal) => Verdict::Refuse(refusal),
+                Verdict::Ask | Verdict::PlanFirst | Verdict::Queue(_) => Verdict::Refuse(Refusal::NeedsPerson),
+            },
+            // With nothing to judge it writes nothing by itself: a create with no name opens a dialog.
+            (Reach::Pane, None) if access == Access::LightWrite => Verdict::Allow,
             (Reach::Inputs, None) => Verdict::PlanFirst,
             (Reach::Inputs, Some(judgement)) => judge_write(&judgement),
             // A person finishes anything sensitive; a light write that names no place has no rule that lets it run.

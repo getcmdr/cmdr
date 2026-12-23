@@ -95,10 +95,11 @@ export interface CursorItemDescription {
 
 /**
  * What a tool's open must still be true of when it happens: the path a person agreed to, or, when
- * nobody was asked, that it launches nothing. Checked here because this is the last moment the
+ * nobody was asked, that it launches nothing (and, for an agent working under a grant, that it's the one
+ * entry the grant was checked for: `onlyPath`). Checked here because this is the last moment the
  * cursor can't move.
  */
-export type ToolOpenGate = { expectedPath: string } | { mayLaunch: false }
+export type ToolOpenGate = { expectedPath: string } | { mayLaunch: false; onlyPath?: string }
 
 export type ToolOpenAnswer = 'opened' | 'changedWhileAsking'
 
@@ -414,6 +415,7 @@ export function createEntryActivation(deps: EntryActivationDeps): EntryActivatio
 
   /** `handleNavigate` for a tool, checked against the gate at the moment it opens. */
   async function openForTool(entry: FileEntry, gate: ToolOpenGate): Promise<ToolOpenAnswer> {
+    if ('onlyPath' in gate && entry.path !== gate.onlyPath) return 'changedWhileAsking'
     const activation = activationOf(entry)
     const launches = activation === 'launch' || activation === 'choose'
     // An unfollowed link to a folder browses, as it does for Enter, so a tool's open can't drift from it.

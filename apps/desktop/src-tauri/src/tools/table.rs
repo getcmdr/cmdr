@@ -282,7 +282,7 @@ mcp_tools! {
         schema: schemas::set_view_mode_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
-        reach: Reach::Nothing,
+        reach: Reach::Pane,
         load: Load::Deferred,
         run: app_params view::execute_set_view_mode
     },
@@ -293,7 +293,7 @@ mcp_tools! {
         schema: schemas::sort_schema(),
         subject: SubjectSpec::Pane,
         access: Access::AppState,
-        reach: Reach::Nothing,
+        reach: Reach::Pane,
         load: Load::Deferred,
         run: app_params view::execute_sort
     },
