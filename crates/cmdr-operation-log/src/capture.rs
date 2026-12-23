@@ -293,6 +293,12 @@ impl WriterJournal {
         self.open.step_clock(by);
     }
 
+    /// How often the timer's thread has gone to sleep.
+    #[cfg(test)]
+    pub(crate) fn timer_sleeps(&self) -> u64 {
+        self.open.timer_sleeps()
+    }
+
     /// Do what the timer does each time it wakes, on this thread.
     #[cfg(test)]
     pub(crate) fn fire_timer(&self) {

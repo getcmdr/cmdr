@@ -172,6 +172,10 @@ pub(super) struct OpenOps {
     /// A test's clock, in place of the real one.
     #[cfg(test)]
     stepped: Option<Mutex<Instant>>,
+    /// How often the timer went to sleep, counted under the ops lock, which it lets go of only
+    /// by falling asleep: whoever reads a new count under that lock finds it sleeping.
+    #[cfg(test)]
+    sleeps: std::sync::atomic::AtomicU64,
 }
 
 impl OpenOps {
@@ -183,6 +187,8 @@ impl OpenOps {
             stopped: AtomicBool::new(false),
             #[cfg(test)]
             stepped: None,
+            #[cfg(test)]
+            sleeps: std::sync::atomic::AtomicU64::new(0),
         }
     }
 
@@ -202,6 +208,12 @@ impl OpenOps {
         let clock = self.stepped.as_ref().expect("a stepped journal");
         *clock.lock_ignore_poison() += by;
         self.wake.notify_one();
+    }
+
+    #[cfg(test)]
+    pub(super) fn timer_sleeps(&self) -> u64 {
+        let _ops = self.ops();
+        self.sleeps.load(Ordering::Relaxed)
     }
 
     pub(super) fn now(&self) -> Instant {
@@ -255,6 +267,8 @@ impl OpenOps {
         // Only a step moves a test's clock, and it wakes the timer itself.
         #[cfg(test)]
         let due = due.filter(|_| self.stepped.is_none());
+        #[cfg(test)]
+        self.sleeps.fetch_add(1, Ordering::Relaxed);
         let Some(due) = due else {
             return self.wake.wait(ops).unwrap_or_else(PoisonError::into_inner);
         };
