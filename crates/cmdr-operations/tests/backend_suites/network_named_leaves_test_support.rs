@@ -21,9 +21,9 @@ use cmdr_operations::{OperationEventSink, Operations, TransferLeaves, VolumeCopy
 
 use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{budget, clean_deep, read_all};
-use crate::file_system::volume::manager::get_volume_manager;
-use crate::test_support::TestDir;
+use super::suite_host::volumes;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 
 const SETTLE_BUDGET: std::time::Duration = std::time::Duration::from_secs(6);
 
@@ -35,7 +35,7 @@ pub(super) enum Verb {
 }
 
 /// An engine journaling into a log of its own, and both ends registered with
-/// the app's volume manager, which the routed start and the undo both resolve
+/// the host's volume registry, which the routed start and the undo both resolve
 /// ids through.
 struct Rig {
     engine: Operations,
@@ -47,7 +47,7 @@ impl Rig {
     fn new(label: &str) -> Self {
         let log = TestOperationLog::new(label);
         Self {
-            engine: crate::operations_host::test_engine_journaling_into(&log),
+            engine: super::suite_host::engine_journaling_into(&log),
             log,
             label: label.to_string(),
         }
@@ -55,7 +55,7 @@ impl Rig {
 
     fn register(&self, end: &str, volume: &Arc<dyn Volume>) -> String {
         let id = format!("{}-{end}", self.label);
-        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(volume));
+        volumes().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(volume));
         id
     }
 
@@ -107,7 +107,7 @@ impl Rig {
             }
         };
         let started = started.unwrap_or_else(|e| panic!("{}: the named {verb:?} must start: {e:?}", self.label));
-        crate::test_support::wait_until_async(budget(SETTLE_BUDGET), "the transfer to settle", || {
+        cmdr_fs::testing::wait_until_async(budget(SETTLE_BUDGET), "the transfer to settle", || {
             !collector.settled.lock_ignore_poison().is_empty()
         })
         .await;
@@ -126,7 +126,7 @@ impl Rig {
     async fn undo(&self, op_id: &str) {
         let writer = self.log.writer();
         writer.flush_blocking().expect("the journal flushes");
-        let vm = get_volume_manager();
+        let vm = volumes();
         let plan = rollback_operation(vm, writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
             .unwrap_or_else(|refusal| panic!("{}: the named transfer must reverse: {refusal:?}", self.label));
         let reversal = Reversal::on(&self.engine, &self.label);
@@ -144,7 +144,7 @@ impl Rig {
 
     fn unregister(&self, ids: &[&str]) {
         for id in ids {
-            get_volume_manager().unregister(id);
+            volumes().unregister(id);
         }
     }
 }
@@ -205,7 +205,7 @@ async fn put(volume: &dyn Volume, path: &Path, bytes: &[u8]) {
         .expect("the fixture's folder");
     let staged = TestDir::new("named_leaves_put");
     std::fs::write(staged.join("bytes"), bytes).expect("the fixture's bytes");
-    let local = LocalVolume::local_folder("Staged", &*staged, crate::volume_host::host());
+    let local = LocalVolume::local_folder("Staged", &*staged, super::suite_host::volume_host());
     let stream = local
         .open_read_stream(&cmdr_operations::testing::under_root(&local, "bytes"))
         .await
@@ -242,7 +242,7 @@ pub(super) async fn local_items_land_named_on_the_server_and_undo_restores_them(
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let dest = dir.join("invoices");
     put(remote.as_ref(), &dest.join("Invoice-X.pdf"), b"bystander").await;

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
 use cmdr_fs::volume::Volume;
 use cmdr_operations::testing::copy_volumes_with_progress;
 use cmdr_operations::testing::new_operation_state;
@@ -65,7 +65,7 @@ async fn phase4_bench_baseline_smb_to_local_100_tiny_files() {
         MountAnchor::at_share_root("/Volumes/testshare-bench-p4"),
         &smb_volume_id,
         params,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     )
     .await
     .expect("SMB connect failed (is the NAS at SMB2_TEST_NAS_HOST reachable?)");
@@ -76,7 +76,7 @@ async fn phase4_bench_baseline_smb_to_local_100_tiny_files() {
     let local_volume = Arc::new(LocalVolume::local_folder(
         "bench-local",
         tmpdir.path().to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let source_volume: Arc<dyn Volume> = Arc::new(smb_volume);
@@ -85,7 +85,7 @@ async fn phase4_bench_baseline_smb_to_local_100_tiny_files() {
         .collect();
 
     // ── Run the copy through the real pipeline ────────────────────
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
     let config = VolumeCopyConfig {
         progress_interval_ms: 200,
@@ -139,9 +139,8 @@ fn nas_password_from_env() -> Option<String> {
     }
     // Fall back: read from the smb2 crate's .env if present.
     let smb2_env_path = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .parent() // src-tauri -> desktop
-        .and_then(|p| p.parent()) // desktop -> apps
-        .and_then(|p| p.parent()) // apps -> cmdr
+        .parent() // cmdr-operations -> crates
+        .and_then(|p| p.parent()) // crates -> cmdr
         .and_then(|p| p.parent()) // cmdr -> projects-git/vdavid
         // allowed-std-join: a bench's local tempdir
         .map(|p| p.join("smb2").join(".env"))?;

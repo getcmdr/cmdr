@@ -186,6 +186,27 @@ mod tests {
         set_smb_concurrency(previous);
     }
 
+    /// The engine's own server suites (`crates/cmdr-operations/tests/backend_suites/`)
+    /// can't read this table, and some of their cells only mean something at the width a
+    /// person's transfer runs at. So what they run at is pinned to it here.
+    #[test]
+    fn the_engines_server_suites_run_at_these_widths() {
+        let _turn = one_writer_at_a_time();
+
+        assert_eq!(
+            AppBackendSettings.max_concurrent_operations("smb"),
+            cmdr_operations::host::testing::APP_SMB_WIDTH,
+        );
+        let detached = cmdr_fs::volume::host::VolumeHost::detached();
+        for server in ["sftp", "webdav", "s3", "nfs"] {
+            assert_eq!(
+                AppBackendSettings.max_concurrent_operations(server),
+                detached.settings().max_concurrent_operations(server),
+                "{server}: the suites take `cmdr-fs`' built-in width",
+            );
+        }
+    }
+
     /// SFTP's row is a constant rather than a setting, and it still has to be a
     /// row: a namespace without one silently gets the cautious 2, which would
     /// halve every SFTP transfer for no reason anyone could see.

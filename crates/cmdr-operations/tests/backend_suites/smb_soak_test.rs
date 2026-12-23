@@ -13,7 +13,7 @@
 //! but a load that grows over the soak's lifetime can.
 
 use super::smb_test_support::*;
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::smb_volume_id;
 use cmdr_operations::testing::new_operation_state;
@@ -188,7 +188,7 @@ async fn make_docker_auth_volume() -> SmbVolume {
         MountAnchor::at_share_root("/tmp/smb-soak-mount"),
         &volume_id,
         params,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     )
     .await
     .unwrap_or_else(|e| {
@@ -318,9 +318,9 @@ async fn smb_soak_copy_loop() {
         let dest_vol: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
             "dest",
             local_dir.path().to_path_buf(),
-            crate::volume_host::host(),
+            super::suite_host::volume_host(),
         ));
-        let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+        let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
         let events = Arc::new(CollectorEventSink::new());
         let config = VolumeCopyConfig::default();
 
@@ -420,7 +420,7 @@ async fn smb_soak_copy_loop() {
     if total_iters < 20 {
         panic!(
             "soak ran only {}; need at least 20 to compute drift (set CMDR_SOAK_ITERATIONS=100 minimum)",
-            crate::pluralize::pluralize(total_iters as u64, "iteration")
+            cmdr_fs::pluralize::pluralize(total_iters as u64, "iteration")
         );
     }
 
@@ -491,7 +491,7 @@ async fn smb_soak_copy_loop() {
     let rss = rss.unwrap_or_else(|| {
         panic!(
             "couldn't compute an RSS trend from {} (need 20+, and a readable RSS)",
-            crate::pluralize::pluralize(per_iter_rss_mb.len() as u64, "sample")
+            cmdr_fs::pluralize::pluralize(per_iter_rss_mb.len() as u64, "sample")
         )
     });
     assert!(

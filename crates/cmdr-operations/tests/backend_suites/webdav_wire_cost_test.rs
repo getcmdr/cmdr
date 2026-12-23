@@ -25,9 +25,9 @@ use cmdr_webdav::volume::testing::scratch_dir_at;
 
 use super::network_semantics_test_support::{local_volume, seed, try_read};
 use super::network_transfer_test_support::{assert_no_staging_litter, clean_deep, self_describing_bytes};
+use super::suite_host::suite_engine;
 use super::webdav_refusing_proxy_test_support::{Answer, PathRule, Refusal, RefusingProxy, through_a_refusing_proxy};
 use super::webdav_test_support::{WebdavFixture, connect};
-use crate::operations_host::app_engine;
 use cmdr_operations::testing::new_operation_state;
 use cmdr_operations::testing::{CollectorEventSink, copy_volumes_with_progress};
 use cmdr_operations::{ConflictResolution, VolumeCopyConfig};
@@ -57,7 +57,7 @@ async fn copy_up(
     let result = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         label,
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200))),
         local,
         &cmdr_operations::testing::app_paths_of(sources),
         Arc::clone(remote),

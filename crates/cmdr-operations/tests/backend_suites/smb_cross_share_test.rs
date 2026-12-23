@@ -10,8 +10,8 @@
 //! A `#[path]` child of `smb_transfer_semantics_test.rs`, so it shares that
 //! suite's platform gate.
 
-use crate::operations_host::app_engine;
-use crate::operations_host::backend_suites::smb_test_support::*;
+use super::super::smb_test_support::*;
+use super::super::suite_host::suite_engine;
 use cmdr_operations::VolumeCopyConfig;
 use cmdr_operations::testing::{
     CollectorEventSink, app_path_of, app_paths_of, move_volumes_with_progress, new_operation_state,
@@ -28,7 +28,7 @@ const CONTROL_FRAMES_BUDGET: u64 = 2 * 1024 * 1024;
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_a_move_between_two_shares_stays_on_the_server() {
-    let host = crate::volume_host::host();
+    let host = super::super::suite_host::volume_host();
     let source = Arc::new(make_docker_share_volume_with_host("share_03", host.clone()).await);
     let dest = Arc::new(make_docker_share_volume_with_host("share_04", host).await);
     let dir = test_dir_name();
@@ -53,7 +53,7 @@ async fn smb_integration_a_move_between_two_shares_stays_on_the_server() {
 
     let source_vol: Arc<dyn Volume> = source.clone();
     let dest_vol: Arc<dyn Volume> = dest.clone();
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let result = move_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "test-op-smb-cross-share-move",

@@ -1,7 +1,7 @@
-//! What the app-side WebDAV suites reach the fixture stack through.
+//! What the WebDAV suites reach the fixture stack through.
 //!
 //! The dial itself is `cmdr_webdav::volume::testing`, shared with the backend's
-//! own suites. This adds the one thing every app cell repeats: a live volume on
+//! own suites. This adds the one thing every cell repeats: a live volume on
 //! a named fixture server plus a scratch directory nothing else in the run will
 //! pick, since every cell shares one export and `nextest` runs them in parallel.
 
@@ -12,7 +12,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_webdav::WebdavVolume;
 use cmdr_webdav::volume::testing::{connect_fixture, scratch_dir_at};
 
-/// A fixture server the app cells dial, named the way the compose file names it.
+/// A fixture server the cells dial, named the way the compose file names it.
 #[derive(Clone, Copy)]
 pub(super) enum WebdavFixture {
     /// Stock Apache `mod_dav` behind Basic auth.

@@ -79,7 +79,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-use crate::file_system::{set_smb_concurrency, smb_concurrency};
+use super::suite_host::{set_smb_concurrency, smb_concurrency};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::StreamLength;
@@ -391,7 +391,7 @@ fn build_corpus(shape: Shape, source_concurrency: usize) -> Corpus {
         file_names.push(name);
     }
     let volume: Arc<dyn Volume> = Arc::new(FixedConcurrencySource {
-        inner: LocalVolume::local_folder("bench-src", dir.path().to_path_buf(), crate::volume_host::host()),
+        inner: LocalVolume::local_folder("bench-src", dir.path().to_path_buf(), super::suite_host::volume_host()),
         concurrency: source_concurrency,
     });
     let paths = match folder.as_ref() {
@@ -608,7 +608,7 @@ async fn connect_target() -> Target {
                 MountAnchor::at_share_root("/tmp/smb-bench-mount"),
                 &volume_id,
                 params,
-                crate::volume_host::host(),
+                super::suite_host::volume_host(),
             )
             .await
             .unwrap_or_else(|e| {
@@ -638,7 +638,7 @@ async fn connect_target() -> Target {
                 MountAnchor::at_share_root("/Volumes/testshare-m43-bench"),
                 &volume_id,
                 params,
-                crate::volume_host::host(),
+                super::suite_host::volume_host(),
             )
             .await
             .unwrap_or_else(|e| panic!("cannot reach the NAS at {host}/{share}: {e:?}"));

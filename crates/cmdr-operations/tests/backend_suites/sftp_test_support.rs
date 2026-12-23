@@ -1,7 +1,7 @@
-//! What the app-side SFTP suites reach the fixture stack through.
+//! What the SFTP suites reach the fixture stack through.
 //!
 //! The dial itself is `cmdr_sftp::volume::testing`, shared with the backend's own
-//! suites. This adds the one thing every app cell repeats: a live volume on a
+//! suites. This adds the one thing every cell repeats: a live volume on a
 //! named fixture server plus a scratch directory nothing else in the run will
 //! pick, since every cell shares one export and `nextest` runs them in parallel.
 
@@ -13,7 +13,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_sftp::volume::SftpVolume;
 use cmdr_sftp::volume::testing::{FIXTURE_PASSWORD, connect_fixture, fixture_host, fixture_params, scratch_dir};
 
-/// A fixture server the app cells dial, named the way the compose file names it.
+/// A fixture server the cells dial, named the way the compose file names it.
 #[derive(Clone, Copy)]
 pub(super) enum SftpFixture {
     /// Stock OpenSSH: has `posix-rename@openssh.com`, `copy-data`, and

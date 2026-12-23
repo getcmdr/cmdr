@@ -10,8 +10,8 @@
 //! (`an_existing_decomposed_entry_keeps_its_exact_bytes`).
 //!
 //! The scenarios are backend-blind and live in
-//! `network_look_alike_test_support.rs` (the compress one in
-//! `network_archive_test_support.rs`), shared with `sftp_look_alike_test.rs`.
+//! `network_look_alike_test_support.rs`, shared with `sftp_look_alike_test.rs`; the compress
+//! one is the app's (`operations_host/backend_suites/archive_routing_integration_test.rs`).
 //! Unit twins: `transfer/volume/look_alike_tests.rs`.
 //!
 //! Case-only look-alikes aren't pinned here: the fixture runs `case sensitive =
@@ -19,7 +19,6 @@
 //! what `smb_integration_a_case_only_rename_asks_nothing_and_lands` pins: F2's
 //! check finds the source under its new case and mustn't call it a conflict.
 
-use super::network_archive_test_support::a_compress_replaces_a_look_alike_archive_in_place;
 use super::network_look_alike_test_support::{
     a_bulk_rename_skips_a_look_alike, a_decomposed_file_onto_its_composed_twin_is_skipped,
     a_decomposed_folder_merges_into_its_composed_twin, a_new_name_lands_composed, a_rename_never_lands_on_a_taken_name,
@@ -27,7 +26,7 @@ use super::network_look_alike_test_support::{
     overwriting_a_composed_twin_leaves_one_entry,
 };
 use super::smb_test_support::fixture;
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
@@ -85,13 +84,6 @@ async fn smb_integration_a_bulk_rename_skips_a_look_alike_and_names_new_ones_com
     a_bulk_rename_skips_a_look_alike(remote, dir).await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
-async fn smb_integration_a_compress_replaces_a_look_alike_archive_in_place_and_names_new_ones_composed() {
-    let (remote, dir) = fixture().await;
-    a_compress_replaces_a_look_alike_archive_in_place(remote, dir).await;
-}
-
 /// QA 2026-10-14: F2 `c.txt` → `C.txt` on a share opened the "already exists"
 /// dialog comparing the file with itself, because Samba (like a QNAP) finds
 /// `C.txt` as `c.txt`. The pane's check has to see that the entry it found is the
@@ -108,7 +100,7 @@ async fn smb_integration_a_case_only_rename_asks_nothing_and_lands() {
     seed(remote.as_ref(), &dir, &[("c.txt", b"abcd")]).await;
     let registered = Registered::new(&remote, "case-only");
 
-    let check = app_engine()
+    let check = suite_engine()
         .check_rename_validity_impl(
             cmdr_operations::testing::app_path_of(&dir),
             "c.txt".into(),
@@ -122,7 +114,7 @@ async fn smb_integration_a_case_only_rename_asks_nothing_and_lands() {
         "the share's only `C.txt` is `c.txt` itself, so F2 asks nothing: {check:?}"
     );
 
-    app_engine()
+    suite_engine()
         .rename_managed(
             cmdr_operations::testing::app_path_of(&dir.join("c.txt")),
             cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(&dir.join("C.txt"))),

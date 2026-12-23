@@ -1,7 +1,7 @@
-//! What the app-side NFS suites reach the fixture stack through.
+//! What the NFS suites reach the fixture stack through.
 //!
 //! The dial itself is `cmdr_nfs::testing`, shared with the backend's own
-//! suites. This adds the one thing every app cell repeats: a live volume on the
+//! suites. This adds the one thing every cell repeats: a live volume on the
 //! knfsd fixture's `/insecure` export plus a scratch folder nothing else in the
 //! run will pick, since every cell shares one export and `nextest` runs them in
 //! parallel.

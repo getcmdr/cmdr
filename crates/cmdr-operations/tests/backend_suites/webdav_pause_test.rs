@@ -21,7 +21,7 @@ use super::network_transfer_test_support::{
     assert_no_staging_litter, budget, clean_deep, read_all, self_describing_bytes, sha256, start_copy,
 };
 use super::webdav_test_support::{WebdavFixture, fixture_on};
-use crate::ignore_poison::IgnorePoison;
+use cmdr_fs::ignore_poison::IgnorePoison;
 
 /// How long the impatient fixture lets a request body go silent
 /// (`BODY_IDLE_TIMEOUT` in `apps/desktop/test/webdav-servers/docker-compose.yml`).
@@ -72,7 +72,7 @@ async fn a_pause_past_the_servers_patience_resumes_and_lands(
     // taken), then the pause, with the source free to answer the moment the
     // pause lifts.
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the PUT", || {
+    cmdr_fs::testing::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the PUT", || {
         source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2
     })
     .await;
@@ -130,7 +130,7 @@ async fn webdav_integration_a_cancel_after_the_server_cut_off_a_paused_upload_le
     )
     .await;
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the PUT", || {
+    cmdr_fs::testing::wait_until_async(budget(Duration::from_secs(6)), "two chunks into the PUT", || {
         source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2
     })
     .await;

@@ -32,7 +32,7 @@ use super::network_transfer_test_support::{
     run_copy, self_describing_bytes, sha256,
 };
 use super::webdav_test_support::{WebdavFixture, connect, fixture};
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 
 /// Big enough to cross the read and write windows rather than ride in one
@@ -64,7 +64,7 @@ async fn webdav_integration_copying_off_a_server_lands_every_byte() {
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(
@@ -103,7 +103,7 @@ async fn webdav_integration_copying_onto_a_server_lands_every_byte() {
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     local
         .create_file(

@@ -16,7 +16,7 @@ use cmdr_operation_log::types::OperationId;
 
 use super::network_transfer_test_support::{clean_deep, run_copy, run_copy_on, self_describing_bytes};
 use super::smb_test_support::*;
-use crate::file_system::VolumeManager;
+use super::suite_host::SuiteVolumes;
 use cmdr_local::LocalVolume;
 use cmdr_operation_log::rollback::{execute_rollback, rollback_operation};
 use cmdr_operation_log::types::Initiator;
@@ -95,7 +95,11 @@ const COPIED: [&str; 4] = ["hidden.txt", "locked.txt", "big.bin", "album"];
 async fn smb_integration_a_copy_onto_a_share_keeps_hidden_and_locked() {
     let (remote, dir) = fixture().await;
     let tree = flagged_local_tree("smb_flags_onto_share");
-    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*tree, crate::volume_host::host()));
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "Local",
+        &*tree,
+        super::suite_host::volume_host(),
+    ));
 
     run_copy(
         "flags-onto-share",
@@ -188,7 +192,11 @@ async fn smb_integration_a_copy_off_a_share_keeps_hidden_and_locked() {
         );
     }
     let landed = MetadataFixture::new("smb_flags_off_share");
-    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*landed, crate::volume_host::host()));
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "Local",
+        &*landed,
+        super::suite_host::volume_host(),
+    ));
 
     run_copy(
         "flags-off-share",
@@ -213,11 +221,11 @@ async fn smb_integration_a_copy_off_a_share_keeps_hidden_and_locked() {
     unlock_and_clean(remote.as_ref(), &dir).await;
 }
 
-/// The journal a rollback reads, and an engine of the cell's own (the app's
-/// answers) journaling into it.
+/// The journal a rollback reads, and an engine of the cell's own journaling
+/// into it.
 fn journaled() -> (Operations, TestOperationLog) {
     let log = TestOperationLog::new("smb-flags-rollback-journal");
-    (crate::operations_host::test_engine_journaling_into(&log), log)
+    (super::suite_host::engine_journaling_into(&log), log)
 }
 
 /// Invariant 9 on a share: a finished copy's rollback takes back its Locked copies
@@ -233,8 +241,12 @@ async fn smb_integration_a_rollback_removes_a_locked_copy_on_the_share() {
     // the volume's root: the path the transfer dialog would hand in.
     let dir = cmdr_operations::testing::std_view(remote.root()).join(dir);
     let tree = flagged_local_tree("smb_flags_rollback");
-    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Local", &*tree, crate::volume_host::host()));
-    let vm = VolumeManager::new();
+    let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+        "Local",
+        &*tree,
+        super::suite_host::volume_host(),
+    ));
+    let vm = SuiteVolumes::new();
     vm.register(
         &cmdr_fs::testing::test_volume_id("smb-flags-rollback-source"),
         Arc::clone(&local),

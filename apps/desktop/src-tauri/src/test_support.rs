@@ -4,8 +4,8 @@
 //! A volume that answers capability flags and refuses every read: [`CapabilityStub`].
 //!
 //! A scratch directory to write into: [`TestDir`]. Waiting for background work to land:
-//! [`wait_until`] serves sync `#[test]`s, [`wait_until_async`] serves `#[tokio::test]`s, and
-//! [`wait_until_async_while_moving`] serves throughput-bound work. These and [`WedgedVolume`] live in `cmdr_fs::testing` (every crate in the workspace gets a scratch dir and waits the same
+//! [`wait_until`] serves sync `#[test]`s, [`wait_until_async`] serves `#[tokio::test]`s (and
+//! `cmdr_fs::testing::wait_until_async_while_moving` throughput-bound work). These and [`WedgedVolume`] live in `cmdr_fs::testing` (every crate in the workspace gets a scratch dir and waits the same
 //! way) and are re-exported here so `crate::test_support::wait_until` keeps resolving. Don't
 //! hand-roll a poll loop, and don't sleep a fixed span hoping the work landed: the sleep inside
 //! those two helpers is the only sanctioned one in Rust test code.
@@ -41,9 +41,7 @@ use std::pin::Pin;
 use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
-pub(crate) use cmdr_fs::testing::{
-    AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async, wait_until_async_while_moving,
-};
+pub(crate) use cmdr_fs::testing::{AppTestDir, TestDir, WedgedVolume, wait_until, wait_until_async};
 
 use crate::file_system::volume::{InMemoryVolume, ListingProgress, Volume, VolumeError};
 use cmdr_fs::entry::FileEntry;

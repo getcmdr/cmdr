@@ -1,7 +1,8 @@
 //! The engine's S3 flows against real accounts: every scenario the Docker
 //! cells run (`s3_transfer_*`, `s3_rename_*`, `s3_engine_*`), plus what only a
-//! real provider has: a copy between two providers, an archived object, and
-//! each provider's own request counts against the cost estimate.
+//! real provider has: a copy between two providers and an archived object. Each
+//! provider's own request counts against the cost estimate are the app's cell
+//! (`operations_host/backend_suites/s3_cost_integration_test.rs`).
 //!
 //! ❗ Every cell here skips unless `CMDR_S3_LIVE=1` and an account's variables
 //! are set (`cmdr_s3::volume::testing::live`), so the unit lane runs them as
@@ -15,11 +16,9 @@
 //! (`S3Target::clean_run`), and fails at the end if any pair failed. Not named
 //! for a lane prefix: these are by hand only.
 
-use std::future::Future;
 use std::panic::AssertUnwindSafe;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Instant;
 
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_s3::volume::testing::{S3Target, Seed, object, self_describing_bytes};
@@ -53,8 +52,9 @@ use super::network_transfer_test_support::{
 use super::s3_engine_integration_test::{
     a_cancel_mid_multipart_leaves_no_object_and_no_upload, a_cancel_with_rollback_takes_back_what_landed,
     a_cancelled_overwrite_keeps_the_original, a_finished_copy_onto_a_bucket_rolls_back,
-    a_folder_of_1005_objects_deletes, a_paused_upload_resumes_and_lands, requests_sent_against_the_estimate,
+    a_folder_of_1005_objects_deletes, a_paused_upload_resumes_and_lands,
 };
+use super::s3_live_matrix_test_support::{Matrix, Needs, live_flows};
 use super::s3_rename_integration_test::{
     a_batch_with_a_folder_renames_as_one_move, a_big_file_renames_by_multipart_copy_keeping_its_date,
     a_bucket_bound_provider_streams_a_cross_bucket_copy, a_copy_between_two_buckets_runs_on_the_server,
@@ -66,121 +66,12 @@ use super::s3_transfer_integration_test::{
     copying_between_buckets_lands_every_byte, copying_off_a_bucket_lands_every_byte,
     copying_onto_a_bucket_lands_every_byte_and_the_mtime, scenario,
 };
-use crate::test_support::TestDir;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 use cmdr_operations::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 
 const MIB: usize = 1024 * 1024;
-
-/// What a flow needs from an account beyond the account itself.
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Needs {
-    Nothing,
-    /// A second bucket the same key reaches.
-    SecondBucket,
-}
-
-/// Prints one finding, the line the report is written from.
-#[allow(
-    clippy::print_stdout,
-    reason = "the findings ARE this harness's output, read with `--nocapture`"
-)]
-fn report(account: &str, flow: &str, finding: impl std::fmt::Display) {
-    println!("LIVE [{account}] {flow}: {finding}");
-}
-
-/// What a panic said, for the finding line.
-fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
-    payload
-        .downcast_ref::<String>()
-        .cloned()
-        .or_else(|| payload.downcast_ref::<&str>().map(|s| (*s).to_string()))
-        .unwrap_or_else(|| "a panic without a message".to_string())
-}
-
-/// Whether `CMDR_S3_LIVE_FLOWS` (comma-separated pieces of flow names) lets
-/// `name` run: every flow when it's unset. A provider with a daily request
-/// cap (B2) reruns one flow without paying for the rest of its cell.
-fn flow_wanted(name: &str) -> bool {
-    match std::env::var("CMDR_S3_LIVE_FLOWS") {
-        Ok(pieces) if !pieces.trim().is_empty() => pieces
-            .split(',')
-            .map(str::trim)
-            .any(|piece| !piece.is_empty() && name.contains(piece)),
-        _ => true,
-    }
-}
-
-/// The flows of one cell, run on every live account; fails once at the end
-/// with every pair that failed.
-struct Matrix {
-    failures: Vec<String>,
-}
-
-impl Matrix {
-    /// Also routes the app's and the backend's `log` lines to stderr under
-    /// `RUST_LOG` (`RUST_LOG=copy=debug,volume=debug ./live-engine.sh …`), the
-    /// way a live failure gets explained.
-    fn new() -> Self {
-        let _ = env_logger::builder().is_test(true).try_init();
-        Self { failures: Vec::new() }
-    }
-
-    /// Runs `flow` on `target`, reports it, and cleans the run's prefix.
-    async fn run<F, Fut>(&mut self, target: &S3Target, name: &str, needs: Needs, flow: F)
-    where
-        F: FnOnce(S3Target) -> Fut,
-        Fut: Future<Output = ()>,
-    {
-        if !flow_wanted(name) {
-            return;
-        }
-        if needs == Needs::SecondBucket && target.bucket_2().is_none() {
-            report(target.name(), name, "skipped: no second bucket");
-            return;
-        }
-        let started = Instant::now();
-        let outcome = AssertUnwindSafe(flow(target.clone())).catch_unwind().await;
-        let took = format!("{:.1} s", started.elapsed().as_secs_f64());
-        // A cleanup that can't reach the account is a finding too, never the
-        // end of the other pairs.
-        if let Err(payload) = AssertUnwindSafe(target.clean_run()).catch_unwind().await {
-            let message = panic_message(payload.as_ref());
-            report(target.name(), name, format!("cleanup FAILED: {message}"));
-            self.failures
-                .push(format!("[{}] {name} cleanup: {message}", target.name()));
-        }
-        match outcome {
-            Ok(()) => report(target.name(), name, format!("ok in {took}")),
-            Err(payload) => {
-                let message = panic_message(payload.as_ref());
-                report(target.name(), name, format!("FAILED in {took}: {message}"));
-                self.failures.push(format!("[{}] {name}: {message}", target.name()));
-            }
-        }
-    }
-
-    fn finish(self) {
-        assert!(
-            self.failures.is_empty(),
-            "{} live flow(s) failed:\n{}",
-            self.failures.len(),
-            self.failures.join("\n")
-        );
-    }
-}
-
-/// Runs `flows` on every live account, account by account.
-macro_rules! live_flows {
-    ($($name:literal, $needs:expr, $flow:expr;)+) => {{
-        let mut matrix = Matrix::new();
-        for target in S3Target::live_all() {
-            $( matrix.run(&target, $name, $needs, $flow).await; )+
-        }
-        matrix.finish();
-    }};
-}
 
 // ── The byte path ────────────────────────────────────────────────────
 
@@ -398,7 +289,7 @@ async fn an_archived_object_refuses_reads_by_name(target: &S3Target) {
         let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
             "Local",
             &*local_dir,
-            crate::volume_host::host(),
+            super::suite_host::volume_host(),
         ));
         let running = start_copy(
             "cold-copy",
@@ -440,25 +331,4 @@ async fn s3_live_engine_refuses_archived_objects_by_name() {
             .await;
     }
     matrix.finish();
-}
-
-// ── Requests against the estimate ────────────────────────────────────
-
-/// Reports, per provider and operation, every request kind the engine sent
-/// beside what the dialog estimates, and fails where any disagrees: the same
-/// bar as the fixture cell (`the_engine_sends_what_the_estimate_counts`), on
-/// each provider's own no-overwrite and pin rules.
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-async fn s3_live_engine_sends_what_the_estimate_counts() {
-    live_flows! {
-        "requests sent against the estimate", Needs::Nothing, |t| async move {
-            let comparisons = requests_sent_against_the_estimate(&t).await;
-            let mut mismatches = Vec::new();
-            for comparison in &comparisons {
-                report(t.name(), comparison.operation, format!("sent {:?}, estimated {:?}", comparison.sent, comparison.estimated));
-                mismatches.extend(comparison.mismatches().into_iter().map(|m| format!("{}: {m}", comparison.operation)));
-            }
-            assert!(mismatches.is_empty(), "{}", mismatches.join("; "));
-        };
-    }
 }

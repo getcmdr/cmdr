@@ -17,7 +17,7 @@
 //! place, and its cell shouldn't call these. Unit twins:
 //! `transfer/volume/look_alike_tests.rs`, `rename/bulk/look_alike_tests.rs`.
 
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
 use cmdr_operations::testing::CollectorEventSink;
 use cmdr_operations::{BulkRenameRow, ConflictResolution, MutationError, SourceFingerprint};
 use std::path::{Path, PathBuf};
@@ -356,7 +356,7 @@ pub(super) async fn a_rename_never_lands_on_a_taken_name(remote: Arc<dyn Volume>
     .await;
     let registered = Registered::new(&remote, "rename");
     let rename = |from: &str, to: &str| {
-        app_engine().rename_managed(
+        suite_engine().rename_managed(
             cmdr_operations::testing::app_path_of(&dir.join(from)),
             cmdr_operations::testing::rename_target(&cmdr_operations::testing::app_path_of(&dir.join(to))),
             false,
@@ -435,14 +435,14 @@ pub(super) async fn a_bulk_rename_skips_a_look_alike(remote: Arc<dyn Volume>, di
     }
     let events = Arc::new(CollectorEventSink::new());
     cmdr_operations::testing::start_bulk_rename(
-        app_engine(),
+        suite_engine(),
         events.clone() as Arc<dyn cmdr_operations::OperationEventSink>,
         registered.id.clone(),
         rows,
         Initiator::Agent,
     )
     .expect("start bulk rename");
-    crate::test_support::wait_until_async(budget(Duration::from_secs(6)), "the bulk rename to settle", || {
+    cmdr_fs::testing::wait_until_async(budget(Duration::from_secs(6)), "the bulk rename to settle", || {
         !events.settled.lock_ignore_poison().is_empty()
     })
     .await;

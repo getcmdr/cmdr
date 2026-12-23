@@ -30,7 +30,7 @@ use super::network_transfer_test_support::{
     assert_no_staging_litter, awkward_names_survive_a_round_trip, read_all, run_copy, self_describing_bytes, sha256,
     tree_files,
 };
-use crate::test_support::TestDir;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalVolume;
 
 /// Big enough to cross the read windows rather than ride in one chunk.
@@ -64,7 +64,7 @@ async fn copy_off_and_compare(label: &str, remote: Arc<dyn Volume>, source: Path
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     run_copy(
         label,
@@ -213,7 +213,7 @@ pub(super) async fn copying_onto_a_bucket_lands_every_byte_and_the_mtime(target:
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     run_copy(

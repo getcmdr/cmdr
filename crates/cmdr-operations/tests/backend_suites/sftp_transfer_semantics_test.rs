@@ -42,8 +42,8 @@ use super::network_semantics_test_support::{
 };
 use super::network_transfer_test_support::clean_deep;
 use super::sftp_test_support::{SftpFixture, connect, fixture, fixture_on};
-use crate::operations_host::app_engine;
-use crate::test_support::TestDir;
+use super::suite_host::suite_engine;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalPosixVolume;
 use cmdr_operations::VolumeCopyConfig;
 use cmdr_operations::testing::new_operation_state;
@@ -153,7 +153,7 @@ async fn sftp_integration_a_link_in_a_folder_moved_off_the_server_leaves_its_tar
     let outcome = move_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "move-off-link",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200))),
         Arc::clone(&remote),
         &cmdr_operations::testing::app_paths_of(&[dir.join("tree")]),
         Arc::clone(&local),
@@ -191,13 +191,13 @@ async fn sftp_integration_a_copy_onto_the_server_lands_links_as_links() {
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         source_dir.to_path_buf(),
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     let result = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "copy-on-links",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200))),
         local,
         &cmdr_operations::testing::app_paths_of(&[PathBuf::from("/tree"), PathBuf::from("/alone")]),
         Arc::clone(&remote),
@@ -250,7 +250,7 @@ async fn sftp_integration_a_selected_link_moved_off_the_server_lands_its_target_
     let outcome = move_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "move-off-selected-link",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(200))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200))),
         Arc::clone(&remote),
         &cmdr_operations::testing::app_paths_of(&[dir.join("ln")]),
         Arc::clone(&local),
@@ -369,7 +369,7 @@ async fn sftp_integration_a_move_into_a_dialog_addressed_subfolder_lands_where_t
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     // What the dialog puts on the wire (leading slash, no root: the volume is a
@@ -386,7 +386,7 @@ async fn sftp_integration_a_move_into_a_dialog_addressed_subfolder_lands_where_t
          is a real path on a real server and quietly the wrong one"
     );
 
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
     let result = move_volumes_with_progress(
         events,
@@ -455,14 +455,14 @@ async fn sftp_integration_a_bare_server_path_destination_is_refused_before_anyth
     let local: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
 
     // What nothing in the app spells any more: the server's own absolute path,
     // with no prefix on it.
     let bare = PathBuf::from(format!("{FIXTURE_ROOT}/{}", photos.display()));
 
-    let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
+    let state = Arc::new(new_operation_state(suite_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
     let result = move_volumes_with_progress(
         events,

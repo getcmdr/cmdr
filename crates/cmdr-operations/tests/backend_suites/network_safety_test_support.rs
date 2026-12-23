@@ -32,10 +32,10 @@ use super::network_transfer_test_support::place_on;
 use super::network_transfer_test_support::{
     assert_no_staging_litter, budget, clean_deep, self_describing_bytes, sha256, start_copy,
 };
-use crate::file_system::volume::manager::get_volume_manager;
-use crate::operations_host::app_engine;
-use crate::test_support::TestDir;
+use super::suite_host::suite_engine;
+use super::suite_host::volumes;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::TestDir;
 use cmdr_local::LocalPosixVolume;
 use cmdr_operations::testing::new_operation_state;
 use cmdr_operations::testing::{
@@ -71,7 +71,7 @@ async fn failing_album(label: &str) -> (TestDir, Arc<LocalPosixVolume>, Arc<dyn 
     let local = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     seed(local.as_ref(), Path::new("album"), &ARRIVING_ALBUM).await;
     let source: Arc<dyn Volume> = FaultyVolume::wrapping(Arc::clone(&local))
@@ -79,7 +79,7 @@ async fn failing_album(label: &str) -> (TestDir, Arc<LocalPosixVolume>, Arc<dyn 
         .arc();
 
     let preview_id = format!("{label}-{}", uuid::Uuid::new_v4());
-    seed_incoherent_scan_result(app_engine(), preview_id.clone(), vec![PathBuf::from("album")], 3, 23);
+    seed_incoherent_scan_result(suite_engine(), preview_id.clone(), vec![PathBuf::from("album")], 3, 23);
     let config = VolumeCopyConfig {
         conflict_resolution: ConflictResolution::Overwrite,
         preview_id: Some(preview_id),
@@ -110,7 +110,7 @@ pub(super) async fn a_failed_folder_copy_onto_a_users_folder_keeps_their_files(r
     let result = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "failed-merge-copy",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(0))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(0))),
         source,
         &[place_on(local.as_ref(), Path::new("album"))],
         Arc::clone(&remote),
@@ -145,7 +145,7 @@ pub(super) async fn a_failed_folder_move_onto_a_users_folder_loses_no_byte(remot
     let result = move_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "failed-merge-move",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(0))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(0))),
         source,
         &[place_on(local.as_ref(), Path::new("album"))],
         Arc::clone(&remote),
@@ -180,12 +180,12 @@ pub(super) struct Registered {
 impl Registered {
     pub(super) fn new(remote: &Arc<dyn Volume>, what: &str) -> Self {
         let id = format!("{what}-{}", uuid::Uuid::new_v4());
-        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(remote));
+        volumes().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(remote));
         Self { id }
     }
 
     pub(super) fn leave(self) {
-        get_volume_manager().unregister(&self.id);
+        volumes().unregister(&self.id);
     }
 }
 
@@ -206,7 +206,7 @@ pub(super) async fn delete_on(
         volume_id,
         &CollectorEventSink::new(),
         label,
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(0))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(0))),
         &sources
             .iter()
             .map(|source| cmdr_operations::testing::app_path_of(source))
@@ -241,7 +241,7 @@ pub(super) async fn a_delete_with_a_local_shaped_preview_removes_only_the_reques
     let registered = Registered::new(&remote, "delete-preview");
 
     let preview_id = format!("delete-preview-{}", uuid::Uuid::new_v4());
-    seed_incoherent_scan_result(app_engine(), preview_id.clone(), vec![requested.clone()], 4, 4);
+    seed_incoherent_scan_result(suite_engine(), preview_id.clone(), vec![requested.clone()], 4, 4);
     let result = delete_on(
         &remote,
         &registered.id,
@@ -331,7 +331,7 @@ pub(super) async fn an_unknown_source_type_never_clears_a_server_folder(remote: 
     let local = Arc::new(LocalPosixVolume::local_folder(
         "Local",
         &*local_dir,
-        crate::volume_host::host(),
+        super::suite_host::volume_host(),
     ));
     let faulty = FaultyVolume::wrapping(local)
         .failing_call(FaultyOp::IsDirectory, 1, injected_read_failure())
@@ -341,7 +341,7 @@ pub(super) async fn an_unknown_source_type_never_clears_a_server_folder(remote: 
     // a real scan the preflight hands the resolver a confident answer and the
     // armed fault never fires, so this would assert the UNFAULTED behavior.
     let preview_id = format!("unknown-type-{}", uuid::Uuid::new_v4());
-    seed_incoherent_scan_result(app_engine(), preview_id.clone(), vec![PathBuf::from("swap")], 1, 13);
+    seed_incoherent_scan_result(suite_engine(), preview_id.clone(), vec![PathBuf::from("swap")], 1, 13);
     let config = VolumeCopyConfig {
         conflict_resolution: ConflictResolution::Overwrite,
         preview_id: Some(preview_id),
@@ -351,7 +351,7 @@ pub(super) async fn an_unknown_source_type_never_clears_a_server_folder(remote: 
     let _ = copy_volumes_with_progress(
         Arc::new(CollectorEventSink::new()),
         "unknown-source-type",
-        &Arc::new(new_operation_state(app_engine(), Duration::from_millis(0))),
+        &Arc::new(new_operation_state(suite_engine(), Duration::from_millis(0))),
         Arc::clone(&faulty) as Arc<dyn Volume>,
         &cmdr_operations::testing::app_paths_of(&[PathBuf::from("swap")]),
         Arc::clone(&remote),
@@ -416,11 +416,11 @@ pub(super) async fn a_cancelled_download_leaves_nothing_behind(remote: Arc<dyn V
     // incomplete staging sibling. ❗ TWO, so the first is known to have been
     // taken by the destination rather than merely offered.
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(budget(Duration::from_secs(6)), "two chunks to leave the server", || {
+    cmdr_fs::testing::wait_until_async(budget(Duration::from_secs(6)), "two chunks to leave the server", || {
         source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2
     })
     .await;
-    app_engine().cancel_write_operation(&running.operation_id, false);
+    suite_engine().cancel_write_operation(&running.operation_id, false);
     source.gate.add_permits(10_000);
     running.settle().await;
 
@@ -500,7 +500,7 @@ pub(super) async fn a_name_taken_mid_upload_is_never_replaced(
     // Two chunks in, so the upload is provably on the wire to its staging
     // sibling while the user's filename is still free.
     source.gate.add_permits(2);
-    crate::test_support::wait_until_async(
+    cmdr_fs::testing::wait_until_async(
         budget(Duration::from_secs(6)),
         "the upload to get two chunks in",
         || source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2,
@@ -594,7 +594,7 @@ pub(super) async fn a_failed_upload_takes_every_staging_sibling_away(remote: Arc
 
     // Chunks on the wire to the siblings' staging files before anything fails.
     source.gate.add_permits(2 * SIBLINGS.len());
-    crate::test_support::wait_until_async(
+    cmdr_fs::testing::wait_until_async(
         budget(Duration::from_secs(6)),
         "the siblings' uploads to get under way",
         || source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2 * SIBLINGS.len() as u64,

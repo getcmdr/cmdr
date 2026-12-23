@@ -26,8 +26,8 @@ use cmdr_s3::volume::testing::{
 };
 
 use super::network_transfer_test_support::{budget, read_all, run_copy, sha256};
-use crate::file_system::volume::manager::get_volume_manager;
-use crate::operations_host::app_engine;
+use super::suite_host::suite_engine;
+use super::suite_host::volumes;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::CollectorEventSink;
@@ -49,7 +49,7 @@ async fn registered(target: &S3Target, label: &str, part_floor: Option<u64>) -> 
     }
     let volume = Arc::new(volume);
     let volume_id = format!("{}-{label}", volume.volume_id());
-    get_volume_manager().register(
+    volumes().register(
         &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::clone(&volume) as Arc<dyn Volume>,
     );
@@ -65,7 +65,7 @@ fn at(volume: &S3Volume, key: &str) -> PathBuf {
 async fn start(volume_id: &str, from: PathBuf, new_name: &str) -> (Arc<CollectorEventSink>, OperationId) {
     let events = Arc::new(CollectorEventSink::new());
     let parent = from.parent().expect("a parent").display().to_string();
-    let started = app_engine()
+    let started = suite_engine()
         .start_rename_by_move(
             events.clone(),
             volume_id.to_string(),
@@ -82,7 +82,7 @@ async fn start(volume_id: &str, from: PathBuf, new_name: &str) -> (Arc<Collector
 }
 
 async fn settle(events: &CollectorEventSink, what: &str) {
-    crate::test_support::wait_until_async(budget(SETTLE_BUDGET), what, || {
+    cmdr_fs::testing::wait_until_async(budget(SETTLE_BUDGET), what, || {
         !events.settled.lock_ignore_poison().is_empty()
     })
     .await;
@@ -196,11 +196,11 @@ pub(super) async fn a_paused_then_cancelled_rename_keeps_the_source_whole(target
 
     let (events, operation_id) = start(&volume_id, at(&volume, &from_key), "gone.bin").await;
     assert!(
-        cmdr_operations::testing::pause_write_operation(app_engine(), &operation_id)
+        cmdr_operations::testing::pause_write_operation(suite_engine(), &operation_id)
             || !events.settled.lock_ignore_poison().is_empty()
     );
-    app_engine().cancel_write_operation(&operation_id, false);
-    crate::test_support::wait_until_async(budget(SETTLE_BUDGET), "the cancelled rename to settle", || {
+    suite_engine().cancel_write_operation(&operation_id, false);
+    cmdr_fs::testing::wait_until_async(budget(SETTLE_BUDGET), "the cancelled rename to settle", || {
         !events.settled.lock_ignore_poison().is_empty()
     })
     .await;
@@ -237,11 +237,11 @@ pub(super) async fn a_paused_rename_resumes_and_lands(target: &S3Target) {
 
     let (events, operation_id) = start(&volume_id, at(&volume, &from_key), "b.bin").await;
     assert!(
-        cmdr_operations::testing::pause_write_operation(app_engine(), &operation_id),
+        cmdr_operations::testing::pause_write_operation(suite_engine(), &operation_id),
         "the rename should still be running to pause"
     );
     assert!(
-        cmdr_operations::testing::resume_write_operation(app_engine(), &operation_id),
+        cmdr_operations::testing::resume_write_operation(suite_engine(), &operation_id),
         "the paused rename should resume"
     );
     settle(&events, "the resumed rename to settle").await;
@@ -284,7 +284,7 @@ pub(super) async fn a_batch_with_a_folder_renames_as_one_move(target: &S3Target)
     }
     let events = Arc::new(CollectorEventSink::new());
 
-    let started = app_engine()
+    let started = suite_engine()
         .start_renames(events.clone(), volume_id, rows, Initiator::Agent, None)
         .await
         .expect("the batch starts");

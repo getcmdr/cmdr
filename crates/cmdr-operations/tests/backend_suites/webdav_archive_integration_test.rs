@@ -1,6 +1,7 @@
-//! Archives on a live WebDAV server: browse and extract over ranged reads, the
-//! write-routing predicate, a remote edit and its cancel, a copy into a remote
-//! zip, and a compress that lands a new one (or replaces a look-alike in place).
+//! Archives on a live WebDAV server: browse and extract over ranged reads, a remote
+//! edit and its cancel, and a compress that lands a new zip. The cells that need the
+//! app's registry (the write-routing predicate, a copy into a remote zip, a compress
+//! onto a look-alike) are the app's: `operations_host/backend_suites/archive_routing_integration_test.rs`.
 //!
 //! The browse cell runs twice: once on the stock server, which answers every
 //! ranged GET with a 206 window, and once on `webdav-fixture-norange`, which
@@ -16,9 +17,7 @@
 
 use super::network_archive_test_support::{
     a_cancel_before_the_swap_keeps_the_original_zip, a_compress_onto_the_server_lands_a_valid_zip,
-    a_compress_replaces_a_look_alike_archive_in_place, a_remote_zip_edit_deletes_an_entry_on_the_server,
-    a_zip_inner_path_on_the_server_routes_as_inside_the_archive, a_zip_on_the_server_browses_and_extracts,
-    local_files_copied_into_a_zip_on_the_server_join_it,
+    a_remote_zip_edit_deletes_an_entry_on_the_server, a_zip_on_the_server_browses_and_extracts,
 };
 use super::webdav_test_support::{WebdavFixture, fixture, fixture_on};
 
@@ -38,13 +37,6 @@ async fn webdav_integration_a_zip_on_a_server_that_ignores_range_browses_and_ext
     a_zip_on_the_server_browses_and_extracts(remote, dir).await;
 }
 
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
-async fn webdav_integration_a_zip_inner_path_on_the_server_routes_as_inside_the_archive() {
-    let (remote, dir) = fixture().await;
-    a_zip_inner_path_on_the_server_routes_as_inside_the_archive(remote, dir).await;
-}
-
 /// The swap is `MOVE` with `Overwrite: T` from the staging sibling onto the zip.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
@@ -62,21 +54,7 @@ async fn webdav_integration_a_cancel_before_the_swap_keeps_the_original_zip() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
-async fn webdav_integration_local_files_copied_into_a_zip_on_the_server_join_it() {
-    let (remote, dir) = fixture().await;
-    local_files_copied_into_a_zip_on_the_server_join_it(remote, dir).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_compress_onto_the_server_lands_a_valid_zip() {
     let (remote, dir) = fixture().await;
     a_compress_onto_the_server_lands_a_valid_zip(remote, dir, false).await;
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
-#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
-async fn webdav_integration_a_compress_replaces_a_look_alike_archive_in_place() {
-    let (remote, dir) = fixture().await;
-    a_compress_replaces_a_look_alike_archive_in_place(remote, dir).await;
 }

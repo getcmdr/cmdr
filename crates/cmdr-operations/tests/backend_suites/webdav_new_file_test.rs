@@ -23,16 +23,16 @@ use super::super::network_gated_source_test_support::gated_upload;
 use super::super::network_safety_test_support::STAGED_ON_EVERY_BACKEND;
 use super::super::network_semantics_test_support::{names_in, seed, try_read};
 use super::super::network_transfer_test_support::{clean_deep, self_describing_bytes, start_copy};
+use super::super::suite_host::suite_engine;
+use super::super::suite_host::volumes;
 use super::super::webdav_refusing_proxy_test_support::{Answer, PathRule, Refusal, through_a_refusing_proxy};
 use super::super::webdav_test_support::{WebdavFixture, connect, fixture};
-use crate::file_system::volume::manager::get_volume_manager;
-use crate::operations_host::app_engine;
 
-/// A live server in the app's registry, and a scratch folder on it.
+/// A live server in the suites' registry, and a scratch folder on it.
 async fn registered(tag: &str) -> (String, Arc<dyn Volume>, PathBuf) {
     let (remote, dir) = fixture().await;
     let id = cmdr_fs::testing::unique_test_id(tag);
-    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(&remote));
+    volumes().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(&remote));
     (id, remote, dir)
 }
 
@@ -46,7 +46,7 @@ async fn webdav_integration_a_new_file_lands_and_a_taken_name_keeps_its_file() {
 
     for (who, name) in [(Initiator::User, "by-hand.txt"), (Initiator::Agent, "by-agent.txt")] {
         let create =
-            |name: &str| app_engine().create_file_managed(Some(id.clone()), app_path_of(&dir), name.to_string(), who);
+            |name: &str| suite_engine().create_file_managed(Some(id.clone()), app_path_of(&dir), name.to_string(), who);
         create(name).await.expect("a new empty file lands");
         let taken = create("notes.txt").await;
         assert!(
@@ -78,7 +78,7 @@ async fn webdav_integration_a_new_folder_on_a_taken_name_changes_nothing() {
     seed(remote.as_ref(), &dir.join("album"), &[("a.jpg", b"theirs")]).await;
 
     for name in ["notes.txt", "album"] {
-        let taken = app_engine()
+        let taken = suite_engine()
             .create_directory_managed(Some(id.clone()), app_path_of(&dir), name.to_string(), Initiator::User)
             .await;
         assert!(
@@ -168,7 +168,7 @@ async fn webdav_integration_a_copy_that_cant_move_never_replaces_a_file_saved_me
         )
         .await;
         source.gate.add_permits(2);
-        crate::test_support::wait_until_async(Duration::from_secs(6), "the upload to get two chunks in", || {
+        cmdr_fs::testing::wait_until_async(Duration::from_secs(6), "the upload to get two chunks in", || {
             source.handed_out.load(std::sync::atomic::Ordering::SeqCst) >= 2
         })
         .await;
