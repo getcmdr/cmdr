@@ -16,7 +16,7 @@
 //! proxy.restore().await; // it's back
 //! ```
 //!
-//! Two ways down, because users hit both and a backend handles them differently:
+//! Three ways down, because users hit them all and a backend handles them differently:
 //!
 //! - [`TcpProxy::refuse`]: the server went away cleanly (a NAS rebooting, a
 //!   daemon restarting). Live connections close under the client, and a new
@@ -28,16 +28,22 @@
 //!   finds a missing deadline, because nothing but a timer ever ends a wait.
 //!   Pair it with `tokio::time::pause()` so a production-length deadline
 //!   elapses in virtual time rather than wall-clock.
+//! - [`TcpProxy::fall_silent_for`]: the server is busy (a NAS whose disks can't
+//!   keep up). It stops reading and answering for a set time, then goes on over
+//!   the SAME connections, every byte in order: a black hole that ends by
+//!   itself. What a request that timed out meanwhile did, only the server knows,
+//!   because it still gets to it afterwards.
 //!
 //! ❗ The proxy runs on the ambient tokio runtime (the test's own), so a paused
-//! clock pauses it too. It does no timing of its own, which is what keeps it
-//! correct under one.
+//! clock pauses it too. Its one timer, the end of a silence, is tokio's, so it
+//! elapses in the test's virtual time along with the client's deadlines.
 
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::AsyncWriteExt;
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
@@ -64,6 +70,8 @@ pub struct TcpProxy {
     /// The accept loop. `None` while refusing, which is what makes the port
     /// refuse: nothing is listening on it.
     listener: Mutex<Option<JoinHandle<()>>>,
+    /// The timer that ends a [`Self::fall_silent_for`]. The newest call's wins.
+    silence: Mutex<Option<JoinHandle<()>>>,
 }
 
 impl TcpProxy {
@@ -84,6 +92,7 @@ impl TcpProxy {
             accepted: Arc::new(AtomicUsize::new(0)),
             connections: Arc::new(Mutex::new(Vec::new())),
             listener: Mutex::new(None),
+            silence: Mutex::new(None),
         };
         proxy.serve(listener);
         proxy
@@ -125,7 +134,32 @@ impl TcpProxy {
     /// Bytes already in flight stay held, and a new dial connects and then
     /// hears nothing, until [`Self::restore`].
     pub fn black_hole(&self) {
+        self.end_silence_timer();
         self.link.send_replace(Link::BlackHole);
+    }
+
+    /// The server goes silent for `silence`, then carries on by itself over the
+    /// same connections: a [`Self::black_hole`] with an end.
+    ///
+    /// Nothing is lost and nothing is reordered. What the client sent meanwhile
+    /// waits in the socket buffers (a client that sends more than they hold
+    /// blocks, as it does on a server that stopped reading) and reaches the
+    /// server once it's back. A second call starts the silence over; a
+    /// [`Self::restore`] ends it early.
+    pub fn fall_silent_for(&self, silence: Duration) {
+        self.black_hole();
+        let link = self.link.clone();
+        let ends = tokio::time::Instant::now() + silence;
+        *self.silence.lock_ignore_poison() = Some(tokio::spawn(async move {
+            tokio::time::sleep_until(ends).await;
+            link.send_replace(Link::Up);
+        }));
+    }
+
+    fn end_silence_timer(&self) {
+        if let Some(timer) = self.silence.lock_ignore_poison().take() {
+            timer.abort();
+        }
     }
 
     /// The server is back: listening again on the same port, and forwarding
@@ -142,6 +176,7 @@ impl TcpProxy {
                 .unwrap_or_else(|e| panic!("rebinding the test proxy's port {}: {e}", self.port));
             self.serve(listener);
         }
+        self.end_silence_timer();
         self.link.send_replace(Link::Up);
     }
 
@@ -166,6 +201,7 @@ impl TcpProxy {
 
 impl Drop for TcpProxy {
     fn drop(&mut self) {
+        self.end_silence_timer();
         if let Some(listener) = self.listener.lock_ignore_poison().take() {
             listener.abort();
         }
@@ -190,18 +226,22 @@ async fn forward(client: TcpStream, target: SocketAddr, link: watch::Receiver<Li
     );
 }
 
-/// Copies one direction, holding every byte while the link is black-holed.
+/// Copies one direction, reading nothing while the link is black-holed.
 ///
-/// ❗ The wait sits on BOTH sides of the read: a read already parked when the
-/// hole opens still completes, and the second wait is what keeps those bytes
-/// from getting through.
-async fn pump(mut from: OwnedReadHalf, mut to: OwnedWriteHalf, mut link: watch::Receiver<Link>) {
+/// ❗ The link is asked again once the socket has something to read, so a hole
+/// that opens while this waits leaves the bytes in the socket, and once more
+/// before they go out, so bytes read just before it stay here.
+async fn pump(from: OwnedReadHalf, mut to: OwnedWriteHalf, mut link: watch::Receiver<Link>) {
     let mut buffer = vec![0u8; 64 * 1024];
     loop {
-        if link.wait_for(|state| *state == Link::Up).await.is_err() {
+        if link.wait_for(|state| *state == Link::Up).await.is_err() || from.readable().await.is_err() {
             return;
         }
-        let read = match from.read(&mut buffer).await {
+        if *link.borrow() != Link::Up {
+            continue;
+        }
+        let read = match from.try_read(&mut buffer) {
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => continue,
             Ok(0) | Err(_) => {
                 let _ = to.shutdown().await;
                 return;
