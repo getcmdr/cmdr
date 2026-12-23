@@ -26,7 +26,6 @@
     "commands <-> platform",
     "commands <-> sync",
     "commands <-> tools",
-    "crash_reporter <-> diagnostics_snapshot",
     "crash_reporter <-> error_reporter",
     "device_volumes <-> volume_listing",
     "error_reporter <-> file_system",
