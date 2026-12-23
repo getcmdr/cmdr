@@ -539,6 +539,7 @@ impl crate::Operations {
                                     dest_inner: &dest_inner,
                                     leaves: &leaves,
                                     on_walked: &on_walked,
+                                    stop_or_park: &|| state_for_blocking.stop_or_park_sync(),
                                 };
                                 // Stop → interactive per-file prompts; any pre-resolved
                                 // policy → non-interactive. Both plan against `working`
@@ -552,7 +553,7 @@ impl crate::Operations {
                                         &state_for_blocking,
                                     )?
                                 } else {
-                                    build_copy_into_changeset(request, conflict).map_err(EditError::Op)?
+                                    build_copy_into_changeset(request, conflict)?
                                 };
                                 // The user's compression level governs every newly added
                                 // entry in this edit (the mutator clamps it to 1..=9).

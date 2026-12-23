@@ -27,7 +27,7 @@ pub(super) struct CopyIntoPlan {
     pub(super) skipped_count: usize,
 }
 
-/// What to plan: the sources, where they go, and who hears how far the walk got.
+/// What to plan: the sources, where they go, who hears how far the walk got, and what stops it.
 #[derive(Clone, Copy)]
 pub(super) struct CopyInto<'a> {
     /// The archive to plan against: the real one, or a remote one's pulled copy.
@@ -38,6 +38,9 @@ pub(super) struct CopyInto<'a> {
     /// Told of every item right before it's planned, so an operation that asks about one has a
     /// `write-progress` to say it waits with (`WriteOperationState::announce_human_wait`).
     pub(super) on_walked: &'a dyn Fn(Walked),
+    /// Asked before every item, and once more after the last: parks a paused operation, and
+    /// `true` ends the plan as cancelled (`WriteOperationState::stop_or_park_sync`).
+    pub(super) stop_or_park: &'a dyn Fn() -> bool,
 }
 
 /// What the planning walk has found so far, the item in hand included.
@@ -67,15 +70,8 @@ impl Walked {
 pub(super) fn build_copy_into_changeset(
     request: CopyInto<'_>,
     conflict: ConflictResolution,
-) -> Result<CopyIntoPlan, WriteOperationError> {
-    let mut mode = ConflictMode::Policy(conflict);
-    build_copy_into_changeset_inner(request, &mut mode).map_err(|e| match e {
-        EditError::Op(w) => w,
-        // A pre-resolved policy never prompts, so it can't be cancelled here.
-        EditError::Cancelled => WriteOperationError::Cancelled {
-            message: "the archive copy was cancelled".into(),
-        },
-    })
+) -> Result<CopyIntoPlan, EditError> {
+    build_copy_into_changeset_inner(request, &mut ConflictMode::Policy(conflict))
 }
 
 /// Walks the local sources and builds the changeset with INTERACTIVE per-file
@@ -112,6 +108,7 @@ fn build_copy_into_changeset_inner(
         dest_inner,
         leaves,
         on_walked,
+        stop_or_park,
     } = request;
     let source = LocalFileSource::open(archive_path).map_err(|e| {
         EditError::Op(WriteOperationError::WriteError {
@@ -132,6 +129,9 @@ fn build_copy_into_changeset_inner(
     let mut walked = Walked::default();
 
     for src in absolute_sources {
+        if stop_or_park() {
+            return Err(EditError::Cancelled);
+        }
         // The name the item lands as, as entry text. One with none (`caf\xE9.txt`) is
         // refused and counted, so a move keeps it (`routing::entry_name_text`).
         let landing = match leaves.chosen_for(src) {
@@ -163,6 +163,9 @@ fn build_copy_into_changeset_inner(
             let mut landed_dirs: HashMap<PathBuf, String> = HashMap::new();
             let mut walk = cmdr_fs::dir_read::walk(src);
             while let Some(entry) = walk.next() {
+                if stop_or_park() {
+                    return Err(EditError::Cancelled);
+                }
                 let Ok(entry) = entry else {
                     // An unreadable folder or entry never reaches the zip, so
                     // it counts as skipped: a move then keeps its source.
@@ -233,6 +236,11 @@ fn build_copy_into_changeset_inner(
             // move by falling through with an empty changeset).
             plan.skipped_count += 1;
         }
+    }
+
+    // A cancel on the last item: ❌ never a rewrite of a zip nobody wants changed any more.
+    if stop_or_park() {
+        return Err(EditError::Cancelled);
     }
 
     Ok(CopyIntoPlan {

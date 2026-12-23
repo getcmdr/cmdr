@@ -620,6 +620,9 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
     before it plans it** (`CopyInto::on_walked`, the `Scanning` phase through `MutatorHooks::emit_scan_progress`), so
     the announcement on both edges of the wait has a tick to re-send, and the queue row says it needs an answer
     (`../../DETAILS.md` § "Parking on a person"). It names no folder: a remote source is walked in its scratch copy.
+    **It stops and parks at every item too** (`CopyInto::stop_or_park`, under every policy), and asks once more after
+    the last, so a cancel or a pause never waits for a big folder to be walked to its end. Pinned by
+    `copy_into_stop_tests.rs`.
 - **Duplicating INSIDE a zip is deliberately out of scope.** The rule that turns a same-folder copy into a duplicate
   (`../transfer/DETAILS.md` § "Self-collision (duplicating in place)") governs the two transfer engines; this is a
   third, independent pipeline with its own conflict layer and no same-location guard to remove, so a source pasted into
