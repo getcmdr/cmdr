@@ -3167,7 +3167,15 @@ export const commands = {
    *  that it's in the trash at all (`MayBeDeletedItems`), for the caller to tell the person.
    */
   moveToTrash: (path: string, initiator: Initiator) =>
-    typedError<MayBeDeletedItems | null, MutationError>(__TAURI_INVOKE('move_to_trash', { path, initiator })),
+    typedError<
+      {
+        // How many there are.
+        itemCount: number
+        // The first [`Self::NAMED`] of them, as wire paths, for the message to name.
+        paths: string[]
+      } | null,
+      MutationError
+    >(__TAURI_INVOKE('move_to_trash', { path, initiator })),
   /**
    *  Where items trashed from `path`'s volume end up, for the "Go to trash" navigation.
    *
