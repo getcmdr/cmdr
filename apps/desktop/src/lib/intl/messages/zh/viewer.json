@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "这个文件所在的压缩文件太大，Cmdr 无法读取。压缩文件本身可能没有问题：可以试试用其他应用打开它。",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "这个文件已存档，恢复之前没有要显示的内容。请在存储提供方的控制台里恢复它，然后再打开。",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

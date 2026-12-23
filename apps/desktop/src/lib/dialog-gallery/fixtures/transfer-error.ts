@@ -569,6 +569,18 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       message: 'Deflate: Failed to decompress due to invalid data.',
     },
   },
+  archive_too_large: {
+    operationType: 'copy',
+    error: {
+      type: 'archive_too_large',
+      path: '/Users/test_user_11/Downloads/test-backup.7z/notes.txt',
+      message: 'archive exceeds the 2000000-item limit',
+    },
+  },
+  nested_archive_too_large: {
+    operationType: 'copy',
+    error: { type: 'nested_archive_too_large', path: '/Users/test_user_11/Downloads/outer.zip/inner.zip' },
+  },
 }
 
 /**

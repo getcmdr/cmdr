@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "這個檔案所在的封存檔太大，Cmdr 無法讀取。封存檔本身可能沒有問題：試試用別的 App 開啟它。",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "這個檔案已封存，在回復之前沒有內容可以顯示。請先到儲存服務提供者的主控台回復這個檔案，再重新開啟。",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

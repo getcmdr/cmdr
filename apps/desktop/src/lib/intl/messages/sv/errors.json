@@ -2097,27 +2097,27 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
-  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "errors.write.archiveTooLarge.title": "Det här arkivet är för stort för att läsas",
   "@errors.write.archiveTooLarge.title": {
     "sourceHash": "156ba39"
   },
-  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.write.archiveTooLarge.message": "Det innehåller så många objekt, eller kräver så mycket minne att läsa, att Cmdr stannade innan din dator hann bli långsammare. Själva arkivet kan vara helt i sin ordning.",
   "@errors.write.archiveTooLarge.message": {
     "sourceHash": "e8fb298"
   },
-  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "errors.write.archiveTooLarge.suggestion": "Prova att extrahera det med en annan app.",
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
-  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.write.nestedArchiveTooLarge.title": "Det här arkivet är för stort för att öppnas här",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "fa7fea1"
   },
-  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "errors.write.nestedArchiveTooLarge.message": "Arkivet {path} ligger i ett annat arkiv, så Cmdr extraherar det innan innehållet läses, och det är större än det utrymme som Cmdr sätter av till det på din disk.",
   "@errors.write.nestedArchiveTooLarge.message": {
     "sourceHash": "e572516"
   },
-  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "Kopiera ut det ur arkivet som det ligger i till en mapp och kopiera sedan det du behöver från den kopian.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "c67fcab"
   },

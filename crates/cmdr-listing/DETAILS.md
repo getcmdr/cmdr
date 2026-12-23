@@ -1200,10 +1200,10 @@ entries clears the stall, and a later silence reports it again.
 
 - A STUCK read's refusal is stale (it spent the outage in the kernel, and the `ENOTCONN` above is exactly that), so the
   listing asks again at once.
-- An archive's own verdict (too large, damaged, needs a password, a missing part: `is_archive_verdict`) is the answer
-  even from a read that went quiet, since only a read that got through the archive gives one. A large archive can take
-  longer than 8 s to read with nothing stuck, and asking again read it all once more, forever, behind a screen that
-  blamed the drive. Pinned by `stall_test.rs`' `a_slow_archives_refusal_is_the_answer_and_never_reads_it_again`.
+- An archive's own verdict (too large, damaged, needs a password, a missing part: `VolumeError::is_archive_verdict`) is
+  the answer even from a read that went quiet, since only a read that got through the archive gives one. A large archive
+  can take longer than 8 s to read with nothing stuck, and asking again read it all once more, forever, behind a screen
+  that blamed the drive. Pinned by `stall_test.rs`' `a_slow_archives_refusal_is_the_answer_and_never_reads_it_again`.
 - A PROMPT transient refusal (`ErrorCategory::Transient`, the same classification the error screen renders from) is
   retried after a backoff: 2 s doubling to 30 s.
 - A PROMPT lasting refusal is the answer and ends the listing (a folder gone once the server is back walks the pane up

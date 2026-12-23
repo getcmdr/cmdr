@@ -2097,27 +2097,27 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
-  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "errors.write.archiveTooLarge.title": "這個封存檔太大，無法讀取",
   "@errors.write.archiveTooLarge.title": {
     "sourceHash": "156ba39"
   },
-  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.write.archiveTooLarge.message": "它包含的項目太多，或是讀取時需要的記憶體太多，所以 Cmdr 在拖慢你的電腦之前就停了下來。封存檔本身可能沒有問題。",
   "@errors.write.archiveTooLarge.message": {
     "sourceHash": "e8fb298"
   },
-  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "errors.write.archiveTooLarge.suggestion": "試試用別的 App 解壓縮它。",
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
-  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.write.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "fa7fea1"
   },
-  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "errors.write.nestedArchiveTooLarge.message": "{path} 包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能讀取裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
   "@errors.write.nestedArchiveTooLarge.message": {
     "sourceHash": "e572516"
   },
-  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "先把它從外層的封存檔複製到一個資料夾，再從這份副本裡複製你需要的內容。",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "c67fcab"
   },

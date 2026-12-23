@@ -2097,27 +2097,27 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
-  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "errors.write.archiveTooLarge.title": "Tệp nén này quá lớn để đọc",
   "@errors.write.archiveTooLarge.title": {
     "sourceHash": "156ba39"
   },
-  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.write.archiveTooLarge.message": "Tệp nén này chứa quá nhiều mục, hoặc cần quá nhiều bộ nhớ để đọc, nên Cmdr đã dừng lại trước khi làm chậm máy tính của bạn. Bản thân tệp nén có thể vẫn ổn.",
   "@errors.write.archiveTooLarge.message": {
     "sourceHash": "e8fb298"
   },
-  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "errors.write.archiveTooLarge.suggestion": "Hãy thử giải nén nó bằng ứng dụng khác.",
   "@errors.write.archiveTooLarge.suggestion": {
     "sourceHash": "91bf713"
   },
-  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.write.nestedArchiveTooLarge.title": "Tệp nén này quá lớn để mở ở đây",
   "@errors.write.nestedArchiveTooLarge.title": {
     "sourceHash": "fa7fea1"
   },
-  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "errors.write.nestedArchiveTooLarge.message": "{path} nằm trong một tệp nén khác nên Cmdr giải nén tệp này trước khi đọc nội dung bên trong, và tệp này lớn hơn phần dung lượng mà Cmdr dành riêng cho việc này trên ổ đĩa của bạn.",
   "@errors.write.nestedArchiveTooLarge.message": {
     "sourceHash": "e572516"
   },
-  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "Hãy sao chép tệp nén đó ra khỏi tệp nén bên ngoài vào một thư mục, rồi sao chép những gì bạn cần từ bản sao đó.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
     "sourceHash": "c67fcab"
   },

@@ -159,6 +159,32 @@ fn an_unsupported_archive_entry_stays_an_archive_failure() {
     );
 }
 
+/// #2239: an archive past Cmdr's limits read as a kind of archive it doesn't know.
+#[test]
+fn an_archive_too_large_to_read_says_so() {
+    for routed in [
+        RoutedKind::Archive,
+        RoutedKind::ArchiveInSnapshot,
+        RoutedKind::NestedArchive,
+    ] {
+        let mapped = map_volume_error(
+            VolumeError::ArchiveTooLarge("its paths exceed the limit".into()),
+            Some(routed),
+            app("/tmp/cmdr-viewer-test/a.zip/a.txt"),
+        );
+        assert!(
+            matches!(
+                mapped,
+                ViewerError::Archive {
+                    failure: ArchiveFailureKind::TooLarge,
+                    ..
+                }
+            ),
+            "{routed:?}: got {mapped:?}"
+        );
+    }
+}
+
 /// getcmdr/cmdr#1934: a read that failed inside an archive (a cloud stub its provider
 /// didn't deliver, a file that came up short) read as "may be damaged", with no Retry.
 /// It's a plain `Io` on every route now, and damaged bytes stay `Archive`.

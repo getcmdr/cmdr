@@ -79,7 +79,8 @@ pub fn map_volume_error(err: VolumeError, routed: Option<RoutedKind>, path: &App
             Some(RoutedKind::Archive | RoutedKind::ArchiveInSnapshot | RoutedKind::NestedArchive) => {
                 ViewerError::Archive {
                     failure: match other {
-                        VolumeError::NotSupported | VolumeError::ArchiveTooLarge(_) => ArchiveFailureKind::Unsupported,
+                        VolumeError::NotSupported => ArchiveFailureKind::Unsupported,
+                        VolumeError::ArchiveTooLarge(_) => ArchiveFailureKind::TooLarge,
                         _ => ArchiveFailureKind::Unreadable,
                     },
                     message: ErrorDetail::of(other),

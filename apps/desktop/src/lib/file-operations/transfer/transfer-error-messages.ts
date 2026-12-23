@@ -355,6 +355,10 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: reading the archive again decodes the same damaged bytes. A fresh
   // copy of the archive is the fix, which the suggestion spells out.
   archive_entry_damaged: { category: 'needs_action', retryHint: false },
+  // No Retry: the same archive meets the same limit. Another app, or copying the
+  // inner one out first, is the way in.
+  archive_too_large: { category: 'needs_action', retryHint: false },
+  nested_archive_too_large: { category: 'needs_action', retryHint: false },
 }
 
 export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMeta {
@@ -741,6 +745,20 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
         title: w('archiveEntryDamaged.title'),
         message: w('archiveEntryDamaged.message', { path: pathHtml(error.path) }),
         suggestion: w('archiveEntryDamaged.suggestion'),
+      }
+    // Worded like the listing's: the archive may be fine, and nobody should go
+    // after a fresh copy of it.
+    case 'archive_too_large':
+      return {
+        title: w('archiveTooLarge.title'),
+        message: w('archiveTooLarge.message'),
+        suggestion: w('archiveTooLarge.suggestion'),
+      }
+    case 'nested_archive_too_large':
+      return {
+        title: w('nestedArchiveTooLarge.title'),
+        message: w('nestedArchiveTooLarge.message', { path: pathHtml(error.path) }),
+        suggestion: w('nestedArchiveTooLarge.suggestion'),
       }
     default:
       return null

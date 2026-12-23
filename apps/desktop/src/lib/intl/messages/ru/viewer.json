@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Этот файл лежит в архиве, который слишком большой, чтобы Cmdr мог его прочитать. С самим архивом, возможно, все в порядке: попробуйте открыть его другим приложением.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Этот файл находится в архивном хранилище, поэтому показать его можно будет только после восстановления. Восстановите файл в консоли поставщика хранилища и откройте его снова.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

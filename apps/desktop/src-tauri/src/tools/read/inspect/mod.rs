@@ -571,6 +571,13 @@ fn status_for(path: String, failure: ReadFailure) -> FileRow {
             path,
             reason: UnreadableReason::Unsupported,
         },
+        ReadFailure::Viewer(ViewerError::Archive {
+            failure: ArchiveFailureKind::TooLarge,
+            ..
+        }) => FileRow::Unreadable {
+            path,
+            reason: UnreadableReason::TooLargeToBrowse,
+        },
         // An encrypted entry normally never gets here (`archive.rs` refuses it from the
         // index before extracting), but a pull that meets one says so.
         ReadFailure::Viewer(ViewerError::NeedsPassword { .. }) => FileRow::Unreadable {

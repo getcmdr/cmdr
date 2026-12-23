@@ -643,6 +643,10 @@
   "@errors.write.deletePending.message": {
     "sourceHash": "5ff91b5"
   },
+  "errors.write.archiveTooLarge.message": "Contiene tantos elementos, o leerlo requiere tanta memoria, que Cmdr se detuvo antes de ralentizar tu computadora. Puede que el archivo comprimido esté en perfecto estado.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "186fea9"
+  },
   "errors.write.archiveEntryDamaged.message": "Cmdr no pudo extraer el archivo “{path}” porque sus datos dentro del archivo comprimido están dañados.",
   "@errors.write.archiveEntryDamaged.message": {
     "sourceHash": "b04ad92"

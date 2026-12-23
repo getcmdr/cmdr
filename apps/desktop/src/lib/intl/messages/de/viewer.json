@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Diese Datei liegt in einem Archiv, das Cmdr nicht lesen kann, weil es zu groß ist. Das Archiv selbst kann völlig in Ordnung sein: Versuch, es mit einer anderen App zu öffnen.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Diese Datei ist archiviert, deshalb gibt es nichts anzuzeigen, bis sie wiederhergestellt ist. Stelle die Datei in der Konsole deines Speicheranbieters wieder her und öffne sie dann erneut.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

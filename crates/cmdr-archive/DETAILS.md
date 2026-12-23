@@ -218,7 +218,9 @@ seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip`
 `events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
 takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). `ArchiveTooLarge` has its own
 reason and words, because that archive may be fine and nobody should go after a fresh copy of it, and the agent's
-`list_dir` and `inspect_file` say the same; a copy and the viewer still word it as an archive they can't read. A valid
+`list_dir` and `inspect_file` say the same, as do a copy (`WriteOperationError::ArchiveTooLarge`) and the viewer
+(`ArchiveFailureKind::TooLarge`). In a cloud folder no error about the archive itself
+(`VolumeError::is_archive_verdict`) takes the provider's advice, which can't change what the archive holds. A valid
 archive with a missing inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and
 keeps only the coarse family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported
 format") covers the whole family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering

@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Tệp này nằm trong một tệp nén quá lớn nên Cmdr không đọc được. Bản thân tệp nén có thể vẫn ổn: hãy thử mở tệp nén bằng ứng dụng khác.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Tệp này đang ở kho lưu trữ lạnh, nên chưa có gì để hiển thị cho đến khi tệp được khôi phục. Hãy khôi phục tệp trong bảng điều khiển của nhà cung cấp dịch vụ lưu trữ, rồi mở lại.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

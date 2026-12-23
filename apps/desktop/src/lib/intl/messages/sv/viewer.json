@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Den här filen ligger i ett arkiv som är för stort för att Cmdr ska kunna läsa det. Själva arkivet kan vara helt i sin ordning: prova att öppna det med en annan app.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Den här filen är arkiverad, så det finns inget att visa förrän den har återställts. Återställ filen i din lagringsleverantörs konsol och öppna den sedan igen.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

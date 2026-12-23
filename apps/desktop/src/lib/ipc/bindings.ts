@@ -1924,6 +1924,20 @@ export const commands = {
        */
       | { type: 'archive_entry_damaged'; path: string; message: string }
       /**
+       *  Reading a copy/move source needs an archive that's past what Cmdr spends on
+       *  one: too many items, or too much memory to read
+       *  (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+       *  open it. `path` is the source being read; `message` is which limit it met, for
+       *  the technical details. ❌ No Retry: the same archive meets the same limit.
+       */
+      | { type: 'archive_too_large'; path: string; message: string }
+      /**
+       *  The same for `path`, an archive packed inside another one, which Cmdr unpacks
+       *  to a local copy before it can read it: it's bigger than the room set aside for
+       *  that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+       */
+      | { type: 'nested_archive_too_large'; path: string }
+      /**
        *  A cross-volume Overwrite wrote the new file completely, then couldn't give
        *  it the destination's name, and the destination it was replacing is
        *  already gone (the safe-replace deletes it between the last byte and the
@@ -9128,6 +9142,11 @@ export type ArchiveExtensionOverrides = {
 export type ArchiveFailureKind =
   // The archive uses a feature this build cannot decode.
   | 'unsupported'
+  /**
+   *  The archive is past what Cmdr spends on reading one. It may be fine, and
+   *  another app may open it.
+   */
+  | 'tooLarge'
   // The archive entry could not be read for another archive-specific reason.
   | 'unreadable'
 
@@ -30283,9 +30302,10 @@ export type ViewerError =
    */
   | { kind: 'destinationIsReadOnly' }
   /**
-   *  The archive entry can't be previewed. The typed failure kind lets non-UI
-   *  consumers distinguish an unsupported feature from corruption without parsing
-   *  the message; the FE still renders one generic archive message. A locked entry
+   *  The archive entry can't be previewed. The typed failure kind lets a
+   *  consumer distinguish an unsupported feature from corruption without parsing
+   *  the message; the FE words an archive that's too large apart, and renders one
+   *  generic archive message for the rest. A locked entry
    *  is never this: it's [`ViewerError::NeedsPassword`].
    */
   | { kind: 'archive'; failure: ArchiveFailureKind; message: string }
@@ -32544,6 +32564,20 @@ export type WriteOperationError =
    *  (cmdr-reports#142).
    */
   | { type: 'archive_entry_damaged'; path: string; message: string }
+  /**
+   *  Reading a copy/move source needs an archive that's past what Cmdr spends on
+   *  one: too many items, or too much memory to read
+   *  (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+   *  open it. `path` is the source being read; `message` is which limit it met, for
+   *  the technical details. ❌ No Retry: the same archive meets the same limit.
+   */
+  | { type: 'archive_too_large'; path: string; message: string }
+  /**
+   *  The same for `path`, an archive packed inside another one, which Cmdr unpacks
+   *  to a local copy before it can read it: it's bigger than the room set aside for
+   *  that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+   */
+  | { type: 'nested_archive_too_large'; path: string }
   /**
    *  A cross-volume Overwrite wrote the new file completely, then couldn't give
    *  it the destination's name, and the destination it was replacing is

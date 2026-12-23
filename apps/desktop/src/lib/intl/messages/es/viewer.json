@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Este archivo está dentro de un archivo comprimido demasiado grande para que Cmdr lo lea. Puede que el archivo comprimido esté en perfecto estado: prueba a abrirlo con otra app.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Este archivo está archivado, así que no hay nada que mostrar hasta que se restaure. Restáuralo en la consola de tu proveedor de almacenamiento y vuelve a abrirlo.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

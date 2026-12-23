@@ -266,6 +266,9 @@ pub struct BackendCapabilities {
 pub enum ArchiveFailureKind {
     /// The archive uses a feature this build cannot decode.
     Unsupported,
+    /// The archive is past what Cmdr spends on reading one. It may be fine, and
+    /// another app may open it.
+    TooLarge,
     /// The archive entry could not be read for another archive-specific reason.
     Unreadable,
 }
@@ -315,9 +318,10 @@ pub enum ViewerError {
     /// disk for the write to land in, and both are read-only besides. Rejected by
     /// `viewer_write_range_to_file`.
     DestinationIsReadOnly,
-    /// The archive entry can't be previewed. The typed failure kind lets non-UI
-    /// consumers distinguish an unsupported feature from corruption without parsing
-    /// the message; the FE still renders one generic archive message. A locked entry
+    /// The archive entry can't be previewed. The typed failure kind lets a
+    /// consumer distinguish an unsupported feature from corruption without parsing
+    /// the message; the FE words an archive that's too large apart, and renders one
+    /// generic archive message for the rest. A locked entry
     /// is never this: it's [`ViewerError::NeedsPassword`].
     Archive {
         failure: ArchiveFailureKind,

@@ -527,6 +527,22 @@ impl From<super::NotAChildName> for VolumeError {
 }
 
 impl VolumeError {
+    /// Whether this says what an archive holds (too large, damaged, locked, a part
+    /// missing, nested too deep) rather than how reading it went. It stays true however
+    /// long the read took and whoever serves the file: asking again only reads it all
+    /// once more, and a cloud provider's advice can't help.
+    pub fn is_archive_verdict(&self) -> bool {
+        matches!(
+            self,
+            Self::ArchiveTooLarge(_)
+                | Self::ArchiveDamaged(_)
+                | Self::NestedArchive(_)
+                | Self::NestedArchiveTooLarge { .. }
+                | Self::MissingArchivePart(_)
+                | Self::NeedsPassword { .. }
+        )
+    }
+
     /// Classifies a [`std::io::Error`] that happened at a KNOWN path.
     ///
     /// ❗ **The path is the payload, not context.** [`NotFound`](Self::NotFound),

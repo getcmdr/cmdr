@@ -421,3 +421,8 @@ export type WriteOperationError =
   // Reading a source out of an archive whose data is damaged (bytes that don't
   // decode, a structure that doesn't parse). `message` is what the decoder said.
   | { type: 'archive_entry_damaged'; path: string; message: string }
+  // Reading a source out of an archive past what Cmdr spends on one. It may be
+  // fine, so no fresh copy is needed. `message` says which limit it met.
+  | { type: 'archive_too_large'; path: string; message: string }
+  // The same for an archive inside another one (`path`), too big to unpack first.
+  | { type: 'nested_archive_too_large'; path: string }

@@ -431,6 +431,8 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'archive_needs_password', label: 'Archive needs a password' },
       { id: 'archive_missing_part', label: 'Multi-part archive is missing a part' },
       { id: 'archive_entry_damaged', label: 'A file in the archive is damaged' },
+      { id: 'archive_too_large', label: 'Archive too large to read' },
+      { id: 'nested_archive_too_large', label: 'Inner archive too large to unpack' },
     ],
   },
   {

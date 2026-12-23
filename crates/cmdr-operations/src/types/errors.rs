@@ -549,6 +549,21 @@ pub enum WriteOperationError {
         path: String,
         message: cmdr_fs::error_detail::ErrorDetail,
     },
+    /// Reading a copy/move source needs an archive that's past what Cmdr spends on
+    /// one: too many items, or too much memory to read
+    /// (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+    /// open it. `path` is the source being read; `message` is which limit it met, for
+    /// the technical details. ❌ No Retry: the same archive meets the same limit.
+    ArchiveTooLarge {
+        path: String,
+        message: cmdr_fs::error_detail::ErrorDetail,
+    },
+    /// The same for `path`, an archive packed inside another one, which Cmdr unpacks
+    /// to a local copy before it can read it: it's bigger than the room set aside for
+    /// that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+    NestedArchiveTooLarge {
+        path: String,
+    },
     /// A cross-volume Overwrite wrote the new file completely, then couldn't give
     /// it the destination's name, and the destination it was replacing is
     /// already gone (the safe-replace deletes it between the last byte and the

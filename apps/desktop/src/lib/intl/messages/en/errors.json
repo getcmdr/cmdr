@@ -3168,6 +3168,35 @@
     },
     "screenshot": "transfer-error-archive_missing_part.png"
   },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.title": {
+    "description": "Title of the copy/move error dialog when files are being copied out of an archive (like a .zip, .7z, or .tar.gz) that is past the limits Cmdr sets on one archive. The copy’s twin of errors.listing.archiveTooLarge.title. Plain text. This is a raw errors.* string (no ICU)."
+  },
+  "@errors.write.archiveTooLarge.message": {
+    "description": "Body of that dialog. The same words as errors.listing.archiveTooLarge.explanation: say why Cmdr stopped, and that the archive may not be damaged, so nobody goes looking for a fresh copy. “It” is the archive. Plain text, raw errors.* string (no ICU)."
+  },
+  "@errors.write.archiveTooLarge.suggestion": {
+    "description": "Recovery suggestion for that dialog: another app may be able to unpack (extract) the archive. Plain text. This is a raw errors.* string (no ICU)."
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "description": "Title of the copy/move error dialog when files are being copied out of an archive that is itself packed inside another archive, and it’s too large for Cmdr to unpack. The same words as errors.listing.nestedArchiveTooLarge.title. Plain text. This is a raw errors.* string (no ICU)."
+  },
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "description": "Body of that dialog. Close to errors.listing.nestedArchiveTooLarge.explanation, but it names the inner archive. Plain text, raw errors.* string (no ICU): keep {path} spelled exactly.",
+    "placeholders": {
+      "path": {
+        "description": "The inner archive’s full path, which runs through the outer one, for example /Users/me/outer.zip/inner.zip. Inserted verbatim. Do not translate or reformat it."
+      }
+    }
+  },
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "description": "Recovery suggestion for that dialog: first copy the inner archive itself out to an ordinary folder, then copy files out of that copy. “The archive around it” is the outer one. Plain text. This is a raw errors.* string (no ICU)."
+  },
   "errors.write.archiveEntryDamaged.title": "A file in this archive is damaged",
   "errors.write.archiveEntryDamaged.message": "Cmdr couldn’t unpack “{path}”, because its data inside the archive is damaged.",
   "errors.write.archiveEntryDamaged.suggestion": "Trying again won’t change it. Get a fresh copy of the archive: download it again, or ask whoever sent it for a new one. A download that was cut short is the usual cause.",

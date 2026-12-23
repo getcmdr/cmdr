@@ -512,13 +512,11 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             message: "An archive nested this deep can't be opened".into(),
         },
         // A copy out of an archive inside an archive whose unpack outgrew its
-        // budget: the source can't be read here, whatever the destination.
-        VolumeError::NestedArchiveTooLarge { path, .. } => WriteOperationError::IoError {
-            path,
-            message: "An archive inside an archive is too large to unpack".into(),
-        },
-        // The source archive is past what Cmdr spends on reading one.
-        VolumeError::ArchiveTooLarge(message) => WriteOperationError::IoError {
+        // budget: typed, so the dialog says to copy the inner archive out first.
+        VolumeError::NestedArchiveTooLarge { path, .. } => WriteOperationError::NestedArchiveTooLarge { path },
+        // The source archive is past what Cmdr spends on reading one: typed, so the
+        // dialog says that, and that the archive itself may be fine.
+        VolumeError::ArchiveTooLarge(message) => WriteOperationError::ArchiveTooLarge {
             path: context_path.to_string(),
             message,
         },

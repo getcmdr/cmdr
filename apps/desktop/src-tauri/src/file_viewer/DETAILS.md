@@ -47,7 +47,8 @@ the temp: `crates/cmdr-viewer/DETAILS.md` § "A file read through its volume". S
 **One code path for both routes.** Both mint a read-only volume, both answer `open_read_stream`, and a second copy of
 the temp lifecycle would drift. The only thing that reads the `RoutedKind` is the error mapping: the archive family
 (encrypted, corrupt, unsupported codec) has its own frontend copy under `ViewerError::Archive`; its nested
-`ArchiveFailureKind` preserves `NotSupported` for non-UI consumers while the viewer keeps one generic message. A portal
+`ArchiveFailureKind` preserves `NotSupported` for non-UI consumers while the viewer keeps one generic message, except for
+an archive past Cmdr's limits (`TooLarge`), which may be fine and says so. A portal
 read that fails has no such family, so it stays a plain `ViewerError::Io`. Path-shaped errors keep their twins either
 way.
 

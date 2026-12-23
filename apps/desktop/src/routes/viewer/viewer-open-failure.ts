@@ -36,7 +36,11 @@ export function viewerErrorCopy(ve: ViewerError): OpenFailure {
   if (ve.kind === 'notFound') return { message: tString('viewer.error.notFound'), canRetry: false }
   if (ve.kind === 'isDirectory') return { message: tString('viewer.error.isDirectory'), canRetry: false }
   if (ve.kind === 'tooLargeToPreview') return { message: tString('viewer.error.tooLargeToPreview'), canRetry: false }
-  if (ve.kind === 'archive') return { message: tString('viewer.error.archiveUnreadable'), canRetry: false }
+  if (ve.kind === 'archive') {
+    // An archive that's too large may be fine, so it never reads as damaged.
+    const key = ve.failure === 'tooLarge' ? 'viewer.error.archiveTooLarge' : 'viewer.error.archiveUnreadable'
+    return { message: tString(key), canRetry: false }
+  }
   if (ve.kind === 'needsPassword') return needsPasswordFailure(ve)
   if (ve.kind === 'coldStorage') return { message: tString('viewer.error.coldStorage'), canRetry: false }
   // Open somewhere else: once it's closed there, the same open is the way out (cmdr-reports#110).

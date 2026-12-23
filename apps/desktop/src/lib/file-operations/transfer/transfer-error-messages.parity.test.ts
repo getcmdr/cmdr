@@ -466,6 +466,32 @@ const cases: Case[] = [
     },
   },
   {
+    name: 'archive_too_large',
+    error: {
+      type: 'archive_too_large',
+      path: '/tmp/backup.7z/notes.txt',
+      message: 'archive exceeds the 2000000-item limit',
+    },
+    op: 'copy',
+    expected: {
+      title: 'This archive is too large to read',
+      message:
+        'It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.',
+      suggestion: 'Try unpacking it with another app.',
+    },
+  },
+  {
+    name: 'nested_archive_too_large (escapes HTML)',
+    error: { type: 'nested_archive_too_large', path: '/tmp/outer.zip/a&b.zip' },
+    op: 'copy',
+    expected: {
+      title: 'This archive is too big to open here',
+      message:
+        '/tmp/outer.zip/a&amp;b.zip is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.',
+      suggestion: 'Copy it out of the archive around it to a folder, then copy what you need from that copy.',
+    },
+  },
+  {
     name: 'archive_duplicate_entry_name (escapes HTML)',
     error: { type: 'archive_duplicate_entry_name', path: '/tmp/a&b.zip', name: 'Summer/<beach>.jpg' },
     op: 'copy',
