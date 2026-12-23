@@ -559,6 +559,13 @@ test-group = 'real-notify'
 slow-timeout = { period = "20s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# Dozens to hundreds of extracts onto a real disk per test, every format against every answer, and each
+# one waits for the disk to have its bytes. 2 s on an idle M1 (2026-12-24), 6.4 s with four of
+# them running at once, against the global 8 s cap. None of the runs hung.
+filter = 'test(links_last::)'
+slow-timeout = { period = "30s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # SELF-HEALING real-FSEvents tests — no retries. Each keeps producing the
 # observable mutation until the watch delivers, so neither the just-registered
 # arming window nor a lone coalesced/dropped event can starve it, all inside one

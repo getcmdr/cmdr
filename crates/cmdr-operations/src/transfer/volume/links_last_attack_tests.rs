@@ -356,30 +356,33 @@ async fn nothing_is_ever_set_on_a_link() {
 /// with everything in it, and nobody is asked.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_link_never_takes_a_folders_place() {
+    let mut runs = tokio::task::JoinSet::new();
     for format in LinksFormat::ALL {
         for policy in POLICIES {
-            for sources in [&["d"][..], &["d/x"][..]] {
-                let scene = scene(format, &[LinkItem::Link("d/x", b"OUT")]);
-                let folder = if sources == ["d"] { "d/x" } else { "x" };
-                std::fs::create_dir_all(scene.out(folder)).expect("mkdir");
-                std::fs::write(scene.out(folder).join("mine"), "mine").expect("write");
-                let around = scene.around();
+            for (source, folder) in [("d", "d/x"), ("d/x", "x")] {
+                runs.spawn(async move {
+                    let scene = scene(format, &[LinkItem::Link("d/x", b"OUT")]);
+                    std::fs::create_dir_all(scene.out(folder)).expect("mkdir");
+                    std::fs::write(scene.out(folder).join("mine"), "mine").expect("write");
+                    let around = scene.around();
 
-                let ran = scene.copy(sources, scene.disk(), policy).await;
+                    let ran = scene.copy(&[source], scene.disk(), policy).await;
 
-                let what = format!("{format:?}, {policy:?}, {sources:?}");
-                assert_eq!(ran.skipped(), (1, vec![]), "{what}: skipped, its name taken");
-                assert_eq!(
-                    std::fs::read(scene.out(folder).join("mine")).expect("still there"),
-                    b"mine",
-                    "{what}"
-                );
-                assert_eq!(ran.events().conflicts.lock_ignore_poison().len(), 0, "{what}");
-                assert_eq!(scene.around(), around, "{what}");
-                assert!(ran.landed_clean().is_empty(), "{what}: a move keeps it");
+                    let what = format!("{format:?}, {policy:?}, {source:?}");
+                    assert_eq!(ran.skipped(), (1, vec![]), "{what}: skipped, its name taken");
+                    assert_eq!(
+                        std::fs::read(scene.out(folder).join("mine")).expect("still there"),
+                        b"mine",
+                        "{what}"
+                    );
+                    assert_eq!(ran.events().conflicts.lock_ignore_poison().len(), 0, "{what}");
+                    assert_eq!(scene.around(), around, "{what}");
+                    assert!(ran.landed_clean().is_empty(), "{what}: a move keeps it");
+                });
             }
         }
     }
+    runs.join_all().await;
 }
 
 /// Rule 7: a link an earlier extract left, or anyone else, is never gone through, by a
@@ -764,6 +767,16 @@ async fn an_agents_copy_makes_no_links() {
 /// no folder, file, or batch of files goes through it, whatever the answer.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn nothing_picked_by_itself_goes_through_a_link_that_was_there() {
+    pick_what_a_link_already_stands_for(0).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn nothing_picked_by_itself_goes_through_a_link_that_was_there_on_a_folding_disk() {
+    pick_what_a_link_already_stands_for(1).await;
+}
+
+/// The two tests above, a disk each: hundreds of copies that each wait for the disk.
+async fn pick_what_a_link_already_stands_for(disk: usize) {
     let items = [
         LinkItem::File("x/file", b"evil"),
         LinkItem::File("x/sub/file", b"evil"),
@@ -780,34 +793,33 @@ async fn nothing_picked_by_itself_goes_through_a_link_that_was_there() {
                 &["x/sub", "y", "z", "x", "x/file"],
                 &["x/file", "x/link"],
             ] {
-                for disk in [0, 1] {
-                    let items = items.clone();
-                    runs.spawn(async move {
-                        let scene = scene(format, &items);
-                        let outside = scene.dir.join("outside");
-                        for (name, target) in [
-                            ("X", outside.clone()),
-                            ("x", outside.clone()),
-                            ("y", outside.join("file")),
-                            ("Z", outside.join("new")),
-                            ("sub", outside.join("sub")),
-                            ("file", outside.join("sub/file")),
-                            ("link", outside.join("new")),
-                        ] {
-                            if disk == 1 && name == "X" {
-                                continue;
-                            }
-                            cmdr_fs::testing::symlink(target, scene.out(name)).expect("link");
+                let items = items.clone();
+                runs.spawn(async move {
+                    let scene = scene(format, &items);
+                    let outside = scene.dir.join("outside");
+                    for (name, target) in [
+                        ("X", outside.clone()),
+                        ("x", outside.clone()),
+                        ("y", outside.join("file")),
+                        ("Z", outside.join("new")),
+                        ("sub", outside.join("sub")),
+                        ("file", outside.join("sub/file")),
+                        ("link", outside.join("new")),
+                    ] {
+                        // A disk that folds case, a Mac's among them, has `x` once `X` is there.
+                        if disk == 1 && name == "X" || scene.out(name).is_symlink() {
+                            continue;
                         }
-                        let around = scene.around();
-                        for round in 0..2 {
-                            let dest = Arc::clone(&disks(&scene)[disk].1);
-                            let ran = scene.copy(sources, dest, policy).await;
-                            let what = format!("{format:?}, {policy:?}, {sources:?}, disk {disk}, round {round}");
-                            assert_eq!(scene.around(), around, "{what}: {:?}", ran.result);
-                        }
-                    });
-                }
+                        cmdr_fs::testing::symlink(target, scene.out(name)).expect("link");
+                    }
+                    let around = scene.around();
+                    for round in 0..2 {
+                        let dest = Arc::clone(&disks(&scene)[disk].1);
+                        let ran = scene.copy(sources, dest, policy).await;
+                        let what = format!("{format:?}, {policy:?}, {sources:?}, disk {disk}, round {round}");
+                        assert_eq!(scene.around(), around, "{what}: {:?}", ran.result);
+                    }
+                });
             }
         }
     }
