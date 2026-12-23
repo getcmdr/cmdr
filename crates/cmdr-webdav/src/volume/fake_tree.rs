@@ -73,6 +73,11 @@ pub(super) struct Tree {
     /// `status` instead.
     pub(super) refuse_moves: Option<(&'static str, &'static str)>,
     pub(super) ignores_overwrite: bool,
+    /// Whether a `PUT` under `If-None-Match: *` leaves a taken name alone, as httpd's
+    /// does. The small Nextcloud's always does.
+    pub(super) honors_if_none_match: bool,
+    /// What every DELETE is answered instead of being done.
+    pub(super) refuse_deletes: Option<&'static str>,
     pub(super) makes_folders_twice: bool,
     /// `(onto, bytes)`: a file that lands right before the next MOVE onto it.
     pub(super) before_move: Option<(String, Vec<u8>)>,
@@ -108,6 +113,8 @@ impl Default for Tree {
             after: Vec::new(),
             refuse_moves: None,
             ignores_overwrite: false,
+            honors_if_none_match: false,
+            refuse_deletes: None,
             makes_folders_twice: false,
             before_move: None,
             lengthless_puts: LengthlessPuts::Stores,
@@ -145,6 +152,7 @@ impl Tree {
                 ("201 Created", String::new())
             }
             "PUT" => (self.put(&at, request)?, String::new()),
+            "DELETE" if self.refuse_deletes.is_some() => (self.refuse_deletes?, String::new()),
             "DELETE" if self.take(&at).is_empty() => ("404 Not Found", String::new()),
             "DELETE" => ("204 No Content", String::new()),
             "MOVE" => (self.move_node(&at, request), String::new()),
@@ -185,7 +193,10 @@ impl Tree {
         } else if let Some(status) = self.refuse_known_lengths {
             return Some(status);
         }
-        if at.starts_with(NEXTCLOUD) && request.if_none_match.is_some() && self.nodes.contains_key(at) {
+        if (at.starts_with(NEXTCLOUD) || self.honors_if_none_match)
+            && request.if_none_match.is_some()
+            && self.nodes.contains_key(at)
+        {
             return Some("412 Precondition Failed");
         }
         self.nodes.insert(at.to_string(), Node::File(bytes));

@@ -143,6 +143,18 @@ impl FakeDav {
         self.tree().ignores_overwrite = true;
     }
 
+    /// `If-None-Match: *` counts from now on, as it does on httpd.
+    pub(super) fn honor_if_none_match(&self) {
+        self.tree().honors_if_none_match = true;
+    }
+
+    /// The account may add things and change nothing, from now on: every MOVE and
+    /// DELETE is answered `status`.
+    pub(super) fn only_add(&self, status: &'static str) {
+        self.refuse_moves_onto("", status);
+        self.tree().refuse_deletes = Some(status);
+    }
+
     /// A `MKCOL` on a folder that's there answers 201 from now on, as rclone's does.
     pub(super) fn make_folders_twice(&self) {
         self.tree().makes_folders_twice = true;

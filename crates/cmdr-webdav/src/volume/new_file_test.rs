@@ -190,6 +190,80 @@ async fn a_forbidden_move_is_no_permission_and_isnt_remembered() {
     volume.create_file(&path, b"ours").await.expect("allowed by now");
 }
 
+/// ❗ An account that may add files and neither move nor delete them, on a server
+/// that isn't a Nextcloud: New file works there, never onto a taken name, and only
+/// the first one leaves its two empty scratch files, which nobody here can remove.
+#[tokio::test]
+async fn an_account_that_may_only_add_gets_its_new_files() {
+    let (server, volume) = like_nginx().await;
+    server.lengthless_puts(LengthlessPuts::Stores);
+    server.honor_if_none_match();
+    server.only_add("403 Forbidden");
+    server.put_file("notes.txt", b"the user's notes");
+
+    volume
+        .create_file(&in_tree(&volume, "a.txt"), b"a")
+        .await
+        .expect("the first");
+    let after_the_first = server.nodes().len();
+    let taken = volume.create_file(&in_tree(&volume, "notes.txt"), b"ours").await;
+    assert!(is_taken(&taken), "got {taken:?}");
+    volume
+        .create_file(&in_tree(&volume, "b.txt"), b"")
+        .await
+        .expect("the second");
+
+    assert_eq!(server.file("a.txt").as_deref(), Some(b"a".as_slice()));
+    assert_eq!(
+        server.file("notes.txt").as_deref(),
+        Some(b"the user's notes".as_slice())
+    );
+    assert_eq!(after_the_first, 4, "a.txt, notes.txt, and the two scratch files");
+    assert_eq!(server.nodes().len(), 5, "b.txt, and no more scratch files");
+}
+
+/// A server without `MOVE` that honors `If-None-Match: *` still takes a new file. A
+/// streamed one it doesn't get: a partial there would sit at the person's name.
+#[tokio::test]
+async fn a_server_without_move_that_honors_if_none_match_gets_new_files() {
+    let (server, volume) = like_nginx().await;
+    server.lengthless_puts(LengthlessPuts::Stores);
+    server.honor_if_none_match();
+    server.refuse_moves_onto("", "501 Not Implemented");
+
+    volume
+        .create_file(&in_tree(&volume, "new.txt"), b"ours")
+        .await
+        .expect("one conditional PUT");
+    let streamed = stream_new(&volume, &in_tree(&volume, "notes.txt"), b"ours").await;
+
+    assert!(is_unguarded(&streamed), "got {streamed:?}");
+    assert_eq!(server.nodes(), ["new.txt"], "no temp stays behind");
+}
+
+/// ❗ Rights taken away after the folder was asked: the answer isn't trusted past the
+/// first refusal, so one temp stays, ❌ not one per try.
+#[tokio::test]
+async fn a_folder_whose_rights_change_is_asked_again() {
+    let (server, volume) = like_nginx().await;
+    server.honor_if_none_match();
+    volume
+        .create_file(&in_tree(&volume, "a.txt"), b"a")
+        .await
+        .expect("the folder answers");
+    server.only_add("403 Forbidden");
+
+    let refused = volume.create_file(&in_tree(&volume, "b.txt"), b"b").await;
+    assert!(
+        matches!(refused, Err(VolumeError::PermissionDenied { .. })),
+        "got {refused:?}"
+    );
+    volume
+        .create_file(&in_tree(&volume, "b.txt"), b"b")
+        .await
+        .expect("asked again, and added");
+}
+
 /// ❗ The same loss by a rename, a move, or a copy's landing: a server that ignores
 /// `Overwrite: F` would replace the file, or the whole folder, at a taken name.
 #[tokio::test]

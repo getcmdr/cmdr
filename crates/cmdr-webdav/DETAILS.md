@@ -254,7 +254,7 @@ The probe's answers, in connect terms:
 ## The error table
 
 `errors::map_refusal(response, path, attempted)`, by status (a stale Digest nonce aside: § "Digest").
-`Attempted::TakingAName` is set by `create_directory` (MKCOL) and a new file on a Nextcloud (`If-None-Match: *`),
+`Attempted::TakingAName` is set by `create_directory` (MKCOL) and a new file's conditional PUT (`If-None-Match: *`),
 `MovingToAFreeName` by a no-clobber MOVE (`Overwrite: F`); everything else is `Reaching`. The two differ on 405 alone: a
 MKCOL's says the name is taken, a MOVE's that the server has no MOVE (nginx answers it so when `dav_methods` leaves MOVE
 out), so there it's `NotSupported`.
@@ -433,8 +433,8 @@ refuse with 412 over a taken name (mapped to `AlreadyExists`; the conformance ce
 has what makes that refusal trustworthy anywhere else. A conditional PUT (`If-None-Match: *`) straight to `dest` would
 refuse too, but after it failed for any other reason nothing says whether what's at the name is our partial or another
 writer's file, so the cleanup couldn't be both safe and complete. The engine sends `CreateNew` here only once its own
-landing MOVE was answered 501, and is refused before a byte goes up. `copy_within` is one COPY with `Overwrite: T`,
-`Depth: infinity`, progress reported once with the source's PROPFIND size.
+landing MOVE was answered 501 or 405, and is refused before a byte goes up. `copy_within` is one COPY with
+`Overwrite: T`, `Depth: infinity`, progress reported once with the source's PROPFIND size.
 
 **A byte count that disagrees with `size` is a failed write**, in either direction, and whatever the PUT stored is
 DELETEd. From the engine that path is its temp, so the landing never runs and the user's filename never sees it. All
@@ -510,23 +510,32 @@ So, in order:
 1. **A look** (`Depth: 0` PROPFIND): a taken name is `AlreadyExists` before anything goes up, which is also what a
    numbered paste climbs on. ❗ Any answer but 404 ends it; a name that can't be looked up isn't free.
 2. **The question**, the first time in a folder on a connection: two empty `.cmdr-tmp-*` siblings, and a MOVE of one
-   onto the other with `Overwrite: F`. Only a 412 is a yes. A MOVE that goes through, a 405, or a 501 is a no, and the
-   write is refused with `NoOverwriteGuard`; anything else (a 403, no room) is that failure, and is asked again next
-   time. By folder because one address can be several backends (nginx `location`s).
+   onto the other with `Overwrite: F`. Only a 412 is a yes. A MOVE that goes through is a no, and the write is refused
+   with `NoOverwriteGuard`. A 403, 405, or 501 means there's no MOVE to be had, so the other header is asked the same
+   way: a PUT onto the second sibling under `If-None-Match: *`. A 412 to that lets `create_file` send its one
+   conditional PUT to the name, and nothing else is a yes (a 403 to the MOVE is then `PermissionDenied`, a 405 or 501
+   `NoOverwriteGuard`). Any other answer (no room, a lost connection) is that failure, and is asked again next time. By
+   folder because one address can be several backends (nginx `location`s).
 3. **The PUT**, to a third sibling. ❗ With `Content-Length` even at 0, which `reqwest` leaves out and nginx answers 500
    to. ❌ Never add that header to a PUT on the name itself: the 500 was what kept New file from emptying a file there.
 4. **The MOVE** onto the name, `Overwrite: F`. A refusal takes only the temp away.
 
 **What's left between a check and a write.** Between Cmdr's look and its MOVE, nothing: the server judges the MOVE.
 Inside the server, its own check and rename (nginx, httpd, and rclone stat, then rename), which no client can close. A
-server that changes how it treats `Overwrite` mid-connection isn't noticed until the next connect.
+server that changes how it treats `Overwrite` mid-connection isn't noticed until the next connect. One whose rights
+change is: a MOVE onto the name refused for anything but a taken name drops the folder's answer, and the next new file
+asks again.
+
+**A streamed write (`CreateNew`) takes no `If-None-Match` for an answer**: an upload cut off half-way would leave a
+partial at the person's name, with nothing to say whose it is. `create_file`'s bytes are in memory and few, and there
+the choice is that or no new file at all.
 
 **A Nextcloud keeps the one conditional PUT** (told by the connect probe's `nc:creation_time`, as `keeps_dates` is): it
 honors the header, and a share may let an account add files without moving or deleting them. There a direct PUT answers
 201 while the temp's MOVE and its DELETE both answer 403, so staging would break New file and strand a temp nobody can
 remove (verified on Nextcloud 35, a share with permissions 5, `curl`, 2026-12-23). It isn't asked the question either:
-its trash would keep both files. ❗ The same rights on any other server are refused as `PermissionDenied`, and do leave
-the two empty temps.
+its trash would keep both files. ❗ The same rights on any other server (httpd, say) do leave the question's two empty
+siblings, once per folder and connection: nothing this account sends can remove them.
 
 **A no-clobber MOVE looks first, and doesn't ask** (`refuse_if_taken`, for `rename(force = false)` and a folder going
 back in `delete_aside.rs`). `Overwrite: F` still goes out and still decides, but a server that ignores it would replace
@@ -539,12 +548,12 @@ between that look and the MOVE.
 **Rejected: asking the question there too.** It would put two scratch files in every folder a copy, move, or rename
 touches, on servers that behave, and a no would have to refuse every upload to a server that takes them today.
 
-**Rejected**: proving `If-None-Match` the same way and keeping the direct PUT where it holds. A PUT that dies half-way
-would leave a partial at the person's name, with nothing to say whose it is.
+**Rejected**: keeping the direct PUT wherever `If-None-Match` proves itself, MOVE or not. A PUT that dies half-way would
+leave a partial at the person's name.
 
-Cost: one PROPFIND, one PUT, and one MOVE per new file, plus five small requests the first time in a folder. Cells:
-`new_file_test.rs` (the fake ignores `If-None-Match`, and `Overwrite` on request) and the app's
-`webdav_new_file_test.rs`.
+Cost: one PROPFIND, one PUT, and one MOVE per new file, plus five small requests the first time in a folder (six where
+MOVE isn't to be had, and then two per new file). Cells: `new_file_test.rs` (the fake ignores `If-None-Match`, and
+`Overwrite` on request) and the app's `webdav_new_file_test.rs`.
 
 ## An upload of unknown length
 

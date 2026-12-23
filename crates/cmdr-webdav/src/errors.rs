@@ -63,7 +63,7 @@ pub(crate) enum Attempted {
     /// Reading or removing something that should be there.
     Reaching,
     /// Taking a name nothing was supposed to hold: `create_directory`'s MKCOL, and
-    /// a new file's `If-None-Match: *` on a Nextcloud. Owes `AlreadyExists`.
+    /// a new file's PUT under `If-None-Match: *`. Owes `AlreadyExists`.
     TakingAName,
     /// The same by a MOVE with `Overwrite: F`. Its 412 is the taken name; ❗ its
     /// 405 is a server without MOVE (nginx, when `dav_methods` leaves it out),

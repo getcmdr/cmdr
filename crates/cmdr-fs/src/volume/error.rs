@@ -316,11 +316,11 @@ pub enum VolumeError {
     /// The destination can't promise that something new leaves what already holds
     /// its name alone, so nothing was put there. Carries the path that was asked for.
     ///
-    /// A WebDAV server raises it when it has no `MOVE`, or performs one onto a taken
-    /// name although it was told not to replace anything (`cmdr-webdav`
-    /// `new_file.rs`). A fact about the server, ❌ never a transport fault; and ❌
-    /// never [`NotSupported`](Self::NotSupported), which a caller may answer by
-    /// writing some other way.
+    /// A WebDAV server raises it when it performs a `MOVE` onto a taken name although
+    /// it was told not to replace anything, or has no `MOVE` and nothing else the
+    /// write could rely on (`cmdr-webdav` `new_file.rs`). A fact about the server, ❌
+    /// never a transport fault; and ❌ never [`NotSupported`](Self::NotSupported),
+    /// which a caller may answer by writing some other way.
     NoOverwriteGuard(String),
     /// A reply on a signed session carried a bad or missing signature, so the backend refused
     /// it rather than trust what it said. Carries what the backend reported, for the

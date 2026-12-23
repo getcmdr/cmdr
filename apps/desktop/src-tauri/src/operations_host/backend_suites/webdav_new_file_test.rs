@@ -17,7 +17,7 @@ use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
 use cmdr_operations::testing::app_path_of;
 use cmdr_operations::{ConflictResolution, MutationError, VolumeCopyConfig, WriteOperationError};
-use cmdr_webdav::volume::testing::scratch_dir_at;
+use cmdr_webdav::volume::testing::{not_for_your_own_server, scratch_dir_at};
 
 use super::super::network_gated_source_test_support::gated_upload;
 use super::super::network_safety_test_support::STAGED_ON_EVERY_BACKEND;
@@ -96,6 +96,41 @@ async fn webdav_integration_a_new_folder_on_a_taken_name_changes_nothing() {
         Some(b"theirs".as_slice())
     );
     clean_deep(remote.as_ref(), &dir).await;
+}
+
+/// A server that won't let this account move anything still takes a new file, once it
+/// has shown that `If-None-Match` keeps a taken name safe.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
+async fn webdav_integration_a_new_file_lands_where_moving_is_forbidden() {
+    if not_for_your_own_server("a server that honors `If-None-Match` on a PUT") {
+        return;
+    }
+    let (proxy, remote) = through_a_refusing_proxy(Refusal {
+        method: "MOVE",
+        path: PathRule::Contains(".cmdr-tmp-"),
+        status: 403,
+        answer: Answer::AfterTheBody,
+    })
+    .await;
+    let dir = cmdr_operations::testing::std_view(&scratch_dir_at(&remote).await);
+    let at = |name: &str| app_path_of(&dir.join(name));
+
+    remote.create_file(&at("a.txt"), b"ours").await.expect("it lands");
+    let taken = remote.create_file(&at("a.txt"), b"again").await;
+    remote.create_file(&at("b.txt"), b"").await.expect("an empty one");
+
+    assert!(
+        matches!(taken, Err(cmdr_fs::volume::VolumeError::AlreadyExists(_))),
+        "got {taken:?}"
+    );
+    assert_eq!(
+        try_read(&remote, &dir.join("a.txt")).await.as_deref(),
+        Some(b"ours".as_slice())
+    );
+    assert_eq!(names_in(&remote, &dir).await, ["a.txt", "b.txt"], "and no scratch file");
+    assert_eq!(proxy.refused(), 1, "the premise, asked once");
+    clean_deep(&remote, &dir).await;
 }
 
 /// ❗ A server that answers the landing `MOVE` with 501, and someone else saving a file
