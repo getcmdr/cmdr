@@ -261,15 +261,9 @@ impl Runner {
             }
         }
         // Last, so whatever ends the run before them leaves their old entries untouched.
-        for replacement in &plan.replacements {
-            if self.state.stop_or_park_async().await {
-                return Ending::Cancelled;
-            }
-            if let Some(ending) = self.replace(replacement, &held).await {
-                return ending;
-            }
-        }
-        Ending::Completed
+        self.replace_each(&plan.replacements, &held)
+            .await
+            .unwrap_or(Ending::Completed)
     }
 
     fn volume(&self, side: SyncSide) -> &Arc<dyn Volume> {

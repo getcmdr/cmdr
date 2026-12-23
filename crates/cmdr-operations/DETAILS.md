@@ -3163,6 +3163,10 @@ What counts as leading nowhere, and the reason the end of the run gives:
 between, `run_replacement.rs`), one that a later replacement of the same run takes away, and one on a drive that's
 unplugged tomorrow.
 
+**A link may lead into what a later replacement brings** (`Headers` into a new `Versions/Current`), so one that leads
+nowhere at its turn is asked once more after the others (`run_removal.rs::replace_each`). A longer chain may need the
+next mirror, and says so among the skipped.
+
 Pinned by `src/synchronize/dead_link_tests.rs` (both sides on a disk, for good and through the dated folder), and on a
 live SFTP server, both ways, by the app's `sftp_transfer_safety_test.rs`.
 

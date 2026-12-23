@@ -423,6 +423,28 @@ async fn a_link_that_leads_back_up_from_its_new_place_keeps_the_real_entry() {
     }
 }
 
+/// A link to something inside another entry this run replaces: what it leads to is only there once
+/// that one is done, whichever comes first in the plan.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_into_another_replacement_still_replaces() {
+    for how in routes() {
+        let what = format!("{how:?}");
+        let rig = at_two_depths().await;
+        rig.file(Left, "z/new.jpg", b"new").await;
+        link(&rig, "z/new.jpg", "x");
+        let old_x = old_entry(&rig, "x", true).await;
+        let old_z = old_entry(&rig, "z", false).await;
+        let mut steps = replacing(&rig, "x", &old_x, &how, &["x"]).await;
+        steps.extend(replacing(&rig, "z", &old_z, &how, &["z"]).await);
+
+        let (events, _) = rig.run(steps).await;
+
+        completed(&events, &what);
+        assert_eq!(reasons(&events), [], "{what}");
+        assert_eq!(rig.read(Right, "x").await.as_deref(), Some(&b"new"[..]), "{what}");
+    }
+}
+
 /// With nothing in its place a broken link arrives as the link it is, alone and in a folder.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_broken_link_with_nothing_in_its_place_still_arrives() {
