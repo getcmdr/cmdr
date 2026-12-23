@@ -141,6 +141,49 @@ async fn every_write_tool_credits_the_agent_behind_the_call() {
     assert_credited(&row_of(&log, &answer.expect("an extract")).await, "extract_archive");
 }
 
+/// Agents that work at once keep their own operations, whichever wait their turn and whatever finishes
+/// first, and a person's operation between them stays the person's.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn agents_working_at_once_are_each_credited_with_their_own() {
+    const AGENTS: usize = 6;
+    const EACH: usize = 5;
+    let (rig, log) = rig_with_journal("credit-at-once");
+    let (rig, _seam) = crediting(rig, Some(&log));
+    for agent in 0..=AGENTS {
+        for n in 0..EACH {
+            rig.make(&format!("docs/{agent}-{n}.txt"), "a");
+        }
+    }
+    rig.dir("out");
+    let rig = Arc::new(rig);
+    let mut working = tokio::task::JoinSet::new();
+    for who in 0..=AGENTS {
+        let rig = Arc::clone(&rig);
+        let call = CallCtx {
+            // The last one is no agent at all.
+            agent: (who < AGENTS).then(|| AgentRef {
+                id: format!("{who:032x}").parse().expect("an id"),
+                ..agent()
+            }),
+            ..by_agent()
+        };
+        working.spawn(async move {
+            let mut started = Vec::new();
+            for n in 0..EACH {
+                let source = format!("docs/{who}-{n}.txt");
+                let answer = copy_items(&rig.host, &call, &rig.params(&[source.as_str()], "out")).await;
+                started.push((who, answer.expect("a copy")));
+            }
+            started
+        });
+    }
+
+    for (who, answer) in working.join_all().await.into_iter().flatten() {
+        let credited = row_of(&log, &answer).await.agent.map(|agent| agent.id);
+        assert_eq!(credited, (who < AGENTS).then(|| format!("{who:032x}")), "{answer}");
+    }
+}
+
 /// A tag write is the host's own operation, known only once it's written. A write that changed nothing
 /// started nothing.
 #[tokio::test]
