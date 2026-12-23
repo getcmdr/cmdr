@@ -97,6 +97,8 @@ pub struct RunWakeParams<'a> {
     /// budget (`agent::memory::read_for_turn`). A wake needs it as much as the rail does: it
     /// is what stops the agent re-proposing what was already turned down.
     pub memory: &'a [crate::agent::llm::types::MemoryNote],
+    /// The person's own rules for the agent (`CMDR.md`), read as a rail turn reads them.
+    pub cmdr_md: Option<&'a str>,
 }
 
 /// What a wake needs that it cannot work out for itself, for the whole job in one call.
@@ -120,6 +122,8 @@ pub struct WakeParams<'a> {
     pub call: crate::agent::llm::CallSettings,
     /// What the agent has written about the user, cut to this turn's share of the budget.
     pub memory: &'a [crate::agent::llm::types::MemoryNote],
+    /// The person's own rules for the agent (`CMDR.md`), read as a rail turn reads them.
+    pub cmdr_md: Option<&'a str>,
 }
 
 /// How a wake ended.
@@ -288,7 +292,7 @@ pub fn turn_params<'a>(
         conversation_id,
         origin,
         user: Some(user),
-        cmdr_md: None,
+        cmdr_md: params.cmdr_md,
         memory: params.memory,
         envelope: params.envelope,
         offset: params.offset,
@@ -358,6 +362,7 @@ pub async fn run_wake(
             chat_memory_tokens: params.chat_memory_tokens,
             call: params.call,
             memory: params.memory,
+            cmdr_md: params.cmdr_md,
         },
         sink,
         cancel,
