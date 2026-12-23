@@ -146,6 +146,9 @@ pub enum RemovableStop {
 /// with one `warn` (`../../hold.rs`).
 pub(crate) fn stop_removable_volume(volume_id: &str, wait_at_most: Duration) -> RemovableStop {
     let started = Instant::now();
+    // A read of a drive nothing has indexed answers to no instance, so it's stopped by name. The wait
+    // below sees it out through the hold it keeps.
+    crate::indexing::ground_read::stop_unindexed_reads(volume_id);
     let kind = volume_kind(volume_id);
     // A share or a phone keeps its index across an unmount.
     if kind.is_some_and(|kind| kind != IndexVolumeKind::LocalExternal) {
@@ -699,6 +702,8 @@ const CLEAR_WAITS_FOR_RELEASE: Duration = Duration::from_secs(5);
 /// dead index left on disk is a rebuild later, a truncated `-shm` under a live
 /// writer is a crash now.
 fn remove_once_let_go(volume_id: &str, db_path: &std::path::Path, why: Removal) -> Result<(), String> {
+    // One of a volume with no instance opens no database, but it holds the volume like any other.
+    crate::indexing::ground_read::stop_unindexed_reads(volume_id);
     if let hold::Release::StillHeld(holders) = hold::wait_until_released(volume_id, CLEAR_WAITS_FOR_RELEASE) {
         return Err(format!(
             "'{volume_id}' is still held by {holders:?} after {CLEAR_WAITS_FOR_RELEASE:?}; keeping its database rather than deleting it under a live reader"

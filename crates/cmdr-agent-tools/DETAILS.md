@@ -500,9 +500,9 @@ lookup).
 
 `search` is a typed `Tool` (`src/read/search.rs`: `SearchRequest` in, `SearchAnswer` out, `SearchRefusal` for what it
 refuses). It runs the same live path a person's search takes, through the host's `LiveSearch` seam (`run_live_collected`
-in the app: the index where it covers the scope, a walk for the rest). Where it covers (`volumeId`, a scope under a dead
-mount) is `src/read/search/placement.rs`, through the one place resolver (`apps/desktop/src-tauri/src/tools/DETAILS.md`
-§ The location contract); `ai_search` routes by its scope only.
+in the app: the index where it covers the scope, a walk for the rest, which writes nothing to the index). Where it
+covers (`volumeId`, a scope under a dead mount) is `src/read/search/placement.rs`, through the one place resolver
+(`apps/desktop/src-tauri/src/tools/DETAILS.md` § The location contract); `ai_search` routes by its scope only.
 
 - **`ai_search` stays in the app**, because it calls the model. It reaches the run and the shaping through the crate's
   `run_search` and `shape_ai_search` (and `row_limit` / `wait_budget`, so its caps are `search`'s), so the two tools

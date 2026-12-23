@@ -153,9 +153,18 @@ var surfaceGuardedCrates = []struct {
 		// ROOT PROMISE, never `SubsystemItems`. Why, in the audit doc below, under
 		// "Which of the check's counters a new item spends is not a choice".
 		HandleType: "Index",
+		//
+		// Raised on 2026-12-23, `HandleMethods` 43 -> 44 and `RootPromises` 53 -> 59, for ONE
+		// concept (#2150): reading uncovered folders WITHOUT writing them down.
+		// `Index::read_ground` is what search calls instead of `cover`, so that a search never
+		// puts back what somebody told the index to leave out. Its six types are the read
+		// (`GroundRead`), what it's asked (`GroundRoot`), what it hands over (`GroundBatch`,
+		// with `GroundEntry` and `GroundRootSeen` in it), and how it ended (`GroundOutcome`).
+		// Why it's neither a flag on `cover` nor `CoveredEntry` again, in the audit doc below
+		// under "Coverage".
 		Ceilings: surfaceCeilings{
-			RootPromises:   53,
-			HandleMethods:  43,
+			RootPromises:   59,
+			HandleMethods:  44,
 			PublicModules:  17,
 			SubsystemItems: 158,
 		},
@@ -933,11 +942,19 @@ var surfaceGuardedCrates = []struct {
 		// Raised 2026-12-19, `SubsystemItems` 125 -> 127 (#1993, M4), by the folded answer a
 		// live run hands a caller that can't listen: `LiveAnswer` and `AnswerEnding`, which
 		// the host's fold fills and `cmdr-agent-tools`' `search` shapes for a model.
+		//
+		// Raised 2026-12-23, `RootPromises` 38 -> 39 and `SubsystemItems` 127 -> 133
+		// (#2150), when what a search reads off disk stopped going into the index: two
+		// sources answer for one volume, so one says which rows it leaves out (`RowSet`
+		// with `insert` and `contains`), and their answers become one
+		// (`CoveredHalf::merge`). The host lines the two up name by name
+		// (`SearchIndex::children_of`) by the paths an arena speaks
+		// (`query::to_index_relative`).
 		Name: "cmdr-search",
 		Ceilings: surfaceCeilings{
-			RootPromises:   38,
+			RootPromises:   39,
 			PublicModules:  12,
-			SubsystemItems: 127,
+			SubsystemItems: 133,
 		},
 	},
 	{

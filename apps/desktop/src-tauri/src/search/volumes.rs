@@ -29,6 +29,9 @@ use cmdr_index::{CoverageToken, ROOT_VOLUME_ID, ReadPool};
 
 use super::index::{SearchIndex, catch_up_search_index, load_search_index};
 
+mod shown_beyond;
+pub(crate) use shown_beyond::{mark_shown_beyond, take_shown_beyond};
+
 mod weights;
 use weights::{load_weights, store_weights};
 pub(crate) use weights::{start_importance_weight_subscriber, weights_for};
@@ -115,7 +118,7 @@ impl Drop for TestDataDirGuard {
     }
 }
 
-/// Drop one volume's arena and its walk mark after its database is forgotten.
+/// Drop one volume's arena, its mark, and what searches read of it, after its database is forgotten.
 ///
 /// The load gate makes the removal final: an arena load already in flight lands
 /// before this takes the map entry, rather than resurrecting stale rows after the
@@ -125,8 +128,9 @@ pub(crate) fn forget_volume(volume_id: &str) {
     let gate = load_gate(volume_id);
     let _gate_held = gate.lock_ignore_poison();
     SEARCH_INDICES.lock_ignore_poison().remove(volume_id);
-    // allowed-discarded-outcome: forgetting is unconditional; whether a walk mark existed changes no cleanup.
-    take_walked_behind(volume_id);
+    // allowed-discarded-outcome: forgetting is unconditional; whether a mark existed changes no cleanup.
+    take_shown_beyond(volume_id);
+    super::ground::forget_volume(volume_id);
     log::debug!("Search index dropped for '{volume_id}'");
 }
 
@@ -176,7 +180,7 @@ pub(crate) struct LoadedVolume {
     /// BEFORE the rows were (so it can only under-claim), and again before each
     /// catch-up's. A coverage answer is
     /// honored only while its own token matches this one: an answer that calls a
-    /// subtree covered is a promise the arena holds its rows, and a walk that
+    /// subtree covered is a promise the arena holds its rows, and an index that
     /// wrote rows behind the arena breaks that promise silently
     /// (`docs/specs/unindexed-search-plan.md` Decision 12).
     pub(crate) coverage_token: CoverageToken,
@@ -428,6 +432,16 @@ pub(crate) fn boot_mount_root() -> Option<String> {
     usable_mount_root(cmdr_fs::mount_layout::boot_volume_root())
 }
 
+/// Where a volume's paths hang off, whatever its index says: a loaded arena's own root, else the boot
+/// volume's or the live registry's.
+pub(crate) fn mount_root_of(volume_id: &str, loaded: Option<&LoadedVolume>) -> Option<String> {
+    match loaded {
+        Some(loaded) => loaded.mount_root.clone(),
+        None if volume_id == ROOT_VOLUME_ID => boot_mount_root(),
+        None => registry_mount_root(volume_id),
+    }
+}
+
 /// Load one volume's index synchronously (call inside `spawn_blocking`). Opens the
 /// read pool (root's from the live registry; a non-root volume's read-only straight
 /// from `index-{volume_id}.db` on disk), loads the arena, reads the mount root, and
@@ -486,37 +500,10 @@ fn load_volume_blocking(volume_id: &str, dirs: &SearchDirs, cancel: &AtomicBool)
     }))
 }
 
-// ── Arenas a walk left behind (Decision 12) ──────────────────────────
-
-/// Volumes a cover walk has written rows into since their arena was loaded.
-///
-/// Only a WALK marks one. Background indexing writes rows constantly on the boot
-/// disk, and rebuilding on that would put a multi-second pass in front of every
-/// search ([`get_loaded`] says why that was removed once already) — while the lag
-/// it would close is the ordinary index lag search has always had. A walk is
-/// different in kind: the same search that just showed those files live would
-/// prune them as "covered" on its next run and show FEWER results, with no
-/// signal. So the mark is narrow on purpose.
-static WALKED_BEHIND: LazyLock<Mutex<std::collections::HashSet<String>>> =
-    LazyLock::new(|| Mutex::new(std::collections::HashSet::new()));
-
-/// Record that a walk wrote rows into this volume's index, so the next query
-/// catches its arena up before pruning anything as covered.
-pub(crate) fn mark_walked_behind(volume_id: &str) {
-    WALKED_BEHIND.lock_ignore_poison().insert(volume_id.to_string());
-}
-
-/// Take the mark, if there is one. Taking it is the caller's promise to catch the
-/// arena up: a walk still running re-marks with its next batch, so a query that
-/// catches up mid-walk is behind by at most what landed since.
-pub(crate) fn take_walked_behind(volume_id: &str) -> bool {
-    WALKED_BEHIND.lock_ignore_poison().remove(volume_id)
-}
-
 /// Bring a volume's warm arena up to the rows its index holds now, synchronously.
 ///
 /// For the one caller that must NOT be served a snapshot: a coverage answer whose
-/// covered half this arena predates, because a walk wrote rows behind it. Doing it
+/// covered half this arena predates, after a search showed what's in it. Doing it
 /// here rather than in the background is the whole point — the answer is only
 /// true against an arena that holds every row it calls covered.
 ///
@@ -667,12 +654,13 @@ pub(crate) fn cancel_active_loads() {
     }
 }
 
-/// Drop every loaded arena, reclaiming their RAM, and clear the timers. Cancels any
-/// in-flight load first, so a background refresh can't finish afterwards and pull the
+/// Drop every loaded arena and everything searches read (`ground.rs`), reclaiming their RAM, and
+/// clear the timers. Cancels any in-flight load first, so a background refresh can't finish afterwards and pull the
 /// RAM straight back (it also declines to re-insert a dropped volume, belt and braces).
 pub(crate) fn drop_all_indices() {
     cancel_active_loads();
     SEARCH_INDICES.lock_ignore_poison().clear();
+    super::ground::forget_the_finished();
     let mut timers = TIMERS.lock_ignore_poison();
     if let Some(h) = timers.idle.take() {
         h.abort();
@@ -745,6 +733,14 @@ impl Drop for AgentSearch {
 /// an answer from the arena.
 fn idle_drop_deferred() -> bool {
     DIALOG_OPEN.load(Ordering::Relaxed) || AGENT_SEARCHES_IN_FLIGHT.load(Ordering::Relaxed) > 0
+}
+
+/// Arm the idle drop unless something still holds it off, which arms it itself. For a read that ended
+/// after the dialog closed or its agent was answered: the drop that came for them passed it over.
+pub(super) fn drop_when_idle() {
+    if !idle_drop_deferred() {
+        start_idle_timer();
+    }
 }
 
 /// Whether an idle timer is armed right now.

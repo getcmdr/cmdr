@@ -164,7 +164,7 @@ describe('liveWaitElapsed', () => {
   })
 
   it('keeps counting in minutes past an hour rather than rolling over', () => {
-    // `wait_for_the_other_walk` has no deadline, and a walk over a dead share's frontier
+    // The wait has no deadline, and a walk over a dead share's frontier
     // can run for a very long time. "97:12" is the honest reading; "1:37:12" would imply
     // a precision the wait doesn't have, and 0:00 again would be a lie.
     const waiting = view({ phase: 'waitingForAnotherWalk', phaseSince: 0 })

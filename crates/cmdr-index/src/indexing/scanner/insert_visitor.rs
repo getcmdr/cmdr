@@ -10,15 +10,12 @@ use std::sync::{Arc, Mutex};
 
 use tokio_util::sync::CancellationToken;
 
-use super::exclusions::is_canonicalization_alias;
-use super::walker::{DirTask, DirVisitor, RawDirEntry, RawFileType, WalkReadError};
+use super::walker::{DirTask, DirVisitor, RawDirEntry, WalkReadError};
 use super::{CoveredEntry, EmitPacer, EntrySender, MARK_CHUNK, ScanError, ScanProgress, WalkPolicy};
 use crate::indexing::events::{Diagnostic, IndexErrorReport, IndexEvent};
-use crate::indexing::metadata;
-use crate::indexing::paths::app_text::{native_name, native_text};
+use crate::indexing::paths::app_text::native_name;
 use crate::indexing::store::{EntryRow, UnreadableCause};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
-use cmdr_fs::firmlinks;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 
@@ -308,66 +305,14 @@ impl DirVisitor for InsertVisitor {
 
         let mut subdirs = Vec::new();
         for child in children {
-            let path_str = native_text(&child.path);
-
-            // The structural exclusion policy, when this walk runs it: which rules
-            // apply comes from the volume KIND (`BootDisk` for the `/`-rooted boot
-            // scan, `MountRooted` for a drive at `/Volumes/X`, which must index its
-            // own subtree), whether they run at all comes from what the walk is.
-            if self.policy.excludes(&path_str) {
+            // What this walk leaves out gets no row at all, here or in a live consumer's list.
+            let Some(super::JudgedChild {
+                is_dir,
+                is_symlink,
+                stat: snap,
+            }) = self.policy.judge(&child)
+            else {
                 continue;
-            }
-            // Skip canonicalization aliases (/tmp, /var, /etc, Data-volume
-            // firmlinks): the real dir owns the canonical slot. Everything we
-            // actually store normalizes to itself, so the carried `parent_id` is exact.
-            let normalized = firmlinks::normalize_path(&path_str);
-            if is_canonicalization_alias(&path_str, &normalized) {
-                continue;
-            }
-
-            let is_dir = child.file_type == RawFileType::Dir;
-            let is_symlink = child.file_type == RawFileType::Symlink;
-
-            // Something is mounted here, so this directory is another volume's
-            // ground. Cut exactly as an exclusion does — no row, not just no
-            // descent: a row nothing ever lists would sit in the frontier forever
-            // and hand itself to every later search, and the bytes under it belong
-            // in the other volume's `dir_stats`, not this one's. Only for a walk
-            // that pins a device, and only for directories, so it costs one `lstat`
-            // per discovered directory on the search walk and nothing at all on a
-            // full scan.
-            if is_dir && self.policy.leaves_the_volume(&child.path) {
-                log::debug!(
-                    "Scanner: not descending into {}, it's on another volume",
-                    LogPrivate::dir_path(&child.path)
-                );
-                continue;
-            }
-
-            // Prefer the reader's inline stat (macOS `getattrlistbulk` supplies it,
-            // avoiding a per-entry `lstat` — the dominant local-walk cost). When the
-            // reader didn't provide it (`std_read_dir`, or a bulk-read fallback),
-            // stat the entry here. Both funnel through `metadata`'s rules.
-            let snap = match child.stat {
-                Some(s) => metadata::metadata_from_raw(
-                    s.logical_size,
-                    s.physical_size,
-                    s.modified_at,
-                    s.inode,
-                    s.nlink,
-                    is_dir,
-                    is_symlink,
-                ),
-                None => match cmdr_fs::dir_read::lstat_listed(&child.path) {
-                    Ok(stat) => metadata::extract_metadata(&stat, is_dir, is_symlink),
-                    Err(_) => metadata::MetadataSnapshot {
-                        logical_size: None,
-                        physical_size: None,
-                        modified_at: None,
-                        inode: None,
-                        nlink: None,
-                    },
-                },
             };
 
             // Deduplicate hardlinks: if nlink > 1, count each inode's size once.

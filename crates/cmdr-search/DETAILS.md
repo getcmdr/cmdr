@@ -100,6 +100,10 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
   walks live in `src/arena/paths.rs` under ranking and the scan. Why: a type the lower layer needs but the upper one
   defines welds the two into a circle, which `module-cycles` fails on (`scripts/check/checks/DETAILS.md` § "Rust module
   cycles").
+- **A source can say which of its rows another one answers for** (`SearchRows::left_out`, a `RowSet` by position; `None`
+  unless told otherwise). They're neither matched nor counted as hidden, so two sources that share a volume give each
+  entry once, and `CoveredHalf::merge` ranks their two answers as one search over all of it would (`src/seam/tests.rs`).
+  The desktop uses it for the index and what searches read off disk.
 - **Errors are typed**: `SearchError::Query` (an invalid pattern or exclusion, or too broad) and
   `SearchError::SourceUnreadable` (`SourceRead::Scope`, `SizeRange`, `SizeFill`). The desktop's live run maps the second
   to `IndexUnreadable` with a sentence a person can act on.
@@ -168,6 +172,9 @@ re-exports), nine public modules, 86 items inside them. An item is `pub` only be
 - **A folded live answer** (raised 2026-12-19 to 38 / 12 / 127): `run::{LiveAnswer, AnswerEnding}`, the rows that had
   arrived and how the run ended, which a caller that can't listen (an agent's tool call) takes. The desktop's sink fills
   it (`apps/desktop/src-tauri/src/search/live/collect.rs`) and `cmdr-agent-tools`' `search` shapes it.
+- **Two sources as one answer** (raised 2026-12-23 to 39 / 12 / 133): `RowSet`, which a source fills to say `left_out`;
+  `CoveredHalf::merge`; and `SearchIndex::children_of` with `query::to_index_relative`, which the desktop lines up the
+  index and what a search read by, name by name.
 - **A recent search** (raised 2026-11-04 to 37 / 11 / 112): `history::*`, the entry, its cap, and the key helpers the
   desktop's Selection history shares. § "Recent searches".
 - **A source over rows in memory** (raised 2026-11-04 to 36 root promises): `MemorySource`, `MemoryRow`, and
@@ -178,13 +185,13 @@ Raise a ceiling only when the wider surface is genuinely better, said in the com
 ## A live run's reporting (`run.rs`)
 
 A live search answers over time, so its reporting is a seam of its own. The crate owns what a run SAYS; the host owns
-what it walks (desktop: `cmdr-index`'s cover walk, pumped by `apps/desktop/src-tauri/src/search/live.rs`).
+what it walks (desktop: `cmdr-index`'s ground reads, pumped by `apps/desktop/src-tauri/src/search/live.rs`).
 
 - **`SearchRuns`** is the registry as a value: register (a `RunOrigin::Dialog { order }` supersedes every dialog run of
   a smaller or equal order, and a late-arriving earlier one starts superseded; an `Agent` run neither supersedes nor is
   superseded), cancel one, cancel all, `cancel_dialog_runs_except`, and `is_live` (registered, not superseded, and its
   terminal fact not yet sent). The host holds one per process. Superseding is not cancelling: a superseded run stops
-  reporting and its walk keeps filling the index (Decision 11).
+  reporting and its walk goes on, so the search that took over can join it (Decision 11).
 - **`LiveRun::is_live` flips BEFORE the terminal fact goes out** (`ResultStream::finish` / `fail` call `mark_ended`
   first), ❌ never after, and ❌ never read off registration alone: the run deregisters only after it emitted. A caller
   that installs its listeners and then reads `true` is guaranteed the ending; "Open in pane" relies on it
@@ -314,9 +321,9 @@ exist. A directory is compared on its recursive size and a file on its own, so o
 folder around it. Unknown keys sort last in both directions (`sort_indices`), ties break on entry id, and the top-k is
 taken with `select_nth_unstable_by` so a broad query pays a partition rather than a full sort.
 
-**Over live-walked ground this filter can't apply**: a walked directory has no `dir_stats` row yet, which is Accepted
-difference 5 (§ The accepted differences below). The index half is exact; the walked half doesn't match directories on
-size.
+**Over live-walked ground this filter can't apply**: what a folder holds isn't known while it's being read, which is
+Accepted difference 5 (`apps/desktop/src-tauri/src/search/DETAILS.md` § The accepted differences). The index half is
+exact; the walked half doesn't match directories on size.
 
 ## The compiled query (`matcher.rs`)
 

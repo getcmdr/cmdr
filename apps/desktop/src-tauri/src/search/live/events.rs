@@ -66,7 +66,7 @@ pub struct SearchCompleteEvent {
 }
 
 /// Somebody stopped the run. Its results stay on screen: everything already
-/// found is real, and everything the walk read is in the index for next time.
+/// found is real, and everything the walk read is there for the next search.
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type, Event)]
 #[serde(rename_all = "camelCase")]
 #[tauri_specta(event_name = "search-cancelled")]

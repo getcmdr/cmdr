@@ -33,8 +33,10 @@ use cmdr_fs::path_hash::{PrehashedState, hash_path};
 use rayon::prelude::*;
 
 use super::arena::{SearchIndex, hash_path_from_index};
+use super::context::SearchContext;
 use super::name_rules::NameRules;
-use super::types::{PatternType, SearchQuery};
+use super::query::to_index_relative;
+use super::types::{PatternType, SearchQuery, SearchResultEntry, SearchSort};
 
 /// How well a result's name matches the user's search pattern, as a coarse band.
 ///
@@ -323,6 +325,58 @@ impl RankKey {
             .then_with(|| other.boosted_recency.total_cmp(&self.boosted_recency))
             .then_with(|| self.id.cmp(&other.id))
     }
+}
+
+/// Two ranked lists of one volume's rows as one, in the order [`rank_indices`] (or an explicit
+/// `sort_by`) would give them together. Each list has to come in that order already; a tie goes to `a`.
+pub(crate) fn merge_ranked(
+    a: Vec<SearchResultEntry>,
+    b: Vec<SearchResultEntry>,
+    query: &SearchQuery,
+    path_prefix: &str,
+    ctx: &SearchContext<'_>,
+) -> Vec<SearchResultEntry> {
+    let stem = stem_for(query, &ctx.rules);
+    let case_insensitive = query
+        .case_sensitive
+        .map_or(ctx.rules.case_insensitive_by_default, |on| !on);
+    let weight_of = |entry: &SearchResultEntry| {
+        if ctx.weights.is_empty() {
+            return 0.0;
+        }
+        // Weights are keyed on the index's own paths. A file takes its folder's, a folder its own.
+        let root = Some(path_prefix).filter(|root| !root.is_empty());
+        let Some(path) = to_index_relative(&entry.path, root) else {
+            return 0.0;
+        };
+        let folder = match path.rsplit_once('/') {
+            _ if entry.is_directory => path.as_str(),
+            Some(("", _)) | None => "/",
+            Some((folder, _)) => folder,
+        };
+        ctx.weights.weight_for_hash(hash_path(folder))
+    };
+    // Bigger is better, and `None` is last: an unknown size or date leads in neither direction.
+    let key = |entry: &SearchResultEntry| -> (MatchQuality, Option<f64>) {
+        let unbanded = MatchQuality::Other;
+        match query.sort_by {
+            Some(SearchSort::Size) => (unbanded, entry.size.map(|size| size as f64)),
+            Some(SearchSort::Modified) => (unbanded, entry.modified_at.map(|at| at as f64)),
+            None | Some(SearchSort::Relevance) => (
+                stem.classify(&entry.name, case_insensitive),
+                Some(boosted_recency_key(entry.modified_at.unwrap_or(0), weight_of(entry))),
+            ),
+        }
+    };
+    let keyed = |list: Vec<SearchResultEntry>| list.into_iter().map(|entry| (key(&entry), entry)).collect::<Vec<_>>();
+    let mut merged = Vec::with_capacity(a.len() + b.len());
+    let (mut a, mut b) = (keyed(a).into_iter().peekable(), keyed(b).into_iter().peekable());
+    while let (Some((of_a, _)), Some((of_b, _))) = (a.peek(), b.peek()) {
+        let next = if of_b > of_a { b.next() } else { a.next() };
+        merged.extend(next.map(|(_, entry)| entry));
+    }
+    merged.extend(a.chain(b).map(|(_, entry)| entry));
+    merged
 }
 
 /// The recency-and-importance sort key for one matched entry, WITHIN its band.

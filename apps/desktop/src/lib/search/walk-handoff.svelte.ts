@@ -173,7 +173,7 @@ function takeProgress(event: LiveRunProgress): void {
   if (!stillThere) {
     // The pane that held these results is gone, so the walk has lost its last
     // consumer. Stopping it is the resource promise, not a nicety: what it already
-    // read stays in the index either way.
+    // read still answers the next search, from the backend's memory.
     stopHandedOffWalk()
     settle(null)
     return
@@ -205,8 +205,8 @@ function takeSettled(matchCount: number, coverage: SearchRunCoverage): void {
   const current = getWalkHandoff()
   if (!current) return
   appendSnapshotEntries(current.snapshotId, [], matchCount)
-  // The walk streamed at the dialog's row limit; everything it read went into the index
-  // on the way, so now is when the pane can have the rest of it. Any ending qualifies:
+  // The walk streamed at the dialog's row limit; the backend keeps everything it read
+  // for a while (`search/ground.rs`), so now is when the pane can have the rest of it. Any ending qualifies:
   // an interrupted walk's rows are a lower bound either way, and this only ever adds.
   // Fire-and-forget, and captured before `settle` clears the field below.
   const query = refillQuery
