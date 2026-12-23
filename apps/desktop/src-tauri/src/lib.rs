@@ -372,7 +372,7 @@ pub fn run() {
 
             // The security event log, before anything that records into it: the managed policy
             // right below notes itself there at launch.
-            security_log::init(app.handle());
+            security_log::init(app.handle(), data_wipe::has_wiped);
             // The in-app notice for a refused access attempt hangs off the same log (#457).
             security_notices::init(app.handle());
 
