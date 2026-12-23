@@ -395,7 +395,7 @@ async fn a_drive_that_goes_at_any_step_and_comes_back_hides_nothing_and_undo_goe
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn undoing_a_long_batch_that_died_inside_a_swap_goes_home_or_says_it_cant() {
     for (others, knows_both) in [(510_usize, true), (511, false)] {
-        let what = format!("a swap after {others} others");
+        let what = format!("a swap, with this many before it: {others}");
         let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
         let mut renames = vec![("a".to_string(), "b".to_string()), ("b".to_string(), "a".to_string())];
         for index in 0..others {

@@ -1806,7 +1806,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 131 root promises, 75 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 132 root promises, 75 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
