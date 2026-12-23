@@ -977,13 +977,14 @@ folder too. `hidden_loops::LoopGuard` is `Descent<FileId>` for those walks (#222
   `hidden_links::as_met_at_a_clash` on a volume, which a same-volume move also asks of each folder selected itself
   (`transfer/volume/move_hints.rs`). A loop is a leaf there, as a visible link is.
 - **A link to a folder that isn't above it can't be seen at all**, and a walk goes through it: right for a size or a
-  copy, but a delete or a move then removes what it points at.
+  copy. What removes things asks the server first (`crates/cmdr-operations/DETAILS.md` § "Links a share hides").
 - **A `Volume` over a local path** answers through it too: `leads_back_to` in both local volumes' `entry_kind` (a proven
   loop is a link) and `reached_node`, so `link_walk`'s policy covers a copy from a mount to any other volume.
 - **Tests play such a share** with `testing::hide_links_under`, on any OS: links under a folder list as what they point
   at, with ids kept, made up per path, or the same for every folder. `cmdr-local`'s listers and stats play along, so a
-  `LocalVolume` over one hides its links in every read (`a_played_share_calls_a_link_a_folder_in_every_read`).
-  `testing::mount_showing_links_under` plays the NFS kind.
+  `LocalVolume` over one hides its links in every read (`a_played_share_calls_a_link_a_folder_in_every_read`), and
+  `dir_read::remove_dir_all` takes the target's contents, as the mount would. `shows_a_folder(path)` is "does the disk
+  call this a folder", played too. `testing::mount_showing_links_under` plays the NFS kind.
 
 ## File identity
 

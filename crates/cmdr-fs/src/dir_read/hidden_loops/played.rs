@@ -115,6 +115,21 @@ pub(crate) fn listed_kind(path: &Path) -> Option<FileType> {
         .map(|m| m.file_type().into())
 }
 
+/// `remove_dir_all` as it goes on a mounted share: a link lists as a folder, so what it points at
+/// goes, and the link itself stays, since the mount can't take it as the folder it calls it.
+pub(crate) fn remove_as_mounted(path: &Path) -> std::io::Result<()> {
+    for child in crate::dir_read::read_dir(path)? {
+        let child = child?;
+        if child.file_type()?.is_dir() {
+            remove_as_mounted(&child.path())?;
+        } else {
+            std::fs::remove_file(child.path())?;
+        }
+    }
+    let is_link = std::fs::symlink_metadata(path).is_ok_and(|m| m.file_type().is_symlink());
+    if is_link { Ok(()) } else { std::fs::remove_dir(path) }
+}
+
 /// How a read of `path` itself treats a link there: a share has none to not follow.
 pub(crate) fn follow(path: &Path, asked: Follow) -> Follow {
     if hides_link_at(path) { Follow::Links } else { asked }

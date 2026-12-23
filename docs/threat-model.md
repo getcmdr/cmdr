@@ -386,9 +386,9 @@ risk.
       process that swaps an intermediate folder for a link after the scan has `open` follow it.
     - **A server's place carries no identity** (`PlaceIdentity::Named`): a server-side swap on SFTP or SMB between the
       question and the start isn't seen; the place's text is pinned, and the volume's own refusals hold.
-    - **A link a server won't name**: Samba before 4.23 answers even a stat through a Unix symlink, so nothing marks it
+    - **A link a server won't name**: Samba before 4.22 answers even a stat through a Unix symlink, so nothing marks it
       and an agent's copy off such a share reads what it points at (inside the share, by Samba's default
-      `wide links = no`). 4.23+ and every other backend mark their links (`crates/cmdr-smb/DETAILS.md` § "Junctions and
+      `wide links = no`). 4.22+ and every other backend mark their links (`crates/cmdr-smb/DETAILS.md` § "Junctions and
       symlinks").
     - **A selected remote link**: a top-level source on a server is judged by its name, and the copy materializes what
       it points at, as for a person; only links INSIDE a tree are left out.

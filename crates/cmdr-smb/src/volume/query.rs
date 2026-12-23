@@ -8,6 +8,7 @@
 
 use super::apple_double::Sidecars;
 use super::dfs_links::{link_bare_stat, link_stat};
+use super::link_sense::{LinkSense, is_the_folder_itself};
 use super::links::stat_through_link;
 use super::mapping::{directory_entry_to_file_entry, file_info_to_file_entry, fs_info_to_space_info, stat_presence};
 use super::paths::smb_file_name;
@@ -358,7 +359,11 @@ impl SmbVolume {
     /// walk asks this of every folder before it descends, since Samba's listings
     /// never mark a link (`DETAILS.md` § "Junctions and symlinks").
     pub(super) async fn entry_kind_impl(&self, path: &AppPath) -> Result<EntryKind, VolumeError> {
-        let smb_path = self.to_smb_path(path)?;
+        self.entry_kind_at(&self.to_smb_path(path)?).await
+    }
+
+    /// [`entry_kind_impl`](Self::entry_kind_impl) for a path already share-relative.
+    pub(super) async fn entry_kind_at(&self, smb_path: &str) -> Result<EntryKind, VolumeError> {
         if smb_path.is_empty() {
             return Ok(EntryKind::Directory);
         }
@@ -369,16 +374,47 @@ impl SmbVolume {
             mut conn,
             generation,
         } = self.clone_session().await?;
-        let r = self
-            .or_through_link(generation, &smb_path, tree.stat(&mut conn, &smb_path), link_bare_stat)
-            .await;
+        // Behind a DFS link the names are another share's.
+        let asks_the_name =
+            self.inner.link_sense.get() == Some(LinkSense::StatAndName) && !self.inner.link_paths.covers(smb_path);
+        let mut names_conn = conn.clone();
+        let (r, named) = tokio::join!(
+            self.or_through_link(generation, smb_path, tree.stat(&mut conn, smb_path), link_bare_stat),
+            async {
+                match asks_the_name {
+                    true => Some(tree.resolve(&mut names_conn, smb_path).await),
+                    false => None,
+                }
+            }
+        );
         slow_calls::note(&self.inner.share_name, "entry_kind", start.elapsed());
-        let info = self.handle_smb_result("entry_kind", &smb_path, generation, r)?;
+        let info = self.handle_smb_result("entry_kind", smb_path, generation, r)?;
 
         Ok(if info.is_link() {
             EntryKind::Symlink
         } else if info.is_directory {
-            EntryKind::Directory
+            let Some(named) = named else {
+                return Ok(EntryKind::Directory);
+            };
+            let resolved = self.handle_smb_result("entry_kind", smb_path, generation, named)?.path;
+            if is_the_folder_itself(smb_path, &resolved, None) {
+                self.inner.link_sense.note_told_by_name(smb_path, false);
+                return Ok(EntryKind::Directory);
+            }
+            let parent = match smb_path.rsplit_once('/') {
+                Some((parent, _)) => {
+                    let above = tree.resolve(&mut names_conn, parent).await;
+                    self.handle_smb_result("entry_kind", parent, generation, above)?.path
+                }
+                None => String::new(),
+            };
+            let is_link = !is_the_folder_itself(smb_path, &resolved, Some(&parent));
+            self.inner.link_sense.note_told_by_name(smb_path, is_link);
+            if is_link {
+                EntryKind::Symlink
+            } else {
+                EntryKind::Directory
+            }
         } else {
             EntryKind::File
         })

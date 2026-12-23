@@ -113,6 +113,7 @@ fn make_test_volume_from(
             watcher_cancel: std::sync::Mutex::new(None),
             retired_watcher_session: std::sync::Mutex::new(None),
             stores_xattrs: AtomicBool::new(true),
+            link_sense: link_sense::LinkSenseCell::default(),
             reconnect_lock: Arc::new(tokio::sync::Mutex::new(())),
             unmounted: Arc::new(AtomicBool::new(false)),
             switched_off: tokio_util::sync::CancellationToken::new(),
