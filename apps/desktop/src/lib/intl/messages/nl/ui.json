@@ -468,9 +468,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Dit wijzigt de Finder-tags van {countText} {count, plural, one {onderdeel} other {onderdelen}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Dit wijzigt de tags van {countText} {count, plural, one {onderdeel} other {onderdelen}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr controleert dit als je het toestaat.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

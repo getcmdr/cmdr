@@ -468,9 +468,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Isso muda as etiquetas do Finder em {countText} {count, plural, one {item} many {itens} other {itens}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Isso muda as etiquetas em {countText} {count, plural, one {item} many {itens} other {itens}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "O Cmdr verifica isso quando você permitir.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

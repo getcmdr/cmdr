@@ -757,9 +757,9 @@
       "count": "how many files and folders it’s about; picks the plural form and isn’t shown"
     }
   },
-  "ui.toolAsk.lightWrite.tag.body": "This changes the Finder tags on {countText} {count, plural, one {item} other {items}}.",
+  "ui.toolAsk.lightWrite.tag.body": "This changes the tags on {countText} {count, plural, one {item} other {items}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "description": "Body of that dialog. The items are listed below it, each with the folder it’s in.",
+    "description": "Body of that dialog. Tags are the colored labels a person puts on files; don’t name Finder, since every OS shows this. The items are listed below it, each with the folder it’s in.",
     "placeholders": {
       "count": "how many files and folders it’s about; picks the plural form",
       "countText": "the same number, formatted for the language"

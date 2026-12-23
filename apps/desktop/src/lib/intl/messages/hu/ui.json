@@ -468,9 +468,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Ezzel {countText} {count, plural, one {elem} other {elem}} Finder-címkéit módosítod.",
+  "ui.toolAsk.lightWrite.tag.body": "Ezzel {countText} {count, plural, one {elem} other {elem}} címkéit módosítod.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "A Cmdr akkor ellenőrzi ezt, amikor engedélyezed.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

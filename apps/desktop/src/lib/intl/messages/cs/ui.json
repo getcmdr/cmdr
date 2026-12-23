@@ -468,9 +468,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Tím se změní značky Finderu u {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Tím se změní značky u {countText} {count, plural, one {položky} few {položek} many {položky} other {položek}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr to zkontroluje, až to povolíte.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {
