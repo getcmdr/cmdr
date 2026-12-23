@@ -2,8 +2,8 @@
 //! whose old entry goes for good. ❗ However it ends, the old entry or its full replacement is
 //! there under its name.
 //!
-//! 1. The old entry is looked at again, whole. Anything the review didn't name in it, or that
-//!    changed since, holds the replacement back, and nothing is touched.
+//! 1. The old entry is looked at again, whole. Anything the review didn't name in it, that
+//!    changed since, or that no path reaches, holds the replacement back, and nothing is touched.
 //! 2. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
 //!    settle (`in_flight_sweep.rs`).
 //! 3. Its copies run, every batch of them.
@@ -54,11 +54,22 @@ const NOT_AS_REVIEWED: [SkipReason; 3] = [
 /// What a look at the old entry found.
 enum Look {
     /// It's what the person reviewed.
-    AsReviewed { is_directory: bool },
+    AsReviewed {
+        is_directory: bool,
+    },
     /// Nothing is there any more.
     Gone,
-    /// It isn't, with the reason for each item that says why.
-    Differs(HashMap<AppPathBuf, SkipReason>),
+    Differs(Differences),
+}
+
+/// Why the old entry isn't what the person reviewed.
+// DEFAULT-OK: nothing found yet that says so.
+#[derive(Default)]
+struct Differences {
+    /// The reason for each item that has one of its own.
+    reasons: HashMap<AppPathBuf, SkipReason>,
+    /// The items no path can be trusted to reach (`../out_of_reach.rs`).
+    unreached: HashSet<AppPathBuf>,
 }
 
 /// The old entry, out of the way.
@@ -95,13 +106,17 @@ impl Runner {
         held: &HashMap<AppPathBuf, SkipReason>,
     ) -> Option<Ending> {
         if let Some(why) = held.get(&unit.place) {
-            return self.leave_old(unit, &HashMap::new(), *why, held).await;
+            return self.leave_old(unit, &Differences::default(), *why).await;
         }
         let is_directory = match self.look_again(unit).await {
             Ok(Look::AsReviewed { is_directory }) => Some(is_directory),
             Ok(Look::Gone) => None,
-            Ok(Look::Differs(reasons)) => {
-                return self.leave_old(unit, &reasons, SkipReason::TargetChanged, held).await;
+            Ok(Look::Differs(differences)) => {
+                let why = match differences.unreached.is_empty() {
+                    true => SkipReason::TargetChanged,
+                    false => SkipReason::UnverifiablePrecondition,
+                };
+                return self.leave_old(unit, &differences, why).await;
             }
             Err(ending) => return Some(ending),
         };
@@ -117,7 +132,7 @@ impl Runner {
                 SetAside::Gone => None,
                 SetAside::HeldBack(why) => {
                     self.kept_aside.extend(take_kept_originals(&state));
-                    return self.leave_old(unit, &HashMap::new(), why, held).await;
+                    return self.leave_old(unit, &Differences::default(), why).await;
                 }
                 SetAside::Ended(ending) => {
                     self.kept_aside.extend(take_kept_originals(&state));
@@ -173,15 +188,13 @@ impl Runner {
 
     /// Leaves the old entry as it is: every removal is skipped, for its own reason or `why`, and
     /// so is every copy, held back by the place it would land in.
-    async fn leave_old(
-        &mut self,
-        unit: &Replacement,
-        reasons: &HashMap<AppPathBuf, SkipReason>,
-        why: SkipReason,
-        held: &HashMap<AppPathBuf, SkipReason>,
-    ) -> Option<Ending> {
+    async fn leave_old(&mut self, unit: &Replacement, differences: &Differences, why: SkipReason) -> Option<Ending> {
         for item in &unit.deletes {
-            let reason = reasons.get(&item.path).copied().unwrap_or(why);
+            if differences.unreached.contains(&item.path) {
+                self.leave_unreached(&item.path, item.size, PHASE);
+                continue;
+            }
+            let reason = differences.reasons.get(&item.path).copied().unwrap_or(why);
             self.settle_unrun(
                 &item.path,
                 SourceItemOutcome::Skipped,
@@ -191,8 +204,9 @@ impl Runner {
                 PHASE,
             );
         }
+        let held = HashMap::from([(unit.place.clone(), why)]);
         for batch in &unit.batches {
-            if let Some(ending) = self.copy(batch, &HashSet::new(), held).await {
+            if let Some(ending) = self.copy(batch, &HashSet::new(), &held).await {
                 return Some(ending);
             }
         }
@@ -209,6 +223,11 @@ impl Runner {
             Err(_) => return Ok(differs(&unit.place, SkipReason::UnverifiablePrecondition)),
         };
         let is_directory = root == TargetExpectation::Directory;
+        // A lookup of one of these may open the file beside it, so nothing here may go by its path.
+        let mut unreached: HashSet<AppPathBuf> = (unit.deletes.iter())
+            .filter(|item| item.shares_its_name)
+            .map(|item| item.path.clone())
+            .collect();
         let mut found = HashMap::from([(unit.place.clone(), root)]);
         let mut waiting = if is_directory {
             vec![unit.place.clone()]
@@ -236,8 +255,17 @@ impl Runner {
                 if live == TargetExpectation::Directory {
                     waiting.push(path.clone());
                 }
+                if found.contains_key(&path) || is_out_of_reach(&*volume, &path).await {
+                    unreached.insert(path.clone());
+                }
                 found.insert(path, live);
             }
+        }
+        if !unreached.is_empty() {
+            return Ok(Look::Differs(Differences {
+                unreached,
+                ..Differences::default()
+            }));
         }
         let entries = found.len();
         let mut reasons = HashMap::new();
@@ -271,7 +299,10 @@ impl Runner {
             }
         }
         if !reasons.is_empty() || reviewed < entries {
-            return Ok(Look::Differs(reasons));
+            return Ok(Look::Differs(Differences {
+                reasons,
+                ..Differences::default()
+            }));
         }
         // A lock the delete would go straight through on Windows stops the run here, as it stops
         // a plain delete there.
@@ -641,7 +672,22 @@ fn still_reviewed(volume: &dyn Volume, reviewed: &TargetExpectation, live: &Targ
 }
 
 fn differs(at: &AppPath, why: SkipReason) -> Look {
-    Look::Differs(HashMap::from([(at.to_owned(), why)]))
+    Look::Differs(Differences {
+        reasons: HashMap::from([(at.to_owned(), why)]),
+        ..Differences::default()
+    })
+}
+
+/// Whether the item its folder just listed at `path` is one a lookup of that path doesn't find: a
+/// mounted share that shows a server's name in another form than it takes (`../twin_names.rs`).
+/// Costs nothing for an ASCII name, or for a volume that finds names by their own bytes.
+async fn is_out_of_reach(volume: &dyn Volume, path: &AppPath) -> bool {
+    volume.local_path().is_some()
+        && path.file_name().is_some_and(|name| !name.wire().is_ascii())
+        && matches!(
+            TargetExpectation::read(volume, path).await,
+            Ok(TargetExpectation::Absent)
+        )
 }
 
 fn ended_by(failure: PathedVolumeError) -> Ending {
