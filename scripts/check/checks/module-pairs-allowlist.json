@@ -29,7 +29,6 @@
     "crash_reporter <-> error_reporter",
     "device_volumes <-> volume_listing",
     "error_reporter <-> file_system",
-    "error_reporter <-> logging",
     "error_reporter <-> operations_host",
     "error_reporter <-> state_recovery",
     "error_reporter <-> tools",

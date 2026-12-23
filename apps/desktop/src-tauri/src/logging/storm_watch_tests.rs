@@ -360,7 +360,7 @@ fn the_guard_counts_third_party_errors_and_not_ours() {
 #[test]
 fn a_backtrace_follows_the_verdict_on_the_error_line_before_it() {
     let (guard, watch, capture) = guard();
-    let bt = crate::error_reporter::BACKTRACE_TARGET;
+    let bt = crate::logging::BACKTRACE_TARGET;
     for minute in 0..70 {
         watch.set_minute(minute);
         for _ in 0..12 {

@@ -63,7 +63,6 @@ mod auto_sent_tests;
 
 pub use bundle_builder::{BundleRequest, build_bundle, resolve_bundle_id};
 pub use bundle_capper::cap_bundle_to_mb;
-pub(crate) use log_error::BACKTRACE_TARGET;
 pub use log_error::{LogSite, report_error};
 pub use state_history::DiagnosticStateSnapshot;
 
@@ -609,7 +608,7 @@ pub(crate) fn cached_active_settings<R: tauri::Runtime>(app: &tauri::AppHandle<R
 /// `LOG_LEVEL_OVERRIDES` is populated once at logger init; `stdout_threshold()` is a
 /// live atomic load.
 pub(crate) fn build_log_level_snapshot() -> LogLevelSnapshot {
-    let (default_str, overrides) = log_level_overrides::snapshot();
+    let (default_str, overrides) = logging::log_level_overrides::snapshot();
     LogLevelSnapshot {
         stdout_default: default_str,
         stdout_current: format!("{:?}", logging::dispatch::stdout_threshold()).to_lowercase(),
@@ -617,34 +616,6 @@ pub(crate) fn build_log_level_snapshot() -> LogLevelSnapshot {
         // pinning this here avoids a second source of truth.
         file_chain: "debug".to_string(),
         stdout_module_overrides: overrides,
-    }
-}
-
-/// Process-global capture of the stdout chain's startup default + per-module overrides.
-/// Populated by [`logging::dispatch::init`] via [`record`](log_level_overrides::record); read by the bundle builder.
-pub mod log_level_overrides {
-    use std::sync::OnceLock;
-
-    /// `(default_level_str, [(module, level_str)])`. Stored verbatim so output is stable
-    /// regardless of `LevelFilter`'s `Debug`/`Display` formatting choices.
-    static SNAPSHOT: OnceLock<(String, Vec<(String, String)>)> = OnceLock::new();
-
-    /// Called once from `logging::dispatch::init` after RUST_LOG parsing. Subsequent
-    /// calls are no-ops; `OnceLock::set` returns `Err` after the first set.
-    pub fn record(default_level: log::LevelFilter, overrides: Vec<(String, log::LevelFilter)>) {
-        let default_str = format!("{default_level:?}").to_lowercase();
-        let entries: Vec<(String, String)> = overrides
-            .into_iter()
-            .map(|(m, l)| (m, format!("{l:?}").to_lowercase()))
-            .collect();
-        let _ = SNAPSHOT.set((default_str, entries));
-    }
-
-    pub(crate) fn snapshot() -> (String, Vec<(String, String)>) {
-        SNAPSHOT
-            .get()
-            .cloned()
-            .unwrap_or_else(|| ("info".to_string(), Vec::new()))
     }
 }
 
