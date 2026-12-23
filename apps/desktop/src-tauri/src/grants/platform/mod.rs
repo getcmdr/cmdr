@@ -9,9 +9,9 @@ mod imp;
 
 /// An OS, for the rules that differ per OS: a value, so every OS's rules run in every OS's tests.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(
-    not(test),
-    allow(dead_code, reason = "a build runs on one OS, and only tests name the others")
+#[allow(
+    dead_code,
+    reason = "a build runs on one OS, and only macOS and Linux tests name the others"
 )]
 pub(crate) enum Os {
     Macos,
@@ -19,7 +19,10 @@ pub(crate) enum Os {
     Linux,
 }
 
-const _: fn() -> Os = this_os;
+/// Every arm answers with these signatures (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
+    let _: fn() -> Os = this_os;
+}
 
 /// The OS Cmdr runs on.
 pub(super) use imp::this_os;
