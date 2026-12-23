@@ -18,6 +18,7 @@ of what's on disk; a scope is a person's choice about it. So the crate is a leaf
 ~/Library/Mobile Documents # except this, back in
 !node_modules              # a name, in any folder
 !*.tmp
+!build/                    # a folder's name, never a file's
 [naspi]/photos             # a folder on another volume
 !@boring                   # a set Cmdr maintains
 ```
@@ -29,9 +30,14 @@ of what's on disk; a scope is a person's choice about it. So the crate is a leaf
   a `**/…` path float: any depth, any volume.
 - **Wildcards**: `*` and `?` stay inside a name, `**` as a whole path part is any number of folders. There are no
   `[abc]` classes: past the start of a line, a bracket is an ordinary character.
+- **A `/` after a name or a wildcard means folders only** (`dist/`, `*.app/`, `/a/*/`), as in gitignore: the folder and
+  everything in it, and no file called that. The caller says what an entry is (`evaluate`'s `is_folder`); what's above
+  it is always a folder. After a whole path (`/photos/`, `~/`) it adds nothing, since a path names one entry.
 - **`#` starts a comment** at the start of a line or after a blank, so `notes#1` is a name.
 - **`\` makes the next character ordinary**, for `\ ! # @ [ ] * ? ~` and any blank. Before anything else it's a problem,
-  never dropped: `C:\Users` must not quietly read as `C:Users`. Inside `[…]` only `\` and `]` need one (`[Disk \]1]`).
+  never dropped: `C:\Users` must not quietly read as `C:Users`. `\u{a}` is a character by its number, the one way to
+  write a line break, which a name on a Mac or on Linux can hold; `C:\users` stays refused, having no `{`. Inside `[…]`
+  only `\` and `]` need one (`[Disk \]1]`).
 - **Blanks around a line are trimmed**, a no-break space included (⌥Space types one on a Mac), so whoever writes a line
   for a folder whose name starts or ends in one escapes it.
 - **`LineProblem`** lists what's refused. `parse` reports every bad line at once and returns no rules beside them, since
@@ -41,13 +47,12 @@ of what's on disk; a scope is a person's choice about it. So the crate is a leaf
 
 Settled here in the stricter or plainer direction, so each can be loosened without changing what a saved scope means.
 
-- **A path that starts nowhere (`photos/2019`, `C:/Users`) is refused** (`RelativePath`). gitignore anchors it at the
-  repository; a scope has no such root.
+- **A path that starts nowhere (`photos/2019`) is refused** (`RelativePath`). gitignore anchors it at the repository; a
+  scope has no such root.
 - **A name rule doesn't tell files from folders.** So `!*.tmp` also covers a folder named `x.tmp`, and the crate can't
-  tell a folders-only consumer which lines are about files.
-- **A `/` after a name or a glob (`dist/`) is refused** (`SlashAfterPattern`). gitignore reads it as "folders only".
-  Accepted as a plain `dist`, it would change what saved scopes mean the day a line can say that, and quietly let files
-  back in. It also catches `C:/`. After a whole path (`/photos/`, `~/`) it adds nothing, since a path names one entry.
+  tell a folders-only consumer which lines are about files. `dist/` is the way to say folders.
+- **`C:/…` is refused as its own problem** (`DriveLetter`), so an editor can offer `[C:]/…`. As a folder called `C:`, a
+  `!C:/` would leave out nothing and say nothing.
 - **A `/` rule on Windows** is on the boot drive, in that drive's own path space. There's no `C:/…` spelling;
   `[label]/…` names a drive.
 
@@ -85,9 +90,13 @@ highest place that matches:
 `tests::proptests::the_verdict_is_the_last_line_that_matches` holds the tables to a plain recursive reading of the
 lines.
 
+A folders-only rule sits in the same tables. An exact name carries its last rule for a folder and its last for a file,
+so the lookup stays one; a wildcard is skipped for a file's own name, and a path wildcard is asked of the folder the
+file is in instead.
+
 **`name_rule` and `path_text_rule` are the parts, for search.** Search judges an entry by the folders above it, not by
-its own name (looking for `node_modules` should find the folder), and remembers each folder's answer across a scan. So
-it walks the folders itself and asks one name at a time.
+its own name (looking for `node_modules` should find the folder), so the name it asks about is a folder's, and remembers
+each folder's answer across a scan. So it walks the folders itself and asks one name at a time.
 
 **Unicode forms.** APFS keeps whichever form a name was written in and treats both as one name. Exact names and folders
 fold both sides (`NameFold::NfdLowercase`). A wildcard can't fold the candidate without allocating per question, so a
@@ -95,6 +104,32 @@ wildcard line compiles once per form instead, as search's patterns do (`crates/c
 query"). `?` is one code point, so it doesn't meet a decomposed `é`. A name mixing both forms isn't met by a wildcard.
 
 **`NameComparison` lowercases explicitly**, on top of the volume's fold: the reason is on `NameComparison::key`.
+
+## Skipping an excluded folder whole
+
+`Scope::inside` answers for an indexer: is anything in this folder in, though the folder is out? A rule covers
+everything under what it matches, so only rules AFTER the one that decided the folder can matter:
+
+- **`Nothing`**: none of them can match in it. The only answer that allows skipping, so what's really there never enters
+  into it. A scope with `!@boring` last gives this for every boring folder.
+- **`Something`**: one names a path in it, and no later rule takes that path out again.
+- **`Unsure`**: a name (`keep`), a floating wildcard, or an anchored one that could still match below. Also a folder
+  that's in itself, whose contents may all be out by name, and a path that's in only if it turns out to be a file.
+
+An anchored wildcard is compiled a second time into the folders on the way to it (`glob::above_regex`), so `/a/*/keep`
+keeps `/a/b` open and `/a/b/c` shut. Include folders are kept sorted, so the ones in a folder are neighbors, and a set
+of 100,000 costs a binary search. `what_is_inside_agrees_with_asking_every_path` holds both sure answers to `evaluate`.
+
+## Writing a line
+
+`folder_line` turns a volume's own path into the line that means that folder. It escapes what would otherwise mean
+something where it stands (`\`, `*`, `?`, a `#` after a blank, a blank at the end, a line break) and nothing more, since
+people read these lines in the editor: `!`, `@`, `[`, and `~` mean nothing past the start, which is always the line's
+own `/`, `~/`, or `[name]/`. A folder in the home folder is written from `~`, as a person would.
+
+It refuses a path no volume holds, and a volume with no name (a line can't say which one it means). ❗ A name several
+volumes share means all of them. That's wanted for a share at two addresses, and the caller's to prevent for two drives
+called `Untitled`, by handing each its own label.
 
 ## Search's rules on the crate
 
@@ -116,12 +151,13 @@ build (`bench_the_exclude_check`, 2026-12-23), best of 35 passes, before → aft
 Instructions counted instead of timed (callgrind, one thread, both versions linked into one release binary with thin
 LTO, 2026-12-23): the whole scan over 100,000 rows costs the same (-0.03%), and a walked path's check +1.6% for its
 eight folder names. That check took +9% while `last_match` was an iterator chain, which stayed a call on every name, so
-keep it a loop that ends at once when there's no glob. Compiling the user's globs into both of `ExcludeRules`' scopes
-takes about 0.04 ms per query.
+keep it a loop that ends at once when there's no glob. An exact name's two answers (a folder's and a file's) cost the
+whole bench +0.5% (911.0 M instructions against 906.5 M, `CMDR_EXCLUDE_BENCH_SHRINK=300`, 2026-12-23). Compiling the
+user's globs into both of `ExcludeRules`' scopes takes about 0.04 ms per query.
 
 ## The public surface
 
-Sixteen root promises, capped by `index-crate-isolation-ceilings.go`: `parse` with `InvalidLine` and `LineProblem`;
+Nineteen root promises, capped by `index-crate-isolation-ceilings.go`: `parse` with `InvalidLine` and `LineProblem`;
 `Rule`, `Action`, `Target`, and `Pattern`; `Scope` with `ScopeContext`, `VolumeLabel`, `NamedSet`, `Verdict`, and
-`CompileError`; `NameComparison` and `NameFold`; and `glob_to_regex`, which search's name pattern shares. A wider
-surface is argued here first.
+`CompileError`; `NameComparison` and `NameFold`; `folder_line` with `UnwritableFolder`, and `Inside`, for the indexes
+that leave folders out; and `glob_to_regex`, which search's name pattern shares. A wider surface is argued here first.
