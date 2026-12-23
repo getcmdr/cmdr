@@ -24,7 +24,7 @@ use windows::Win32::UI::Shell::{
 use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 use crate::platform::shell::{ItemIdList, ShellRefusal};
-use crate::platform::windows_assoc_rules::{assoc_extension, default_index};
+use crate::platform::windows_assoc_rules::{assoc_extension, default_index, is_app_picker};
 
 /// One app Windows offers for a type.
 #[derive(Debug, Clone)]
@@ -128,6 +128,41 @@ pub(crate) fn apps_for(extension: &str, icon_size: Option<u32>) -> Result<Vec<As
         apps.insert(0, first);
     }
     Ok(apps)
+}
+
+/// The app a type opens in by default, as far as handing it files goes.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum TypeDefault {
+    /// The Shell handler [`invoke`] takes files through, by its id.
+    Handler(String),
+    /// Windows names a default, but none of the type's handlers is it (an old DDE app, a verb
+    /// with no program): only the Shell's own default verb opens it.
+    VerbOnly,
+    /// Nothing is set to open the type.
+    None,
+}
+
+/// What files ending in `.extension` (no dot) open in by default.
+///
+/// # Errors
+///
+/// As [`handlers`]: the lookup broke, which says nothing about the default.
+pub(crate) fn type_default(extension: &str) -> Result<TypeDefault, ShellRefusal> {
+    let Some(key) = assoc_extension(extension) else {
+        return Ok(TypeDefault::None);
+    };
+    let executable = query(&key, ASSOCSTR_EXECUTABLE);
+    let friendly = query(&key, ASSOCSTR_FRIENDLYAPPNAME);
+    if executable.as_deref().map_or(friendly.is_none(), is_app_picker) {
+        return Ok(TypeDefault::None);
+    }
+    let found = handlers(extension, ASSOC_FILTER_NONE)?;
+    let pairs: Vec<(&str, &str)> = found.iter().map(|h| (h.id.as_str(), h.name.as_str())).collect();
+    Ok(default_index(&pairs, executable.as_deref(), friendly.as_deref())
+        .and_then(|index| found.get(index))
+        .map_or(TypeDefault::VerbOnly, |handler| {
+            TypeDefault::Handler(handler.id.clone())
+        }))
 }
 
 /// A handler's own icon at `size`.

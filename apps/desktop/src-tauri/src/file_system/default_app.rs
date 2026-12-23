@@ -35,7 +35,7 @@
 /// answers in well under a second; a wedged mount can hold LaunchServices' read of
 /// the file far longer, and then no answer is coming.
 #[cfg(not(feature = "playwright-e2e"))]
-const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
+pub(super) const OPEN_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(15);
 
 /// How long finding an open rule's app may take: a LaunchServices lookup, and a `stat` of the
 /// saved path, which is the one that can hang (an app saved on a mount that stopped answering).
@@ -159,7 +159,7 @@ async fn rule_app(path: &str) -> Result<Option<std::path::PathBuf>, OpenPathErro
 
 /// Whether the volume registered under `id` hands out paths other apps can open.
 /// An unregistered id answers `true`: there's no volume to ask.
-fn paths_reach_other_apps(id: &str) -> bool {
+pub(super) fn paths_reach_other_apps(id: &str) -> bool {
     crate::file_system::volume::manager::get_volume_manager()
         .get(id)
         .is_none_or(|volume| volume.paths_are_os_visible())
@@ -206,80 +206,47 @@ pub struct OpenWithNoPlainPath {
 /// whatever LaunchServices' default is, with the same exit-code answers and deadline.
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 async fn launch(path: String, app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    let mut args: Vec<std::ffi::OsString> = Vec::new();
-    if let Some(app) = app {
-        args.push("-a".into());
-        args.push(app.into_os_string());
+    match app {
+        Some(app) => launch_app_with(&app, &[path]).await,
+        None => run_opener("open", Vec::new(), &[path]).await,
     }
-    run_opener("open", args, path).await
+}
+
+/// `open -a <app> <files…>`: one launch, the files in this order.
+#[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
+pub(super) async fn launch_app_with(app: &std::path::Path, paths: &[String]) -> Result<(), OpenPathError> {
+    run_opener("open", vec!["-a".into(), app.as_os_str().to_owned()], paths).await
 }
 
 /// No open rules on Linux (`open_rules`' seam answers none), so `_app` is always `None`.
 #[cfg(all(target_os = "linux", not(feature = "playwright-e2e")))]
 async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    run_opener("xdg-open", Vec::new(), path).await
+    run_opener("xdg-open", Vec::new(), &[path]).await
 }
 
-/// The Shell's default verb (`platform::shell::open_with_default_app`), under [`OPEN_TIMEOUT`].
-/// No open rules on Windows yet, so `_app` is always `None` (#729's O4 launches it through the
-/// rule app's Shell handler). Its steps are fns inside it, so its one `cfg` gates them too.
+/// The Shell's default verb (`platform::shell::open_with_default_app`), under [`OPEN_TIMEOUT`]: the
+/// Shell's paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no
+/// faithful plain form), then the open on a Shell thread. A cancelled UAC prompt or a dismissed
+/// picker is [`OpenPathError::Cancelled`]. No open rules on Windows yet, so `_app` is always `None`
+/// (#729's O4 launches it through the rule app's Shell handler).
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
 async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    use crate::platform::shell::{self, ShellRefusal, ShellWait, on_shell_thread};
-    use crate::platform::windows_shell_path::{ShellLaunchPaths, shell_launch_paths};
-    use std::time::Duration;
-    use windows_sys::Win32::Foundation::ERROR_CANCELLED;
+    use crate::file_system::open_selection::platform::{open_answer, shell_paths_of};
+    use crate::platform::shell::{self, ShellWait, on_shell_thread};
 
-    /// Enter's default-app open (`file_system::default_app`) for the wire text `path`: the Shell's
-    /// paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no faithful
-    /// plain form), then [`shell::open_with_default_app`] on a Shell thread, waited on for at most
-    /// `deadline`. A cancelled UAC prompt or a dismissed picker is [`OpenPathError::Cancelled`].
-    async fn launch_default_app(path: String, deadline: Duration) -> Result<(), OpenPathError> {
-        let paths = shell_paths_of(&path)?;
-        let wait = on_shell_thread("open-default-app", deadline, move || {
-            shell::open_with_default_app(&paths)
-        })
-        .await;
-        let answer = match wait {
-            ShellWait::Answered(Ok(())) => Ok(()),
-            ShellWait::Answered(Err(ShellRefusal::Win32(ERROR_CANCELLED))) => Err(OpenPathError::Cancelled),
-            ShellWait::Answered(Err(ShellRefusal::Win32(code))) => Err(OpenPathError::NotOpened {
-                exit_code: i32::try_from(code).ok(),
-            }),
-            ShellWait::Answered(Err(ShellRefusal::Other(_) | ShellRefusal::NoHandler)) => {
-                Err(OpenPathError::NotOpened { exit_code: None })
-            }
-            // No errno to carry: neither an apartment's `HRESULT` nor a gone thread is one.
-            ShellWait::NoApartment(_) | ShellWait::NoThread => Err(OpenPathError::LaunchRefused { errno: None }),
-            ShellWait::TimedOut => Err(OpenPathError::TimedOut),
-        };
-        if answer.is_err() {
-            log::info!(
-                target: "file_actions",
-                "The Shell didn't open {}: {wait:?}",
-                cmdr_fs::log_private::LogPrivate::path(&path)
-            );
-        }
-        answer
+    let paths = shell_paths_of(&path)?;
+    let wait = on_shell_thread("open-default-app", OPEN_TIMEOUT, move || {
+        shell::open_with_default_app(&paths)
+    })
+    .await;
+    if !matches!(wait, ShellWait::Answered(Ok(()))) {
+        log::info!(
+            target: "file_actions",
+            "The Shell didn't open {}: {wait:?}",
+            cmdr_fs::log_private::LogPrivate::path(&path)
+        );
     }
-
-    /// The Shell's paths for the wire text `path`: [`OpenPathError::NoPlainPath`] for a path whose
-    /// plain form would name another file or runs too long, [`OpenPathError::NotOnThisMac`] for text
-    /// that names no Windows file at all (a scheme path).
-    fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
-        use cmdr_fs::app_path::NativeRefusal;
-
-        let app_path = crate::wire_path::app_path(path)
-            .ok()
-            .flatten()
-            .ok_or(OpenPathError::NotOnThisMac)?;
-        shell_launch_paths(&app_path).map_err(|why| match why {
-            NativeRefusal::NotPlainSafe(_) => OpenPathError::NoPlainPath,
-            _ => OpenPathError::NotOnThisMac,
-        })
-    }
-
-    launch_default_app(path, OPEN_TIMEOUT).await
+    open_answer(wait)
 }
 
 /// E2E: record the open request instead of launching an external app, so the suite
@@ -291,22 +258,32 @@ async fn launch(path: String, _app: Option<std::path::PathBuf>) -> Result<(), Op
     Ok(())
 }
 
-/// Runs `program args… path` to its exit, under [`OPEN_TIMEOUT`].
+/// Opens `path` as Enter opens it alone when no rule names it: for a file of a selection whose app
+/// can't be handed several (`open_selection`).
+#[cfg_attr(
+    feature = "playwright-e2e",
+    allow(dead_code, reason = "the E2E build records a selection's files itself")
+)]
+pub(super) async fn launch_alone(path: String) -> Result<(), OpenPathError> {
+    launch(path, None).await
+}
+
+/// Runs `program args… paths…` to its exit, under [`OPEN_TIMEOUT`].
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[cfg(not(feature = "playwright-e2e"))]
-async fn run_opener(program: &str, args: Vec<std::ffi::OsString>, path: String) -> Result<(), OpenPathError> {
+async fn run_opener(program: &str, args: Vec<std::ffi::OsString>, paths: &[String]) -> Result<(), OpenPathError> {
     use crate::subprocess::{SubprocessError, output_within};
 
     let mut command = tokio::process::Command::new(program);
     command.args(args);
-    command.arg(&path);
+    command.args(paths);
     match output_within(program, OPEN_TIMEOUT, &mut command).await {
         Ok(output) if output.status.success() => Ok(()),
         Ok(output) => {
             log::info!(
                 target: "file_actions",
                 "{program} didn't open {} (exit code {:?})",
-                cmdr_fs::log_private::LogPrivate::path(&path),
+                cmdr_fs::log_private::LogPrivate::path_list(paths),
                 output.status.code()
             );
             Err(OpenPathError::NotOpened {

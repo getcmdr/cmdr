@@ -242,6 +242,18 @@ fn fetch_candidates_for_path(path: &Path) -> Vec<PathBuf> {
     })
 }
 
+/// The app macOS opens the file at `path` in by default (`URLForApplicationToOpenURL:`, macOS
+/// 10.6), a "Always open with" set for this one file included, or `None` when nothing opens it.
+/// Reads the file's metadata, never its content, so a file that only lives in the cloud stays
+/// there. Call it on a stack of at least 8 MB, off the main thread.
+pub fn default_app_for_file(path: &Path) -> Option<PathBuf> {
+    autoreleasepool(|_| {
+        let url = nsurl_from_path(path)?;
+        let app_url = NSWorkspace::sharedWorkspace().URLForApplicationToOpenURL(&url)?;
+        app_url.path().map(|p| PathBuf::from(p.to_string()))
+    })
+}
+
 /// What the row at `path` is: a folder, a package (a folder macOS shows as one item, `.rtfd`,
 /// `.app`, opening like a file of its type), or a file (also anything that won't `stat`, which then asks about itself). Blocking: a `stat`,
 /// plus `NSURLIsPackageKey` for a folder with a dot in its name, the only kind that can be a
