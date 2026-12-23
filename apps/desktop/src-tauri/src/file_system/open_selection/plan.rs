@@ -79,9 +79,9 @@ pub(super) fn plan(paths: &[String], desktop: &dyn Desktop) -> Plan {
     let mut rules: HashMap<Option<String>, RuleOpen> = HashMap::new();
     let mut closed = Vec::with_capacity(paths.len());
     for (at, text) in paths.iter().enumerate() {
-        let route = route(text, desktop, &mut rules);
-        closed.push(route.as_ref().err().cloned());
-        let Ok(launch) = route else { continue };
+        let destination = destination_of(text, desktop, &mut rules);
+        closed.push(destination.as_ref().err().cloned());
+        let Ok(launch) = destination else { continue };
         if let Launch::Together { app } = &launch {
             // Windows compares handler ids and paths ignoring case, and macOS bundles live on a
             // case-insensitive disk; two Linux ids that differ by case alone don't exist.
@@ -102,7 +102,7 @@ pub(super) fn plan(paths: &[String], desktop: &dyn Desktop) -> Plan {
 
 /// Where one file goes, or why it stays closed. The order matters: a file that's gone is gone
 /// whatever rule names its type, and a rule's missing app never falls back to the default (#729).
-fn route(
+fn destination_of(
     text: &str,
     desktop: &dyn Desktop,
     rules: &mut HashMap<Option<String>, RuleOpen>,
