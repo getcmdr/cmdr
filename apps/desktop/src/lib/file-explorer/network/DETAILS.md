@@ -77,10 +77,11 @@ as the share list at the saved address does, ❌ never as the twin or as a host 
   secret they share (written FIRST, while a place still names the entry), and a host only mDNS knows about gets the
   "Can't remove discovered hosts" toast. ❗ An SMB server with a share still mounted offers "Disconnect and forget":
   Cmdr saves a mounted share's server right back (`src-tauri/src/network/DETAILS.md` § "Servers behind mounted shares"),
-  and a share that won't unmount keeps the host, named with its reason where the backend tells (Linux). After such
-  reasons the last toast only says the host was kept (`hostKept`); with none known, it adds the likely way out, closing
-  what's using the shares (`hostStillMounted`). Nothing is unmounted unasked. The password box shows only where one may
-  be stored, known without a Keychain read.
+  and a share that won't unmount keeps the host, named with its reason where the backend tells (Linux). When each one
+  had a reason, the last toast only says the host was kept (`hostKept`); with a share nobody knows the reason for (an
+  `unexpected` refusal, or no answer at all), it adds the likely way out, closing what's using the shares
+  (`hostStillMounted`). Nothing is unmounted unasked. The password box shows only where one may be stored, known without
+  a Keychain read.
 - **F2 / ⌘E / the palette's Edit server** open the sheet on the row's saved entry (`editServerRow`); on a share list, on
   the saved server whose Servers row opens it (Rust's `saved_server_of_share_list`, the list's own match). A row with
   nothing saved says why, ❌ never nothing.

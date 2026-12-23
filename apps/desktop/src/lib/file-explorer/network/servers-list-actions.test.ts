@@ -402,6 +402,20 @@ describe('forget', () => {
     ])
   })
 
+  /** ❗ "Cmdr couldn’t tell what" is no reason, and leaves the person nothing to do about it. */
+  it('keeps the likely way out when a share that stayed has no reason Cmdr could tell', async () => {
+    smbHostHasMounts.mockResolvedValue(true)
+    const noReason: KeptShare = { name: 'music', error: { type: 'unexpected', detail: 'gio mount -u: killed' } }
+    disconnectNetworkHost.mockResolvedValueOnce({ unmounted: [], kept: [adminsShare, noReason] })
+    await actions().forget(savedHostRow)
+    const said = addToast.mock.calls.map(([text]) => String(text))
+    expect(said).toEqual([
+      expect.stringMatching(/media: .*administrator/) as string,
+      expect.stringMatching(/music: .*couldn’t tell what/) as string,
+      'Some of Attic NAS’s shares are still mounted, so Cmdr kept it. Close what’s using them and try again.',
+    ])
+  })
+
   it('unmounts nothing for a host nothing is mounted from, or when the person says no', async () => {
     await actions().forget(savedHostRow)
     expect(disconnectNetworkHost).not.toHaveBeenCalled()
