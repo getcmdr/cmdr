@@ -108,6 +108,7 @@ const ONE_FILE: TransferCompletePayload = {
   topLevelSkipped: null,
   refused: null,
   metadataLeftBehind: null,
+  mayBeDeleted: null,
   lockedKept: null,
   durabilityUnconfirmed: null,
   alreadyGone: null,
@@ -175,6 +176,23 @@ describe('a completed trash', () => {
     expect(rememberTrashForUndo).toHaveBeenCalledWith('op-1', {
       sourcePaths: [`${FOLDER}/photo.jpg`],
       itemCount: 1,
+      canBePutBack: true,
+    })
+  })
+
+  // #2301: Windows said "done" and named no Recycle Bin item, so there may be nothing to put back.
+  it('names an item that may be deleted for good, and offers no undo', () => {
+    const dialogs = makeState()
+    dialogs.startTransferProgress(props('trash'))
+    setForegroundOperationId('op-1')
+
+    dialogs.handleTransferComplete({ ...ONE_FILE, mayBeDeleted: { itemCount: 1, paths: [`${FOLDER}/photo.jpg`] } })
+
+    expect(raisedToast().options.props).toMatchObject({ operationId: 'op-1', undoable: false })
+    expect(rememberTrashForUndo).not.toHaveBeenCalled()
+    expect(addToast).toHaveBeenCalledWith(expect.stringContaining('photo.jpg'), {
+      level: 'warn',
+      dismissal: 'persistent',
     })
   })
 

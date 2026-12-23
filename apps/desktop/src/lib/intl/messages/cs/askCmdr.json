@@ -1470,6 +1470,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "Položka „{name}“ je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} položka je teď pod oběma názvy. Smažte tu, kterou nepotřebujete.} few {{countText} položky jsou teď pod oběma názvy. Smažte ty, které nepotřebujete.} many {{countText} položky je teď pod oběma názvy. Smažte ty, které nepotřebujete.} other {{countText} položek je teď pod oběma názvy. Smažte ty, které nepotřebujete.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr nemohl odvolat {countText} {count, plural, one {dávku} few {dávky} many {dávky} other {dávek}}. Podrobnosti najdete v historii operací.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

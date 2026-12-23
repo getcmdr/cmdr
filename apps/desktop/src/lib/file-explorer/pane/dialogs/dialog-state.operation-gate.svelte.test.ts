@@ -258,6 +258,7 @@ describe('steering the operation that IS running', () => {
       topLevelSkipped: null,
       refused: null,
       metadataLeftBehind: null,
+      mayBeDeleted: null,
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,

@@ -2,7 +2,7 @@
 
 import { commands, type Initiator, type RenameByMove, type ValidationError } from '#lib/ipc/bindings.js'
 import { throwMutationError } from '#lib/file-operations/mutation-error.js'
-import { unwrapIpc, unwrapVoidIpc } from './ipc-types'
+import { unwrapIpc } from './ipc-types'
 import { awaitMutation, type MutationWaitOptions } from './mutation-reply'
 
 export interface RenameConflictFileInfo {
@@ -65,7 +65,9 @@ export async function renameFile(
   await awaitMutation(() => commands.renameFile(from, editedName, force, volumeId ?? null, initiator), wait)
 }
 
-export const moveToTrash = unwrapVoidIpc(() => commands.moveToTrash, throwMutationError)
+/** Moves one item to the trash. Resolves with the item when it may be deleted for good instead
+ *  (`#lib/file-operations/delete/may-be-deleted-toast.ts` words it), `null` in the ordinary case. */
+export const moveToTrash = unwrapIpc(() => commands.moveToTrash, throwMutationError)
 
 /**
  * Which trash directory holds items trashed from `path`'s volume (macOS keeps one

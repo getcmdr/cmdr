@@ -28,6 +28,7 @@ import { getSetting } from '#lib/settings/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { KEPT_ORIGINALS_TOAST } from './compress-move-sources'
 import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
+import { raiseMayBeDeletedToast } from '#lib/file-operations/delete/may-be-deleted-toast.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
 import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
 import { raiseTrashRefusedToast } from '#lib/file-operations/delete/trash-refused-toast.js'
@@ -158,6 +159,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
         bytesProcessed,
         appearedDuringMove,
         refused,
+        mayBeDeleted,
         metadataLeftBehind,
         lockedKept,
         durabilityUnconfirmed,
@@ -205,6 +207,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
       if (plan.durability !== null) addToast(plan.durability, { level: 'warn', dismissal: 'persistent' })
       if (plan.kept !== null) addToast(plan.kept, KEPT_ORIGINALS_TOAST)
       maybeShowAlreadyGoneToast(alreadyGone)
+      raiseMayBeDeletedToast(mayBeDeleted)
 
       if (view.keptOpen) return
       settle()

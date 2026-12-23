@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows hat nicht mitgeteilt, wohin {names} gekommen ist. Vielleicht ist es endgültig gelöscht. Sieh im Papierkorb nach.} other {Windows hat nicht mitgeteilt, wohin {names} gekommen sind. Vielleicht sind sie endgültig gelöscht. Sieh im Papierkorb nach.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Dieses Laufwerk hat keinen Papierkorb.} other {Dieses Laufwerk hat keinen Papierkorb.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1409,6 +1413,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr hat das Original von „{path}“ unter „{keptAt}“ behalten.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Das Original von „{path}“ war in Verwendung, vielleicht durch eine andere App, deshalb hat Cmdr es unter „{keptAt}“ behalten. Cmdr legt es von selbst zurück, spätestens beim nächsten Start.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Habe {name} unverändert gelassen: das Objekt hat sich geändert, seit Cmdr es dort abgelegt hat.",
   "@fileOperations.cancelRollback.reason.drift.named": {

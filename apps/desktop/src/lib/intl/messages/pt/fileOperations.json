@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {O Windows não informou onde colocou {names}, então talvez o item tenha sido apagado permanentemente. Procure na Lixeira.} many {O Windows não informou onde colocou {names}, então talvez os itens tenham sido apagados permanentemente. Procure na Lixeira.} other {O Windows não informou onde colocou {names}, então talvez os itens tenham sido apagados permanentemente. Procure na Lixeira.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Esta unidade não tem Lixeira.} other {Este disco não tem Lixo.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1406,6 +1410,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "O Cmdr preservou o original de {path} em {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "O original de {path} estava em uso, talvez por outro app, então o Cmdr o preservou em {keptAt}. O Cmdr o coloca de volta sozinho, no máximo na próxima vez que for iniciado.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} ficou como está: mudou depois que o Cmdr colocou lá.",
   "@fileOperations.cancelRollback.reason.drift.named": {

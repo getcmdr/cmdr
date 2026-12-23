@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# объект слишком большой для Корзины, поэтому он остался на месте.} few {# объекта слишком большие для Корзины, поэтому они остались на месте.} many {# объектов слишком большие для Корзины, поэтому они остались на месте.} other {# объекта слишком большие для Корзины, поэтому они остались на месте.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Корзина на этом диске не приняла # объект, поэтому Cmdr оставил его на месте.} few {Корзина на этом диске не приняла # объекта, поэтому Cmdr оставил их на месте.} many {Корзина на этом диске не приняла # объектов, поэтому Cmdr оставил их на месте.} other {Корзина на этом диске не приняла # объекта, поэтому Cmdr оставил их на месте.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# объект открыт в другом приложении, поэтому остался на месте.} few {# объекта открыты в другом приложении, поэтому остались на месте.} many {# объектов открыто в другом приложении, поэтому они остались на месте.} other {# объекта открыто в другом приложении, поэтому они остались на месте.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Имя, которое заканчивается точкой или пробелом, или зарезервированное имя, например «aux», Windows принимает за что-то другое. Сначала переименуйте объекты или удалите их командой «Удалить безвозвратно».",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Увеличьте предел в свойствах Корзины и попробуйте снова. Или удалите объекты безвозвратно, нажав {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Увеличьте предел в свойствах Корзины и попробуйте снова. Или удалите объекты командой «Удалить безвозвратно».",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Возможно, Корзина повреждена. Очистите ее в Windows и попробуйте снова. Если это не поможет, проверьте диск: откройте его свойства и выберите Сервис > Проверить. Если это папка, что-то внутри нее может быть открыто в другом приложении.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше облачное хранилище не позволило Cmdr переместить # объект в Корзину.} few {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.} many {Ваше облачное хранилище не позволило Cmdr переместить # объектов в Корзину.} other {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Ваш исходный файл использовался, возможно, другим приложением, поэтому Cmdr не смог вернуть его на место: {path}. Он цел и находится по пути {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, =1 {Ваш оригинал (# файл) использовался, возможно, другим приложением, поэтому Cmdr не смог вернуть его под свое имя. С ним все в порядке, а где он теперь, указано в разделе «Технические подробности» ниже.} one {# ваш оригинал использовался, возможно, другим приложением, поэтому Cmdr не смог вернуть их под свои имена. С ними все в порядке, а полный список есть в разделе «Технические подробности» ниже.} few {# ваших оригинала использовались, возможно, другим приложением, поэтому Cmdr не смог вернуть их под свои имена. С ними все в порядке, а полный список есть в разделе «Технические подробности» ниже.} many {# ваших оригиналов использовались, возможно, другим приложением, поэтому Cmdr не смог вернуть их под свои имена. С ними все в порядке, а полный список есть в разделе «Технические подробности» ниже.} other {# вашего оригинала использовались, возможно, другим приложением, поэтому Cmdr не смог вернуть их под свои имена. С ними все в порядке, а полный список есть в разделе «Технические подробности» ниже.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Закройте приложение, которое его использует. Cmdr сам вернет файл на место, самое позднее при следующем запуске. Чтобы проверить его сейчас, откройте {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Закройте приложение, которое их использует. Cmdr сам вернет файлы на место, самое позднее при следующем запуске. Чтобы проверить их сейчас, посмотрите в разделе «Технические подробности» ниже, где теперь каждый файл.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Копия доставлена, но оригинал остался",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS не переместила объект в Корзину.} windows {Windows не переместила объект в Корзину.} other {Cmdr не удалось переместить объект в Корзину.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Этот объект слишком большой для Корзины, поэтому он остался на месте. Увеличьте предел в свойствах Корзины или удалите его безвозвратно.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Корзина на этом диске не приняла этот объект, поэтому Cmdr оставил его на месте. Возможно, Корзина повреждена: очистите ее в Windows и попробуйте снова.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr не удалось подключиться к своему серверу. Проверьте интернет-соединение и повторите попытку.",
   "@errors.serverRequest.unreachable": {

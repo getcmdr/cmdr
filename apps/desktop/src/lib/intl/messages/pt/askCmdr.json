@@ -1474,6 +1474,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} está agora com os dois nomes. Apague o que você não precisar.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} item está agora com os dois nomes. Apague o que você não precisar.} many {{countText} itens estão agora com os dois nomes. Apague os que você não precisar.} other {{countText} itens estão agora com os dois nomes. Apague os que você não precisar.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "O Cmdr não conseguiu desfazer {countText} {count, plural, one {lote} many {lotes} other {lotes}}. O registro de operações tem os detalhes.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

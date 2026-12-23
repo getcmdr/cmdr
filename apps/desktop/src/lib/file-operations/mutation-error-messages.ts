@@ -23,7 +23,7 @@
  * NEVER the message: `technicalDetail()` returns them separately, for a details
  * disclosure or the log.
  */
-import type { MutationError, VolumeError } from '#lib/ipc/bindings.js'
+import type { MutationError, TrashRefusalKind, VolumeError } from '#lib/ipc/bindings.js'
 import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { getGitErrorMessage } from '#lib/error-messages/git-error-messages.js'
@@ -107,6 +107,12 @@ const VOLUME_MESSAGE: { [K in VolumeError['type']]: (error: Extract<VolumeError,
   friendlyGit: (e) => getGitErrorMessage(e.data.kind).message,
 }
 
+/** The refusals of one item that say more than "the OS wouldn't". */
+const TRASH_REFUSED_KEYS: Partial<Record<TrashRefusalKind, MessageKey>> = {
+  pastBinLimit: 'errors.mutation.trashPastBinLimit',
+  binRefused: 'errors.mutation.trashBinRefused',
+}
+
 /** One renderer per `MutationError` variant. Same shape and reasoning as `VOLUME_MESSAGE`. */
 const MUTATION_MESSAGE: {
   [K in MutationError['type']]: (error: Extract<MutationError, { type: K }>, kind: NamedKind, name?: string) => string
@@ -121,7 +127,7 @@ const MUTATION_MESSAGE: {
   sharesItsName: (e) => raw('errors.write.sharesItsName.message', { name: e.name }),
 
   trashNotSupported: () => raw('errors.mutation.trashNotSupported'),
-  trashRefused: () => raw('errors.mutation.trashRefused'),
+  trashRefused: (e) => raw(TRASH_REFUSED_KEYS[e.reason] ?? 'errors.mutation.trashRefused'),
 
   notFound: (e) => raw('errors.mutation.notFound', { path: e.path }),
   cantRenameVolumeRoot: () => raw('errors.mutation.cantRenameVolumeRoot'),

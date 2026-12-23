@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows n’a pas indiqué où {names} a atterri. Il est peut-être supprimé définitivement. Regardez dans la Corbeille.} many {Windows n’a pas indiqué où {names} ont atterri. Ils sont peut-être supprimés définitivement. Regardez dans la Corbeille.} other {Windows n’a pas indiqué où {names} ont atterri. Ils sont peut-être supprimés définitivement. Regardez dans la Corbeille.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Ce lecteur n’a pas de Corbeille.} other {Ce disque n’a pas de corbeille.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1409,6 +1413,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr a conservé dans {keptAt} l’original provenant de {path}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "L’original provenant de {path} était utilisé, peut-être par une autre app, Cmdr l’a donc conservé dans {keptAt}. Cmdr le remet en place tout seul, au plus tard à son prochain démarrage.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "{name} laissé tel quel : il a changé depuis que Cmdr l’a mis là.",
   "@fileOperations.cancelRollback.reason.drift.named": {

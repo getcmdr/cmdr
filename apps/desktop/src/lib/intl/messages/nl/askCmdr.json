@@ -1476,6 +1476,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} staat er nu onder beide namen. Verwijder degene die je niet nodig hebt.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} onderdeel staat er nu onder beide namen. Verwijder degene die je niet nodig hebt.} other {{countText} onderdelen staan er nu onder beide namen. Verwijder degene die je niet nodig hebt.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kon {countText} {count, plural, one {groep} other {groepen}} niet ongedaan maken. Het bewerkingenlogboek heeft de details.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

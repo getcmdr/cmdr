@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, other {Windows không cho biết đã đặt {names} ở đâu, nên có thể đã bị xóa vĩnh viễn. Hãy xem trong Thùng rác.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Ổ đĩa này không có Thùng rác.} other {Ổ đĩa này không có thùng rác.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1404,6 +1408,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr đã giữ bản gốc từ {path} tại {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Bản gốc từ {path} đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr đã giữ nó tại {keptAt}. Cmdr sẽ tự đặt nó về chỗ cũ, muộn nhất là vào lần khởi động tiếp theo.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "Giữ nguyên {name}: mục này đã thay đổi sau khi Cmdr đưa nó tới đó.",
   "@fileOperations.cancelRollback.reason.drift.named": {

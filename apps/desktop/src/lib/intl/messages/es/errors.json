@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# elemento es demasiado grande para la Papelera de reciclaje, así que se ha quedado donde estaba.} many {# elementos son demasiado grandes para la Papelera de reciclaje, así que se han quedado donde estaban.} other {# elementos son demasiado grandes para la Papelera de reciclaje, así que se han quedado donde estaban.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {La Papelera de reciclaje de esta unidad no ha admitido # elemento, así que Cmdr lo ha conservado donde estaba.} many {La Papelera de reciclaje de esta unidad no ha admitido # elementos, así que Cmdr los ha conservado donde estaban.} other {La Papelera de reciclaje de esta unidad no ha admitido # elementos, así que Cmdr los ha conservado donde estaban.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Otra app tiene abierto # elemento, así que se ha quedado donde estaba.} many {Otra app tiene abiertos # elementos, así que se han quedado donde estaban.} other {Otra app tiene abiertos # elementos, así que se han quedado donde estaban.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows confunde con otra cosa un nombre que termina en punto o en espacio, o uno reservado, como “aux”. Renombra antes los elementos o elimínalos con el comando Eliminar permanentemente.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Aumenta el límite en las Propiedades de la Papelera de reciclaje e inténtalo de nuevo. O elimina los elementos permanentemente con {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Aumenta el límite en las Propiedades de la Papelera de reciclaje e inténtalo de nuevo. O elimina los elementos con el comando Eliminar permanentemente.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Puede que la Papelera de reciclaje esté dañada. Vacíala en Windows e inténtalo de nuevo. Si no sirve, comprueba la unidad: abre sus Propiedades y selecciona Herramientas > Comprobar. Si es una carpeta, puede que algo de dentro esté abierto en otra app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Tu servicio en la nube no ha dejado que Cmdr moviera # elemento a la papelera.} many {Tu servicio en la nube no ha dejado que Cmdr moviera # elementos a la papelera.} other {Tu servicio en la nube no ha dejado que Cmdr moviera # elementos a la papelera.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Tu archivo original estaba en uso, quizá por otra app, así que Cmdr no pudo devolverlo a {path}. Está a salvo en {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# de tus archivos originales estaba en uso, quizá por otra app, así que Cmdr no pudo devolverlo a su nombre. Está a salvo; los detalles técnicos de abajo dicen dónde está.} many {# de tus archivos originales estaban en uso, quizá por otra app, así que Cmdr no pudo devolverlos a sus nombres. Están a salvo; los detalles técnicos de abajo los enumeran todos.} other {# de tus archivos originales estaban en uso, quizá por otra app, así que Cmdr no pudo devolverlos a sus nombres. Están a salvo; los detalles técnicos de abajo los enumeran todos.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Cierra la app que lo está usando. Cmdr devuelve tu archivo a su lugar por sí solo, como muy tarde la próxima vez que se inicie. Para revisarlo ahora, abre {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Cierra la app que los está usando. Cmdr devuelve tus archivos a su lugar por sí solo, como muy tarde la próxima vez que se inicie. Para revisarlos ahora, mira en los detalles técnicos de abajo dónde está cada archivo.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "La copia ha llegado, pero el original sigue ahí",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS no ha permitido mover esto a la papelera.} windows {Windows no ha permitido mover esto a la Papelera de reciclaje.} other {Cmdr no ha podido mover esto a la papelera.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Esto es demasiado grande para la Papelera de reciclaje, así que se ha quedado donde estaba. Aumenta el límite en las Propiedades de la Papelera de reciclaje o elimínalo permanentemente.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "La Papelera de reciclaje de esta unidad no ha admitido esto, así que Cmdr lo ha dejado donde estaba. Puede que esté dañada: vacíala en Windows e inténtalo de nuevo.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr no ha podido conectar con su servidor. Comprueba tu conexión a internet e inténtalo de nuevo.",
   "@errors.serverRequest.unreachable": {

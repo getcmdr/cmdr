@@ -1095,7 +1095,10 @@
     "exceptions": {
       "settings.indexing.overriddenBadge": "Badge brevity: it renders only under the Indexação de disco toggle, so the short a indexação carries the drive.",
       "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
-      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed.",
+      "errors.mutation.trashBinRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.message.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form."
     },
     "decision": "`drive` is always `disco`",
     "windows": {

@@ -1469,6 +1469,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} 現在兩個名稱都在。請刪除你不需要的那個。",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "有 {countText} 個{count, plural, other {項目}}現在兩個名稱都在。請刪除你不需要的那些。",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr 無法還原 {countText} {count, plural, other {批}}。詳情在操作記錄裡。",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

@@ -1840,6 +1840,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {有 # 个项目太大，回收站放不下，所以它们留在了原处。}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {这个驱动器上的回收站没有收下 # 个项目，所以 Cmdr 把它们留在了原处。}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 个项目正被另一个 App 打开着，所以留在了原处。}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1887,6 +1895,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用“彻底删除”命令把它们删掉。",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "请在回收站的“属性”里调高上限，然后重试。也可以用 {deletePermanentlyKey} 把这些项目彻底删除。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "请在回收站的“属性”里调高上限，然后重试。也可以用“彻底删除”命令把这些项目删掉。",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "回收站可能已损坏。请在 Windows 里清空它，然后重试。如果还是不行，请检查驱动器：打开它的“属性”，然后选择工具 > 检查。如果是文件夹，可能里面有东西正被另一个 App 打开着。",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的云盘不让 Cmdr 把 # 个项目移到废纸篓。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2532,6 +2552,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "你的原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没能把它放回 {path}。它完好地保存在 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {你有 # 个原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没能把它们放回原来的名称下。它们都完好无损；下面的技术详情里每一个都列出来了。}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "请关闭正在使用它的 App。Cmdr 会自己把文件放回原处，最晚在下次启动时。现在就想看看的话，打开 {keptAt}。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "请关闭正在使用它们的 App。Cmdr 会自己把文件放回原处，最晚在下次启动时。现在就想看看的话，下面的技术详情里写了每个文件在哪儿。",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "副本已经到了，但原文件还在原处",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2819,6 +2855,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS 拒绝把这个项目移到废纸篓。} windows {Windows 拒绝把这个项目移到回收站。} other {Cmdr 没能把这个项目移到回收站。}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "这一项太大，回收站放不下，所以留在了原处。请在回收站的“属性”里调高上限，或者把它彻底删除。",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "这个驱动器上的回收站没有收下这一项，所以 Cmdr 把它留在了原处。回收站可能已损坏：请在 Windows 里清空它，然后重试。",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr 无法连接到它的服务器。请检查网络连接，然后重试。",
   "@errors.serverRequest.unreachable": {

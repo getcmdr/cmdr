@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# елемент завеликий для Кошика, тож він лишився на місці.} few {# елементи завеликі для Кошика, тож вони лишилися на місці.} many {# елементів завеликі для Кошика, тож вони лишилися на місці.} other {# елемента завеликі для Кошика, тож вони лишилися на місці.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Кошик на цьому диску не прийняв # елемент, тож Cmdr залишив його на місці.} few {Кошик на цьому диску не прийняв # елементи, тож Cmdr залишив їх на місці.} many {Кошик на цьому диску не прийняв # елементів, тож Cmdr залишив їх на місці.} other {Кошик на цьому диску не прийняв # елемента, тож Cmdr залишив їх на місці.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# елемент відкритий в іншій програмі, тож лишився на місці.} few {# елементи відкриті в іншій програмі, тож лишилися на місці.} many {# елементів відкрито в іншій програмі, тож вони лишилися на місці.} other {# елемента відкрито в іншій програмі, тож вони лишилися на місці.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх командою «Видалити остаточно».",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Збільште обмеження у властивостях Кошика й спробуйте ще раз. Або видаліть елементи остаточно, натиснувши {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Збільште обмеження у властивостях Кошика й спробуйте ще раз. Або видаліть елементи командою «Видалити остаточно».",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Можливо, Кошик пошкоджено. Очистьте його у Windows і спробуйте ще раз. Якщо це не допоможе, перевірте диск: відкрийте його властивості й виберіть Знаряддя > Перевірити. Якщо це папка, щось усередині може бути відкрите в іншій програмі.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше хмарне сховище не дозволило Cmdr перемістити # елемент у Смітник.} few {Ваше хмарне сховище не дозволило Cmdr перемістити # елементи у Смітник.} many {Ваше хмарне сховище не дозволило Cmdr перемістити # елементів у Смітник.} other {Ваше хмарне сховище не дозволило Cmdr перемістити # елемента у Смітник.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Ваш оригінальний файл щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути його на місце: «{path}». Він цілий і лежить тут: {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, =1 {Ваш оригінал (# файл) щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути його під його назву. З ним усе гаразд: у розділі «Технічні деталі» нижче вказано, де він.} one {# ваш оригінал щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} few {# ваші оригінали щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} many {# ваших оригіналів щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.} other {# вашого оригіналу щось використовувало, можливо, інша програма, тож Cmdr не зміг повернути їх під їхні назви. З ними все гаразд: у розділі «Технічні деталі» нижче перелічено кожен файл.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Закрийте програму, яка його використовує. Cmdr сам поверне файл на місце, найпізніше під час наступного запуску. Щоб перевірити його зараз, відкрийте {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Закрийте програму, яка їх використовує. Cmdr сам поверне файли на місце, найпізніше під час наступного запуску. Щоб перевірити їх зараз, подивіться в розділі «Технічні деталі» нижче, де тепер кожен файл.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Копія на місці, але оригінал залишився",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS не перемістила це в Смітник.} windows {Windows не перемістила це в Кошик.} other {Cmdr не вдалося перемістити це в Смітник.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Цей елемент завеликий для Кошика, тож він лишився на місці. Збільште обмеження у властивостях Кошика або видаліть його остаточно.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Кошик на цьому диску не прийняв цей елемент, тож Cmdr залишив його на місці. Можливо, Кошик пошкоджено: очистьте його у Windows і спробуйте ще раз.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr не вдалося звʼязатися зі своїм сервером. Перевірте підʼєднання до інтернету й спробуйте ще раз.",
   "@errors.serverRequest.unreachable": {

@@ -181,7 +181,8 @@
     "confidence": "high",
     "decision": "Android over ADB",
     "exceptions": {
-      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget."
+      "fileOperations.validation.extensionChangeBlocked": "A rule, not a grant: Det går inte att ändra filtillägget.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Tillåt / Tillåt alla; switch label Tillåt moln-AI; Android's own button quoted bare: tryck på Tillåt",
     "sources": "macOS TCC.framework (REQUEST_ACCESS_ALLOW = Tillåt), MS terminology (allow → tillåta), AOSP SystemUI usb_debugging_allow = Tillåt",
@@ -2427,7 +2428,10 @@
     "confidence": "high",
     "decision": "Drive disconnected mid-work",
     "exceptions": {
-      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky."
+      "viewer.saveAs.savedInSourceEncoding": "English sense: “the file’s original encoding” is an adjective on teckenkodning, not the source files of a copy; Swedish says filens ursprungliga teckenkodning, and a compound originalteckenkodning would be clunky.",
+      "operationLog.skipReason.bothKept": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyInUse": "“Its original place” is the everyday phrase for where it was, not the original file.",
+      "operationLog.skipReason.movedCopyStays": "“Its original place” is the everyday phrase for where it was, not the original file."
     },
     "forms": "neuter, plural unchanged: originalet, originalen",
     "sources": "macOS Finder (originalet ligger i papperskorgen)"

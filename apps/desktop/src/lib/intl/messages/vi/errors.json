@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, other {# mục quá lớn so với Thùng rác, nên các mục đó vẫn nằm nguyên chỗ cũ.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, other {Thùng rác trên ổ đĩa này không nhận # mục, nên Cmdr để nguyên các mục đó ở chỗ cũ.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {# mục vẫn nằm nguyên chỗ cũ vì đang được một ứng dụng khác mở.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows hiểu nhầm một tên kết thúc bằng dấu chấm hoặc dấu cách, hay một tên dành riêng như “aux”, thành thứ khác. Hãy đổi tên các mục này trước, hoặc xóa chúng bằng lệnh Xóa vĩnh viễn.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, rồi thử lại. Hoặc xóa vĩnh viễn các mục này bằng {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, rồi thử lại. Hoặc xóa các mục này bằng lệnh Xóa vĩnh viễn.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Thùng rác có thể đã bị hỏng. Hãy dọn sạch Thùng rác trong Windows, rồi thử lại. Nếu vẫn không được, hãy kiểm tra ổ đĩa: mở Thuộc tính của ổ đĩa, rồi chọn Công cụ > Kiểm tra. Nếu đó là một thư mục, có thể thứ gì đó bên trong đang mở trong một ứng dụng khác.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {Dịch vụ đám mây của bạn không cho Cmdr chuyển # mục vào thùng rác.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Tệp gốc của bạn đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr không thể đưa tệp về {path}. Tệp vẫn an toàn ở {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, other {# tệp gốc của bạn đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr không thể đưa chúng trở lại tên cũ. Các tệp vẫn an toàn; phần chi tiết kỹ thuật bên dưới liệt kê từng tệp một.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Hãy đóng ứng dụng đang dùng tệp. Cmdr sẽ tự đặt tệp của bạn về chỗ cũ, muộn nhất là vào lần khởi động tiếp theo. Để xem ngay bây giờ, hãy mở {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Hãy đóng ứng dụng đang dùng các tệp. Cmdr sẽ tự đặt các tệp của bạn về chỗ cũ, muộn nhất là vào lần khởi động tiếp theo. Để xem ngay bây giờ, phần chi tiết kỹ thuật bên dưới cho biết từng tệp đang ở đâu.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Bản sao đã tới đích, nhưng bản gốc vẫn ở chỗ cũ",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS đã từ chối chuyển mục này vào Thùng rác.} windows {Windows đã từ chối chuyển mục này vào Thùng rác.} other {Cmdr không chuyển được mục này vào Thùng rác.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Mục này quá lớn so với Thùng rác, nên vẫn nằm nguyên chỗ cũ. Hãy tăng giới hạn trong phần Thuộc tính của Thùng rác, hoặc xóa vĩnh viễn mục này.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Thùng rác trên ổ đĩa này không nhận mục này, nên Cmdr để nguyên nó ở chỗ cũ. Thùng rác có thể đã bị hỏng: hãy dọn sạch Thùng rác trong Windows, rồi thử lại.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr không kết nối được tới máy chủ của mình. Hãy kiểm tra kết nối internet rồi thử lại.",
   "@errors.serverRequest.unreachable": {

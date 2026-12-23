@@ -154,6 +154,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Windows hat nicht mitgeteilt, wohin dieses Objekt gekommen ist. Vielleicht ist es endgültig gelöscht. Sieh im Papierkorb nach.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Objekte dieses Vorgangs werden gelesen …",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -270,6 +274,18 @@
   "operationLog.skipReason.inUse": "Das Objekt war gerade in Verwendung, vielleicht durch eine andere App, deshalb hat Cmdr es behalten.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Das Objekt liegt wieder am ursprünglichen Ort, aber die bewegte Kopie war in Verwendung und ist deshalb auch noch da. Schließe die App, die sie verwendet, und mach dann den Rest rückgängig.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Das Objekt liegt wieder am ursprünglichen Ort, aber Cmdr konnte die bewegte Kopie nicht entfernen, deshalb ist sie auch noch da. Prüfe, ob du sie löschen darfst, und mach dann den Rest rückgängig.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Das Objekt liegt wieder am ursprünglichen Ort, und die bewegte Kopie ist auch noch da. Eins von beiden hat sich seitdem geändert, oder Cmdr konnte es nicht prüfen, deshalb hat Cmdr beide behalten. Lösche das, was du nicht brauchst.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr konnte aus dem Vorgangsprotokoll nicht genau erkennen, wo sich dieses Objekt befindet, und hat es deshalb unverändert gelassen.",
   "@operationLog.skipReason.unreadablePath": {
@@ -483,6 +499,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows hat nicht mitgeteilt, wo im Papierkorb diese Objekte gelandet sind, deshalb kann Cmdr sie nicht zurücklegen. Du kannst sie aber selbst aus dem Papierkorb wiederherstellen.} other {Das System hat nicht mitgeteilt, wo im Papierkorb diese Objekte gelandet sind, deshalb kann Cmdr sie nicht zurücklegen. Du kannst sie aber selbst aus dem Papierkorb wiederherstellen.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Windows hat nicht mitgeteilt, wohin einige dieser Objekte gekommen sind. Vielleicht sind sie endgültig gelöscht, und Cmdr kann sie nicht zurücklegen. Sieh im Papierkorb nach.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Schließ das Laufwerk an, das dieser Vorgang benutzt hat, und versuche es dann noch einmal.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

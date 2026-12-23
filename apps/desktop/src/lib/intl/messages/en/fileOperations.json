@@ -138,6 +138,14 @@
       "count": "the same number (drives the singular/plural form of the noun and verb)"
     }
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {Windows didn’t say where it put {names}, so it may be deleted for good. Look in the Recycle Bin.} other {Windows didn’t say where it put {names}, so they may be deleted for good. Look in the Recycle Bin.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "description": "Warning toast when a move to the Recycle Bin ends and Windows reported items as done without saying where in the bin they are. They're gone from their folder, and they may be in the bin or deleted for good; Cmdr can't tell. Calm and factual: nothing Cmdr could stop, and the user should look. Only Windows shows it. Sentence case.",
+    "placeholders": {
+      "names": "the items' own names as a list in the user's language, e.g. “a.txt, b.txt, and c.txt”. Uncontrolled text, so keep the sentence readable whatever lands here, and never translate it",
+      "count": "how many items (drives the singular/plural form)"
+    }
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {This drive doesn’t have a Recycle Bin.} other {This drive doesn’t keep a trash.}}",
   "@fileOperations.trash.noTrashHere": {
     "description": "Toast shown when the user asks to go to the trash while standing on a drive that has none (a USB stick formatted FAT32, a network share). A statement of fact about the drive, not a problem with what the user did. The Windows branch names the Recycle Bin, Windows' own word for it. Sentence case."
@@ -2222,6 +2230,14 @@
     "placeholders": {
       "path": "the original entry’s full old path, e.g. /Volumes/Photos/Scans. Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it",
       "keptAt": "the full path where Cmdr kept that original, e.g. /Volumes/Photos/Scans (recovered). Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it"
+    }
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "The original from {path} was in use, maybe by another app, so Cmdr kept it at {keptAt}. Cmdr puts it back by itself, at the latest the next time it starts.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "description": "Like fileOperations.cancelRollback.recoveredOriginal, for an original that couldn't go back to its name because something still held it (another app had it open, or the system was busy with it) after several tries. Cmdr can't tell who, hence “maybe”. It waits under a temporary name, and Cmdr moves it back automatically at its next launch or earlier. “It starts” is Cmdr starting. Sentence case.",
+    "placeholders": {
+      "path": "the original’s full old path, e.g. /Volumes/Photos/a.jpg. Uncontrolled text, never translate it",
+      "keptAt": "the full path where the original is now, a temporary name. Uncontrolled text, never translate it"
     }
   },
   "fileOperations.cancelRollback.reason.drift.named": "Left {name} alone: it changed after Cmdr put it there.",

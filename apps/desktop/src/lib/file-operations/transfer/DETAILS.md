@@ -377,9 +377,9 @@ destinations".
    - `originals_kept_aside` opens with sentences from `kept-aside-sentences.ts`, picked by each original's typed
      `reason` (❌ never the cause's words): `folderTookName` says a folder took the name and to rename it back;
      `replaceInterrupted` (the share dropped mid-replace, the original at its `.cmdr-temp-*` aside) says Cmdr puts it
-     back by itself the next time it reaches the share. A mixed list takes the folder set, whose advice is safe for
-     both. Why the auto-restore claim holds: `crates/cmdr-operations/src/transfer/DETAILS.md` (search
-     `KeptAsideReason`).
+     back by itself the next time it reaches the share; `inUse` (something held it through every try) says that, and
+     that Cmdr puts it back by itself. A mixed list says one sentence per reason, each with its own count. Why the
+     auto-restore claim holds: `crates/cmdr-operations/src/transfer/DETAILS.md` (search `KeptAsideReason`).
    - Container colors and icon vary by category: error-bg + CircleAlert (`serious`), warning-bg + TriangleAlert
      (`transient`), neutral secondary-bg + Info (`needs_action`).
    - The failure's ONE frontend line (`reportOutcome`, and a refused start in `transfer-dispatch.ts`) logs the typed
@@ -405,13 +405,15 @@ destinations".
      whole meta table is decoration (it was, until cmdr-reports#17). Pinned by `DialogManager.svelte.test.ts`.
    - `getErrorDisplayMeta` mirrors the category/retryHint the Rust write-error mapper assigned per variant; keep the two
      in step if a `WriteOperationError` variant is added.
-   - **A refused trash words itself from its typed `TrashRefusalKind`, and never says "try again".** `trash_refused`
-     exists precisely because the flattened `io_error` version said "Try again. If the problem persists, check the
-     technical details below" over a permission refusal that retrying cannot change, with the OS's actual reason folded
-     away behind a disclosure. Each reason gets its own explanation and its own way through: permanent delete only for
-     `noTrashForVolume`, `trashNotWritable`, and `nameNotRecyclable` (where the TRASH refused, not the item), ❌ never
-     for a permission-shaped reason, since a permanent delete needs the same permission the trash was refused (ERR-JQK62
-     sent a user from one refusal into the next). When this Mac is ALSO missing Full Disk Access and the reason is
+   - **A refused trash words itself from its typed `TrashRefusalKind`, and says "try again" only where a fix made
+     elsewhere lets the same trash through** (`fixedElsewhere`: `inUse`, `pastBinLimit`, `binRefused`, all Windows).
+     `trash_refused` exists precisely because the flattened `io_error` version said "Try again. If the problem persists,
+     check the technical details below" over a permission refusal that retrying cannot change, with the OS's actual
+     reason folded away behind a disclosure. Each reason gets its own explanation and its own way through: permanent
+     delete only for `noTrashForVolume`, `trashNotWritable`, `pastBinLimit`, and `nameNotRecyclable` (where the TRASH
+     refused, not the item), ❌ never for `binRefused` (a damaged bin can be repaired), and ❌ never for a
+     permission-shaped reason, since a permanent delete needs the same permission the trash was refused (ERR-JQK62 sent
+     a user from one refusal into the next). When this Mac is ALSO missing Full Disk Access and the reason is
      permission-shaped, one extra line offers that — additive, never a replacement, and never on a reason Cmdr couldn't
      classify. The rule and why it's narrow: `#lib/onboarding/DETAILS.md` § "What an error message may add about it".
 

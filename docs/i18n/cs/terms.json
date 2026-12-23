@@ -49,7 +49,10 @@
     "accept": ["povol"],
     "forms": "button → Povolit; allowed → povoleno",
     "confidence": "high",
-    "sources": "macOS TCC/SystemSettings (Povolit); MS (povolit)"
+    "sources": "macOS TCC/SystemSettings (Povolit); MS (povolit)",
+    "exceptions": {
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
+    }
   },
   "already-exists": {
     "chosen": "už existuje",
@@ -525,7 +528,10 @@
     "note": "loc. pl. discích (o vašich souborech, discích a historii)",
     "exceptions": {
       "search.coverage.unnamedDrive": "the fallback stands for a drive or a server: toto umístění",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.mutation.trashBinRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.message.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form.",
+      "errors.write.trashRefused.suggestion.binRefused": "Windows-only message: names a drive the way Windows does, the ruling's windows form."
     },
     "windows": {
       "chosen": "jednotka",

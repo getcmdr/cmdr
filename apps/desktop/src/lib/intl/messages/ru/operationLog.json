@@ -152,6 +152,10 @@
   "@operationLog.tree.otherEndTo": {
     "sourceHash": "ea4bf38"
   },
+  "operationLog.tree.mayBeDeletedForGood": "Система Windows не сообщила, куда попал этот объект. Возможно, он удален безвозвратно. Посмотрите в Корзине.",
+  "@operationLog.tree.mayBeDeletedForGood": {
+    "sourceHash": "fd27422"
+  },
   "operationLog.tree.backfilling": "Чтение объектов операции…",
   "@operationLog.tree.backfilling": {
     "sourceHash": "45f623f"
@@ -267,6 +271,18 @@
   "operationLog.skipReason.inUse": "Этот объект использовался, возможно, другим приложением, поэтому Cmdr его оставил.",
   "@operationLog.skipReason.inUse": {
     "sourceHash": "1840a6f"
+  },
+  "operationLog.skipReason.movedCopyInUse": "Этот объект снова на исходном месте, но перемещенная копия использовалась, поэтому она тоже осталась. Закройте приложение, которое ее использует, и откатите остальное.",
+  "@operationLog.skipReason.movedCopyInUse": {
+    "sourceHash": "70c1adf"
+  },
+  "operationLog.skipReason.movedCopyStays": "Этот объект снова на исходном месте, но Cmdr не удалось убрать перемещенную копию, поэтому она тоже осталась. Проверьте, что вам разрешено ее удалять, и откатите остальное.",
+  "@operationLog.skipReason.movedCopyStays": {
+    "sourceHash": "e61173a"
+  },
+  "operationLog.skipReason.bothKept": "Этот объект снова на исходном месте, и перемещенная копия тоже осталась. Что-то из них с тех пор изменилось, или Cmdr не смог это проверить, поэтому оставил оба файла. Удалите тот, который вам не нужен.",
+  "@operationLog.skipReason.bothKept": {
+    "sourceHash": "7afd3cf"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr не удалось точно определить по журналу операций, где находится этот объект, поэтому он оставлен как есть.",
   "@operationLog.skipReason.unreadablePath": {
@@ -479,6 +495,10 @@
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Система Windows не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.} other {Система не сообщила, куда именно в Корзине попали эти объекты, поэтому Cmdr не может вернуть их на место. Но вы можете сами восстановить их из Корзины.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "aaeec90"
+  },
+  "operationLog.rollback.refusalMayBeDeletedForGood": "Система Windows не сообщила, куда попали некоторые из этих объектов. Возможно, они удалены безвозвратно, и Cmdr не может вернуть их на место. Посмотрите в Корзине.",
+  "@operationLog.rollback.refusalMayBeDeletedForGood": {
+    "sourceHash": "b1c56b7"
   },
   "operationLog.rollback.refusalVolumeUnavailable": "Подключите диск, с которым работала эта операция, и попробуйте еще раз.",
   "@operationLog.rollback.refusalVolumeUnavailable": {

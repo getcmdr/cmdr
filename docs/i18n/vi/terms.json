@@ -125,7 +125,8 @@
     "chosen": "Cho phép",
     "confidence": "high",
     "exceptions": {
-      "servers.refusal.reservedPortRequired": "The quoted “Allow connections from non-privileged ports” is a NAS app's own English switch label (no vi NAS UI in the pile), kept verbatim so the reader finds it."
+      "servers.refusal.reservedPortRequired": "The quoted “Allow connections from non-privileged ports” is a NAS app's own English switch label (no vi NAS UI in the pile), kept verbatim so the reader finds it.",
+      "operationLog.skipReason.movedCopyStays": "“Allowed to delete it” is the person's own right on the drive or server, not a grant they give, so the language's word for having a right."
     },
     "forms": "button Cho phép / Cho phép tất cả; Android's own button quoted bare as Cho phép; not allowed → không được phép",
     "sources": "MS terminology (Allow … → Cho phép …), macOS TCC (REQUEST_ACCESS_ALLOW), AOSP usb_debugging_allow = Cho phép"

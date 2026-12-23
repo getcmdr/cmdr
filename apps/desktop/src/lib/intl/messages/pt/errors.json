@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# item é grande demais para a Lixeira, por isso ele ficou onde estava.} many {# itens são grandes demais para a Lixeira, por isso eles ficaram onde estavam.} other {# itens são grandes demais para a Lixeira, por isso eles ficaram onde estavam.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {A Lixeira desta unidade não aceitou # item, então o Cmdr o deixou onde estava.} many {A Lixeira desta unidade não aceitou # itens, então o Cmdr os deixou onde estavam.} other {A Lixeira desta unidade não aceitou # itens, então o Cmdr os deixou onde estavam.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# item está aberto em outro app, por isso ficou onde estava.} many {# itens estão abertos em outro app, por isso ficaram onde estavam.} other {# itens estão abertos em outro app, por isso ficaram onde estavam.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "O Windows confunde com outra coisa um nome que termina em ponto ou espaço, ou um nome reservado, como “aux”. Renomeie os itens primeiro ou apague-os com o comando “Apagar permanentemente”.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Aumente o limite nas Propriedades da Lixeira e tente de novo. Ou apague os itens permanentemente com {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Aumente o limite nas Propriedades da Lixeira e tente de novo. Ou apague os itens com o comando “Apagar permanentemente”.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "A Lixeira pode estar danificada. Esvazie-a no Windows e tente de novo. Se não adiantar, verifique a unidade: abra as Propriedades dela e selecione Ferramentas > Verificar. Se for uma pasta, algo dentro dela pode estar aberto em outro app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {O seu serviço de nuvem não deixou o Cmdr mover # item para o Lixo.} many {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.} other {O seu serviço de nuvem não deixou o Cmdr mover # itens para o Lixo.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Seu arquivo original estava em uso, talvez por outro app, então o Cmdr não conseguiu colocá-lo de volta em {path}. Ele está a salvo em {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# dos seus arquivos originais estava em uso, talvez por outro app, então o Cmdr não conseguiu colocá-lo de volta com o nome dele. Ele está a salvo; os detalhes técnicos abaixo dizem onde ele está.} many {# dos seus arquivos originais estavam em uso, talvez por outro app, então o Cmdr não conseguiu colocá-los de volta com os nomes deles. Eles estão a salvo; os detalhes técnicos abaixo listam todos eles.} other {# dos seus arquivos originais estavam em uso, talvez por outro app, então o Cmdr não conseguiu colocá-los de volta com os nomes deles. Eles estão a salvo; os detalhes técnicos abaixo listam todos eles.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Feche o app que está usando o arquivo. O Cmdr coloca seu arquivo de volta sozinho, no máximo na próxima vez que for iniciado. Para conferir agora, abra {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Feche o app que está usando os arquivos. O Cmdr coloca seus arquivos de volta sozinho, no máximo na próxima vez que for iniciado. Para conferir agora, veja nos detalhes técnicos abaixo onde está cada arquivo.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "A cópia chegou, mas o original continua lá",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {O macOS se recusou a mover este item para o Lixo.} windows {O Windows se recusou a mover este item para a Lixeira.} other {O Cmdr não conseguiu mover este item para a Lixeira.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Este item é grande demais para a Lixeira, por isso ficou onde estava. Aumente o limite nas Propriedades da Lixeira ou apague-o permanentemente.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "A Lixeira desta unidade não aceitou este item, então o Cmdr o deixou onde estava. A Lixeira pode estar danificada: esvazie-a no Windows e tente de novo.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "O Cmdr não conseguiu alcançar o próprio servidor. Verifique sua conexão com a internet e tente novamente.",
   "@errors.serverRequest.unreachable": {

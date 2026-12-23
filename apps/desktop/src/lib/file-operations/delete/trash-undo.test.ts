@@ -240,8 +240,8 @@ describe('runTrashUndo', () => {
 })
 
 /** A trash of `paths`, every one of which went. */
-function trashed(...paths: string[]): { sourcePaths: string[]; itemCount: number } {
-  return { sourcePaths: paths, itemCount: paths.length }
+function trashed(...paths: string[]): { sourcePaths: string[]; itemCount: number; canBePutBack: true } {
+  return { sourcePaths: paths, itemCount: paths.length, canBePutBack: true }
 }
 
 /**
@@ -315,12 +315,12 @@ describe('the trash waiting to be undone', () => {
 
   it('names nothing when the one item that went is not knowable', () => {
     // Two asked, one refused by the OS: which one went isn't in the completion.
-    rememberTrashForUndo('op-1', { sourcePaths: ['/a/x', '/a/y'], itemCount: 1 })
+    rememberTrashForUndo('op-1', { sourcePaths: ['/a/x', '/a/y'], itemCount: 1, canBePutBack: true })
     expect(trashUndoTarget()).toEqual({ kind: 'unknown' })
   })
 
   it('counts what actually went, not what was asked', () => {
-    rememberTrashForUndo('op-1', { sourcePaths: ['/a/x', '/a/y', '/a/z'], itemCount: 2 })
+    rememberTrashForUndo('op-1', { sourcePaths: ['/a/x', '/a/y', '/a/z'], itemCount: 2, canBePutBack: true })
     expect(trashUndoTarget()).toEqual({ kind: 'many', countText: '2' })
   })
 
@@ -363,7 +363,7 @@ describe('the trash waiting to be undone', () => {
     expect(trashUndoCommandLabel()).toBe('Undo move to trash of “report.pdf”')
     rememberTrashForUndo('op-2', trashed('/a/x', '/a/y'))
     expect(trashUndoCommandLabel()).toBe('Undo move to trash of 2 items')
-    rememberTrashForUndo('op-3', { sourcePaths: ['/a/x', '/a/y'], itemCount: 1 })
+    rememberTrashForUndo('op-3', { sourcePaths: ['/a/x', '/a/y'], itemCount: 1, canBePutBack: true })
     expect(trashUndoCommandLabel()).toBe('Undo move to trash')
   })
 })

@@ -463,6 +463,20 @@ describe('readCancelRollback', () => {
       })
     })
 
+    it('says that an original still in use goes back by itself', () => {
+      const readout = readCancelRollback(
+        rollback({
+          outcome: 'notRolledBack',
+          recovered: [{ path: '/dst/a.txt', keptAt: '/dst/a.txt.cmdr-temp-1', reason: 'inUse' }],
+        }),
+        'copy',
+      )
+
+      expect(readout?.recovered).toEqual([
+        'The original from /dst/a.txt was in use, maybe by another app, so Cmdr kept it at /dst/a.txt.cmdr-temp-1. Cmdr puts it back by itself, at the latest the next time it starts.',
+      ])
+    })
+
     it('prevents a completed rollback from reading as a clean success', () => {
       const readout = readCancelRollback(
         rollback({

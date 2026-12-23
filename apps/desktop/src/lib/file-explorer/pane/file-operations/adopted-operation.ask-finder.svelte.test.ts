@@ -47,6 +47,7 @@ function completeWith(finderMayTrash: string[]) {
     topLevelSkipped: null,
     refused: { itemCount: finderMayTrash.length || 1, reason: 'cloudDriveRefused' as const, finderMayTrash },
     metadataLeftBehind: null,
+    mayBeDeleted: null,
     lockedKept: null,
     durabilityUnconfirmed: null,
     alreadyGone: null,

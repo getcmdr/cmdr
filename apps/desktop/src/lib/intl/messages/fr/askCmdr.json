@@ -1474,6 +1474,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} existe maintenant sous les deux noms. Supprimez celui dont vous n’avez pas besoin.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} élément existe maintenant sous les deux noms. Supprimez celui dont vous n’avez pas besoin.} many {{countText} éléments existent maintenant sous les deux noms. Supprimez ceux dont vous n’avez pas besoin.} other {{countText} éléments existent maintenant sous les deux noms. Supprimez ceux dont vous n’avez pas besoin.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr n’a pas pu annuler {countText} {count, plural, one {lot} many {lots} other {lots}}. L’historique des opérations donne les détails.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# onderdeel is te groot voor de prullenbak, dus het bleef op zijn plek.} other {# onderdelen zijn te groot voor de prullenbak, dus ze bleven op hun plek.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {De prullenbak op deze schijf nam # onderdeel niet aan, dus Cmdr heeft het op zijn plek gelaten.} other {De prullenbak op deze schijf nam # onderdelen niet aan, dus Cmdr heeft ze op hun plek gelaten.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Een andere app heeft # onderdeel open, dus het bleef op zijn plek.} other {Een andere app heeft # onderdelen open, dus ze bleven op hun plek.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows ziet een naam die eindigt op een punt of spatie, of een gereserveerde naam zoals ‘aux’, voor iets anders aan. Hernoem de onderdelen eerst of verwijder ze met de opdracht ‘Verwijder definitief’.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Verhoog de limiet in de Eigenschappen van de prullenbak en probeer het opnieuw. Of verwijder de onderdelen definitief met {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Verhoog de limiet in de Eigenschappen van de prullenbak en probeer het opnieuw. Of verwijder de onderdelen met de opdracht ‘Verwijder definitief’.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "De prullenbak is misschien beschadigd. Leeg hem in Windows en probeer het opnieuw. Helpt dat niet, controleer dan de schijf: open de Eigenschappen en selecteer Extra > Controleren. Gaat het om een map, dan is er misschien iets in geopend in een andere app.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Je clouddienst liet Cmdr # onderdeel niet naar de prullenmand verplaatsen.} other {Je clouddienst liet Cmdr # onderdelen niet naar de prullenmand verplaatsen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Je originele bestand was in gebruik, misschien door een andere app, dus Cmdr kon het niet terugzetten op {path}. Het staat veilig op {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# van je originele bestanden was in gebruik, misschien door een andere app, dus Cmdr kon het niet onder zijn eigen naam terugzetten. Het is veilig; de technische details hieronder laten zien waar het staat.} other {# van je originele bestanden waren in gebruik, misschien door een andere app, dus Cmdr kon ze niet onder hun eigen naam terugzetten. Ze zijn veilig; de technische details hieronder noemen ze allemaal.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Sluit de app die het gebruikt. Cmdr zet je bestand vanzelf terug, uiterlijk de volgende keer dat Cmdr start. Wil je het nu controleren, open dan {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Sluit de app die ze gebruikt. Cmdr zet je bestanden vanzelf terug, uiterlijk de volgende keer dat Cmdr start. Wil je ze nu controleren, kijk dan in de technische details hieronder waar elk bestand staat.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "De kopie is aangekomen, maar het origineel staat er nog",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS wilde dit niet naar de prullenmand verplaatsen.} windows {Windows wilde dit niet naar de prullenbak verplaatsen.} other {Cmdr kon dit niet naar de prullenbak verplaatsen.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Dit is te groot voor de prullenbak, dus het bleef op zijn plek. Verhoog de limiet in de Eigenschappen van de prullenbak of verwijder het definitief.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "De prullenbak op deze schijf nam dit niet aan, dus Cmdr heeft het op zijn plek gelaten. De prullenbak is misschien beschadigd: leeg hem in Windows en probeer het opnieuw.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr kon zijn server niet bereiken. Controleer je internetverbinding en probeer het opnieuw.",
   "@errors.serverRequest.unreachable": {

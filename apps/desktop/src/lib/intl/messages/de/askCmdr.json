@@ -1472,6 +1472,14 @@
   "@askCmdr.renameUndo.skipReason.inUse.counted": {
     "sourceHash": "0c90f3c"
   },
+  "askCmdr.renameUndo.skipReason.bothNames.named": "{name} gibt es jetzt unter beiden Namen. Lösche das Objekt, das du nicht brauchst.",
+  "@askCmdr.renameUndo.skipReason.bothNames.named": {
+    "sourceHash": "d58791f"
+  },
+  "askCmdr.renameUndo.skipReason.bothNames.counted": "{count, plural, one {{countText} Objekt gibt es jetzt unter beiden Namen. Lösche das, was du nicht brauchst.} other {{countText} Objekte gibt es jetzt unter beiden Namen. Lösche die, die du nicht brauchst.}}",
+  "@askCmdr.renameUndo.skipReason.bothNames.counted": {
+    "sourceHash": "da36b30"
+  },
   "askCmdr.renameUndo.refusedBatches": "Cmdr konnte {countText} {count, plural, one {Gruppe} other {Gruppen}} nicht widerrufen. Details stehen im Vorgangsprotokoll.",
   "@askCmdr.renameUndo.refusedBatches": {
     "sourceHash": "16fde72"

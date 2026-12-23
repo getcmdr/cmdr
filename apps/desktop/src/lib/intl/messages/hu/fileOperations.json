@@ -96,6 +96,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, one {A Windows nem jelezte, hová került: {names}. Lehet, hogy véglegesen törlődött. Nézd meg a Lomtárban.} other {A Windows nem jelezte, hová kerültek: {names}. Lehet, hogy véglegesen törlődtek. Nézd meg a Lomtárban.}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {Ezen a meghajtón nincs Lomtár.} other {Ezen a meghajtón nincs Kuka.}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1405,6 +1409,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "A Cmdr megtartotta az innen származó eredetit: {path}. Itt találod: {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "Az innen származó eredeti használatban volt, talán egy másik app használta: {path}. A Cmdr megtartotta, itt találod: {keptAt}. A Cmdr magától visszateszi, legkésőbb a következő indulásakor.",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "„{name}” változatlan maradt: módosult, miután a Cmdr odatette.",
   "@fileOperations.cancelRollback.reason.drift.named": {

@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# Objekt ist zu groß für den Papierkorb, deshalb ist es geblieben, wo es war.} other {# Objekte sind zu groß für den Papierkorb, deshalb sind sie geblieben, wo sie waren.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Der Papierkorb auf diesem Laufwerk hat # Objekt nicht angenommen, deshalb hat Cmdr es gelassen, wo es war.} other {Der Papierkorb auf diesem Laufwerk hat # Objekte nicht angenommen, deshalb hat Cmdr sie gelassen, wo sie waren.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Eine andere App hat # Objekt geöffnet, deshalb ist es geblieben, wo es war.} other {Eine andere App hat # Objekte geöffnet, deshalb sind sie geblieben, wo sie waren.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit dem Befehl „Endgültig löschen“.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Erhöhe das Limit in den Eigenschaften des Papierkorbs und versuche es dann noch einmal. Oder lösche die Objekte mit {deletePermanentlyKey} endgültig.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Erhöhe das Limit in den Eigenschaften des Papierkorbs und versuche es dann noch einmal. Oder lösche die Objekte mit dem Befehl „Endgültig löschen“.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Der Papierkorb ist vielleicht beschädigt. Leere ihn in Windows und versuche es dann noch einmal. Wenn das nicht hilft, prüfe das Laufwerk: Öffne seine Eigenschaften und wähle Tools > Prüfen. Bei einem Ordner ist vielleicht etwas darin in einer anderen App geöffnet.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Dein Cloud-Speicher hat Cmdr # Objekt nicht in den Papierkorb bewegen lassen.} other {Dein Cloud-Speicher hat Cmdr # Objekte nicht in den Papierkorb bewegen lassen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Deine Originaldatei war in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht nach {path} zurücklegen. Sie liegt sicher unter {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# deiner Originaldateien war in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht unter ihrem Namen zurücklegen. Sie ist sicher; die technischen Details unten zeigen, wo sie liegt.} other {# deiner Originaldateien waren in Verwendung, vielleicht durch eine andere App, deshalb konnte Cmdr sie nicht unter ihren Namen zurücklegen. Sie sind sicher; die technischen Details unten führen jede einzelne auf.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Schließe die App, die sie verwendet. Cmdr legt deine Datei von selbst zurück, spätestens beim nächsten Start von Cmdr. Wenn du sie jetzt prüfen willst, öffne {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Schließe die App, die sie verwendet. Cmdr legt deine Dateien von selbst zurück, spätestens beim nächsten Start von Cmdr. Wenn du sie jetzt prüfen willst: In den technischen Details unten steht, wo jede Datei liegt.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Die Kopie ist am Ziel, aber das Original ist noch da",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS wollte das nicht in den Papierkorb bewegen.} windows {Windows wollte das nicht in den Papierkorb bewegen.} other {Cmdr konnte das nicht in den Papierkorb bewegen.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Das ist zu groß für den Papierkorb, deshalb ist es geblieben, wo es war. Erhöhe das Limit in den Eigenschaften des Papierkorbs oder lösche es endgültig.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Der Papierkorb auf diesem Laufwerk hat das nicht angenommen, deshalb hat Cmdr es gelassen, wo es war. Der Papierkorb ist vielleicht beschädigt: Leere ihn in Windows und versuche es dann noch einmal.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Cmdr hat seinen Server nicht erreicht. Prüfe deine Internetverbindung und versuche es noch einmal.",
   "@errors.serverRequest.unreachable": {

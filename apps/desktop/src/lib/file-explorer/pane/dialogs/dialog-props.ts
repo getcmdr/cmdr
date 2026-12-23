@@ -21,6 +21,7 @@ import type {
   LockedKept,
   SkipReasonCount,
   TopLevelSkipped,
+  MayBeDeletedItems,
   TrashRefusedItems,
   OpKind,
   SpaceShortfall,
@@ -162,6 +163,9 @@ export interface TransferCompletePayload {
    *  a trash the OS took in full, which is the ordinary case. A refusal here is NOT a skip: the
    *  items are still in the pane, so the completion can't read as a clean success. */
   refused: TrashRefusedItems | null
+  /** What a trash reported done that may be deleted for good. `null` on every other ending, which
+   *  is the ordinary case. */
+  mayBeDeleted: MayBeDeletedItems | null
   /** What the destination couldn't store of the sources' metadata. `null` when nothing worth
    *  keeping stayed behind, which is the ordinary case. */
   metadataLeftBehind: MetadataLeftBehind | null

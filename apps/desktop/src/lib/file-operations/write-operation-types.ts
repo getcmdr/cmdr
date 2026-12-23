@@ -23,6 +23,7 @@ import type {
   NamedLeavesRefusal,
   StagedLeftovers,
   TrashRefusalKind,
+  TrashRefusedReason,
 } from '#lib/ipc/bindings.js'
 
 // ============================================================================
@@ -406,6 +407,7 @@ export type WriteOperationError =
   // (`notPermitted`) as readily as 3328, so the reason can't tell the two apart,
   // and the Full Disk Access offer must not attach to one. See
   // `crates/cmdr-operations/src/delete/cloud_trash.rs`.
+  // `byReason` counts the items per reason, `reason` first, so a mixed batch says each one.
   // `codes` is the OS's error-code chains (`NSCocoaErrorDomain 513 < …`), for logs and the
   // technical details; `null` where the platform gives none. `finderMayTrash` is the refused
   // items Finder may still take (`../delete/ask-finder.ts`, cmdr-reports#164).
@@ -415,6 +417,7 @@ export type WriteOperationError =
       reason: TrashRefusalKind
       codes?: string | null
       message: string
+      byReason?: TrashRefusedReason[]
       onlineOnly?: boolean
       finderMayTrash?: string[]
     }

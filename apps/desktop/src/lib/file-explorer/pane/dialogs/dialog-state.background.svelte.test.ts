@@ -449,6 +449,7 @@ describe('an archive password, for a job with no dialog', () => {
       topLevelSkipped: null,
       refused: null,
       metadataLeftBehind: null,
+      mayBeDeleted: null,
       lockedKept: null,
       durabilityUnconfirmed: null,
       alreadyGone: null,

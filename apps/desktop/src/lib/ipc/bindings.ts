@@ -2103,6 +2103,8 @@ export const commands = {
           codes?: string | null
           // The OS's own words, for the technical-details disclosure ONLY.
           message: string
+          // Every reason with its own count, `reason` first: a mixed batch says each one.
+          byReason?: TrashRefusedReason[]
           /**
            *  At least one refused item is online-only (`SF_DATALESS`): its contents
            *  live on the provider's servers, which is the actual reason the trash
@@ -3124,9 +3126,12 @@ export const commands = {
     } | null>('get_sync_last_settings'),
   // Remembers the settings the dialog closes with, for the next ⌥⇧F5.
   saveSyncLastSettings: (settings: SyncLastSettings) => __TAURI_INVOKE<void>('save_sync_last_settings', { settings }),
-  // Moves a file or directory to the macOS Trash via NSFileManager.
+  /**
+   *  Moves one file or folder to the OS's trash. Answers with the item when nobody can say
+   *  that it's in the trash at all (`MayBeDeletedItems`), for the caller to tell the person.
+   */
   moveToTrash: (path: string, initiator: Initiator) =>
-    typedError<null, MutationError>(__TAURI_INVOKE('move_to_trash', { path, initiator })),
+    typedError<MayBeDeletedItems | null, MutationError>(__TAURI_INVOKE('move_to_trash', { path, initiator })),
   /**
    *  Where items trashed from `path`'s volume end up, for the "Go to trash" navigation.
    *
@@ -10445,6 +10450,11 @@ export type CancelRollback = {
    *  name another writer occupied.
    */
   recovered: RecoveredOriginal[]
+  /**
+   *  What a stopped trash had already reported done that may be deleted for good, as
+   *  `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
 }
 
 /**
@@ -15857,7 +15867,7 @@ export type ItemText = string
  *  Why a [`RecoveredOriginal`] isn't at its own name.
  *
  *  ❗ The FE picks its copy from this, ❌ never from the cause's words or the
- *  shape of `kept_at`: the two cases need opposite advice (rename it back
+ *  shape of `kept_at`: the cases need opposite advice (rename it back
  *  yourself vs. Cmdr puts it back by itself).
  */
 export type KeptAsideReason =
@@ -15875,6 +15885,12 @@ export type KeptAsideReason =
    *  or the next launch (`in_flight_listeners.rs`).
    */
   | 'replaceInterrupted'
+  /**
+   *  Something else still held the original (another app has it open) after the tries to
+   *  put it back (`put_back.rs`). It waits at its `.cmdr-temp-*` aside with its record, and
+   *  the same sweep puts it back.
+   */
+  | 'inUse'
 
 // What a [`LeftoversKeptEvent`] kept.
 export type KeptLeftover =
@@ -17787,6 +17803,21 @@ export type MaskError =
   | { type: 'unclosed'; at: number }
   // A placeholder Cmdr doesn't know, as typed between the brackets.
   | { type: 'unknown'; placeholder: string }
+
+/**
+ *  The top-level items a trash reported done without a trace of them in the trash, so they
+ *  may be deleted for good. Only Windows: something changed between Cmdr's last check and the
+ *  Shell's own, and the Shell then says "done" and names no Recycle Bin item.
+ *
+ *  ❗ Not refused and ❌ never a failure: each is gone from its folder. Told once, when the
+ *  operation ends, and the operation log says it beside the missing undo.
+ */
+export type MayBeDeletedItems = {
+  // How many there are.
+  itemCount: number
+  // The first [`Self::NAMED`] of them, as wire paths, for the message to name.
+  paths: string[]
+}
 
 /**
  *  `mcp-settings-close`: ask the settings window to close itself. Emitted via a
@@ -19838,6 +19869,12 @@ export type NotRollbackableReason =
    *  nowhere recorded to restore it from.
    */
   | 'trashLocationUnknown'
+  /**
+   *  Windows reported a recycle as done and named no Recycle Bin item, so what
+   *  it took may be deleted for good. An answer of its own, apart from
+   *  `TrashLocationUnknown`, whose items are surely in the trash.
+   */
+  | 'mayBeDeletedForGood'
 
 // Whether the OS will show Cmdr's notifications.
 export type NotificationPermission =
@@ -26394,6 +26431,22 @@ export type SkipReason =
    */
   | 'inUse'
   /**
+   *  Undoing a move between two places brought the file home, but the moved copy was in
+   *  use, so it's still there too. The row says what came home (`came_home`), and the
+   *  next undo removes only the copy.
+   */
+  | 'movedCopyInUse'
+  /**
+   *  The same, where the moved copy couldn't be removed for another reason (missing
+   *  rights, a lost connection).
+   */
+  | 'movedCopyStays'
+  /**
+   *  An earlier undo brought the file home and left the moved copy. One of the two
+   *  changed since, or couldn't be checked, so both stay.
+   */
+  | 'bothKept'
+  /**
    *  The row's stored path names no place undo can act on (relative text, a `..`
    *  name, or anything else the typed app path refuses), so the undo never touches
    *  it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -29209,13 +29262,25 @@ export type TrashRefusalKind =
   | 'inUse'
   /**
    *  macOS couldn't find a Trash for the item's volume
-   *  (`NSFeatureUnsupportedError`), or on Windows the item's drive has no Recycle Bin
-   *  that can take it (the Shell would have deleted it for good, so Cmdr stopped it).
+   *  (`NSFeatureUnsupportedError`), or on Windows the item's drive keeps no Recycle Bin
+   *  (the Shell would have deleted it for good, so Cmdr stopped it).
    *  On macOS it reads as "this volume doesn't have one", and that is what it says for
    *  a File Provider folder the app can't reach, which is why the UI treats it as
    *  permission-adjacent rather than as a fact about the disk.
    */
   | 'noTrashForVolume'
+  /**
+   *  The item is bigger than its drive's Recycle Bin takes, so the Shell would have deleted
+   *  it for good and Cmdr stopped it. A higher limit in the bin's Properties lets it
+   *  through, and a permanent delete still works. Only Windows reports it.
+   */
+  | 'pastBinLimit'
+  /**
+   *  The drive has a Recycle Bin, but the Shell wouldn't move the item into it and would have
+   *  deleted it for good, so Cmdr stopped it: a damaged bin, mostly. ❌ No surface offers a
+   *  permanent delete for it, since the bin can be repaired. Only Windows reports it.
+   */
+  | 'binRefused'
   /**
    *  The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
    *  a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
@@ -29261,6 +29326,8 @@ export type TrashRefusedItems = {
    *  `strongest_refusal` the all-refused error reports.
    */
   reason: TrashRefusalKind
+  // Every reason with its own count, `reason` first: a mixed batch says each one.
+  byReason?: TrashRefusedReason[]
   /**
    *  The refused items Finder may still take, as wire paths: the same list
    *  `WriteOperationError::TrashRefused::finder_may_trash` carries. Paths, ❌ not
@@ -29268,6 +29335,14 @@ export type TrashRefusedItems = {
    *  about it would read as "already gone".
    */
   finderMayTrash?: string[]
+}
+
+// How many of a trash's refused items one reason kept.
+export type TrashRefusedReason = {
+  // Why they stayed.
+  reason: TrashRefusalKind
+  // How many top-level items it kept.
+  itemCount: number
 }
 
 /**
@@ -32060,6 +32135,11 @@ export type WriteCompleteEvent = {
    */
   refused?: TrashRefusedItems | null
   /**
+   *  What a trash reported done that may be deleted for good. `None`, the ordinary
+   *  case, means nothing. See [`MayBeDeletedItems`].
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
+  /**
    *  What the destination couldn't store of the sources' metadata (creation
    *  dates on a server without them, Finder tags on a phone), counted only
    *  where a source item had something worth keeping. `None`, the ordinary
@@ -32977,6 +33057,8 @@ export type WriteOperationError =
       codes?: string | null
       // The OS's own words, for the technical-details disclosure ONLY.
       message: string
+      // Every reason with its own count, `reason` first: a mixed batch says each one.
+      byReason?: TrashRefusedReason[]
       /**
        *  At least one refused item is online-only (`SF_DATALESS`): its contents
        *  live on the provider's servers, which is the actual reason the trash

@@ -95,6 +95,10 @@
   "@fileOperations.trash.undoPartlyGone": {
     "sourceHash": "acece5b"
   },
+  "fileOperations.trash.mayBeGone": "{count, plural, other {Windows 没有告知把 {names} 放到了哪里，所以可能已被彻底删除。请到回收站里看看。}}",
+  "@fileOperations.trash.mayBeGone": {
+    "sourceHash": "a97eeb1"
+  },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {这个驱动器没有回收站。} other {这个驱动器没有废纸篓。}}",
   "@fileOperations.trash.noTrashHere": {
     "sourceHash": "cff83da"
@@ -1402,6 +1406,10 @@
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr 已将 {path} 的原文件保存在 {keptAt}。",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
+  },
+  "fileOperations.cancelRollback.recoveredOriginalInUse": "{path} 的原文件当时正在使用中，可能是另一个 App 在用，所以 Cmdr 把它保存在了 {keptAt}。Cmdr 会自己把它放回原处，最晚在下次启动时。",
+  "@fileOperations.cancelRollback.recoveredOriginalInUse": {
+    "sourceHash": "dff7b99"
   },
   "fileOperations.cancelRollback.reason.drift.named": "保留了 {name}：Cmdr 放好之后它有改动。",
   "@fileOperations.cancelRollback.reason.drift.named": {

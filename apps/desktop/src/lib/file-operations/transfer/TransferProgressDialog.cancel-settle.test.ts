@@ -359,6 +359,7 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           topLevelSkipped: null,
           refused: null,
           metadataLeftBehind: null,
+          mayBeDeleted: null,
           lockedKept: null,
           durabilityUnconfirmed: null,
           alreadyGone: null,

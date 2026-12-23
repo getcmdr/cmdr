@@ -1841,6 +1841,14 @@
   "@errors.write.trashRefused.message.nameNotRecyclable": {
     "sourceHash": "c67a5c2"
   },
+  "errors.write.trashRefused.message.pastBinLimit": "{count, plural, one {# položka je pro koš příliš velká, takže zůstala na místě.} few {# položky jsou pro koš příliš velké, takže zůstaly na místě.} many {# položky je pro koš příliš velké, takže zůstaly na místě.} other {# položek je pro koš příliš velkých, takže zůstaly na místě.}}",
+  "@errors.write.trashRefused.message.pastBinLimit": {
+    "sourceHash": "a0423e7"
+  },
+  "errors.write.trashRefused.message.binRefused": "{count, plural, one {Koš na této jednotce nepřijal # položku, takže ji Cmdr nechal na místě.} few {Koš na této jednotce nepřijal # položky, takže je Cmdr nechal na místě.} many {Koš na této jednotce nepřijal # položky, takže je Cmdr nechal na místě.} other {Koš na této jednotce nepřijal # položek, takže je Cmdr nechal na místě.}}",
+  "@errors.write.trashRefused.message.binRefused": {
+    "sourceHash": "35af99e"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Jiná aplikace má otevřenou # položku, takže zůstala na místě.} few {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} many {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} other {Jiná aplikace má otevřených # položek, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1888,6 +1896,18 @@
   "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je smažte příkazem „Smazat trvale“.",
   "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
     "sourceHash": "718552f"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithKey": "Zvyšte limit ve vlastnostech koše a zkuste to znovu. Nebo položky trvale smažte zkratkou {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithKey": {
+    "sourceHash": "d97136c"
+  },
+  "errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": "Zvyšte limit ve vlastnostech koše a zkuste to znovu. Nebo položky smažte příkazem „Smazat trvale“.",
+  "@errors.write.trashRefused.suggestion.pastBinLimitWithoutKey": {
+    "sourceHash": "d0e2878"
+  },
+  "errors.write.trashRefused.suggestion.binRefused": "Koš je možná poškozený. Vysypte ho ve Windows a zkuste to znovu. Pokud to nepomůže, zkontrolujte jednotku: otevřete její vlastnosti a vyberte Nástroje > Zkontrolovat. Pokud jde o složku, možná je něco uvnitř otevřené v jiné aplikaci.",
+  "@errors.write.trashRefused.suggestion.binRefused": {
+    "sourceHash": "2eb2d77"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položku do koše.} few {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} many {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} other {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položek do koše.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -2533,6 +2553,22 @@
   "@errors.write.originalsKeptAside.replaceInterrupted.suggestion.many": {
     "sourceHash": "0ffe4b0"
   },
+  "errors.write.originalsKeptAside.inUse.message.one": "Váš původní soubor něco používalo, možná jiná aplikace, takže ho Cmdr nemohl vrátit na cestu {path}. Je v bezpečí na cestě {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.message.one": {
+    "sourceHash": "ca7f026"
+  },
+  "errors.write.originalsKeptAside.inUse.message.many": "{count, plural, one {# váš původní soubor něco používalo, možná jiná aplikace, takže ho Cmdr nemohl vrátit zpět pod jeho název. Je v bezpečí a v technických podrobnostech níže najdete, kde je.} few {# vaše původní soubory něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.} many {# vašeho původního souboru něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.} other {# vašich původních souborů něco používalo, možná jiná aplikace, takže je Cmdr nemohl vrátit zpět pod jejich názvy. Jsou v bezpečí a jejich seznam najdete v technických podrobnostech níže.}}",
+  "@errors.write.originalsKeptAside.inUse.message.many": {
+    "sourceHash": "01dd932"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.one": "Zavřete aplikaci, která soubor používá. Cmdr ho sám vrátí na místo, nejpozději při příštím spuštění. Pokud ho chcete zkontrolovat hned, otevřete soubor {keptAt}.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.one": {
+    "sourceHash": "a804083"
+  },
+  "errors.write.originalsKeptAside.inUse.suggestion.many": "Zavřete aplikaci, která soubory používá. Cmdr je sám vrátí na místo, nejpozději při příštím spuštění. Pokud je chcete zkontrolovat hned, v technických podrobnostech níže najdete, kde je který soubor.",
+  "@errors.write.originalsKeptAside.inUse.suggestion.many": {
+    "sourceHash": "095b03c"
+  },
   "errors.write.sourceNotRemoved.title": "Kopie dorazila, ale původní položka zůstala",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
@@ -2820,6 +2856,14 @@
   "errors.mutation.trashRefused": "{platform, select, macos {macOS tuto položku odmítl přesunout do koše.} windows {Systém Windows tuto položku odmítl přesunout do koše.} other {Cmdr tuto položku nedokázal přesunout do koše.}}",
   "@errors.mutation.trashRefused": {
     "sourceHash": "7ad59d2"
+  },
+  "errors.mutation.trashPastBinLimit": "Tato položka je pro koš příliš velká, takže zůstala na místě. Zvyšte limit ve vlastnostech koše, nebo ji trvale smažte.",
+  "@errors.mutation.trashPastBinLimit": {
+    "sourceHash": "e223b31"
+  },
+  "errors.mutation.trashBinRefused": "Koš na této jednotce tuto položku nepřijal, takže ji Cmdr nechal na místě. Koš je možná poškozený: vysypte ho ve Windows a zkuste to znovu.",
+  "@errors.mutation.trashBinRefused": {
+    "sourceHash": "72f3ad6"
   },
   "errors.serverRequest.unreachable": "Server aplikace Cmdr je nedostupný. Zkontrolujte připojení k internetu a zkuste to znovu.",
   "@errors.serverRequest.unreachable": {

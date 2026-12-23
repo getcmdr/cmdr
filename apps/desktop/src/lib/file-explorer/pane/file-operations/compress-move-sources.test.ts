@@ -42,6 +42,7 @@ function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCo
     topLevelSkipped: null,
     refused: null,
     metadataLeftBehind: null,
+    mayBeDeleted: null,
     lockedKept: null,
     durabilityUnconfirmed: null,
     alreadyGone: null,
