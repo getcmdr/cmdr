@@ -309,12 +309,12 @@ fn scored_result_flags_stale_when_score_predates_recompute() {
         volume_id: "root".to_string(),
         path: "/p".to_string(),
     };
-    let FolderImportanceResult::Scored { stale, .. } = scored_result(at.clone(), 0.8, 3, 5, None) else {
+    let FolderImportanceResult::Scored { stale, .. } = scored_result(at.clone(), 0.8, 3, 5, String::new()) else {
         panic!("expected Scored");
     };
     assert!(stale, "as_of 3 < recompute 5 ⇒ stale");
 
-    let FolderImportanceResult::Scored { stale, .. } = scored_result(at, 0.8, 5, 5, None) else {
+    let FolderImportanceResult::Scored { stale, .. } = scored_result(at, 0.8, 5, 5, String::new()) else {
         panic!("expected Scored");
     };
     assert!(!stale, "as_of == recompute ⇒ current");

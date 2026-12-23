@@ -49,7 +49,7 @@ pub(crate) fn write_db(dir: &Path, volume_id: &str, rows: &[(&str, FolderSignals
 // ── ?path= ───────────────────────────────────────────────────────────────────
 
 #[test]
-fn scored_path_reports_score_and_signal_breakdown() {
+fn scored_path_reports_score_and_why() {
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir");
     let path = "/Users/test/Downloads";
@@ -76,12 +76,10 @@ fn scored_path_reports_score_and_signal_breakdown() {
     assert!(text.contains(path), "names the folder");
     assert!(text.contains("scored"), "labels the status");
     assert!(text.contains(&format_score(weight.score.value())), "shows the score");
-    // The breakdown lists signals by their camelCase labels.
     assert!(
-        text.contains("extensionDiversity"),
-        "lists a signal by its camelCase label"
+        text.contains("\nwhy: userContent, changed today, 6 files, 4 types"),
+        "says why in a ranked row's words: {text}"
     );
-    assert!(text.contains("pathClass"), "lists the path-class signal");
 }
 
 #[test]
@@ -450,18 +448,20 @@ fn under_reads_only_that_subtree_through_the_snapshot() {
 }
 
 /// `why` names the strongest signals in a few words each, strongest first, and
-/// drops the ones that say nothing (visibility, a neutral path class).
+/// drops the ones that say nothing (visibility, a neutral path class) or that say how often
+/// or how lately the person opened the folder, whatever they weigh.
 #[test]
 fn why_names_the_strongest_signals_tersely() {
     let now = 1_000_000;
     let mut signals = scored_signals(PathClass::ProjectRoot, now);
     signals.marker_depth = Some(0);
     signals.visit_count = Some(6);
+    signals.last_used_secs = Some(now);
     let explanation = explain(&signals, &SignalSet::all(), &Weights::default(), now);
     let why = why_text(&signals, &explanation, now);
     assert!(why.starts_with("projectRoot"), "the path class leads: {why}");
     assert!(why.contains("changed today"), "{why}");
-    assert_eq!(why.split(", ").count(), 3, "three reasons at most: {why}");
+    assert_eq!(why, "projectRoot, has project files, changed today");
     assert!(!why.contains("visib"), "{why}");
 
     let quiet = why_text(
