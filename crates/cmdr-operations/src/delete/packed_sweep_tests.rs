@@ -21,8 +21,8 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::{TestOperations, app_path_of};
 use crate::types::{
     AppearedDuringMove, ConflictInfo, DryRunResult, ScanProgressEvent, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationPhase,
-    WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    WriteCompleteEvent, WriteConflictResolvedEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 
 pub(super) const WAIT: Duration = Duration::from_secs(5);
@@ -179,8 +179,14 @@ impl Cell {
     }
 
     pub(super) async fn compress(&self, volume: &str, sources: &[AppPathBuf], events: &Arc<ActOn>) -> String {
-        let started = self
-            .engine
+        let operation_id = self.start_compress(volume, sources, events).await;
+        events.completed().await;
+        assert!(self.local("out.zip").exists(), "precondition: the archive is there");
+        operation_id
+    }
+
+    async fn start_compress(&self, volume: &str, sources: &[AppPathBuf], events: &Arc<ActOn>) -> String {
+        self.engine
             .start_volume_compress(
                 Arc::clone(events) as Arc<dyn OperationEventSink>,
                 volume.to_string(),
@@ -196,10 +202,8 @@ impl Cell {
                 Initiator::User,
             )
             .await
-            .expect("start the compress");
-        events.completed().await;
-        assert!(self.local("out.zip").exists(), "precondition: the archive is there");
-        started.operation_id
+            .expect("start the compress")
+            .operation_id
     }
 
     pub(super) async fn start_delete(
@@ -305,6 +309,37 @@ async fn a_local_file_saved_or_added_during_the_compress_stays_with_its_folder()
     let left = done.appeared_during_move.expect("what stayed is news");
     assert_eq!(left.folder_name, "docs");
     assert_eq!(counts(Some(left)), (1, 1, 0));
+}
+
+/// A compress stopped by a file that grew made no archive, so with "Move into the archive" on
+/// every original stays, even under a delete that names that compress anyway.
+#[tokio::test]
+async fn a_compress_a_growing_file_stopped_gives_up_none_of_its_originals() {
+    let cell = Cell::new();
+    let quiet = cell.write("docs/a.txt", b"aaaa");
+    let grown = cell.write("docs/sub/live.log", b"line");
+    let grown_in_sink = grown.clone();
+    let events = ActOn::new(WriteOperationPhase::Compressing, move || {
+        std::fs::write(&grown_in_sink, b"line and line").expect("grow");
+    });
+    let sources = [app_path_of(&cell.local("docs"))];
+    let packed_by = cell.start_compress(LOCAL, &sources, &events).await;
+    events.ended().await;
+    assert!(
+        matches!(
+            events.inner.errors.lock_ignore_poison()[0].error,
+            WriteOperationError::SourceChanged { .. }
+        ),
+        "precondition: the growing file stopped it"
+    );
+    assert!(!cell.local("out.zip").exists());
+
+    let deleting = ActOn::quiet();
+    cell.start_delete(LOCAL, &sources, &packed_by, &deleting).await;
+    deleting.ended().await;
+
+    assert_eq!(std::fs::read(&quiet).expect("kept"), b"aaaa");
+    assert_eq!(std::fs::read(&grown).expect("kept"), b"line and line");
 }
 
 /// The confirmation can wait for hours: a save between the compress and the
