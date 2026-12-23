@@ -3,166 +3,16 @@
 //! (#2313). Every case runs on a plain tar (random access) and a `.tar.gz` (one
 //! forward stream) unless it's about the one-pass extract alone.
 
-use std::io::{Read, Write};
+use std::io::Read;
 use std::sync::Arc;
 
 use cmdr_fs::rt::Runtime;
 
 use super::super::extract::ExtractStep;
 use super::super::source::{ArchiveByteSource, BytesSource};
+use super::super::tar_fixtures::{CODECS, FOLDER, Member, SYMLINK, file, link, member, open, tar_of};
 use super::super::{ArchiveError, ArchiveFormat, ArchiveIndex, TarCodec};
 use super::MAX_REPEATED_BYTES;
-
-const CODECS: [TarCodec; 2] = [TarCodec::Plain, TarCodec::Gzip];
-
-const FILE: u8 = b'0';
-const LINK: u8 = b'1';
-const SYMLINK: u8 = b'2';
-const FOLDER: u8 = b'5';
-
-/// One member, written block by block: the `tar` crate's builder won't write
-/// most of what these cases need.
-struct Member {
-    kind: u8,
-    name: Vec<u8>,
-    target: Vec<u8>,
-    data: Vec<u8>,
-    /// The size its header claims, when that isn't its data's.
-    claims: Option<u64>,
-    /// Whether a pax record goes before it.
-    pax: bool,
-}
-
-fn member(kind: u8, name: impl AsRef<[u8]>, target: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Member {
-    Member {
-        kind,
-        name: name.as_ref().to_vec(),
-        target: target.as_ref().to_vec(),
-        data: data.as_ref().to_vec(),
-        claims: None,
-        pax: false,
-    }
-}
-
-fn file(name: impl AsRef<[u8]>, data: impl AsRef<[u8]>) -> Member {
-    member(FILE, name, "", data)
-}
-
-fn link(name: impl AsRef<[u8]>, target: impl AsRef<[u8]>) -> Member {
-    member(LINK, name, target, "")
-}
-
-impl Member {
-    fn pax(self) -> Self {
-        Self { pax: true, ..self }
-    }
-
-    fn claims(self, size: u64) -> Self {
-        Self {
-            claims: Some(size),
-            ..self
-        }
-    }
-}
-
-fn push(tar: &mut Vec<u8>, kind: u8, name: &[u8], target: &[u8], size: u64, data: &[u8]) {
-    let mut header = ::tar::Header::new_ustar();
-    header.as_old_mut().name[..name.len()].copy_from_slice(name);
-    header.as_old_mut().linkname[..target.len()].copy_from_slice(target);
-    header.set_entry_type(::tar::EntryType::new(kind));
-    header.set_mode(0o644);
-    header.set_mtime(1_704_164_640);
-    header.set_size(size);
-    header.set_cksum();
-    tar.extend_from_slice(header.as_bytes());
-    tar.extend_from_slice(data);
-    tar.resize(tar.len().next_multiple_of(512), 0);
-}
-
-fn tar_of(members: &[Member]) -> Vec<u8> {
-    let mut tar = Vec::new();
-    for member in members {
-        if member.pax {
-            push(&mut tar, b'x', b"pax", b"", 13, b"13 comment=x\n");
-        }
-        let size = member.claims.unwrap_or(member.data.len() as u64);
-        push(&mut tar, member.kind, &member.name, &member.target, size, &member.data);
-    }
-    tar.resize(tar.len() + 1024, 0);
-    tar
-}
-
-fn packed(codec: TarCodec, tar: &[u8]) -> Vec<u8> {
-    match codec {
-        TarCodec::Plain => tar.to_vec(),
-        TarCodec::Gzip => {
-            let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::fast());
-            gz.write_all(tar).expect("gzip");
-            gz.finish().expect("gzip")
-        }
-        other => unreachable!("no case builds a {other:?} tar"),
-    }
-}
-
-/// A parsed archive and its bytes.
-struct Opened {
-    index: ArchiveIndex,
-    source: Arc<dyn ArchiveByteSource>,
-}
-
-fn open(codec: TarCodec, tar: &[u8]) -> Opened {
-    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(packed(codec, tar)));
-    let index = ArchiveIndex::parse(Arc::clone(&source), ArchiveFormat::Tar(codec), None).expect("parse the tar");
-    Opened { index, source }
-}
-
-impl Opened {
-    /// What reading `inner` alone gives, held to the size the listing shows.
-    async fn read(&self, inner: &str) -> Result<Vec<u8>, ArchiveError> {
-        let mut reader = self
-            .index
-            .open_read(inner, Arc::clone(&self.source), None, &Runtime::current())?;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = reader.next_chunk().await {
-            bytes.extend_from_slice(&chunk?);
-        }
-        let node = self.index.get(inner).expect("a node");
-        assert_eq!(
-            node.size,
-            Some(bytes.len() as u64),
-            "the listed and the read size: {inner}"
-        );
-        Ok(bytes)
-    }
-
-    /// Every file a one-pass extract of `roots` delivers, in order, with its bytes.
-    async fn extract(&self, roots: &[&str]) -> Vec<(String, Vec<u8>)> {
-        let mut extract = self
-            .index
-            .open_members_extract(roots, Arc::clone(&self.source), None, &Runtime::current());
-        let mut got = Vec::new();
-        while let Some(member) = extract.next_member().await.expect("a member") {
-            let mut bytes = Vec::new();
-            while let Some(chunk) = extract.next_chunk().await.expect("a chunk") {
-                bytes.extend_from_slice(&chunk);
-            }
-            got.push((member.inner_path, bytes));
-        }
-        got
-    }
-
-    fn assert_leads_nowhere(&self, inner: &str) {
-        let node = self.index.get(inner).expect("the link is listed");
-        assert_eq!(node.size, None, "{inner} shows no size, rather than 0 bytes");
-        let opened = self
-            .index
-            .open_read(inner, Arc::clone(&self.source), None, &Runtime::current());
-        assert!(
-            matches!(opened, Err(ArchiveError::Corrupt(_))),
-            "the read fails: {inner}"
-        );
-    }
-}
 
 fn sorted(mut files: Vec<(String, Vec<u8>)>) -> Vec<(String, Vec<u8>)> {
     files.sort();
@@ -312,7 +162,7 @@ async fn a_link_that_leads_nowhere_is_listed_and_fails_its_read() {
             "outside-too",
             "outside-latin1",
         ] {
-            archive.assert_leads_nowhere(path);
+            archive.assert_unreadable(path);
         }
         assert_eq!(archive.read("kept").await.as_deref(), Ok(b"contents".as_slice()));
     }
@@ -500,9 +350,10 @@ async fn a_link_finds_the_right_one_of_two_files_whose_names_decode_alike() {
 /// GNU tar leaves a link's xattrs out: they're on the file, which is one file.
 #[tokio::test]
 async fn a_link_wears_its_files_xattrs_when_the_tar_leaves_them_out() {
-    let mut tar = Vec::new();
-    push(&mut tar, b'x', b"pax", b"", 29, b"29 SCHILY.xattr.user.tag=hey\n");
-    tar.extend(tar_of(&[file("a", "contents"), link("b", "a")]));
+    let tar = tar_of(&[
+        file("a", "contents").records(&[("SCHILY.xattr.user.tag", b"hey")]),
+        link("b", "a"),
+    ]);
     let archive = open(TarCodec::Gzip, &tar);
     let source = Arc::clone(&archive.source);
     let xattrs = archive.index.item_xattrs("b", source, None, &Runtime::current()).await;

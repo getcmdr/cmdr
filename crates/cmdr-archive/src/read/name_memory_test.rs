@@ -169,7 +169,8 @@ fn a_tar_metadata_record_past_the_limit_is_refused_mid_read() {
     }
 }
 
-/// A global pax record describes no entry, so it's passed over unread.
+/// A global pax header is read for its size record alone, and only as far as an
+/// honest one goes.
 #[test]
 fn a_global_pax_record_is_skipped_without_holding_it() {
     const SIZE: u64 = 40 * 1024 * 1024;

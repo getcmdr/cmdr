@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use super::name::{MAX_ENTRY_PATH_BYTES, SanitizedName, sanitize_entry_name};
 use super::name_decode::UndecodedName;
 use super::raw::{RawEntry, XattrBudget};
-use super::tar::TarMember;
+use super::tar::{TarMember, Unreadable};
 
 /// An entry that is another entry's file.
 pub(super) struct HardLink {
@@ -40,7 +40,7 @@ impl HardLink {
 
 /// The contents one or more names share, as an inode has them.
 struct Contents {
-    data_offset: Option<u64>,
+    data_offset: Result<u64, Unreadable>,
     size: Option<u64>,
     is_symlink: bool,
     /// The entry that brought them in, whose xattrs are theirs.
@@ -49,9 +49,10 @@ struct Contents {
 
 /// Gives every hard link of `entries` its target's contents: the size it lists,
 /// where its data is, and that it's a symlink when the target is one. A link
-/// whose target isn't an EARLIER file or symlink of the archive keeps no data
-/// ([`TarMember::data_offset`]) and no size, so it lists as a file of unknown
-/// size and its read fails, ❌ never as an empty file.
+/// whose target isn't an EARLIER file or symlink of the archive has no data
+/// ([`Unreadable::LeadsNowhere`]) and no size, so it lists as a file of unknown
+/// size and its read fails, ❌ never as an empty file. One whose own records are
+/// damaged is as unreadable as any entry, and leaves its target alone.
 ///
 /// A name means what it meant at that point in the archive, so a target a later
 /// entry replaces keeps its old contents under the link. A link that carries data
@@ -99,9 +100,9 @@ pub(super) fn resolve(
         let target = link
             .and_then(|(_, target)| target.as_deref())
             .and_then(|target| by_name.get(target).copied());
-        let has_data = link.is_none() || entry.size.is_some_and(|size| size > 0);
+        let has_data = link.is_none() || entry.size != Some(0);
         let at = match target {
-            Some(at) if has_data && !contents[at].is_symlink => {
+            Some(at) if has_data && own.data_offset.is_ok() && !contents[at].is_symlink => {
                 contents[at].data_offset = own.data_offset;
                 contents[at].size = own.size;
                 Some(at)
@@ -142,7 +143,7 @@ pub(super) fn resolve(
         entry.size = shared.and_then(|shared| shared.size);
         entry.compressed_size = entry.size.unwrap_or(0);
         entry.is_symlink = shared.is_some_and(|shared| shared.is_symlink);
-        member.data_offset = shared.and_then(|shared| shared.data_offset);
+        member.data_offset = shared.map_or(Err(Unreadable::LeadsNowhere), |shared| shared.data_offset);
     }
 }
 
