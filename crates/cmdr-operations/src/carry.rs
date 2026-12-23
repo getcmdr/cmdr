@@ -15,17 +15,34 @@ use std::ops::ControlFlow;
 use std::pin::Pin;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, ListedFolder};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{EntryKind, ServerCopyProgress, Volume, VolumeError, WriteMode};
 
 use super::unique_name::{AppNameCandidates, RESCUE_NAME_ATTEMPTS, recovered_sibling_app, unfinished_sibling_app};
 
-/// Asked before each file of a carry that goes file by file: `true` stops it there.
-pub(crate) type Stop<'a> = &'a (dyn Fn() -> bool + Send + Sync);
+/// Who goes along with a carry that goes file by file. One that's a single rename asks nobody.
+pub(crate) trait Along: Send + Sync {
+    /// Asked before each file: `true` stops the carry there.
+    fn stops(&self) -> bool {
+        false
+    }
 
-/// A carry nothing stops: one that puts things back.
-pub(crate) const TO_THE_END: Stop<'static> = &|| false;
+    /// Whether `file`, read a moment ago, is one to move. One that isn't stays where it is
+    /// ([`Carried::InPart`]).
+    fn takes(&self, _file: &FileEntry) -> bool {
+        true
+    }
+
+    /// `file` is at its new name.
+    fn moved(&self, _file: &AppPath) {}
+}
+
+/// A carry nothing stops and nobody watches.
+pub(crate) struct ToTheEnd;
+
+impl Along for ToTheEnd {}
 
 /// How a carry that didn't fail ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +64,7 @@ pub(crate) async fn carry(
     volume: &dyn Volume,
     from: &AppPath,
     to: &AppPath,
-    stop: Stop<'_>,
+    along: &dyn Along,
 ) -> Result<Carried, VolumeError> {
     match volume.rename(from, to, false).await {
         Ok(()) => return Ok(Carried::Whole),
@@ -55,7 +72,7 @@ pub(crate) async fn carry(
         Err(error) => return Err(error),
     }
     match volume.get_metadata(to).await {
-        Err(VolumeError::NotFound(_)) => file_by_file(volume, from, to, stop).await,
+        Err(VolumeError::NotFound(_)) => file_by_file(volume, from, to, along).await,
         Ok(_) => Err(VolumeError::AlreadyExists(to.wire().into_owned())),
         Err(error) => Err(error),
     }
@@ -67,18 +84,24 @@ pub(crate) async fn carry(
 /// # Errors
 ///
 /// The volume's own, with what wasn't reached still at `from`.
-pub(crate) async fn carry_back(volume: &dyn Volume, from: &AppPath, to: &AppPath) -> Result<Carried, VolumeError> {
-    file_by_file(volume, from, to, TO_THE_END).await
+pub(crate) async fn carry_back(
+    volume: &dyn Volume,
+    from: &AppPath,
+    to: &AppPath,
+    along: &dyn Along,
+) -> Result<Carried, VolumeError> {
+    file_by_file(volume, from, to, along).await
 }
 
 async fn file_by_file(
     volume: &dyn Volume,
     from: &AppPath,
     to: &AppPath,
-    stop: Stop<'_>,
+    along: &dyn Along,
 ) -> Result<Carried, VolumeError> {
-    if !volume.get_metadata(from).await?.is_directory {
-        return one_file(volume, from, to).await;
+    let entry = volume.get_metadata(from).await?;
+    if !entry.is_directory {
+        return one_file(volume, &entry, from, to, along).await;
     }
     let mut carried = Carried::Whole;
     // Top down, so each folder is at the new name before anything goes into it.
@@ -87,7 +110,7 @@ async fn file_by_file(
     while let Some((folder, lands)) = waiting.pop() {
         volume.create_directory_all(&lands).await?;
         for entry in volume.list_directory(&folder, None).await? {
-            if stop() {
+            if along.stops() {
                 return Err(VolumeError::Cancelled("stopped between two files".into()));
             }
             let lands_at = ListedFolder::new(&lands)
@@ -95,7 +118,7 @@ async fn file_by_file(
                 .map_err(|_| VolumeError::InvalidName(entry.name.shown().into_owned().into()))?;
             if EntryKind::of(&entry) == EntryKind::Directory {
                 waiting.push((entry.path.as_app_path().to_owned(), lands_at));
-            } else if one_file(volume, entry.path.as_app_path(), &lands_at).await? == Carried::InPart {
+            } else if one_file(volume, &entry, entry.path.as_app_path(), &lands_at, along).await? == Carried::InPart {
                 carried = Carried::InPart;
             }
         }
@@ -124,7 +147,24 @@ pub(crate) async fn holds_something(volume: &dyn Volume, folder: &AppPath, error
             .is_ok_and(|entries| !entries.is_empty())
 }
 
-async fn one_file(volume: &dyn Volume, from: &AppPath, to: &AppPath) -> Result<Carried, VolumeError> {
+async fn one_file(
+    volume: &dyn Volume,
+    entry: &FileEntry,
+    from: &AppPath,
+    to: &AppPath,
+    along: &dyn Along,
+) -> Result<Carried, VolumeError> {
+    if !along.takes(entry) {
+        return Ok(Carried::InPart);
+    }
+    let carried = move_one(volume, from, to).await?;
+    if carried == Carried::Whole {
+        along.moved(from);
+    }
+    Ok(carried)
+}
+
+async fn move_one(volume: &dyn Volume, from: &AppPath, to: &AppPath) -> Result<Carried, VolumeError> {
     match volume.rename(from, to, false).await {
         Ok(()) => return Ok(Carried::Whole),
         Err(VolumeError::AlreadyExists(_)) => return Ok(Carried::InPart),
@@ -185,6 +225,7 @@ pub(crate) async fn keep_beside(
     from: &AppPath,
     name: &AppPath,
     beside: Beside,
+    along: &dyn Along,
 ) -> Option<AppPathBuf> {
     let first = match beside {
         Beside::Recovered => recovered_sibling_app(name)?,
@@ -196,7 +237,7 @@ pub(crate) async fn keep_beside(
     };
     let mut candidate = first.clone();
     loop {
-        match carry(volume, from, &candidate, TO_THE_END).await {
+        match carry(volume, from, &candidate, along).await {
             Ok(_) => return Some(candidate),
             Err(VolumeError::AlreadyExists(_)) if numbered.attempts() < RESCUE_NAME_ATTEMPTS => {
                 candidate = numbered.current()?;
@@ -217,4 +258,4 @@ pub(crate) async fn keep_beside(
 
 #[cfg(test)]
 #[path = "carry_tests.rs"]
-mod tests;
+pub(crate) mod tests;

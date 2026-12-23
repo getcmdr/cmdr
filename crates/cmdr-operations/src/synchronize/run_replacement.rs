@@ -17,10 +17,11 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
-use super::super::super::carry::{Beside, Carried, carry, carry_back, holds_something, keep_beside};
+use super::super::super::carry::{Along, Beside, Carried, ToTheEnd, carry, carry_back, holds_something, keep_beside};
 use super::super::super::delete::{delete_checked_file, first_locked_path};
 use super::super::super::in_flight_temps::ItemKind;
 use super::super::super::state::WriteOperationState;
@@ -325,10 +326,13 @@ impl Runner {
                     is_directory,
                     in_pieces: true,
                 };
-                let stop = || state.work_stopped();
-                match carry(&**volume, &unit.place, old.held.aside_app(), &stop).await {
+                let along = GoingAside {
+                    state,
+                    reviewed: unit.deletes.iter().map(|item| (&*item.path, &item.target)).collect(),
+                };
+                match carry(&**volume, &unit.place, old.held.aside_app(), &along).await {
                     Ok(Carried::Whole) => return SetAside::Done(old),
-                    // Something turned up in it meanwhile, so it isn't what was reviewed.
+                    // Something in it turned up or changed meanwhile, so it isn't what was reviewed.
                     Ok(Carried::InPart) => {
                         self.gather(unit, old, volume).await;
                         return SetAside::HeldBack(SkipReason::TargetChanged);
@@ -461,7 +465,14 @@ impl Runner {
             old.held.forget();
             return ended;
         }
-        let kept = keep_beside(&*volume, old.held.aside_app(), &unit.place, Beside::Recovered).await;
+        let kept = keep_beside(
+            &*volume,
+            old.held.aside_app(),
+            &unit.place,
+            Beside::Recovered,
+            &ToTheEnd,
+        )
+        .await;
         let kept_at = kept.clone().unwrap_or_else(|| old.held.aside_app().to_owned());
         self.kept_aside.push(RecoveredOriginal::at(
             &unit.place,
@@ -551,7 +562,7 @@ impl Runner {
             // An empty folder holds nothing worth keeping. ❗ This refuses one that holds anything.
             let empty = landed == EntryKind::Directory && volume.delete_directory(&unit.place, None).await.is_ok();
             if !empty {
-                unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished).await;
+                unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished, &ToTheEnd).await;
             }
         }
         let back = if old.in_pieces {
@@ -574,7 +585,7 @@ impl Runner {
     /// Brings an entry that moves file by file back together at its name, and says whether all of
     /// it is there. What isn't stays recorded, for a sweep to try again.
     async fn gather(&self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>) -> bool {
-        match carry_back(&**volume, old.held.aside_app(), &unit.place).await {
+        match carry_back(&**volume, old.held.aside_app(), &unit.place, &ToTheEnd).await {
             // Nothing had moved yet.
             Ok(Carried::Whole) | Err(VolumeError::NotFound(_)) => {
                 old.held.forget();
@@ -591,6 +602,27 @@ impl Runner {
                 false
             }
         }
+    }
+}
+
+/// The old entry on its way aside, file by file. The folder may be a big one, so each file is held
+/// to the review again as its turn comes: once it's aside, its new date says nothing
+/// ([`still_reviewed`]).
+struct GoingAside<'a> {
+    state: &'a WriteOperationState,
+    reviewed: HashMap<&'a AppPath, &'a TargetExpectation>,
+}
+
+impl Along for GoingAside<'_> {
+    fn stops(&self) -> bool {
+        self.state.work_stopped()
+    }
+
+    fn takes(&self, file: &FileEntry) -> bool {
+        let live = TargetExpectation::of_entry(file);
+        self.reviewed
+            .get(file.path.as_app_path())
+            .is_some_and(|reviewed| reviewed.is_met_by(&live))
     }
 }
 
