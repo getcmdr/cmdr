@@ -107,7 +107,7 @@ macro_rules! forward_volume_methods {
             list_directory_as_source, list_directory_for_scan, max_concurrent_scan_listings, find_stored_spelling,
             index_walk, begin_scan_session, end_scan_session, get_metadata, stat_lists_the_parent, exists, presence,
             is_directory, entry_kind, read_link_target, parent_for_dot_dot, can_hold_links, create_symlink,
-            node_identity, reached_node, create_file, create_directory, create_directory_all, apply_metadata,
+            node_identity, reached_node, resolved_path, create_file, create_directory, create_directory_all, apply_metadata,
             folder_metadata, clear_blockers, delete, delete_with_cancel, delete_directory, rename, rename_work,
             renames_can_copy, tally_subtree, delete_files, delete_batch_size, notify_mutation, connection_state,
             connection_generation, backend_kind, namer, sign_in_prompt, retirement, on_unmount, on_superseded,
@@ -293,6 +293,9 @@ macro_rules! forward_volume_methods {
     };
     (@one $i:ident $w:tt, reached_node) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, reached_node(path: &'a ::cmdr_fs::app_path::AppPath) -> Option<::cmdr_fs::file_identity::FileId>);
+    };
+    (@one $i:ident $w:tt, resolved_path) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, resolved_path(path: &'a ::cmdr_fs::app_path::AppPath) -> Option<::cmdr_fs::app_path::AppPathBuf>);
     };
 
     // Writes, metadata, deletes, renames.

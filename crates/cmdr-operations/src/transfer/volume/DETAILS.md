@@ -2681,6 +2681,9 @@ source.
   link to a folder above the selection is caught too; they stop at the volume's root.
 - **Who names nodes**: the local backends (a following `stat`), NFS (`fsid` + `fileid` off a following LOOKUP), and SMB.
   SFTP can't (protocol v3 has no inode), nor can the trait default.
+- **A source that names no nodes is asked where a marked link leads, by path** (`Volume::resolved_path`, SFTP's
+  `REALPATH`): a link to the folder it really sits in, or to one above, is left out on the first lap. A pair of links
+  into each other's folders isn't told this way, so the backstop below stops it.
 - **The backstop for a loop nobody can name**: each level carries the count of links the walk followed below its root to
   reach it, plus the links at the root and above (`entry_kind`, which every backend answers, asked once at the first
   marked link), and past `MAX_LINKS_FOLLOWED_DOWN_ONE_PATH` (8) the copy stops with the link-loop error: an `IoError`
@@ -2692,12 +2695,12 @@ source.
   levels a pass, so 8 stops the shortest loop near 16 levels. On a source whose listings hide links and that names no
   node (an SMB server that won't report index numbers), where no link is ever marked, `Descent`'s shared depth backstop
   stops it instead, with the same error.
-- **The cost**: one `reached_node` per folder descended (a `stat` on a local disk; nothing on a source that names no
-  nodes), plus one per ancestor of the root, once. On SMB and NFS a folder the listing doesn't mark as a link costs
-  nothing: its row names the same node (`FileEntry::node_id`, passed to `descend_into`), so only a marked link or a row
-  with no node pays the round trip. Pinned by `cmdr-fs` `link_walk_test.rs`. A link check reads the ids already on the
-  walk's stack, ❌ never the ancestors again: that was two calls per ancestor per link, ~800 round trips for one link
-  400 levels down an SFTP tree.
+- **The cost**: one `reached_node` per folder descended (a `stat` on a local disk; on a source that names no nodes,
+  nothing for a folder and two `resolved_path` calls per link followed), plus one per ancestor of the root, once. On SMB
+  and NFS a folder the listing doesn't mark as a link costs nothing: its row names the same node (`FileEntry::node_id`,
+  passed to `descend_into`), so only a marked link or a row with no node pays the round trip. Pinned by `cmdr-fs`
+  `link_walk_test.rs`. A link check reads the ids already on the walk's stack, ❌ never the ancestors again: that was
+  two calls per ancestor per link, ~800 round trips for one link 400 levels down an SFTP tree.
 
 Pinned by `link_cycle_tests.rs` (a link to `..` and to `.`, a pair, a move, a link elsewhere still followed, and the
 backstop on a source with no node ids),

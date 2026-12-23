@@ -77,18 +77,20 @@ pub async fn walk_root(volume: &dyn Volume, root: &AppPath) -> WalkPath {
 /// names, `FileEntry::node_id`), on a walk rooted at `root`.
 ///
 /// `LoopsBack` when the folder it reaches is one the walk is already inside,
-/// by node, which catches a link straight
-/// back up and a pair leading to each other's folders. Where the listing didn't
+/// by node, which catches a link straight back up and a pair leading to each other's folders. Where the listing didn't
 /// mark the folder a link (a Samba share lists one as a plain folder), the node
 /// match is confirmed by `entry_kind` before the folder is left out: a share
 /// spanning filesystems can repeat a node number, and a real folder is never
 /// dropped on a guess.
 ///
+/// On a source that names no nodes (SFTP), a marked link is asked where it leads by path
+/// (`Volume::resolved_path`, two calls per link followed), which catches one straight back up.
+///
 /// `Err`, the link-loop error (an `IoError` carrying `OsErrorClass::LinkLoop`'s
 /// code): more than [`MAX_LINKS_FOLLOWED_DOWN_ONE_PATH`] links on the way, or,
 /// past the shared depth backstop, a folder with no node on a source whose
-/// listings hide links or a repeated node no `entry_kind` confirms as a link. The backstops for a source with no node ids (an SFTP
-/// server), whose loops the node check can't see.
+/// listings hide links or a repeated node no `entry_kind` confirms as a link.
+/// The backstops for what no check sees.
 ///
 /// The node is the row's where it names one for a folder the listing didn't
 /// mark (free: SMB and NFS listings carry it), else `Volume::reached_node` (one
@@ -147,6 +149,9 @@ pub async fn descend_into(
     };
     let mut links_below_root = here.links_below_root;
     if marked_link {
+        if descent.node().is_none() && leads_to_a_folder_holding_it(volume, child).await {
+            return Ok(Descending::LoopsBack);
+        }
         let links_on_the_way = here.links_below_root + root_links.count(volume, root).await;
         if links_on_the_way >= MAX_LINKS_FOLLOWED_DOWN_ONE_PATH {
             log::info!(
@@ -161,6 +166,20 @@ pub async fn descend_into(
         descent,
         links_below_root,
     }))
+}
+
+/// Whether the link at `link` leads to the folder it really sits in, or to one above that.
+async fn leads_to_a_folder_holding_it(volume: &dyn Volume, link: &AppPath) -> bool {
+    let Some(folder) = link.parent() else {
+        return false;
+    };
+    let Some(to) = volume.resolved_path(link).await else {
+        return false;
+    };
+    volume
+        .resolved_path(folder)
+        .await
+        .is_some_and(|from| from.starts_with(&to))
 }
 
 impl RootLinks {

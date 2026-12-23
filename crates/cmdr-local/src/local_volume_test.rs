@@ -304,6 +304,30 @@ async fn reached_node_follows_a_link_to_the_folder_it_reaches() {
     }
 }
 
+/// `resolved_path` answers for where a link leads, which is how a synchronize run keeps what a
+/// link leads to: every link on the way followed, and nothing for a name that isn't there.
+#[tokio::test]
+async fn resolved_path_follows_every_link_on_the_way() {
+    let test_dir = AppTestDir::new("resolved_path_test");
+    let volume = volume_at(&test_dir);
+    volume.create_directory(&at(&volume, "real")).await.unwrap();
+    volume.create_directory(&at(&volume, "real/sub")).await.unwrap();
+
+    let sub = volume.resolved_path(&at(&volume, "real/sub")).await;
+    assert!(sub.is_some());
+    assert_eq!(volume.resolved_path(&at(&volume, "missing")).await, None);
+    // A Windows account without Developer Mode can't make the link.
+    if cmdr_fs::testing::can_create_symlinks() {
+        cmdr_fs::testing::symlink("real", test_dir.native().join("link")).unwrap();
+        cmdr_fs::testing::symlink("..", test_dir.native().join("real").join("up")).unwrap();
+        assert_eq!(volume.resolved_path(&at(&volume, "link/sub")).await, sub);
+        assert_eq!(
+            volume.resolved_path(&at(&volume, "real/up")).await,
+            volume.resolved_path(test_dir.app_path()).await
+        );
+    }
+}
+
 /// The test double a walk's loop guard is proven with (#2224) has to answer as the share does
 /// through every read a volume offers, or a walk that uses another one passes unproven: a link
 /// is the folder it leads to in each. One that leads back up is the kind a path can prove.

@@ -20,6 +20,16 @@ impl LocalPosixVolume {
         parent_across_links(&MachineLinks, path).await
     }
 
+    /// `realpath(3)`, less the Data volume's own prefix: a link through
+    /// `/System/Volumes/Data` names the same folder as one without it.
+    pub(super) async fn resolved_path_impl(&self, path: &AppPath) -> Option<AppPathBuf> {
+        let native = self.os_path(path).ok()?;
+        let real = spawn_blocking(move || cmdr_fs::disk::canonicalize(&native).ok())
+            .await
+            .expect("spawn_blocking canonicalize closure doesn't panic and the task is uncancelable")?;
+        app_path_at(&cmdr_fs::name_fold::without_data_volume(&real))
+    }
+
     /// `symlink(2)`: refuses an occupied name by itself, and stores the target
     /// as given. A filesystem with no links (exFAT, FAT) answers `EPERM`,
     /// `ENOTSUP`, or `EOPNOTSUPP`, all of which mean "can't hold it". The last two are one
@@ -56,6 +66,11 @@ async fn read_link_at(native: PathBuf) -> Result<Option<PathBuf>, VolumeError> {
     .expect("spawn_blocking read_link closure doesn't panic and the task is uncancelable")
 }
 
+/// The app path of what a link names, `None` where it has none.
+fn app_path_at(native: &Path) -> Option<AppPathBuf> {
+    AppPathBuf::from_native(native).ok()
+}
+
 /// The links of this machine's one tree, for a `..`: `readlink(2)` on any local path.
 struct MachineLinks;
 
@@ -72,6 +87,6 @@ impl LinkReader for MachineLinks {
 
     fn absolute_target(&self, target: &[u8]) -> Option<AppPathBuf> {
         use std::os::unix::ffi::OsStrExt;
-        AppPathBuf::from_native(Path::new(std::ffi::OsStr::from_bytes(target))).ok()
+        app_path_at(Path::new(std::ffi::OsStr::from_bytes(target)))
     }
 }

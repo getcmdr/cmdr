@@ -716,6 +716,10 @@ impl Volume for LocalPosixVolume {
         })
     }
 
+    fn resolved_path<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        Box::pin(self.resolved_path_impl(path))
+    }
+
     fn notify_mutation<'a>(
         &'a self,
         volume_id: &'a str,

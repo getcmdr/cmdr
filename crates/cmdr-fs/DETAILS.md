@@ -903,11 +903,12 @@ its own, so the kernel's 40-link limit never applies).
   such a walk needs on top, the node check on every folder it descends (the row's `node_id` for a folder the listing
   didn't mark, else `Volume::reached_node`, one call; a marked link's row names the link itself), the depth backstop
   only where listings hide links (`BackendKind::listings_mark_links`), a confirming `entry_kind` before an unmarked
-  folder is left out as a loop, and `MAX_LINKS_FOLLOWED_DOWN_ONE_PATH` (8) for a source that names no nodes. A repeated
-  node the stat calls a plain folder (a loop the server presents as a directory, or untrustworthy ids) is walked on as a
-  folder with no node, so the depth backstop bounds it, ❌ never on to the path limit; a real tree 128+ levels deep
-  under a repeated id is far rarer. Pinned by `link_walk_test.rs`. Each walk decides what a `LoopsBack` costs it (the
-  copy counts a skip; drag-out leaves the folder out).
+  folder is left out as a loop, and, for a source that names no nodes, where a marked link leads by path
+  (`Volume::resolved_path`), with `MAX_LINKS_FOLLOWED_DOWN_ONE_PATH` (8) behind it. A repeated node the stat calls a
+  plain folder (a loop the server presents as a directory, or untrustworthy ids) is walked on as a folder with no node,
+  so the depth backstop bounds it, ❌ never on to the path limit; a real tree 128+ levels deep under a repeated id is
+  far rarer. Pinned by `link_walk_test.rs`. Each walk decides what a `LoopsBack` costs it (the copy counts a skip;
+  drag-out leaves the folder out).
 
 Users: `cmdr-smb`'s `scan_recursive` (ids, depth where none), the network index's `walk_descends` (each row's `node_id`,
 depth from the volume's root where a row names none), and through `link_walk.rs` the cross-volume copy walk

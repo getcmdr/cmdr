@@ -672,9 +672,10 @@ with the preview and `scan_walk`.
 
 `parent_for_dot_dot` (Unix) answers a typed `..` as the kernel does: past a link, the TARGET's parent
 (`cmdr_fs::volume::dot_dot::parent_across_links`). It reads links anywhere on the machine (`to_native` then `readlink`),
-not under the volume's root alone, since a target can leave it. The Windows volume keeps the trait's lexical default on
-purpose: Win32 resolves `..` by text before the disk sees it, junctions and directory symlinks included (ran, the
-app-path plan's review round 3).
+not under the volume's root alone, since a target can leave it. `resolved_path` is the same reach for a whole path:
+`cmdr_fs::disk::canonicalize` on both platforms, less macOS's Data volume prefix, and it can leave the root too. The
+Windows volume keeps the trait's lexical default on purpose: Win32 resolves `..` by text before the disk sees it,
+junctions and directory symlinks included (ran, the app-path plan's review round 3).
 
 ## Changing attributes
 

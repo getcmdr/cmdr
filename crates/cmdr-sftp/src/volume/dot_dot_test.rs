@@ -62,6 +62,33 @@ async fn a_dot_dot_after_a_link_asks_the_server_and_lands_beside_the_target() {
     clean_scratch_deep(&volume, &dir).await;
 }
 
+/// Where a path really is, as the server resolves it: a copy tells a link back up its own path
+/// by this answer, since SFTP v3 names no nodes (#2224).
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
+async fn a_path_through_a_link_resolves_to_where_it_really_is() {
+    let (volume, dir) = linked_scratch("resolved-path").await;
+    let up = app_at(&volume, &format!("{dir}/real/dir/up"));
+    volume.create_symlink(&up, Path::new("..")).await.expect(FIXTURE);
+
+    let resolved = async |path: &str| volume.resolved_path(&app_at(&volume, &format!("{dir}{path}"))).await;
+    let real = resolved("/real").await;
+    assert!(real.is_some());
+    assert_eq!(
+        resolved("/real/dir/up").await,
+        real,
+        "a link back up leads to the folder above it"
+    );
+    assert_eq!(resolved("/x/link").await, resolved("/real/dir").await);
+    assert_ne!(resolved("/x/plain").await, real);
+
+    for link in ["/real/dir/up", "/x/link"] {
+        let link = app_at(&volume, &format!("{dir}{link}"));
+        volume.delete(&link).await.expect(FIXTURE);
+    }
+    clean_scratch_deep(&volume, &dir).await;
+}
+
 /// With no session there's nobody to ask: refused, ❌ never the lexical guess.
 #[tokio::test]
 async fn a_volume_with_no_session_refuses_rather_than_guessing() {

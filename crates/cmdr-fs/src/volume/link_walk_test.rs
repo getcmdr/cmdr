@@ -194,3 +194,76 @@ async fn a_row_with_no_node_asks_where_it_leads() {
     let (_, round_trips) = descend("/top/d", false, None).await;
     assert_eq!(round_trips, 1);
 }
+
+/// A server that names no nodes but says where a path really is (SFTP): `/top/d/up` leads to
+/// `/top`, `/top/d/aside` to a folder elsewhere. Counts the questions.
+#[derive(Default)]
+struct PathsOnlyServer {
+    resolved: AtomicUsize,
+}
+
+impl Volume for PathsOnlyServer {
+    fn name(&self) -> &str {
+        "Server"
+    }
+    fn root(&self) -> &AppPath {
+        AppPath::from_normalized("/").expect("a canonical literal")
+    }
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+    fn backend_kind(&self) -> BackendKind {
+        BackendKind::Sftp
+    }
+    fn list_directory<'a>(
+        &'a self,
+        _path: &'a AppPath,
+        _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        Box::pin(async { Ok(Vec::new()) })
+    }
+    fn get_metadata<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
+        Box::pin(async move { Ok(FileEntry::test_row("d", path.as_str(), true, false)) })
+    }
+    fn resolved_path<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        self.resolved.fetch_add(1, Ordering::Relaxed);
+        let real = match path.as_str() {
+            "/top/d/up" => at("/top"),
+            "/top/d/aside" => at("/top/elsewhere"),
+            _ => path.to_owned(),
+        };
+        Box::pin(async move { Some(real) })
+    }
+}
+
+/// With no node to compare, a link back up its own path is told by where it leads, on the first
+/// lap (a mirror cleared the only copy of a file for one, #2224). A link elsewhere is followed,
+/// and a plain folder asks nothing.
+#[tokio::test]
+async fn a_server_that_names_no_nodes_is_asked_where_a_link_leads() {
+    for (child, marked_link, loops_back, questions) in [
+        ("/top/d/up", true, true, 2),
+        ("/top/d/aside", true, false, 2),
+        ("/top/d/sub", false, false, 0),
+    ] {
+        let server = PathsOnlyServer::default();
+        let root = at("/top");
+        let here = walk_root(&server, &root).await;
+        let descending = descend_into(
+            &server,
+            &at(child),
+            marked_link,
+            None,
+            &here,
+            &root,
+            &mut RootLinks::default(),
+        )
+        .await
+        .expect("a folder the walk may decide on");
+        assert_eq!(matches!(descending, Descending::LoopsBack), loops_back, "{child}");
+        assert_eq!(server.resolved.load(Ordering::Relaxed), questions, "{child}");
+    }
+}

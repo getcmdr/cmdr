@@ -49,7 +49,7 @@ use crate::reading::{
 };
 use crate::space::{get_space_info_for_path, live_space_info_for_path, space_info_at_nearest_folder};
 pub use links::{LocalLink, remove_leaf};
-use paths::{native_of, not_an_app_path};
+use paths::{app_of, native_of, not_an_app_path};
 use rename::rename_native_exclusive;
 pub use rename::{rename_local_exclusive, rename_local_exclusive_at};
 
@@ -386,6 +386,14 @@ impl Volume for LocalWindowsVolume {
         let at = self.locate(path).ok();
         Box::pin(blocking("reached_node", move || {
             cmdr_fs::dir_read::hidden_loops::reached_node(&at?.os)
+        }))
+    }
+
+    /// The path the OS gives back for a handle that follows every link and junction.
+    fn resolved_path<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        let at = self.locate(path).ok();
+        Box::pin(blocking("resolved_path", move || {
+            app_of(&cmdr_fs::disk::canonicalize(&at?.os).ok()?).ok()
         }))
     }
 

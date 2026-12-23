@@ -508,6 +508,21 @@ pub trait Volume: Send + Sync {
         Box::pin(async { None })
     }
 
+    /// Where `path` really is: every link on the way followed, the last name's
+    /// included, as this volume spells it. `None` when the backend can't say, or
+    /// nothing is there.
+    ///
+    /// Asked before something is removed or left out because of where a link leads:
+    /// by [`link_walk::descend_into`] where [`reached_node`](Self::reached_node) has no
+    /// answer, and by a synchronize run, which must not remove the very thing a link
+    /// leads to. A place above the volume's root answers the root, which it holds.
+    fn resolved_path<'a>(
+        &'a self,
+        _path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Option<AppPathBuf>> + Send + 'a>> {
+        Box::pin(async { None })
+    }
+
     // ========================================
     // E2E test support (feature-gated)
     // ========================================
