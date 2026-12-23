@@ -678,6 +678,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Kontrollerar att originalen finns kvar…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
+  },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Återställer de gamla taggarna} one {Återställer de gamla taggarna på {countText} fil} other {Återställer de gamla taggarna på {countText} filer}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
     "sourceHash": "71e6947"

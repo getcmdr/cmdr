@@ -72,11 +72,12 @@ function buildReversalRow(
   reverses: NonNullable<OperationSnapshot['reverses']>,
   opType: OperationSnapshot['operationType'],
   status: OperationSnapshot['status'] = 'running',
+  phase: WriteProgressEvent['phase'] = 'rolling_back',
 ): OperationRow {
   const progress: WriteProgressEvent = {
     operationId: 'op-1',
     operationType: opType,
-    phase: 'rolling_back',
+    phase,
     currentFile: 'report.pdf',
     filesDone: 12,
     filesTotal: 1240,
@@ -334,6 +335,18 @@ describe('QueueRow', () => {
     // The inverse of a copy runs as a delete, and here that IS the honest word:
     // under-warning on this one would be the mirror-image lie.
     render({ row: buildReversalRow('copy', 'delete') })
+    expect(target.querySelector('.op-label')?.textContent.trim()).toBe('Deleting what it created')
+  })
+
+  it('says it is checking the originals while an undone compress does, and never Deleting', () => {
+    // The check can take minutes on a slow server, and it changes nothing.
+    render({ row: buildReversalRow('archiveEdit', 'delete', 'running', 'checking_originals') })
+    expect(target.querySelector('.op-label')?.textContent.trim()).toBe('Checking the originals')
+    expect(target.textContent).toContain('12 / 1,240')
+    expect(rollbackButton(), 'an undo offers no Rollback, its check included').toBeNull()
+
+    if (instance) void unmount(instance)
+    render({ row: buildReversalRow('archiveEdit', 'delete') })
     expect(target.querySelector('.op-label')?.textContent.trim()).toBe('Deleting what it created')
   })
 

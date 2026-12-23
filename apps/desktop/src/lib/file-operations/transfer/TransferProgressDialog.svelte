@@ -672,16 +672,16 @@
         {:else if reversalVariant !== null}
             <!-- Named by what the reversal DOES, with the scope the journal
                  already counted, so the title agrees with the confirmation the
-                 user answered a moment ago. It outranks every phase below: a
-                 reversal is `rolling_back` from its first frame, and it has no
-                 scan. -->
-            {tString(reversalTitleKey(reversalVariant), {
+                 user answered a moment ago, or by the check of a compress's
+                 originals while that runs. It outranks every phase below: a
+                 reversal reports no other, and it has no scan. -->
+            {tString(reversalTitleKey(reversalVariant, phase), {
                 count: filesTotal,
                 countText: formatInteger(filesTotal),
             })}
         {:else if isRollingBack}
             <!-- What the cleanup does to the files: removes a copy's, carries a move's back. -->
-            {tString(reversalTitleKey(rollback.variant))}
+            {tString(reversalTitleKey(rollback.variant, phase))}
         {:else if isCancelling || cancelEventReceived}
             {#if settleSlow}
                 {tString('fileOperations.transferProgress.titleCancellingSlow')}

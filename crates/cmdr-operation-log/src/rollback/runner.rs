@@ -158,7 +158,14 @@ impl From<VolumeError> for ActRefusal {
 
 /// Where a reversal stands, reported once per item so the bar moves without a
 /// scanning phase: the totals come off the journal before the first act.
+///
+/// Undoing a compress first checks everything it packed, which can take minutes, so that
+/// check reports positions of its own ([`checking_originals`](Self::checking_originals)).
 pub struct RollbackProgress<'a> {
+    /// `true` while looking at the originals a compress packed, before its archive may go:
+    /// the counts are then originals checked, of all of them, with no bytes, and nothing has
+    /// been reversed yet. `false`: the counts are the operation's items, as below.
+    pub checking_originals: bool,
     /// Items the reversal has finished considering — reversed AND skipped, since
     /// both are done being decided.
     pub files_done: u64,
@@ -216,7 +223,8 @@ pub trait RollbackRunner: Sync {
         None
     }
 
-    /// Report where the reversal stands. Called once per item; throttling to the
+    /// Report where the reversal stands. Called once per item, and once per original a
+    /// compress packed while those are checked; throttling to the
     /// operation's progress interval is the implementation's business, as is
     /// making sure the frame that reaches the total goes out.
     fn report_progress(&self, progress: RollbackProgress<'_>);
@@ -252,6 +260,7 @@ impl ProgressStand {
     pub(super) fn announce<P: StoredPath>(&self, runner: &dyn RollbackRunner, next: Option<&RollbackUnit<P>>) {
         let current_name = next.and_then(|unit| stored_leaf(removal_target(unit).1));
         runner.report_progress(RollbackProgress {
+            checking_originals: false,
             files_done: self.files_done,
             files_total: self.files_total,
             bytes_done: self.bytes_done,

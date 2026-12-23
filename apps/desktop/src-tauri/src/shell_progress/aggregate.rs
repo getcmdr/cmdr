@@ -199,8 +199,8 @@ impl Aggregate {
 /// measures nothing.
 ///
 /// - Scanning counts the work, so its totals are what it's FOR: no measure.
-/// - Rolling back undoes work: the bar holds still rather than read the undo
-///   as progress.
+/// - Rolling back undoes work, the check of a compress's originals before it
+///   included: the bar holds still rather than read the undo as progress.
 /// - The finishing phases have no denominator left; all their measured work is
 ///   done, so the step reads full.
 /// - Otherwise bytes, or files when no bytes move (a same-volume move), the
@@ -210,7 +210,9 @@ impl Aggregate {
 /// run: step 2 of 2 at half is three quarters.
 pub(crate) fn measured_fraction(event: &WriteProgressEvent) -> Option<f64> {
     let within_step = match event.phase {
-        WriteOperationPhase::Scanning | WriteOperationPhase::RollingBack => return None,
+        WriteOperationPhase::Scanning | WriteOperationPhase::CheckingOriginals | WriteOperationPhase::RollingBack => {
+            return None;
+        }
         WriteOperationPhase::FinishingCompression | WriteOperationPhase::FinishingTransfer => 1.0,
         _ if event.bytes_total > 0 => ratio(event.bytes_done, event.bytes_total),
         _ if event.files_total > 0 => ratio(event.files_done as u64, event.files_total as u64),
