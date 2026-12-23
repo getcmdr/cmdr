@@ -125,6 +125,8 @@ and each is capped by an LRU of its own; `ResolvedVolume.routed` says which one 
   (`ArchiveConfirmer::confirm_on_disk`, `confirm_remote`, one table snapshot per route); the manager forks local vs remote, and keeps the
   registration, the LRU, and the watch (its `statfs` and arming run on the blocking pool, fire and forget). A remote
   parent's archive id hashes the path as written, a local one's the canonical file; `forget_archive_index` tries both.
+  When a registered archive is reused and when it's made anew (its volume left): `crates/cmdr-archive/DETAILS.md`
+  § "Routing and lifecycle".
 - **❌ `resolve` never asks the disk on the executor** (`manager/routing_disk.rs`, #1182). A "local" parent includes an
   OS-mounted share, where the archive `stat` and sniff and the portal id's `canonicalize` can wait 30–120 s. `resolve`
   asks them through `RoutingDisk` on the blocking pool under `ROUTING_DISK_DEADLINE` (2 s, `blocking_with_timeout`).

@@ -387,9 +387,9 @@ impl VolumeManager {
     /// not land a route after `unregister_archives_no_longer_named` swept, which takes
     /// the same lock. An archive already registered under the id with ANOTHER format
     /// (a file replaced under its added name: a zip that became a 7z) is replaced, so
-    /// writability and the format follow the bytes. So is one minted over a parent that's no
-    /// longer the registered one (a share that dropped and came back), which would read
-    /// through the dead connection forever ([`still_serves`]).
+    /// writability and the format follow the bytes. So is one minted over a volume that has
+    /// left the registry (a share that dropped and came back), which would read
+    /// through the dead connection forever ([`still_serves`](Self::still_serves)).
     pub(super) fn register_archive(
         &self,
         archive_id: VolumeId,
@@ -414,7 +414,7 @@ impl VolumeManager {
         }
         if self
             .get(archive_id.as_str())
-            .is_some_and(|existing| !still_serves(&existing, format, &parent))
+            .is_some_and(|existing| !self.still_serves(&existing, format, &parent))
         {
             self.unregister(archive_id.as_str());
         }
@@ -465,6 +465,30 @@ impl VolumeManager {
             routed: Some(kind),
             unconfirmed: None,
         })
+    }
+
+    /// Whether an archive registered earlier can go on serving a route over `parent`: the
+    /// bytes still say its format, and the volume it reads through is still here. A share
+    /// that dropped and was mounted again is a new instance under the same id, and the old
+    /// one stays disconnected for good.
+    ///
+    /// ❗ That volume needn't be `parent`. The registry id names the FILE, and one file is
+    /// reachable through two live volumes (a zip in Dropbox or on a USB drive through that
+    /// drive's id, and through `root`, which a paste asks). Minting it again on each change
+    /// of asker would drop its password and parsed index every time. The one exception goes
+    /// one way: an archive read through an OS mount moves to the share's direct connection,
+    /// since the mount can hang.
+    fn still_serves(&self, existing: &Arc<dyn Volume>, format: ArchiveFormat, parent: &Arc<dyn Volume>) -> bool {
+        let Some(archive) = existing.as_any().downcast_ref::<ArchiveVolume>() else {
+            return true;
+        };
+        if archive.format() != format {
+            return false;
+        }
+        archive.reads_through(parent)
+            || self.list_volumes_with_handles().iter().any(|(_, live)| {
+                archive.reads_through(live) && (parent.supports_local_fs_access() || !live.supports_local_fs_access())
+            })
     }
 
     /// Records `id` as the most-recently-resolved archive and unregisters the
@@ -598,16 +622,6 @@ impl VolumeManager {
             }
         }
     }
-}
-
-/// Whether an archive registered earlier can go on serving: the bytes still say its format, and it
-/// reads through the `parent` registered now. A share that dropped and was mounted again is a new
-/// instance under the same id, and the old one stays disconnected for good.
-fn still_serves(existing: &Arc<dyn Volume>, format: ArchiveFormat, parent: &Arc<dyn Volume>) -> bool {
-    existing
-        .as_any()
-        .downcast_ref::<ArchiveVolume>()
-        .is_none_or(|archive| archive.format() == format && archive.reads_through(parent))
 }
 
 /// The format the archive volume `volume` was registered with, when it is one.

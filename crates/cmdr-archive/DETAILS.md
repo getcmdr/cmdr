@@ -498,11 +498,16 @@ site re-resolves: an evicted archive re-registers lazily on the next navigation 
 index re-parses on demand). No frontend refcount exists — the FE never holds an archive id, so there's nothing to
 refcount.
 
-**A registered archive is replaced when its parent was.** A share that drops and is mounted again is a new instance
-under the same volume id, and the old one stays disconnected for good. An `ArchiveVolume` holds the parent it was minted
-over, so `register_archive` mints it again when that's no longer the registered one (`still_serves`,
-`ArchiveVolume::reads_through`), as `restic_routing.rs` does for its views. The password entered for it goes too, so an
-encrypted archive asks again.
+**A registered archive is replaced when the volume it reads through left.** A share that drops and is mounted again is a
+new instance under the same volume id, and the old one stays disconnected for good. An `ArchiveVolume` holds the parent
+it was minted over, so `register_archive` mints it again when that one is no longer registered
+(`VolumeManager::still_serves`, `ArchiveVolume::reads_through`). The password entered for it goes too, so an encrypted
+archive asks again. Work already running keeps its own `Arc` of the old one.
+
+❗ The test is "still registered", ❌ never "the same volume as the asker's": the id names the file, and two live
+volumes reach one file (a zip in Dropbox or on a USB drive through that drive's id, and through `root`, which a paste
+asks), so the stricter test would drop the password on every change of asker. One exception, one way: an archive read
+through an OS mount moves to the share's direct connection.
 
 **Read-only write guards.** Because routing is path-based, the write seams that bypass `VolumeManager` guard themselves
 against an archive target: the local `copy`/`move`/`delete`/`trash` fast-paths and the cross-volume dest reject with

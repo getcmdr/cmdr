@@ -130,6 +130,78 @@ async fn an_archive_reads_through_the_volume_registered_now_after_its_share_came
     assert!(Arc::ptr_eq(&reopened, &again), "it's replaced once, then reused");
 }
 
+/// One file is reachable through two live volumes: a zip on a USB drive or in Dropbox through that
+/// drive's own id, and through `root`, which a paste or a drop asks (`stat_paths_kinds`). Both share
+/// the one archive, or each ask would drop the password the other one's pane was given.
+#[tokio::test]
+async fn an_archive_reached_through_two_live_volumes_keeps_its_password() {
+    let (_dir, zip) = dir_with_zip("bundle.zip");
+    let manager = VolumeManager::new();
+    for id in ["root", "usb"] {
+        let local = InMemoryVolume::new(id).with_local_fs_access();
+        manager.register(&test_volume_id(id), Arc::new(local));
+    }
+    let inner = at(&zip, "docs/readme.txt");
+
+    let in_the_pane = manager.resolve("usb", &inner).await.volume.expect("archive");
+    let pasted = manager.resolve("root", &inner).await.volume.expect("archive");
+    assert!(Arc::ptr_eq(&in_the_pane, &pasted));
+    let back = manager.resolve("usb", &inner).await.volume.expect("archive");
+    assert!(Arc::ptr_eq(&in_the_pane, &back));
+}
+
+/// A share is reachable through its direct connection and, by its mount path, through `root`. The
+/// archive goes over to the direct connection and stays there: the OS mount can hang.
+#[tokio::test]
+async fn an_archive_on_a_share_settles_on_the_direct_connection() {
+    let (_dir, zip) = dir_with_zip("bundle.zip");
+    // The registry id is the file's canonical path for a local parent and the path's text for a
+    // direct one, so they meet only on a canonical path.
+    let canonical = std::fs::canonicalize(zip.to_native().expect("native")).expect("canonical");
+    let zip = AppPathBuf::from_native_row(&canonical).expect("an app path");
+    let manager = VolumeManager::new();
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
+    let direct: Arc<dyn Volume> = Arc::new(remote_parent_with_zip(&zip).await);
+    manager.register(&test_volume_id("share"), Arc::clone(&direct));
+    let inner = at(&zip, "docs/readme.txt");
+
+    let through_the_mount = manager.resolve("root", &inner).await.volume.expect("archive");
+    assert!(!archive(&through_the_mount).reads_through(&direct));
+    let in_the_pane = manager.resolve("share", &inner).await.volume.expect("archive");
+    assert!(archive(&in_the_pane).reads_through(&direct));
+    let pasted = manager.resolve("root", &inner).await.volume.expect("archive");
+    assert!(Arc::ptr_eq(&in_the_pane, &pasted));
+}
+
+/// A route that took its parent before the share was swapped can land after a newer one did. It
+/// must not put the archive back on the volume that left.
+#[tokio::test]
+async fn a_late_route_over_the_old_volume_leaves_the_new_archive_alone() {
+    let zip = app_path!("/device/bundle.zip");
+    let manager = VolumeManager::new();
+    let id = test_volume_id("share");
+    let before: Arc<dyn Volume> = Arc::new(remote_parent_with_zip(zip).await);
+    let after: Arc<dyn Volume> = Arc::new(remote_parent_with_zip(zip).await);
+    manager.register(&id, Arc::clone(&after));
+    let inner = at(zip, "docs/readme.txt");
+    let current = manager.resolve("share", &inner).await.volume.expect("archive");
+
+    let late = manager.register_archive(
+        archive_volume_id_over(VolumeRoute::Archive, zip, |_| None),
+        "share",
+        before,
+        ArchiveFile::plain(zip.to_owned(), ArchiveFormat::Zip),
+        &inner,
+        RoutedKind::Archive,
+    );
+
+    let late = late.expect("registers").volume.expect("archive");
+    assert!(Arc::ptr_eq(&current, &late));
+}
+
 fn archive(volume: &Arc<dyn Volume>) -> &ArchiveVolume {
     volume.as_any().downcast_ref::<ArchiveVolume>().expect("an archive")
 }
