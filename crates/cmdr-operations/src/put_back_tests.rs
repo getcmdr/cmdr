@@ -82,6 +82,23 @@ impl Op {
         );
     }
 
+    /// Somebody's new file has the name, and the person's own is beside it, settled and named.
+    fn assert_beside_theirs(&self, kept: &[RecoveredOriginal]) {
+        assert_eq!(std::fs::read_to_string(self.name()).unwrap(), "theirs");
+        let beside = self.dir.join("notes (recovered).txt");
+        assert_eq!(std::fs::read_to_string(&beside).unwrap(), "mine");
+        assert_eq!(
+            kept,
+            [RecoveredOriginal::new(
+                &self.name(),
+                &beside,
+                KeptAsideReason::FolderTookName
+            )]
+        );
+        assert_eq!(self.asides(), Vec::<PathBuf>::new());
+        assert_eq!(self.ledger.live_paths(), Vec::<PathBuf>::new());
+    }
+
     fn assert_home(&self) {
         assert_eq!(std::fs::read_to_string(self.name()).unwrap(), "mine");
         assert_eq!(self.asides(), Vec::<PathBuf>::new());
@@ -150,17 +167,30 @@ fn a_displaced_entry_held_throughout_waits_at_its_aside_and_is_named() {
     op.assert_waits_at_its_aside(&kept);
 }
 
+/// ❗ The name went to somebody else during the wait: both files stay, and the person's is out of
+/// its hidden aside and named, ❌ never left there unsaid.
 #[test]
-fn a_new_file_at_a_displaced_entrys_name_stays_and_so_does_the_entry() {
+fn a_new_file_at_a_displaced_entrys_name_stays_and_the_entry_goes_beside_it() {
     let op = Op::new("put_back_entry_taken");
     let name = op.name();
     op.held_for(1, move || std::fs::write(&name, "theirs").unwrap());
-    // Nothing holds it by now: the name is taken, which is no "in use".
-    assert_eq!(op.undo_a_folder_over_it(), []);
-    assert_eq!(std::fs::read_to_string(op.name()).unwrap(), "theirs");
+    let kept = op.undo_a_folder_over_it();
+    op.assert_beside_theirs(&kept);
+}
+
+/// A refusal no wait cures leaves it at its aside, which the person hears too.
+#[test]
+fn a_displaced_entry_refused_for_another_reason_is_named_where_it_waits() {
+    let op = Op::new("put_back_entry_refused");
+    op.state
+        .put_back_waits
+        .script_local(|_| Some(io::Error::from(io::ErrorKind::PermissionDenied)));
+    let kept = op.undo_a_folder_over_it();
     let asides = op.asides();
-    assert_eq!(std::fs::read_to_string(&asides[0]).unwrap(), "mine");
-    assert_eq!(op.ledger.live_paths(), asides);
+    assert_eq!(op.ledger.live_paths(), asides, "its record waits for the sweep");
+    assert_eq!(kept.len(), 1);
+    assert_eq!(kept[0].kept_at, crate::wire_paths::engine_text(&asides[0]));
+    assert_ne!(kept[0].reason, KeptAsideReason::InUse);
 }
 
 /// A stopped copy keeps the half folder, so the file goes beside it. Held throughout, it
@@ -217,14 +247,12 @@ fn an_original_held_throughout_after_a_failed_landing_is_named_in_the_failure() 
 }
 
 #[test]
-fn a_new_file_at_the_name_of_a_failed_landing_stays_and_so_does_the_original() {
+fn a_new_file_at_the_name_of_a_failed_landing_stays_and_the_original_goes_beside_it() {
     let op = Op::new("put_back_landing_taken");
     let name = op.name();
     op.held_for(1, move || std::fs::write(&name, "theirs").unwrap());
     op.land_over_it_and_fail();
-    assert_eq!(std::fs::read_to_string(op.name()).unwrap(), "theirs");
-    assert_eq!(std::fs::read_to_string(&op.asides()[0]).unwrap(), "mine");
-    assert_eq!(op.kept(), []);
+    op.assert_beside_theirs(&op.kept());
 }
 
 #[test]

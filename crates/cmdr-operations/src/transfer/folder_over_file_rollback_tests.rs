@@ -11,6 +11,7 @@
 //! remove.
 
 use std::fs;
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -23,8 +24,13 @@ use super::super::types::{
     WriteSettledEvent, WriteSourceItemDoneEvent,
 };
 use super::copy::copy_files_with_progress_inner;
-use crate::testing::TestOperations;
+use crate::host::testing::{FakeVolumes, scratch_disk_root};
+use crate::rollback::Reversal;
+use crate::testing::{TestOperationLog, TestOperations};
+use crate::types::{KeptAsideReason, RecoveredOriginal};
 use cmdr_fs::testing::TestDir;
+use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
+use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
 
 /// Answers the folder→file clash with Overwrite (the explicit consent a blanket
 /// policy doesn't have), then asks for `then` as soon as the first leaf has
@@ -37,6 +43,8 @@ struct AnswerThenRollBack {
     then: OperationIntent,
     /// Presses Cancel again as the rollback starts.
     stops_the_rollback: bool,
+    /// A landed file somebody saves over as the rollback starts.
+    edits: Option<PathBuf>,
 }
 
 impl OperationEventSink for AnswerThenRollBack {
@@ -60,6 +68,11 @@ impl OperationEventSink for AnswerThenRollBack {
         }
         if e.phase == WriteOperationPhase::RollingBack && self.stops_the_rollback {
             self.state.intent().set_for_test(OperationIntent::Stopped);
+        }
+        if e.phase == WriteOperationPhase::RollingBack
+            && let Some(landed) = self.edits.as_ref().filter(|landed| landed.exists())
+        {
+            fs::write(landed, "edited by the person since").unwrap();
         }
         self.inner.emit_progress(e);
     }
@@ -104,6 +117,7 @@ fn a_rollback_mid_folder_over_file_overwrite_puts_the_file_back() {
         asked: AtomicBool::new(false),
         then: OperationIntent::RollingBack,
         stops_the_rollback: false,
+        edits: None,
     };
     let config = WriteOperationConfig {
         conflict_resolution: ConflictResolution::Stop,
@@ -229,6 +243,7 @@ fn a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder()
         asked: AtomicBool::new(false),
         then: OperationIntent::Stopped,
         stops_the_rollback: false,
+        edits: None,
     };
     let config = WriteOperationConfig {
         conflict_resolution: ConflictResolution::Stop,
@@ -262,10 +277,10 @@ fn a_stopped_folder_over_file_overwrite_keeps_the_users_file_beside_the_folder()
     assert_eq!(cancelled.len(), 1, "the stopped copy emits one terminal event");
     assert_eq!(
         cancelled[0].rollback.recovered,
-        vec![super::super::types::RecoveredOriginal::new(
+        vec![RecoveredOriginal::new(
             &dst_root.join("thing"),
             &dst_root.join("thing (recovered)"),
-            super::super::types::KeptAsideReason::FolderTookName,
+            KeptAsideReason::FolderTookName,
         )],
         "the cancel event names where the displaced original went"
     );
@@ -293,6 +308,7 @@ fn a_stopped_rollback_keeps_the_users_file_beside_the_folder() {
         asked: AtomicBool::new(false),
         then: OperationIntent::RollingBack,
         stops_the_rollback: true,
+        edits: None,
     };
     let config = WriteOperationConfig {
         conflict_resolution: ConflictResolution::Stop,
@@ -326,11 +342,140 @@ fn a_stopped_rollback_keeps_the_users_file_beside_the_folder() {
     assert_eq!(cancelled.len(), 1, "the stopped copy emits one terminal event");
     assert_eq!(
         cancelled[0].rollback.recovered,
-        vec![super::super::types::RecoveredOriginal::new(
+        vec![RecoveredOriginal::new(
             &dst_root.join("thing"),
             &dst_root.join("thing (recovered)"),
-            super::super::types::KeptAsideReason::FolderTookName,
+            KeptAsideReason::FolderTookName,
         )],
         "the cancel event names where the displaced original went"
+    );
+}
+
+/// A copy of the folder `thing` over the person's file `thing`, rolled back from its first file
+/// on.
+struct RolledBack {
+    engine: TestOperations,
+    log: TestOperationLog,
+    temp_dir: TestDir,
+    cancelled: WriteCancelledEvent,
+}
+
+impl RolledBack {
+    fn new(tag: &str, stops_the_rollback: bool, edited: bool) -> Self {
+        let log = TestOperationLog::new(tag);
+        let engine = TestOperations::journaling_into(&log);
+        let temp_dir = TestDir::new(tag);
+        let (src_root, dst_root) = (temp_dir.join("src"), temp_dir.join("dst"));
+        fs::create_dir_all(src_root.join("thing")).unwrap();
+        fs::create_dir_all(&dst_root).unwrap();
+        fs::write(src_root.join("thing/a.txt"), "source-a").unwrap();
+        fs::write(src_root.join("thing/b.txt"), "source-b").unwrap();
+        fs::write(dst_root.join("thing"), "the user's only copy").unwrap();
+
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(0)));
+        let id = OperationId::from_wire("op");
+        crate::journal::open_local_op(state.scope(), &id, OpKind::Copy, Initiator::User, 1, Some("root"));
+        let events = AnswerThenRollBack {
+            inner: CollectorEventSink::new(),
+            state: Arc::clone(&state),
+            asked: AtomicBool::new(false),
+            then: OperationIntent::RollingBack,
+            stops_the_rollback,
+            edits: edited.then(|| dst_root.join("thing").join("a.txt")),
+        };
+        copy_files_with_progress_inner(
+            &events,
+            "op",
+            &state,
+            &[src_root.join("thing")],
+            &dst_root,
+            &WriteOperationConfig {
+                conflict_resolution: ConflictResolution::Stop,
+                ..Default::default()
+            },
+        )
+        .expect_err("it was rolled back");
+        crate::journal::finalize_op(state.scope(), OpKind::Copy, ExecutionStatus::Canceled);
+        let cancelled = events.inner.cancelled.lock().unwrap().remove(0);
+        Self {
+            engine,
+            log,
+            temp_dir,
+            cancelled,
+        }
+    }
+
+    fn at(&self, name: &str) -> PathBuf {
+        self.temp_dir.join("dst").join(name)
+    }
+
+    /// The person's file is whole beside its name, and the ending says so.
+    fn assert_named_beside(&self) {
+        let beside = self.at("thing (recovered)");
+        assert_eq!(fs::read_to_string(&beside).unwrap(), "the user's only copy");
+        assert_eq!(
+            self.cancelled.rollback.recovered,
+            [RecoveredOriginal::new(
+                &self.at("thing"),
+                &beside,
+                KeptAsideReason::FolderTookName
+            )]
+        );
+    }
+
+    async fn roll_back_from_history(&self) -> RollbackReport {
+        let volumes = FakeVolumes::default();
+        volumes.register("root", scratch_disk_root());
+        let writer = self.log.writer();
+        let plan = rollback_operation(&volumes, writer, &OperationId::from_wire("op"), |_plan| Ok(()))
+            .expect("what the stop kept can be undone");
+        let reversal = Reversal::on(&self.engine, "folder-over-file-again");
+        execute_rollback(
+            &volumes,
+            writer,
+            &plan.original,
+            &plan.inverse_op_id,
+            Initiator::User,
+            reversal.runner(),
+        )
+        .await
+    }
+}
+
+/// ❗ A Rollback that ran whole keeps a landed file the person changed since, so its folder keeps
+/// the name. The file that folder displaced then has to come out of its hidden aside and be
+/// named, ❌ never wait there unsaid.
+#[test]
+fn a_rollback_that_keeps_an_edited_file_names_where_the_displaced_one_went() {
+    let rolled_back = RolledBack::new("folder_over_file_edited", false, true);
+    assert_eq!(
+        fs::read_to_string(rolled_back.at("thing").join("a.txt")).unwrap(),
+        "edited by the person since"
+    );
+    rolled_back.assert_named_beside();
+}
+
+/// Rolling back the rest from history takes the half folder and ❌ never the person's file beside
+/// it, which no row of the operation claims.
+#[test]
+fn a_second_rollback_removes_the_half_folder_and_leaves_the_recovered_file() {
+    let rolled_back = RolledBack::new("folder_over_file_again", true, false);
+    rolled_back.assert_named_beside();
+
+    // The copy blocks its thread on the clash, so only the second rollback runs in a runtime.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()
+        .unwrap();
+    let report = runtime.block_on(rolled_back.roll_back_from_history());
+
+    assert_eq!(report.skipped, 0, "{report:?}");
+    assert!(
+        fs::symlink_metadata(rolled_back.at("thing")).is_err(),
+        "the half folder is gone"
+    );
+    assert_eq!(
+        fs::read_to_string(rolled_back.at("thing (recovered)")).unwrap(),
+        "the user's only copy"
     );
 }

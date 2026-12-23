@@ -36,9 +36,9 @@ use super::mount_boundary::refuse_a_mount_inside;
 use super::put_back::{is_in_use, put_back_local};
 use super::state::WriteOperationState;
 use super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
-use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::StagingTemp;
 
+use super::displaced_entry::{DisplacedEntry, name_in_the_failure};
 pub(super) use super::displaced_entry::{displace_with_directory, rename_no_replace};
 
 /// What a write closure put at the staging path.
@@ -252,35 +252,15 @@ where
         //
         // Through the no-replace primitive, so putting the original back can't
         // itself destroy something that took the name while this write was in
-        // flight. That refusal lands in the `Err` arm below, which is already
-        // the right answer: the original keeps its record and the sweep gives
-        // it a real name. One something else holds is tried again first
-        // (`put_back.rs`), and the person hears where it waits if it stays held.
-        if let Some(aside) = &aside {
-            match put_back_local(state, aside.path(), dest) {
-                Ok(()) => {
-                    if let Some(record) = &aside_record {
-                        in_flight_temps::retire(state, record);
-                    }
-                }
-                Err(restore_err) => {
-                    name_if_held(state, &restore_err, dest, aside.path());
-                    state
-                        .scope()
-                        .host()
-                        .events()
-                        .error_report(OperationErrorReport::AsideStranded {
-                            attempt: AsideAttempt::LandingRestore {
-                                original: dest.to_path_buf(),
-                            },
-                            aside: aside.path().to_path_buf(),
-                            error: restore_err.to_string(),
-                        });
-                    if let Some(record) = aside_record {
-                        in_flight_temps::keep_for_arrival(state, record);
-                    }
-                }
-            }
+        // flight: the original goes beside it then. One something else holds is
+        // tried again first (`put_back.rs`). Wherever it ends up but home, the
+        // person hears.
+        if let (Some(aside), Some(record)) = (aside, aside_record) {
+            let attempt = AsideAttempt::LandingRestore {
+                original: dest.to_path_buf(),
+            };
+            let kept = DisplacedEntry::new(aside, dest, record, state).restore_reporting(attempt);
+            name_in_the_failure(state, kept);
         }
         discard_temp(state, &temp_record);
         // A destination that appeared underneath a non-replacing write is a
@@ -585,8 +565,19 @@ where
             // dest and rename the aside back.
             let restored =
                 restore_after_materialize_failure(state, aside_path, dest, |path| fs::symlink_metadata(path));
+            // Something took the name meanwhile: the original goes beside it.
+            if restored
+                .as_ref()
+                .is_err_and(|e| e.kind() == std::io::ErrorKind::AlreadyExists)
+            {
+                let kept = DisplacedEntry::new(aside, dest, record, state).keep_as_recovered_sibling();
+                name_in_the_failure(state, Some(kept));
+                return Err(e);
+            }
             if let Err(restore_err) = &restored {
-                name_if_held(state, restore_err, dest, aside_path);
+                let kept =
+                    is_in_use(restore_err).then(|| RecoveredOriginal::new(dest, aside_path, KeptAsideReason::InUse));
+                name_in_the_failure(state, kept);
                 state
                     .scope()
                     .host()
@@ -628,15 +619,6 @@ fn restore_after_materialize_failure(
         Err(e) => return Err(e),
     }
     put_back_local(state, aside, dest)
-}
-
-/// Notes an original that stays at `aside` because something else holds it, for the
-/// failure to name (`transfer_sides::transfer_stop_event`).
-fn name_if_held(state: &WriteOperationState, refused: &std::io::Error, original: &Path, aside: &Path) {
-    if is_in_use(refused) {
-        let kept = RecoveredOriginal::new(original, aside, KeptAsideReason::InUse);
-        state.kept_originals.lock_ignore_poison().push(kept);
-    }
 }
 
 /// Retires an aside's record when the thing that was meant to happen to it

@@ -259,9 +259,9 @@ pub(crate) struct CopyTransaction {
     /// lands leaf by leaf over the rest of the copy. `commit()` drops them; a
     /// reversal puts them back, after the dirs above it have been pruned.
     displaced: Vec<DisplacedEntry>,
-    /// Entries a reversal couldn't put back because something else holds them, for the
-    /// person to read. Their records wait for the sweep.
-    held_aside: Vec<RecoveredOriginal>,
+    /// Entries a reversal couldn't put back at their names (something else holds them, or
+    /// stands there), and where each is now, for the person to read.
+    not_home: Vec<RecoveredOriginal>,
     /// Set to `true` by `commit()` to prevent rollback on drop.
     committed: bool,
 }
@@ -272,7 +272,7 @@ impl CopyTransaction {
             created_files: Vec::new(),
             created_dirs: Vec::new(),
             displaced: Vec::new(),
-            held_aside: Vec::new(),
+            not_home: Vec::new(),
             committed: false,
         }
     }
@@ -298,11 +298,10 @@ impl CopyTransaction {
     /// so the order is what makes the restore land.
     ///
     /// Drains the list, so the `Drop` net that follows a reversal has nothing
-    /// left to redo. One that something else still holds is named by the commit
-    /// that follows ([`Self::commit_keeping_displaced_aside`]).
+    /// left to redo. One that didn't get home is named by the commit that follows ([`Self::commit_keeping_displaced_aside`]).
     pub(crate) fn restore_displaced(&mut self) {
         while let Some(displaced) = self.displaced.pop() {
-            self.held_aside.extend(displaced.restore());
+            self.not_home.extend(displaced.restore());
         }
     }
 
@@ -382,12 +381,13 @@ impl CopyTransaction {
     /// restoring it has nowhere to go. So it becomes a sibling, and the caller
     /// names it in the failure the user reads.
     ///
-    /// A rollback ends here too. One that ran whole has put every entry back, so what's
-    /// left to name is what something else still held; one the person stopped left
-    /// folders standing on entries' names, exactly like a stopped copy.
+    /// A rollback ends here too. One that ran whole tried to put every entry back, so
+    /// what's left to name is what didn't get there: something else held it, or its folder
+    /// stayed for a file changed since. One the person stopped left folders standing on
+    /// entries' names, exactly like a stopped copy.
     pub(crate) fn commit_keeping_displaced_aside(mut self) -> Vec<RecoveredOriginal> {
         self.committed = true;
-        let mut kept = std::mem::take(&mut self.held_aside);
+        let mut kept = std::mem::take(&mut self.not_home);
         kept.extend(self.displaced.drain(..).map(DisplacedEntry::keep_as_recovered_sibling));
         kept
     }
