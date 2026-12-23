@@ -33,8 +33,8 @@ const ENABLED_ENV: &str = "CMDR_MCP_ENABLED";
 /// Whether this build lets the environment say whether agents reach Cmdr. Every variable is
 /// readable in every build, so a release build ignoring this one is what keeps an environment
 /// variable (settable for every process at once, `launchctl setenv`) from switching agents on past
-/// the person. The same guard as direct mode's (`tools::policy::E2E_HONORED`).
-const ENV_HONORED: bool = crate::tools::policy::E2E_HONORED;
+/// the person. The same guard as direct mode's (`test_mode::E2E_HONORED`).
+const ENV_HONORED: bool = crate::test_mode::E2E_HONORED;
 
 /// Pure: whether a door is on. The environment's say (`CMDR_MCP_ENABLED`) counts only where
 /// `env_honored`; then the stored setting; then the build's default. Passed `ENV_HONORED` in so a

@@ -53,7 +53,7 @@ fn real_facts() -> Facts {
     Facts {
         os,
         group: platform::own_group(),
-        e2e_honored: crate::tools::policy::E2E_HONORED,
+        e2e_honored: crate::test_mode::E2E_HONORED,
         // Only Linux needs the probe, and it writes a probe item to the Secret Service, so no other OS asks.
         secret_service: os == Os::Linux && platform::secret_service_answers(),
     }
