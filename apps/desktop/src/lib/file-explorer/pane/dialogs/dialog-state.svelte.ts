@@ -122,7 +122,14 @@ const log = getAppLogger('fileExplorer')
  */
 export function retryPropsFrom(props: TransferProgressPropsData): TransferProgressPropsData | null {
   if (holdsCompressPassword(props)) return null
-  return { ...props, previewId: null, preKnownConflicts: undefined, mcpRequestId: undefined, initiator: 'user' }
+  return {
+    ...props,
+    previewId: null,
+    preKnownConflicts: undefined,
+    warnedOfLostStreams: undefined,
+    mcpRequestId: undefined,
+    initiator: 'user',
+  }
 }
 
 /** A trash of `paths` (the items a cloud drive refused) allowed to ask Finder, from the props of
@@ -935,6 +942,7 @@ export function createDialogState(deps: DialogStateDeps) {
       compressPassword,
       compressEncryptFilenames,
       compressMovesSources,
+      warnedOfLostStreams,
       newName,
       renameInPlace,
       startInBackground,
@@ -973,6 +981,7 @@ export function createDialogState(deps: DialogStateDeps) {
           ? { compressPassword, ...(compressEncryptFilenames ? { compressEncryptFilenames } : {}) }
           : {}),
         ...(operationType === 'compress' && compressMovesSources ? { compressMovesSources: true } : {}),
+        ...(operationType === 'move' && warnedOfLostStreams ? { warnedOfLostStreams: true } : {}),
         fileCount: transferDialogProps.fileCount,
         folderCount: transferDialogProps.folderCount,
         mcpRequestId,

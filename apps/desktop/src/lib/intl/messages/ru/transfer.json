@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "{count, plural, one {{countText} объект остался} few {{countText} объекта остались} many {{countText} объектов остались} other {{countText} объекта остались}} в {scope, select, manyFolders {папке {folderName} и других исходных папках} other {папке {folderName}}}: на целевом диске нельзя сохранить дополнительные данные других приложений (альтернативные потоки данных) {count, plural, one {этого объекта} few {этих объектов} many {этих объектов} other {этих объектов}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr не удалось подтвердить, что копии полностью записаны на диск {volumeName}. Если диск отсоединили или он выходит из строя, проверьте копии, прежде чем на них полагаться.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

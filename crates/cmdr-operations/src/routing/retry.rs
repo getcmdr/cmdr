@@ -12,7 +12,7 @@
 //! retained failure.
 //!
 //! **A retry is a NEW operation**, with the same sources, destination, and
-//! conflict policy, and four things reset, the same four the foreground's
+//! conflict policy, and five things reset, the same five the foreground's
 //! `retryPropsFrom` resets (❗ keep the two in step):
 //!
 //! - **No preview**: the backend refuses a second claim on one preview, and the
@@ -24,6 +24,8 @@
 //! - **No source binding**: the binding is a promise to whoever started the
 //!   original (`source_binding.rs`), and the person clicking Retry is looking at
 //!   the row, not at that promise.
+//! - **No warning about lost data** (`warned_of_lost_streams`): the dialog that
+//!   showed it is long gone, so a move keeps what the destination can't store.
 //!
 //! Everything else a start does, the retry does too, because it IS a start: it
 //! queues behind a busy lane like any operation, and one that waited checks its
@@ -82,6 +84,7 @@ impl RetryRecipe {
         VolumeCopyConfig {
             preview_id: None,
             pre_known_conflicts: Vec::new(),
+            warned_of_lost_streams: false,
             ..self.config.clone()
         }
     }
@@ -181,6 +184,7 @@ mod tests {
             pre_known_conflicts: vec!["a.txt".into()],
             leaves: crate::types::TransferLeaves::single("renamed.txt"),
             conflict_resolution: crate::types::ConflictResolution::Skip,
+            warned_of_lost_streams: true,
             ..VolumeCopyConfig::default()
         };
         let recipe = RetryRecipe {
@@ -197,6 +201,7 @@ mod tests {
 
         assert_eq!(retry.preview_id, None);
         assert!(retry.pre_known_conflicts.is_empty());
+        assert!(!retry.warned_of_lost_streams, "no warning is on screen at a Retry");
         assert_eq!(retry.leaves, crate::types::TransferLeaves::single("renamed.txt"));
         assert_eq!(retry.conflict_resolution, crate::types::ConflictResolution::Skip);
     }

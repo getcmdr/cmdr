@@ -61,26 +61,26 @@ describe('the extra data a destination can’t store', () => {
     flushSync()
     await settle()
     expect(findStreamLeftBehind).toHaveBeenCalledWith({ previewId: 'scan-1', volumeId: 'stick', path: 'D:/' })
-    expect(streams.example).toBe('ads.txt')
+    expect(streams.warning?.example).toBe('ads.txt')
   })
 
   it('forgets the answer once another destination is typed, until that one answers', async () => {
     findStreamLeftBehind.mockResolvedValueOnce('ads.txt').mockResolvedValueOnce(null)
     const { deps, streams } = track()
     await settle()
-    expect(streams.example).toBe('ads.txt')
+    expect(streams.warning?.example).toBe('ads.txt')
     deps.path = 'C:/backup'
     flushSync()
-    expect(streams.example).toBeNull()
+    expect(streams.warning).toBeNull()
     await settle()
-    expect(streams.example).toBeNull()
+    expect(streams.warning).toBeNull()
   })
 
   it('says nothing when the question gets no answer', async () => {
     findStreamLeftBehind.mockRejectedValue(new Error('no backend'))
     const { streams } = track()
     await settle()
-    expect(streams.example).toBeNull()
+    expect(streams.warning).toBeNull()
   })
 
   it('asks nothing where no file holds such data', async () => {

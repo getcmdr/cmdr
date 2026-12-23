@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: цільовий диск не може зберігати додаткові дані інших програм (альтернативні потоки даних) {count, plural, one {цього елемента} few {цих елементів} many {цих елементів} other {цих елементів}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr не вдалося підтвердити, що копії повністю записано на диск «{volumeName}». Якщо диск відʼєднали або він виходить з ладу, перевірте копії, перш ніж на них покладатися.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

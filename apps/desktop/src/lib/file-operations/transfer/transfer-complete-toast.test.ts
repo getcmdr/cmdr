@@ -555,6 +555,7 @@ describe('composeTransferCompleteToast', () => {
             changedCount: 0,
             unprovenCount: 0,
             notHeldCount: 0,
+            streamsKeptCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -576,6 +577,7 @@ describe('composeTransferCompleteToast', () => {
             changedCount: 0,
             unprovenCount: 0,
             notHeldCount: 0,
+            streamsKeptCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -597,6 +599,7 @@ describe('composeTransferCompleteToast', () => {
             changedCount: 0,
             unprovenCount: 0,
             notHeldCount: 0,
+            streamsKeptCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 2,
@@ -620,6 +623,7 @@ describe('composeTransferCompleteToast', () => {
             changedCount: 2,
             unprovenCount: 0,
             notHeldCount: 0,
+            streamsKeptCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -641,6 +645,7 @@ describe('composeTransferCompleteToast', () => {
             changedCount: 1,
             unprovenCount: 0,
             notHeldCount: 0,
+            streamsKeptCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 2,
@@ -650,6 +655,51 @@ describe('composeTransferCompleteToast', () => {
         'Moved 3 folders. 1 item appeared in Work and other source folders during the move and stays there. ' +
           '1 item changed during the move and stays in Work and other source folders.',
       )
+    })
+
+    it('counts the originals a drive can’t store all of, which nobody was warned about', () => {
+      const moved = (streamsKeptCount: number) =>
+        composeTransferCompleteToast({
+          operationType: 'move',
+          filesProcessed: 4,
+          filesSkipped: 0,
+          fileCount: 3,
+          folderCount: 0,
+          appearedDuringMove: {
+            itemCount: 0,
+            changedCount: 0,
+            unprovenCount: 0,
+            notHeldCount: 0,
+            streamsKeptCount,
+            archiveUnconfirmed: false,
+            folderName: 'Work',
+            folderCount: 1,
+          },
+        })
+      expect(moved(1)).toBe(
+        'Moved 3 files. 1 item stays in Work: the destination drive can’t store its extra data from other apps (alternate data streams).',
+      )
+      expect(moved(2)).toContain('2 items stay in Work: the destination drive can’t store their extra data')
+    })
+
+    it('says after a move into a zip which originals the archive has no place for', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'archive_edit',
+          filesProcessed: 4,
+          filesSkipped: 0,
+          appearedDuringMove: {
+            itemCount: 0,
+            changedCount: 0,
+            unprovenCount: 0,
+            notHeldCount: 2,
+            streamsKeptCount: 0,
+            archiveUnconfirmed: false,
+            folderName: 'Work',
+            folderCount: 1,
+          },
+        }),
+      ).toContain('2 items stay in Work: the archive doesn’t hold their tags or other attributes.')
     })
 
     it('says nothing when the move took everything', () => {
@@ -739,6 +789,7 @@ describe('the note about metadata the destination couldn’t keep', () => {
           changedCount: 0,
           unprovenCount: 0,
           notHeldCount: 0,
+          streamsKeptCount: 0,
           archiveUnconfirmed: false,
           folderName: 'Work',
           folderCount: 1,
@@ -977,6 +1028,7 @@ describe('a "Move into the archive" delete that kept originals', () => {
     changedCount: 0,
     unprovenCount: 0,
     notHeldCount: 0,
+    streamsKeptCount: 0,
     archiveUnconfirmed: false,
     folderName: 'Work',
     folderCount: 1,
@@ -1057,6 +1109,11 @@ describe('a "Move into the archive" delete that kept originals', () => {
     expect(keptWith({ notHeldCount: 1 })).toBe(
       '1 item stays in Work: the archive doesn’t hold its tags or other attributes.',
     )
+    const back = withPlatform('windows')
+    expect(keptWith({ notHeldCount: 1 })).toBe(
+      '1 item stays in Work: the archive doesn’t hold its extra data from other apps (alternate data streams) or other attributes.',
+    )
+    back()
     expect(keptWith({ changedCount: 1, notHeldCount: 2, folderCount: 2 })).toBe(
       '1 item changed during the move and stays in Work and other source folders. 2 items stay in Work and other source folders: the archive doesn’t hold their tags or other attributes.',
     )

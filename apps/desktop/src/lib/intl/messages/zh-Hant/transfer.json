@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：目標磁碟機無法儲存這些項目上其他 App 的額外資料（替代資料流）。",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr 無法確認副本已完整寫入 {volumeName}。如果磁碟機曾被拔掉，或可能快壞了，請先檢查這些副本，確認沒問題再使用。",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

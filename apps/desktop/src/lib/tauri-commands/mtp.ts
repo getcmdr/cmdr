@@ -179,6 +179,9 @@ export interface VolumeCopyConfig {
   /** Compress only: remember how each source looked when it was read, for a delete that names
    *  this compress (`WriteOperationConfig.packedBy`). */
   rememberOriginals?: boolean
+  /** Move only: the person confirmed with the dialog's line about extra data the destination can't
+   *  store on screen. Absent, the move keeps every original that would lose some. */
+  warnedOfLostStreams?: boolean
 }
 
 /** Input for source item in conflict scanning. */

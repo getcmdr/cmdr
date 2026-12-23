@@ -100,6 +100,8 @@
         preKnownConflicts?: string[]
         /** Copy, move, compress: the setup dialog's "skip system clutter files" answer. */
         osJunkFiles?: OsJunkFiles
+        /** Move only: the person was told what the move loses at the destination. */
+        warnedOfLostStreams?: boolean
         /** Copy only: `proceed` when the person chose "Copy anyway" after a space shortfall. */
         spaceShortfall?: SpaceShortfall
         /** Trash only: the person's "Ask Finder to delete" (`../delete/ask-finder.ts`). */
@@ -165,6 +167,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        warnedOfLostStreams,
         spaceShortfall,
         askFinderToTrash,
         compressPassword,
@@ -281,6 +284,7 @@
         conflictResolution,
         preKnownConflicts,
         osJunkFiles,
+        warnedOfLostStreams,
         spaceShortfall,
         askFinderToTrash,
         compressPassword,

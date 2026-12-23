@@ -79,6 +79,10 @@
   "@transfer.notHeldByArchive": {
     "sourceHash": "3aaca35"
   },
+  "transfer.notHeldByDrive": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: ổ đĩa đích không lưu được dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) đi kèm {count, plural, other {mục đó}}.",
+  "@transfer.notHeldByDrive": {
+    "sourceHash": "fd045de"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr chưa xác nhận được các bản sao đã được ghi đầy đủ vào {volumeName}. Nếu ổ đĩa đã bị rút ra hoặc đang trục trặc, hãy kiểm tra các bản sao trước khi dựa vào chúng.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"

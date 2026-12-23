@@ -95,6 +95,7 @@ describe('dispatchTransferOperation: routing', () => {
         preKnownConflicts: [],
         compressionLevel: 6,
         osJunkFiles: 'include',
+        warnedOfLostStreams: false,
       },
       'user',
     )
@@ -348,6 +349,17 @@ it('forwards a Move target name to the volume engine', async () => {
     expect.objectContaining({ destinationName: 'renamed.txt' }),
     'user',
   )
+})
+
+describe('dispatchTransferOperation: extra data the destination can’t store (#2325)', () => {
+  const sent = () => vi.mocked(moveBetweenVolumes).mock.lastCall?.[4]?.warnedOfLostStreams
+
+  it('tells a move that the person was warned only when they were', async () => {
+    await dispatchTransferOperation(makeConfig({ operationType: 'move', warnedOfLostStreams: true }))
+    expect(sent()).toBe(true)
+    await dispatchTransferOperation(makeConfig({ operationType: 'move' }))
+    expect(sent()).toBe(false)
+  })
 })
 
 describe('dispatchTransferOperation: OS junk files (#314)', () => {

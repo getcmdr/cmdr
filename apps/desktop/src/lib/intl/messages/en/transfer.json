@@ -212,6 +212,18 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {item} other {items}} {count, plural, one {stays} other {stay}} in {scope, select, manyFolders {{folderName} and other source folders} other {{folderName}}}: the destination drive can’t store {count, plural, one {its} other {their}} extra data from other apps (alternate data streams).",
+  "@transfer.notHeldByDrive": {
+    "description": "Sentence in the toast after a move to a drive that holds file contents alone (a FAT or exFAT USB stick), only on Windows. Some originals had an alternate data stream: a Windows feature that lets an app keep its own hidden data beside a file. The files themselves arrived whole on the drive. A move would normally delete the originals, and that extra data with them, so Cmdr kept those originals where they were: the user has them in both places. Nothing went wrong and nothing is lost, so keep it calm. Follows the move’s own sentence (“Moved 3 files.”). Word \"N items stay in X\" as in transfer.notHeldByArchive, and the extra data as in transfer.metadataClass.alternateStreams.",
+    "placeholders": {
+      "countText": "number of items kept in the source, ready to drop into the sentence (e.g. 1,234)",
+      "count": "the same number of items (decides singular or plural for the noun, the verb, and the pronoun)",
+      "scope": "\"manyFolders\" when several source folders held items like this, anything else for one",
+      "folderName": "the name of the source folder holding the items, the first one when there are several"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
+  },
   "transfer.durabilityUnconfirmed": "Cmdr couldn’t confirm the copies are fully written to {volumeName}. If the drive was unplugged or is failing, check them before you rely on them.",
   "@transfer.durabilityUnconfirmed": {
     "description": "Warning shown in its own pop-up notice (toast) right after a copy finishes, when Cmdr's last step, asking the drive to confirm everything is physically written, didn't get a confirmation. Every file arrived, but they might not survive the drive being unplugged or losing power. Calm and honest: it doesn't say anything was lost. \"Cmdr\" is the product name. Avoid the words \"error\" and \"failed\". Stays on screen until the person closes it.",

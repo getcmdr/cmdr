@@ -303,7 +303,7 @@ function leftBehindInCompletion(
 }
 
 /** What a move left in the source, a sentence per kind: what appeared there, what changed, what may have, then
- *  what the archive can't hold all of. */
+ *  what the archive or the destination's drive can't hold all of. */
 function leftBehindSentences(left: AppearedDuringMove | null | undefined): string[] {
   if (!left) return []
   const where = { scope: left.folderCount > 1 ? 'manyFolders' : 'oneFolder', folderName: left.folderName }
@@ -341,6 +341,15 @@ function leftBehindSentences(left: AppearedDuringMove | null | undefined): strin
         ...where,
         countText: formatNumber(left.notHeldCount),
         count: left.notHeldCount,
+      }),
+    )
+  }
+  if (left.streamsKeptCount > 0) {
+    sentences.push(
+      tString('transfer.notHeldByDrive', {
+        ...where,
+        countText: formatNumber(left.streamsKeptCount),
+        count: left.streamsKeptCount,
       }),
     )
   }

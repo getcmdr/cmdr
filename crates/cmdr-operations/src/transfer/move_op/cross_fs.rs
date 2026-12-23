@@ -784,6 +784,12 @@ pub(super) fn move_with_staging(
         &scan_result,
         skipped_source_paths,
     );
+    // Nobody saw the dialog's line about the extra data this drive can't store.
+    let sweep = if config.warned_of_lost_streams {
+        sweep
+    } else {
+        sweep.sparing_streams(destination)
+    };
     let delete_result = delete_sources_after_move(events, operation_id, state, sources, files_done, &sweep, &locked);
 
     // The apart folders Phase 3 emptied go first, or the `remove_dir` below refuses.
@@ -826,6 +832,9 @@ pub(super) fn move_with_staging(
         }
     };
 
+    if !config.warned_of_lost_streams && !state.destination_streams.keeps_all_at(destination) {
+        state.metadata_losses.streams_stayed_with_their_originals();
+    }
     // Emit completion. The move succeeded; anything the sweep left behind rides
     // along as typed data, so the toast can say what stayed and where.
     events.emit_complete(WriteCompleteEvent {

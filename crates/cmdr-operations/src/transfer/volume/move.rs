@@ -154,6 +154,7 @@ impl crate::Operations {
                 leaves: config.leaves.rebased(|p| super::on_local_root(&src_root, p)),
                 source_kinds: config.source_kinds,
                 os_junk_files: config.os_junk_files,
+                warned_of_lost_streams: config.warned_of_lost_streams,
                 // ❗ Carried, or a local↔local move forgets it was started with
                 // its answers and parks on a person after all.
                 answers: config.answers,

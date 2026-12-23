@@ -610,6 +610,10 @@
     } as const
     const targetRefusal = $derived(pathError || !destExists.refusal ? null : tString(REFUSAL_KEY[destExists.refusal]))
 
+    /** The line about extra data the destination can't store, as it's on screen: what the person was
+     *  told by the time they confirmed. */
+    const streamsLine = $derived(pathError || targetRefusal ? null : leftBehindStreams.warning)
+
     // Inline path warning beneath the box (red path error always wins). Copy/move:
     // "folder will be created" (backend auto-creates via `create_directory_all`),
     // unless the folder takes no writes, where that would be a promise the transfer
@@ -796,11 +800,13 @@
     }
 
     /** Resolves `true` once the press reached `onConfirm`, `false` when a guard
-     *  stopped it (an MCP `dialog_confirm` answers the agent from that). */
-    async function handleConfirm({
-        startInBackground = false,
-        mcpRequestId: confirmRequestId,
-    }: ConfirmOptions = {}): Promise<boolean> {
+     *  stopped it (an MCP `dialog_confirm` answers the agent from that).
+     *  `warnedBy`: the `streamsLine` of a move the PERSON confirmed under it. Without one, the
+     *  move keeps every original that would lose something. */
+    async function handleConfirm(
+        { startInBackground = false, mcpRequestId: confirmRequestId }: ConfirmOptions = {},
+        warnedBy: typeof streamsLine = null,
+    ): Promise<boolean> {
         // A refused source can't be read, so there's nothing to confirm. A confirm that
         // beats the refusal (MCP `dialog_confirm`) reaches the backend, which refuses it typed.
         // The password gate is here, not only on the buttons, so an MCP `dialog_confirm` can't
@@ -831,7 +837,7 @@
         if (isSameVolumeMove) {
             scan.cancelPreview()
             dispatched = true
-            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields })
+            confirmTransfer({ previewId: null, startInBackground, confirmRequestId, compressFields, warnedBy: null })
             return true
         }
         // Wait for `startScanPreview` so `previewId` is non-null on a fast
@@ -855,7 +861,7 @@
         // ❌ Never dispatch past this line after a cancel: the preview is freed and the person said no.
         if (backedOut()) return false
         dispatched = true
-        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields })
+        confirmTransfer({ previewId: scan.previewId, startInBackground, confirmRequestId, compressFields, warnedBy })
         return true
     }
 
@@ -864,12 +870,15 @@
         startInBackground,
         confirmRequestId,
         compressFields,
+        warnedBy,
     }: {
         previewId: string | null
         startInBackground: boolean
         confirmRequestId: string | undefined
         /** The password (and 7z filename choice) as the gate saw them; empty for an unprotected compress or any other op. */
         compressFields: ReturnType<CompressOptions['forConfirm']>
+        /** `handleConfirm`'s. */
+        warnedBy: typeof streamsLine
     }) {
         onConfirm({
             destination: targetPath,
@@ -882,6 +891,10 @@
             // Rename mode shows no toggle: a rename leaves nothing out, whatever the default.
             osJunkFiles: isRenameMode ? 'include' : osJunkFilesFor(skipOsJunkFiles),
             ...compressFields,
+            // Only while it's still the same warning: the box may have settled on another drive.
+            ...(activeOperationType === 'move' && warnedBy !== null && warnedBy === streamsLine
+                ? { warnedOfLostStreams: true }
+                : {}),
             ...(isRenameMode ? { newName: renameTarget.leaf } : {}),
             ...(activeOperationType === 'move' &&
             isRenameInPlace({ target: namedTarget, sourcePath: sourcePaths[0], sourceVolumeId })
@@ -931,7 +944,9 @@
      */
     function confirmFromUser(options: ConfirmOptions = {}) {
         if (targetRefusal) return
-        void handleConfirm(options)
+        // Taken at the press: a line that shows up while the confirm waits warned nobody, and a
+        // copy's line says nothing about losing anything.
+        void handleConfirm(options, activeOperationType === 'move' ? streamsLine : null)
     }
 
     function handleKeydown(event: KeyboardEvent) {
@@ -1088,11 +1103,11 @@
                             })}
                         </p>
                     {/if}
-                    {#if !pathError && !targetRefusal && leftBehindStreams.example !== null}
+                    {#if streamsLine}
                         <p class="path-warning type-small" role="status" data-left-behind-streams>
                             {tString('fileOperations.transferDialog.streamsLeftBehind', {
                                 verb: activeOperationType,
-                                example: leftBehindStreams.example,
+                                example: streamsLine.example,
                             })}
                         </p>
                     {/if}

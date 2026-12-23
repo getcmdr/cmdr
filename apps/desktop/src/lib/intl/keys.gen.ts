@@ -7066,6 +7066,7 @@ export type MessageKey =
   | 'transfer.metadataLeftBehind'
   | 'transfer.movedPhrase'
   | 'transfer.notHeldByArchive'
+  | 'transfer.notHeldByDrive'
   | 'transfer.skipReason.brokenLink'
   | 'transfer.skipReason.changed'
   | 'transfer.skipReason.folderNotEmpty'

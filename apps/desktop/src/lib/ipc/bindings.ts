@@ -2378,6 +2378,13 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2449,6 +2456,13 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2520,6 +2534,13 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2587,6 +2608,13 @@ export const commands = {
        *  (`WriteOperationConfig::packed_by`).
        */
       rememberOriginals?: boolean
+      /**
+       *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+       *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+       *  was told, and the move keeps every original that would lose some
+       *  (`appearedDuringMove.streamsKeptCount` counts them).
+       */
+      warnedOfLostStreams?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -9141,10 +9169,17 @@ export type AppearedDuringMove = {
   unprovenCount: number
   /**
    *  How many originals stayed because they wear something the archive doesn't hold: Finder
-   *  tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
-   *  delete of a compress's originals counts these.
+   *  tags, a comment, a custom icon, a resource fork, being hidden or locked, or Windows'
+   *  alternate data streams. Counted by the delete of a compress's originals and by a move into
+   *  a zip.
    */
   notHeldCount: number
+  /**
+   *  How many originals a move left where they were because the destination's drive can't store
+   *  their alternate data streams, and the person confirmed without having been told
+   *  (`VolumeCopyConfig::warned_of_lost_streams`). Their contents did arrive.
+   */
+  streamsKeptCount: number
   /**
    *  Only the delete of a compress's originals sets it: the archive they went into wasn't
    *  found as that compress made it (deleted, replaced, or its drive gone), so every one of
@@ -30968,6 +31003,13 @@ export type VolumeCopyConfig = {
    *  (`WriteOperationConfig::packed_by`).
    */
   rememberOriginals?: boolean
+  /**
+   *  Move only: the transfer dialog's line about extra data the destination's drive can't store
+   *  (alternate data streams) was on screen when the person confirmed. Absent, or `false`, nobody
+   *  was told, and the move keeps every original that would lose some
+   *  (`appearedDuringMove.streamsKeptCount` counts them).
+   */
+  warnedOfLostStreams?: boolean
 }
 
 /**

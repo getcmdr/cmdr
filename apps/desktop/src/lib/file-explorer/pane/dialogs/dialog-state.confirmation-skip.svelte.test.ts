@@ -120,6 +120,16 @@ describe('showTransfer with confirmations skipped', () => {
     })
   })
 
+  it('starts a move without the dialog, and says nobody was warned about what it may lose', () => {
+    const dialogs = makeState(true)
+
+    dialogs.showTransfer(transferProps({ operationType: 'move' }))
+
+    expect(dialogs.showTransferDialog).toBe(false)
+    expect(dialogs.transferProgressProps?.operationType).toBe('move')
+    expect(dialogs.transferProgressProps?.warnedOfLostStreams).toBeUndefined()
+  })
+
   it('still shows the dialog when this transfer has to show it', () => {
     const dialogs = makeState(true)
 

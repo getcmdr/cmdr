@@ -115,6 +115,12 @@ CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no deskto
 - A file with a named stream, and a downloaded one (`Zone.Identifier` only), to a real FAT32 and a real exFAT stick: the
   dialog's yellow line names the first and stays away for the second; the completion note does the same. Then a move:
   the line says that moving loses the extra data.
+- The same move confirmed before the line shows (F6, Enter right away), and once with "Skip confirmation" on: the file
+  is on the stick, its original stays, and the toast says so. Confirmed with the line on screen, the original goes
+  (#2325).
+- A file and a folder with a named stream, moved into an existing zip, and compressed with "Move into the archive" where
+  the Recycle Bin is off: both stay, their neighbors go, and the toast counts two (#2311, #2320). On a FAT32 stick,
+  plain files still go.
 - `notes.` beside `notes`, `spaced ` (trailing space), and `aux.txt`, made through `\\?\`: copy, move, rename, delete,
   and undo in the running app, on `C:` and on an SMB share. To a stick, Cmdr asks (Skip, Skip all, or Stop).
 - The Recycle Bin on `notes.`: it stays, `notes` stays, and the dialog offers renaming or a permanent delete.

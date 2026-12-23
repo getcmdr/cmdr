@@ -124,6 +124,13 @@ describe('retry props for a compress', () => {
   })
 })
 
+describe('retry props for a move', () => {
+  it('count nobody as warned about lost data: no dialog is on screen at a Retry', () => {
+    const retry = retryPropsFrom(compressProps({ operationType: 'move', warnedOfLostStreams: true }))
+    expect(retry?.warnedOfLostStreams).toBeUndefined()
+  })
+})
+
 describe('a protected compress that fails in the foreground', () => {
   it('opens the error dialog with no Retry, and the birth slot (the password) is gone', () => {
     const dialogs = makeState()
