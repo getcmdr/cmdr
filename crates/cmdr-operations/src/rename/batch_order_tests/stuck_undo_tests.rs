@@ -245,11 +245,12 @@ async fn an_undo_of_a_cycle_that_died_after_a_rename_is_finished_by_the_next_one
 /// Runs `batch`, then undoes it on a drive that dies at its first rename, on a fresh one that
 /// dies at its second, and so on, until an undo outlives its drive. How often it died.
 async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: bool) -> usize {
+    let log = a_history();
     for at_rename in 1.. {
         let volume = seeded(Renames::InOneCall, batch.before).await;
         let before = holds(&volume).await;
         let drive = Arc::new(DyingDrive::over(&volume));
-        let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, batch.renames).await;
+        let ran = run_into(&log, Arc::clone(&drive) as Arc<dyn Volume>, batch.renames).await;
         let landed = holds(&volume).await;
         // Held by an edit: like a holder, it never goes back, but it costs no wait.
         let edited = held.map(|index| landed[index].split_once('=').expect("name=was").0);
@@ -325,6 +326,7 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
 /// or size to tell them apart by.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_deleted_item_keeps_none_of_the_others_from_going_home() {
+    let log = a_history();
     for (before, renames) in [
         (&["a/", "b/"][..], &[("a", "b"), ("b", "a")][..]),
         (&["a/", "b/", "c/"], &[("a", "b"), ("b", "c"), ("c", "a")]),
@@ -334,7 +336,7 @@ async fn a_deleted_item_keeps_none_of_the_others_from_going_home() {
         for (own, now) in renames {
             let what = format!("{renames:?}, {own} deleted");
             let volume = seeded(Renames::InOneCall, before).await;
-            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, renames).await;
+            let ran = run_into(&log, Arc::clone(&volume) as Arc<dyn Volume>, renames).await;
             let gone = at(&format!("/d/{now}"));
             if volume.is_directory(&gone).await.expect("a kind") {
                 let inner = at(&format!("/d/{now}/was {own}"));
@@ -516,12 +518,13 @@ async fn any_part_of_a_cycle_with_its_first_row_rolled_back_strands_no_item() {
 /// stays findable, no row is called done that isn't, and "Roll back the rest" brings all home.
 /// Every `parts`th choice, from `part`: all at once outlast the time limit on Windows.
 async fn roll_back_every_choice(batch: &'static Batch, part: u32, parts: usize) {
+    let log = a_history();
     let hops = batch.renames.len() + 1;
     for chosen in (part..1u32 << hops).step_by(parts) {
         let what = format!("{}, rows {chosen:0hops$b}", batch.label);
         let volume = seeded(Renames::InOneCall, batch.before).await;
         let before = holds(&volume).await;
-        let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+        let ran = run_into(&log, Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
         assert_eq!(hops_of(&ran).len(), hops);
         let writer = ran.log.writer();
         let conn = open_read_connection(ran.log.db()).expect("a read connection");

@@ -110,7 +110,7 @@ async fn rows(volume: &dyn Volume, renames: &[(&str, &str)]) -> Vec<BulkRenameRo
 /// A batch that ran to its end, and the engine and journal to undo it with.
 struct Ran {
     engine: TestOperations,
-    log: TestOperationLog,
+    log: Arc<TestOperationLog>,
     events: Arc<CollectorEventSink>,
     operation: String,
     swaps_left_out: usize,
@@ -118,8 +118,19 @@ struct Ran {
 
 /// Runs `renames` (names in `/d`) over `drive`, rows read before it's registered.
 async fn run(drive: Arc<dyn Volume>, renames: &[(&str, &str)]) -> Ran {
+    run_into(&a_history(), drive, renames).await
+}
+
+/// A history for [`run_into`]. ❗ A test of many runs, one after the other, makes ONE: its
+/// database is most of what a run costs on Windows, where a test may take 8 s.
+fn a_history() -> Arc<TestOperationLog> {
+    Arc::new(TestOperationLog::opened("batch-order"))
+}
+
+/// [`run`] on an engine of its own that journals into `log`.
+async fn run_into(log: &Arc<TestOperationLog>, drive: Arc<dyn Volume>, renames: &[(&str, &str)]) -> Ran {
     let rows = rows(drive.as_ref(), renames).await;
-    let log = TestOperationLog::opened("batch-order");
+    let log = Arc::clone(log);
     let engine = TestOperations::journaling_into(&log);
     engine.volumes().register(DRIVE, drive);
     let events = Arc::new(CollectorEventSink::new());
@@ -234,13 +245,14 @@ const BATCHES: &[Batch] = &[
 /// undo puts every name back.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn names_that_depend_on_each_other_land_and_undo_puts_each_one_back() {
+    let log = a_history();
     for renames in [Renames::InOneCall, Renames::ByCopying] {
         for batch in BATCHES {
             let what = format!("{renames:?}: {}", batch.label);
             let volume = seeded(renames, batch.before).await;
             let before = holds(&volume).await;
 
-            let ran = run(Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
+            let ran = run_into(&log, Arc::clone(&volume) as Arc<dyn Volume>, batch.renames).await;
 
             assert!(ran.events.errors.lock_ignore_poison().is_empty(), "{what}");
             if renames == Renames::ByCopying && batch.swapped > 0 {
@@ -329,11 +341,12 @@ const REPORTS: usize = 6;
 /// it, as any cancelled move's does. At the last step there's nothing left to cancel.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
+    let log = a_history();
     for at_item in 1..=REPORTS {
         let volume = seeded(Renames::ByCopying, &["a/", "b", "c/"]).await;
         let before = holds(&volume).await;
         let rows = rows(volume.as_ref(), CHAIN).await;
-        let log = TestOperationLog::opened("batch-order-cancel");
+        let log = Arc::clone(&log);
         let engine = TestOperations::journaling_into(&log);
         engine.volumes().register(DRIVE, Arc::clone(&volume) as Arc<dyn Volume>);
         let events = Arc::new(CollectorEventSink::new());
@@ -393,6 +406,7 @@ async fn a_chain_cancelled_partway_keeps_every_item_apart_and_undoes() {
 /// engine once re-read those another way, took every item for changed, and renamed nothing.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one_back() {
+    let log = a_history();
     for (volume_id, batch) in ["root", "mounted-drive"]
         .into_iter()
         .flat_map(|id| BATCHES.iter().map(move |b| (id, b)))
@@ -402,7 +416,7 @@ async fn on_the_disk_names_that_depend_on_each_other_land_and_undo_puts_each_one
         seed_on_disk(&dir, batch.before);
         let before = held_on_disk(&dir);
         let rows = rows_on_disk(&dir, batch.renames);
-        let log = TestOperationLog::opened("batch-order-disk");
+        let log = Arc::clone(&log);
         let engine = TestOperations::journaling_into(&log);
         engine
             .volumes()
