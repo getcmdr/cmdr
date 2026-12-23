@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::app_path::PathArithmetic;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::deadline::{Deadline, TimedOut};
 use cmdr_fs::volume::{SpaceInfo, VolumeError, WriteAccess, anchor_at_root};
 use cmdr_operation_log::rollback::VolumeLookup;
@@ -13,7 +13,7 @@ use cmdr_operations::{
     CONFLICT_CHECK_BUDGET, ConflictId, ConflictResolution, ConflictResolutionOutcome, HomeFolderAction,
     LockedSourcesAnswer, LockedSourcesAnswerOutcome, ScanPreviewPurpose, SourceItemInput, SourcesGoneAnswerOutcome,
     TrashRoutingAnswer, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, VolumeCopyConfig, VolumeScanError,
-    WriteOperationConfig,
+    WriteOperationConfig, WriteOperationError,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -50,12 +50,8 @@ impl DemoOperations {
         match command {
             "copy_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
-                let sources = match self.wire_paths(&a.source_paths) {
-                    Ok(sources) => sources,
-                    Err(refused) => return answer(Err::<(), _>(refused)),
-                };
-                let dest_path = match self.transfer_destination(&a.dest_volume_id, a.dest_path).await {
-                    Ok(dest_path) => dest_path,
+                let (sources, dest_path) = match self.transfer_ends(&a).await {
+                    Ok(ends) => ends,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
                 answer(
@@ -74,12 +70,8 @@ impl DemoOperations {
             }
             "move_between_volumes" => {
                 let a: TransferArgs = parse(command, args)?;
-                let sources = match self.wire_paths(&a.source_paths) {
-                    Ok(sources) => sources,
-                    Err(refused) => return answer(Err::<(), _>(refused)),
-                };
-                let dest_path = match self.transfer_destination(&a.dest_volume_id, a.dest_path).await {
-                    Ok(dest_path) => dest_path,
+                let (sources, dest_path) = match self.transfer_ends(&a).await {
+                    Ok(ends) => ends,
                     Err(refused) => return answer(Err::<(), _>(refused)),
                 };
                 answer(
@@ -276,6 +268,14 @@ impl DemoOperations {
             }
             other => Err(Value::String(format!("the demo doesn't answer `{other}`"))),
         }
+    }
+
+    /// A copy or move's two ends as the engine takes them: the sources as the rows they are, and
+    /// the destination box with a typed `..` resolved.
+    async fn transfer_ends(&self, args: &TransferArgs) -> Result<(Vec<AppPathBuf>, String), WriteOperationError> {
+        let sources = self.wire_paths(&args.source_paths)?;
+        let dest_path = self.transfer_destination(&args.dest_volume_id, &args.dest_path).await?;
+        Ok((sources, dest_path))
     }
 }
 
