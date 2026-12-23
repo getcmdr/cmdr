@@ -342,6 +342,21 @@ fn node_of(row: &cmdr_sync::model::SyncItem, side: SyncSide) -> Option<NodeId> {
     }
 }
 
+/// What the files under folder `dir` come to, by the sizes the comparison saw.
+fn bytes_under(tree: &SyncTree, dir: NodeId) -> u64 {
+    let mut bytes = 0u64;
+    let mut waiting = vec![dir];
+    while let Some(folder) = waiting.pop() {
+        for child in tree.children(folder) {
+            match tree.node(child).kind {
+                NodeKind::Dir => waiting.push(child),
+                _ => bytes = bytes.saturating_add(tree.node(child).size.unwrap_or(0)),
+            }
+        }
+    }
+    bytes
+}
+
 fn other(side: SyncSide) -> SyncSide {
     match side {
         SyncSide::Left => SyncSide::Right,
@@ -389,7 +404,11 @@ fn draft_copy(
             mtime: source_node.mtime,
         },
         target,
-        size_hint: source_node.size,
+        size_hint: match source_node.kind {
+            // One step for all of it, and its own row has no size.
+            NodeKind::Dir => Some(bytes_under(trees.of(from), source)),
+            _ => source_node.size,
+        },
         replacement: unit.clone(),
     };
     match target {
