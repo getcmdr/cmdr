@@ -8,8 +8,8 @@
  * forever — so the only way to catch it is by reading the sources.
  *
  * The guards here: the reactive-settings layer, the language and formatting
- * sync, the right-click owner, the custom theme, and the store-access
- * classification.
+ * sync, the right-click owner, the custom theme, dates in restricted windows,
+ * and the store-access classification.
  *
  * Sibling guard: `window-settings.test.ts` pins the route → settings-access
  * classification the root layout's init reads.
@@ -216,6 +216,22 @@ describe('window route coverage', () => {
       .filter((file) => file !== '+layout.svelte')
       .filter((file) => readFileSync(path.join(routesRoot, file), 'utf8').includes('initTheme('))
     expect(ownInits, 'Only the root layout starts the theme module.').toEqual([])
+  })
+
+  it('shows no date in a restricted window, whose snapshot carries no date colors', () => {
+    // Sizes are fine there: `appearance.sizeColors` is in `RestrictedWindowSettings`. A date would
+    // stay plain whatever "Date colors" says, so one needs `appearance.dateColors` in there first.
+    const dateLabel = path.join(srcRoot, 'lib/ui/DateLabel.svelte')
+    expect(existsSync(dateLabel)).toBe(true)
+    const showsDates = pages
+      .filter((page) => windowSettingsAccess(routePathFor(page)) === 'restricted')
+      .filter((page) =>
+        [path.join(routesRoot, page), ...ancestorLayouts(page)].flatMap(importClosure).includes(dateLabel),
+      )
+    expect(
+      showsDates,
+      'Add `appearance.dateColors` to `RestrictedWindowSettings` and `initializeSettingsRestricted`, then drop this test.',
+    ).toEqual([])
   })
 
   it('resolves a store-access classification for every window route', () => {

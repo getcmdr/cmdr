@@ -54,6 +54,7 @@ describe('in-memory store plugin', () => {
       appearanceTextSize: 125,
       appearanceAppColor: 'cmdr-gold',
       appearanceFileSizeFormat: null,
+      appearanceSizeColors: null,
       appearanceLanguage: 'hu',
       appearanceMenuBar: null,
       compareIgnoreWhitespace: null,

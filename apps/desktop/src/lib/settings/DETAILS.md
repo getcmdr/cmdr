@@ -254,12 +254,12 @@ which never touches the store plugin:
 
 - **Reads**: the cache seeds from the typed `get_restricted_window_settings` backend command (allowlist:
   `viewer.wordWrap`, `viewer.showTextCursor`, `viewer.searchCaseSensitive`, `fileViewer.suppressBinaryWarning`,
-  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.language`, the four `compare.*`
-  options; the command reads `settings.json` fresh, so the snapshot lags the main window's cache by at most the 500 ms
-  save debounce). Live updates after open arrive through the regular cross-window `settings:changed` event, and a
-  setting a restricted window has to follow LIVE also needs a slot in `reactive-settings.svelte.ts`
-  (`viewer.showTextCursor` has one; `viewer.wordWrap` deliberately doesn't, because the viewer reads it once at mount
-  and `W` owns it from there).
+  `appearance.textSize`, `appearance.appColor`, `appearance.fileSizeFormat`, `appearance.sizeColors`,
+  `appearance.language`, `appearance.menuBar`, the four `compare.*` options; the command reads `settings.json` fresh, so
+  the snapshot lags the main window's cache by at most the 500 ms save debounce). Live updates after open arrive through
+  the regular cross-window `settings:changed` event, and a setting a restricted window has to follow LIVE also needs a
+  slot in `reactive-settings.svelte.ts` (`viewer.showTextCursor` has one; `viewer.wordWrap` deliberately doesn't,
+  because the viewer reads it once at mount and `W` owns it from there).
 - **The write allowlist is deliberately NARROWER than the read one.** A setting earns a place in
   `RestrictedWindowPersistableSetting` only when a restricted window has a control that WRITES it: `W` for
   `viewer.wordWrap`, the search bar's `Aa` for `viewer.searchCaseSensitive`, the banner's "Never show this warning
@@ -332,12 +332,14 @@ Every site that shows a modified date in the UI flows through one entry point:
 ### Color palettes (size + date)
 
 `appearance.sizeColors` (default `none`) and `appearance.dateColors` (default `none`) each pick a color palette applied
-via `data-size-colors` / `data-date-colors` attributes on `<html>`. Settings applier wires both. CSS tokens
-(`--color-size-*`, `--color-age-*`) live in `app.css`. Date coloring uses four tiers (`age-fresh`, `age-recent`,
-`age-aging`, `age-old`) applied per-component (year, month, day, time) by the helpers in
-`lib/settings/age-tier-utils.ts`. The setting value `app` (renamed from the older `accent`) refers to the user-facing
-"app color" (internally the underlying CSS token is still `--color-accent`). Its tiers darken or fade until they're
-readable with the accent at hand: `docs/design-system.md` § App tiers.
+via `data-size-colors` / `data-date-colors` attributes on `<html>`. Every window sets both itself, since each has its
+own `<html>`: `initWindowSettings()` runs `followTierPalettes()` (`tier-palettes.ts`), which applies them once the
+settings are loaded and follows every change. `app.html` starts both on their defaults, so nothing drawn earlier flashes
+in color. `tier-palettes.test.ts` runs that for every window route. CSS tokens (`--color-size-*`, `--color-age-*`) live
+in `app.css`. Date coloring uses four tiers (`age-fresh`, `age-recent`, `age-aging`, `age-old`) applied per-component
+(year, month, day, time) by the helpers in `lib/settings/age-tier-utils.ts`. The setting value `app` (renamed from the
+older `accent`) refers to the user-facing "app color" (internally the underlying CSS token is still `--color-accent`).
+Its tiers darken or fade until they're readable with the accent at hand: `docs/design-system.md` § App tiers.
 
 ### Per-window initialization (`window-settings.ts`)
 
@@ -349,9 +351,9 @@ or Image indexing's per-network-drive rows read "no network drives" and its prog
 — so a new window gets settings for free and can't forget.
 
 - `WINDOW_SETTINGS_ACCESS` maps route path → `'full'` | `'restricted'`, mirroring which `src-tauri/capabilities/*.json`
-  grants `store:default`. `/queue` and `/viewer` are the restricted pair. An unmapped path resolves to `'full'`: a
-  capability grants the store unless someone deliberately dropped it, and guessing `'restricted'` would silently strand
-  a real window on registry defaults.
+  grants `store:default`. `/activity`, `/compare`, `/queue`, and `/viewer` are restricted. An unmapped path resolves to
+  `'full'`: a capability grants the store unless someone deliberately dropped it, and guessing `'restricted'` would
+  silently strand a real window on registry defaults.
 - `initReactiveSettings()` is promise-memoized. A page that gates its body on settings being ready awaits the same call
   in its own `onMount` (the queue, settings, shortcuts, and viewer windows do); a child's `onMount` fires before its
   parent's, so without memoization the page and the root layout would race and load the store twice. **The snapshot
@@ -362,7 +364,8 @@ or Image indexing's per-network-drive rows read "no network drives" and its prog
   reason: every window resolves its own UI language through `initWindowLanguageSync()`, and reading the registry default
   there means a user who PINNED a language gets an English viewer while the rest of the app speaks their language. When
   a restricted window starts rendering something new that depends on a setting, extend all three; a value missing from
-  the snapshot silently reads as its registry default.
+  the snapshot silently reads as its registry default. `appearance.dateColors` is deliberately not in there: no
+  restricted window shows a colored date, and `window-route-coverage.test.ts` fails when one starts to.
 
 - Three guards: `apps/desktop/src/routes/window-route-coverage.test.ts` walks each route's import graph and fails if a
   window that reaches `reactive-settings.svelte` isn't initialized, and fails a page that calls `initWindowSettings()`
