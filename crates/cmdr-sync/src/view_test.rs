@@ -4,7 +4,7 @@
 use crate::classify::{apply_content, classify};
 use crate::model::{CompareBy, CompareOptions, ContentOutcome, PlanAction, SyncMode, SyncPairs, SyncTree, Verdict};
 use crate::plan::{plan, set_action};
-use crate::test_trees::{d, entry, f, hiding, locked, path, row_at, tree};
+use crate::test_trees::{d, entry, f, hiding, locked, path, row_at, tree, unreached};
 use crate::view::{SyncCounts, SyncRowRange, SyncShowFilters, SyncView, UndecidedReason};
 
 fn options() -> CompareOptions {
@@ -431,6 +431,24 @@ fn an_undecided_row_says_why() {
     let mirror = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
     assert_eq!(reason_of(&mirror, "shut/x"), Some(UndecidedReason::FolderNotRead));
     assert_eq!(reason_of(&mirror, "conflict"), None, "a mirror replaces it");
+}
+
+/// A file no lookup finds, and the other side's file of that name, are left alone for the name's
+/// sake. Both once said "a folder here couldn't be read", though every folder was.
+#[test]
+fn a_row_no_path_reaches_says_its_the_name_not_a_folder() {
+    let name = "cafe\u{301}.txt";
+    let left = tree(vec![unreached(f(name, 1, 1)), f("plain", 1, 1)]);
+    let right = tree(vec![f("caf\u{e9}.txt", 1, 1), f("plain", 1, 1)]);
+    for (left, right) in [(left.clone(), right.clone()), (right, left)] {
+        let rows = reasons(left, right, SyncMode::MirrorRight, CompareBy::DateAndSize);
+        let why: Vec<_> = rows.iter().filter(|(path, _)| path.starts_with("caf")).collect();
+        assert_eq!(why.len(), 2, "{rows:?}");
+        for (path, reason) in why {
+            assert_eq!(*reason, Some(UndecidedReason::NameOutOfReach), "{path:?}");
+        }
+        assert_eq!(reason_of(&rows, "plain"), None);
+    }
 }
 
 #[test]

@@ -130,6 +130,9 @@ pub enum UndecidedReason {
     FolderNotRead,
     /// Comparing by content, and one of the files couldn't be read.
     ContentUnreadable,
+    /// This computer can't open an item of this name on one side: a share macOS mounted lists it,
+    /// and no lookup finds it, often beside another whose name looks the same.
+    NameOutOfReach,
 }
 
 /// One row of the grid, everything the dialog draws for it.
@@ -467,8 +470,10 @@ fn unknown_reason(row: &SyncItem, left: &SyncTree, right: &SyncTree) -> Undecide
     if unread(left, row.left) || unread(right, row.right) {
         return UndecidedReason::FolderNotRead;
     }
+    // On one side alone, with every folder around it read: it's an item no path reaches, or the
+    // other side's item of that name (`classify.rs` leaves both unpaired).
     let (Some(l), Some(r)) = (row.left.map(|n| left.node(n)), row.right.map(|n| right.node(n))) else {
-        return UndecidedReason::FolderNotRead;
+        return UndecidedReason::NameOutOfReach;
     };
     if l.kind != r.kind {
         UndecidedReason::KindsDiffer

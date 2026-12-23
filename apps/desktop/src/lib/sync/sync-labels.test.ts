@@ -113,5 +113,8 @@ describe('picking past the mode’s promise', () => {
     expect(undecidedText('rightIsNewer')).toBe('The right file is newer, so copying would replace it with an older one')
     expect(undecidedText('notComparedYet')).toBe('Their contents haven’t been compared yet')
     expect(undecidedText('folderNotRead')).toBe('A folder here couldn’t be read, so Cmdr can’t see what’s in it')
+    expect(undecidedText('nameOutOfReach')).toBe(
+      'This computer can’t open an item with this name on one side, so Cmdr leaves this row as it is',
+    )
   })
 })

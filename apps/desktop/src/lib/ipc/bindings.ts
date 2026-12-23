@@ -29857,6 +29857,11 @@ export type UndecidedReason =
   | 'folderNotRead'
   // Comparing by content, and one of the files couldn't be read.
   | 'contentUnreadable'
+  /**
+   *  This computer can't open an item of this name on one side: a share macOS mounted lists it,
+   *  and no lookup finds it, often beside another whose name looks the same.
+   */
+  | 'nameOutOfReach'
 
 /**
  *  The whole job's undo result: a per-operation breakdown plus the totals the UI

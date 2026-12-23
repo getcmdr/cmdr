@@ -134,6 +134,7 @@ const UNDECIDED_KEYS: Readonly<Record<UndecidedReason, MessageKey>> = {
   insideKindsDiffer: 'sync.undecided.insideKindsDiffer',
   folderNotRead: 'sync.undecided.folderNotRead',
   contentUnreadable: 'sync.undecided.contentUnreadable',
+  nameOutOfReach: 'sync.undecided.nameOutOfReach',
 }
 
 /** Why a row shows `?` (or couldn't be compared), from the backend's typed reason. */
