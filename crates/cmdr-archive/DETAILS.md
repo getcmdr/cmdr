@@ -134,9 +134,10 @@ parse enumerates nothing until it's done, and a compressed tar's reads the whole
 called a healthy drive silent (#2227). A listing's parse therefore reads through a `MeteredSource`, over the local
 `pread` and under a remote parent's tail cache alike, and the listing reports its count every 100 ms it moved, by time
 so a slow link still ticks. ❌ Only bytes that arrived are movement: a drive that stops partway still reaches the stall
-screen. The total is the file's size (plus each later part's as it opens), raised to the count when a parse reads a
-stretch twice. A cached index reads nothing and reports nothing. Because one backend read says nothing until it's whole,
-a remote source's read-ahead only grows while the next one still fits in half the watch, 4 s
+screen. The total is the file's size (raised to the count when a parse reads a stretch twice), and only for a compressed
+tar: every other format reads its contents list or its headers alone, so "12 MB of 40 GB" would promise a wait that
+never comes (`reads_whole_file`). A cached index reads nothing and reports nothing. Because one backend read says
+nothing until it's whole, a remote source's read-ahead only grows while the next one still fits in half the watch, 4 s
 (`volume_remote_source.rs::next_read_ahead`). A doubled read takes at most twice as long, so a link that's fast but far
 still gets the whole 4 MiB window. Pinned over the real watch by `crates/cmdr-listing/src/stall_archive_test.rs`.
 

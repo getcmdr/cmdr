@@ -209,7 +209,7 @@ impl ArchiveVolume {
 
     /// A fresh count for one parse.
     fn read_meter(&self) -> Arc<read_progress::ReadMeter> {
-        let meter = read_progress::ReadMeter::default();
+        let meter = read_progress::ReadMeter::of(self.format);
         #[cfg(any(test, feature = "testing"))]
         let meter = meter.with_hook(self.read_hook.clone());
         Arc::new(meter)

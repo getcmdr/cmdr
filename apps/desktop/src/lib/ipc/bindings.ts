@@ -17050,8 +17050,13 @@ export type ListingPhase =
       kind: 'readingArchive'
       // Bytes of the archive read so far.
       doneBytes: number
-      // The archive's size, every part of a multi-volume one it has opened included.
-      totalBytes: number
+      /**
+       *  The archive's size where the read goes through all of it (a compressed tar), so
+       *  it's where `done_bytes` ends. `None` for a format that reads its headers or its
+       *  own contents list alone, a sliver nobody can size ahead: "12 MB of 40 GB" would
+       *  promise a wait that never comes.
+       */
+      totalBytes: number | null
     }
   /**
    *  Reading every row's Finder tags, which a pane sorted by Tags needs before it can

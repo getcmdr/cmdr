@@ -19,7 +19,7 @@ use cmdr_fs::rt::time;
 use cmdr_fs::volume::{ListingPhase, ListingProgress};
 
 use super::local_copy::OnProgress;
-use crate::ArchiveByteSource;
+use crate::{ArchiveByteSource, ArchiveFormat, TarCodec};
 
 /// How often the count is looked at, and so the most a pane hears: a few times a second.
 /// By time, ❌ never by bytes: a slow link could take longer than the stall window to move
@@ -31,18 +31,28 @@ pub(super) const REPORT_EVERY: Duration = Duration::from_millis(100);
 pub type ReadHook = Arc<dyn Fn() + Send + Sync>;
 
 /// What one parse has read so far, shared by its source and the listing waiting on it.
-#[derive(Default)]
 pub(super) struct ReadMeter {
     /// Bytes the file gave up. A parse that reads a stretch twice counts it twice, so this
-    /// can pass `size`.
+    /// can pass `whole`.
     read: AtomicU64,
-    /// The size of every file opened: the archive, and a multi-volume set's later parts.
-    size: AtomicU64,
+    /// The archive's size when a parse of it reads the whole file, else `None`
+    /// ([`reads_whole_file`]).
+    whole: Option<AtomicU64>,
     #[cfg(any(test, feature = "testing"))]
     before_read: Option<ReadHook>,
 }
 
 impl ReadMeter {
+    /// A fresh count for a parse of an archive of `format`.
+    pub(super) fn of(format: ArchiveFormat) -> Self {
+        Self {
+            read: AtomicU64::new(0),
+            whole: reads_whole_file(format).then(AtomicU64::default),
+            #[cfg(any(test, feature = "testing"))]
+            before_read: None,
+        }
+    }
+
     /// This count, with `hook` run before each read.
     #[cfg(any(test, feature = "testing"))]
     pub(super) fn with_hook(self, hook: Option<ReadHook>) -> Self {
@@ -58,8 +68,27 @@ impl ReadMeter {
         let done_bytes = self.read.load(Ordering::Relaxed);
         ListingPhase::ReadingArchive {
             done_bytes,
-            total_bytes: self.size.load(Ordering::Relaxed).max(done_bytes),
+            total_bytes: self
+                .whole
+                .as_ref()
+                .map(|size| size.load(Ordering::Relaxed).max(done_bytes)),
         }
+    }
+}
+
+/// Whether finding out what an archive of `format` holds means reading all of it: only a
+/// compressed tar's does. Every other format's contents list sits in one place (a zip's, a
+/// 7z's), or in headers the parse hops between (a plain tar's, a RAR's).
+fn reads_whole_file(format: ArchiveFormat) -> bool {
+    match format {
+        ArchiveFormat::Tar(codec) => codec != TarCodec::Plain,
+        ArchiveFormat::Zip
+        | ArchiveFormat::Ooxml
+        | ArchiveFormat::SevenZ
+        | ArchiveFormat::Lha
+        | ArchiveFormat::Cab
+        | ArchiveFormat::Compressed(_)
+        | ArchiveFormat::Rar => false,
     }
 }
 
@@ -72,7 +101,9 @@ pub(super) struct MeteredSource {
 
 impl MeteredSource {
     pub(super) fn new(inner: Arc<dyn ArchiveByteSource>, meter: Arc<ReadMeter>) -> Self {
-        meter.size.fetch_add(inner.size(), Ordering::Relaxed);
+        if let Some(size) = &meter.whole {
+            size.fetch_add(inner.size(), Ordering::Relaxed);
+        }
         Self { inner, meter }
     }
 }
@@ -121,6 +152,40 @@ pub(super) async fn reporting<T>(meter: &ReadMeter, on_progress: OnProgress<'_>,
                     report(ListingProgress::in_phase(meter.phase()));
                 }
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::BytesSource;
+
+    /// A 40 GB zip opens after reading some megabytes of contents list. "12 MB of 40 GB" would
+    /// promise a wait of hours, so only a parse that reads the whole file says how big it is.
+    #[test]
+    fn only_a_parse_of_the_whole_file_gives_a_total() {
+        let after_reading_two_of_four_bytes = |format| {
+            let meter = Arc::new(ReadMeter::of(format));
+            let source = MeteredSource::new(Arc::new(BytesSource::new(vec![0; 4])), Arc::clone(&meter));
+            source.read_at(0, &mut [0; 2]).expect("reads");
+            meter.phase()
+        };
+        let read = |total_bytes| ListingPhase::ReadingArchive {
+            done_bytes: 2,
+            total_bytes,
+        };
+        assert_eq!(
+            after_reading_two_of_four_bytes(ArchiveFormat::Tar(TarCodec::Gzip)),
+            read(Some(4))
+        );
+        for format in [
+            ArchiveFormat::Tar(TarCodec::Plain),
+            ArchiveFormat::Zip,
+            ArchiveFormat::SevenZ,
+            ArchiveFormat::Rar,
+        ] {
+            assert_eq!(after_reading_two_of_four_bytes(format), read(None), "{format:?}");
         }
     }
 }

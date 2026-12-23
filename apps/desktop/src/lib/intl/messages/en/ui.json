@@ -255,7 +255,7 @@
   "@ui.loadingIcon.readingArchive": {
     "description": "Progress message shown centered in a pane, above a progress bar, while Cmdr reads an archive (like a .tar.gz or .zip) to find out what’s inside, before it can show the files. For a .tar.gz that means reading the whole file, so a big one can take a while and counts up. Nothing is unpacked: compare ui.loadingIcon.unpackingArchive, which can come right before it.",
     "placeholders": {
-      "amountText": "how much of the archive has been read so far, already worded by ui.loadingIcon.readingArchiveAmount (for example 48 MB of 312 MB)"
+      "amountText": "how much of the archive has been read so far, already worded by ui.loadingIcon.readingArchiveAmount (for example 48 MB of 312 MB), or a size alone (12 MB) for an archive like a .zip, where only a small part gets read"
     }
   },
   "ui.loadingIcon.readingArchiveAmount": "{doneText} of {totalText}",

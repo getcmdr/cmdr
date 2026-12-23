@@ -157,7 +157,7 @@ impl Volume for SilentServerVolume {
             if let (Answer::BytesThenTimedOut, Some(report)) = (&step.answer, on_progress) {
                 report(ListingProgress::in_phase(ListingPhase::ReadingArchive {
                     done_bytes: 48,
-                    total_bytes: 312,
+                    total_bytes: Some(312),
                 }));
             }
             match step.answer {

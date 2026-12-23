@@ -109,7 +109,7 @@ impl Rig {
     }
 
     /// Every `(done, total)` the pane heard, in order.
-    fn read_so_far(&self) -> Vec<(u64, u64)> {
+    fn read_so_far(&self) -> Vec<(u64, Option<u64>)> {
         let phases = self.engine.events.phases.lock_ignore_poison();
         phases
             .iter()
@@ -170,7 +170,8 @@ async fn a_slow_read_that_keeps_moving_shows_its_progress(on: On) {
     assert!(read.len() >= 3, "the pane follows the read: {read:?}");
     assert!(read.windows(2).all(|pair| pair[0].0 < pair[1].0), "{read:?}");
     assert!(
-        read.iter().all(|(done, total)| *total == rig.size && done <= total),
+        read.iter()
+            .all(|(done, total)| *total == Some(rig.size) && *done <= rig.size),
         "{read:?}"
     );
 }
