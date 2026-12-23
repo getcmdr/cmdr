@@ -94,6 +94,9 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
     let operation_id = written
         .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
         .await;
+    if let Some(operation_id) = &operation_id {
+        crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
+    }
     let outcome = applied?;
     refresh_listing_tags(&state, outcome.updates);
 

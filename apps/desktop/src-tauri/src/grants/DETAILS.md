@@ -1,5 +1,27 @@
 # Agent grants: details
 
+## Which agent did it
+
+Every operation a socket agent's tool starts is credited to it twice: in the history, for good
+(`crates/cmdr-operation-log/DETAILS.md` § "Which agent did it"), and in `AgentOps` (`agent_ops.rs`), in memory, while
+it's live.
+
+- **The path**: the tool makes a `Credited` (`crates/cmdr-agent-tools/src/host/operation_credit.rs`) → the seam's app
+  half (`apps/desktop/src-tauri/src/tools/hosted/operation_credit.rs`) → `AgentOps::credit` and the log's writer. The
+  pane `tag` tool, which starts its operation in the app, calls `credit_to_caller`. A pane tool that opens a dialog
+  starts nothing itself: what the person then starts is credited to no agent until #1994's sealed stamp (G5b).
+- **Why a map beside the journal**: a queued operation has no row until it runs, and with history off none comes, yet
+  "is this operation mine?" has to hold from the start.
+- **When an entry goes**: once the queue no longer holds the operation AND the journal stored its credit, so whoever
+  misses the entry finds the row. The engine's `operations-changed` drives it (`operations_host/events.rs`), and the
+  call checks once itself when it's done starting, for one that ended before anyone looked. While the call is still
+  starting it (`Stage::Starting`), an operation's absence from the queue means nothing. A failed operation the queue
+  keeps listing is over.
+- **Bounded at 1,024** (`MAX_LIVE`): past it an operation is credited in the history alone, and `agent_of` answers
+  `None`, which a reader takes as "ask the journal", ❌ never as "nobody's".
+- **`AgentRef.verified`** is a `Strong` identity. Anything else is stored as unverified, also a signed app started from
+  a terminal: its name is sealed, but not who's driving it.
+
 ## The store (G2a)
 
 - **Facts, then a pure pick.** `store/select.rs` takes `Facts` (OS, entitlement fact, `E2E_HONORED`, Secret Service
