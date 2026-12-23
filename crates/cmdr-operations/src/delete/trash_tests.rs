@@ -13,6 +13,8 @@ use crate::types::TrashRefusedItems;
 // Only the macOS-gated cases below build a real directory.
 #[cfg(target_os = "macos")]
 use cmdr_fs::testing::TestDir;
+#[cfg(target_os = "macos")]
+use std::fs;
 use std::sync::Arc;
 use std::time::Duration;
 

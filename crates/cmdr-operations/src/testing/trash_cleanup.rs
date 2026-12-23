@@ -133,14 +133,17 @@ mod tests {
         let file_in_trash = crate::move_to_trash_sync(&file).unwrap().expect("an in-Trash path");
         let dir_in_trash = crate::move_to_trash_sync(&dir).unwrap().expect("an in-Trash path");
         assert!(
-            cmdr_fs::disk::exists(file_in_trash) && cmdr_fs::disk::exists(dir_in_trash),
+            cmdr_fs::disk::exists(&file_in_trash) && cmdr_fs::disk::exists(&dir_in_trash),
             "both landed in the Trash"
         );
 
         drop(guard);
-        assert!(!cmdr_fs::disk::exists(file_in_trash), "the file is gone from the Trash");
         assert!(
-            !cmdr_fs::disk::exists(dir_in_trash),
+            !cmdr_fs::disk::exists(&file_in_trash),
+            "the file is gone from the Trash"
+        );
+        assert!(
+            !cmdr_fs::disk::exists(&dir_in_trash),
             "the folder is gone from the Trash"
         );
     }
@@ -162,9 +165,9 @@ mod tests {
         let mine_in_trash = crate::move_to_trash_sync(&second).unwrap().expect("an in-Trash path");
         drop(mine);
 
-        assert!(!cmdr_fs::disk::exists(mine_in_trash), "its own item is gone");
+        assert!(!cmdr_fs::disk::exists(&mine_in_trash), "its own item is gone");
         assert!(
-            cmdr_fs::disk::exists(others_in_trash),
+            cmdr_fs::disk::exists(&others_in_trash),
             "the same-named item that isn't its own stays"
         );
         drop(others);

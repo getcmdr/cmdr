@@ -542,11 +542,7 @@ pub(crate) use path_length::{validate_path_length, validate_path_length_text};
 
 /// Checks if a path creates a symlink loop.
 pub(super) fn is_symlink_loop(path: &Path, visited: &HashSet<PathBuf>) -> bool {
-    if let Ok(canonical) = fs::canonicalize(path) {
-        visited.contains(&canonical)
-    } else {
-        false
-    }
+    fs::canonicalize(path).is_ok_and(|canonical| visited.contains(&canonical))
 }
 
 // ============================================================================
@@ -598,8 +594,7 @@ mod refusing_folder_tests {
     //! rather than inferring it.
     use super::*;
     use crate::types::PermissionRefusal;
-    use std::fs;
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs, os::unix::fs::PermissionsExt};
     use tempfile::TempDir;
 
     /// Whether this process can be refused by a folder's permission bits at all.
