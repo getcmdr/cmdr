@@ -482,9 +482,10 @@ risk.
     that claims the group without our team's profile, and one that doesn't claim it gets "a required entitlement is not
     present" (`docs/notes/agent-access/unforgeable-grants-macos.md` § Closing the untested half). It's the one place
     same-user code can't touch; elsewhere the grant promise says less (`docs/security.md` § The agent socket).
-- **Mitigations**: as above, and none of this is transmitted (`docs/security.md` § Folder-importance visit signal, §
-  Operation log). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified with
-  `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
+- **Mitigations**: as above, and none of this is transmitted, apart from what the user turns on cloud AI for: one
+  folder's visit count with "Tell me about this", and what Ask Cmdr sends (`docs/security.md` § Folder-importance visit
+  signal, § Cloud AI egress). Time Machine skips `~/Library/Caches`, so the drive index never reaches a backup (verified
+  with `tmutil isexcluded`, macOS 27.0.1, 2026-10-16).
 - **Residual risk**:
   - **A Mac without FileVault**: anyone with the disk reads everything in plain text. The user's choice, and the same
     for every file they own.
