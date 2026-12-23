@@ -26,6 +26,7 @@ use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
 use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
+use super::share_links::way_into;
 use super::source_binding::ExpectedSources;
 use super::target_names::TargetNames;
 use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
@@ -746,7 +747,18 @@ impl crate::Operations {
         let source_paths = distinct_sources(source_paths);
         // Route a routed source batch to its read-only volume, so compressing reads
         // through it: from inside a `.zip`, or from a repo's snapshots.
-        let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let (mut source_volume, source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        let mut source_volume_id = source_volume_id;
+        // One that moves its originals asks what their delete will ask (`share_links.rs`): that
+        // delete takes only what this read over the same connection.
+        if config.remember_originals && source_route.is_none() {
+            let keyed: Vec<_> = source_paths.iter().map(|path| start_key(path)).collect();
+            source_volume_id = way_into(self.host(), &source_volume_id, &keyed, config.accept_hidden_links)
+                .await?
+                .volume_id_or(source_volume_id);
+            // Asking may have put another connection behind the id, whatever it answered.
+            (source_volume, _) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        }
         refuse_shared_source_names(self.host(), &source_volume_id, &source_paths).await?;
 
         // A new `.zip` resolves to its PARENT drive (nothing routes through an archive

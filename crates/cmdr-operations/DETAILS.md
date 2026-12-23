@@ -1443,6 +1443,9 @@ Where each operation asks (files under `src/`):
 - **Delete**: `write_start.rs` and `delete/volume_start.rs`.
 - **Move off the share, or into an archive**: `src/routing/move_links.rs`, and an archive's again in
   `archive_edit/copy_into.rs`.
+- **A compress that moves its originals** ("Move into the archive", a new one): `start_volume_compress`, before it
+  packs. Its delete takes only what was read over the same connection (`src/delete/DETAILS.md` § "Originals a compress
+  packed"), so connecting only at the delete would leave every original behind.
 - **Move on the share, or a rename that runs as a move**: `src/routing/move_links.rs`, only for a folder that meets a
   folder, since anything else is one rename that carries the link along.
 - **Overwrite of a folder**: `overwrite.rs` and `transfer/volume/displaced_destination.rs`, before the swap.

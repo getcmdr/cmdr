@@ -9,6 +9,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
+use crate::routed_writes::first_routed;
 use crate::share_links::way_into;
 use crate::types::{TransferLeaves, WriteOperationError};
 use crate::wire_paths::start_key;
@@ -35,6 +36,10 @@ impl crate::Operations {
         else {
             return Ok(source_volume_id);
         };
+        // What's inside a zip on the share is the zip's own, and goes by rewriting it.
+        if first_routed(self.host(), &source_volume_id, sources).await.is_some() {
+            return Ok(source_volume_id);
+        }
         let mut taken_apart: Vec<AppPathBuf> = sources.iter().map(|source| start_key(source)).collect();
         if let Ok(landing) = self.resolve_destination(dest_volume_id, dest_path.to_string()).await
             && landing.routed.is_none()
