@@ -40,6 +40,9 @@ pub(super) trait Surface {
         Self::Path: 'a;
 
     async fn standing_at(&self, path: &Self::Path) -> Standing;
+    /// Whether the folder `path` sits in isn't there either: then this may not be the drive the
+    /// record is about, and `path` missing says nothing.
+    async fn has_no_folder(&self, path: &Self::Path) -> bool;
     async fn remove_file(&self, path: &Self::Path) -> Removal;
     /// Removes a staged partial the record has matched as OURS.
     async fn remove_temp(&self, path: &Self::Path) -> Removal;
@@ -141,6 +144,12 @@ impl Surface for LocalSurface {
                 Standing::Unknown
             }
         }
+    }
+
+    async fn has_no_folder(&self, path: &Path) -> bool {
+        path.parent().is_some_and(
+            |folder| matches!(cmdr_fs::disk::symlink_metadata(folder), Err(e) if e.kind() == std::io::ErrorKind::NotFound),
+        )
     }
 
     async fn remove_file(&self, path: &Path) -> Removal {
@@ -250,6 +259,13 @@ impl Surface for VolumeSurface {
                 log::debug!(target: "copy", "couldn't read what's at {}: {e}", LogPrivate::path(path), e = LogError(&e));
                 Standing::Unknown
             }
+        }
+    }
+
+    async fn has_no_folder(&self, path: &AppPath) -> bool {
+        match path.parent() {
+            Some(folder) => matches!(self.0.get_metadata(folder).await, Err(VolumeError::NotFound(_))),
+            None => false,
         }
     }
 
