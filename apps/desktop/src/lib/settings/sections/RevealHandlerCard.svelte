@@ -112,6 +112,12 @@
 
     const blockedReason = $derived(blockedBy === null ? null : tString(BLOCKER_MESSAGES[blockedBy]))
 
+    const warningKey: MessageKey = $derived(
+        handlerStatus?.installedByHomebrew
+            ? 'settings.revealHandler.uninstallWarningHomebrew'
+            : 'settings.revealHandler.uninstallWarning',
+    )
+
     async function handleChange(next: boolean): Promise<void> {
         if (applying) return
         applying = true
@@ -156,9 +162,10 @@
             {#if switchOn}
                 <!-- Only once it's ON. Before that it's friction on a decision nobody has
                      made yet; after it, it's the one thing that matters, because nothing of
-                     ours runs at uninstall to clear the key. -->
+                     ours runs at uninstall to clear the key. A copy Homebrew installed goes by
+                     `brew uninstall`, so its warning names that. -->
                 <p class="reveal-warning type-caption" data-test="reveal-handler-warning">
-                    <Trans key="settings.revealHandler.uninstallWarning" snippets={{ lead }} />
+                    <Trans key={warningKey} snippets={{ lead }} />
                 </p>
             {/if}
             {#if otherHolder}

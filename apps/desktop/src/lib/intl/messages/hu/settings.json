@@ -2794,6 +2794,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>A Cmdrt a Homebrew segítségével telepítetted, ezért kapcsold ki ezt, mielőtt lefuttatod a „brew uninstall” parancsot.</lead> A macOS továbbra is ide küldi a „Megjelenítés a Finderben” parancsot, és Cmdr nélkül ezek a kattintások csendben nem csinálnak semmit.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Helyezd át a Cmdr appot az Alkalmazások mappádba, hogy bekapcsolhasd. Onnan, ahol most fut, a Cmdr áthelyezése vagy törlése után minden „Megjelenítés a Finderben” kattintás a semmibe mutatna.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

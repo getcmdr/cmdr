@@ -2795,6 +2795,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Has instalado Cmdr con Homebrew, así que desactiva esto antes de ejecutar “brew uninstall”.</lead> macOS sigue enviando “Mostrar en el Finder” aquí, y sin Cmdr esos clics no hacen nada, sin avisar.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Mueve Cmdr a tu carpeta Aplicaciones para poder activar esto. Desde donde se ejecuta ahora, mover o eliminar Cmdr dejaría cada clic en “Mostrar en el Finder” apuntando a la nada.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

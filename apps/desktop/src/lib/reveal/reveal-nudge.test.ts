@@ -17,7 +17,7 @@ import type { RevealHandlerState, RevealHandlerStatus } from '#lib/ipc/bindings.
  * the offer never reaches this file's flow while it's set.
  */
 function unblocked(state: RevealHandlerState): RevealHandlerStatus {
-  return { state, blockedBy: null }
+  return { state, blockedBy: null, installedByHomebrew: false }
 }
 
 const mocks = vi.hoisted(() => ({

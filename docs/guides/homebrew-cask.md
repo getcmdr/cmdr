@@ -45,8 +45,8 @@ What would break the bump, so treat these as part of the cask's contract:
 - **No `uninstall` stanza.** We proposed a script that cleared the global `NSFileViewer` key when it still named Cmdr,
   so "Show in Finder" keeps working after `brew uninstall`. The maintainer declined it: no cask edits a global
   preference, and the script would also run on `brew reinstall` and `--greedy` upgrades, switching the setting off for
-  people who want it. The gap is getcmdr/cmdr#1848; the background is `apps/desktop/src-tauri/src/reveal/DETAILS.md` §
-  "The uninstall problem".
+  people who want it. For such a copy the Settings warning names `brew uninstall` instead (#1848); the background is
+  `apps/desktop/src-tauri/src/reveal/DETAILS.md` § "The uninstall problem".
 - **`desc "Two-pane file manager"`** is the maintainer's wording: Homebrew's description guidelines want what the app
   is, not how it's used.
 

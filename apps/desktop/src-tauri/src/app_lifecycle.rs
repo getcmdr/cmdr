@@ -168,7 +168,7 @@ pub fn on_run_event(app: &AppHandle<Wry>, event: tauri::RunEvent) {
         // logger. macOS only: no other platform emits this variant.
         #[cfg(target_os = "macos")]
         tauri::RunEvent::Opened { urls } => {
-            reveal::on_urls_opened(app, urls);
+            reveal::delivery::on_urls_opened(app, urls);
         }
         // ⌘Q, the app menu's Quit, the Dock's Quit, a logout or
         // restart, and every `AppHandle::exit` in the app all land

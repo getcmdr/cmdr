@@ -23239,6 +23239,12 @@ export type RevealHandlerStatus = {
   state: RevealHandlerState
   // Why the switch won't take a yes, or `None` when the user may operate it.
   blockedBy: RevealHandlerBlocker | null
+  /**
+   *  Whether Homebrew installed this copy, so the warning can name `brew uninstall`. Asked
+   *  only while Cmdr holds the key, when there's a warning to word: `false` otherwise, and
+   *  whenever it isn't certain (`super::homebrew`).
+   */
+  installedByHomebrew: boolean
 }
 
 // Why the log couldn't be shown.
