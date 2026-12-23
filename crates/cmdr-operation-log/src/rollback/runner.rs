@@ -25,6 +25,9 @@ use cmdr_fs::metadata::AttributeState;
 use cmdr_fs::volume::app_paths::RootMove;
 use cmdr_fs::volume::{Volume, VolumeError};
 
+/// What [`RollbackRunner::holds_the_same`] answers.
+type HoldsTheSame<'a> = Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>>;
+
 /// What [`VolumeLookup::serving`] answers.
 pub(super) type ServingVolume<'a> = Pin<Box<dyn Future<Output = Option<Arc<dyn Volume>>> + Send + 'a>>;
 
@@ -209,6 +212,20 @@ pub struct RollbackProgress<'a> {
 pub trait RollbackRunner: Sync {
     /// Perform one decided act.
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>>;
+
+    /// Whether the file at `copy` holds byte for byte what the one at `kept` does, both listed
+    /// at `size` bytes, before the planner has `copy` removed because `kept` is there. Reads
+    /// both whole, so a stop has to end it (`Cancelled`). `Ok(false)` too when `kept` couldn't
+    /// be read; a refusal to read `copy` (something holds it) comes back as it is. Defaults to
+    /// `Ok(false)`, which keeps both, for a runner that reads no files.
+    fn holds_the_same<'a>(
+        &'a self,
+        _copy: (&'a Arc<dyn Volume>, &'a AppPath),
+        _kept: (&'a Arc<dyn Volume>, &'a AppPath),
+        _size: u64,
+    ) -> HoldsTheSame<'a> {
+        Box::pin(std::future::ready(Ok(false)))
+    }
 
     /// Should the reversal stop where it is?
     ///

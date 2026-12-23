@@ -113,12 +113,7 @@ impl RunAcc {
         result: &ItemResult,
     ) -> (ItemOutcome, Option<SkipReason>) {
         let (original_outcome, skip_reason) = original_outcome_of(result);
-        self.original_outcomes.push(ItemOutcomeUpdate {
-            seq: unit.seq,
-            outcome: original_outcome,
-            skip_reason,
-            came_home: skip_reason.and(unit.came_home),
-        });
+        self.original_outcomes.push(update_of(unit, result));
         // Journal what the inverse op did to this item: reversed ⇒ Done, skipped ⇒
         // Skipped, so reconcile can read "did anything durably reverse" off the
         // inverse op's rows.
@@ -149,6 +144,31 @@ impl RunAcc {
         {
             log::warn!(target: "operation_log", "rollback: set original item outcomes failed: {e}");
         }
+    }
+}
+
+/// The original's row as `result` leaves it.
+fn update_of<P>(unit: &RollbackUnit<P>, result: &ItemResult) -> ItemOutcomeUpdate {
+    let (outcome, skip_reason) = original_outcome_of(result);
+    ItemOutcomeUpdate {
+        seq: unit.seq,
+        outcome,
+        skip_reason,
+        came_home: skip_reason.and(unit.came_home),
+    }
+}
+
+/// Writes `result` down on the original's row right now, ❌ not with the page: what a half-done
+/// move back brought home. An app that quit before that would take its own file for somebody
+/// else's and leave the moved copy for good. The books hear of the item later, as of any.
+pub(super) fn write_down_now(
+    writer: &OperationLogWriter,
+    original_op_id: &OperationId,
+    unit: &RollbackUnit,
+    result: &ItemResult,
+) {
+    if let Err(e) = writer.set_item_outcomes(original_op_id, vec![update_of(unit, result)]) {
+        log::warn!(target: "operation_log", "rollback: writing down what came home failed: {e}");
     }
 }
 

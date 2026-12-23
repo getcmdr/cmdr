@@ -282,7 +282,9 @@ async fn restore_move(
         if !unchanged {
             return ItemResult::Skipped(SkipReason::BothKept);
         }
-        return remove_moved_copy(runner, unit, &record, moved, home).await;
+        // A record of this very try's own round: the retry comes right behind the copy home.
+        let on_the_spot = last_try.came_home.is_some();
+        return remove_moved_copy(runner, unit, &record, moved, home, on_the_spot).await;
     }
     // It must be the very node the op left there, when the op recorded which: the
     // Trash gives a freed name to the next item trashed under it, and a folder's

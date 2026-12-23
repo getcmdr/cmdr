@@ -32,6 +32,7 @@ use std::future::Future;
 use std::ops::ControlFlow;
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::rt::Runtime as Handle;
@@ -39,7 +40,8 @@ use tokio::sync::oneshot;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
+use cmdr_fs::volume::content_compare::{CompareSide, ContentVerdict, compare_files};
+use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume, VolumeError};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
     ActRefusal, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal, RollbackReport,
@@ -332,6 +334,35 @@ impl RollbackRunner for ReversalRunner {
                     path,
                     target,
                 } => write_attributes(volume.as_ref(), volume_id, path, target).await,
+            }
+        })
+    }
+
+    fn holds_the_same<'a>(
+        &'a self,
+        copy: (&'a Arc<dyn Volume>, &'a AppPath),
+        kept: (&'a Arc<dyn Volume>, &'a AppPath),
+        size: u64,
+    ) -> Pin<Box<dyn Future<Output = Result<bool, VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            let compared = AtomicU64::new(0);
+            let on_bytes = |run: u64| {
+                let so_far = compared.fetch_add(run, Ordering::Relaxed) + run;
+                self.frame(so_far, false);
+            };
+            let runtime = self.state.scope().host().runtime();
+            match compare_files(copy, kept, size, &runtime, &self.state.stop_work, &on_bytes).await {
+                None => Err(VolumeError::Cancelled("the undo was stopped".into())),
+                Some(ContentVerdict::Same) => Ok(true),
+                Some(ContentVerdict::Differs | ContentVerdict::Unreadable(CompareSide::Right)) => Ok(false),
+                // Its own answer tells one that's held from one that can't be read.
+                Some(ContentVerdict::Unreadable(CompareSide::Left)) => match copy.0.open_read_stream(copy.1).await {
+                    Ok(mut stream) => {
+                        stream.cancel_and_release().await;
+                        Ok(false)
+                    }
+                    Err(refused) => Err(refused),
+                },
             }
         })
     }

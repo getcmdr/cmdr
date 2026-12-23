@@ -11,7 +11,8 @@ use super::super::store::CameHome;
 #[derive(Debug, Default)]
 pub(super) struct LastTry {
     saw: Option<Look>,
-    /// The file came home in an earlier try, and the moved copy stayed.
+    /// The file came home in an earlier try of this round on the spot, and the moved copy
+    /// stayed. One from before that is on the unit (`RollbackUnit::came_home`).
     pub(super) came_home: Option<CameHome>,
 }
 

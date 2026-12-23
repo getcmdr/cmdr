@@ -863,18 +863,34 @@ because of what stands somewhere else**, and it does that only on a record's wor
 - **The runner answers `ActRefusal::MovedCopyStays`** with both files' looks (`HalfMoved`: size, date, node), read after
   the copy landed, and the planner stores them on the row (`operation_items.came_home`, `src/store/came_home.rs`) with
   the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
+- **The record is written down at once** (`bookkeeping::write_down_now`), ❌ not with the page: a big undo that a crash
+  cuts off has to know its own file at home again.
 - **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
   a date on both, plus the node where the volume has one), no link made since joins the two places (`LinksSinceCopy`),
-  and they aren't one node on one volume. The moved copy also passes the row's own snapshot check first, as on any undo.
+  they aren't one node, **and they hold the same bytes** (`RollbackRunner::holds_the_same`, `cmdr-fs`'
+  `content_compare`), after which the looks and links are checked once more. The moved copy also passes the row's own
+  snapshot check first, as on any undo.
 - **Any doubt keeps both files** and says so (`SkipReason::BothKept`): a changed file on either side, a volume that
-  couldn't answer, a file without a date, a damaged record.
-- **A row without a record** (written before v10, or the app quit between the delete and the record) is an occupied
-  restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
+  couldn't answer, a file without a date. A moved copy that something holds so that nobody may read it (Windows) is
+  still in use, `MovedCopyInUse`.
+- **A row without a record** (written before v10, a damaged one, or the app quit between the delete and the record) is
+  an occupied restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
 
-**Residual**: a store whose dates are upload times in whole seconds can't tell a file saved again within that same
-second at that same size. Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited,
-replaced, or undated, an app restart between, a row without the record, S3, and a refused right) and the migration tests
-in `src/store/`.
+**Decision/Why: the bytes, and not the looks alone.** A look can lie on both sides. A tag editor saves in place at the
+same size and puts the date back, so size, date, and node all hold while the only copy of the edit is the one about to
+go. And a store that dates a file by itself, in whole seconds, can't show a second save within that second: a WebDAV
+server without `X-OC-Mtime` (Apache's `mod_dav`), a phone or an SFTP server that doesn't take the date it's handed. ❌
+Not S3, where every copy Cmdr makes carries its original's date. Keeping both there instead would leave exactly those
+moves unfinished for good, which is what the record is for. It costs one read of both files, which only a refused delete
+pays.
+
+**A retry on the spot reads only files up to 16 MB** (`READ_ON_THE_SPOT`), and goes by the looks for a bigger one: it
+comes at most half a second after the copy home, and up to three times. That half second is the residual, the one every
+move between two drives has between its copy and its delete.
+
+Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited, replaced, or undated, other bytes
+behind the same look, a crash or an app restart between, a row without the record, S3, and a refused right) and the
+migration tests in `src/store/`.
 
 ### What counts as already gone
 

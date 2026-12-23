@@ -22,7 +22,7 @@
 use std::time::Duration;
 
 use super::super::store::RollbackUnit;
-use super::super::types::{EntryType, OpKind};
+use super::super::types::{EntryType, OpKind, SkipReason};
 use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
@@ -213,7 +213,7 @@ pub(super) async fn reverse_with_retries(
 /// The items still in use after their tries on the spot, waiting for the last one.
 #[derive(Default)]
 pub(super) struct HeldBack {
-    units: Vec<(RollbackUnit, LastTry)>,
+    units: Vec<(RollbackUnit, LastTry, SkipReason)>,
 }
 
 impl HeldBack {
@@ -226,28 +226,29 @@ impl HeldBack {
         last_try: LastTry,
         result: &ItemResult,
     ) -> Option<RollbackUnit> {
-        let waits = is_in_use(result)
-            && self.units.len() < HELD_BACK_CAP
-            && matches!(Retries::of(kind, &unit), Retries::NowAndLast | Retries::Last);
-        if !waits {
-            return Some(unit);
+        let waits =
+            self.units.len() < HELD_BACK_CAP && matches!(Retries::of(kind, &unit), Retries::NowAndLast | Retries::Last);
+        match result {
+            ItemResult::Skipped(reason) if waits && reason.is_in_use() => {
+                self.units.push((unit, last_try, *reason));
+                None
+            }
+            _ => Some(unit),
         }
-        self.units.push((unit, last_try));
-        None
     }
 
     pub(super) fn is_empty(&self) -> bool {
         self.units.is_empty()
     }
 
-    pub(super) fn into_units(self) -> Vec<(RollbackUnit, LastTry)> {
+    /// Each with what it was held back for.
+    pub(super) fn into_units(self) -> Vec<(RollbackUnit, LastTry, SkipReason)> {
         self.units
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::super::types::SkipReason;
     use super::*;
 
     #[test]

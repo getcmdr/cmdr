@@ -3,8 +3,9 @@
 //!
 //! **Data-safety-critical: this is where an undo deletes one of two files.** It does so only
 //! when the row's record proves that the file at home is the one Cmdr brought back and that
-//! the moved copy hasn't changed since. ❌ Never on size or name alone: the file at home may be
-//! the person's own. Any doubt keeps both ([`SkipReason::BothKept`]).
+//! the moved copy hasn't changed since, and the two hold the same bytes. ❌ Never on size or name
+//! alone: the file at home may be the person's own. Any doubt keeps both
+//! ([`SkipReason::BothKept`]).
 
 use std::sync::Arc;
 
@@ -30,36 +31,46 @@ impl End<'_> {
     }
 }
 
-/// Remove the moved copy at `moved`, once `record` proves both files are the two it left.
+/// The biggest file whose bytes a retry on the spot reads, too. A retry comes within half a
+/// second of the copy home, so for a bigger one the looks do.
+const READ_ON_THE_SPOT: u64 = 16 * 1024 * 1024;
+
+/// Remove the moved copy at `moved`, once `record` proves both files are the two it left and
+/// they hold the same bytes.
 /// The caller found something at `home` and checked `moved` against the row's own snapshot.
+///
+/// ❗ A look alone can't tell: a tag editor saves in place at the same size and puts the date
+/// back, and a store that dates files itself, in whole seconds, shows nothing of a second save
+/// in that second. So the bytes decide, unless this is a retry `on_the_spot` of a big file.
 pub(super) async fn remove_moved_copy(
     runner: &dyn RollbackRunner,
     unit: &RollbackUnit,
     record: &CameHome,
     moved: End<'_>,
     home: End<'_>,
+    on_the_spot: bool,
 ) -> ItemResult {
     const KEEP: ItemResult = ItemResult::Skipped(SkipReason::BothKept);
-    // A link made since could show one file at both places. One made in the very second the
-    // file came home can't be told from an older one, so it counts as newer.
-    let mut links = LinksSinceCopy::new(record.at - 1);
-    if links
-        .keep_the_ends_apart(home.volume.as_ref(), moved.volume.as_ref(), unit)
-        .await
-        .is_err()
-    {
+    if !still_the_two(unit, record, moved, home).await {
         return KEEP;
     }
-    // The looks come last, right before the act.
-    let live_moved = moved.look().await;
-    let live_home = home.look().await;
-    if !record.moved.is_still(&live_moved) || !record.home.is_still(&live_home) {
-        return KEEP;
-    }
-    // One node under both names is one file.
-    let one_volume = unit.dest_volume_id.as_deref() == Some(unit.source_volume_id.as_str());
-    if one_volume && live_home.identity.is_some() && live_home.identity == live_moved.identity {
-        return KEEP;
+    let Some(size) = record.moved.size else { return KEEP };
+    if !on_the_spot || size <= READ_ON_THE_SPOT {
+        match runner
+            .holds_the_same((moved.volume, moved.path), (home.volume, home.path), size)
+            .await
+        {
+            Ok(true) => {}
+            Ok(false) => return KEEP,
+            // Only a stop answers this, and what it stopped was waiting for a holder.
+            Err(VolumeError::Cancelled(_)) => return ItemResult::Skipped(SkipReason::MovedCopyInUse),
+            Err(refused) => return ItemResult::Skipped(moved_copy_stays(&refused)),
+        }
+        // Reading them can take minutes, so everything else is looked at again, right before
+        // the act.
+        if !still_the_two(unit, record, moved, home).await {
+            return KEEP;
+        }
     }
     let removed = runner
         .perform(InverseAct::RemoveMovedCopy {
@@ -75,6 +86,30 @@ pub(super) async fn remove_moved_copy(
             ItemResult::Skipped(SkipReason::MovedCopyStays)
         }
     }
+}
+
+/// Whether `moved` and `home` are the two files `record` left, unchanged as far as their looks
+/// tell, and not one file under two names.
+async fn still_the_two(unit: &RollbackUnit, record: &CameHome, moved: End<'_>, home: End<'_>) -> bool {
+    // A copy is as long as what it was read from.
+    if record.home.size != record.moved.size {
+        return false;
+    }
+    // A link made since could show one file at both places. One made in the very second the
+    // file came home can't be told from an older one, so it counts as newer.
+    let mut links = LinksSinceCopy::new(record.at - 1);
+    if links
+        .keep_the_ends_apart(home.volume.as_ref(), moved.volume.as_ref(), unit)
+        .await
+        .is_err()
+    {
+        return false;
+    }
+    // The looks come last, right before the act.
+    let live_moved = moved.look().await;
+    let live_home = home.look().await;
+    let one_node = live_home.identity.is_some() && live_home.identity == live_moved.identity;
+    record.moved.is_still(&live_moved) && record.home.is_still(&live_home) && !one_node
 }
 
 /// Why the moved copy is still there though the file is home: held by something else, or

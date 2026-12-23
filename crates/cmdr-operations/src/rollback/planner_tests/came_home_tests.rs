@@ -8,6 +8,7 @@ use std::sync::Arc;
 use super::test_support::*;
 use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
@@ -57,7 +58,7 @@ impl Moved {
         shape: impl FnOnce(JournalItem) -> JournalItem,
         hold: impl FnOnce(HeldVolume) -> HeldVolume,
     ) -> Self {
-        let rig = Rig::new();
+        let rig = Rig::on_this_runtime();
         let there = InMemoryVolume::new("There").with_space_info(1_000_000, 1_000_000);
         let there = Arc::new(match between {
             Between::TwoDrives => there,
@@ -201,6 +202,43 @@ async fn an_app_restart_between_the_two_undos_changes_nothing() {
     moved.assert_only_home().await;
 }
 
+/// ❗ A big undo dies further on, long before its page is written down: the next one still knows
+/// the file it brought home.
+#[tokio::test(start_paused = true)]
+async fn a_crash_later_in_the_undo_keeps_the_record() {
+    let refusals = Arc::new(tokio::sync::Semaphore::new(0));
+    let counted = Arc::clone(&refusals);
+    let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| {
+        v.holding("/moved/a.jpg", 4, busy_error())
+            .holding("/moved/b.jpg", 1, busy_error())
+            .on_refusal(move |_, _| counted.add_permits(1))
+    })
+    .await;
+    put(&moved.there, "/moved/b.jpg", b"other").await;
+    moved.rig.seed(
+        "two",
+        OpKind::Move,
+        "home",
+        Some("there"),
+        RollbackState::Rollbackable,
+        vec![
+            file_unit(0, "home", "/home/b.jpg", "there", "/moved/b.jpg", 5),
+            file_unit(1, "home", "/home/a.jpg", "there", "/moved/a.jpg", 5),
+        ],
+    );
+
+    tokio::select! {
+        report = moved.rig.rollback("two") => panic!("it dies before its end: {report:?}"),
+        // `a.jpg` took its four tries on the spot, and `b.jpg` just met its holder.
+        _ = refusals.acquire_many(5) => {}
+    }
+    moved.assert_both().await;
+
+    let report = moved.rig.rollback_as("two", "inv-2").await;
+    assert_eq!(report.final_state, RollbackState::PartiallyRolledBack, "{report:?}");
+    moved.assert_only_home().await;
+}
+
 /// ❗ The file at home was edited or replaced, at any size, or only touched: both stay.
 #[tokio::test(start_paused = true)]
 async fn a_home_copy_that_changed_since_keeps_both() {
@@ -227,6 +265,83 @@ async fn a_home_copy_that_changed_since_keeps_both() {
             .assert_kept_by_the_next_undo(&format!("{between:?}, another file"))
             .await;
     }
+}
+
+/// ❗ Other bytes under the very same look, at either place: the same node, size, and date. A tag
+/// editor leaves that (it saves in place and puts the date back), and so does a second save in
+/// the second a store dated the file by itself. Only the bytes tell, and one of them may be all
+/// there is of an edit.
+#[tokio::test(start_paused = true)]
+async fn other_bytes_behind_the_same_look_keep_both() {
+    for between in EVERYWHERE {
+        for edited_at_home in [true, false] {
+            let moved = Moved::half_done(between, busy_error()).await;
+            let (volume, path) = if edited_at_home {
+                (&moved.home, "/home/a.jpg")
+            } else {
+                (&moved.there, "/moved/a.jpg")
+            };
+            let date = volume
+                .get_metadata(AppPath::from_normalized(path).unwrap())
+                .await
+                .unwrap()
+                .modified_at
+                .expect("a date");
+            volume.replace_file_from_outside(AppPath::from_normalized(path).unwrap(), b"mine!".to_vec(), date);
+            moved
+                .assert_kept_by_the_next_undo(&format!("{between:?}, at home: {edited_at_home}"))
+                .await;
+            assert_eq!(read(volume, path).await, b"mine!");
+        }
+    }
+}
+
+/// The same, by whoever held it, between two tries of one undo.
+#[tokio::test(start_paused = true)]
+async fn other_bytes_saved_between_two_tries_keep_both() {
+    for saved_at in [1, 4] {
+        let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| {
+            v.holding("/moved/a.jpg", saved_at, busy_error())
+                .on_refusal(move |there, refused| {
+                    if refused == saved_at {
+                        there.replace_file_from_outside(app_path!("/moved/a.jpg"), b"mine!".to_vec(), MT);
+                    }
+                })
+        })
+        .await;
+        let report = moved.rig.rollback("op").await;
+        assert_eq!(reasons(&report), [SkipReason::BothKept], "{saved_at}: {report:?}");
+        assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
+        assert_eq!(read(&moved.home, "/home/a.jpg").await, b"photo");
+    }
+}
+
+/// A save behind a read that has the old bytes shows in the look taken after it.
+#[tokio::test(start_paused = true)]
+async fn a_save_while_the_bytes_are_read_keeps_both() {
+    let moved = Moved::half_done(Between::TwoDrives, busy_error()).await;
+    let there = Arc::clone(&moved.there);
+    moved.held.once_opened(move || {
+        there.replace_file_from_outside(app_path!("/moved/a.jpg"), b"mine!".to_vec(), MT + 60);
+    });
+    moved.assert_kept_by_the_next_undo("saved while read").await;
+    assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
+}
+
+/// A holder that lets nobody read (Windows) is still a holder: the person closes that app, ❌
+/// never hears that one of the two changed.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_nobody_may_read_is_in_use() {
+    let moved = Moved::half_done(Between::TwoDrives, busy_error()).await;
+    moved.held.refuse_reads(Some(busy_error()));
+    let report = moved.again().await;
+    assert_eq!(reasons(&report), [SkipReason::MovedCopyInUse], "{report:?}");
+    moved.assert_both().await;
+
+    moved.held.refuse_reads(None);
+    let report = moved.rig.rollback_as("op", "inv-3").await;
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    moved.assert_only_home().await;
 }
 
 #[tokio::test(start_paused = true)]

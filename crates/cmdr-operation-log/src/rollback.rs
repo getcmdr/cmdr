@@ -592,6 +592,9 @@ pub async fn execute_rollback_with_selection(
             // file that's home already with its moved copy still there: that retry needs the row
             // to say so.
             unit.came_home = last_try.came_home.or(unit.came_home);
+            if last_try.came_home.is_some() {
+                write_down_now(writer, &original_op_id, &unit, &result);
+            }
             if matches!(result, ItemResult::Skipped(reason) if !reason.counts_as_reversed()) && runner.should_stop() {
                 if last_try.came_home.is_some() {
                     acc.record(&unit, result);
@@ -644,15 +647,16 @@ pub async fn execute_rollback_with_selection(
         let mut trying = !read_failed && !canceled && InUseWaits::settle(&|| runner.should_stop()).await;
         // Whatever the earlier tries saw of the links on the way, they saw before that wait.
         originals.links.forget();
-        for (tried, (mut unit, mut last_try)) in held_back.into_units().into_iter().enumerate() {
+        for (tried, (mut unit, mut last_try, held_for)) in held_back.into_units().into_iter().enumerate() {
             if tried > 0 && tried % ROLLBACK_PAGE as usize == 0 {
                 acc.flush(writer, inverse_op_id, &original.operation_id());
             }
-            // What it was held back for.
+            // What a try saw before that wait is no longer on the spot.
+            unit.came_home = last_try.came_home.take().or(unit.came_home);
             let held = |last_try: &LastTry| {
                 ItemResult::Skipped(match last_try.came_home {
                     Some(_) => SkipReason::MovedCopyInUse,
-                    None => SkipReason::InUse,
+                    None => held_for,
                 })
             };
             let mut result = held(&last_try);
@@ -767,7 +771,7 @@ mod target;
 use action_table::inverse_action;
 use action_table::{InverseAction, item_action, sweeps_folders_last};
 use attributes::restore_attributes;
-use bookkeeping::{RunAcc, abandon_run, finalize_inverse, inverse_planned_item_count};
+use bookkeeping::{RunAcc, abandon_run, finalize_inverse, inverse_planned_item_count, write_down_now};
 use copy_links::LinksSinceCopy;
 use folder_sweep::{FolderSweep, HeldFolders};
 pub use gate::{
