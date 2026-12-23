@@ -139,7 +139,7 @@ pub fn propose_suggestions_schema() -> Value {
 /// The registry path (an external MCP client), which has no chat thread to attribute the
 /// sweep to.
 pub async fn execute_propose_suggestions<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
-    propose_in_thread(app, ctx.conversation_id, ctx.caller.initiator(), params).await
+    propose_in_thread(app, ctx.conversation_id, ctx.caller().initiator(), params).await
 }
 
 /// Stage a sweep, attributing it to the chat thread that asked for it. The link is nullable

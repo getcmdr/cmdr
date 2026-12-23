@@ -692,11 +692,17 @@ var surfaceGuardedCrates = []struct {
 		// the writer isn't reachable yet, so only the handle can keep it for `open`.
 		// `rollback::HiddenItem`: what the runner writes down before an undo hides an item, whose
 		// two names only the planner knows.
+		//
+		// Raised `HandleMethods` 8 -> 9 on 2026-12-23 for agent grants (#1994, G4a3):
+		// `would_journal`, whether an operation opened now would be recorded. An agent's
+		// write runs unasked only when it can be undone, so its host asks this before
+		// anything starts. `journal_open` answers it too late, and `writer` stays `Some`
+		// with recording switched off, so neither can stand in for it.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
-			HandleMethods:  8,
+			HandleMethods:  9,
 			PublicModules:  7,
 			SubsystemItems: 109,
 		},
@@ -1387,11 +1393,18 @@ var surfaceGuardedCrates = []struct {
 		//
 		// G5a1 (#1994) adds one root promise, `OperationCredit`: the seam that tells the host which
 		// outside agent started an operation, so the write engine never hears of one.
+		//
+		// The agent path door (#1994, G4a3) raised three: `place` 19 -> 23, the one walk a
+		// request's path takes (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`),
+		// shared by `list_dir` and the app's door so there's no second walk to drift; `write`
+		// 17 -> 19 (`LightWrite`, `plan_light_write`: what a create or tag would do, for a host
+		// deciding whether to ask); and the root's `WalkedPlaces`, a `CallCtx` field the door
+		// fills. 59 root promises, 77 items.
 		Name: "cmdr-agent-tools",
 		Ceilings: surfaceCeilings{
-			RootPromises:   58,
+			RootPromises:   59,
 			PublicModules:  5,
-			SubsystemItems: 71,
+			SubsystemItems: 77,
 		},
 	},
 }

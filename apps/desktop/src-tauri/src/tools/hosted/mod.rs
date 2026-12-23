@@ -62,6 +62,15 @@ pub(crate) fn host<R: Runtime>(app: &AppHandle<R>) -> Arc<Host> {
     Arc::clone(slot.0.get_or_init(|| Arc::new(host)))
 }
 
+/// Stands `host` in for the app's own, before anything asked for it: a cell that drives the whole
+/// dispatch over a home, volumes, and a journal of its own.
+#[cfg(all(test, unix))]
+pub(crate) fn stand_in_for_test<R: Runtime>(app: &AppHandle<R>, host: Host) {
+    let slot = HostSlot::default();
+    assert!(slot.0.set(Arc::new(host)).is_ok(), "a fresh slot");
+    assert!(app.manage(slot), "nothing asked for the app's host yet");
+}
+
 /// The app's answers, one builder call per value or seam (append new seams at the end).
 fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
     let mut builder = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS);
@@ -97,15 +106,15 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
 /// started the turn (an outside client counts as person-started, as `admit` reads it).
 pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
     CallCtx {
-        initiator: ctx.caller.initiator(),
+        initiator: ctx.caller().initiator(),
         cancel: ctx.cancel.clone(),
-        started: match ctx.caller {
+        started: match ctx.caller() {
             Caller::Agent { origin } => origin.user_started(),
             Caller::External { .. } | Caller::Socket { .. } => true,
         },
         // What a person agreed to: the intent their question showed, which the write runs from.
         // Only true direct mode has nobody to ask; any other call without a yes was never asked.
-        consent: match (&ctx.asked, ctx.caller) {
+        consent: match (&ctx.asked, ctx.caller()) {
             (
                 Some(AskFacts::PathWrite {
                     intent: Some(agreed), ..
@@ -125,7 +134,9 @@ pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {
             _ => Consent::NotAsked,
         },
         // Which agent, from the one lookup the call made: a tool that records what it does credits it.
-        agent: ctx.agent.as_ref().map(|agent| agent.agent_ref()),
+        agent: ctx.agent().map(|agent| agent.agent_ref()),
+        scope: ctx.scope().map(|scope| Arc::clone(scope.resolved())),
+        walked: ctx.walked().clone(),
     }
 }
 
@@ -153,13 +164,7 @@ mod tests {
     use tokio_util::sync::CancellationToken;
 
     fn ctx(caller: Caller) -> ToolCtx {
-        ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        }
+        ToolCtx::for_test(caller, CancellationToken::new())
     }
 
     #[test]

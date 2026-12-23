@@ -57,7 +57,7 @@ impl OperationCredit for AppOperationCredit {
     reason = "off macOS nothing calls it: the pane `tag` tool, the one that starts something itself, is macOS's"
 )]
 pub(crate) fn credit_to_caller(ctx: &ToolCtx, operation_id: &OperationId) {
-    let (Some(agent), Ok(engine)) = (&ctx.agent, crate::operations_host::operations()) else {
+    let (Some(agent), Ok(engine)) = (ctx.agent(), crate::operations_host::operations()) else {
         return;
     };
     let seam = AppOperationCredit::over(engine.clone(), Arc::clone(agent_ops::agent_ops()));

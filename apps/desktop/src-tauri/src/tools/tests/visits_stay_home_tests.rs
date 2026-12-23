@@ -277,13 +277,7 @@ impl Call {
 
     /// What the agent reads back, a refusal included. `None`: nothing came in time.
     async fn answer(&self, app: &tauri::AppHandle<MockRuntime>) -> Option<String> {
-        let ctx = ToolCtx {
-            caller: self.caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = ToolCtx::for_test(self.caller, CancellationToken::new());
         let answer = tokio::time::timeout(NO_ANSWER, execute_tool(app, &ctx, &self.tool, &self.params)).await;
         Some(match answer.ok()? {
             Ok(value) => value.to_string(),

@@ -175,5 +175,7 @@ pub(crate) fn call() -> CallCtx {
         started: true,
         consent: cmdr_agent_tools::Consent::NobodyToAsk,
         agent: None,
+        scope: None,
+        walked: cmdr_agent_tools::WalkedPlaces::default(),
     }
 }

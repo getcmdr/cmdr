@@ -192,6 +192,8 @@ pub(in crate::write) fn agreed_call(intent: WriteIntent) -> CallCtx {
     CallCtx {
         consent: Consent::Agreed(Box::new(intent)),
         agent: None,
+        scope: None,
+        walked: crate::WalkedPlaces::default(),
         ..agent_call()
     }
 }

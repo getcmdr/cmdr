@@ -194,6 +194,13 @@ impl OperationLog {
         OpJournal { op_id, journal }
     }
 
+    /// Whether an operation opened now would be journaled: recording is on and there's a journal.
+    /// What a caller that may only run undoable work asks first, since nothing can be undone that
+    /// was never recorded.
+    pub fn would_journal(&self) -> bool {
+        self.inner.recording.is_enabled() && self.current_journal().is_some()
+    }
+
     fn current_journal(&self) -> Option<Arc<dyn OperationJournal>> {
         Some(Arc::clone(&self.inner.slot.read_ignore_poison().as_ref()?.journal))
     }

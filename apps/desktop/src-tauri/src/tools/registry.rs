@@ -106,7 +106,7 @@ pub enum Load {
 }
 
 /// What a tool can reveal about places, declared by every table entry (required, so a new tool can't forget).
-/// `policy::admit` reads it for a socket caller's table (`admit_socket`); no live route uses it until G4a3. Every
+/// `policy::admit` reads it for a caller with a grant (`admit_socket`), and the dispatch checks what it says. Every
 /// value is hand-listed in `tests/tool_registry_tests/reach.rs`, and the whole column is pinned there, so a new tool's reach is a deliberate choice.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Reach {
@@ -397,7 +397,7 @@ macro_rules! mcp_tools {
             }
         }
 
-        /// The reach for a tool, or `None` for an unknown name. Nothing reads it yet.
+        /// The reach for a tool, or `None` for an unknown name.
         pub fn tool_reach(name: &str) -> Option<Reach> {
             match name {
                 $( $name => Some($reach), )*
@@ -454,33 +454,63 @@ macro_rules! mcp_tools {
             }
             // Not on an outside client's list, so to that client it isn't a tool at all.
             if matches!(
-                ctx.caller,
+                ctx.caller(),
                 super::policy::Caller::External { .. } | super::policy::Caller::Socket { .. }
             ) && matches!(tool_load(name), Some(Load::Meta(_)))
             {
                 return Err(ToolError::invalid_params(format!("Unknown tool: {name}")));
             }
-            let facts = super::policy::CallFacts {
+            let mut facts = super::policy::CallFacts {
                 access,
                 reach: tool_reach(name).unwrap_or(Reach::Unscoped("not in the table")),
                 pane_inside: None,
                 write: None,
             };
-            let verdict = super::policy::admit(ctx.caller, &facts);
-            match verdict {
-                super::policy::Verdict::Refuse(refusal) => return Err(refusal.into_error(name)),
-                // A socket caller's write judgement arrives with the door (G4a3), and no caller reaches these
-                // before it: until then no grant is judged, so nothing may run on a verdict this dispatch can't act on.
-                super::policy::Verdict::PlanFirst | super::policy::Verdict::Queue(_) => {
-                    return Err(super::policy::Refusal::NeedsGrant.into_error(name));
-                }
-                super::policy::Verdict::Allow | super::policy::Verdict::Ask => {}
+            // Only under a grant, where `admit` asks where the pane is.
+            if ctx.scope().is_some() && super::granted::asks_about_the_pane(&facts) {
+                validate_params(name, params)?;
+                facts.pane_inside = super::granted::pane_inside(app, ctx, name, params).await;
+            }
+            let verdict = super::policy::admit(ctx.caller(), &facts);
+            if let super::policy::Verdict::Refuse(refusal) = verdict {
+                return Err(refusal.into_error(name));
             }
             validate_params(name, params)?;
             // Every path input as the volume answers it (`agent_path.rs`), before a person is
-            // asked about it or a handler reads it: no handler sees an agent's raw path text.
-            let typed = super::agent_path::typed_params(name, params).await?;
-            let params: &Value = &typed;
+            // asked about it or a handler reads it: no handler sees an agent's raw path text. Under a
+            // grant, the door that keeps each one inside it (`granted.rs`).
+            let granted = matches!(
+                ctx.caller(),
+                super::policy::Caller::Socket { standing: cmdr_grants::Standing::Granted { .. } }
+            );
+            let cleared = if granted {
+                Some(super::granted::clear(app, ctx, name, params, &facts, verdict).await?)
+            } else {
+                None
+            };
+            let typed;
+            let walked;
+            let (params, ctx, verdict): (&Value, &ToolCtx, _) = match cleared {
+                Some(cleared) => {
+                    typed = std::borrow::Cow::Owned(cleared.params);
+                    walked = ctx.having_walked(cleared.walked).having_asked(cleared.asked);
+                    (&typed, &walked, cleared.verdict)
+                }
+                None => {
+                    typed = super::agent_path::typed_params(name, params).await?;
+                    (&typed, ctx, verdict)
+                }
+            };
+            match verdict {
+                super::policy::Verdict::Allow | super::policy::Verdict::Ask => {}
+                // A judged write's verdicts, acted on above for the one caller that gets them. Anywhere else
+                // nothing may run on one.
+                super::policy::Verdict::PlanFirst
+                | super::policy::Verdict::Queue(_)
+                | super::policy::Verdict::Refuse(_) => {
+                    return Err(super::policy::Refusal::NeedsPerson.into_error(name));
+                }
+            }
             // An `Ask` with no plan to ask with would run the handler unasked: refuse instead.
             if let Some(refusal) = super::policy::ask_without_plan(verdict, tool_has_ask_plan(name)) {
                 return Err(refusal.into_error(name));
@@ -496,7 +526,7 @@ macro_rules! mcp_tools {
             };
             let confirmed;
             let ctx = if asked.is_some() {
-                confirmed = ToolCtx { asked, ..ctx.clone() };
+                confirmed = ctx.clone().having_asked(asked);
                 &confirmed
             } else {
                 ctx
@@ -506,7 +536,7 @@ macro_rules! mcp_tools {
                 _ => Err(ToolError::invalid_params(format!("Unknown tool: {name}"))),
             };
             if answer.is_ok() {
-                super::policy::note_content_read(ctx.caller, name, access);
+                super::policy::note_content_read(ctx.caller(), name, access);
             }
             answer
         }
@@ -518,7 +548,7 @@ macro_rules! mcp_tools {
     (@has_plan $p:path) => { true };
     (@ask [] $app:ident, $ctx:ident, $params:ident) => { None };
     (@ask [$p:path] $app:ident, $ctx:ident, $params:ident) => {
-        super::ask::gate($app, $ctx.caller.initiator(), &$ctx.cancel, || $p($app, $ctx, $params)).await?
+        super::ask::gate($app, $ctx.caller().initiator(), &$ctx.cancel, || $p($app, $ctx, $params)).await?
     };
 
     // Handler-shape arms: each evaluates to a `ToolResult`. Sync handlers deliberately

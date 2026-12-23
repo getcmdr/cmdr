@@ -60,7 +60,7 @@ pub(super) async fn execute_named<R: Runtime>(
             .await
             .map_err(|e| ToolError::internal(format!("Couldn't change tags: {e}")));
     let operation_id = written
-        .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
+        .journal_off_thread(ctx.caller().initiator(), applied.is_ok())
         .await;
     if let Some(operation_id) = &operation_id {
         crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);
@@ -132,7 +132,7 @@ pub(super) async fn execute_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
     let started = engine
-        .start_tag_rename(events, volume_id, config, ctx.caller.initiator())
+        .start_tag_rename(events, volume_id, config, ctx.caller().initiator())
         .await
         .map_err(|e| ToolError::internal(format!("Couldn't start the rename: {e:?}")))?;
     crate::tools::hosted::operation_credit::credit_to_caller(

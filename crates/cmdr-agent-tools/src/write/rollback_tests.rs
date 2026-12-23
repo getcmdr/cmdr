@@ -647,6 +647,8 @@ async fn an_identified_agent_never_rolls_back_unasked_even_its_own_kinds_operati
     };
     let identified = CallCtx {
         agent: Some(agent),
+        scope: None,
+        walked: crate::WalkedPlaces::default(),
         ..call_by(Initiator::AiClient)
     };
 

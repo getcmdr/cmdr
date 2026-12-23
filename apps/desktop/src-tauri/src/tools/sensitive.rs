@@ -18,15 +18,24 @@ use std::sync::LazyLock;
 use std::sync::mpsc::{RecvTimeoutError, channel};
 use std::time::Duration;
 
+use cmdr_grants::NeverKind;
 use cmdr_operations::host::Grounds;
 use regex::Regex;
 use serde::Serialize;
 
 use crate::security_log::{self, ContentTool, ProtectedContent};
 
+mod never;
 mod physical;
 mod platform;
 mod rules;
+
+#[cfg_attr(
+    not(test),
+    allow(unused_imports, reason = "the grant book (G6a) builds the first scope outside tests")
+)]
+pub(crate) use never::AppNeverGrantable;
+pub(crate) use never::kind_token;
 
 use rules::{Dir, Moved};
 
@@ -54,6 +63,17 @@ pub enum Protected {
 }
 
 impl Protected {
+    /// The same reason in a grant's words. A private key is found by its text, wherever it lies, so by
+    /// name alone it's a credential.
+    fn never_kind(self) -> NeverKind {
+        match self {
+            Protected::Credentials | Protected::PrivateKey => NeverKind::Credentials,
+            Protected::BrowserData => NeverKind::BrowserData,
+            Protected::MessageStore => NeverKind::MessageStore,
+            Protected::CmdrData => NeverKind::CmdrData,
+        }
+    }
+
     /// A method here rather than a `From` on the log's type: `module-cycles` reads an impl as the
     /// module defining the type it produces, which would weld `security_log` to this file.
     fn log_reason(self) -> ProtectedContent {
@@ -252,13 +272,31 @@ fn check_resolved(real: &Path, data_dir: Option<&Path>, moved: &[(Dir, PathBuf)]
     check_rules(&real, real_data_dir.as_deref(), &folded_dirs(&real_moved))
 }
 
-fn check_rules(path: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Result<(), Protected> {
+/// What makes the place `path` names (app text) one no grant ever covers, or `None`: THE one definition of
+/// "never grantable", by name alone, so the answer can't depend on what's there. Everything the read
+/// rules protect, Cmdr's data dir, and other apps' containers.
+///
+/// Two callers, one list: a grant's scope reads it whole ([`never::AppNeverGrantable`]), and every content and write
+/// gate reads it through [`check_rules`].
+fn never_grantable(path: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Option<NeverKind> {
     if let Some(reason) = classify_on(path, moved) {
-        return Err(reason);
+        return Some(reason.never_kind());
     }
-    match data_dir {
-        Some(dir) if is_under(path, &dir.to_string_lossy()) => Err(Protected::CmdrData),
-        _ => Ok(()),
+    if data_dir.is_some_and(|dir| is_under(path, &dir.to_string_lossy())) {
+        return Some(NeverKind::CmdrData);
+    }
+    rules::app_container(&folded_components(path)).then_some(NeverKind::AppContainer)
+}
+
+/// The gates' reading of [`never_grantable`]: every kind refuses but an app's container, which only
+/// a grant leaves out. A person confirms what Ask Cmdr does there, and a grant has nobody to ask.
+fn check_rules(path: &str, data_dir: Option<&Path>, moved: &[Moved]) -> Result<(), Protected> {
+    match never_grantable(path, data_dir, moved) {
+        None | Some(NeverKind::AppContainer) => Ok(()),
+        Some(NeverKind::Credentials) => Err(Protected::Credentials),
+        Some(NeverKind::BrowserData) => Err(Protected::BrowserData),
+        Some(NeverKind::MessageStore) => Err(Protected::MessageStore),
+        Some(NeverKind::CmdrData) => Err(Protected::CmdrData),
     }
 }
 
@@ -601,6 +639,8 @@ pub(crate) fn refuse_private_key_text(text: &str) -> Result<(), Protected> {
 
 #[cfg(test)]
 mod locations_tests;
+#[cfg(test)]
+mod never_tests;
 #[cfg(test)]
 #[path = "sensitive_tests.rs"]
 mod tests;

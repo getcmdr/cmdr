@@ -410,15 +410,15 @@ pub(super) async fn plan_remove_manual_server<R: Runtime>(
 // ── path writes (copy, move, …) ─────────────────────────────────────────────
 
 /// How many item names a path write's question lists before the count says the rest.
-const NAMES_SHOWN: usize = 3;
+pub(super) const NAMES_SHOWN: usize = 3;
 
 /// The last name of an app path's text.
-fn leaf_of(path: &str) -> &str {
+pub(super) fn leaf_of(path: &str) -> &str {
     path.rsplit(['/', '\\']).find(|part| !part.is_empty()).unwrap_or(path)
 }
 
 /// The folder an app path's text sits in, or the text itself for a root.
-fn folder_of(path: &str) -> &str {
+pub(super) fn folder_of(path: &str) -> &str {
     let trimmed = path.trim_end_matches(['/', '\\']);
     match trimmed.rfind(['/', '\\']) {
         Some(0) => "/",
@@ -654,7 +654,7 @@ pub(super) async fn rollback_plan(
     }
 }
 
-fn is_dry_run(params: &Value) -> bool {
+pub(super) fn is_dry_run(params: &Value) -> bool {
     params.get("dryRun").and_then(Value::as_bool) == Some(true)
 }
 

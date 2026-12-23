@@ -8,7 +8,7 @@
 //! `Listings::apply_row_facts` (`RowFacts::Tags`), the enrich path).
 //!
 //! What it changed is journaled as one `tag` operation credited to the caller
-//! (`ctx.caller.initiator()`), so `operations_rollback` puts each file's prior tags back.
+//! (`ctx.caller().initiator()`), so `operations_rollback` puts each file's prior tags back.
 //!
 //! macOS-only: Finder tags don't exist elsewhere, so off macOS it returns a clean
 //! not-supported error.
@@ -92,7 +92,7 @@ async fn execute_tag_macos<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params
         });
     // Journal what landed, even when a later file refused: those files changed.
     let operation_id = written
-        .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
+        .journal_off_thread(ctx.caller().initiator(), applied.is_ok())
         .await;
     if let Some(operation_id) = &operation_id {
         crate::tools::hosted::operation_credit::credit_to_caller(ctx, operation_id);

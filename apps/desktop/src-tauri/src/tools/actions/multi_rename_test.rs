@@ -53,13 +53,10 @@ async fn a_pane_that_cannot_vouch_for_its_rows_ends_the_call() {
     let app = tauri::test::mock_app();
     app.manage(crate::ui_state::PaneStateStore::new());
     answer_state_pushes(&app, "right", Some("The rows kept changing."));
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: tokio_util::sync::CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(
+        Caller::External { direct: false },
+        tokio_util::sync::CancellationToken::new(),
+    );
     let error = execute_multi_rename(app.handle(), &ctx, &json!({ "pane": "right" }))
         .await
         .expect_err("no preview off rows nobody can vouch for");
@@ -870,15 +867,12 @@ mod media {
             let heard = Arc::clone(&heard);
             move |_| *heard.lock_ignore_poison() += 1
         });
-        let ctx = ToolCtx {
-            caller: Caller::Agent {
+        let ctx = ToolCtx::for_test(
+            Caller::Agent {
                 origin: TurnOrigin::Text,
             },
-            cancel: tokio_util::sync::CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+            tokio_util::sync::CancellationToken::new(),
+        );
 
         execute_multi_rename(
             app.handle(),

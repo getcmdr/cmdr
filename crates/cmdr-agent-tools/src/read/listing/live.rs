@@ -41,6 +41,7 @@ use super::{
     VolumeView, sort_and_page,
 };
 use crate::budget::fit_to_result_budget;
+use crate::ctx::WalkedPlaces;
 use crate::host::{DiskAccess, DiskAccessFact, Host, IndexReads, LiveListing};
 use crate::index_status::status_token;
 use crate::place::{Location, ResolvedLocation, VolumeFacts};
@@ -304,6 +305,7 @@ pub(crate) struct LiveAsk<'a> {
     pub opts: &'a ListOptions,
     pub view: &'a VolumeView,
     pub cancel: &'a CancellationToken,
+    pub walked: &'a WalkedPlaces,
     pub cfg: LiveReadConfig,
 }
 
@@ -330,7 +332,7 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> Result<Reading, Failure<Lis
             reconnects,
         )));
     };
-    let target = live_target(ask.facts, ask.resolved, index);
+    let target = live_target(ask.facts, ask.resolved, index, ask.walked);
     let runtime = ask.host.runtime().clone();
     let (listing, policy, volume_id) = (Arc::clone(listing), Arc::clone(policy), location.volume_id.clone());
     let read = {
@@ -356,11 +358,17 @@ pub(crate) async fn answer_live(ask: LiveAsk<'_>) -> Result<Reading, Failure<Lis
 
 /// What a live read of `resolved` is gated against: its volume's root, every other live volume,
 /// and the scanner's skips (asked of the index by the volume's id).
-pub(crate) fn live_target(facts: &VolumeFacts, resolved: &ResolvedLocation, index: &Arc<dyn IndexReads>) -> LiveTarget {
+pub(crate) fn live_target(
+    facts: &VolumeFacts,
+    resolved: &ResolvedLocation,
+    index: &Arc<dyn IndexReads>,
+    walked: &WalkedPlaces,
+) -> LiveTarget {
     let location = &resolved.location;
     LiveTarget {
         root: resolved.root.clone(),
         path: location.path.clone(),
+        walked: walked.clone(),
         others: facts
             .volumes
             .iter()

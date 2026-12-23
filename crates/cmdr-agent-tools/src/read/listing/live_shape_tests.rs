@@ -150,6 +150,7 @@ async fn an_offset_past_the_cap_is_refused_before_anything_is_read() {
         opts: &opts,
         view: &unindexed(),
         cancel: &CancellationToken::new(),
+        walked: &crate::WalkedPlaces::default(),
         cfg: LIVE_READ,
     })
     .await

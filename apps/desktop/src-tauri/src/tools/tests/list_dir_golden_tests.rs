@@ -30,13 +30,7 @@ const MODIFIED: u64 = 1_699_964_000;
 /// One call through `execute_tool`, as a direct-mode outside client.
 async fn call(params: Value) -> ToolResult {
     let app = tauri::test::mock_app();
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: true },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     crate::tools::execute_tool(app.handle(), &ctx, "list_dir", &params).await
 }
 

@@ -577,13 +577,13 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     let compiled = compile(&request.spec)?;
     let refused = RefusedReads::default();
     let media = if compiled.uses_media() {
-        media_fields_admitted(ctx.caller)?;
+        media_fields_admitted(ctx.caller())?;
         let open = app_multi_rename().media_over(&volume_id, &folder);
         // No one watches this read's progress: the call's answer is its end.
         let runtime = tokio::runtime::Handle::current();
         let loader = gated(volume_loader(volume_id.clone(), Arc::new(|_| {}), &runtime), &refused);
         let media = read_media(&folder, &names, &siblings, &open, loader, MAX_MEDIA_READS).await?;
-        note_content_read(ctx.caller, "multi_rename", Access::ReadContents);
+        note_content_read(ctx.caller(), "multi_rename", Access::ReadContents);
         Some(media)
     } else {
         None
@@ -629,7 +629,7 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
         &rows,
         &siblings,
         request.rationale.clone(),
-        ctx.caller.initiator(),
+        ctx.caller().initiator(),
     ) {
         Ok(group) => group,
         Err(ProposalRefusal::NothingReady) => {

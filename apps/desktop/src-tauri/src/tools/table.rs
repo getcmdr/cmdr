@@ -417,7 +417,7 @@ mcp_tools! {
         schema: schemas::compare_folders_schema(),
         subject: SubjectSpec::None,
         access: Access::Read,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("walks both trees whole, past the folders a grant leaves out"),
         load: Load::Deferred,
         run: ctx_params compare::execute_compare_folders
     },
@@ -526,7 +526,7 @@ mcp_tools! {
         schema: schemas::unlock_schema(),
         subject: SubjectSpec::Path("path"),
         access: Access::AppState,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("its refusal names the archive that's asking, wherever that is"),
         load: Load::Deferred,
         run: app_params unlock::execute_unlock
     },
@@ -876,7 +876,7 @@ mcp_tools! {
         schema: crate::tools::suggestions::propose_suggestions_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Propose,
-        reach: Reach::Inputs,
+        reach: Reach::Unscoped("a selector matches a whole tree, past the folders a grant leaves out"),
         load: Load::Core,
         run: ctx_params crate::tools::suggestions::execute_propose_suggestions
     },
