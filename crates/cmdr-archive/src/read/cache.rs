@@ -266,7 +266,7 @@ fn unix_seconds(mtime_nanos: Option<i128>) -> Option<i64> {
 
 /// Builds the `(path, size, mtime)` key by stat-ing `path`.
 fn cache_key_for(path: &Path) -> Result<CacheKey, ArchiveError> {
-    let meta = std::fs::metadata(path)?;
+    let meta = cmdr_fs::disk::metadata(path)?;
     let mtime_nanos = meta
         .modified()
         .ok()

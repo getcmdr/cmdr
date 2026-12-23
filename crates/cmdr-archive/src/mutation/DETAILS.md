@@ -98,6 +98,11 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   - The read side takes a DOS-only entry as the writer's wall clock in the reader's zone (`../read/DETAILS.md` § "Entry
     times"). Entries an older Cmdr wrote (UTC DOS, no `UT`) therefore list off by the reader's offset, an accepted
     shift.
+- **The archive, its temp, and every local source open through `cmdr_fs::disk`**, ❌ never `std::fs` (`clippy.toml`
+  refuses it): the caller holds plain native paths, and Windows opens a plain `notes.` as its neighbor `notes`
+  (`crates/cmdr-fs/DETAILS.md` § "Names Win32 rewrites"). A move into a zip deletes its originals once the edit lands,
+  so packing the neighbor loses the file for good, and a zip in a folder `new.` would edit the one in `new`. Pinned by
+  `crates/cmdr-operations/src/archive_edit/windows_literal_name_tests.rs`.
 - **Compression level applies to ADDED entries only.** `add_entry_options` sets the deflate level from
   `Changeset::compression_level` on each newly added entry; retained entries are raw-copied and keep their original
   compression untouched. `None` (the default) means the `zip` crate default, level 6 — so an unset level is byte-stable

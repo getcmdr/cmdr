@@ -861,8 +861,12 @@ of a folder holding both read one file twice (#1842). Only a verbatim `\\?\` pat
   silently miss, as 25 Windows CI cells once did (`crates/cmdr-operations/DETAILS.md` § "Key patterns and gotchas").
 - **Decision**: at the call, ❌ not in the held path (verbatim from the first odd name down). **Why**: a mixed tree
   would hold two spellings under one root, so each `strip_prefix`, `starts_with`, and `parent` in the engine could miss,
-  and one forgotten join would still reach the neighbor. A forgotten CALL can't happen quietly: `cmdr-operations`'
-  `clippy.toml` refuses `std::fs` and `Path`'s own calls, on every OS.
+  and one forgotten join would still reach the neighbor. A forgotten CALL can't happen quietly: `clippy.toml` refuses
+  `std::fs` and `Path`'s own calls, on every OS, in the two crates that open paths the engine holds, `cmdr-operations`
+  and `cmdr-archive`. ❗ A third one that gets such a path needs the list too: the zip mutator had none, so a move of
+  `notes.` into an existing zip packed `notes` and then deleted the only `notes.`.
+- **`\\.\C:\x\notes.` and `//?/C:/x/notes.` aren't verbatim**: Win32 rewrites both (`GetFullPathNameW`), so `openable`
+  refuses one holding a name like that. Only `\\?\` and `\??\`, backslashes and all, are taken as they are.
 - **What `openable` costs**: one scan of the path's bytes, no allocation, nothing on macOS and Linux.
 - **A raw `W` call** (`FindFirstFileExW`, `GetVolumePathNameW`) takes `openable`'s path, or `to_native`'s.
 - Tested on every OS as data (`plain_form_names_another`, `src/app_path/reported_test.rs`), on Windows by `disk`'s own

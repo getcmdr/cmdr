@@ -243,7 +243,7 @@ impl ArchiveVolume {
             let native = self.native_backing().ok()?;
             return runtime
                 .spawn_blocking(move || {
-                    let meta = std::fs::metadata(&native).ok()?;
+                    let meta = cmdr_fs::disk::metadata(&native).ok()?;
                     if !meta.is_file() {
                         return None;
                     }

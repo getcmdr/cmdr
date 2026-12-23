@@ -50,6 +50,10 @@ fn only_a_name_win32_rewrites_needs_the_verbatim_form() {
         r"C:\x\com¹.log",
         r"\\nas\media\a.",
         "notes.",
+        // Not verbatim, whatever they look like: Win32 rewrites these too.
+        "//?/C:/x/notes.",
+        r"\\.\C:\x\notes.",
+        r"\\?/C:\x\notes.",
     ] {
         assert!(needs(path), "{path}");
     }
@@ -63,7 +67,9 @@ fn only_a_name_win32_rewrites_needs_the_verbatim_form() {
         r"\\nas\media\x",
         r"\\?\C:\x\notes.",
         r"\\?\UNC\nas\media\a.",
+        r"\??\C:\x\notes.",
         r"\\.\COM1",
+        r"\\.\C:\x\a.b",
         "",
     ] {
         assert!(!needs(path), "{path}");

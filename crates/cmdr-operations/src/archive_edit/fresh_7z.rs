@@ -64,7 +64,7 @@ pub(super) fn produce_7z(
     cancellation: &FreshZipCancellation,
     progress: Option<FreshZipProgressObserver>,
 ) -> Result<u64, FreshZipError> {
-    let file = File::create_new(out).map_err(|error| FreshZipError::Zip(error.to_string()))?;
+    let file = cmdr_fs::disk::create_new(out).map_err(|error| FreshZipError::Zip(error.to_string()))?;
     let mut writer = ArchiveWriter::new(BufWriter::new(file)).map_err(map_7z)?;
     let lzma2 = lzma2_options(options.level);
     let methods = match options.password {

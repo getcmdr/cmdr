@@ -128,24 +128,31 @@ enum WindowsForm {
 
 /// Whether the plain native Windows path `native` (its `OsStr` encoding: UTF-8, plus WTF-8 for an
 /// unpaired surrogate) holds a name Win32 reads as another: one ending in a period or a space, or
-/// a device name. `false` for a verbatim or device path, which Win32 takes as it is.
+/// a device name. `false` for a verbatim path (`\\?\`, `\??\`, backslashes only), which Win32
+/// takes as it is.
+///
+/// ❗ `\\.\C:\x\notes.` and `//?/C:/x/notes.` look verbatim and aren't: Win32 rewrites their names
+/// like a plain path's (`GetFullPathNameW`; .NET's "File path formats on Windows systems", § "Skip
+/// normalization"). Only their device names stand, since they're device paths already.
 ///
 /// Asked per file call on Windows (`crate::disk`), so it allocates nothing.
 pub fn plain_form_names_another(native: &[u8]) -> bool {
-    let is_separator = |byte: &u8| matches!(byte, b'\\' | b'/');
-    if let [a, b, b'?' | b'.', c, ..] = native
-        && [a, b, c].into_iter().all(is_separator)
-    {
+    if native.starts_with(br"\\?\") || native.starts_with(br"\??\") {
         return false;
     }
+    let is_separator = |byte: &u8| matches!(byte, b'\\' | b'/');
+    let is_device_path = matches!(native, [a, b, b'?' | b'.', c, ..] if [a, b, c].into_iter().all(is_separator));
     native.split(is_separator).any(|name| {
         if matches!(name, b"" | b"." | b"..") {
             return false;
         }
+        if name.ends_with(b".") || name.ends_with(b" ") {
+            return true;
+        }
         // A device name is ASCII up to its first period (or holds a superscript digit), so a name
         // that isn't text up to there is none.
         let stem = name.split(|&byte| byte == b'.').next().unwrap_or(name);
-        name.ends_with(b".") || name.ends_with(b" ") || std::str::from_utf8(stem).is_ok_and(is_reserved_device_name)
+        !is_device_path && std::str::from_utf8(stem).is_ok_and(is_reserved_device_name)
     })
 }
 

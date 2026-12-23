@@ -91,10 +91,7 @@ impl ArchiveVolume {
         let runtime = self.host.runtime();
         let path = file.clone();
         let mut out = parse_blocking(&runtime, move || {
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
+            cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &path)
                 .map_err(|e| VolumeError::from_io_at(&e, &path))
         })
         .await?;

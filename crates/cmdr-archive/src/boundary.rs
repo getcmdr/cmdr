@@ -160,7 +160,7 @@ fn brotli_prefix_decodes(header: &[u8]) -> bool {
 /// I/O (sharing this module's magic predicate).
 pub(crate) fn confirm_archive_boundary(path: &Path) -> Option<(PathBuf, PathBuf)> {
     let (archive_path, inner_path) = archive_boundary_candidate(path)?;
-    let metadata = std::fs::metadata(&archive_path).ok()?;
+    let metadata = cmdr_fs::disk::metadata(&archive_path).ok()?;
     if !metadata.is_file() {
         return None;
     }
@@ -209,7 +209,7 @@ pub fn path_targets_archive_file(path: &Path) -> bool {
     let Some((archive_path, _inner)) = archive_boundary_candidate(path) else {
         return false;
     };
-    std::fs::metadata(&archive_path).is_ok_and(|meta| meta.is_file())
+    cmdr_fs::disk::metadata(&archive_path).is_ok_and(|meta| meta.is_file())
 }
 
 /// Where the local backing file of an archive at `path` lives on this machine:
@@ -241,7 +241,7 @@ pub(crate) fn file_matches_archive_magic(path: &Path, format: ArchiveFormat) -> 
 /// tiny zip) yields fewer bytes, which the magic checks tolerate.
 pub(crate) fn read_prefix(path: &Path, len: usize) -> std::io::Result<Vec<u8>> {
     use std::io::Read;
-    let mut file = std::fs::File::open(path)?;
+    let mut file = cmdr_fs::disk::open(path)?;
     let mut buf = vec![0u8; len];
     let mut filled = 0;
     while filled < buf.len() {

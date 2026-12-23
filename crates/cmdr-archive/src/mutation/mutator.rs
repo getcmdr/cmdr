@@ -133,7 +133,7 @@ pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHoo
     // abandoned build — the original is intact — so reaping here is safe.
     reap_sibling_temps(archive_path);
 
-    let src_file = File::open(archive_path).map_err(MutationError::OpenOriginal)?;
+    let src_file = cmdr_fs::disk::open(archive_path).map_err(MutationError::OpenOriginal)?;
     let mut src = ZipArchive::new(src_file).map_err(MutationError::Zip)?;
 
     // Which original entries the edit keeps, and under what name. Refuses (with
@@ -218,7 +218,7 @@ pub fn apply(archive_path: &Path, changeset: &Changeset, hooks: &dyn MutationHoo
     // changes. A concurrent reader sees either the old-complete or new-complete
     // inode, never a torn read.
     hooks.note_pending(archive_path);
-    std::fs::rename(&temp_path, archive_path).map_err(MutationError::Io)?;
+    cmdr_fs::disk::rename(&temp_path, archive_path).map_err(MutationError::Io)?;
     guard.disarm();
 
     // The ACL and flags only now: a `deny delete` ACL on the temp would have
@@ -252,7 +252,7 @@ fn lean_append_end(
     if !tail::only_adds(changeset, plan, src) {
         return Ok(None);
     }
-    let mut original = File::open(archive_path).map_err(MutationError::OpenOriginal)?;
+    let mut original = cmdr_fs::disk::open(archive_path).map_err(MutationError::OpenOriginal)?;
     let end = ZipEnd::read(&mut original).map_err(MutationError::OpenOriginal)?;
     Ok(end.filter(|end| end.cd_start == src.central_directory_start() && end.entries == src.len() as u64))
 }
@@ -285,7 +285,7 @@ fn rewrite_whole(
     hooks: &dyn MutationHooks,
     progress: &mut MutationProgress,
 ) -> Result<File, MutationError> {
-    let mut temp_file = File::create(temp_path).map_err(MutationError::Io)?;
+    let mut temp_file = cmdr_fs::disk::create(temp_path).map_err(MutationError::Io)?;
 
     // Whatever precedes the zip data (a self-extractor stub) goes first,
     // verbatim. The writer then starts at its end and records every offset
@@ -450,7 +450,7 @@ fn stream_added_entry(
             }
         }
         AddSource::LocalPath(path) => {
-            let mut file = File::open(path).map_err(|source| MutationError::ReadSource {
+            let mut file = cmdr_fs::disk::open(path).map_err(|source| MutationError::ReadSource {
                 inner_path: add.inner_path.clone(),
                 source,
             })?;
@@ -558,7 +558,7 @@ fn add_entry_options(add: &AddEntry, compression_level: Option<i64>) -> FullFile
 /// that won't stat), which the caller dates now.
 fn add_source_mtime(add: &AddEntry) -> Option<std::time::SystemTime> {
     match &add.source {
-        AddSource::LocalPath(path) => std::fs::metadata(path).and_then(|meta| meta.modified()).ok(),
+        AddSource::LocalPath(path) => cmdr_fs::disk::metadata(path).and_then(|meta| meta.modified()).ok(),
         AddSource::Bytes(_) => None,
     }
 }
@@ -644,7 +644,7 @@ fn dos_date_time(local: DateTime) -> Option<zip::DateTime> {
 fn add_source_len(add: &AddEntry) -> u64 {
     match &add.source {
         AddSource::Bytes(bytes) => bytes.len() as u64,
-        AddSource::LocalPath(path) => std::fs::metadata(path).map(|m| m.len()).unwrap_or(0),
+        AddSource::LocalPath(path) => cmdr_fs::disk::metadata(path).map(|m| m.len()).unwrap_or(0),
     }
 }
 
@@ -656,9 +656,9 @@ fn add_source_len(add: &AddEntry) -> u64 {
 /// the real one, so that path stays as given (which is also the path the
 /// driver's announcements name).
 fn link_target(archive_path: &Path) -> Result<PathBuf, MutationError> {
-    let meta = std::fs::symlink_metadata(archive_path).map_err(MutationError::OpenOriginal)?;
+    let meta = cmdr_fs::disk::symlink_metadata(archive_path).map_err(MutationError::OpenOriginal)?;
     if meta.file_type().is_symlink() {
-        std::fs::canonicalize(archive_path).map_err(MutationError::OpenOriginal)
+        cmdr_fs::disk::canonicalize(archive_path).map_err(MutationError::OpenOriginal)
     } else {
         Ok(archive_path.to_path_buf())
     }
@@ -666,7 +666,7 @@ fn link_target(archive_path: &Path) -> Result<PathBuf, MutationError> {
 
 /// Copies the first `len` bytes of the original archive into the temp.
 fn copy_prefix(archive_path: &Path, len: u64, temp: &mut File) -> Result<(), MutationError> {
-    let original = File::open(archive_path).map_err(MutationError::OpenOriginal)?;
+    let original = cmdr_fs::disk::open(archive_path).map_err(MutationError::OpenOriginal)?;
     let copied = io::copy(&mut original.take(len), temp).map_err(MutationError::Io)?;
     if copied != len {
         return Err(MutationError::Io(io::Error::new(
@@ -690,7 +690,7 @@ fn reap_sibling_temps(archive_path: &Path) {
     };
     for entry in entries.flatten() {
         if entry.file_name().to_string_lossy().starts_with(&prefix) {
-            let _ = std::fs::remove_file(entry.path());
+            let _ = cmdr_fs::disk::remove_file(entry.path());
         }
     }
 }
@@ -712,7 +712,7 @@ fn fsync_parent_dir(archive_path: &Path) {
 /// the order. `com.apple.FinderInfo` is copied VERBATIM, a faithful copy that
 /// keeps the custom-icon flag, so the `tags.rs` FinderInfo gotcha doesn't apply.
 fn carry_archive_metadata(original: &Path, temp: &File) -> LandedMetadata {
-    let source = match File::open(original).and_then(|file| file.metadata().map(|meta| (file, meta))) {
+    let source = match cmdr_fs::disk::open(original).and_then(|file| file.metadata().map(|meta| (file, meta))) {
         Ok(source) => source,
         Err(e) => {
             log::warn!(target: "archive_mutator", "couldn't read the metadata of {}: {e}", LogPrivate::file_path(original));
@@ -754,7 +754,7 @@ impl TempGuard {
 impl Drop for TempGuard {
     fn drop(&mut self) {
         if self.armed {
-            let _ = std::fs::remove_file(&self.path);
+            let _ = cmdr_fs::disk::remove_file(&self.path);
         }
     }
 }

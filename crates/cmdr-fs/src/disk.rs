@@ -95,6 +95,15 @@ pub fn create(path: impl AsRef<Path>) -> io::Result<File> {
     File::create(openable(path.as_ref())?)
 }
 
+/// `std::fs::File::create_new`: refuses when something is there already.
+///
+/// # Errors
+///
+/// As [`metadata`].
+pub fn create_new(path: impl AsRef<Path>) -> io::Result<File> {
+    File::create_new(openable(path.as_ref())?)
+}
+
 /// `std::fs::read`.
 ///
 /// # Errors

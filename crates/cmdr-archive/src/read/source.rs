@@ -139,7 +139,7 @@ impl LocalFileSource {
     /// Opens `path` read-only and records its size.
     #[cfg(not(target_family = "wasm"))]
     pub fn open(path: &Path) -> io::Result<Self> {
-        let file = RandomAccessFile::open(path)?;
+        let file = RandomAccessFile::open(cmdr_fs::disk::openable(path)?)?;
         let size = file
             .size()?
             .ok_or_else(|| io::Error::other("archive file has no known size"))?;

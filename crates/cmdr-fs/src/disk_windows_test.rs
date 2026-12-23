@@ -43,6 +43,17 @@ fn a_name_win32_rewrites_opens_verbatim_and_a_relative_one_is_refused() {
     assert!(openable(Path::new("notes.")).is_err(), "❌ never the neighbor");
 }
 
+/// Two spellings that look verbatim, and that Win32 rewrites all the same: one naming such a name is
+/// refused, ❌ never opened as the neighbor.
+#[test]
+fn a_device_spelling_isnt_verbatim() {
+    for given in ["//?/C:/x/notes.", r"\\.\C:\x\notes."] {
+        let rewritten = std::path::absolute(given).expect("GetFullPathNameW answers");
+        assert_eq!(rewritten.file_name().unwrap(), "notes", "what Win32 makes of {given}");
+        assert!(openable(Path::new(given)).is_err(), "{given}");
+    }
+}
+
 /// `notes.` beside `notes`, through every call, the neighbor untouched.
 #[test]
 fn every_call_acts_on_the_file_it_names() {
