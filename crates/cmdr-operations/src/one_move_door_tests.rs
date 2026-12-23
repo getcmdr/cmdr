@@ -819,6 +819,78 @@ async fn a_move_into_an_undecided_restic_view_refuses() {
     assert!(!view.exists(), "nothing was created inside the repo");
 }
 
+/// The same for an archive nobody could confirm (the server dropped the question, or a share
+/// outran its deadline): nothing may be put beside or into what may be an archive, neither at
+/// its root nor inside it. It says the connection is why, since the folder itself is fine and
+/// trying again is what helps.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_into_an_undecided_archive_refuses() {
+    use cmdr_fs::volume::RoutedKind;
+    for inner in ["", "docs"] {
+        let fixture = Fixture::new("one_door_archive_undecided");
+        let archive = fixture.dir.join("photos.zip");
+        let (engine, _log) = engine();
+        engine
+            .volumes()
+            .undecided_route(&app_path_of(&archive), RoutedKind::Archive);
+        let refused = start_through(
+            Door::Router,
+            &engine,
+            Arc::new(TraceSink::default()),
+            &[fixture.dir.join("src/a.txt")],
+            &if inner.is_empty() {
+                archive.clone()
+            } else {
+                archive.join(inner)
+            },
+            None,
+        )
+        .await;
+        assert!(
+            matches!(&refused, Err(WriteOperationError::ConnectionInterrupted { path }) if path.contains("photos.zip")),
+            "{inner:?}: {refused:?}"
+        );
+        assert!(fixture.dir.join("src/a.txt").exists(), "{inner:?}: nothing moved");
+        assert!(!archive.exists(), "{inner:?}: nothing was created in its place");
+    }
+}
+
+/// A new archive is a write too, so it lands inside nothing the routes couldn't decide on. The
+/// undecided archive's own path is the file it replaces, on its drive, and stays allowed.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_compress_into_an_undecided_place_refuses() {
+    use cmdr_fs::volume::RoutedKind;
+    for (kind, place, new_archive, refused) in [
+        (
+            RoutedKind::Restic,
+            "repo/Browse snapshots",
+            "repo/Browse snapshots/new.zip",
+            true,
+        ),
+        (RoutedKind::Archive, "photos.zip", "photos.zip/new.zip", true),
+        (RoutedKind::Archive, "photos.zip", "photos.zip", false),
+    ] {
+        let fixture = Fixture::new("one_door_compress_undecided");
+        let place = fixture.dir.join(place);
+        let (engine, _log) = engine();
+        engine.volumes().undecided_route(&app_path_of(&place), kind);
+        let started = engine
+            .start_volume_compress(
+                Arc::new(TraceSink::default()),
+                "root".into(),
+                vec![app_path_of(&fixture.dir.join("src/a.txt"))],
+                "root".into(),
+                app_path_of(&fixture.dir.join(new_archive)).wire().into_owned(),
+                VolumeCopyConfig::default(),
+                None,
+                Initiator::User,
+            )
+            .await;
+        assert_eq!(started.is_err(), refused, "{kind:?} at {new_archive}: {started:?}");
+        assert!(!refused || !place.exists(), "{kind:?}: nothing was created there");
+    }
+}
+
 /// A move across a real filesystem boundary under one root. Needs a real second
 /// filesystem, so it attaches an HFS+ image: `#[ignore]`d like the other disk-image
 /// cells (`transfer/real_image.rs`), run by hand with
