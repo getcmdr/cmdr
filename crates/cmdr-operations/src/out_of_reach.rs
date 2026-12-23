@@ -237,6 +237,17 @@ impl super::state::WriteOperationState {
     }
 }
 
+/// [`WriteOperationState::note_unreached`](super::state::WriteOperationState::note_unreached) for
+/// what a walk over native paths left out, a path per listed row.
+pub(crate) fn note_unreached_paths(state: &super::state::WriteOperationState, rows: &[PathBuf]) {
+    let mut items: HashMap<&PathBuf, u32> = HashMap::new();
+    for path in rows {
+        let under_one_name = items.entry(path).or_default();
+        *under_one_name += 1;
+        state.note_unreached(super::wire_paths::engine_text(path), *under_one_name);
+    }
+}
+
 #[cfg(all(test, not(target_family = "wasm")))]
 mod tests {
     use crate::testing::TestOperations;

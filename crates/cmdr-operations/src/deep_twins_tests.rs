@@ -21,6 +21,7 @@ use crate::testing::{TestOperations, app_path_buf, app_path_of};
 use crate::transfer::move_op::test_support::run_cross_fs_move;
 use crate::types::{
     ConflictResolution, ScanPreviewPurpose, VolumeCopyConfig, WriteCompleteEvent, WriteOperationConfig,
+    WriteOperationError,
 };
 
 /// What the mount lists for a server's `café.txt`, in either form.
@@ -136,7 +137,9 @@ fn assert_says(events: &CollectorEventSink, row: &str, unreached: u32, taken: u3
 }
 
 fn completed(events: &CollectorEventSink) -> WriteCompleteEvent {
-    assert_eq!(events.errors.lock_ignore_poison().len(), 0, "{:?}", events.errors);
+    if let Some(error) = events.errors.lock_ignore_poison().first() {
+        panic!("it stopped: {:?}", error.error);
+    }
     assert_eq!(events.conflicts.lock_ignore_poison().len(), 0, "nothing to ask about");
     events
         .complete
@@ -518,13 +521,111 @@ impl Share {
         if copies {
             return self.copy(("server", picked), ("root", into), config).await;
         }
+        self.move_to(("server", picked), ("root", into), config).await
+    }
+}
+
+// Compress. Into a zip that's there already: `archive_edit/copy_into_tests.rs`.
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_compress_packs_the_reachable_twin_once_and_says_what_it_left_out() {
+    for (share, row, packed) in [
+        (Share::twins("deep-twins-zip"), ROW, Some(ROW.to_string())),
+        (Share::unreachable("deep-twins-zip-alone"), ROW, None),
+        (
+            Share::twin_folders("deep-twins-zip-folders"),
+            FOLDER_ROW,
+            Some(format!("{FOLDER_ROW}/inside.txt")),
+        ),
+    ] {
+        let zip = share.out().join("new.zip");
+        let events = share.compress_picked(&zip).await;
+        assert_says(&events, row, 1, 0, 0);
+        assert_eq!(completed(&events).files_skipped, 1);
+        let mut expected: Vec<String> = ["plain.txt".to_string()].into_iter().chain(packed).collect();
+        expected.sort();
+        assert_eq!(files_in_zip(&zip), expected);
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_compress_adds_a_second_archive_that_looks_the_same() {
+    let mut share = Share::new("deep-twins-zip-name");
+    share.hide(&share.out(), "cafe\u{301}.zip");
+    for asked in ["caf\u{e9}.zip", "cafe\u{301}.zip"] {
+        let started = share
+            .start_compress(&share.out().join(asked), Arc::new(CollectorEventSink::new()))
+            .await;
+        assert!(
+            matches!(&started, Err(WriteOperationError::DestinationExists { path }) if path.ends_with(asked)),
+            "{started:?}"
+        );
+    }
+    assert_eq!(really_in(&share.out()), [HIDDEN]);
+}
+
+/// The files `zip` holds under `letters/old/`, sorted, an entry packed twice listed twice.
+fn files_in_zip(zip: &Path) -> Vec<String> {
+    let bytes = std::fs::read(zip).expect("the zip");
+    let mut names = Vec::new();
+    // Off the central directory's own records, since a reader folds two entries of one name.
+    let mut at = 0;
+    while let Some(found) = bytes[at..].windows(4).position(|window| window == b"PK\x01\x02") {
+        let record = &bytes[at + found..];
+        let length = usize::from(u16::from_le_bytes([record[28], record[29]]));
+        let name = String::from_utf8_lossy(&record[46..46 + length]).into_owned();
+        if let Some(file) = name
+            .strip_prefix("letters/old/")
+            .filter(|file| !file.is_empty() && !file.ends_with('/'))
+        {
+            names.push(file.to_string());
+        }
+        at += found + 46 + length;
+    }
+    names.sort();
+    names
+}
+
+impl Share {
+    async fn start_compress(
+        &self,
+        zip: &Path,
+        events: Arc<CollectorEventSink>,
+    ) -> Result<crate::types::WriteOperationStartResult, WriteOperationError> {
+        (self.engine)
+            .start_volume_compress(
+                events,
+                "root".into(),
+                vec![app_path_of(&self.picked())],
+                "root".into(),
+                app_path_of(zip).wire().into_owned(),
+                VolumeCopyConfig::default(),
+                None,
+                Initiator::User,
+            )
+            .await
+    }
+
+    async fn compress_picked(&self, zip: &Path) -> Arc<CollectorEventSink> {
+        let events = Arc::new(CollectorEventSink::new());
+        (self.start_compress(zip, Arc::clone(&events)).await).expect("it starts");
+        settled(&events).await;
+        events
+    }
+
+    async fn move_to(
+        &self,
+        (from, picked): (&str, AppPathBuf),
+        (to, into): (&str, String),
+        config: VolumeCopyConfig,
+    ) -> Arc<CollectorEventSink> {
         let events = Arc::new(CollectorEventSink::new());
         let sink = Arc::clone(&events) as _;
         let start = (self.engine).start_volume_move(
             sink,
-            "server".into(),
+            from.into(),
             vec![picked],
-            "root".into(),
+            to.into(),
             into,
             config,
             Initiator::User,
@@ -714,7 +815,6 @@ impl Share {
         into: &Path,
         resolution: ConflictResolution,
     ) -> Arc<CollectorEventSink> {
-        let events = Arc::new(CollectorEventSink::new());
         let into = if to == "root" {
             app_path_of(into).wire().into_owned()
         } else {
@@ -724,20 +824,7 @@ impl Share {
             conflict_resolution: resolution,
             ..VolumeCopyConfig::default()
         };
-        (self.engine)
-            .start_volume_move(
-                Arc::clone(&events) as _,
-                from.into(),
-                vec![app_path_of(&self.picked())],
-                to.into(),
-                into,
-                config,
-                Initiator::User,
-                None,
-            )
+        self.move_to((from, app_path_of(&self.picked())), (to, into), config)
             .await
-            .expect("it starts");
-        settled(&events).await;
-        events
     }
 }

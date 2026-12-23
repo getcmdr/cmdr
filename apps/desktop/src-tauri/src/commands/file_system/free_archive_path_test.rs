@@ -91,6 +91,38 @@ async fn it_gives_up_on_a_folder_full_of_numbers() {
     assert_eq!(suggested(&names, "w.zip").await, None);
 }
 
+/// On a mounted share, an archive no lookup finds takes the name: the compress would refuse it.
+#[tokio::test]
+async fn a_name_listed_for_an_archive_no_lookup_finds_is_taken() {
+    get_volume_manager().register_if_absent(
+        &cmdr_fs::testing::test_volume_id("root"),
+        Arc::new(LocalVolume::local_folder(
+            "Test root",
+            cmdr_fs::mount_layout::boot_volume_root(),
+            crate::volume_host::host(),
+        )),
+    );
+    let dir = TestDir::on_system_drive("free_archive_path_unreached");
+    std::fs::write(dir.join("other"), b"x").expect("a file");
+    let _played = cmdr_fs::testing::PlayedTwin::of(&dir, "other", "cafe\u{301}.zip");
+    let folder = app_path_of_native(&dir);
+    let at = |name: &str| format!("{}/{name}", folder.wire());
+    let root = || Some("root".to_string());
+    for asked in ["caf\u{e9}", "cafe\u{301}"] {
+        let name = at(&format!("{asked}.zip"));
+        let taken = super::destination_exists(root(), name.clone()).await;
+        assert!(taken.data && !taken.timed_out, "{asked}");
+        assert!(
+            !super::path_exists(root(), name.clone()).await.data,
+            "nothing opens under it"
+        );
+        assert_eq!(
+            free_archive_path(root(), name).await,
+            Some(at(&format!("{asked} (1).zip")))
+        );
+    }
+}
+
 /// On this computer's own disk, a folder called `w.zip` takes the name as well.
 #[tokio::test]
 async fn a_local_folder_with_that_name_counts_too() {

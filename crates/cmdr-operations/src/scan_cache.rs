@@ -342,12 +342,7 @@ impl ScanResult {
 
     /// Tells the operation what the walk couldn't reach, so its completion names it.
     pub(super) fn note_out_of_reach(&self, state: &super::state::WriteOperationState) {
-        let mut rows: std::collections::HashMap<&PathBuf, u32> = std::collections::HashMap::new();
-        for path in &self.out_of_reach {
-            let items = rows.entry(path).or_default();
-            *items += 1;
-            state.note_unreached(crate::wire_paths::engine_text(path), *items);
-        }
+        super::out_of_reach::note_unreached_paths(state, &self.out_of_reach);
     }
 
     /// The transfer's live tree for what this local walk found, with `files`

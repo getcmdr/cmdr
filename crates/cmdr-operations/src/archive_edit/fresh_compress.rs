@@ -317,8 +317,10 @@ pub(super) async fn start(
                 op_id.as_str(),
                 WriteOperationType::Compress,
                 outcome,
-                left_out.count,
-                EditLeftovers::of(&state, &parent_volume_id, None).leaving_out(&left_out),
+                left_out.count + state.unreached_count(),
+                EditLeftovers::of(&state, &parent_volume_id, None)
+                    .leaving_out(&left_out)
+                    .without_reaching(&state, []),
                 &final_progress,
             );
             task_guard.disarm();

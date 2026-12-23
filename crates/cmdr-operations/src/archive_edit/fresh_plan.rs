@@ -20,7 +20,7 @@ use super::left_out::{LeftOut, Unpackable};
 use super::outage_wait::read_through_outages;
 use super::routing::app_entry_name_text;
 use crate::packed_originals::{Look, PackedOriginal, look_at_planned_file};
-use crate::transfer::volume::failed_path_text;
+use crate::transfer::volume::{failed_path_text, take_out_unreached};
 use crate::wire_paths::os_key_under;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
@@ -314,6 +314,11 @@ async fn plan_sources_with_context(
                         source.list_directory(&path, None)
                     })
                     .await?;
+                // What no path reaches stays out of the archive too. The completion names it apart
+                // (`crate::out_of_reach`), so it's no part of `left_out`.
+                let unreached = take_out_unreached(source, &mut children).await;
+                unreached.note(state);
+                state.note_out_of_reach_skips(unreached.len());
                 dirs += 1;
                 report(on_progress, files, dirs, source_bytes, &path);
                 // An OS junk file the person asked to leave out never enters

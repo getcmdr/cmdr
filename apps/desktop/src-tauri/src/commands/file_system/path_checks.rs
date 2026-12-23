@@ -105,6 +105,9 @@ pub async fn path_exists(volume_id: Option<String>, path: String) -> TimedOut<bo
 /// Costs one listing of the parent, only after the exact probe missed a non-ASCII
 /// name on a volume that matches names byte for byte. A listing that fails reads
 /// as "couldn't tell", ❌ never "not there".
+///
+/// On a mounted share or a USB stick it also counts a name the folder lists while no
+/// lookup finds it: the write refuses that one (`cmdr_local::TwinNames`).
 #[tauri::command]
 #[specta::specta]
 pub async fn destination_exists(volume_id: Option<String>, path: String) -> TimedOut<bool> {
@@ -164,6 +167,18 @@ async fn local_exists(path: PathBuf) -> Result<bool, ()> {
         Ok(Err(e)) if local_miss_is_definite(&e) => Ok(false),
         _ => Err(()),
     }
+}
+
+/// Whether the folder holding `path`, which a lookup just missed, lists that name all the same:
+/// `Err(())` is "couldn't tell".
+async fn listed_out_of_reach(path: PathBuf) -> Result<bool, ()> {
+    let asked = tokio::task::spawn_blocking(move || {
+        let (Some(folder), Some(name)) = (path.parent(), path.file_name().and_then(|name| name.to_str())) else {
+            return Ok(false);
+        };
+        cmdr_local::TwinNames::first_out_of_reach(folder, &[name], &[]).map(|found| found.is_some())
+    });
+    asked.await.map_err(|_| ())?.map_err(|_| ())
 }
 
 /// Which spellings of a path's name an existence check counts.
@@ -257,7 +272,16 @@ async fn exists_on_volume(
                 if exists || spelling == Spelling::Exact {
                     return Ok(exists);
                 }
-                held_in_another_spelling(volume.as_ref(), &target).await.map_err(|_| ())
+                if held_in_another_spelling(volume.as_ref(), &target)
+                    .await
+                    .map_err(|_| ())?
+                {
+                    return Ok(true);
+                }
+                if volume.local_path().is_none() {
+                    return Ok(false);
+                }
+                listed_out_of_reach(target.to_native().map_err(|_| ())?).await
             }
         };
         match timeout_detached_typed(budget, || (), |_| (), probe).await {
