@@ -355,6 +355,14 @@ class SmbReconnectManager {
     })
   }
 
+  /**
+   * The share is back on the system mount while a cycle ran for its direct session, because that
+   * session was switched off: nothing is left to reconnect, and the pane reads the mount.
+   */
+  servedByOsMount(volumeId: string): void {
+    this.handleConnected(volumeId)
+  }
+
   // ── Internal ──────────────────────────────────────────────────────
   // All map-mutating internals run inside `untrack` so a Svelte reactive
   // caller never ends up tracking our internal `map.get` reads.

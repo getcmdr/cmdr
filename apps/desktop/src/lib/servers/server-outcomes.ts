@@ -28,6 +28,7 @@ type PlainRefusalOutcome = Exclude<
   | 'needs_certificate_approval'
   | 'host_key_revoked'
   | 'region_mismatch'
+  | 'direct_connection_off'
 >
 
 /**
@@ -76,6 +77,13 @@ export function readConnectOutcome(outcome: ServerConnectOutcome): ServerDialOut
       return outcome.region
         ? { kind: 'refused', refusal: 'region_mismatch', region: outcome.region }
         : { kind: 'refused', refusal: 'region_mismatch' }
+    case 'direct_connection_off':
+      // ❗ The share rides along: the pane's offer switches it on by these names.
+      return {
+        kind: 'refused',
+        refusal: 'direct_connection_off',
+        directOff: { server: outcome.server, share: outcome.share, scope: outcome.scope },
+      }
     default:
       return { kind: 'refused', refusal: PLAIN_REFUSALS[outcome.outcome] }
   }

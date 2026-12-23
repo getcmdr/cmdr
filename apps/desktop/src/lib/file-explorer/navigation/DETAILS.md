@@ -437,18 +437,20 @@ In the switcher, every SMB share row (direct ones too, so a direct share can go 
 per-share "Use Cmdr's fast direct connection" checkbox in its → submenu, under the row's actions and a rule (§ "Row
 actions: the → submenu"). `direct-connection-switch.svelte.ts` owns the value: it asks Rust for each SMB share row's
 when the switcher opens (`null` means no switch, so no checkbox row), and a pick flips it. Rust does what OFF means (a
-direct share goes back to the OS mount at once, and `volumes-changed` repaints the dot); ON only saves there, so a share
-still on the OS mount then runs `connectDirectlyToRow`. An OS-mounted share whose switch is already ON (the auto upgrade
-couldn't dial: no saved credentials, the server asleep, the pane-open cooldown) would show only a checked box, with no
-one-click way to connect, so exactly that state adds the one-shot fix "Connect directly now" (§ "Row actions: the →
-submenu"), which runs the same `connectDirectly` flow the yellow dot runs. Every other state shows the checkbox alone:
-with the switch OFF, checking it already connects, and a direct share has nothing to fix. There's deliberately no
-"Return to the macOS connection now": unchecking already does that at once. The fix only shows while the switch is on,
-so the backend's "a manual connect turns the switch back on" coupling never fires from it. Both inputs are current when
-the submenu opens: the switch values are re-fetched on every switcher open (the submenu re-derives when they land), and
-`connectionState` rides the live volume list. The fix's label stays its own key (`connectDirectlyNow`), apart from the
-chip popup's `connectDirectly`: a different surface, and "now" marks it as a one-time act beside a setting. What the
-switch is and where it's enforced: `src-tauri/src/network/DETAILS.md` § "The per-share direct-connection switch".
+direct connection closes at once, and the share goes back to the OS mount or, kept inside Cmdr only, is disconnected;
+`volumes-changed` repaints the row). A saved share kept inside Cmdr only keeps its checkbox while it's disconnected. ON
+only saves there, so a share still on the OS mount then runs `connectDirectlyToRow`. An OS-mounted share whose switch is
+already ON (the auto upgrade couldn't dial: no saved credentials, the server asleep, the pane-open cooldown) would show
+only a checked box, with no one-click way to connect, so exactly that state adds the one-shot fix "Connect directly now"
+(§ "Row actions: the → submenu"), which runs the same `connectDirectly` flow the yellow dot runs. Every other state
+shows the checkbox alone: with the switch OFF, checking it already connects, and a direct share has nothing to fix.
+There's deliberately no "Return to the macOS connection now": unchecking already does that at once. The fix only shows
+while the switch is on, so the backend's "a manual connect turns the switch back on" coupling never fires from it. Both
+inputs are current when the submenu opens: the switch values are re-fetched on every switcher open (the submenu
+re-derives when they land), and `connectionState` rides the live volume list. The fix's label stays its own key
+(`connectDirectlyNow`), apart from the chip popup's `connectDirectly`: a different surface, and "now" marks it as a
+one-time act beside a setting. What the switch is and where it's enforced: `src-tauri/src/network/DETAILS.md` § "The
+per-share direct-connection switch".
 
 ### Eject button
 

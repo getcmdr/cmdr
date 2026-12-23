@@ -995,5 +995,11 @@
     "description": "Shown in the file viewer window, in place of the file’s content, when the drive, phone, or network server holding the file disconnects while Cmdr opens or loads it (a cable comes loose, a phone goes to sleep, a network share drops). A Retry button sits below it, which opens the file again once the device is reachable. \"Back\" means connected again. Do not use the words \"error\" or \"failed\".",
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
+  "viewer.error.directConnectionOff": "Direct connections were switched off, so Cmdr stopped reading this file. Try again to read it without one.",
+  "@viewer.error.directConnectionOff": {
+    "description": "Shown in the file viewer window, in place of the file’s content, when the person switched Cmdr’s own direct connection to a network share (SMB) off while the viewer was reading a file over it. \"Without one\" = without a direct connection. A Retry button sits below it, which opens the file again over the connection the system made. Do not use the words \"error\" or \"failed\".",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   }
 }

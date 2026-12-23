@@ -11,13 +11,13 @@
  * `$effect`, the attempt id, and the words.
  */
 
-import { connectPlace, cancelPlaceConnect } from '#lib/servers/connect-flow.js'
+import { connectPlace, cancelPlaceConnect, type ConnectFlowResult } from '#lib/servers/connect-flow.js'
 import { openSignInForPlace } from '#lib/servers/open-sign-in.js'
-import type { ConnectRefusalKind } from '#lib/servers/connect-refusals.js'
-import { wordPaneRefusal } from '#lib/servers/connect-refusals.js'
+import { wordDirectConnectionOff, wordPaneRefusal } from '#lib/servers/connect-refusals.js'
 import { isAtOrUnder, parseServerPath } from '#lib/servers/server-path-utils.js'
 import { volumeScheme } from '#lib/volume-scheme.js'
 import { resolveValidPath } from '../../navigation/path-resolution'
+import { allowDirectConnection } from '../../network/allow-direct-connection'
 import { getAppLogger } from '#lib/logging/logger.js'
 import type { RemoteConnectState } from './remote-connect-state'
 import type { VolumeInfo } from '../../types'
@@ -193,7 +193,7 @@ export function createPlaceConnect(deps: PlaceConnectDeps): PlaceConnect {
         }
         return
       case 'refused':
-        state = refusedState(volumeId, info, result.refusal, result.region)
+        state = refusedState(volumeId, info, result)
         return
     }
   }
@@ -227,13 +227,24 @@ export function createPlaceConnect(deps: PlaceConnectDeps): PlaceConnect {
   function refusedState(
     volumeId: string,
     info: VolumeInfo,
-    refusal: ConnectRefusalKind,
-    region: string | undefined,
+    { refusal, region, directOff }: Extract<ConnectFlowResult, { kind: 'refused' }>,
   ): RemoteConnectState {
     const parsed = parseServerPath(info.path)
     // An SMB share's path is its mount point, which names no server by design.
     if (!parsed && volumeScheme(volumeId) !== 'smb') {
       log.warn('A place refused a dial but its path names no server: {path}', { path: info.path })
+    }
+    // ❗ A fresh reading of the volume's STANDING, ❌ never the one captured when the refusal
+    // landed. `connectPlace` picks its arm by that standing, and getting it wrong is silent: if a
+    // concurrent connect from the Servers list or the switcher registered the volume in between, a
+    // stale `saved` would send this down the dial arm and register a SECOND volume under a second id.
+    const dialAgain = () => void dial(volumeId, deps.getCurrentVolumeInfo() ?? info)
+    if (directOff) {
+      return {
+        kind: 'refused',
+        refusal: wordDirectConnectionOff(directOff),
+        switchOnDirect: () => void allowDirectConnection(directOff).then(dialAgain),
+      }
     }
     return {
       kind: 'refused',
@@ -245,17 +256,7 @@ export function createPlaceConnect(deps: PlaceConnectDeps): PlaceConnect {
         protocol: parsed?.protocol,
         region,
       }),
-      retry: () => {
-        // A fresh attempt, with a fresh id: the old one is spent.
-        //
-        // ❗ And a fresh reading of the volume's STANDING, ❌ never the one
-        // captured when the refusal landed. `connectPlace` picks its arm by that
-        // standing, and getting it wrong is silent: if a concurrent connect from
-        // the Servers list or the switcher registered the volume in between, a stale
-        // `saved` would send this down the dial arm and register a SECOND volume
-        // under a second id.
-        void dial(volumeId, deps.getCurrentVolumeInfo() ?? info)
-      },
+      retry: dialAgain,
     }
   }
 

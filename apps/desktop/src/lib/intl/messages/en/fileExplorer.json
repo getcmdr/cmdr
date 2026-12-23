@@ -3395,6 +3395,11 @@
     "description": "Hover tooltip on the connection dot of a saved server row that isn't connected and has nothing in flight. It's in the switcher because the user pinned it; opening the row dials it.",
     "visibility": "tooltip"
   },
+  "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direct connection switched off",
+  "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
+    "description": "Tooltip on the small status dot of a network share’s row, for the moment after the person switched its direct connection off and before the share carries on over the system’s own connection. Short.",
+    "visibility": "tooltip"
+  },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Disconnect {name}",
   "@fileExplorer.navigation.disconnectPlaceAriaLabel": {
     "description": "Accessibility label and tooltip for the disconnect control on a server row in the volume switcher, in the slot where a removable drive shows Eject. A server has nothing to unplug, so it says Disconnect.",

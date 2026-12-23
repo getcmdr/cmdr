@@ -1448,6 +1448,36 @@ const cases: Case[] = [
         'Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.',
     },
   },
+  // Everything a move copied arrived, and the switch stopped it from removing an original: ❌ not
+  // the switch's own "start it again", which would only meet the files already there.
+  {
+    name: 'source_not_removed (direct connections switched off)',
+    error: {
+      type: 'source_not_removed',
+      path: '/Volumes/media/a.jpg',
+      landedAt: '/Users/me/photos/a.jpg',
+      cause: { type: 'direct_connection_off', path: '/Volumes/media/a.jpg', volumeName: 'media' },
+    },
+    op: 'move',
+    expected: {
+      title: 'The copy arrived, but the original stayed',
+      message:
+        'Everything arrived at /Users/me/photos/a.jpg, but Cmdr couldn’t remove the original at /Volumes/media/a.jpg, so it’s in both places now. Nothing was lost.',
+      suggestion:
+        'Cmdr’s direct connection to media was switched off before the move was done. To finish the move, delete the original yourself.',
+    },
+  },
+  // Said the same way whatever the operation was doing.
+  {
+    name: 'direct_connection_off',
+    error: { type: 'direct_connection_off', path: '/Volumes/media/a.jpg', volumeName: 'media' },
+    expected: {
+      title: 'Direct connections were switched off',
+      message:
+        'Cmdr closed its direct connection to media, so this stopped partway. What was already done stays done, and nothing else was touched.',
+      suggestion: 'To do the rest, start it again. If media isn’t connected anymore, open it from Servers first.',
+    },
+  },
   // cmdr-reports#17: the copy landed and a Finder-locked original refused to go.
   // The headline is that nothing was lost; the cause keeps its own advice.
   {

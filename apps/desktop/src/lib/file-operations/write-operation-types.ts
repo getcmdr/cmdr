@@ -341,6 +341,9 @@ export type WriteOperationError =
   // its connection, so Cmdr sent nothing over it. Not a blip: the same server answers the
   // same until it or the setting changes.
   | { type: 'smb_encryption_required'; path: string }
+  // The person switched Cmdr's direct connection to a share this operation runs on off, so it
+  // stopped, keeping what it had finished. It never carries on over the system mount by itself.
+  | { type: 'direct_connection_off'; path: string; volumeName: string }
   // The share's server didn't confirm the security settings it agreed on, so Cmdr closed the
   // connection and stopped. `message` is the backend's diagnostic, for the technical details only.
   | { type: 'smb_negotiation_invalid'; path: string; message: string }

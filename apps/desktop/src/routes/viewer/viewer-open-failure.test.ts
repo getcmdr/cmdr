@@ -38,6 +38,7 @@ describe('handleOpenFailure log level', () => {
     { kind: 'io', message: 'Input/output error (os error 5)' },
     { kind: 'permissionDenied', refusal: 'filePermissions' },
     { kind: 'deviceDisconnected' },
+    { kind: 'directConnectionOff' },
     // cmdr-reports#110: a file someone has open on a share.
     { kind: 'fileInUse' },
   ]
@@ -168,6 +169,7 @@ describe('handleMediaLoadFailure', () => {
     [{ kind: 'notFound', path: '/gone.png' }, 'viewer.error.notFound', false],
     [{ kind: 'permissionDenied', refusal: 'server' }, 'viewer.error.permissionDenied.server', false],
     [{ kind: 'deviceDisconnected' }, 'viewer.error.deviceDisconnected', true],
+    [{ kind: 'directConnectionOff' }, 'viewer.error.directConnectionOff', true],
     [{ kind: 'io', message: 'Input/output error' }, 'viewer.error.readFailed', true],
   ] as const)('shows %o as the open would', (failure, key, canRetry) => {
     const { log, asLogger } = fakeLog()

@@ -374,8 +374,8 @@
         },
         getEstimatedRows: () => estimatedRows,
         getBackendType: () => backendType,
-        onTimeoutError: () => {
-            error = tString('viewer.error.timeout')
+        onReadStopped: (reason) => {
+            error = tString(reason === 'timedOut' ? 'viewer.error.timeout' : 'viewer.error.directConnectionOff')
             errorCanRetry = true
         },
         getAllRowTexts: () => {

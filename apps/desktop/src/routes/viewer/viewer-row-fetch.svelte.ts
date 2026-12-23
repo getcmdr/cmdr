@@ -14,7 +14,13 @@
  * `chunk.endByteOffset`), ❌ never what its row count implies.
  */
 
-import { viewerGetLines, asViewerError, type LineChunk, type ViewerRow } from '#lib/tauri-commands/index.js'
+import {
+  viewerGetLines,
+  asViewerError,
+  type LineChunk,
+  type ViewerError,
+  type ViewerRow,
+} from '#lib/tauri-commands/index.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { pluralize } from '#lib/utils/pluralize.js'
 
@@ -68,8 +74,15 @@ export interface RowFetchDeps {
   writeRows: (firstRow: number, rows: ViewerRow[]) => void
   /** Adopts a counted row total, preserving the scroll position across the change. */
   setTotalRows: (rows: number) => void
-  onTimeoutError: () => void
+  /** A read stopped for a reason the window shows, with Retry, in place of the rows. */
+  onReadStopped: (reason: ReadStop) => void
 }
+
+/**
+ * The reads that stop the window: it timed out, or the person switched the share's direct
+ * connection off while it was reading over it.
+ */
+export type ReadStop = Extract<ViewerError['kind'], 'timedOut' | 'directConnectionOff'>
 
 export function createViewerRowFetch(deps: RowFetchDeps) {
   let fetchDebounceTimer: ReturnType<typeof setTimeout> | undefined
@@ -273,11 +286,11 @@ export function createViewerRowFetch(deps: RowFetchDeps) {
     // `viewerGetLines` throws the backend's typed `ViewerError` with its fields copied onto
     // the Error, so the timeout is a VARIANT, never a flag beside a sentence.
     const kind = asViewerError(e)?.kind
-    if (kind === 'timedOut') {
-      deps.onTimeoutError()
-      // The window shows the timeout with Retry, so it's a handled outcome: a warn. An
-      // error log counts toward an auto-sent error report.
-      log.warn('fetchRows[{fetchId}]: timed out', { fetchId })
+    if (kind === 'timedOut' || kind === 'directConnectionOff') {
+      deps.onReadStopped(kind)
+      // The window shows it with Retry, so it's a handled outcome: a warn. An error log
+      // counts toward an auto-sent error report.
+      log.warn('fetchRows[{fetchId}]: stopped ({kind})', { fetchId, kind })
     } else {
       log.error("fetchRows[{fetchId}]: didn't come back ({reason})", { fetchId, reason: kind ?? e })
     }

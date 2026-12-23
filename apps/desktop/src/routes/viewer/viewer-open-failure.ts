@@ -53,6 +53,10 @@ export function viewerErrorCopy(ve: ViewerError): OpenFailure {
   if (ve.kind === 'deviceDisconnected') {
     return { message: tString('viewer.error.deviceDisconnected'), canRetry: true }
   }
+  // Opened again, the file reads through whatever serves the share now.
+  if (ve.kind === 'directConnectionOff') {
+    return { message: tString('viewer.error.directConnectionOff'), canRetry: true }
+  }
   return { message: tString('viewer.error.readFailed'), canRetry: true }
 }
 
@@ -126,6 +130,7 @@ export function logLevelFor(ve: ViewerError): 'warn' | 'error' {
     case 'linkNeedsConsent':
     case 'permissionDenied':
     case 'deviceDisconnected':
+    case 'directConnectionOff':
     case 'notEnoughSpace': // only an "Open with" pull checks for room, so a viewer open never meets it
     case 'cancelled':
     case 'io':

@@ -65,6 +65,11 @@ export type RemoteConnectState =
       retry?: () => void
       disconnect?: () => void
       openSettings?: () => void
+      /**
+       * Switches direct connections back on and opens the share: a share kept inside Cmdr only
+       * while they're off. ❗ Never beside `retry`, which would only be refused again.
+       */
+      switchOnDirect?: () => void
       /** Back to the place the person came from (a refused share mount, over its share list). */
       back?: () => void
     }

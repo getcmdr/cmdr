@@ -411,6 +411,7 @@ describe('toolOutcomeText', () => {
       needsApproval: true,
       rejected: true,
       unreachable: true,
+      directConnectionOff: true,
       notSaved: true,
       cancelled: true,
     }

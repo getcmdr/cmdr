@@ -278,11 +278,16 @@
             <h2 class="title">{connectState.refusal}</h2>
             <!-- ❗ The row is absent, not empty, when nothing can be offered: a
                  refusal with no move left says its sentence and stops there. -->
-            {#if connectState.retry || connectState.openSettings || connectState.disconnect || connectState.back}
+            {#if connectState.retry || connectState.switchOnDirect || connectState.openSettings || connectState.disconnect || connectState.back}
                 <div class="actions">
                     {#if connectState.retry}
                         <Button variant="primary" size="mini" onclick={connectState.retry}>
                             {tString('servers.paneState.tryAgain')}
+                        </Button>
+                    {/if}
+                    {#if connectState.switchOnDirect}
+                        <Button variant="primary" size="mini" onclick={connectState.switchOnDirect}>
+                            {tString('servers.paneState.switchOnDirect')}
                         </Button>
                     {/if}
                     {#if connectState.openSettings}

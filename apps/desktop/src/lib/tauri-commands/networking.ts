@@ -372,10 +372,17 @@ export const getSmbDirectConnectionEnabled = forwardIpc(() => commands.getSmbDir
 
 /**
  * Switches the SMB share behind `volumeId` onto or off Cmdr's fast direct connection.
- * Off on a direct share hands it back to the macOS mount right away
- * (`returnedToOsMount`); on only saves, and the caller runs "Connect directly".
+ * Off closes a direct connection right away, whatever is running on it: the share goes back to
+ * the macOS mount (`returnedToOsMount`), or, kept inside Cmdr only, is `disconnected`. On only
+ * saves, and the caller runs "Connect directly".
  */
 export const setSmbDirectConnectionEnabled = forwardIpc(() => commands.setSmbDirectConnectionEnabled)
+
+/**
+ * Lets a share connect directly again, by the names a `direct_connection_off` refusal carried.
+ * ❗ Only the share's own switch: `allowDirectConnection` turns the setting on as well.
+ */
+export const allowSmbDirectConnection = forwardIpc(() => commands.allowSmbDirectConnection)
 
 /** Where `..` in an SMB share's top folder leads, and the share's own switch. */
 export type ShareParent = Omit<ShareParentWire, 'host'> & { host: NetworkHost }

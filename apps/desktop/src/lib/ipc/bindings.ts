@@ -1840,6 +1840,18 @@ export const commands = {
        */
       | { type: 'smb_encryption_required'; path: string }
       /**
+       *  A person switched Cmdr's direct connection to a share this operation runs on off
+       *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+       *  lost connection: what it had finished stays. Its own variant so the stopped state says
+       *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+       */
+      | {
+          type: 'direct_connection_off'
+          path: string
+          // The share, named as its volume names itself.
+          volumeName: string
+        }
+      /**
        *  A share this transfer touches: its server didn't confirm the security settings it agreed
        *  on, so the backend closed the connection (`VolumeError::NegotiationInvalid`, SMB-only). A
        *  misbehaving server or tampering; its own variant so the stopped state says so and offers
@@ -6431,11 +6443,18 @@ export const commands = {
     __TAURI_INVOKE<boolean | null>('get_smb_direct_connection_enabled', { volumeId }),
   /**
    *  Switches the SMB share behind `volume_id` onto or off Cmdr's fast direct
-   *  connection. Off on a direct share hands it back to the macOS mount now; on only
-   *  saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
+   *  connection. Off closes the share's direct connection now, whatever is running on it; on
+   *  only saves, and the caller runs "Connect directly". See `network::smb_direct_switch`.
    */
   setSmbDirectConnectionEnabled: (volumeId: string, enabled: boolean) =>
     __TAURI_INVOKE<DirectConnectionSwitch>('set_smb_direct_connection_enabled', { volumeId, enabled }),
+  /**
+   *  Lets a share connect directly again, by the names its refusal carried
+   *  (`MountError::DirectConnectionOff`): the offer a share kept inside Cmdr only makes when
+   *  it's opened while switched off. See `network::smb_direct_switch`.
+   */
+  allowSmbDirectConnection: (server: string, share: string) =>
+    __TAURI_INVOKE<null>('allow_smb_direct_connection', { server, share }),
   /**
    *  Where `..` in the top folder of the SMB share behind `volume_id` leads (the server
    *  and its name), plus the share's own "Show “..”" choice, or `None` when no SMB
@@ -11472,6 +11491,8 @@ export type ConnectOutcome =
   // The server, or the saved place's own settings, said no.
   | 'rejected'
   | 'unreachable'
+  // The user switched direct connections off, and this share opens only through one.
+  | 'directConnectionOff'
   | 'notSaved'
   | 'cancelled'
 
@@ -11545,6 +11566,13 @@ export type ConnectionState =
    *  switcher row with the hollow dot. Activating it dials.
    */
   | 'saved'
+  /**
+   *  SMB only: a person switched Cmdr's own connection to the share off, and this
+   *  volume's session was closed for good. The registry serves the share another way
+   *  by now (its OS mount) or not at all, so only work that still holds this volume
+   *  reads it: ❗ that work stops, ❌ it never dials or waits.
+   */
+  | 'switched_off'
 
 /**
  *  The user's keyboard shortcuts as they stand right now: command-registry id → the combo in the
@@ -12465,12 +12493,27 @@ export type DirectConnectionSwitch =
    */
   | 'returnedToOsMount'
   /**
+   *  Switched off on a share only the direct session served, so the share is
+   *  disconnected. It stays in the Servers list.
+   */
+  | 'disconnected'
+  /**
    *  No SMB share is mounted behind this volume (anymore), so there's nothing to
    *  switch. Nothing was saved.
    */
   | 'notAnSmbShare'
   // The mount didn't answer a status read in time. Nothing was saved.
   | 'mountNotResponding'
+
+// Which switch keeps the direct connection off a share.
+export type DirectOffScope =
+  /**
+   *  "Connect directly to SMB shares" is off. ❗ Says nothing about the share's own switch,
+   *  which may be off as well.
+   */
+  | 'every_share'
+  // Only this share's own switch is off.
+  | 'this_share'
 
 // `directory-deleted` event: the watched directory itself was deleted.
 export type DirectoryDeletedEvent = {
@@ -16865,6 +16908,15 @@ export type ListingErrorReason =
       path: string
     }
   /**
+   *  `VolumeError::DirectConnectionOff`: a person switched direct connections off while Cmdr
+   *  was reading over one, so it closed that connection.
+   */
+  | {
+      reason: 'smbDirectConnectionOff'
+      // The path the failure was about.
+      path: string
+    }
+  /**
    *  `VolumeError::NegotiationInvalid`: the share's server didn't confirm the security settings
    *  it agreed on, so Cmdr closed the connection (a misbehaving server, or tampering).
    */
@@ -18487,6 +18539,16 @@ export type MountError =
    *  client (what a mapped drive goes through) dials 445 only.
    */
   | { type: 'port_not_supported'; server: string; port: number }
+  /**
+   *  A person switched direct connections off, and the share is kept inside Cmdr only, so
+   *  there's no other way to open it (`smb_in_app_only.rs`). Nothing was dialed or mounted.
+   */
+  | {
+      type: 'direct_connection_off'
+      server: string
+      share: string
+      scope: DirectOffScope
+    }
   // Anything the variants above don't describe.
   | {
       type: 'unexpected'
@@ -25138,6 +25200,20 @@ export type ServerConnectOutcome =
    *  restarted (`network/os_mount/netfs_wedge.rs`).
    */
   | { outcome: 'sign_in_helper_stuck' }
+  /**
+   *  SMB only: direct connections are switched off, and the share is kept inside Cmdr only,
+   *  so nothing else can open it. ❗ Nothing was dialed; the frontend offers to switch them
+   *  on, naming the share by what this carries.
+   */
+  | {
+      outcome: 'direct_connection_off'
+      // The address the share is dialed at, which its own switch is asked by.
+      server: string
+      // The share.
+      share: string
+      // Which switch is off.
+      scope: DirectOffScope
+    }
   // No route, refused, DNS, or a transport-level breakdown.
   | { outcome: 'unreachable' }
   // The user called it off. ❗ Nothing was registered, remembered, or stored.
@@ -30386,6 +30462,12 @@ export type ViewerError =
    *  offers Retry.
    */
   | { kind: 'deviceDisconnected' }
+  /**
+   *  A person switched the share's direct connection off while the viewer read over it
+   *  (`VolumeError::DirectConnectionOff`). Opened again, the file reads through whatever
+   *  serves the share now, so the FE offers Retry.
+   */
+  | { kind: 'directConnectionOff' }
   | { kind: 'notEnoughSpace'; needed: number; available: number }
 
 /**
@@ -31152,6 +31234,16 @@ export type VolumeError =
    *  person is pointed at the setting. SMB-only.
    */
   | { type: 'encryptionRequired'; data: string }
+  /**
+   *  A person switched Cmdr's own connection to this share off, so Cmdr closed it and won't
+   *  open it again by itself. Carries the share's name.
+   *
+   *  ❗ A [`transport_fault`](Self::transport_fault): what a call in flight had done is as
+   *  unknown as after any dropped connection, so whatever settles a cut-off call settles this
+   *  one. ❌ Never retried, waited out, or carried on over the OS mount, though: the answer
+   *  changes only when a person switches it on again. SMB-only.
+   */
+  | { type: 'directConnectionOff'; data: string }
   /**
    *  The server didn't confirm the security settings the connection agreed on (SMB 3.0 and 3.0.2
    *  check them after sign-in), so the backend closed it. Carries what the backend reported, for
@@ -32513,6 +32605,18 @@ export type WriteOperationError =
    *  the same answer until it or the setting changes, so it's ❌ never a blip to retry.
    */
   | { type: 'smb_encryption_required'; path: string }
+  /**
+   *  A person switched Cmdr's direct connection to a share this operation runs on off
+   *  (`VolumeError::DirectConnectionOff`, SMB-only), so the operation stopped, as after a
+   *  lost connection: what it had finished stays. Its own variant so the stopped state says
+   *  whose doing it was: ❌ never retried, and ❌ never carried on over the OS mount by itself.
+   */
+  | {
+      type: 'direct_connection_off'
+      path: string
+      // The share, named as its volume names itself.
+      volumeName: string
+    }
   /**
    *  A share this transfer touches: its server didn't confirm the security settings it agreed
    *  on, so the backend closed the connection (`VolumeError::NegotiationInvalid`, SMB-only). A

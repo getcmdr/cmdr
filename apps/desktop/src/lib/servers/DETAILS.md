@@ -384,6 +384,8 @@ token is the only sane state, and a revoked token surfaces as `needs_sign_in` be
   (`#server-address-hint`, `wordRefusalHint`) under the same sentence, only while the refusal it came with is on screen,
   and Add anyway stays: a server that's off looks the same to the probe. Backend rule:
   `src-tauri/src/network/DETAILS.md` § "This Mac refusing the route".
+- `direct_connection_off`: shares are kept inside Cmdr only, and direct connections are switched off, so nothing opens
+  this one. Carries the share (`directOff`), and the pane offers the switch (`../file-explorer/network/DETAILS.md`).
 - `host_key_untrusted` (from `needs_host_key_approval`): the sheet's key step is where the fingerprint is shown and
   approved.
 - `host_key_revoked`: deliberately final. No button can safely undo a revocation the user's own `known_hosts` records.

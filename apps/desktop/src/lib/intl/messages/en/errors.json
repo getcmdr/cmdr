@@ -3826,6 +3826,11 @@
     "description": "Last sentence of the recovery suggestion when the copy landed but the original couldn't be removed. At runtime it follows the refusal's own advice (for example \"The item may be locked: ... uncheck Locked.\"), as a separate sentence. Plain text. Raw errors.* string (no ICU).",
     "screenshot": "transfer-error-source_not_removed.png"
   },
+  "errors.write.sourceNotRemoved.directConnectionOff": "Cmdr’s direct connection to {volumeName} was switched off before the move was done.",
+  "@errors.write.sourceNotRemoved.directConnectionOff": {
+    "description": "First sentence of the recovery suggestion when everything a move copied arrived, but the person switched Cmdr's direct connection to the network share (SMB) off before Cmdr had removed the originals. At runtime errors.write.sourceNotRemoved.suggestion (\"To finish the move, delete the original yourself.\") follows as a separate sentence. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text. Raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-source_not_removed.png"
+  },
   "errors.write.newFilesKept.landing.one": "{name} is complete on {volumeName} under a temporary name, and gets its own name the next time Cmdr connects to {volumeName}.",
   "errors.write.newFilesKept.landing.many": "{count, plural, one {# complete file waits on {volumeName} under a temporary name. It gets its own name the next time Cmdr connects to {volumeName}.} other {# complete files wait on {volumeName} under temporary names. Each gets its own name the next time Cmdr connects to {volumeName}.}}",
   "errors.write.newFilesKept.rescued.one": "Cmdr saved a complete new file on {volumeName} as {name}, because it couldn’t take its own name. Check it, then give it the name you want.",
@@ -4957,9 +4962,33 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.listing.smbDirectConnectionOff.title": "Direct connection switched off",
+  "errors.listing.smbDirectConnectionOff.explanation": "Direct connections were switched off, so Cmdr closed the one it was reading `{path}` through.",
+  "errors.listing.smbDirectConnectionOff.suggestion": "Go to this folder again to open it without a direct connection. If the share isn’t connected anymore, open it from **Servers**, where you can switch direct connections back on.",
+  "@errors.listing.smbDirectConnectionOff.title": {
+    "description": "Title of the folder error screen when Cmdr's own direct connection to a network share (SMB) was switched off while this folder was being read. The person did that themselves a moment ago, either in Settings (\"Connect directly to SMB shares\", settings.network.directSmbConnection.label) or for this one share (\"Use Cmdr's fast direct connection\", fileExplorer.navigation.useDirectConnection). Nothing is broken. Plain text. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.smbDirectConnectionOff.explanation": {
+    "description": "Body of the folder error screen for that case. Markdown. The literal `{path}` is a do-not-translate placeholder replaced at runtime with the folder's path. \"The one\" is the direct connection Cmdr was using.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.smbDirectConnectionOff.suggestion": {
+    "description": "What to do for that case. Markdown. The share usually carries on over the connection the system made, so opening the folder again works. A share only Cmdr had connected isn't connected anymore; opening it from the Servers list shows a button that switches direct connections back on (servers.paneState.switchOnDirect). \"Servers\" is the name of that list (servers.hub.title or the switcher's Servers row): use your language's name for it.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.volume.encryptionRequired": "This share’s connection can’t encrypt, and Cmdr is set to always require SMB encryption.",
   "@errors.volume.encryptionRequired": {
     "description": "Shown when Cmdr's own \"Always require SMB encryption\" setting is on and a network share's (SMB) connection can't be encrypted, so a rename, new folder, or new file there didn't happen. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. \"Always require SMB encryption\" names the setting (settings.network.requireSmbEncryption.label). \"SMB\" is a name; keep it. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.volume.directConnectionOff": "Direct connections were just switched off, so this didn’t happen. Try again to do it without one.",
+  "@errors.volume.directConnectionOff": {
+    "description": "Shown when the person switched Cmdr's own direct connection to a network share (SMB) off right while a rename, new folder, or new file was on its way there, so it didn't happen. \"Without one\" = without a direct connection. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -4992,6 +5021,24 @@
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
     "screenshot": "transfer-error-smb_encryption_required.png"
+  },
+  "errors.write.directConnectionOff.title": "Direct connections were switched off",
+  "errors.write.directConnectionOff.message": "Cmdr closed its direct connection to {volumeName}, so this stopped partway. What was already done stays done, and nothing else was touched.",
+  "errors.write.directConnectionOff.suggestion": "To do the rest, start it again. If {volumeName} isn’t connected anymore, open it from Servers first.",
+  "@errors.write.directConnectionOff.title": {
+    "description": "Title of the dialog shown when a copy, move, delete, or another file operation stopped because the person switched Cmdr's own direct connections to network shares (SMB) off while it was running or waiting its turn, either in Settings (\"Connect directly to SMB shares\", settings.network.directSmbConnection.label) or for one share (\"Use Cmdr's fast direct connection\", fileExplorer.navigation.useDirectConnection). It's the expected result of what they did, so the tone is calm. Short. Plain text. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.directConnectionOff.message": {
+    "description": "Body of that dialog. It covers every kind of file operation (copying, moving, deleting, renaming, compressing), so it names none. \"What was already done stays done\": files that finished copying, moving, or being deleted stay that way; \"nothing else was touched\": the rest is as it was, originals included. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.directConnectionOff.suggestion": {
+    "description": "What to do, under that body. \"Start it again\": run the same copy, move, or delete once more. \"Servers\" is the name of the list of saved servers and shares in Cmdr: use your language's name for it. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.listing.smbNegotiationInvalid.title": "The server didn’t confirm this connection",
   "@errors.listing.smbNegotiationInvalid.title": {

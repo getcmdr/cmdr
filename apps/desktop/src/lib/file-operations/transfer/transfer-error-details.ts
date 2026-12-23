@@ -137,6 +137,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
     `Server: ${error.volumeName}`,
     `Waited: ${error.gaveUpAfterSecs === null ? 'no' : `${String(error.gaveUpAfterSecs)} s`}`,
   ],
+  direct_connection_off: (error) => [`Path: ${error.path}`, `Share: ${error.volumeName}`],
   changed_while_disconnected: (error) => [`Path: ${error.path}`, `Volume: ${error.volumeName}`],
   source_already_at_destination: (error) => [`Path: ${error.path}`, `Destination: ${error.destination}`],
   move_not_confirmed: (error) => [
