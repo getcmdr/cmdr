@@ -56,6 +56,9 @@ pub struct StoredCoverageCounts {
     /// [`stored_coverage_counts`](MediaScheduler::stored_coverage_counts)), and a
     /// confident `0` would read as "nothing to index" on a volume full of photos.
     pub covered_qualifying: Option<u64>,
+    /// How many of those photos are only in the cloud, so the index leaves them out, or `None`
+    /// while no pass has asked where the bytes are.
+    pub covered_online_only: Option<u64>,
 }
 
 /// What a reclaim prune did: the rows deleted and the space it gave back.
@@ -223,17 +226,22 @@ impl MediaScheduler {
             }
         }
 
+        let covered = |counts: &coverage::FolderImageCounts| {
+            coverage::covered_in_scope(counts, &scores, threshold, scope, &is_override).1
+        };
         // CACHED only: this runs from the `media_index_volume_state` poll, so it must never
         // pay the cold whole-index walk (`coverage::cached`). The counts arrive from the
         // passes, or from a user-initiated settings read; until then the number is honestly
         // unknown.
-        let covered_qualifying = coverage::cached(volume_id)
-            .map(|counts| coverage::covered_in_scope(&counts, &scores, threshold, scope, &is_override).1);
+        let covered_qualifying = coverage::cached(volume_id).map(|counts| covered(&counts));
+        // By the setting as it is now, so narrowing it doesn't leave photos nobody asked for.
+        let covered_online_only = coverage::online_only::cached(volume_id).map(|counts| covered(&counts));
 
         Some(StoredCoverageCounts {
             surviving_stored,
             doomed_stored,
             covered_qualifying,
+            covered_online_only,
         })
     }
 

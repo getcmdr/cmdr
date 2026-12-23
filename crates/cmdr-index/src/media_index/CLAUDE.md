@@ -1,8 +1,7 @@
 # Media index subsystem
 
-Image-ML enrichment making images searchable by content; a read-consumer of `indexing/`, off by default. Local by
-default, SMB opt-in, MTP never, external drives parked. A PORT of `importance/`'s patterns (`importance/CLAUDE.md`
-first).
+Image-ML enrichment making images searchable by content; a read-consumer of `indexing/`, off by default. SMB is opt-in,
+MTP never runs, external drives are parked. A PORT of `importance/`'s patterns (`importance/CLAUDE.md` first).
 
 ## Areas (routing map)
 
@@ -11,17 +10,16 @@ Eight area subdirs, each with its own `CLAUDE.md` + `DETAILS.md`; read the area'
 `ann/`, `store/` (`media.db`), `read/` (`MediaIndex`, the ONLY consumer entry), `vector/`. What each owns: `DETAILS.md`
 § Area map.
 
-This file owns the leaves: `coverage/`, `gate.rs` (toggle / scope / threshold / parallelism atomics), `paths.rs`,
-`writer/` + `writer_registry.rs` (ONE writer thread per volume), `events.rs`, `progress.rs`, `thermal.rs`,
-`predicate.rs` (`qualify_dir` stays PURE), `look.rs` (`ImageLook`).
+This file owns the leaves: `coverage/`, `gate.rs` (the settings' atomics), `paths.rs`, `writer/` + `writer_registry.rs`
+(ONE writer thread per volume), `events.rs`, `progress.rs`, `thermal.rs`, `predicate.rs` (`qualify_dir` stays PURE),
+`look.rs` (`ImageLook`).
 
 ## Subsystem-wide must-knows
 
-- **The IPC surface lives app-side in `../commands/media_index/`**, not here: commands carry `tauri::` and this
-  subsystem must not. It reaches back in through `read/`, `gate.rs`, and `network::config`, and ❌ nothing here reads a
-  settings file: the app builds an `IndexConfig` and `indexing::host::config::set_config` applies its media half to
-  `gate.rs` and `network/config.rs`. `MediaScheduler::start()` hands the scheduler to the host; it never registers
-  itself.
+- **The IPC surface lives app-side in `../commands/media_index/`**: commands carry `tauri::`, this subsystem must not.
+  It reaches back in through `read/`, `gate.rs`, and `network::config`, and ❌ nothing here reads a settings file: the
+  app builds an `IndexConfig` and `indexing::host::config::set_config` applies its media half to `gate.rs` and
+  `network/config.rs`. `MediaScheduler::start()` hands the scheduler to the host.
 - **Disposable, integer-id-keyed store.** A schema bump or corruption delete-and-recreates `media.db`; no migrations.
   Paths live ONCE in `media_file(id, path)`, so a raw `path =` query against another media table is the bug.
   `store/CLAUDE.md`.
@@ -38,11 +36,12 @@ This file owns the leaves: `coverage/`, `gate.rs` (toggle / scope / threshold / 
   `coverage::cached`; only user-initiated settings reads call `get_or_build`. `None` means "no number yet", ❌ never
   `0`. `accounted` is INCREMENTAL (writer ±1), ❌ never rebuilt from a walk nor merged into `eligible`.
 - **Scores reach EVERY consumer ONLY via `coverage::importance_scores`** (cached off the recompute subscription; keyed
-  by data dir AND volume). ❌ Never `above_threshold` direct: it reads every scored folder — per badge query that froze
-  the app, and 45.8 ms of every live tick at 90,308 folders.
-- **Cancellation hooks the EXISTING indexing watchdog** (❌ no second one; one shared memory ceiling), between images
-  via `gate::should_stop` (watchdog OR toggle OFF); ❌ don't narrow it to `is_cancelled`.
-- **CLIP is a SEPARATE vector space from the Vision feature print**; ❌ never cosine-compare the two.
+  by data dir AND volume). ❌ Never `above_threshold` direct: it reads every scored folder, which froze the app.
+- **Cancellation hooks the EXISTING indexing watchdog** (❌ no second one), between images via `gate::should_stop`
+  (watchdog OR toggle OFF); ❌ don't narrow it to `is_cancelled`.
+- **A photo only in the cloud is left out, never downloaded**: no row, no `Failed`, only a count. ❌ Never open an
+  original except through `backend/platform/local_read.rs`. DETAILS § Photos only in the cloud.
+- **CLIP and the Vision feature print are SEPARATE vector spaces**; ❌ never cosine-compare them.
 - **`media_index Decision N` (bare `Decision N` here) means `DETAILS.md` § "Key decisions"**, the numbered founding log;
   ❌ never renumber it. A bare `plan M<n>` means a wiped resource plan, NOT the faces/captions milestones: resolve it in
   `DETAILS.md` § "What a bare "plan M<n>" in this subsystem means"; ❌ never add a new one.
@@ -51,4 +50,4 @@ This file owns the leaves: `coverage/`, `gate.rs` (toggle / scope / threshold / 
   `collect_events!`.
 
 Port rationale, the GC safety argument, the scope model, the coverage caches, settings, events, and the frontend map:
-`DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.
+`DETAILS.md`. Read it before any non-trivial work here.

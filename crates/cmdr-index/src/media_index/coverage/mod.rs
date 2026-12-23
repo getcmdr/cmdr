@@ -12,6 +12,9 @@
 //!   result for. Maintained incrementally by the ONE writer thread per volume, so it
 //!   reflects what enrichment has stored, and it reaches nothing above it.
 //!
+//! A third count, [`online_only`], says how many of the rest aren't work at all: photos whose
+//! bytes are only in the cloud, which the passes fill in.
+//!
 //! ❌ Don't merge them back into one cache or one file. The walk-driven refill would
 //! wipe the incrementally-maintained accounted counts, and the walk and the writer would
 //! be back in one import cycle (which is what one shared file cost last time).
@@ -28,6 +31,7 @@
 // the writer and the walk back in one import cycle.
 pub(super) mod accounted;
 mod eligible;
+pub(crate) mod online_only;
 mod rollup;
 mod scores;
 
@@ -56,6 +60,9 @@ pub struct FolderCoverageCounts {
     pub eligible: u64,
     /// How many of those the media index has a stored result for.
     pub accounted: u64,
+    /// How many of the rest are only in the cloud, so the index leaves them out. `None` while no
+    /// pass has asked: unknown, ❌ never `0`.
+    pub online_only: Option<u64>,
 }
 
 /// The eligible + accounted subtree totals for `folders` on `volume_id`, one per input
@@ -71,10 +78,16 @@ pub fn folder_coverage(data_dir: &Path, volume_id: &str, folders: &[String]) -> 
     accounted::ensure_seeded(volume_id, &super::store::media_db_path(data_dir, volume_id));
     let eligible = eligible::eligible_subtrees(volume_id, folders);
     let accounted = accounted::subtrees(volume_id, folders);
+    let online_only = online_only::subtrees(volume_id, folders);
     eligible
         .into_iter()
         .zip(accounted)
-        .map(|(eligible, accounted)| FolderCoverageCounts { eligible, accounted })
+        .zip(online_only)
+        .map(|((eligible, accounted), online_only)| FolderCoverageCounts {
+            eligible,
+            accounted,
+            online_only,
+        })
         .collect()
 }
 
