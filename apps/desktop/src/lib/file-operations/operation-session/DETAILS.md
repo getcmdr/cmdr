@@ -292,7 +292,8 @@ alone cannot tell you.
   new phase. Compression makes that boundary observable: `Compressing` counts source bytes, `Transferring` counts
   compressed output bytes, and both finishing phases carry zero totals. Reusing samples would produce an estimate for
   the wrong workload.
-- `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan.
+- `scan`: the counting readout, including the frontend-computed rates the backend does not emit during a scan. They go
+  `null` on the same waits, and after a dropped server they're measured afresh, so its absence isn't in them.
 - `awaitingAnswer`: the narrower half of `awaitingHuman` — parked on a clash nobody has answered yet, which is a thing
   to DO rather than a thing that was done. It exists so a surface saying "this one needs you" and the surfaces deciding
   what numbers to print read the same rule; the queue row's status column is the first caller (`../queue/DETAILS.md` §

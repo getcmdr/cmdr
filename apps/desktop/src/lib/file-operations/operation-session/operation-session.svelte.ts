@@ -97,8 +97,8 @@ export interface OperationSession extends OperationSessionCommands {
   readonly readout: TransferReadout | null
   /** The speed to DISPLAY: the backend's byte rate, or `null` while a person is
    *  deciding something (a pause, an unanswered clash) or a dropped server is on
-   *  its way back, where the last measured rate describes a transfer that has stopped. Every view renders this, never
-   *  `progress.bytesPerSecond`. */
+   *  its way back, where the last measured rate describes a transfer that has
+   *  stopped. Every view renders this, never `progress.bytesPerSecond`. */
   readonly bytesPerSecondDisplay: BytesPerSecond | null
   /** The file rate to DISPLAY, on the same terms as
    *  {@link bytesPerSecondDisplay}. */
@@ -221,6 +221,13 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       scanBytesFound = event.bytesDone
       scanCurrentDir = event.currentDir ?? null
       scanExpectedFilesTotal = event.expectedFilesTotal ?? null
+      if (awaitingServer()) {
+        // The time a dropped server is away is no scanning time: the rates start over once it's back.
+        scanThroughput.reset()
+        scanFilesPerSecond = null
+        scanBytesPerSecond = null
+        return
+      }
       const rates = scanThroughput.push({
         timestampMs: Date.now(),
         files: event.filesDone,
@@ -252,11 +259,16 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     return snapshot?.status === 'paused' || awaitingAnswer()
   }
 
-  /** Whether nothing can move right now: a person is deciding, or a server that dropped is on
-   *  its way back. A SLOW device isn't this: its waits are part of the transfer. Canceling
-   *  such a wait sends no further tick, so an ended operation still has no speed. */
+  /** Whether a server that dropped is on its way back. A SLOW device isn't this: its waits are
+   *  part of the transfer. */
+  function awaitingServer(): boolean {
+    return progress?.activity?.waitingOn === 'reconnecting'
+  }
+
+  /** Whether nothing can move right now: a person is deciding, or a dropped server is awaited.
+   *  Canceling such a wait sends no further tick, so an ended operation still has no speed. */
   function standingStill(): boolean {
-    return awaitingHuman() || progress?.activity?.waitingOn === 'reconnecting'
+    return awaitingHuman() || awaitingServer()
   }
 
   /** The narrower half of `awaitingHuman`: the operation is parked on a clash

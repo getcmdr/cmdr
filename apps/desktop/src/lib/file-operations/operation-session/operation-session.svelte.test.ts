@@ -608,6 +608,55 @@ describe('derived read state', () => {
     dispose()
   })
 
+  it('shows the speed again with the first tick after the server came back', () => {
+    const { fanout, session, dispose } = harness()
+    const activity = { inFlight: 1, stillForSeconds: 0, openingSource: false, sourceInboundBytesPerSecond: null }
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips' }
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 4096, activity: away }) })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+
+    const back = { ...activity, waitingOn: 'moving' as const, reconnectingVolume: null }
+    fanout._testEmit({ kind: 'progress', event: progress('a', { bytesPerSecond: 2048, activity: back }) })
+    expect(session.bytesPerSecondDisplay).toBe(2048)
+    dispose()
+  })
+
+  it('drops the scan rates while a dropped server is awaited, and measures them afresh after', () => {
+    vi.useFakeTimers()
+    const { fanout, session, dispose } = harness()
+    const activity = { inFlight: 0, stillForSeconds: 0, openingSource: false, sourceInboundBytesPerSecond: null }
+    const away = { ...activity, waitingOn: 'reconnecting' as const, reconnectingVolume: 'trips' }
+    const scanned = (files: number, more: Partial<WriteProgressEvent> = {}) => {
+      fanout._testEmit({
+        kind: 'progress',
+        event: progress('a', { phase: 'scanning', filesDone: files, bytesDone: files * 10, ...more }),
+      })
+    }
+
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    scanned(10)
+    vi.advanceTimersByTime(1000)
+    scanned(30)
+    expect(session.scan.filesPerSecond).toBe(20)
+
+    // The backend re-sends its newest tick as the wait starts and as it ends, with the same tallies.
+    scanned(30, { activity: away })
+    expect(session.scan.filesPerSecond).toBeNull()
+    expect(session.scan.bytesPerSecond).toBeNull()
+    expect(session.scan.filesFound).toBe(30)
+
+    // The minute away belongs to no rate: neither a zero nor a crawl as the scan goes on.
+    vi.advanceTimersByTime(60_000)
+    scanned(30)
+    expect(session.scan.filesPerSecond).toBeNull()
+    vi.advanceTimersByTime(1000)
+    scanned(50)
+    expect(session.scan.filesPerSecond).toBe(20)
+    dispose()
+  })
+
   it('keeps showing the speed through a wait on a slow device, which IS the transfer', () => {
     const { fanout, session, dispose } = harness()
 
