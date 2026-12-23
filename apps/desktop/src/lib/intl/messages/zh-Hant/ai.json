@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "當 Cmdr 查詢某個檔案或資料夾是什麼時，送出和「告訴我這是什麼」相同的事實，但不查看裡面的內容",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "當 Cmdr 查詢某個檔案或資料夾是什麼時，送出和「告訴我這是什麼」相同的事實，但不查看裡面的內容，也不包含你多常在 Cmdr 裡開啟資料夾",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "d49e844"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "重新命名用到照片和歌曲的資訊時，這些資訊本身：拍攝日期、相機、標題、演出者、專輯等等",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

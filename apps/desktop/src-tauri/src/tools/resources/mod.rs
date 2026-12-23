@@ -86,7 +86,7 @@ pub fn get_all_resources() -> Vec<Resource> {
             uri: "cmdr://importance".to_string(),
             name: "Folder importance".to_string(),
             description: "Folder-importance scores (which folders matter), offline-capable so it answers about \
-                          unmounted drives. `?path=<abs-path>` gives one folder's score with its signal breakdown, \
+                          unmounted drives. `?path=<abs-path>` gives one folder's score and why, \
                           or why it floors; `?top=<n>&volume=<id>` the top-N folders (volume optional); \
                           `?threshold=<f>` folders scoring at or above `f`. No query returns usage plus a \
                           per-volume overview. `~` expands to home."

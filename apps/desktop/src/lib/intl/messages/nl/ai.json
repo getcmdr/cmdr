@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, zonder de blik erin",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Als Cmdr opzoekt wat een bestand of map is, dezelfde feiten die ‘Vertel me hierover’ verstuurt, behalve de blik erin en hoe vaak je een map in Cmdr opent",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "d49e844"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Gegevens van foto''s en nummers als een naamwijziging ze gebruikt: opnamedatum, camera, titel, artiest, album en dergelijke",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

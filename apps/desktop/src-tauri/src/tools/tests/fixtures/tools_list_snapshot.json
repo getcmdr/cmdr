@@ -2466,7 +2466,7 @@
     },
     {
       "name": "folder_importance",
-      "description": "Explain one folder's importance: scored (0-1 score, signal breakdown, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
+      "description": "Explain one folder's importance: scored (0-1 score, why, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
       "inputSchema": {
         "type": "object",
         "properties": {

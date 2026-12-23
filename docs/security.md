@@ -243,10 +243,15 @@ admin re-mint endpoint rather than lengthening the TTL.
 The folder-importance subsystem records a lightweight navigation-visit signal to learn which folders the user works in
 (feeding the importance scorer). Privacy posture:
 
-- **Local-only, never transmitted.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
+- **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
   disk, apart from the rebuildable importance weights, and go when the user forgets the volume or clears the index. The
-  user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits is sent anywhere —
-  not to the maintainer, not to PostHog analytics, not in error reports. It's not telemetry.
+  user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits goes to the
+  maintainer, to PostHog analytics, or into error reports. It's not telemetry. An agent, whichever AI it runs on, gets a
+  folder's rank and the other reasons for it, never how often or how recently the folder was opened
+  (`apps/desktop/src-tauri/src/tools/tests/visits_stay_home_tests.rs` walks every read an agent can make).
+- **One feature sends a visit count, and says so.** The AI take on a folder's "Tell me about this" card sends how often
+  the user opened that folder in Cmdr to the AI service they picked. Its line in the "Allow cloud AI" disclosure names
+  it.
 - **Counts and timestamps only, no content.** Each row is `(folder path, visit count, last-visit seconds)`. No file
   contents, no filenames beyond the folder path itself, no per-file data.
 - **Background-scored volumes only.** The local disk and SMB shares record visits (the volumes importance scores);
@@ -429,16 +434,16 @@ this" (its card's facts, below), and Ask Cmdr (detailed below). Local AI sends n
   `file:` address only its kind; when it was last opened and how often, and the default app; the Cmdr copy or move that
   put it there with its source path and drive or server name; its git repo, branch, and status; the owning app or
   installer and how Cmdr knows; a folder's importance, visits, biggest children, largest files (names and sizes, never
-  their paths), and unchanged share; an app's Library folders by name and size; for a picture, the tags Cmdr's image
-  index gave it and the first three lines of text it recognized in it (from `media.db`, never the picture: the same
-  derived text `image_facts` already sends, and sent only when a take may look inside); and the removal row derived from
-  all that. Every string the item wrote passed `model_text`. A path whose contents the gate protects leaves its name,
-  path, size, dates, and owner, with every other row `protected`. The card's AI take may also send a short look inside a
-  file through `inspect_file`'s core and its gate, minus a photo's location. Each kind has its own line in the
-  disclosure, and a test maps every field the projection can emit to one: canonical `crates/cmdr-about/DETAILS.md` § The
-  model's projection. The take itself resolves its slot before anything is read for it (a refusal reads no file and
-  sends nothing), fences the projection and the look as data, calls with no tools, and is never stored or logged (not in
-  `main.db`, `cmdr.log`, or `llm-logs/`); only its cost is metered. Canonical:
+  their paths), and unchanged share (Ask Cmdr's lookup leaves the visits out); an app's Library folders by name and
+  size; for a picture, the tags Cmdr's image index gave it and the first three lines of text it recognized in it (from
+  `media.db`, never the picture: the same derived text `image_facts` already sends, and sent only when a take may look
+  inside); and the removal row derived from all that. Every string the item wrote passed `model_text`. A path whose
+  contents the gate protects leaves its name, path, size, dates, and owner, with every other row `protected`. The card's
+  AI take may also send a short look inside a file through `inspect_file`'s core and its gate, minus a photo's location.
+  Each kind has its own line in the disclosure, and a test maps every field the projection can emit to one: canonical
+  `crates/cmdr-about/DETAILS.md` § The model's projection. The take itself resolves its slot before anything is read for
+  it (a refusal reads no file and sends nothing), fences the projection and the look as data, calls with no tools, and
+  is never stored or logged (not in `main.db`, `cmdr.log`, or `llm-logs/`); only its cost is metered. Canonical:
   `apps/desktop/src-tauri/src/about/DETAILS.md` § The verdict.
 
 Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask Cmdr also has its own on/off switch

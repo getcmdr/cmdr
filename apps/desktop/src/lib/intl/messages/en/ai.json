@@ -286,9 +286,9 @@
     "screenshot": "settings-ai-provider.png",
     "screenshotNote": "AI feature copy. Cloud-connection states, suggestions, and translate-errors surface around the Settings > AI > Provider subsection pictured here (and inline near AI actions). This shows the AI provider settings for context."
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, without the look inside",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "When Cmdr looks up what a file or folder is, the same facts Tell me about this sends, except the look inside and how often you open a folder in Cmdr",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "description": "Shown under Settings > AI > Provider, in the Allow cloud AI fold, in the nested list of what the Ask Cmdr assistant sends. The assistant can look up the same facts as the \"Tell me about this\" card (the list above it, ai.cloudConsent.aboutThis.*), but never reads inside the file for it. \"Tell me about this\" is the command's name (commands.fileTellMeAbout.label): use the same words. Sentence case, no period.",
+    "description": "Shown under Settings > AI > Provider, in the Allow cloud AI fold, in the nested list of what the Ask Cmdr assistant sends. The assistant can look up the same facts as the \"Tell me about this\" card (the list above it, ai.cloudConsent.aboutThis.*), but never reads inside the file for it, and never learns how many times the user opened a folder in Cmdr. \"Tell me about this\" is the command's name (commands.fileTellMeAbout.label): use the same words. Sentence case, no period.",
     "screenshot": "settings-ai-provider.png",
     "screenshotNote": "AI feature copy. Cloud-connection states, suggestions, and translate-errors surface around the Settings > AI > Provider subsection pictured here (and inline near AI actions). This shows the AI provider settings for context."
   },

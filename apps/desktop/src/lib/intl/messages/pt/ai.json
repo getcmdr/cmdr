@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Quando o Cmdr consulta o que é um arquivo ou pasta, as mesmas informações que Fale sobre isto envia, sem olhar dentro",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Quando o Cmdr consulta o que é um arquivo ou pasta, as mesmas informações que Fale sobre isto envia, exceto o olhar dentro do arquivo e a frequência com que você abre uma pasta no Cmdr",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "d49e844"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Detalhes de fotos e músicas quando uma renomeação usa esses dados: data de captura, câmera, título, artista, álbum e afins",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
