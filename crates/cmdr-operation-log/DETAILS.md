@@ -389,13 +389,14 @@ pinned through the real capture paths, resolved to full paths, in
 The per-kind record points:
 
 - **copy** — per-leaf `rollback_unit` rows at `transfer/copy/single_item.rs` (right where each file commits to the
-  `CopyTransaction`, carrying the free source `mtime`, the overwrite flag, and the node it landed as, off the ledger's
-  own `lstat`), plus the **created-directory rows** from `CopyTransaction::created_dirs`. Files record during the op,
-  dirs after, so dir `seq` > their contents' `seq` the rollback engine removes files before dirs. The dir rows land on
-  EVERY terminal path, not only the successful one — a canceled copy keeps the directories it created, and without their
-  rows a reversal puts every file back and leaves the destination's empty skeleton standing. `copy/mod.rs` routes all
-  its terminal arms through one `commit_journaling_created_dirs`, so the next arm added can't forget; `volume/copy.rs`
-  journals once post-loop, before it branches on the terminal state.
+  `CopyTransaction`, carrying the overwrite flag, the landed file's own `mtime` and node, off the ledger's own `lstat`,
+  and the original's date off the stat the copy made), plus the **created-directory rows** from
+  `CopyTransaction::created_dirs`. Files record during the op, dirs after, so dir `seq` > their contents' `seq` the
+  rollback engine removes files before dirs. The dir rows land on EVERY terminal path, not only the successful one — a
+  canceled copy keeps the directories it created, and without their rows a reversal puts every file back and leaves the
+  destination's empty skeleton standing. `copy/mod.rs` routes all its terminal arms through one
+  `commit_journaling_created_dirs`, so the next arm added can't forget; `volume/copy.rs` journals once post-loop, before
+  it branches on the terminal state.
 - **delete** — per-leaf at `delete/walker.rs` and `delete/volume_walker.rs`, one row per file, deliberately (a 1M-file
   delete journals ~1M rows on the order of tens-to-~150 MB — leaf search is the requirement, and retention (§
   "Retention") manages the cost, NOT a row cap). Delete is never rollbackable, so these rows exist purely for "when did
@@ -1369,7 +1370,13 @@ deleted it with the user's edits (#519).
   listing spells differently), a symlink, and a backend that reports no mtime (`None`, which `verify_snapshot` skips
   over).
 - `verify_snapshot` is flat over the row: every recorded field must verify, and at least one must, with no
-  inner-versus-top-level branch. Local-FS leaves record the preserved source mtime, which their write path keeps.
+  inner-versus-top-level branch.
+- **A local-FS leaf records the landed file's own date too** (`settle_landed_leaf`, off the `lstat` its ledger takes
+  anyway), ❌ never the source's: a destination can't always keep that one. FAT stores even seconds, so every second
+  file of a copy onto a USB stick read as "changed since". A copied link is a new link with a date of its own, and a
+  volume lists no size for one, so its row records none: with either, undoing a copy left every link in it, and their
+  folders, behind. A landed `lstat` that fails falls back to the source's date. Pinned by
+  `landed_node_undo_tests.rs::undoing_a_copy_removes_the_link_it_landed`.
 - The in-flight reversals (`crates/cmdr-operations/src/reversal.rs`) keep the size-only volume recheck: their ledger
   carries no mtime by design (`crates/cmdr-operations/src/transfer/DETAILS.md` § "What the in-flight ledgers record"),
   and they run seconds after the write, not days.
