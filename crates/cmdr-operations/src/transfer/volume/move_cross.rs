@@ -544,7 +544,7 @@ pub async fn move_volumes_with_progress(
                         Err(e) if !source_is_dir && has_no_content(&e) => {
                             return Ok(TransferOutcome::Skipped {
                                 bytes_accounted: source_size.unwrap_or(0),
-                                reason: None,
+                                reason: Some(SkipReason::NoContent),
                             });
                         }
                         // The destination refused this source's OWN name (a

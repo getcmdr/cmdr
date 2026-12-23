@@ -24,6 +24,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::TestDir;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 use cmdr_local::LocalPosixVolume;
+use cmdr_operation_log::types::SkipReason;
 
 /// A remote that can hold a link (an SFTP server, to the engine).
 fn holds_links() -> Arc<InMemoryVolume> {
@@ -175,6 +176,14 @@ async fn a_selected_link_lands_as_the_link() {
     assert_eq!((last.files_done, last.files_total), (1, 1), "one leaf, done");
 }
 
+/// Why `source` was left out, as its `source_item_done` says.
+fn skip_reason(events: &CollectorEventSink, source: &str) -> Option<SkipReason> {
+    let done = events.source_items_done.lock_ignore_poison();
+    done.iter()
+        .rfind(|event| event.source_path == source)
+        .and_then(|event| event.skip_reason)
+}
+
 /// A source that holds a link it has no bytes for, on a destination with no links.
 fn answering_no_content(source: Arc<InMemoryVolume>, link: &str) -> Arc<FaultyVolume<InMemoryVolume>> {
     FaultyVolume::wrapping(source)
@@ -201,6 +210,7 @@ async fn a_selected_link_a_destination_cant_hold_is_a_counted_skip_not_a_failure
     assert!(result.is_ok(), "{result:?}");
     assert!(!dest.exists(app_path!("/alone")).await);
     assert_eq!(skipped(&events), 1);
+    assert_eq!(skip_reason(&events, "/alone"), Some(SkipReason::NoContent));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
@@ -223,6 +233,7 @@ async fn the_concurrent_driver_counts_a_selected_link_it_cant_land() {
     assert!(result.is_ok(), "{result:?}");
     assert!(dest.exists(app_path!("/a.txt")).await && dest.exists(app_path!("/b.txt")).await);
     assert_eq!(skipped(&events), 1);
+    assert_eq!(skip_reason(&events, "/alone"), Some(SkipReason::NoContent));
 }
 
 /// The bars finish: a skipped child counts toward the file total.

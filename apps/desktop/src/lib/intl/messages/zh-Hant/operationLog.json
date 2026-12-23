@@ -227,6 +227,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "有個符號連結或特殊檔案沒有內容可以複製，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "這個項目已經回到原本的樣子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

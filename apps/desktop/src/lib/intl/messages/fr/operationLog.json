@@ -228,6 +228,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr a ignoré cet élément à cause d’un lien symbolique ou d’un fichier spécial sans contenu à copier.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Cet élément était déjà revenu à son état d’origine.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

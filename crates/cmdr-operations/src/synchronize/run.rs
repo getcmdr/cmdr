@@ -567,6 +567,19 @@ impl Runner {
             .and_then(|targets| targets.skip_reason_for(landing))
     }
 
+    /// Whether `item`, skipped by the copy engine with no reason of its own, was
+    /// skipped for a clash. A file always was. A folder was only if the target
+    /// binding skipped a clash inside it: it may also hold children left out for
+    /// several reasons, and nothing at its landing changed then.
+    fn clashed(&self, item: &CopyItem) -> bool {
+        !item.fingerprint.is_directory()
+            || self
+                .state
+                .expected_targets
+                .as_deref()
+                .is_some_and(|targets| targets.skipped_inside(&item.landing))
+    }
+
     /// One copy batch: re-check each item, then one call into the copy engine.
     async fn copy(&mut self, batch: &CopyBatch, cleared: &HashSet<AppPathBuf>) -> Option<Ending> {
         let phase = WriteOperationPhase::Copying;
@@ -668,14 +681,12 @@ impl Runner {
                 (None, Some(SourceItemOutcome::Failed)) => {
                     self.report(&item.source, SourceItemOutcome::Failed, false, None);
                 }
-                // The engine's own reason where it gave one (a refused name). Any
-                // other skip of a top-level item is for what's at its landing.
-                (None, Some(SourceItemOutcome::Skipped)) => self.report(
-                    &item.source,
-                    SourceItemOutcome::Skipped,
-                    false,
-                    Some(report.and_then(|r| r.skip_reason).unwrap_or(SkipReason::TargetChanged)),
-                ),
+                (None, Some(SourceItemOutcome::Skipped)) => {
+                    let reason = report
+                        .and_then(|r| r.skip_reason)
+                        .or_else(|| self.clashed(item).then_some(SkipReason::TargetChanged));
+                    self.report(&item.source, SourceItemOutcome::Skipped, false, reason);
+                }
                 (None, Some(SourceItemOutcome::Done)) => {
                     self.parts.note_done(kind, 1);
                     self.report(&item.source, SourceItemOutcome::Done, false, None);

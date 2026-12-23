@@ -85,8 +85,8 @@ pub(super) enum CopyTaskEnd {
     Skipped {
         source_path: AppPathBuf,
         created_dirs: Vec<AppPathBuf>,
-        /// `NameRefused` for a refused name, `None` for an item with no bytes.
-        reason: Option<SkipReason>,
+        /// `NameRefused` or `NoContent`.
+        reason: SkipReason,
     },
 }
 
@@ -305,7 +305,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
             return Ok(CopyTaskEnd::Skipped {
                 source_path,
                 created_dirs,
-                reason: None,
+                reason: SkipReason::NoContent,
             });
         }
         Err(e) if created_files.is_empty() => {
@@ -320,7 +320,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
                     return Ok(CopyTaskEnd::Skipped {
                         source_path,
                         created_dirs,
-                        reason: Some(SkipReason::NameRefused),
+                        reason: SkipReason::NameRefused,
                     });
                 }
                 Err(e) => Err(e),

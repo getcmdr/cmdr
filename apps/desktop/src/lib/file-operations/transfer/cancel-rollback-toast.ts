@@ -113,6 +113,8 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   targetChanged: null,
   // Only a transfer leaves an item out for its name; a reversal puts back names the drive held.
   nameRefused: null,
+  // Only a transfer leaves an item out for having no contents to copy; a reversal copies nothing.
+  noContent: null,
 }
 
 /** What happened to the items one reason applies to: named when it's the only

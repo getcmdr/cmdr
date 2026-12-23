@@ -26153,6 +26153,13 @@ export type SkipReason =
    *  stores it.
    */
   | 'nameRefused'
+  /**
+   *  A transfer left the item out because it has no contents to copy (a symbolic link
+   *  the destination can't hold, a device, fifo, or socket), or, for a folder, because
+   *  everything in it is one. Only a transfer's `source_item_done` carries it; no
+   *  rollback stores it.
+   */
+  | 'noContent'
 
 // One item an operation left out, and why.
 export type SkippedItem = {

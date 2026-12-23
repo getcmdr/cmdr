@@ -228,6 +228,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "A Cmdr ezt egy olyan szimbolikus link vagy speciális fájl miatt hagyta ki, amelynek nincs átmásolható tartalma.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Ez már úgy volt, ahogy korábban.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

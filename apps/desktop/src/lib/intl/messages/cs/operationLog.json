@@ -228,6 +228,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr položku přeskočil kvůli symbolickému odkazu nebo speciálnímu souboru bez obsahu ke zkopírování.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Tato položka už byla zpátky tak, jak byla.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

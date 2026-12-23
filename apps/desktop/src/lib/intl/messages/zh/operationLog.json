@@ -227,6 +227,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "有个符号链接或特殊文件没有可供拷贝的内容，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "这一项已经回到原来的样子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

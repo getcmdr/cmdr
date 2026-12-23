@@ -393,6 +393,12 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.noContent": "Cmdr left this out because of a symbolic link or special file with no contents to copy.",
+  "@operationLog.skipReason.noContent": {
+    "description": "Why a copy or a Synchronize folders run left one item out: it is a symbolic link the destination can't hold, or a special system file such as a device or a named pipe (for example inside a restic backup), so there are no contents of its own to copy. For a folder, everything inside it is such an item, so say 'because of a symbolic link or special file', not 'this is one'. Nothing went wrong with the item, which is still where it was. Uses the same two terms as errors.volume.noContent. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.alreadyGone": "This was already back the way it was.",
   "@operationLog.skipReason.alreadyGone": {
     "description": "Why a rollback had nothing to do for one item: someone already undid it by hand, so it counts as rolled back. Shown under the item tree for the row under the cursor, and read by screen readers.",

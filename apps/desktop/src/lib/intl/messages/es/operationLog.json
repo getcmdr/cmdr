@@ -228,6 +228,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr omitió esto por un enlace simbólico o un archivo especial sin contenido que copiar.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Esto ya estaba como antes.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

@@ -350,11 +350,12 @@ fn a_folder_left_out_for_several_reasons_names_none() {
     let created = super::merge_ctx::CreatedPaths::default();
     assert_eq!(created.skip_reason(), None, "nothing skipped");
 
-    created.record_refused_name(app_path!("/album/long.flac").to_owned(), 1, 4);
-    created.record_refused_name(app_path!("/album/long folder").to_owned(), 0, 0);
+    let refused = Some(SkipReason::NameRefused);
+    created.record_skipped_subtree(app_path!("/album/long.flac").to_owned(), 1, 4, refused);
+    created.record_skipped_subtree(app_path!("/album/long folder").to_owned(), 0, 0, refused);
     assert_eq!(created.skip_reason(), Some(SkipReason::NameRefused));
 
-    created.record_skip(app_path!("/album/link").to_owned(), 0);
+    created.record_skip(app_path!("/album/clash").to_owned(), 0);
     assert_eq!(created.skip_reason(), None);
 }
 

@@ -190,16 +190,13 @@ pub(super) struct CreatedPaths {
     // declined). Invisible to the top-level driver, so tallied here.
     pub skipped_files: std::sync::atomic::AtomicUsize,
     pub skipped_bytes: std::sync::atomic::AtomicU64,
-    // The SOURCE path of each skipped child. A skipped child never landed at
+    // The SOURCE path of each skipped child, with the typed reason where the walk
+    // knows one (`skip_reason`). A skipped child never landed at
     // the destination, so the source copy is the only one: a MOVE sweeps its
     // source folder while preserving exactly these (see
     // `skipped_source_paths`), and a move out of an archive keeps the whole
     // source there while any is left (`left_anything_out`).
-    pub skipped_sources: Mutex<Vec<AppPathBuf>>,
-    // How many of `skipped_sources` the destination refused by NAME
-    // (`refused_item.rs`), which is the reason a folder that landed nothing
-    // reports when it covers them all (`skip_reason`).
-    pub refused_names: std::sync::atomic::AtomicUsize,
+    pub skipped_sources: Mutex<Vec<(AppPathBuf, Option<SkipReason>)>>,
     // Deep-merge children that REPLACED an existing dest file. The operation-log
     // capture reads this per source (`overwrote_count`) so a copy / move whose
     // subtree overwrote anything finalizes `not_rollbackable` — deleting the
@@ -281,32 +278,36 @@ impl CreatedPaths {
     /// Tally one child a deep merge skipped (conflict resolved to Skip), and
     /// remember its SOURCE path so a move's source sweep can spare it.
     pub(super) fn record_skip(&self, source: AppPathBuf, size: u64) {
-        self.record_skipped_subtree(source, 1, size);
+        self.record_skipped_subtree(source, 1, size, None);
     }
 
-    /// [`record_skip`](Self::record_skip) for a whole subtree left out at once
-    /// (a folder whose own name the destination refused): `files` leaves of
-    /// `bytes` under `source`, which a move's sweep then spares whole.
-    pub(super) fn record_skipped_subtree(&self, source: AppPathBuf, files: usize, bytes: u64) {
+    /// [`record_skip`](Self::record_skip) for a child left out for a typed
+    /// `reason`, or for a whole subtree at once (a folder whose own name the
+    /// destination refused): `files` leaves of `bytes` under `source`, which a
+    /// move's sweep then spares whole.
+    pub(super) fn record_skipped_subtree(
+        &self,
+        source: AppPathBuf,
+        files: usize,
+        bytes: u64,
+        reason: Option<SkipReason>,
+    ) {
         use std::sync::atomic::Ordering;
         self.skipped_files.fetch_add(files, Ordering::Relaxed);
         self.skipped_bytes.fetch_add(bytes, Ordering::Relaxed);
-        self.skipped_sources.lock_ignore_poison().push(source);
-    }
-
-    /// [`record_skipped_subtree`](Self::record_skipped_subtree) for a child the
-    /// destination refused by name and the person skipped: a file, or a folder
-    /// with the `files` leaves under it.
-    pub(super) fn record_refused_name(&self, source: AppPathBuf, files: usize, bytes: u64) {
-        self.refused_names.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        self.record_skipped_subtree(source, files, bytes);
+        self.skipped_sources.lock_ignore_poison().push((source, reason));
     }
 
     /// The typed reason a folder left out whole was, or `None` when its skips
     /// have no reason of their own, or not all the same one.
     pub(super) fn skip_reason(&self) -> Option<SkipReason> {
-        let refused = self.refused_names.load(std::sync::atomic::Ordering::Relaxed);
-        (refused > 0 && refused == self.skipped_sources.lock_ignore_poison().len()).then_some(SkipReason::NameRefused)
+        let skipped = self.skipped_sources.lock_ignore_poison();
+        let (_, first) = skipped.first()?;
+        skipped
+            .iter()
+            .all(|(_, reason)| reason == first)
+            .then_some(*first)
+            .flatten()
     }
 
     /// Tally one child a deep merge overwrote (replaced an existing dest file).
@@ -346,6 +347,10 @@ impl CreatedPaths {
     /// children that never landed at the destination — deleting them would
     /// destroy the user's only copy.
     pub(super) fn skipped_source_paths(&self) -> std::collections::HashSet<AppPathBuf> {
-        self.skipped_sources.lock_ignore_poison().iter().cloned().collect()
+        self.skipped_sources
+            .lock_ignore_poison()
+            .iter()
+            .map(|(source, _)| source.clone())
+            .collect()
     }
 }

@@ -228,6 +228,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr пропустив цей елемент через символічне посилання або спеціальний файл, у яких немає вмісту, який можна скопіювати.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Цей елемент уже був таким, як до операції.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

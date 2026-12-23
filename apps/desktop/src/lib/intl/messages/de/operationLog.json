@@ -231,6 +231,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr hat dieses Objekt wegen einer symbolischen Verknüpfung oder einer Spezialdatei übersprungen, die keinen eigenen Inhalt zum Kopieren hat.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Das war schon wieder so wie vorher.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

@@ -4820,6 +4820,7 @@ export type MessageKey =
   | 'operationLog.skipReason.failed'
   | 'operationLog.skipReason.locked'
   | 'operationLog.skipReason.nameRefused'
+  | 'operationLog.skipReason.noContent'
   | 'operationLog.skipReason.originalGone'
   | 'operationLog.skipReason.restoreTargetOccupied'
   | 'operationLog.skipReason.targetChanged'

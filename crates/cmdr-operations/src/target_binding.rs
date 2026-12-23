@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
@@ -128,6 +128,14 @@ impl ExpectedTargets {
     /// The reason a clash at `landing` was skipped by this binding, if it was.
     pub(crate) fn skip_reason_for(&self, landing: &AppPath) -> Option<SkipReason> {
         self.skipped.lock_ignore_poison().get(landing).copied()
+    }
+
+    /// Whether this binding skipped a clash inside the folder at `landing`.
+    pub(crate) fn skipped_inside(&self, landing: &AppPath) -> bool {
+        self.skipped
+            .lock_ignore_poison()
+            .keys()
+            .any(|clash| clash.starts_with(landing))
     }
 
     /// The cross-volume resolver's gate: the resolution a clash at `landing`

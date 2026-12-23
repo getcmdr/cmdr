@@ -571,7 +571,7 @@ impl Settlements {
             )) => {
                 self.settle(id);
                 ctx.cells.created_dirs.lock_ignore_poison().extend(created_dirs);
-                ctx.account_skipped_file(&source_path, reason);
+                ctx.account_skipped_file(&source_path, Some(reason));
             }
             Ok((id, Err(failure))) => {
                 self.settle(id);

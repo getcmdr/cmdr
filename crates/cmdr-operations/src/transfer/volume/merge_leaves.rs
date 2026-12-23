@@ -33,6 +33,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// What one leaf file's copy reports back to the walker.
 pub(super) type LeafResult = Result<LeafEnd, PathedVolumeError>;
@@ -269,9 +270,9 @@ impl<'a> LeafPool<'a> {
     /// Asks the person about every leaf whose name the destination refused,
     /// on the WALKER, with this walker's other leaves still moving (`drive`).
     ///
-    /// A Skip records the leaf like a conflict Skip (`record_refused_name`,
-    /// which a move's source sweep spares, and out of the carried-source
-    /// ledger too) and credits the bars. Anything else is the walk's failure.
+    /// A Skip records the leaf like a conflict Skip (which a move's source
+    /// sweep spares, and out of the carried-source ledger too), with its reason,
+    /// and credits the bars. Anything else is the walk's failure.
     /// With no merge context there's nobody to ask through, so the refusal
     /// stands, as it did before the question existed.
     pub(super) async fn settle_refused(
@@ -294,7 +295,7 @@ impl<'a> LeafPool<'a> {
                 .await?;
             let bytes = refused.size.unwrap_or(0);
             created.forget_carried_source(&refused.source);
-            created.record_refused_name(refused.source, 1, bytes);
+            created.record_skipped_subtree(refused.source, 1, bytes, Some(SkipReason::NameRefused));
             progress.skip_leaf(bytes, refused.node);
         }
         Ok(())
@@ -390,7 +391,7 @@ fn leaf_stopped_short(
 ) -> LeafResult {
     if has_no_content(&error) {
         let bytes = size.unwrap_or(0);
-        created.record_skip(source, bytes);
+        created.record_skipped_subtree(source, 1, bytes, Some(SkipReason::NoContent));
         progress.skip_leaf(bytes, node);
         return Ok(LeafEnd::Landed(0));
     }
@@ -552,7 +553,7 @@ pub(super) async fn skip_if_folder_refused(
             (0, 0)
         }
     };
-    created.record_refused_name(folder.source.to_owned(), files, bytes);
+    created.record_skipped_subtree(folder.source.to_owned(), files, bytes, Some(SkipReason::NameRefused));
     progress.skip_leaves(files, bytes, folder.node);
     Ok(())
 }

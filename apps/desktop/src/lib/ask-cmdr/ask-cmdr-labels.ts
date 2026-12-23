@@ -562,6 +562,8 @@ const SKIP_REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: Message
   targetChanged: null,
   // Only a transfer meets a destination that refuses a name, never a rename's undo.
   nameRefused: null,
+  // Only a transfer copies contents; a rename's undo renames back.
+  noContent: null,
   alreadyGone: null,
 }
 

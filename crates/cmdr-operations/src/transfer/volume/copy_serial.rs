@@ -532,7 +532,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             if !source_is_dir && created.files.lock_ignore_poison().is_empty() && has_no_content(&e) {
                                 return Ok(TransferOutcome::Skipped {
                                     bytes_accounted: source_size.unwrap_or(0),
-                                    reason: None,
+                                    reason: Some(SkipReason::NoContent),
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {

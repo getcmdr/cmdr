@@ -230,6 +230,10 @@
   "@operationLog.skipReason.nameRefused": {
     "sourceHash": "df3c0c5"
   },
+  "operationLog.skipReason.noContent": "Cmdr heeft dit onderdeel overgeslagen vanwege een symbolische koppeling of een speciaal bestand zonder inhoud om te kopiëren.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
   "operationLog.skipReason.alreadyGone": "Dit onderdeel was al terug zoals het was.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

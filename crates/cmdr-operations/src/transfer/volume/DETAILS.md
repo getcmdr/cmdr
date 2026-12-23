@@ -2516,7 +2516,8 @@ measure), `../transfer_driver/progress_tests.rs` (the work beside the written by
 device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skip` and
 `SourceProgress::skip_leaf` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected source
 (`refused_item.rs::has_no_content`, asked by all three drivers). A move's sweep spares it like any skipped item. It
-reaches the person as `files_skipped` on the completion; no new wording.
+reaches the person as `files_skipped` on the completion, and its source's `source_item_done` says `NoContent`
+(`../../../DETAILS.md` § "Per-source outcomes").
 
 **Why**: a backup of a Mac is full of symlinks, so failing a folder on the first link made every real folder impossible
 to restore onto a share with no links, and a link selected alone failed as an I/O error nobody could act on. Pinned by

@@ -109,6 +109,20 @@ pub enum SourceUnread {
 }
 
 impl SourceFingerprint {
+    /// Whether the source it describes is a folder.
+    pub(crate) fn is_directory(&self) -> bool {
+        matches!(
+            self,
+            Self::Local {
+                content: LocalContent::Directory,
+                ..
+            } | Self::Remote {
+                content: RemoteContent::Directory,
+                ..
+            }
+        )
+    }
+
     /// Reads a local source's identity now. `None` when the path can't be
     /// stat'd at all, which every caller treats as a mismatch: an unreadable
     /// source is not the source anybody reviewed.

@@ -2870,8 +2870,10 @@ its expectation, both for every item of a batch right before the batch starts. T
 item of a big batch writes is closed at the write itself: the target binding (§ "Binding the targets") is on the run's
 state, so every clash asks again inside the resolver. A source that changes after its batch started is copied as it is
 then; that writes newer bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`,
-and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`), and reads as
-`TargetChanged` only when it gave none.
+and the run goes on. A skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`). Without
+one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder
+only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind
+for several, and nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
@@ -3093,13 +3095,14 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 `source_item_done` carries a `SourceItemOutcome` (`Done` / `Skipped` / `Failed`) beside `source_removed`, and a
 `skip_reason` (the rollback's `SkipReason` vocabulary) where the engine knows one: the source binding's `Drift`; a
 synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirNotEmpty`; and the cross-volume copy's
-and move's `NameRefused`, which a synchronize run passes on. `None` for every other skip, the local engine's refused
-name included.
+and move's `NameRefused` and `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy),
+which a synchronize run passes on. `None` for every other skip, the local engine's refused name included: a synchronize
+run never goes through that engine, and `write-settled`'s skip list names the item either way.
 
 A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
-child, or a refused folder, even an empty one). It is `NameRefused` only when nothing of it landed and every skip in it
-was a refused name (`CreatedPaths::skip_reason`), its own name being fine. So the frontend's sentence says "a name", ❌
-never "its name".
+child, or a refused folder, even an empty one). Its reason is the one every skip in it shares, or none
+(`CreatedPaths::skip_reason`), its own name being fine. So the frontend's sentences say "a name" and "a symbolic link or
+special file", ❌ never "its name".
 
 **Decision: the outcome rides on that event rather than a sibling one.** **Why**: "this source is finished with" and
 "how it ended" are one fact. Split across two events, every consumer wanting a per-source verdict — the queue's gradual
