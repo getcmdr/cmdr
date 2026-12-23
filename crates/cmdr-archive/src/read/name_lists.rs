@@ -110,8 +110,8 @@ pub(super) const JAPANESE_READ_AS_LATIN: &[&str] = &["ﾃｽﾄ.TXT", "ﾖﾐﾃ
 
 /// Names Windows-1252 has the letters for that a statistical detector takes for
 /// Cyrillic, Chinese, or Japanese when they're alone (`chardetng` 0.1.17 reads
-/// all but `äöüß.txt` and `áéíóú.txt` so): short words, words of accents, and
-/// the runs of accents people name test files after.
+/// all but `äöüß.txt` and `áéíóú.txt` so): short words, words of accents, runs of
+/// signs, and the accents people name test files after, code page order included.
 pub(super) const TAKEN_FOR_ANOTHER_SCRIPT: &[&str] = &[
     "ñu.txt",
     "ñáñigo.txt",
@@ -127,6 +127,14 @@ pub(super) const TAKEN_FOR_ANOTHER_SCRIPT: &[&str] = &[
     "ñáéíóú.txt",
     "áéíóú.txt",
     "çöüÇÖÜ.txt",
+    "½¼¾±.txt",
+    "°±²³.txt",
+    "«»«».txt",
+    "¡¿¿¡.txt",
+    "¡¢£¤¥¦§¨©ª«¬.txt",
+    "ÀÁÂÃÄÅÆÇ.txt",
+    "ìíîïðñòóôõö.txt",
+    "áéíóúàèìòù.txt",
 ];
 
 /// More names Windows-1252 has the letters for, in the languages [`EUROPEAN`]

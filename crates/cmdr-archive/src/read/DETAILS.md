@@ -392,13 +392,13 @@ every name (`name_decode.rs`, for both formats):
     lone short name that the detector would get right (`照片`, `Фото`) stays gibberish.
   - It's one of the encodings above. Taking every answer turns `Tromsø` into `Tromsų` and `Þingvellir` into
     `Ţingvellir`.
-  - One name holds four or more non-ASCII bytes in a row that aren't one language's accents: no Western European word
-    does.
+  - One name holds four or more non-ASCII bytes in a row that no Western word or name has: not one language's accents
+    (`öççü`), not only signs (`½¼¾±`), and not accents in code page order (`àáâãäåæç`, as test files are named).
   - No name holds one language's accents next to an ASCII letter (`Tromsø`), so a tar of mixed encodings keeps the names
     that read right.
   - Every name decodes cleanly, so none lists with U+FFFD.
 - **Measured** with `chardetng` 0.1.17 on 2026-12-23. No Western name is lost to the detector: 4.9 million words alone,
-  and 4.2 million tars of one to ten made-up names (words of 36 languages in Latin letters, from `wordfreq` 3.1.1 and
+  and 4.2 million tars of one to ten made-up names (words of 32 languages in Latin letters, from `wordfreq` 3.1.1 and
   Ubuntu 24.04's word lists: one language a tar, or several in one name), all that read right without it still do. How
   often a tar of names in one encoding reads right, and in brackets how often it lists real-looking names that are wrong
   (40,000 tars each, words from `wordfreq` and `jieba`); the rest is gibberish:
@@ -417,6 +417,9 @@ every name (`name_decode.rs`, for both formats):
   | windows-1253, Greek     | 0% (4.2%)  | 0% (1.5%)    | 0% (0%)      | 0%       |
 
 - **Known limits of the choice**:
+  - In a tar that mixes encodings, a Western name of nothing but accents or signs next to its ASCII letters can pass for
+    a name in the other encoding (`Ó.txt`, `étés.txt`): under one in a thousand made-up tars of one to ten such foreign
+    names and one Western one, none with three Western ones.
   - A tar whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252, and a Windows-1252
     curly quote before a letter (`Don\x92t`) can still read as Shift_JIS.
   - The Shift_JIS check runs first, so names that use bytes `81` to `9F` can read as Japanese when they all happen to be

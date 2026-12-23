@@ -16,7 +16,7 @@ use encoding_rs::{BIG5, EUC_JP, EUC_KR, Encoding, GBK, IBM866, ISO_8859_5, KOI8_
 /// slowest, and an archive may hold 256 MiB of names; a few names settle it.
 const MAX_DETECTOR_BYTES: usize = 1024 * 1024;
 
-/// The shortest stretch of non-ASCII bytes that says "another script": two
+/// The shortest stretch of non-ASCII bytes that may say "another script": two
 /// two-byte characters, or a four-letter Cyrillic word.
 const MIN_FOREIGN_RUN: usize = 4;
 
@@ -34,18 +34,19 @@ const MIN_DISTINCT_CHARS_ISO_8859_5: usize = 12;
 /// The accented letters each Western European language writes, Hungarian's and
 /// Turkish's as Windows-1252 shows them. One set per language, not one for all:
 /// most Cyrillic words are Windows-1252 letters too, of no single language.
-const ACCENTED_LETTERS: [&str; 11] = [
+const ACCENTED_LETTERS: [&str; 12] = [
     "äöüßé",             // German
     "åäöæøéü",           // Danish, Finnish, Norwegian, Swedish
     "áðéíóúýþæö",        // Icelandic, Faroese
     "àâäçéèêëîïôöœùûüÿ", // French
     "áéíóúñüç",          // Spanish
-    "àçèéíïòóúü",        // Catalan
+    "àçèéíïòóúü·",       // Catalan (its `l·l` counts as a letter)
     "àáâãçéêíóôõúü",     // Portuguese
     "àèéìíòóùúî",        // Italian
     "áéíóöúüõû",         // Hungarian (`ő` and `ű` show as `õ` and `û`)
     "çöüðýþâîû",         // Turkish (`ğ`, `ı`, and `ş` show as `ð`, `ý`, and `þ`)
     "ëïéèöüóáç",         // Dutch
+    "õäöüšž",            // Estonian
 ];
 
 /// The encoding `names` are in, when it's plainly one of [`recognized`], every name
@@ -107,12 +108,21 @@ fn guess<B: AsRef<[u8]>>(names: impl Iterator<Item = B>) -> &'static Encoding {
     detector.guess(None, false)
 }
 
-/// Whether `name` holds a run of non-ASCII bytes too long for a Western word, as
-/// one byte repeated (`××××`) or one language's accents (`öççü`) isn't.
+/// Whether `name` holds a run of non-ASCII bytes too long for a Western word.
+/// Signs (`½¼¾±`), one language's accents (`öççü`), and accents in code page
+/// order (`àáâãäåæç`, the name of many a test file) aren't one.
 fn holds_foreign_word(name: &[u8]) -> bool {
-    name.split(u8::is_ascii).any(|run| {
-        run.len() >= MIN_FOREIGN_RUN && run.iter().any(|byte| *byte != run[0]) && !is_one_languages_accents(run)
-    })
+    name.split(u8::is_ascii)
+        .any(|run| run.len() >= MIN_FOREIGN_RUN && !run.is_sorted() && !is_signs(run) && !is_one_languages_accents(run))
+}
+
+/// Whether no byte of `run` is a letter in Windows-1252, whose `ª`, `º`, and `µ`
+/// count as signs.
+fn is_signs(run: &[u8]) -> bool {
+    let shown = WINDOWS_1252.decode_without_bom_handling(run).0;
+    shown
+        .chars()
+        .all(|c| !c.is_alphabetic() || matches!(c, 'ª' | 'º' | 'µ'))
 }
 
 /// Whether `name` holds accented letters of one Western language next to an ASCII

@@ -261,6 +261,26 @@ fn one_plainly_western_name_keeps_the_whole_tar_windows_1252() {
     }
 }
 
+/// The letters that count as Western there: `š` and `ž`, which Latin-1 lacks, and
+/// the dot in a Catalan `l·l`.
+#[test]
+fn an_estonian_or_a_catalan_name_keeps_the_whole_tar_windows_1252_too() {
+    let [windows_1251, koi8, ..] = fixtures();
+    for (foreign, western) in [(windows_1251, "šokolaad.jpg"), (koi8, "col·legi.txt")] {
+        let mut names = all_encoded(foreign.files, foreign.encoding);
+        names.push(encoded(western, WINDOWS_1252));
+        assert!(listed_together(&names).contains(&western.to_string()), "{western}");
+    }
+}
+
+/// Names of signs alone, enough of them for a guess to count: the detector says
+/// Big5.
+#[test]
+fn a_tar_of_names_made_of_signs_stays_windows_1252() {
+    let names = ["½¼¾±.txt", "°±²³.txt", "«»«».txt", "²³¹º.txt"];
+    assert_eq!(listed_together(&all_encoded(&names, WINDOWS_1252)), sorted(names));
+}
+
 /// In Big5 and GBK the second byte of a character can be an ASCII letter, which
 /// isn't a Latin letter next to an accented one.
 #[test]
