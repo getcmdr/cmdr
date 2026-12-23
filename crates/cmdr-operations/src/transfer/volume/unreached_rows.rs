@@ -45,7 +45,7 @@ pub(crate) async fn take_out_unreached(volume: &Arc<dyn Volume>, entries: &mut V
     let mut unread = Vec::new();
     entries.retain(|entry| {
         let name = entry.name.wire();
-        let repeats = rows.repeats(std::ffi::OsStr::new(&*name));
+        let repeats = rows.repeats_text(&name);
         if repeats {
             unreached.push(entry.path.as_app_path().to_owned());
         } else if !name.is_ascii() && entry.size.is_none() && !entry.is_directory && !entry.is_symlink {

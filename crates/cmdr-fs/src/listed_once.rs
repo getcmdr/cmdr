@@ -25,6 +25,11 @@ impl ListedOnce {
     pub fn repeats(&mut self, name: &OsStr) -> bool {
         !name.is_ascii() && !self.seen.insert(name.to_os_string())
     }
+
+    /// [`Self::repeats`] for a volume's row, by its name's text.
+    pub fn repeats_text(&mut self, name: &str) -> bool {
+        self.repeats(OsStr::new(name)) // allowed-native-text: compared with other rows, never a path
+    }
 }
 
 /// Whether the folder holding `path` lists its name, for a caller whose lookup of `path` just

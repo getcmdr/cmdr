@@ -173,9 +173,12 @@ impl Iterator for ReadDir {
             }
             Some(Ok(raw)) => {
                 #[cfg(any(test, feature = "testing"))]
-                let raw = platform::RawEntry {
-                    name: crate::testing::played_twin::listed_as(&self.root, &raw.name).unwrap_or(raw.name),
-                    ..raw
+                let raw = {
+                    let mut raw = raw;
+                    if let Some(listed) = crate::testing::played_twin::listed_as(&self.root, &raw.name) {
+                        raw.name = listed;
+                    }
+                    raw
                 };
                 Some(Ok(DirEntry {
                     root: Arc::clone(&self.root),

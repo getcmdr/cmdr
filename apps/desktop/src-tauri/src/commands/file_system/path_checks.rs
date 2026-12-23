@@ -257,8 +257,12 @@ async fn exists_on_volume(
                         .map_err(|_| ())?;
                 // The local `lstat` crosses to the native file; the look-alike check below is
                 // the write engine's, over the volume path itself.
-                let exists = if volume.local_path().is_some() {
-                    local_exists(target.to_native().map_err(|_| ())?).await?
+                let native = match volume.local_path() {
+                    Some(_) => Some(target.to_native().map_err(|_| ())?),
+                    None => None,
+                };
+                let exists = if let Some(native) = &native {
+                    local_exists(native.clone()).await?
                 } else {
                     // `presence`, ❌ never `exists`: a refusal (a share folder this
                     // account may not read) is "couldn't tell", and `exists` folds
@@ -278,10 +282,10 @@ async fn exists_on_volume(
                 {
                     return Ok(true);
                 }
-                if volume.local_path().is_none() {
-                    return Ok(false);
+                match native {
+                    Some(native) => listed_out_of_reach(native).await,
+                    None => Ok(false),
                 }
-                listed_out_of_reach(target.to_native().map_err(|_| ())?).await
             }
         };
         match timeout_detached_typed(budget, || (), |_| (), probe).await {

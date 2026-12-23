@@ -85,7 +85,7 @@ mod twin_names;
 // rename; `platform/mod.rs` picks them.
 pub use platform::*;
 pub use rename::rename_volume_error;
-pub use twin_names::{ListedNames, TwinNames};
+pub use twin_names::TwinNames;
 
 #[cfg(all(test, target_os = "macos"))]
 mod fat_attributes_hand_run;

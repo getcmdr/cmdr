@@ -192,16 +192,17 @@ pub(crate) async fn lands_beside_unreached(
     if !on_disk(volume) || name.wire().is_ascii() {
         return Ok(false);
     }
-    let (Ok(dir), Ok(name)) = (
-        start_native_on(volume, dir),
-        name.respelled_for(volume.namer()).to_native(),
-    ) else {
+    let landing = dir.join(&name.respelled_for(volume.namer())).ok();
+    let Some(landing) = landing.and_then(|landing| start_native_on(volume, &landing).ok()) else {
         return Ok(false);
     };
     let asked = Arc::clone(state);
     let holds = move || {
-        let holds = asked.out_of_reach.holds_name(&dir, &name);
-        holds.map_err(|error| VolumeError::from_io_at(&error, &dir))
+        let (Some(dir), Some(name)) = (landing.parent(), landing.file_name()) else {
+            return Ok(false);
+        };
+        let holds = asked.out_of_reach.holds_name(dir, name);
+        holds.map_err(|error| VolumeError::from_io_at(&error, dir))
     };
     let runtime = state.scope().host().runtime();
     runtime.spawn_blocking(holds).await.unwrap_or_else(|error| {

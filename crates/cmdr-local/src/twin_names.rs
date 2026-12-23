@@ -17,8 +17,9 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::name_fold::{composed, differ_only_in_form};
 
-/// The two questions a start asks of a folder's own names (this file's header).
-pub struct TwinNames;
+/// The names one folder lists, and the questions an operation asks of them (this file's header).
+#[derive(Debug)]
+pub struct TwinNames(ListedNames);
 
 impl TwinNames {
     /// The first of `paths` whose folder lists two files under its one spelling: [`Self::ambiguous`]
@@ -107,8 +108,14 @@ impl TwinNames {
     /// # Errors
     ///
     /// Why `dir` couldn't be read.
-    pub fn listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
-        names_listed_in(dir)
+    pub fn listed_in(dir: &Path) -> io::Result<Option<Self>> {
+        Ok(names_listed_in(dir)?.map(Self))
+    }
+
+    /// Whether the folder lists an item whose name looks like `name`. For a caller whose lookup of
+    /// `name` found nothing: that item is then one no path reaches.
+    pub fn holds_look_alike(&self, name: &str) -> bool {
+        self.0.holds_look_alike(name)
     }
 }
 
@@ -153,7 +160,7 @@ fn names_listed_in(dir: &Path) -> io::Result<Option<ListedNames>> {
 /// The non-ASCII names a folder lists, by composed form, each spelling with how often it's listed.
 // DEFAULT-OK: empty is where the tally starts, before any name was read.
 #[derive(Debug, Default)]
-pub struct ListedNames {
+struct ListedNames {
     by_form: HashMap<String, Vec<(String, usize)>>,
 }
 
@@ -195,9 +202,8 @@ impl ListedNames {
         }
     }
 
-    /// Whether the folder lists an item whose name looks like `name`. For a caller whose lookup of
-    /// `name` found nothing: that item is then one no path reaches.
-    pub fn holds_look_alike(&self, name: &str) -> bool {
+    /// [`TwinNames::holds_look_alike`].
+    fn holds_look_alike(&self, name: &str) -> bool {
         self.by_form.get(composed(name).as_ref()).is_some_and(|spellings| {
             // Listed in the very spelling asked, a name can still open nothing: macOS composes
             // every lookup, so a file a server holds decomposed is out of its reach.

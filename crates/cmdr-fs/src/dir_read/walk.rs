@@ -148,19 +148,6 @@ impl Walk {
         &self.unreached
     }
 
-    /// `level` without the rows whose path is an earlier row's.
-    fn each_path_once(&mut self, mut level: Entries) -> Entries {
-        let mut rows = ListedOnce::default();
-        level.retain(|row| match row {
-            Ok(entry) if rows.repeats(entry.file_name()) => {
-                self.unreached.push(entry.path.clone());
-                false
-            }
-            _ => true,
-        });
-        level
-    }
-
     #[cfg(all(unix, test))]
     pub(super) fn opening_with(mut self, open: Opener) -> Self {
         self.open = open;
@@ -194,14 +181,14 @@ impl Walk {
         }
     }
 
-    /// Reads the pending folder whole. Its stream closes before this returns, a refused close
-    /// logged.
+    /// Reads the pending folder whole, each path once ([`Self::unreached`] keeps the rest). Its
+    /// stream closes before this returns, a refused close logged.
     fn read_level(&mut self, pending: Pending) -> Result<Level, WalkError> {
         let Pending { dir, depth, place } = pending;
         if let Some(entries) = self.level_with_sizes(&dir, depth) {
             // The bulk listing is Windows', where the walk's root settles this for the whole walk.
             let place = place.or_else(|| self.guard.start(&dir, None));
-            return Ok(Level::of(self.each_path_once(entries), place));
+            return Ok(Level::of(entries, place));
         }
         let listing = (self.open)(&dir).map_err(|source| WalkError {
             path: dir.clone(),
@@ -209,14 +196,20 @@ impl Walk {
             source,
         })?;
         let place = place.or_else(|| self.guard.start(&dir, listing.device()));
-        let entries = Self::entries_of(listing, &dir, depth);
-        Ok(Level::of(self.each_path_once(entries), place))
+        Ok(Level::of(self.entries_of(listing, &dir, depth), place))
     }
 
-    fn entries_of(listing: ReadDir, dir: &Path, depth: usize) -> Entries {
+    fn entries_of(&mut self, listing: ReadDir, dir: &Path, depth: usize) -> Entries {
         let child_depth = depth + 1;
         let mut out = Vec::new();
+        let mut rows = ListedOnce::default();
         for item in listing {
+            if let Ok(entry) = &item
+                && rows.repeats(entry.file_name_ref())
+            {
+                self.unreached.push(entry.path());
+                continue;
+            }
             out.push(match item {
                 Ok(entry) => match entry.file_type() {
                     Ok(file_type) => Ok(WalkEntry {
@@ -259,18 +252,25 @@ impl Walk {
                 return None;
             }
         };
-        let level = entries.into_iter().map(|entry| {
+        let mut rows = ListedOnce::default();
+        let mut level = Vec::with_capacity(entries.len());
+        for entry in entries {
+            let path = dir.join(&entry.name);
+            if rows.repeats(&entry.name) {
+                self.unreached.push(path);
+                continue;
+            }
             let file_type = FileType(entry.kind);
-            Ok(WalkEntry {
-                path: dir.join(entry.name),
+            level.push(Ok(WalkEntry {
+                path,
                 depth: depth + 1,
                 file_type,
                 followed: false,
                 path_is_symlink: file_type.is_symlink(),
                 listed: Some(entry.node),
-            })
-        });
-        Some(level.collect())
+            }));
+        }
+        Some(level)
     }
 
     /// Whether `entry` may be walked, by where the folder listing it sits.
