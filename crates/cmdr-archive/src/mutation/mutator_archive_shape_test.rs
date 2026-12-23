@@ -460,3 +460,88 @@ fn deleting_a_folder_takes_what_a_file_inside_it_hid() {
 
     assert_eq!(entry_names(&path), ["keep.txt"]);
 }
+
+// ---- Entries with a name the reader refuses (#2240) -----------------------------
+
+/// A zip with a file whose name the reader refuses for each reason a zip can hold, all but the
+/// nameless one spelled under `dir`, a folder a person sees.
+fn a_zip_with_refused_names(dir: &Path) -> (PathBuf, Vec<String>) {
+    // One component past the reader's 256.
+    let too_deep = format!("dir/{}", vec!["d"; 256].join("/"));
+    assert!(matches!(
+        crate::read::sanitize_entry_name(&too_deep),
+        crate::read::SanitizedName::Quarantined(_)
+    ));
+    let refused = vec![String::new(), "dir/../up.txt".to_string(), too_deep];
+    let mut entries = vec![stored("dir/a.txt", "shown"), stored("keep.txt", "k")];
+    entries.extend(refused.iter().map(|name| stored(name.as_str(), "left out")));
+    (write_zip(dir, "refused.zip", &build_zip(&entries)), refused)
+}
+
+/// ❗ Every edit keeps every entry the reader refused, under its own name: the pane says there are
+/// such files, but nobody saw which folder they claim to be in, so nobody asked for them gone.
+#[test]
+fn every_edit_keeps_the_entries_whose_names_the_reader_refuses() {
+    let changesets = [
+        (
+            "an F8 of the folder their names start with",
+            Changeset {
+                deletes: vec!["dir".to_string()],
+                ..Default::default()
+            },
+        ),
+        (
+            "a move out of it",
+            Changeset {
+                deletes: vec!["dir".to_string()],
+                deletes_spare_hidden: true,
+                ..Default::default()
+            },
+        ),
+        (
+            "a rename of it",
+            Changeset {
+                renames: vec![("dir".to_string(), "renamed".to_string())],
+                ..Default::default()
+            },
+        ),
+        (
+            "a file replacing it",
+            Changeset {
+                deletes: vec!["dir".to_string()],
+                adds: vec![add("dir")],
+                ..Default::default()
+            },
+        ),
+        (
+            "a rewrite that has nothing to do with them",
+            Changeset {
+                deletes: vec!["keep.txt".to_string()],
+                ..Default::default()
+            },
+        ),
+        (
+            "an add",
+            Changeset {
+                adds: vec![add("new.txt")],
+                ..Default::default()
+            },
+        ),
+    ];
+    for (what, changeset) in changesets {
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let (path, refused) = a_zip_with_refused_names(tmp.path());
+
+        apply(&path, &changeset, &NoHooks).unwrap_or_else(|err| panic!("{what}: {err:?}"));
+
+        let mut archive = ZipArchive::new(File::open(&path).expect("open")).expect("the result parses");
+        for name in &refused {
+            let mut entry = archive
+                .by_name(name)
+                .unwrap_or_else(|err| panic!("{what} lost {name:?}: {err}"));
+            let mut content = String::new();
+            entry.read_to_string(&mut content).expect("read the entry");
+            assert_eq!(content, "left out", "{what}: {name:?}");
+        }
+    }
+}

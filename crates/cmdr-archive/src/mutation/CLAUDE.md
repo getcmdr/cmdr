@@ -26,7 +26,8 @@ the lean append; `local_sidecar.rs` reads a source's xattrs, and says whether an
   replaces** (`apply` resolves a linked archive first). An archive with a duplicate entry name is refused: the `zip`
   crate folds the twins into one. DETAILS § "The rewrite keeps the archive's own shape". So is an edit that would write
   an entry under a FILE entry, which every reader hides (`EntryUnderFile`). A deleted or replaced FILE takes that entry
-  alone, ❌ never what it hid beneath it (`plan.rs::removals`).
+  alone, ❌ never what it hid beneath it (`plan.rs::removals`), and an entry whose NAME the reader refuses stays through
+  every edit.
 - **A kept ZipCrypto or WinZip AES entry raw-copies byte-identical and still decrypts**: `zip` 9.5.1+ keeps its
   encrypted and data-descriptor flags (bit 3 picks ZipCrypto's check byte). A scheme it can't carry (Strong Encryption,
   masked headers, bit 3 with an unparseable DOS time) refuses the edit (`carries_its_encryption`). DETAILS § "Encrypted

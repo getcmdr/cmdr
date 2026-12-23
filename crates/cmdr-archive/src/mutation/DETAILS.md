@@ -220,7 +220,12 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   its tree path (`dir\a.txt`, `./dir/a.txt`) is matched by the tree path it extracted from. Sidecars aren't in the tree,
   so they still go by raw name with their item. If the tree can't be built the edit stops (`OpenOriginal`), since
   there's no telling what extracted. Without the flag (F8, a folder an Overwrite replaces) a FOLDER delete takes the raw
-  subtree, hidden entries included.
+  subtree, a file under a file included.
+- **Decision: no edit ever deletes, replaces, or renames an entry whose name the reader refuses** (`..`, no name, 257
+  folders deep; `plan.rs`'s `refused`). **Why**: `dir/../x` isn't inside `dir`, whatever it starts with, and a person
+  who deletes `dir` never saw it, so a raw-prefix match lost files nobody asked for gone (#2240). It keeps its stored
+  name and bytes, stays refused, and never counts as a clash (`EntryUnderFile`). Pinned by
+  `every_edit_keeps_the_entries_whose_names_the_reader_refuses`.
 - **Decision: a delete or Overwrite of a FILE takes that entry alone, ❌ never what's stored beneath it.** A file holds
   nothing, so an entry named under one is one every reader hides (a hand-made or damaged zip), and a raw-subtree delete
   would remove it without anyone having seen it. `plan.rs::removals` moves each `deletes` target the reader's tree shows

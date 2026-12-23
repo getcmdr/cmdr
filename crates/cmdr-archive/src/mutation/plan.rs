@@ -13,6 +13,7 @@ use zip::read::ZipFile;
 
 use super::changeset::{Changeset, MutationError};
 use crate::apple_double;
+use crate::read::{SanitizedName, sanitize_entry_name};
 
 /// One original entry kept in the rewrite, with its post-edit name.
 pub(super) struct RetainedEntry {
@@ -91,6 +92,10 @@ pub(super) fn plan_retained(
         // Unix `S_IFDIR` or the DOS directory bit), as the reader decides.
         let is_dir = file.is_dir() || file.unix_mode().is_some_and(|mode| mode & 0o170000 == 0o040000);
         drop(file);
+        // A name the reader refuses (a `..`, no name at all, 257 folders deep) is in no folder a
+        // person can see, whatever it starts with: `dir/../x` isn't inside `dir`. So no delete,
+        // overwrite, or rename ever matches it, and it stays under its own name.
+        let refused = matches!(sanitize_entry_name(&original_name), SanitizedName::Quarantined(_));
         // A sidecar is metadata, never an item the user counts.
         let is_item = !apple_double::is_in_macosx_folder(&original_name);
         let matched_name = match &tree_path {
@@ -99,10 +104,15 @@ pub(super) fn plan_retained(
             Some(tree_path) if is_item => tree_path.as_deref(),
             _ => Some(original_name.as_str()),
         };
-        let deleted = matched_name.is_some_and(|name| {
-            is_deleted(name, &deletes) || (is_item && !is_dir && is_replaced(name, &removals.replaced_files))
-        });
-        match (!deleted).then(|| renamed_name(&original_name, &renames)) {
+        let deleted = !refused
+            && matched_name.is_some_and(|name| {
+                is_deleted(name, &deletes) || (is_item && !is_dir && is_replaced(name, &removals.replaced_files))
+            });
+        let kept_as = || match refused {
+            true => original_name.clone(),
+            false => renamed_name(&original_name, &renames),
+        };
+        match (!deleted).then(kept_as) {
             Some(new_name) => {
                 // Refuse before creating any temp: keeping an encrypted entry whose
                 // scheme the raw copy can't carry could leave it undecryptable.
@@ -114,11 +124,14 @@ pub(super) fn plan_retained(
                 if renamed && is_item {
                     plan.renamed_count += 1;
                 }
-                kept.push(KeptName {
-                    name: new_name.clone(),
-                    is_dir,
-                    renamed,
-                });
+                // A refused name has no place in the tree, so nothing the edit writes clashes with it.
+                if !refused {
+                    kept.push(KeptName {
+                        name: new_name.clone(),
+                        is_dir,
+                        renamed,
+                    });
+                }
                 plan.entries.push(RetainedEntry {
                     index,
                     new_name: renamed.then_some(new_name),
