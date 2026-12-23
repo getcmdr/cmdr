@@ -39,12 +39,13 @@ struct Hop {
     from: String,
 }
 
-/// `BackFromPrivateName` on the writer thread. A failure leaves the rows as they were: an undo then
+/// `BackFromPrivateName` on the writer thread, answering `reply` once it's done. A failure leaves the rows as they were: an undo then
 /// finds the item missing, or a name taken, and says so.
-pub(super) fn apply(conn: &mut Connection, back: &BackFromPrivateName) {
+pub(super) fn apply(conn: &mut Connection, back: &BackFromPrivateName, reply: &mpsc::Sender<()>) {
     if let Err(e) = follow(conn, back) {
         log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
     }
+    let _ = reply.send(());
 }
 
 fn follow(conn: &mut Connection, back: &BackFromPrivateName) -> Result<(), OperationLogStoreError> {
