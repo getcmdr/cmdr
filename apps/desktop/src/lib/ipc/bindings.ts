@@ -1194,6 +1194,9 @@ export const commands = {
    *  Costs one listing of the parent, only after the exact probe missed a non-ASCII
    *  name on a volume that matches names byte for byte. A listing that fails reads
    *  as "couldn't tell", ❌ never "not there".
+   *
+   *  On a mounted share or a USB stick it also counts a name the folder lists while no
+   *  lookup finds it: the write refuses that one (`cmdr_local::TwinNames`).
    */
   destinationExists: (volumeId: string | null, path: string) =>
     __TAURI_INVOKE<TimedOut<boolean>>('destination_exists', { volumeId, path }),
