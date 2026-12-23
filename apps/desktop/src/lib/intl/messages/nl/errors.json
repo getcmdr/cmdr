@@ -2389,6 +2389,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Een bestand is tijdens het comprimeren gewijzigd",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Het bestand op {path} is gewijzigd terwijl Cmdr het comprimeerde, dus Cmdr heeft geen archief bewaard. Je bestanden staan nog waar ze stonden.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Als een andere app nog naar het bestand schrijft, bijvoorbeeld bij een download of een logbestand, wacht dan tot die app klaar is of laat het bestand weg. Probeer het daarna opnieuw.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr heeft dit bestand niet vervangen",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

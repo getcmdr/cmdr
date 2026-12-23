@@ -2389,6 +2389,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Soubor se během komprimování změnil",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Soubor na cestě {path} se změnil, zatímco ho Cmdr komprimoval, takže Cmdr žádný archiv neuložil. Vaše soubory zůstávají tam, kde byly.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Pokud do souboru pořád zapisuje jiná aplikace, například při stahování nebo u protokolu, počkejte, až zápis dokončí, nebo soubor vynechte. Pak to zkuste znovu.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr tento soubor nenahradil",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

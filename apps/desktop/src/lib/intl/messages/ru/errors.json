@@ -2389,6 +2389,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Файл изменился во время сжатия",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Файл {path} изменился, пока Cmdr его сжимал, поэтому Cmdr не сохранил архив. Ваши файлы остались на месте.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Если другое приложение еще записывает данные в этот файл, например скачивает его или ведет в нем журнал, подождите, пока оно закончит, или не добавляйте этот файл в архив. Затем повторите попытку.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr не заменил этот файл",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

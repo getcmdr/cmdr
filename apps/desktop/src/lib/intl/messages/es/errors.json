@@ -2389,6 +2389,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Un archivo ha cambiado durante la compresión",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "El archivo {path} ha cambiado mientras Cmdr lo comprimía, así que Cmdr no ha guardado ningún archivo comprimido. Tus archivos siguen donde estaban.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Si otra app sigue escribiendo en el archivo, por ejemplo porque es una descarga o un registro, espera a que termine o deja fuera ese archivo. Luego vuelve a intentarlo.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr no ha reemplazado este archivo",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"

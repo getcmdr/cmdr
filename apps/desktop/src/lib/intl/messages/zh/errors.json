@@ -2388,6 +2388,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "有文件在压缩期间发生了变化",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "位于 {path} 的文件在 Cmdr 压缩期间发生了变化，所以 Cmdr 没有保存压缩文件。你的文件仍留在原处。",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "如果还有其他 App 在写入这个文件（比如正在下载，或者在记录日志），请等待那个 App 完成写入，或者压缩时不要包含这个文件。然后再试一次。",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr 没有替换这个文件",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
