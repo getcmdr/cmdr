@@ -140,6 +140,9 @@ pub(super) async fn scan_volume_recursive(
             .map_err(|stop| stop.into_error(path))?,
     };
 
+    if probed.kind == EntryKind::Symlink {
+        volume_loops::refuse_a_selected_link_back_up(volume.as_ref(), path, state).await?;
+    }
     if probed.kind != EntryKind::Directory {
         // Top-level file or link without listing context: size unknown, use 0.
         // Progress still tracks file count accurately.

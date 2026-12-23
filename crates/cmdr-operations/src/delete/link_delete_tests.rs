@@ -266,6 +266,68 @@ async fn a_hidden_link_back_up_refuses_the_delete_before_anything_is_removed() {
     }
 }
 
+/// Selecting the link itself: only the server can remove it, so the delete says it's a loop,
+/// ❌ never a "try again" that can't work. With the dialog's preview, which counted the link as
+/// one leaf, and without.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_selected_hidden_link_back_up_refuses_as_a_loop() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+    for (ids, previewed) in [
+        (FolderIds::Kept, false),
+        (FolderIds::Kept, true),
+        (FolderIds::MadeUpPerPath, false),
+        (FolderIds::MadeUpPerPath, true),
+    ] {
+        let drive = Drive::new("link_delete_hidden_loop_itself");
+        let up = drive.path("project/up");
+        cmdr_fs::testing::symlink("..", &up).unwrap();
+        let _hidden = hide_links_under(&drive.dir, ids);
+        let engine = TestOperations::new();
+        let app_up = AppPathBuf::from_native(&up).expect("a native test path");
+        let one_leaf = CopyScanResult {
+            file_count: 1,
+            dir_count: 0,
+            total_bytes: 0,
+            dedup_bytes: 0,
+            top_level_is_directory: false,
+            top_level_modified_at: None,
+            top_level_created_at: None,
+        };
+        engine.stores().previews().insert_scan_result(
+            "preview-loop".to_string(),
+            CachedScanResult::from_volume_batch(
+                crate::types::ScanPreviewPurpose::Delete,
+                vec![app_up.clone()],
+                1,
+                0,
+                0,
+                vec![(app_up, one_leaf)],
+            ),
+        );
+
+        let result = delete(
+            &engine,
+            crate::hidden_loop_tests::MountedShare::at(&drive.dir),
+            "link-hidden-loop-itself",
+            std::slice::from_ref(&up),
+            WriteOperationConfig {
+                preview_id: previewed.then(|| "preview-loop".to_string()),
+                ..WriteOperationConfig::default()
+            },
+        )
+        .await;
+
+        assert!(
+            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/up")),
+            "{ids:?}, previewed {previewed}: {result:?}"
+        );
+        assert!(
+            drive.path("project/notes.txt").exists() && drive.photos_intact(),
+            "{ids:?}"
+        );
+    }
+}
+
 /// Real folders of one name nested in each other can share one id, and are no loop.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn real_folders_that_share_one_id_on_a_mounted_share_are_deleted() {
