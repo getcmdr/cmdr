@@ -73,7 +73,7 @@ mod unreached_rows;
 // `volume/`; add a re-export rather than widening a submodule's visibility.
 // The cross-volume starters are `Operations` methods.
 pub use copy::copy_volumes_with_progress;
-pub(crate) use copy::room_at;
+pub(crate) use copy::space_at;
 // An instant rename settles a cut-off rename by the move's own look (`../../instant_outage.rs`).
 pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};

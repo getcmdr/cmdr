@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
-    StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode,
+    SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode,
 };
 use tokio::sync::Semaphore;
 
@@ -35,6 +35,8 @@ pub(super) struct StagedVolume {
     delete: Mutex<Option<(String, Meets)>>,
     /// The first rename of an item of this name, and what it does.
     rename: Mutex<Option<(String, Meets)>>,
+    /// What the first question about its room answers.
+    space: Mutex<Option<VolumeError>>,
     reached: Semaphore,
     released: Semaphore,
 }
@@ -49,6 +51,7 @@ impl StagedVolume {
             writes: AtomicUsize::new(0),
             delete: Mutex::new(None),
             rename: Mutex::new(None),
+            space: Mutex::new(None),
             reached: Semaphore::new(0),
             released: Semaphore::new(0),
         }
@@ -93,6 +96,12 @@ impl StagedVolume {
     /// The first rename of an item named `name` waits until [`Self::release`].
     pub(super) fn holding_rename_of(self, name: &str) -> Self {
         *self.rename.lock_ignore_poison() = Some((name.to_string(), Meets::Hold));
+        self
+    }
+
+    /// The first question about its room answers `error`.
+    pub(super) fn failing_space(self, error: VolumeError) -> Self {
+        *self.space.lock_ignore_poison() = Some(error);
         self
     }
 
@@ -194,6 +203,16 @@ crate::forward_volume_methods!(impl Volume for StagedVolume, inner => every_othe
             self.meet_named(&self.rename, from).await?;
             self.inner.rename(from, to, force).await
         })
+    }
+
+    fn get_space_info_at<'a>(
+        &'a self,
+        path: &'a AppPath,
+    ) -> Pin<Box<dyn Future<Output = Result<SpaceInfo, VolumeError>> + Send + 'a>> {
+        match self.space.lock_ignore_poison().take() {
+            Some(error) => Box::pin(async move { Err(error) }),
+            None => self.inner.get_space_info_at(path),
+        }
     }
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a> {
