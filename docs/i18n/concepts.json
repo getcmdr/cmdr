@@ -4503,6 +4503,7 @@
     "en": "uninstall",
     "match": ["uninstall", "uninstalls", "uninstalled", "uninstalling"],
     "note": "Some macOS locales use one word for uninstalling and unmounting (zh-CN 卸载); pick a form that can't read as unmounting a drive.",
+    "notMatch": ["brew uninstall"],
     "sense": "Removing installed software from the Mac: Cmdr itself, or its “cmdr” terminal command. Never unmounting or ejecting a drive, and distinct from removing an item from a list."
   },
   "unix-group": {

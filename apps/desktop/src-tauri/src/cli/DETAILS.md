@@ -26,7 +26,7 @@ as ours.
 ## The transport
 
 `script → open -a <bundle> 'cmdr-cli://open?path=%2F…&pane=left&tab=new' → application:openURLs: → RunEvent::Opened →
-reveal::on_urls_opened → requests_from_urls → PendingReveals → deliver → tools::go_to_in_pane`.
+reveal::delivery::on_urls_opened → requests_from_urls → PendingReveals → deliver → tools::go_to_in_pane`.
 
 **Decision: a custom URL through the reveal door, not a second channel.** `RunEvent::Opened` already solves the hard
 part, a cold launch (the event arrives before `setup`, `reveal/DETAILS.md` § "How a cold-launch reveal arrives"), and

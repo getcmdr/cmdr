@@ -6481,6 +6481,7 @@ export type MessageKey =
   | 'settings.revealHandler.notInApplications'
   | 'settings.revealHandler.notProductionBuild'
   | 'settings.revealHandler.uninstallWarning'
+  | 'settings.revealHandler.uninstallWarningHomebrew'
   | 'settings.search.autoApply.description'
   | 'settings.search.autoApply.keywords'
   | 'settings.search.autoApply.label'

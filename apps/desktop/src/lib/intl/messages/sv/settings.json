@@ -2801,6 +2801,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Du installerade Cmdr med Homebrew, så stäng av det här innan du kör ”brew uninstall”.</lead> macOS fortsätter skicka ”Visa i Finder” hit, och utan Cmdr händer det ingenting alls när du klickar.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Flytta Cmdr till mappen Appar för att kunna slå på det här. Där appen körs nu skulle en flytt eller radering av Cmdr göra att varje klick på ”Visa i Finder” pekar på ingenting.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"

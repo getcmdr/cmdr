@@ -2792,6 +2792,10 @@
   "@settings.revealHandler.uninstallWarning": {
     "sourceHash": "9464597"
   },
+  "settings.revealHandler.uninstallWarningHomebrew": "<lead>Cmdr jste nainstalovali přes Homebrew, takže tohle vypněte, než spustíte „brew uninstall“.</lead> macOS sem bude „Zobrazit ve Finderu“ posílat dál a když tu Cmdr nebude, tato kliknutí potichu nic neudělají.",
+  "@settings.revealHandler.uninstallWarningHomebrew": {
+    "sourceHash": "c5c07e2"
+  },
   "settings.revealHandler.notInApplications": "Pokud to chcete zapnout, přesuňte Cmdr do složky Aplikace. Cmdr teď běží z jiného místa a jeho přesunutí nebo smazání by nechalo každé kliknutí na „Zobrazit ve Finderu“ mířit do prázdna.",
   "@settings.revealHandler.notInApplications": {
     "sourceHash": "1a380cf"
