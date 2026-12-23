@@ -71,7 +71,6 @@
     "network <-> volume_host",
     "network <-> volumes",
     "reveal <-> shell_open",
-    "server_volumes <-> volume_listing",
-    "tools <-> ui_state"
+    "server_volumes <-> volume_listing"
   ]
 }

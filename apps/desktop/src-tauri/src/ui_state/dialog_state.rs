@@ -5,7 +5,7 @@
 //! in `resources/mod.rs`; no manual tracking needed for those.
 //!
 //! The frontend registers all known soft dialog IDs at startup via
-//! `register_known_dialogs`, so the MCP "available dialogs" resource
+//! `register_known_dialogs` (`commands/known_dialogs.rs`), so the MCP "available dialogs" resource
 //! stays in sync with the actual Svelte components automatically.
 
 use crate::ignore_poison::RwLockIgnorePoison;
@@ -127,27 +127,6 @@ pub fn notify_dialog_closed(app: AppHandle, dialog_type: String) {
     if let Some(tracker) = app.try_state::<SoftDialogTracker>() {
         SoftDialogTracker::close(&tracker, &dialog_type);
     }
-}
-
-/// Tauri command: frontend registers all known soft dialog types at startup.
-#[tauri::command]
-#[specta::specta]
-pub fn register_known_dialogs(app: AppHandle, dialogs: Vec<KnownDialog>) {
-    if let Some(tracker) = app.try_state::<SoftDialogTracker>() {
-        // Startup means nothing is on screen yet. Clearing here is what stops a
-        // reloaded webview's orphaned entry from blocking file operations forever.
-        tracker.forget_open();
-        tracker.register_known(dialogs);
-    }
-    // The archive-password mirror is the same shape of orphan: a reload never
-    // fires the dismiss half, and a stale prompt would let `unlock`
-    // answer a question nobody is asking.
-    if let Some(store) = app.try_state::<crate::ui_state::ArchivePasswordPromptStore>() {
-        store.clear();
-    }
-    // The question that window showed can't be answered now, and its wait would otherwise run out
-    // the whole expiry.
-    crate::tools::ask::window_reloaded(&app);
 }
 
 #[cfg(test)]
