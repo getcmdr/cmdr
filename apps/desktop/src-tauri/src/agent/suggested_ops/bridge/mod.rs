@@ -147,10 +147,10 @@ pub async fn approve_and_execute(
         .collect();
     // One typed path per op, in op order: what the starts take, what preflight reads, and what
     // the binding and the transfer names key by, so every key agrees. Read from the stored text
-    // through the door the review's live facts read it through (`wire_path::read_on_volume`), so
+    // through the door the review's live facts read it through (`app_text::read_on_volume`), so
     // preflight reads the very file the review showed
     // (`tests.rs::preflight_stats_the_path_the_live_facts_stat`).
-    let sources = match crate::commands::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
+    let sources = match crate::wire_path::start_paths(ops.iter().map(|op| op.source_path.as_str())) {
         Ok(typed) => typed,
         Err(refused) => {
             return Ok(ApprovalOutcome::Refused(ApprovalRefusal::SourceUnavailable(

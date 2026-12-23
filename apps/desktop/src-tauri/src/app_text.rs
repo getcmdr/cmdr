@@ -1,5 +1,5 @@
 //! App-path TEXT read as the app path it spells, for any layer: a pane's row, a stored path, a
-//! path the frontend sent. The command edge's door (`commands::wire_path`) reads through here,
+//! path the frontend sent. The door for a sent path (`crate::wire_path`) reads through here,
 //! and so do the subsystems below it that get rows as `String`s (the sync-status badges, a
 //! favorite's folder), so there's one reading of app text, ❌ never a `Path::new` of it.
 //!

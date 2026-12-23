@@ -1,6 +1,9 @@
 //! The command edge's door: what a wire path becomes, and what it refuses.
 
+use std::path::PathBuf;
+
 use super::*;
+use crate::wire_path::NoNativePath;
 use cmdr_fs::app_path;
 #[cfg(unix)]
 use cmdr_fs::app_path::is_escape;

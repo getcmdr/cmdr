@@ -212,6 +212,8 @@ mod volumes;
 mod whats_new;
 mod window_events;
 mod window_state;
+// Sent text read as a path, below the command edge.
+mod wire_path;
 
 use tauri::Manager;
 

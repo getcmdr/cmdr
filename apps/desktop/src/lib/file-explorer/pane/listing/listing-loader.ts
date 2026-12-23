@@ -405,7 +405,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
   }
 
   /**
-   * The backend refuses a pane path holding a `..` (`commands/wire_path.rs`), so one that slipped
+   * The backend refuses a pane path holding a `..` (`src-tauri/src/wire_path.rs`), so one that slipped
    * in (a tab or history entry an older build stored) lands on the folder the `..` climbed out
    * of, ❌ never a dead pane showing the refusal. Answers whether it redirected.
    */
