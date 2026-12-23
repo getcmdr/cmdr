@@ -8,6 +8,7 @@
 use super::*;
 use crate::host::testing::{FakeVolumes, RecordingEngineEvents};
 use crate::transfer_sides::test_hook;
+use crate::types::{KeptLeftover, LeftoversKeptEvent};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;

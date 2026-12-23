@@ -28,6 +28,10 @@
 //!   that displaced it is provably complete, which for a file means a regular
 //!   file of exactly the recorded size; and in every other case it keeps the
 //!   bytes under a ` (recovered)` name beside where they belong.
+//! - A file **held for a folder** (`HeldForFolder`) is an aside whose replacement is
+//!   a folder that provably didn't finish: the run changes the record's kind once it
+//!   did. A folder at the name moves beside it as ` (unfinished)`, ❌ never removed,
+//!   and the file goes back. Anything else at the name is the aside's rule.
 //! - A **staging directory** is a cross-filesystem move's half-built tree. It is
 //!   only ever `remove_dir`'d, ❌ never recursively: a destination that left
 //!   before Phase 3 leaves the whole staged tree in there, on a drive that comes
@@ -59,7 +63,6 @@ use std::sync::Arc;
 use super::{ItemHome, ItemKind, Ledger, Record, RecordedTemp, SweepTally, TrackedItem, records};
 use crate::host::EngineHost;
 use crate::transfer_sides::root_is_listed;
-use crate::types::{KeptLeftover, LeftoversKeptEvent};
 use crate::unique_name::RESCUE_NAME_ATTEMPTS;
 use cmdr_fs::app_path::{AppPath, Namer};
 use cmdr_fs::log_private::{LogKind, LogPrivate};
@@ -75,7 +78,7 @@ pub(super) fn persisted_orphans(ledger: &Ledger, host: &EngineHost, locals: &[Re
     // worker, so `block_on` parks nothing the app shares.
     let runtime = host.runtime();
     let mut tally = SweepTally::default();
-    for record in &without_superseded_temps(ledger, locals.to_vec()) {
+    for record in &without_superseded(ledger, locals.to_vec()) {
         runtime.block_on(settle_and_record(ledger, host, record, &mut tally));
     }
 
@@ -171,7 +174,7 @@ pub(super) fn settle_in_background(ledger: &Ledger, host: &Arc<EngineHost>, volu
 /// it over.
 async fn on_volume(ledger: &Ledger, host: &EngineHost, volume_id: &str, records: Vec<Record>) -> SweepTally {
     let mut tally = SweepTally::default();
-    let records = without_superseded_temps(ledger, records);
+    let records = without_superseded(ledger, records);
     // ❗ In the set's order: a landing before the aside its swap left
     // (`in_flight_records.rs::ItemKind`).
     for record in &records {
@@ -182,26 +185,27 @@ async fn on_volume(ledger: &Ledger, host: &EngineHost, volume_id: &str, records:
 }
 
 /// Retires every `Temp` record whose path the same batch also records under
-/// another kind, and answers the rest.
+/// another kind, and every `HeldForFolder` one whose path it also records as a
+/// `VolumeAside` (the folder was complete when that was written), and answers the rest.
 ///
 /// ❗ A kind change writes its new record BEFORE it retires the `Temp` one
 /// (`in_flight_temps::hold_for_landing`), so a crash between the two leaves
 /// both. The path is then settled once, by the kind that knows it may be the
 /// only copy: settled as a temp, it would be deleted. Not counted on its own:
 /// the tally counts paths, and the other record answers for this one.
-fn without_superseded_temps(ledger: &Ledger, records: Vec<Record>) -> Vec<Record> {
+fn without_superseded(ledger: &Ledger, records: Vec<Record>) -> Vec<Record> {
     let (superseded, kept): (Vec<Record>, Vec<Record>) = records.iter().cloned().partition(|record| {
-        let Record::Tracked(
-            temp @ TrackedItem {
-                kind: ItemKind::Temp, ..
-            },
-        ) = record
-        else {
+        let Record::Tracked(first) = record else {
             return false;
+        };
+        let replaced_by = |kind: &ItemKind| match first.kind {
+            ItemKind::Temp => !matches!(kind, ItemKind::Temp),
+            ItemKind::HeldForFolder { .. } => matches!(kind, ItemKind::VolumeAside { .. }),
+            _ => false,
         };
         records.iter().any(|other| {
             matches!(other, Record::Tracked(item)
-                if !matches!(item.kind, ItemKind::Temp) && item.home == temp.home && item.path == temp.path)
+                if replaced_by(&item.kind) && item.home == first.home && item.path == first.path)
         })
     });
     for record in &superseded {
@@ -470,9 +474,10 @@ fn name_matches_kind(kind: &ItemKind, name: Option<String>) -> bool {
     };
     match kind {
         ItemKind::Temp | ItemKind::Landing { .. } => name.contains(cmdr_fs::staging::STAGING_TEMP_MARKER),
-        ItemKind::FileAside { .. } | ItemKind::DisplacedFile { .. } | ItemKind::DirOverwriteAside { .. } => {
-            name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER)
-        }
+        ItemKind::FileAside { .. }
+        | ItemKind::DisplacedFile { .. }
+        | ItemKind::DirOverwriteAside { .. }
+        | ItemKind::HeldForFolder { .. } => name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER),
         ItemKind::VolumeAside { .. } => {
             name.contains(cmdr_fs::staging::STAGING_ASIDE_MARKER)
                 || name.starts_with(cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX)
@@ -572,18 +577,37 @@ async fn settle_kind<S: Surface>(
         // as a landing's temp is: one whose rename never happened (a rename
         // aside the transport cut off, recorded because it may have) retires
         // rather than deferring at every launch.
-        ItemKind::DisplacedFile { .. } | ItemKind::DirOverwriteAside { .. } | ItemKind::VolumeAside { .. } => {
+        ItemKind::DisplacedFile { .. }
+        | ItemKind::DirOverwriteAside { .. }
+        | ItemKind::VolumeAside { .. }
+        | ItemKind::HeldForFolder { .. } => {
             let Some(destination) = destination else {
                 return Outcome::LeftAlone;
             };
-            match surface.standing_at(path).await {
+            let aside = match surface.standing_at(path).await {
                 Standing::Missing => return Outcome::AlreadyGone,
                 Standing::Unknown => return Outcome::Deferred,
-                Standing::File { .. } | Standing::Other => {}
-            }
+                aside => aside,
+            };
             match surface.standing_at(destination).await {
                 Standing::Missing => restore(surface, path, destination).await,
                 Standing::Unknown => Outcome::Deferred,
+                Standing::Other if matches!(kind, ItemKind::HeldForFolder { .. }) => {
+                    let Some(kept) = surface.keep_unfinished(destination).await else {
+                        return recover(surface, path, destination, Rescued::Aside).await;
+                    };
+                    let outcome = restore(surface, path, destination).await;
+                    if matches!(outcome, Outcome::Restored) {
+                        announce_replacement_undone::<S>(host, drive_name, destination, kept.borrow());
+                    }
+                    outcome
+                }
+                // A folder whose move aside stopped partway has files at both names. Where a
+                // folder moves whole, this changes nothing.
+                Standing::Other if matches!(aside, Standing::Other) => match surface.gather(path, destination).await {
+                    Renaming::Renamed => Outcome::Restored,
+                    Renaming::Occupied | Renaming::Refused => recover(surface, path, destination, Rescued::Aside).await,
+                },
                 Standing::File { .. } | Standing::Other => recover(surface, path, destination, Rescued::Aside).await,
             }
         }
@@ -714,53 +738,6 @@ async fn keep_beside<S: Surface>(
     }
 }
 
-/// Tells the frontend a staging folder is staying where it is, so the files
-/// inside it have a findable home rather than being a silent absence at the
-/// source.
-///
-/// The sweep runs off the launch thread and, later, inside a volume-arrival
-/// task, so it has no operation and no event sink to speak through: the notice
-/// is an engine-wide fact (`EngineEvents::leftovers_kept`).
-///
-/// Silent when the record doesn't name a drive: the copy names one, and a
-/// Mac-internal staging folder (a move whose destination is the boot volume)
-/// gets the `warn` alone. Its disk never goes away, so it meets this rule again
-/// at the next launch.
-fn announce_leftovers_kept<S: Surface>(host: &EngineHost, drive_name: Option<&str>, path: &S::Path) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let Some(folder_name) = S::name_of(path) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::StagingFolder { folder_name },
-    });
-}
-
-/// Tells the frontend an unfinished landing it couldn't prove whole is kept
-/// under `kept`, beside `destination`, the way [`announce_leftovers_kept`]
-/// tells it about a staging folder (and silent for a Mac-internal path, which
-/// names no drive).
-fn announce_landing_kept<S: Surface>(
-    host: &EngineHost,
-    drive_name: Option<&str>,
-    destination: &S::Path,
-    kept: &S::Path,
-) {
-    let Some(volume_name) = drive_name else {
-        return;
-    };
-    let (Some(file_name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
-        return;
-    };
-    host.events().leftovers_kept(LeftoversKeptEvent {
-        volume_name: volume_name.to_string(),
-        kept: KeptLeftover::UnfinishedLanding { file_name, kept_name },
-    });
-}
-
 /// Says what the sweep did, so a leftover that survives leaves a trail.
 fn report(tally: &SweepTally) {
     if tally.is_empty() {
@@ -774,8 +751,11 @@ fn report(tally: &SweepTally) {
     );
 }
 
+#[path = "in_flight_sweep_notices.rs"]
+mod notices;
 #[path = "in_flight_sweep_surface.rs"]
 mod surface;
+use notices::{announce_landing_kept, announce_leftovers_kept, announce_replacement_undone};
 use surface::{LocalSurface, Removal, Renaming, RescueNames, Standing, Surface, VolumeSurface};
 
 #[cfg(test)]

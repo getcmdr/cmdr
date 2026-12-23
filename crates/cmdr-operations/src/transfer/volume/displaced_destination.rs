@@ -107,6 +107,21 @@ pub(crate) async fn displace_destination(
     original_app: &AppPath,
     is_directory: bool,
 ) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
+    displace_destination_as(state, volume, original_app, is_directory, |destination| {
+        ItemKind::VolumeAside { destination }
+    })
+    .await
+}
+
+/// [`displace_destination`] for a caller whose aside earns another rule at a sweep: `kind` makes
+/// its record's kind from the place it belongs.
+pub(crate) async fn displace_destination_as(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    original_app: &AppPath,
+    is_directory: bool,
+    kind: impl FnOnce(AppPathBuf) -> ItemKind<AppPathBuf>,
+) -> Result<Option<DisplacedDestination>, PathedVolumeError> {
     // A folder aside goes as a tree once its replacement lands
     // ([`DisplacedDestination::discard`]), so one with a drive mounted inside it
     // is refused before it's set aside.
@@ -115,25 +130,8 @@ pub(crate) async fn displace_destination(
             .await
             .map_err(|refusal| PathedVolumeError::refused(original_app, refusal))?;
     }
-    let (aside, aside_app) = mint_aside(original_app, state);
-    // On disk before the rename below puts the original here (`track_in`). The
-    // rename goes ahead whether or not the line made it.
-    let record = match state.dest_volume_id() {
-        Some(volume_id) => Some(
-            in_flight_temps::track_in(
-                state,
-                VolumeHome::new(volume_id),
-                ItemKind::VolumeAside {
-                    destination: original_app.to_owned(),
-                },
-                &aside_app,
-            )
-            .await
-            .0,
-        ),
-        None => None,
-    };
-    let displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
+    let displaced =
+        DisplacedDestination::recorded(state, original_app, is_directory, kind(original_app.to_owned())).await;
     let volumes = [volume];
     let mut outages = 0;
     loop {
@@ -272,6 +270,39 @@ impl DisplacedDestination {
         }
     }
 
+    /// Mints the aside for `original_app` and records it as `kind`, moving nothing. The line is
+    /// on disk before this resolves (`track_in`), so the caller's rename can't outrun it; the
+    /// rename goes ahead whether or not the line made it.
+    pub(crate) async fn recorded(
+        state: &Arc<WriteOperationState>,
+        original_app: &AppPath,
+        is_directory: bool,
+        kind: ItemKind<AppPathBuf>,
+    ) -> Self {
+        let (aside, aside_app) = mint_aside(original_app, state);
+        let record = match state.dest_volume_id() {
+            Some(volume_id) => Some(
+                in_flight_temps::track_in(state, VolumeHome::new(volume_id), kind, &aside_app)
+                    .await
+                    .0,
+            ),
+            None => None,
+        };
+        Self::new(aside, aside_app, original_app, is_directory, record, state)
+    }
+
+    /// Records this aside as `kind` from here on: the new line first, then the old one retires,
+    /// so a crash in between leaves both, never neither.
+    pub(crate) async fn record_as(&mut self, kind: ItemKind<AppPathBuf>) {
+        let Some(volume_id) = self.state.dest_volume_id() else {
+            return;
+        };
+        let (record, _) =
+            in_flight_temps::track_in(&self.state, VolumeHome::new(volume_id), kind, &self.aside_app).await;
+        retire(&self.state, self.record.as_ref());
+        self.record = Some(record);
+    }
+
     /// Records where a file→file Overwrite's landing is about to set the user's
     /// original at `original` aside, for a replacement of `replacement_size`
     /// bytes: on disk before this resolves (`in_flight_temps::hold_aside`), so
@@ -317,7 +348,7 @@ impl DisplacedDestination {
 
     /// The record waits for the share's next arrival; the caller names where
     /// the original is itself.
-    fn keep_record_for_arrival(self) {
+    pub(crate) fn keep_record_for_arrival(self) {
         if let Some(record) = self.record {
             in_flight_temps::keep_for_arrival(&self.state, record);
         }

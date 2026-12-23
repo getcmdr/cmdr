@@ -277,7 +277,7 @@ pub(crate) fn failed_path_text(path: &AppPath) -> String {
 /// § "Rust module cycles", trap 4.
 impl PathedVolumeError {
     /// A failure of a call made on `role`'s volume, at `path` on it.
-    pub(super) fn new(role: PathRole, path: &(impl FailedAt + ?Sized), error: VolumeError) -> Self {
+    pub(crate) fn new(role: PathRole, path: &(impl FailedAt + ?Sized), error: VolumeError) -> Self {
         Self {
             path: path.failed_at(),
             role,

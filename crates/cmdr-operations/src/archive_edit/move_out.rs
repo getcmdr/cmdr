@@ -306,6 +306,7 @@ impl crate::Operations {
                                     out_of_reach: state
                                         .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                     asked_about_archive: None,
+                                    kept_aside: Vec::new(),
                                 });
                                 ExecutionStatus::Done
                             }
@@ -383,6 +384,7 @@ impl crate::Operations {
                                     out_of_reach: state
                                         .out_of_reach(inner_by_source.iter().map(|(src, _)| failed_path_text(src))),
                                     asked_about_archive: None,
+                                    kept_aside: Vec::new(),
                                 });
                                 ExecutionStatus::Done
                             }

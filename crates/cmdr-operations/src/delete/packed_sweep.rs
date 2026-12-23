@@ -255,6 +255,7 @@ pub(super) async fn delete_packed_originals(
         skip_reasons: Vec::new(),
         out_of_reach: None,
         asked_about_archive: None,
+        kept_aside: Vec::new(),
     });
     Ok(OriginalsGone {
         files: tally.0,

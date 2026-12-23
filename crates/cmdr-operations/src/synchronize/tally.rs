@@ -76,6 +76,37 @@ impl Tally {
         }
     }
 
+    /// Adds what a replacement counted on its own.
+    pub(super) fn add(&mut self, other: Self) {
+        self.done += other.done;
+        self.skipped += other.skipped;
+        self.failed += other.failed;
+        self.bytes += other.bytes;
+        self.refused = match (self.refused.take(), other.refused) {
+            (Some(so_far), Some(more)) => Some(so_far.and(more)),
+            (so_far, more) => so_far.or(more),
+        };
+        MayBeDeletedItems::add(&mut self.may_be_deleted, other.may_be_deleted);
+        self.recovered.extend(other.recovered);
+        for SkipReasonCount { reason, count } in other.reasons.into_counts() {
+            self.reasons.add(Some(reason), count);
+        }
+    }
+
+    /// A replacement whose old entry came back: whatever landed for it didn't land after all, for
+    /// `reason`.
+    pub(super) fn undone(mut self, reason: Option<SkipReason>) -> Self {
+        self.reasons.add(reason, self.done);
+        self.skipped += self.done;
+        self.done = 0;
+        self
+    }
+
+    /// Whether anything inside a folder was left out for one of `reasons`.
+    pub(super) fn left_out_for(&self, reasons: &[SkipReason]) -> Option<SkipReason> {
+        reasons.iter().copied().find(|reason| self.reasons.of(*reason) > 0)
+    }
+
     pub(super) fn take_reasons(&mut self) -> Vec<SkipReasonCount> {
         std::mem::take(&mut self.reasons).into_counts()
     }
