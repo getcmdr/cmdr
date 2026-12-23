@@ -450,31 +450,30 @@ impl OperationProbe {
             return TransferWaitReason::InUse;
         }
         let tasks = self.tasks.lock_ignore_poison();
-        let reasons: Vec<TransferWaitReason> = tasks
-            .iter()
-            .filter_map(|t| TaskPhase::from_u8(t.phase.load(Ordering::Relaxed)).wait_reason())
-            .collect();
+        let reason_of = |t: &Arc<TaskProbe>| TaskPhase::from_u8(t.phase.load(Ordering::Relaxed)).wait_reason();
         // A person being asked a question beats any device wait: the transfer
         // isn't stuck, it's waiting for an answer, and the UI says so even
         // while other tasks keep streaming.
-        if reasons.contains(&TransferWaitReason::Conflict) {
+        if tasks.iter().any(|t| reason_of(t) == Some(TransferWaitReason::Conflict)) {
             return TransferWaitReason::Conflict;
         }
         if still_for_seconds == 0 {
             return TransferWaitReason::Moving;
         }
-        // Only claim a device wait when EVERY in-flight task agrees. One task
-        // still streaming means something else is holding the operation up.
-        let all_waiting_on = |reason: TransferWaitReason| {
-            !tasks.is_empty() && reasons.len() == tasks.len() && reasons.iter().all(|r| *r == reason)
-        };
-        if all_waiting_on(TransferWaitReason::Destination) {
-            return TransferWaitReason::Destination;
+        // Only claim a device wait when EVERY file in flight agrees. One still
+        // streaming means something else is holding the operation up. ❗ Files
+        // only: a folder's walker stands by for the files it started, so it has
+        // no reason of its own, and counting it left ten files flushing under
+        // ten walkers with nothing to blame.
+        let mut files = tasks.iter().filter(|t| t.role == TaskRole::File).map(reason_of);
+        match files.next() {
+            Some(Some(reason @ (TransferWaitReason::Destination | TransferWaitReason::Source)))
+                if files.all(|other| other == Some(reason)) =>
+            {
+                reason
+            }
+            _ => TransferWaitReason::Unknown,
         }
-        if all_waiting_on(TransferWaitReason::Source) {
-            return TransferWaitReason::Source;
-        }
-        TransferWaitReason::Unknown
     }
 
     /// The whole in-flight table as log lines. This is the record the incident

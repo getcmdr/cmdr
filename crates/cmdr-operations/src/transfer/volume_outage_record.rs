@@ -120,16 +120,20 @@ impl Outages {
 
     /// The outage outlasted its budget. Kept, so the jobs queued behind the one
     /// that waited don't each wait again (see [`join`](Self::join)). Answers how
-    /// long it had lasted: the first waiter to give up fixes it, so every
-    /// waiter on the lane reports the same wait.
-    pub(super) fn gave_up(&self, lane: &LaneKey) -> Duration {
+    /// long it had lasted, or how long the waiter's item had `stood_still` when
+    /// that's longer (it failed a moment, or many tries, before the outage was
+    /// noticed): the first waiter to give up fixes it, so every waiter on the
+    /// lane reports the same wait.
+    pub(super) fn gave_up(&self, lane: &LaneKey, stood_still: Duration) -> Duration {
         let mut records = self.records.lock_ignore_poison();
         let Some(outage) = records.get_mut(lane) else {
             return Duration::ZERO;
         };
         if outage.gave_up_at.is_none() {
             outage.gave_up_at = Some(crate::rt::now());
-            outage.waited = crate::rt::time::now().saturating_duration_since(outage.started);
+            outage.waited = crate::rt::time::now()
+                .saturating_duration_since(outage.started)
+                .max(stood_still);
         }
         outage.waited
     }

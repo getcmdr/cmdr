@@ -1,16 +1,18 @@
 //! Waiting out a volume that went away mid-transfer, instead of failing.
 //!
 //! A router restart or a NAS hiccup drops the share for longer than a per-file
-//! retry can bridge (`retry.rs`: three attempts inside 1.25 s), and once a
-//! backend marks its session `Disconnected` every call fails at once. Before
-//! this, that ended the whole copy, and every job queued behind it for the same
-//! share started, failed within a second, and piled up as a failed row (`#398`).
+//! few quick tries can bridge, and once a backend marks its session
+//! `Disconnected` every call fails at once. So a transfer that meets a transport
+//! failure waits, for up to [`OutagePolicy::budget`](super::super::outage_slot::OutagePolicy::budget) (fifteen
+//! minutes), and then runs the work again:
 //!
-//! Now a transfer that meets a transport failure on a volume whose session reads
-//! [`ConnectionState::Disconnected`] waits for it instead: it reconnects the
-//! volume itself, on a growing cadence, for up to [`OutagePolicy::budget`](super::super::outage_slot::OutagePolicy::budget) (fifteen
-//! minutes), and then runs the work again. If the volume isn't back by then, the
-//! transfer fails exactly as it did before.
+//! - **The session reads [`ConnectionState::Disconnected`]**: it reconnects the
+//!   volume itself, on a growing cadence.
+//! - **The session reads live**, but the server didn't answer (a NAS whose disks
+//!   can't keep up, or one that reconnects at once and drops the next call too):
+//!   it runs the work again on the same cadence.
+//!
+//! A server that isn't back by then is lost, and that ends the operation.
 //!
 //! **Why this layer, and why no new `Volume` method.** The capability already
 //! exists on the trait and every session-owning backend implements it: SMB,
@@ -22,12 +24,15 @@
 //! five copies of one backoff loop in five crates, none of which can see a
 //! Cancel. So a backend owns ONE attempt and the transfer owns the waiting. A
 //! volume with no session to lose (a local disk, an OS-mounted share, MTP)
-//! answers `None` and is never waited for; its failures stay what they were.
+//! answers `None` and is never waited for: a write or a landing there gets two
+//! quick tries (`retry.rs`), any other call none.
 //!
 //! **The guarantees, each load-bearing:**
 //!
-//! - **Bounded.** Every wait ends: the volume comes back, the budget runs out,
-//!   the person cancels, or the backend says it can't come back on its own (a
+//! - **Bounded.** Every wait ends: the volume comes back, the item's own budget
+//!   runs out (`retry.rs::WaitBudget`: time stood still, started over only by a
+//!   byte the file never had, and a cap on runs that gain nothing), the person
+//!   cancels, or the backend says it can't come back on its own (a
 //!   changed password: [`ConnectionState::NeedsSignIn`] or an auth refusal).
 //! - **Cancelable at once.** Every await races `stop_work`; a Cancel (or a
 //!   sibling's failure draining the window) never waits out a reconnect attempt
@@ -54,11 +59,10 @@
 //!   already live. Each call snapshots [`Volume::connection_generation`] BEFORE
 //!   it runs ([`StartedOn`]), and a volume that reads live on a NEWER
 //!   generation answers [`OutageEnd::Back`] at once, with nothing to dial. Live
-//!   on the same generation stays [`OutageEnd::NotWaitable`]: the error is
-//!   real. It still spends one of the item's [`MAX_OUTAGES_PER_ITEM`], so a
-//!   flapping link stays bounded, and it never joins the lane's outage record
-//!   (another waiter may be in a newer outage there). A backend that answers
-//!   `None` keeps the old behavior exactly. The snapshot over-approximates on
+//!   on the same generation means the server itself didn't answer, which waits
+//!   before it asks again. Either spends one of the item's fruitless runs, so a
+//!   flapping link stays bounded, and neither joins the lane's outage record
+//!   (another waiter may be in a newer outage there). The snapshot over-approximates on
 //!   purpose: a call that snapshotted while the volume was down, then ran on a
 //!   sibling's fresh session and failed for real, gets one re-run it didn't
 //!   need, which is safe (only re-runnable work reaches these waits) and
@@ -74,8 +78,8 @@
 //!   switched off ([`ConnectionState::SwitchedOff`]) is never dialed or waited for,
 //!   whether the switch flipped before the wait or during it, and the work stops with
 //!   that as its reason.
-//! - **Says it was the connection.** A wait that ends the work on a server
-//!   whose session is gone hands back what it saw ([`lost_connection`]), so the
+//! - **Says it was the connection.** A wait that ends the work on a server it
+//!   gave up on, or one whose session is gone, hands back what it saw ([`lost_connection`]), so the
 //!   person reads "Lost the connection to {server}" rather than a device error.
 
 use std::future::Future;
@@ -88,10 +92,17 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::held_volumes::is_switched_off;
 use super::super::state::WriteOperationState;
 use super::super::types::{WriteOperationPhase, WriteOperationType, WriteProgressEvent};
+use super::retry::WaitBudget;
 use super::transfer_probe::{TaskPhase, current_task_phase, set_task_phase};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{ConnectionState, LaneKey, Retirement, Volume, VolumeError};
+
+#[path = "volume_outage_item.rs"]
+mod item;
+pub(crate) use item::{
+    wait_after_failure, wait_after_failure_announced, wait_after_failure_of, wait_after_shortfall, wait_to_run_again,
+};
 
 #[path = "volume_outage_record.rs"]
 mod record;
@@ -103,13 +114,12 @@ pub(crate) use record::Outages;
 pub(crate) enum OutageEnd {
     /// Every volume that was out is back: run the work again.
     Back,
-    /// The budget ran out with the volume still gone. The caller fails the way
-    /// it would have without waiting, and tells the person how long it waited
+    /// The budget ran out: the server is lost, whatever its session reads. The
+    /// caller ends the operation and tells the person how long it waited
     /// ([`lost_connection`]).
     GaveUp {
-        /// How long the lane's outage had lasted when it was given up on:
-        /// every waiter on it shares one record, so this is how long the work
-        /// waited, whoever started the wait.
+        /// How long the work waited: the lane's outage when that's longer (every
+        /// waiter on it shares one record), else how long this item stood still.
         waited: Duration,
     },
     /// The person cancelled while the operation waited.
@@ -119,14 +129,6 @@ pub(crate) enum OutageEnd {
     /// sign in, or a backend with no reconnect). The caller fails as before.
     NotWaitable,
 }
-
-/// How many separate outages one unit of work (a file, a directory level, a
-/// pre-check) may wait out before a further one fails it as before.
-///
-/// A link that drops, comes back, and drops again is still worth riding out a
-/// couple of times. One that does it over and over is broken in a way waiting
-/// won't fix, and without a cap a flapping link could hold a file forever.
-pub(crate) const MAX_OUTAGES_PER_ITEM: u32 = 3;
 
 /// Who to tell that the operation started waiting, for the waits that happen
 /// before the transfer probe is registered (the start gate), where nothing else
@@ -178,14 +180,16 @@ pub(crate) async fn wait_while_out(
 ) -> OutageEnd {
     // No failing call to judge (the start gate), so no snapshot: nothing here
     // can prove an error stale.
-    wait_out(state, volumes, &StartedOn(Vec::new()), announce).await
+    wait_out(state, volumes, &StartedOn(Vec::new()), None, announce).await
 }
 
-/// [`wait_while_out`], for a failure from a call that started on `started_on`.
+/// [`wait_while_out`], for a failure from a call that started on `started_on`,
+/// within that item's `budget`.
 async fn wait_out(
     state: &Arc<WriteOperationState>,
     volumes: &[&Arc<dyn Volume>],
     started_on: &StartedOn,
+    budget: Option<&WaitBudget>,
     announce: Option<&OutageAnnounce<'_>>,
 ) -> OutageEnd {
     // ❗ First of all: with one volume switched off the work is over, however the others
@@ -211,7 +215,10 @@ async fn wait_out(
         if volume.connection_state() != Some(ConnectionState::Disconnected) {
             continue;
         }
-        match wait_for_volume(state, volume, announce).await {
+        if let Some(budget) = budget.filter(|budget| budget.is_spent(&state.outage_policy)) {
+            return item::gave_up(budget);
+        }
+        match wait_for_volume(state, volume, budget, announce).await {
             OutageEnd::Back => back = true,
             // A volume that's out but can't be waited for is the same answer as
             // one that isn't out: look at the next.
@@ -222,9 +229,8 @@ async fn wait_out(
     if back { OutageEnd::Back } else { OutageEnd::NotWaitable }
 }
 
-/// Runs `call`, and when it fails on a transport error while one of `volumes`
-/// is out, waits for the volume and runs it again, up to
-/// [`MAX_OUTAGES_PER_ITEM`] times.
+/// Runs `call`, and when it fails on a transport error, waits for the server and
+/// runs it again, within one [`WaitBudget`].
 ///
 /// ❗ Only for a call that's safe to run twice: a read (a listing, a `stat`), or
 /// a create whose second run answers `AlreadyExists` and is read as "there".
@@ -240,14 +246,14 @@ where
     F: FnMut() -> Fut,
     Fut: Future<Output = Result<T, E>>,
 {
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(volumes);
         let error = match call().await {
             Ok(value) => return Ok(value),
             Err(error) => error,
         };
-        match wait_after_failure(state, error.volume_error(), volumes, &started_on, &mut outages).await {
+        match wait_after_failure(state, error.volume_error(), volumes, &started_on, &budget).await {
             OutageEnd::Back => {}
             OutageEnd::Cancelled => return Err(error.into_cancelled()),
             ended @ (OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable) => {
@@ -283,9 +289,8 @@ pub(crate) trait OutageFailure {
 pub(crate) struct LostConnection {
     /// The server's volume, named as the volume names itself.
     pub(crate) volume_name: String,
-    /// How long the work waited for it before it stopped. `None` when it didn't
-    /// wait this time: a sign-in only a person can give, or an item that had
-    /// already ridden out its [`MAX_OUTAGES_PER_ITEM`].
+    /// How long the work waited for it before it stopped. `None` when waiting
+    /// couldn't help: a sign-in only a person can give.
     pub(crate) gave_up_after: Option<Duration>,
     /// A person switched Cmdr's direct connection to it off, which is why it's gone
     /// (`WriteOperationError::DirectConnectionOff`).
@@ -294,14 +299,16 @@ pub(crate) struct LostConnection {
 
 /// What a wait that ENDED an item's work learned about its connection, for the
 /// error the person reads: `Some` only for a transport fault while a server
-/// volume's session reads not live (`Disconnected`, or a sign-in it needs).
+/// volume's session reads not live (`Disconnected`, or a sign-in it needs), or
+/// once a wait gave up on a server, which counts as lost whatever its session
+/// reads: the first server in `volumes`, so name the failing side first.
 ///
 /// ❗ Typed facts only, ❌ never a path or a message: the backend says it's a
 /// server ([`BackendKind::is_server`](cmdr_fs::volume::BackendKind::is_server)),
 /// so a phone over ADB keeps its device wording and a local disk or MTP (no
-/// session) keeps whatever its error says. A server that reads LIVE proves no
-/// lost connection either: the error was about something else, and keeps its
-/// own words.
+/// session) keeps whatever its error says. A server that reads LIVE and wasn't
+/// waited for proves no lost connection either: the error was about something
+/// else, and keeps its own words.
 pub(crate) fn lost_connection(
     ended: OutageEnd,
     error: &VolumeError,
@@ -318,7 +325,10 @@ pub(crate) fn lost_connection(
     };
     // One a person switched off is the reason, even beside another that dropped.
     let switched_off = volumes.iter().find(|volume| is_switched_off(volume.as_ref()));
-    let server = switched_off.or_else(|| volumes.iter().find(gone))?;
+    let given_up_on = |volume: &&&Arc<dyn Volume>| gave_up_after.is_some() && volume.backend_kind().is_server();
+    let server = switched_off
+        .or_else(|| volumes.iter().find(gone))
+        .or_else(|| volumes.iter().find(given_up_on))?;
     Some(LostConnection {
         volume_name: server.name().to_owned(),
         gave_up_after,
@@ -336,90 +346,6 @@ impl OutageFailure for VolumeError {
     }
 }
 
-/// After `error` from a call that started on `started_on`, waits for whichever
-/// of `volumes` went away, when that's what `error` was: a
-/// [`VolumeError::transport_fault`], with this item's outage budget
-/// ([`MAX_OUTAGES_PER_ITEM`], counted in `outages`) not spent. Once the work has
-/// stopped (`state.stop_work`: a cancel, or the failure drain) nothing waits,
-/// and the fault reads as the stop ([`OutageEnd::Cancelled`]).
-/// [`OutageEnd::NotWaitable`] for every other failure, which the caller reports
-/// as it always did.
-pub(crate) async fn wait_after_failure(
-    state: &Arc<WriteOperationState>,
-    error: &VolumeError,
-    volumes: &[&Arc<dyn Volume>],
-    started_on: &StartedOn,
-    outages: &mut u32,
-) -> OutageEnd {
-    if error.transport_fault().is_none() {
-        return OutageEnd::NotWaitable;
-    }
-    wait_after_shortfall(state, volumes, started_on, outages).await
-}
-
-/// [`wait_after_failure`] for work no transfer probe speaks for yet (a copy's
-/// pre-flight scan, a compress's planning walk), where nothing else would carry
-/// the wait to the UI: `announce` hears it as it starts, so the progress reads
-/// `Reconnecting` while it lasts, and again once the volume is back, so the
-/// progress stops saying so the moment it's over rather than at the walk's next
-/// tick.
-pub(crate) async fn wait_after_failure_announced(
-    state: &Arc<WriteOperationState>,
-    error: &VolumeError,
-    volumes: &[&Arc<dyn Volume>],
-    started_on: &StartedOn,
-    outages: &mut u32,
-    announce: &OutageAnnounce<'_>,
-) -> OutageEnd {
-    if error.transport_fault().is_none() {
-        return OutageEnd::NotWaitable;
-    }
-    let ended = wait_after(state, volumes, started_on, outages, Some(announce)).await;
-    if ended == OutageEnd::Back {
-        announce_wait(state, announce);
-    }
-    ended
-}
-
-/// [`wait_after_failure`] for a call that came up short with no error to
-/// classify: a best-effort apply (`Volume::apply_metadata`) reports a drop as a
-/// refused class, the same as a server's refusal. So the volumes answer
-/// instead: one that reads `Disconnected`, or live on a newer session than the
-/// call started on, is waited for; [`OutageEnd::NotWaitable`] when none is, and
-/// the shortfall stands. ❗ Only for a call that's safe to run again.
-pub(crate) async fn wait_after_shortfall(
-    state: &Arc<WriteOperationState>,
-    volumes: &[&Arc<dyn Volume>],
-    started_on: &StartedOn,
-    outages: &mut u32,
-) -> OutageEnd {
-    wait_after(state, volumes, started_on, outages, None).await
-}
-
-/// The wait both [`wait_after_shortfall`] and [`wait_after_failure_announced`]
-/// take once the failure reads as a possible outage.
-async fn wait_after(
-    state: &Arc<WriteOperationState>,
-    volumes: &[&Arc<dyn Volume>],
-    started_on: &StartedOn,
-    outages: &mut u32,
-    announce: Option<&OutageAnnounce<'_>>,
-) -> OutageEnd {
-    // A call the share cut off while the work was stopping is the stop's: read
-    // as `NotWaitable`, a Cancel reached the person as "Lost the connection".
-    if state.work_stopped() {
-        return OutageEnd::Cancelled;
-    }
-    if *outages >= MAX_OUTAGES_PER_ITEM {
-        return OutageEnd::NotWaitable;
-    }
-    let ended = wait_out(state, volumes, started_on, announce).await;
-    if ended == OutageEnd::Back {
-        *outages += 1;
-    }
-    ended
-}
-
 /// The error a cancel during a wait reports: the cancel is why the work stopped,
 /// so the post-loop must see it as one and emit `write-cancelled`, never log the
 /// person's own click as a failed transfer.
@@ -431,6 +357,7 @@ pub(crate) fn cancelled() -> VolumeError {
 async fn wait_for_volume(
     state: &Arc<WriteOperationState>,
     volume: &Arc<dyn Volume>,
+    budget: Option<&WaitBudget>,
     announce: Option<&OutageAnnounce<'_>>,
 ) -> OutageEnd {
     let policy = state.outage_policy;
@@ -460,6 +387,11 @@ async fn wait_for_volume(
         }
     };
 
+    // The item may have stood still before this outage: whichever runs out first.
+    if let Some(budget) = budget {
+        deadline = deadline.min(budget.deadline(&policy));
+    }
+
     let _slot = state.outage.begin(&name);
     let _phase = TaskPhaseGuard::enter(TaskPhase::WaitingForVolume);
     log::warn!(
@@ -487,6 +419,9 @@ async fn wait_for_volume(
                 return OutageEnd::Cancelled;
             }
             deadline = deadline.max(crate::rt::time::now() + policy.budget);
+            if let Some(budget) = budget {
+                budget.resumed(state);
+            }
             next_attempt = crate::rt::time::now();
             continue;
         }
@@ -500,7 +435,8 @@ async fn wait_for_volume(
         }
         let now = crate::rt::time::now();
         if now >= deadline {
-            let waited = outages.gave_up(&lane);
+            let stood_still = budget.map(WaitBudget::stood_still_for).unwrap_or_default();
+            let waited = outages.gave_up(&lane, stood_still);
             log::warn!(
                 target: "copy",
                 "volume outage: volumeName={name:?} didn't come back within {:?}; giving up",

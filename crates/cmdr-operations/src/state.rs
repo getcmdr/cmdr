@@ -828,11 +828,22 @@ impl WriteOperationState {
             files_done: event.files_done.saturating_sub(skipped_files),
             files_total: event.files_total.saturating_sub(skipped_files),
         });
-        event.bytes_per_second = Some(stats.bytes_per_second);
-        event.files_per_second = Some(stats.files_per_second);
+        // Nothing moves while the operation waits for a server, and the estimator
+        // leaves that time out, so its last speed and countdown would stand frozen
+        // beside "Waiting for {server}".
+        let waits_for_a_server = event
+            .activity
+            .as_ref()
+            .is_some_and(|activity| activity.waiting_on == TransferWaitReason::Reconnecting);
+        event.bytes_per_second = (!waits_for_a_server).then_some(stats.bytes_per_second);
+        event.files_per_second = (!waits_for_a_server).then_some(stats.files_per_second);
         // Work past its count has no end to count down to: raised totals put
         // the remaining work at zero, which read as "0s left" while the copy ran on.
-        event.eta_seconds = if event.outgrew_totals { None } else { stats.eta_seconds };
+        event.eta_seconds = if event.outgrew_totals || waits_for_a_server {
+            None
+        } else {
+            stats.eta_seconds
+        };
         event.bottleneck = Some(stats.bottleneck);
 
         // Stash the finished event: see [`last_progress`](Self::last_progress).

@@ -53,8 +53,7 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   incidental, not load-bearing: `file-length` allowlist keys are plain paths and get re-pathed with the file (the
   `volume/` move did exactly that for eight entries), so it is no reason to keep or to move them.
 - **`transfer_probe_tests.rs` is a `#[path]` sibling, not an inline `mod tests`**, for the same reason every other big
-  module here splits: the probe plus its watchdog cases is 1.3k lines in one file. `retry.rs`'s policy tests stay inline
-  (the module is small and the tests read as its specification).
+  module here splits: the probe plus its watchdog cases is 1.3k lines in one file. `retry_tests.rs` is `retry.rs`'s.
 - **`transfer_probe_vocabulary.rs` is the probe's value half**, a `#[path]` child re-exported by `transfer_probe.rs`, so
   every caller still writes `transfer_probe::<item>`. It holds what a row and a driver can SAY (`TaskPhase`,
   `DriverPhase`, `TaskRole`, `TaskRow`) with each one's `label` and its round trip out of the `AtomicU8` it is stored
@@ -62,22 +61,25 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   is that nothing in the vocabulary takes a lock, holds an `Arc`, or reads the registry. ❌ Don't put a probe field or a
   counter here.
 - **`volume_outage.rs` is the wait for a volume that went away** (§ "Waiting out a volume that went away"), its lane's
-  shared outage record in `volume_outage_record.rs` (`Outages`), with `volume_outage_tests.rs` beside it and
-  `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose session a test drops and restores, like
-  the SMB share in `#398` (its arming API there, the `impl Volume` that fires it in
-  `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
+  shared outage record in `volume_outage_record.rs` (`Outages`), and what every caller asks after a failure (which
+  volume let it down, whether that's worth waiting for, how much longer) in `volume_outage_item.rs`, with
+  `volume_outage_tests.rs` beside it and `outage_volume_test_support.rs`'s `OutageVolume` as the double: a volume whose
+  session a test drops and restores, like the SMB share in `#398` (its arming API there, the `impl Volume` that fires it
+  in `outage_volume_test_support_impl.rs`). It has two modes: `OutageVolume::wrap` is SMB-shaped (it answers the
   capabilities from its own arming flags and takes the trait default for the rest, so an inner double's knobs vanish
   under it), and `OutageVolume::forwarding` (`outage_volume_test_support_forwarding.rs`) is transparent (every answer is
   the inner volume's, through `forward_volume_methods!`' full forward, and only the session is the wrapper's), so an
   outage composes with any backend an inner double plays; its SMB arming calls panic. Its cells compare one
   `capability_answers_test_support::Answers` per volume, the same value the fuzzing harness's personality cells read.
-  The operation-side slot it fills lives one level up, in `../outage_slot.rs`, so the activity classifier can read it
-  without reaching into this layer. `interrupted_landing.rs` holds the proofs a landing or a single-shot write the drop
-  cut off is settled by, and `staged_write_landing_cut_off.rs` the landing's settle itself,
-  `CutOffLanding::{resume, give_up}` (§ "A landing the drop cut off"). `cut_off_call.rs` is the loop for ONE call the
-  drop cut off (call, wait, look, run again or done), shared by a same-volume move's renames and the instant ops.
-  `leftover_cleanup.rs` is the background pass that finishes a stopped transfer's cleanup (§ "File writes are staged"),
-  one level above `volume/` because its engine store (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
+  `silent_server_test_support.rs`'s `SilentServer` is the other double: a server whose session stays live while it
+  answers nothing, or drops every call, on tokio's paused clock. The operation-side slot it fills lives one level up, in
+  `../outage_slot.rs`, so the activity classifier can read it without reaching into this layer. `interrupted_landing.rs`
+  holds the proofs a landing or a single-shot write the drop cut off is settled by, and
+  `staged_write_landing_cut_off.rs` the landing's settle itself, `CutOffLanding::{resume, give_up}` (§ "A landing the
+  drop cut off"). `cut_off_call.rs` is the loop for ONE call the drop cut off (call, wait, look, run again or done),
+  shared by a same-volume move's renames and the instant ops. `leftover_cleanup.rs` is the background pass that finishes
+  a stopped transfer's cleanup (§ "File writes are staged"), one level above `volume/` because its engine store
+  (`LeftoverCleanups`, in `EngineStores`) is the crate root's.
 - **`transfer_probe_ends.rs` is what the probe asks the two volumes**, another `#[path]` child: `TransferEnds` (the
   source and destination, held only for their connections' liveness and the source's received-byte count) and
   `InboundWindow` (the receive rate across the last few ticks, pure and tested on its own).
@@ -2235,7 +2237,8 @@ PURPOSE (a user pause, a foreground yield that keeps the app responsive) versus 
 task's phase. A frontend timer can only see "no events lately", which would call every deliberate yield a stall and
 train people to ignore the warning. `OperationProbe::wait_reason` ranks them: a conflict prompt (`You`) outranks
 everything because a person is being asked a question; a pause is authoritative from the pause gate; a device wait is
-only claimed when EVERY in-flight task agrees, since one task still streaming means something else is holding things up;
+only claimed when EVERY file in flight agrees, since one still streaming means something else is holding things up (❗
+walkers have no vote: they stand by for their files, so counting them made ten flushing files read as `Unknown`);
 otherwise `Unknown`, which is the shape the 2026-07-31 wedge took.
 
 **The dump's in-flight count measures the WINDOW, and a walker is not in it.** Every row declares a `TaskRole`: `File`
@@ -2539,9 +2542,8 @@ progress routine, which holds the call (and its share-read-only source handle) m
 
 ## Retrying one FILE, and the watchdog that ends a wait nothing else will
 
-**Decision**: a transport blip re-runs the FILE from its first byte, up to three attempts with a short cancel-aware
-backoff, and the retry lives in `stream_pipe_file` — the single place a file's bytes are streamed — not in any driver
-above it. Policy in `retry.rs`.
+**Decision**: a transport fault re-runs the FILE, for as long as the file's own wait budget lasts, and the retry lives
+in `stream_pipe_file` — the single place a file's bytes are streamed — not in any driver above it. Policy in `retry.rs`.
 
 **Why the file, not the operation**: a single failed write used to end the whole transfer. Twelve files into a 764-file
 copy, one write that never came back took the other 752 with it
@@ -2565,7 +2567,7 @@ which is what makes the retry safe by construction rather than by care:
 - **The merge invariant** is a property of the level walk, and a retry re-walks nothing: it re-runs one child's write
   into a destination the walk already resolved. A retry can never turn a merge into a replace.
 - **Overwrite** is untouched, and a retry can only improve it. A safe-replace's swap is its landing, after the attempt
-  that got every byte down, so the ORIGINAL is intact through every attempt — including a file that fails all three. A
+  that got every byte down, so the ORIGINAL is intact through every attempt, a file that never lands included. A
   cross-type Overwrite's destination sits aside until the operation ends (`volume/displaced_destination.rs`), so a retry
   re-runs only the write and every ending still finds the original to put back.
 
@@ -2581,34 +2583,51 @@ unanswered-create settle (`interrupted_landing::create_went_unanswered`), and th
 retry by falling into a wildcard — adding one forces the decision; its `TransportFault` names the kind (timeout,
 connection lost, session reset, stale handle, pause outlasted, transport errno). Retryable: `ConnectionTimeout` (where
 `smb2`'s `SendTimeout`, response `Timeout`, and `CreditStarvation` all land, via `ErrorKind::TimedOut`),
-`DeviceDisconnected` (a session-owning backend can rebuild its session in place, but ❗ NOT inside 1.25 s: once SMB
-marks a session `Disconnected` every call fails at once, and nothing in this loop reconnects it. Only a sub-second blip,
-where the session never read `Disconnected`, is rescued here; a longer outage is the next section's. On MTP the device
-really is gone and each attempt fails immediately, costing a bounded 1.25 s), `DeviceSessionReset` (its own doc says
-retrying works), `StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts
-(EPIPE, ECONNRESET, ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write
-onto an OS-mounted share reports the blip as an errno rather than a typed backend error; the local engine maps the same
-set to `ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything
-else is a decision or a fact about the data: re-running the write fails the same way and only delays the report.
+`DeviceDisconnected` (a server's session is rebuilt in place by the next section's wait; on MTP the device really is
+gone, and its two quick tries fail immediately), `DeviceSessionReset` (its own doc says retrying works),
+`StaleDestinationHandle`, and an `IoError` whose errno's class `OsErrorClass::is_transport` accepts (EPIPE, ECONNRESET,
+ECONNABORTED, ENOTCONN, ETIMEDOUT, ENETDOWN, ENETUNREACH, EHOSTUNREACH) — the case where a write onto an OS-mounted
+share reports the blip as an errno rather than a typed backend error; the local engine maps the same set to
+`ConnectionInterrupted`. `Cancelled` and `NotConnected` (nothing is dialing it) are never faults. ❌ Everything else is
+a decision or a fact about the data: re-running the write fails the same way and only delays the report.
 
-**❌ A cancel is never retryable, and outranks a retryable error.** `should_retry` checks `work_stopped` first, the
-backoff is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
+**❌ A cancel is never retryable, and outranks a retryable error.** Every wait checks `work_stopped` first, the backoff
+is a `select!` against `state.stop_work` (not a `sleep`), and a cancel that lands while an attempt is failing on
 something we WOULD have retried is reported AS a cancel — otherwise the post-loop, which keys `write-cancelled` off a
 `Cancelled`-shaped error, would log the user's own click as a failed transfer. A sibling draining after another task's
 failure takes the same path: it never starts another attempt, and its stop is dropped in favor of the failure that
 started the drain.
 
-**Bounded, deliberately.** `MAX_ATTEMPTS = 3` and a 250 ms → 1 s backoff, so a file can add at most 1.25 s of waiting.
-Three is the smallest number that survives the observed shape (a blip takes out the attempt in flight, the next runs on
-a session the backend has since rebuilt, the third finds a healthy connection); past two failures the problem isn't a
-blip. The bug this whole effort exists to kill is an infinite hang, so a retry loop that can spin forever would
-reintroduce it in a new costume — the cap is pinned by call count, not by hope
-(`a_destination_that_never_recovers_gives_up_at_the_attempt_cap`).
+**Bounded by the item's own budget** (`retry.rs::WaitBudget`, one per file, and one per call that waits: a listing, a
+rename, a one-pass landing). Three limits, whichever comes first:
 
-**A resend the person's pause caused spends no attempt** (`retry::resends_without_an_attempt`, GitHub #621). A volume
-whose request the server dropped during the operation's pause, and which has already waited for the resume, answers
+- **Time stood still**: `OutagePolicy::budget`, 15 minutes. The clock starts at the first failure, runs through waits
+  and hung runs, and stops while bytes move. ❗ Only a byte the file never had before starts it over. Bytes sent again
+  cost nothing and prove nothing, so a 20 GB upload that has to start over isn't charged for the hour that takes. ❌ A
+  sibling's progress never counts: a file that itself breaks the connection would hold its place for as long as the
+  others move.
+- **Runs that gain nothing**: `MAX_FRUITLESS_RUNS` (20). Time alone can't end a loop that costs none: a server back at
+  once every time, or a file sent over and over. The waits between them are 250 ms, then the reconnect cadence (2, 4, 8,
+  15, and every 30 s), eight minutes in all; a server that came back gets its first run at once.
+- **A person**: a Cancel ends it, and a Pause that ended starts the budget over, whichever step it fell in
+  (`HumanWaitClock::pauses_ended`), since somebody looked and said go on.
+
+**Decision/Why a spent budget means the server is lost** (`OutageEnd::GaveUp`): it ends the operation as "Lost the
+connection to {server}", whatever the session reads. The next file would meet the same server, so it's ❌ never one
+"couldn't copy" entry per file.
+
+**A volume with no server behind it keeps two quick tries** (250 ms, then 1 s): a phone, a local disk, a share the OS
+mounted. Nothing plugs a phone back in while a copy waits, and the first run after a stale MTP handle mends it. Who gets
+which: `volume_outage_item.rs::unanswering_server`, by the failing side's `BackendKind`; a call that may have failed on
+a phone or on a server gets the phone's answer.
+
+Pinned by `retry_tests.rs` (the arithmetic, on a paused clock), `volume/silent_server_tests.rs` (whole copies and moves,
+on every server kind), and `volume/strategy_retry_tests.rs` (the quick tries).
+
+**A resend the person's pause caused is free** (`retry::resends_for_free`, GitHub #621). A volume whose request the
+server dropped during the operation's pause, and which has already waited for the resume, answers
 `VolumeError::PauseOutlasted` (`TransportFault::PauseOutlasted`): `write_failed` clears the attempt's partial and runs
-the file again at once, attempt count untouched and no backoff. Counting it let three long pauses fail a big WebDAV
+the file again at once, its budget untouched and no backoff. Counting it would let a few long pauses fail a big WebDAV
 upload though nothing went wrong (`crates/cmdr-webdav/DETAILS.md` § "Pause"). Still bounded: each one takes a pause the
 server outlasted, so the person drives the count, and a stop ends it like any retry. Any backend that can't resume a
 paused request in place answers the same; S3 doesn't need it, since it resends a buffered part itself
@@ -2619,37 +2638,38 @@ paused request in place answers the same; S3 doesn't need it, since it resends a
 `VolumeError::LengthRequired`): the file runs again once, measured first. `volume/DETAILS.md` § "A source of unknown
 length".
 
-**A landing step a blip cut off takes the same retry, then resumes** (`retry::after_a_cut_off_landing_wait`). A rename,
-a swap's clearing delete, or a publish's replace that meets a transport fault with nothing to wait for
-(`OutageEnd::NotWaitable`: MTP's `StaleDestinationHandle` / `DeviceSessionReset`, an OS-mounted share's `ETIMEDOUT`, a
-`ConnectionTimeout` on a live session) gets `should_retry`'s gates and backoff, sharing the file's attempt count, and
-then the same `CutOffLanding::resume` an outage's end gets, which settles by stat what the step did. ❌ Never a give-up
-on the first blip: it parked the new bytes under ` (recovered)` with the original already deleted, and when the
-timed-out rename had happened, the rescue found no temp and the report named one that didn't exist. Every landing wait
-asks it: `stream_pipe_file`, the sequential extract's `land_member`, and the archive edit's swap and fresh publish.
-Pinned by `volume/strategy_landing_retry_tests.rs`.
+**A landing step the transport cut off waits like a write, then resumes** (`volume_outage::wait_to_run_again`). A
+rename, a swap's clearing delete, or a publish's replace shares its file's budget (or its phone's two quick tries), and
+then `CutOffLanding::resume` settles by stat what the step did. ❌ Never a give-up on the first blip: it parked the new
+bytes under ` (recovered)` with the original already deleted, and when the timed-out rename had happened, the rescue
+found no temp and the report named one that didn't exist. Every landing wait asks it: `stream_pipe_file`, the sequential
+extract's `land_member`, and the archive edit's swap and fresh publish. Pinned by
+`volume/strategy_landing_retry_tests.rs`.
 
 **Scope: streaming writes only.** `volume/sequential_extract.rs` (a compressed tar / solid 7z source) has its own write
 site and deliberately gets NO retry of its write. Its source is a one-pass decoder sitting at a fixed position, so a
 per-file restart would mean re-decoding the whole archive prefix — the very O(n²) the sequential path exists to avoid.
-Its landing does wait out an outage (§ "Where it's asked, and why only there") and takes the landing's blip retry above,
-since settling a landing streams nothing. The local-FS engine (`chunked_copy.rs`) is likewise untouched: a local write
-that fails with a transport errno is either a dying disk or a network mount the volume layer should be handling, and
-neither is improved by retrying inside the sync chunk loop.
+Its landing does wait (§ "Where it's asked, and why only there"), since settling a landing streams nothing. The local-FS
+engine (`chunked_copy.rs`) is likewise untouched: a local write that fails with a transport errno is either a dying disk
+or a network mount the volume layer should be handling, and neither is improved by retrying inside the sync chunk loop.
 
 ### Waiting out a volume that went away (`volume_outage.rs`)
 
-**Decision**: when a transport failure (`VolumeError::transport_fault`) meets a volume whose session reads
-`ConnectionState::Disconnected`, the transfer WAITS for the volume instead of spending its attempts in a second: it
-reconnects the volume itself on a growing cadence (at once, then 2, 4, 8, 15, and every 30 s), for up to
-`OUTAGE_WAIT_BUDGET` (15 minutes, `outage_slot.rs`), then runs the work again with a fresh set of attempts. A volume
-that isn't back by then fails the transfer exactly as before (`#398`).
+**Decision**: a transport failure (`VolumeError::transport_fault`) on a server makes the transfer WAIT, for as long as
+the item's budget lasts (§ "Retrying one FILE"), and then run the work again. What the session reads only decides how:
 
-**Why the attempts above can't do it.** Once SMB marks a session `Disconnected`, every call fails at once (`cmdr-smb`'s
-`check_connection`), so all three attempts burn inside 1.25 s. And nothing else reconnects it in time: the frontend's
-reconnect manager runs only while a pane shows the volume, on a 2/4/8/16/30 s cadence, and the backend's watcher-death
-loop starts at 2 s. A router restart or a NAS waking its disks took the whole copy with it, and every queued job for the
-same share then started and failed within a second.
+- **`ConnectionState::Disconnected`**: every call fails at once, so it reconnects the volume itself, on a growing
+  cadence (at once, then 2, 4, 8, 15, and every 30 s). Nothing else does so in time: the frontend's reconnect manager
+  runs only while a pane shows the volume, and a queue behind the share would otherwise start and fail job by job.
+- **Live, though the server didn't answer**: there's nothing to dial, so it runs the work again on the same cadence. A
+  NAS whose disks can't keep up answers nothing for a minute while its session looks healthy, or reconnects at once and
+  drops the next call too (cmdr-reports#167).
+
+| The server is gone for | What the transfer does                                               |
+| ---------------------- | -------------------------------------------------------------------- |
+| a second               | the calls in flight get their answer late, or run again after 250 ms |
+| a minute, ten minutes  | waits, says which server it waits for, and carries on                |
+| for good               | stops after 15 minutes: "Lost the connection to {server}"            |
 
 **Why the transfer layer, and why no new `Volume` method.** The capability exists already: every session-owning backend
 (SMB, SFTP, WebDAV, S3, ADB) answers `connection_state` and rebuilds its session in place, single-flight, on
@@ -2661,12 +2681,17 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
 **The guarantees, each load-bearing:**
 
 - **Bounded.** The volume comes back, the budget runs out, the person cancels, or the backend says time won't fix it
-  (`NeedsSignIn`, or an auth refusal from the reconnect: dialing again risks locking the account). A link that flaps is
-  ridden out at most `MAX_OUTAGES_PER_ITEM` (3) times per item.
+  (`NeedsSignIn`, or an auth refusal from the reconnect: dialing again risks locking the account). An item that stood
+  still before the outage has that much less of it left; the lane's shared deadline below still ends it first when it's
+  sooner.
 - **Cancelable at once.** Every await races `stop_work`, a reconnect attempt included; a cancel during the wait is
   reported as the cancel it is. A sibling's failure ends the wait the same way (the failure drain), and once the work
   has stopped a transport fault starts no wait at all and reads as the stop (`Cancelled`): a call the share cut off
-  while the operation was stopping otherwise reached the person as "Lost the connection" after they clicked Cancel.
+  while the operation was stopping otherwise reached the person as "Lost the connection" after they clicked Cancel. A
+  run again on a server that hasn't taken a byte since it let the file down is still part of the wait: its open, write,
+  or settle is dropped on the stop too (`FileRun::unless_stopped_while_waiting`), and so is the temp's delete, whose
+  temp stays listed for the stop's cleanup. ❗ Only then, and only for a server: a step on a healthy connection stops
+  through its backend (§ "Two tiers of cancel").
 - **No single attempt holds the wait.** Each `attempt_reconnect` gets `OutagePolicy::attempt_timeout` (15 s, under the
   cadence's 30 s step); one that hasn't returned is dropped and counts as still down, and the next tick dials afresh.
   Without it, one SMB handshake that never returned held a copy for the whole budget after the NAS was back (`#406`).
@@ -2674,8 +2699,8 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   silent-server attempt first with a typed error, pinned under 15 s by a `cmdr-smb` test (`crates/cmdr-smb/DETAILS.md` §
   "deadline and keepalive defaults"). Dropping an attempt is safe: every backend's reconnect is single-flight and
   rebuilds from scratch.
-- **Pausable.** A pause parks the wait on the pause gate and dials nothing; a Resume is a person's action, so the wait
-  gets a fresh budget from there.
+- **Pausable.** A pause parks the wait on the pause gate and asks nothing; a Resume is a person's action, so the wait
+  goes on at once with a fresh budget.
 - **One outage per lane**, shared by every waiter on it (`Outages`, one per engine, reached through the op's scope): the
   concurrent window's tasks all meet the drop at once, and they share ONE deadline. A job queued BEFORE an outage gave
   up looks once (the volume may be back, with nothing else dialing it) and then fails promptly, so a queue behind a NAS
@@ -2685,22 +2710,29 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   `TransferWaitReason::Reconnecting` plus the volume's name on every progress event, `OperationStatus`, and
   `cmdr://state`; the probe heartbeats it to the UI every tick, accrues no stall time, dumps nothing, and restarts every
   task's abort clock (`TaskPhase::WaitingForVolume` is not abortable); and the ETA's working-time clock leaves the
-  outage out (`human_wait.rs`), so the first sample after it doesn't divide one file's bytes by the outage's length.
+  outage out (`human_wait.rs`), so the first sample after it doesn't divide one file's bytes by the outage's length. The
+  progress carries no speed and no time left while it lasts (`enrich_progress`): the estimator's last ones would stand
+  frozen beside it.
+- **One file's wait isn't the operation's.** With the session live, seven files may move while the eighth waits to run
+  again. So such a wait names the server (and holds the clock) only while no file moves: `OutageSlot::file_in_flight`
+  counts the copies, `begin_retry` takes one out of the count, and a file keeps saying it waits until a byte moves,
+  since its next run may hang like the last. ❗ The stall watchdog keeps its abort clocks running then
+  (`only_retries_wait`): it may be the only thing that ends such a hang.
 - **A late error is the old session's, and is run again at once.** In the concurrent window one task's reconnect
   installs a new session while a sibling's call is still in flight on the one it replaced; that call's transport error
   then arrives with the volume already live, which used to read as "not an outage" and end the copy (`ERR-VEZUB`, #489).
   So every call snapshots `Volume::connection_generation` BEFORE it runs (`StartedOn`: `through_outages` per call,
   `stream_pipe_file` per step), and a volume that reads live on a NEWER generation answers `Back` with nothing to dial.
   The guarantee: a generation bump is proof of a stale error ONLY while the volume reads live; live on the SAME
-  generation stays `NotWaitable` (the error is real), and a backend that answers `None` keeps the old behavior exactly.
-  The shortcut spends one of the item's `MAX_OUTAGES_PER_ITEM`, so a flapping link stays bounded, and ❌ never touches
-  the lane's outage record (another waiter may be in a newer outage on it). The snapshot over-approximates on purpose: a
-  call that snapshotted while the volume was down, then ran on a sibling's fresh session and failed for real, gets one
-  re-run it didn't need; that's safe (only re-runnable work reaches these waits) and bounded. Every connecting backend
-  answers the generation from the counter its own loss funnel guards on, so the same late error also never moves the
-  fresh session's state: SMB (`crates/cmdr-smb/DETAILS.md` § "Which session a loss is about"), and SFTP, WebDAV, S3, and
-  ADB through the shared `cmdr_fs::volume::ConnectionCell` (`crates/cmdr-fs/DETAILS.md` § "Three questions a remote
-  volume gets asked"; ADB, with no session, counts the times a reconnect brought the device back).
+  generation, the server itself didn't answer, and gets time before it's asked again. The shortcut spends one of the
+  item's fruitless runs, so a flapping link stays bounded, and ❌ never touches the lane's outage record (another waiter
+  may be in a newer outage on it). The snapshot over-approximates on purpose: a call that snapshotted while the volume
+  was down, then ran on a sibling's fresh session and failed for real, gets one re-run it didn't need; that's safe (only
+  re-runnable work reaches these waits) and bounded. Every connecting backend answers the generation from the counter
+  its own loss funnel guards on, so the same late error also never moves the fresh session's state: SMB
+  (`crates/cmdr-smb/DETAILS.md` § "Which session a loss is about"), and SFTP, WebDAV, S3, and ADB through the shared
+  `cmdr_fs::volume::ConnectionCell` (`crates/cmdr-fs/DETAILS.md` § "Three questions a remote volume gets asked"; ADB,
+  with no session, counts the times a reconnect brought the device back).
 - **A volume the registry let go comes back under its successor.** A long outage can outlast the share's MOUNT: macOS
   drops a dead SMB mount, the registry lets its volume go (`on_unmount`, then retired), and once the share is reachable
   macOS mounts it again and a NEW instance takes the id. The operation still holds the old one, whose reconnect
@@ -2715,15 +2747,15 @@ with no session to lose (a local disk, an OS-mounted share, MTP) answers `None` 
   `volume_outage_tests.rs` `a_volume_unmounted_mid_outage_*`.
 - **A wait that ends the work says it was the connection.** When the wait gives up (`OutageEnd::GaveUp { waited }`, the
   lane outage's length, fixed by the first waiter to give up so every task reports one wait) or has nothing to wait for
-  (`NotWaitable`: a sign-in, or the item's outages spent), `volume_outage::lost_connection` reads what it saw: a
-  transport fault while a SERVER volume (`BackendKind::is_server`: SMB, SFTP, WebDAV, S3) reads not live. The runner and
+  (`NotWaitable`: a sign-in), `volume_outage::lost_connection` reads what it saw: a transport fault while a SERVER
+  volume (`BackendKind::is_server`: SMB, SFTP, WebDAV, S3) reads not live, or one the wait gave up on. The runner and
   `through_outages` attach that to the `PathedVolumeError` (`lost_connection`), and its mapping words it
   `WriteOperationError::ServerConnectionLost { volume_name, gave_up_after_secs }`, the file as context only. ❌ Never
   from a path or a message. A phone over ADB, MTP, and a local drive keep `DeviceDisconnected` (a device that left is
-  not a server to check on), and a server that reads LIVE keeps the error's own words: nothing proves its connection is
-  gone. The verdict names the volume it finds out, so a download from a dropped NAS names the NAS. A failure that only
-  carries a bare `VolumeError` through the wait keeps its old wording; every transfer call site that waits carries a
-  `PathedVolumeError`.
+  not a server to check on), and a server that reads LIVE and wasn't given up on keeps the error's own words: nothing
+  proves its connection is gone. The verdict names the volume it finds out, so a download from a dropped NAS names the
+  NAS. A failure that only carries a bare `VolumeError` through the wait keeps its old wording; every transfer call site
+  that waits carries a `PathedVolumeError`.
 
 **Where it's asked, and why only there.** Only where a transfer meets the share, and only for calls that are safe to run
 again:
@@ -2856,8 +2888,9 @@ landing, the same one a save during the copy falls into, and the outage only len
 need the conflict's view of the original carried down to every swap site and checked at every landing, ❌ not at the
 resume alone.
 
-A step of the settle that meets the transport again cuts the landing off again (bounded by `MAX_OUTAGES_PER_ITEM`, and
-for a blip with nothing to wait for by the file's attempts, § "Retrying one FILE"); one that meets a refusal settles by
+A step of the settle that meets the transport again cuts the landing off again, a stat or a byte compare that would have
+been the proof included (`CompareEnded::CutOff`: ❌ never read as "it's not ours", or the file runs again and meets its
+own bytes as somebody else's), bounded by the file's budget (§ "Retrying one FILE"); one that meets a refusal settles by
 the refusal rules. A Cancel, a give-up, or a drop that ends the wait AFTER a claimed name's way may have been cleared
 leaves the temp recorded as a landing, rescued when the share answers and kept for the next sweep that reaches it when
 it doesn't (`Landing`'s `Drop` hands a dropped one to the volume's next arrival), ❌ never cleaned as a partial. A
@@ -2898,14 +2931,14 @@ transport (`interrupted_landing::create_went_unanswered`), the NEXT attempt (aft
 runs `settle_unanswered_create`: the file counts as done only when the name holds a file of exactly our size whose bytes
 equal the source's, compared in full by re-reading both. ❌ Never on size alone (a same-size file someone saved stays
 theirs, pinned), and never on mtime: the compound write stamps the source's dates in a separate request after the frame,
-which an unanswered write never reached. Anything less runs the file again and meets the ordinary clash, which also
-covers a 0-byte file our CREATE made without its WRITE: it can't be told from someone else's empty file, so it's
-reported, never claimed. A settled create gets its stamp again: the source's date and what the destination keeps on a
-write (staged flags only) go on by path through `Volume::apply_metadata` (idempotent), read off the settle's own source
-stream, and what's refused joins the loss note, ❌ never dropped silently. The SMB write fails its compound path with
-`DeviceDisconnected` when the stamp itself met the drop (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"), so this is
-the path that puts its dates on. Pinned by
-`copy_outage_tests.rs::a_settled_single_shot_write_gets_the_date_its_stamp_lost`.
+which an unanswered write never reached. A look the transport cuts off proves nothing and is asked again after a wait
+(`Fault::Settle`). Anything less runs the file again and meets the ordinary clash, which also covers a 0-byte file our
+CREATE made without its WRITE: it can't be told from someone else's empty file, so it's reported, never claimed. A
+settled create gets its stamp again: the source's date and what the destination keeps on a write (staged flags only) go
+on by path through `Volume::apply_metadata` (idempotent), read off the settle's own source stream, and what's refused
+joins the loss note, ❌ never dropped silently. The SMB write fails its compound path with `DeviceDisconnected` when the
+stamp itself met the drop (`crates/cmdr-smb/DETAILS.md` § "Dates on copies"), so this is the path that puts its dates
+on. Pinned by `copy_outage_tests.rs::a_settled_single_shot_write_gets_the_date_its_stamp_lost`.
 
 **Residual risk, accepted.** A byte-identical file someone else saved at the name during the outage is claimed as ours,
 so it enters the rollback ledger and an undo would remove it. Content-identical to the source and saved in the seconds
@@ -2914,12 +2947,15 @@ a drop swallowed.
 
 Pinned by `volume_outage_tests.rs` (the state machine: back, give-up, cancel, pause, sign-in, a queued job after a
 give-up, a Retry after one, a shared deadline, `through_outages`'s cap, a hung attempt abandoned, a cancel dropping one,
-the queued job's one look bounded too, and a late error: waited past at once on a newer generation, not on the same one,
-and capped) and `volume/copy_outage_tests.rs` (the real copy pipeline: both drivers, the give-up, a cancel during the
-wait, the start gate, a landing cut off before the server saw it, after it performed it, and after it performed it with
-the name then taken by someone else, a single-shot write the drop swallowed, with the name then taken by a
-different-size and a same-size file, and a late error in the concurrent window). `volume/copy_landing_race_tests.rs`
-pins a performed landing answered by a late error landing once, in both drivers.
+the queued job's one look bounded too, and a late error: waited past at once on a newer generation, after a wait on the
+same one, and capped) and `volume/copy_outage_tests.rs` (the real copy pipeline: both drivers, the give-up, a cancel
+during the wait, the start gate, a landing cut off before the server saw it, after it performed it, and after it
+performed it with the name then taken by someone else, a single-shot write the drop swallowed, with the name then taken
+by a different-size and a same-size file, and a late error in the concurrent window).
+`volume/copy_landing_race_tests.rs` pins a performed landing answered by a late error landing once, in both drivers. A
+server that goes silent with its session live: `volume/silent_server_tests.rs` (in virtual time, over
+`silent_server_test_support.rs`'s `SilentServer`) and, with the real SMB client,
+`tests/backend_suites/smb_silent_server_test.rs`.
 
 ### A direct connection switched off
 
@@ -3100,7 +3136,7 @@ at 45 KB/s.
   hazard the single-shot exemption already documents as unfixable.
 - **Re-armed per attempt** (`TaskProbe::arm_stall_abort`, which also restarts the stillness clock). One task copies one
   top-level source, which for a directory is many files with their own attempts; a token that stayed tripped would abort
-  every remaining child instantly and turn the retry budget into three no-ops.
+  every remaining child instantly.
 - **Only time the watchdog SAW counts** (`OperationProbe::forgive_unseen_time`). A tick landing `LATE_TICK_AFTER` (5 s)
   or more past its due time means the runtime or the process went unscheduled, and every task's stillness clock moves
   forward by the gap. ERR-P4GWB is why: the whole async runtime starved for ~10 minutes mid-move, `smb2`'s clocks
@@ -3121,11 +3157,10 @@ the abort only fires on a path that has been silent for three minutes, so the se
 working anyway. What it cannot cost is data at a real name — the write was staged, so the user's filename was never
 involved.
 
-**The worst case, stated.** A file on a proven-dead path would be aborted, retried, aborted, retried, aborted: three
-`STALL_ABORT_AFTER` windows plus the backoff, so **about nine minutes** before the operation reports the failure.
-Bounded where the incident was not (it needed a force-quit), and the UI heartbeats "stalled" throughout, but it is the
-obvious knob to tune: cap the stall-aborts per file at one, or shorten the window against the keepalive's own. On SMB it
-is rare in practice, because a session that reads `Dead` for long also fails its own requests
+**The worst case, stated.** A file on a proven-dead path is aborted and run again until its budget is spent, each hung
+run costing one `STALL_ABORT_AFTER` window of it: **about 18 minutes** before the operation says the server is lost (the
+first hang comes before the clock starts, and the last one may outlast it). The UI says it waits for the server from the
+first abort on. On SMB it is rare in practice, because a session that reads `Dead` for long also fails its own requests
 (`Error::ServerUnresponsive`) well inside 180 s, and the retry gets there first.
 
 **A cancel does not reach a wedged write itself; a second tier does.** The backend learns about a cancel through its
@@ -3148,18 +3183,18 @@ How progress stays honest across a retry, on both drivers: `transfer_driver/DETA
 
 ### Seeing it in a log
 
-A silent retry would make "this file took three tries" and "this file never happened" the same log line, so every
-attempt is visible: a `warn` per retry with the attempt number, the error, and the wait; an `info` when a file lands
-past attempt 1; an error-level line with the full task row when the watchdog ends a wait; `TaskPhase::WaitingToRetry`
-naming the backoff; and `retries=N` (plus `stall-aborts=N`) on every task row in `render_dump`.
+A silent retry would make "this file took three tries" and "this file never happened" the same log line, so every run is
+visible: a `warn` per run again with its number and the wait; an `info` when a file that ran again is written; an
+error-level line with the full task row when the watchdog ends a wait; `TaskPhase::WaitingToRetry` naming the backoff;
+and `retries=N` (plus `stall-aborts=N`) on every task row in `render_dump`.
 
-### Not done here: continuing PAST a file that fails every attempt
+### Not done here: continuing PAST a file that fails
 
-A file that exhausts its attempts still ends the operation, exactly as before. Skipping it and carrying on would need a
-terminal event shape that can say "finished, with N files missing", a frontend that shows which ones, and journal
-semantics for a partially-successful op — and, more importantly, a product decision about whether a user wants 700 files
-copied with three quietly absent. That is a bigger change than the retry policy asked for and a worse default to guess
-at, so it is deliberately left for David to call.
+A file that fails ends the operation. Skipping it and carrying on would need a terminal event shape that can say
+"finished, with N files missing", a frontend that shows which ones, and journal semantics for a partially-successful op
+— and, more importantly, a product decision about whether a user wants 700 files copied with three quietly absent. That
+is a bigger change than the retry policy asked for and a worse default to guess at, so it is deliberately left for David
+to call.
 
 ## Two tiers of cancel
 

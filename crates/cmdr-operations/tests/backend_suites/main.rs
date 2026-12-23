@@ -73,6 +73,9 @@ mod smb_xattrs_test;
 // proxy of the test's own so the shared stack is never touched.
 mod outage_proxy_test_support;
 mod smb_outage_test;
+// A share that stops answering for longer than smb2's own deadline, and then goes
+// on over the same connection (`#2119`).
+mod smb_silent_server_test;
 mod smb_soak_test;
 mod smb_stream_write_integration_test;
 mod smb_stress_test;

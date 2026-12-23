@@ -11,13 +11,11 @@ use std::sync::Arc;
 
 use super::super::state::WriteOperationState;
 use super::super::transfer::StagedWrite;
-use super::super::transfer::retry::after_a_cut_off_landing_wait;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::{
     CutOffLanding, CutOffPublish, LandingError, PublishError, Republished, Resumed,
 };
-use super::super::transfer::volume_outage::{
-    LostConnection, OutageEnd, StartedOn, lost_connection, wait_after_failure,
-};
+use super::super::transfer::volume_outage::{LostConnection, OutageEnd, StartedOn, lost_connection, wait_to_run_again};
 use super::edit_error::EditError;
 use super::outage_wait::{landing_failure, publish_failure};
 use cmdr_fs::volume::{Volume, VolumeError};
@@ -42,14 +40,14 @@ pub(super) enum Published {
 /// Publishes the validated stage, in the mode the destination allows: a plain
 /// landing for a new archive, one atomic replace, or the original set aside
 /// for the rename. A step the transport cut off waits for the share
-/// (`outages` is the compress's cap), then settles what the server did.
+/// (within the compress's `budget`), then settles what the server did.
 pub(super) async fn publish_stage(
     stage: StagedWrite,
     target: &Target,
     // The archive's size, as the validation just confirmed it.
     size: u64,
     state: &Arc<WriteOperationState>,
-    outages: &mut u32,
+    budget: &WaitBudget,
 ) -> Published {
     let dest_volume = &target.volume;
     let archive_path = &target.archive_path;
@@ -73,10 +71,8 @@ pub(super) async fn publish_stage(
         Settled::Done(published) => return published,
         Settled::CutOff(cut_off) => cut_off,
     };
-    let mut attempt = 1;
     loop {
-        let ended = wait_after_failure(state, cut_off.error(), &volumes, &started_on, outages).await;
-        let ended = after_a_cut_off_landing_wait(ended, cut_off.error(), &mut attempt, state).await;
+        let ended = wait_to_run_again(state, &volumes, cut_off.error(), &volumes, &started_on, budget).await;
         if ended != OutageEnd::Back {
             let lost = lost_connection(ended, cut_off.error(), &volumes);
             return cut_off

@@ -637,8 +637,7 @@ source straight into the body, and the source can't be read twice from inside a 
   `PauseOutlasted`. That's a transport fault the person's pause caused, so the engine's per-file retry runs the file
   again from its first byte WITHOUT spending an attempt (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Retrying
   one FILE"), on a temp of its own: any number of long pauses can't fail the file (GitHub #621). It's ❌ not
-  `ConnectionTimeout`, which spends one of three attempts, and ❌ not `DeviceDisconnected`, which would drop a healthy
-  client.
+  `ConnectionTimeout`, which the engine waits on, and ❌ not `DeviceDisconnected`, which would drop a healthy client.
 - ❗ **The wait comes before the answer**: answering at once would have the retry start its new `PUT` straight into the
   pause, for the server to cut off again. A cancel during the wait is `Cancelled`.
 - **A server that waits out the pause costs nothing**: the body carries on where it stopped. Only an outlasted server

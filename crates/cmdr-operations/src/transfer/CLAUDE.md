@@ -45,9 +45,10 @@ Drivers: `transfer_driver/CLAUDE.md`. File map: `DETAILS.md` § Files.
   deletes its own partial; ❌ never race a write against it. Tier 2 (`backend_abort`) skips cleanup. A cancel AND the
   concurrent driver's first failure fire `state.stop_work` (it DRAINS, ❌ never drops); only the intent tells them
   apart. DETAILS § "Two tiers of cancel".
-- **Retry is per-FILE** (`retry.rs`): ❌ never higher, ❌ never on a `Cancelled`; a cut-off landing RESUMES, as does a
-  `CarryOn` write. A `Disconnected` volume is WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use
-  `through_outages`. Volumes: `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`, SMB only,
-  AND `STALL_ABORT_AFTER`, late ticks forgiven): ❌ never collapse the AND.
+- **Retry is per-FILE** (`retry.rs::WaitBudget`: time stood still, reset only by the file's own NEW bytes): ❌ never
+  higher, ❌ never on a `Cancelled`; a cut-off landing RESUMES, as does a `CarryOn` write. A server that's gone or
+  silent is WAITED for (`volume_outage.rs`); ❌ only re-runnable calls use `through_outages`. Volumes:
+  `WriteOperationState::volume`. **The stall watchdog is GATED** (liveness `Dead`, SMB only, AND `STALL_ABORT_AFTER`,
+  late ticks forgiven): ❌ never collapse the AND.
 
 Non-trivial work: `DETAILS.md` first.
