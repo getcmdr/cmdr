@@ -9,7 +9,8 @@ JSON message catalogs, one file per feature area, under `en/` plus one dir per t
   `settings.json`), so one feature touches one file. `common.json` holds shared strings.
 - `screenshots/`: capture artifacts referenced by `@key.screenshot`; one file serves many keys. PNGs are **gitignored**
   (kept in the main clone); the reports and `ocr-text.json` are tracked. Don't hand-edit those `@key` fields or commit
-  PNGs; regenerate with `pnpm i18n:shots`. `DETAILS.md` § Screenshots.
+  PNGs; regenerate with `pnpm i18n:shots` (`linux/`, the texts that differ there: `pnpm i18n:shots:linux`). `DETAILS.md`
+  § Screenshots.
 - `en-XA/`: the generated **pseudolocale** (accented, expanded, structure-preserving) for overflow testing.
   **Gitignored, regenerable** with `pnpm i18n:pseudo`; never hand-edit or hand-justify it (it auto-emits
   `sameAsSourceJustification`). Fixture: `test/fixtures/i18n-pseudolocale/`. `docs/guides/i18n.md` § Pseudolocale.

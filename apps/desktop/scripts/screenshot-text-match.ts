@@ -23,6 +23,7 @@
  */
 
 import { IntlMessageFormat } from 'intl-messageformat'
+import type { PlatformSelectReader } from '../src/lib/intl/platform-select.ts'
 import { pickPlatformBranch } from '../src/lib/intl/platform-select.ts'
 import { TYPE, isRawKey, rawPluralRenderings } from './i18n-catalog-lib.ts'
 
@@ -87,12 +88,13 @@ function fromRawText(value: string): Requirement {
 }
 
 /**
- * What a key's English requires a picture to show, as macOS renders it (the capture's OS).
+ * What a key's English requires a picture to show, as `reader` renders it.
  * @param key the message key (picks the raw or ICU reading)
  * @param english the `en` catalog value
+ * @param reader the system the picture was taken on
  */
-export function requirementOf(key: string, english: string): Requirement {
-  const value = pickPlatformBranch(english, 'macos')
+export function requirementOf(key: string, english: string, reader: PlatformSelectReader = 'macos'): Requirement {
+  const value = pickPlatformBranch(english, reader)
   if (isRawKey(key)) return fromRaw(value)
   try {
     return fromIcu(new IntlMessageFormat(value, 'en').getAst())
@@ -282,8 +284,13 @@ const MIN_RUN_CHARS = 3
  * Whether the picture shows the key's text: `true`, `false`, or `null` when the English has
  * no literal text to look for at all (a bare `{placeholder}`).
  */
-export function showsText(key: string, english: string, doc: OcrDoc): boolean | null {
-  const req = requirementOf(key, english)
+export function showsText(
+  key: string,
+  english: string,
+  doc: OcrDoc,
+  reader: PlatformSelectReader = 'macos',
+): boolean | null {
+  const req = requirementOf(key, english, reader)
   const verdict = judge(req, doc, MIN_RUN_CHARS)
   if (verdict.checked > 0) return verdict.shows
   const exact = judge(req, doc, 1)

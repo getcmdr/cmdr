@@ -9,6 +9,8 @@
     "noEmit": true,
     "resolveJsonModule": true,
     "isolatedModules": true,
+    // `scripts/*.ts`, which the capture shares with, import each other by their real extension.
+    "allowImportingTsExtensions": true,
     "types": ["node"],
     // The i18n capture driver reads the dialog gallery's registry straight from
     // `src/` so the two can't drift. That module's only import is a `import type`

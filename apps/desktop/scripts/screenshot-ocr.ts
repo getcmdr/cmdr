@@ -13,6 +13,10 @@
  *  - Off macOS, or with no `swiftc`, nothing is read and every entry stays: a clean skip.
  *  - An entry for a screenshot the report no longer names is dropped.
  *
+ * A Linux capture reads its own images as it ends, inside its container, with Tesseract
+ * (`readWithTesseract`), into `screenshots/linux/ocr-text.json`. One engine per folder keeps each
+ * file byte-stable: whoever runs the coupler next, on any OS, finds the text already there.
+ *
  * The Vision helper is compiled on first use per version of its source (~10 s), into the
  * capture cache beside the countdown's estimates.
  */
@@ -21,7 +25,7 @@ import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** One screenshot's text, and the image it was read from. */
@@ -96,6 +100,55 @@ interface OcrLine {
   error?: string
 }
 
+/** Reads the text in the images at `paths`: path → lines. A path it couldn't read is left out, and said in `log`. */
+export type OcrEngine = (paths: readonly string[], log: (line: string) => void) => Map<string, string[]>
+
+/** macOS Vision, through the compiled helper. Reads nothing where the helper can't run. */
+const readWithVision: OcrEngine = (paths, log) => {
+  const read = new Map<string, string[]>()
+  const binary = ensureOcrBinary(log)
+  if (binary === null) return read
+  log(`reading the text in ${String(paths.length)} screenshot(s)…`)
+  const res = spawnSync(binary, [...paths], { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 })
+  if (res.status !== 0) log(`the OCR helper exited ${String(res.status)}: ${res.stderr.trim()}`)
+  for (const raw of res.stdout.split('\n')) {
+    if (raw.trim() === '') continue
+    const line = JSON.parse(raw) as OcrLine
+    if (!paths.includes(line.file)) continue
+    if (line.lines === undefined) log(`couldn't read ${basename(line.file)}: ${line.error ?? 'no text came back'}`)
+    else read.set(line.file, line.lines)
+  }
+  return read
+}
+
+/** The non-empty lines of Tesseract's plain text output. Pure. */
+export function tesseractLines(stdout: string): string[] {
+  return stdout
+    .split(/[\n\f]/)
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+}
+
+/**
+ * Tesseract, in the Linux capture's container (`test/e2e-linux/docker/Dockerfile.i18n-shots`).
+ * `--psm 11` (sparse text) because a UI is scattered labels, not a page: the default layout
+ * analysis drops lone buttons and joins neighboring panes into one line. `--dpi 192` is what the
+ * container's 2x scale renders at.
+ */
+export const readWithTesseract: OcrEngine = (paths, log) => {
+  const read = new Map<string, string[]>()
+  log(`reading the text in ${String(paths.length)} screenshot(s)…`)
+  for (const path of paths) {
+    const res = spawnSync('tesseract', [path, 'stdout', '--psm', '11', '--dpi', '192', '-l', 'eng'], {
+      encoding: 'utf8',
+    })
+    if (res.error !== undefined) throw new Error(`couldn't run tesseract: ${res.error.message}`)
+    if (res.status === 0) read.set(path, tesseractLines(res.stdout))
+    else log(`couldn't read ${basename(path)}: ${res.stderr.trim()}`)
+  }
+  return read
+}
+
 /**
  * Brings the tracked text up to date with the images in `screenshotsDir`, reading only the
  * ones that changed. Returns the new file contents; the caller writes it.
@@ -106,31 +159,18 @@ export function refreshOcrText(
   wanted: readonly string[],
   existing: OcrText,
   log: (line: string) => void,
+  engine: OcrEngine = readWithVision,
 ): OcrText {
   const toRead = imagesToRead(wanted, existing, (file) => sha256Of(join(screenshotsDir, file)))
   const fresh: OcrText = {}
   if (toRead.length > 0) {
-    const binary = ensureOcrBinary(log)
-    if (binary !== null) {
-      log(`reading the text in ${String(toRead.length)} screenshot(s)…`)
-      const res = spawnSync(
-        binary,
-        toRead.map(({ file }) => join(screenshotsDir, file)),
-        { encoding: 'utf8', maxBuffer: 256 * 1024 * 1024 },
-      )
-      if (res.status !== 0) log(`the OCR helper exited ${String(res.status)}: ${res.stderr.trim()}`)
-      const byPath = new Map(toRead.map(({ file, sha256 }) => [join(screenshotsDir, file), { file, sha256 }]))
-      for (const raw of res.stdout.split('\n')) {
-        if (raw.trim() === '') continue
-        const line = JSON.parse(raw) as OcrLine
-        const target = byPath.get(line.file)
-        if (target === undefined) continue
-        if (line.lines === undefined) {
-          log(`couldn't read ${target.file}: ${line.error ?? 'no text came back'}`)
-          continue
-        }
-        fresh[target.file] = { sha256: target.sha256, lines: line.lines }
-      }
+    const read = engine(
+      toRead.map(({ file }) => join(screenshotsDir, file)),
+      log,
+    )
+    for (const { file, sha256 } of toRead) {
+      const lines = read.get(join(screenshotsDir, file))
+      if (lines !== undefined) fresh[file] = { sha256, lines }
     }
   }
   return mergeOcrText(wanted, existing, fresh)

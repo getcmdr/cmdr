@@ -13,10 +13,13 @@ set -uo pipefail
 [ $# -eq 2 ] || { echo "usage: post-create <worktree> <main-clone>" >&2; exit 2; }
 worktree="$(cd "$1" && pwd)" && main_clone="$(cd "$2" && pwd)" || exit 2
 
-# APFS clones, so ~300 images cost nothing; a plain copy where the volume can't clone.
+# APFS clones, so ~300 images cost nothing; a plain copy where the volume can't clone. The Linux set
+# (`apps/desktop/scripts/capture-platforms.ts`) sits in a folder of its own.
 shots="apps/desktop/src/lib/intl/messages/screenshots"
-if compgen -G "$main_clone/$shots/*.png" >/dev/null && [ -d "$worktree/$shots" ]; then
-  cp -c "$main_clone/$shots/"*.png "$worktree/$shots/" 2>/dev/null \
-    || cp "$main_clone/$shots/"*.png "$worktree/$shots/" \
-    || echo "screenshots: couldn't copy the translator images in"
-fi
+for set in "$shots" "$shots/linux"; do
+  if compgen -G "$main_clone/$set/*.png" >/dev/null && [ -d "$worktree/$set" ]; then
+    cp -c "$main_clone/$set/"*.png "$worktree/$set/" 2>/dev/null \
+      || cp "$main_clone/$set/"*.png "$worktree/$set/" \
+      || echo "screenshots: couldn't copy the translator images in"
+  fi
+done

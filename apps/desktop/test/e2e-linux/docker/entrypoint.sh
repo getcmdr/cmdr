@@ -5,7 +5,7 @@
 set -e
 
 echo "Starting Xvfb on display :99..."
-Xvfb :99 -screen 0 1920x1080x24 2>/dev/null &
+Xvfb :99 -screen 0 "${XVFB_SCREEN:-1920x1080x24}" 2>/dev/null &
 XVFB_PID=$!
 
 # Wait for Xvfb to be ready (poll instead of fixed sleep)

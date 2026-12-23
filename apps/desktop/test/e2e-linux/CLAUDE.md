@@ -13,6 +13,7 @@ pnpm test:e2e:linux                    # Full run: build (if needed) + test in D
 pnpm test:e2e:linux:build              # Force-rebuild Docker images (base with --no-cache), no tests
 pnpm test:e2e:linux:shell              # Interactive shell in container
 pnpm test:e2e:linux:vnc                # VNC mode with hot reload (pnpm dev)
+pnpm i18n:shots:linux                  # Translator screenshots, no tests (DETAILS § "The translator screenshots")
 ./scripts/e2e-linux.sh --grep "SMB"    # Run only tests matching a pattern (+ --repeat-each N for flakes)
 ```
 

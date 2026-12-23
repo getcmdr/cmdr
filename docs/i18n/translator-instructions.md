@@ -73,6 +73,9 @@ style guide disagree, the style guide's general rule wins unless the ruling says
     translation edit: give the new `macos` branch in your values file like any other branch, and list each such key with
     one line saying what was wrong under a "macOS text fixed" heading in your report, so the commit message carries the
     reason. An overlay such as es-419 follows its base catalog's fix unless it forks that key.
+  - **What each OS's text looks like**: the key's `screenshot` in `messages/en/` shows the macOS wording. Where a
+    `screenshotLinux` sits beside it, that picture (in `messages/screenshots/`) shows the Linux one, as GNOME draws it:
+    judge the Linux branches' length and context there.
   - **Where each OS's word lives** in the pile: `macos` mines `macOS/`; `windows` mines `microsoft-terminology/` (the
     TBX) and `microsoft-style-guides/`; `linuxGnome` (Linux on GNOME) mines `gnome-nautilus/` and `gnome-desktop/`
     (Seahorse, gnome-keyring, GNOME Settings) and takes GNOME's own word (the English names GNOME's apps: Files,
@@ -113,10 +116,10 @@ style guide disagree, the style guide's general rule wins unless the ruling says
   read right whatever lands there; never assume its gender, number, case, or length.
 - **Fragment keys**: a fragment assembled by a named `*Join` key must read naturally once assembled; the `*Join` key is
   where your word order goes.
-- **Native menu labels** (`menu.*`): no screenshot exists, so the description is the whole aid (VERB or NOUN, which
-  menu, the Finder counterpart). Mine the label from the localized OS menus (docs/i18n/reference-pile/how-to-mine.md §
-  Menu-bar labels). Keep a trailing ellipsis, written the way your mechanics file declares it. Don't write & or _
-  mnemonics.
+- **Native menu labels** (`menu.*`): no macOS screenshot exists, so the description is the whole aid (VERB or NOUN,
+  which menu, the Finder counterpart). Mine the label from the localized OS menus
+  (docs/i18n/reference-pile/how-to-mine.md § Menu-bar labels). Keep a trailing ellipsis, written the way your mechanics
+  file declares it. Don't write & or _ mnemonics.
 - **Aria labels**: a `*Aria` value must CONTAIN its visible label's words verbatim and in order (WCAG 2.5.3); case may
   differ. Pick the label's form to be the one the natural aria sentence uses, then cut the label from it. Say which
   substring satisfies containment, and record the pair in the term's "note".

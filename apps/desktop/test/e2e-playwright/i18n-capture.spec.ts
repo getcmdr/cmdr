@@ -34,11 +34,13 @@ import {
   reportPath,
   failedPath,
   skippedPath,
+  capturePlatform,
   isOverflowPass,
   isWorstCasePass,
   MAX_UI_ZOOM,
   overflowLocale,
 } from './i18n-capture-config.js'
+import { steadyDiskSpace } from './i18n-capture-steady.js'
 import { clipFindings } from './i18n-capture-frame.js'
 import { MAIN_PASS_STEPS } from './i18n-capture-main-pass.js'
 import { captureLicensePass, captureFdaOnboardingPass } from './i18n-capture-staged.js'
@@ -216,9 +218,12 @@ test.describe('i18n screenshot capture', () => {
     // message written precisely to explain what happened. A too-tight timeout
     // replaces this run's own diagnostic with noise. The worst-case pass adds
     // per-surface zoom + resize + an extra reflow settle on top.
-    test.setTimeout(waitBudget(isWorstCasePass ? 600000 : 420000))
+    // A containerized run (`capturePlatform`) draws every frame on the CPU, and nothing there can
+    // disturb it, so it gets more room and no less of a diagnostic.
+    test.setTimeout(waitBudget(capturePlatform !== '' ? 1200000 : isWorstCasePass ? 600000 : 420000))
     const main = tauriPage as TauriPage
     mkdirSync(screenshotsDir, { recursive: true })
+    await steadyDiskSpace(main)
 
     // The orchestrator (`scripts/i18n-capture.ts`) drives several launches: the
     // `main` pass (no mock) plus per-launch passes carrying a `CMDR_MOCK_LICENSE`

@@ -451,7 +451,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "onboarding-ai.png"
+    "screenshot": "onboarding-ai.png",
+    "screenshotLinux": "linux/onboarding-ai.png"
   },
   "onboarding.localDownloadFailed.title": "The local AI model didn’t finish downloading",
   "@onboarding.localDownloadFailed.title": {

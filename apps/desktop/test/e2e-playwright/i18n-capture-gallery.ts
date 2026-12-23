@@ -41,6 +41,7 @@
 import { waitBudget } from './wait-budget.js'
 import { expect } from './fixtures.js'
 import { ensureAppReady, dismissOverlay, closeOnboardingWizardIfOpen } from './helpers.js'
+import { pinDates } from '../e2e-shared/fixtures.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 import {
   type SurfaceEntry,
@@ -324,6 +325,7 @@ export async function captureGalleryDialogs(
   if (DIALOG_GALLERY_ENTRIES.some((e) => e.usesFixtureDir === true && e.hostWindow === 'main')) {
     try {
       fixtures = await createFixtureDir(main)
+      pinDates(fixtures.root)
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err)
       console.warn(`[i18n-capture] gallery: no fixture directory, disk-backed dialogs will be skipped: ${detail}`)

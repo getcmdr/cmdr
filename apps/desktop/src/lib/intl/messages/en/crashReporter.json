@@ -27,7 +27,8 @@
   "crashReporter.dialog.privacyNote": "{platform, select, macos {It includes the app version, macOS version, and which part of the code ran into the problem. No filenames or personal data.} windows {It includes the app version, Windows version, and which part of the code ran into the problem. No filenames or personal data.} other {It includes the app version, Linux distribution and version, and which part of the code ran into the problem. No filenames or personal data.}}",
   "@crashReporter.dialog.privacyNote": {
     "description": "Privacy reassurance in the crash-report dialog, listing what the report contains and confirming it has no personal data. One string for all three cases of the dialog, so it says the code \"ran into the problem\" rather than \"crashed\": that stays true whether Cmdr went down or carried on. Don't reintroduce a crash word. \"macOS\" and \"Windows\" are OS names (do not translate); the Linux branch names the distribution and its version. The screenshot shows the macOS wording.",
-    "screenshot": "crash-report-panic.png"
+    "screenshot": "crash-report-panic.png",
+    "screenshotLinux": "linux/crash-report-panic.png"
   },
   "crashReporter.dialog.reportIdLabel": "Report ID:",
   "@crashReporter.dialog.reportIdLabel": {

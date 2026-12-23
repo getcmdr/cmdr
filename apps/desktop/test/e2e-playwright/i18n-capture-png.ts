@@ -18,8 +18,8 @@
  * the bytes.
  *
  * Pure Node (no browser, no running app), so `i18n-capture-png.test.ts` unit-tests
- * it directly. Hand-rolled rather than pulling in `sharp`/`pngjs`: the capture
- * writes exactly one PNG flavor (8-bit RGBA, non-interlaced), which is ~60 lines
+ * it directly. Hand-rolled rather than pulling in `sharp`/`pngjs`: the captures
+ * write two PNG flavors (8-bit RGBA or RGB, non-interlaced), which is ~60 lines
  * of `zlib.inflateSync` plus the five row filters.
  */
 
@@ -34,8 +34,11 @@ export interface DecodedPng {
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
 
-/** Bytes per pixel in the one format we accept (RGBA8). */
+/** Bytes per pixel of a decoded image, and of every file written here (RGBA8). */
 const BPP = 4
+
+/** Bytes per pixel in a file, by its PNG color type: RGBA from macOS, RGB from WebKitGTK (an opaque window). */
+const FILE_BPP: Readonly<Record<number, number | undefined>> = { 6: 4, 2: 3 }
 
 /** The terminating chunk every complete PNG ends with: length 0, type IEND, CRC. */
 const IEND_CHUNK = Buffer.from([0, 0, 0, 0, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82])
@@ -110,16 +113,22 @@ function paeth(left: number, up: number, upLeft: number): number {
  * already-decoded bytes are the "left" neighbors), `prev` the row above, empty on
  * the first row so the spec's zero-neighbor rule falls out naturally.
  */
-function unfilterRow(filter: number, line: Buffer, cur: Buffer, prev: Buffer, rowIndex: number): void {
+function unfilterRow(
+  filter: number,
+  line: Buffer,
+  cur: Buffer,
+  prev: Buffer,
+  row: { index: number; bpp: number },
+): void {
   const stride = cur.length
   if (filter === 0) {
     line.copy(cur)
     return
   }
   for (let i = 0; i < stride; i++) {
-    const left = i >= BPP ? cur[i - BPP] : 0
+    const left = i >= row.bpp ? cur[i - row.bpp] : 0
     const up = prev[i]
-    const upLeft = i >= BPP ? prev[i - BPP] : 0
+    const upLeft = i >= row.bpp ? prev[i - row.bpp] : 0
     let predictor: number
     switch (filter) {
       case 1:
@@ -135,29 +144,30 @@ function unfilterRow(filter: number, line: Buffer, cur: Buffer, prev: Buffer, ro
         predictor = paeth(left, up, upLeft)
         break
       default:
-        throw new Error(`unknown row filter ${String(filter)} on row ${String(rowIndex)}`)
+        throw new Error(`unknown row filter ${String(filter)} on row ${String(row.index)}`)
     }
     cur[i] = (line[i] + predictor) & 255
   }
 }
 
 /**
- * Decodes an 8-bit RGBA non-interlaced PNG (what the native capture writes) into
- * raw pixels. Throws on any other flavor rather than guessing: a silently
+ * Decodes an 8-bit RGBA or RGB non-interlaced PNG (what the native captures write)
+ * into raw RGBA pixels. Throws on any other flavor rather than guessing: a silently
  * mis-decoded image would make the blankness verdict meaningless.
  */
 export function decodePng(buf: Buffer): DecodedPng {
   const { width, height, depth, colorType, interlace, idat } = parseChunks(buf)
-  if (depth !== 8 || colorType !== 6 || interlace !== 0) {
+  const bpp = FILE_BPP[colorType]
+  if (depth !== 8 || bpp === undefined || interlace !== 0) {
     throw new Error(
       `unsupported PNG: depth ${String(depth)}, color type ${String(colorType)}, interlace ${String(interlace)}`,
     )
   }
   const raw = inflateSync(Buffer.concat(idat))
-  const stride = width * BPP
+  const stride = width * bpp
   if (raw.length < height * (stride + 1)) throw new Error('IDAT shorter than the declared image')
 
-  const pixels = Buffer.alloc(height * stride)
+  const rows = Buffer.alloc(height * stride)
   const firstRowNeighbors = Buffer.alloc(stride) // all zeros: the spec's "no row above"
   let read = 0
   for (let y = 0; y < height; y++) {
@@ -165,11 +175,18 @@ export function decodePng(buf: Buffer): DecodedPng {
     read += 1
     const line = raw.subarray(read, read + stride)
     read += stride
-    const cur = pixels.subarray(y * stride, (y + 1) * stride)
-    const prev = y > 0 ? pixels.subarray((y - 1) * stride, y * stride) : firstRowNeighbors
-    unfilterRow(filter, line, cur, prev, y)
+    const cur = rows.subarray(y * stride, (y + 1) * stride)
+    const prev = y > 0 ? rows.subarray((y - 1) * stride, y * stride) : firstRowNeighbors
+    unfilterRow(filter, line, cur, prev, { index: y, bpp })
   }
-  return { width, height, pixels }
+  return { width, height, pixels: bpp === BPP ? rows : withOpaqueAlpha(rows) }
+}
+
+/** RGB pixels as RGBA, every one opaque. */
+function withOpaqueAlpha(rgb: Buffer): Buffer {
+  const pixels = Buffer.alloc((rgb.length / 3) * BPP, 255)
+  for (let from = 0, to = 0; from < rgb.length; from += 3, to += BPP) rgb.copy(pixels, to, from, from + 3)
+  return pixels
 }
 
 /** CRC-32 (the PNG chunk checksum), so an encoded file is valid to every reader. */

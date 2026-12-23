@@ -23,6 +23,11 @@
  *   7. on a green finish, copy the PNGs into the main clone's folder, the
  *      machine-wide store, so they outlive a worktree (`screenshot-store.ts`).
  *
+ * On Linux the same run happens inside the E2E container, started by
+ * `pnpm i18n:shots:linux` (`e2e-linux.sh --i18n-shots`), and keeps only the pictures
+ * of texts that read differently there. What each system answers differently:
+ * `capture-host.ts`.
+ *
  * Usage:
  *   pnpm i18n:shots                        # capture, then write the `@key.screenshot` couplings
  *   pnpm i18n:shots:no-couple              # capture only; `pnpm i18n:couple` writes the couplings later
@@ -49,31 +54,37 @@
 
 import { spawn, spawnSync } from 'node:child_process'
 import type { ChildProcess, SpawnSyncOptions } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
-  ensureE2eBinary,
-  reserveFreePort,
   waitForFrontPositionToClear,
   waitForSocket,
   warnIfForeignCmdr,
   createTrackedArtifactGuard,
 } from './capture-runtime.ts'
 import { startCaptureStopwatch } from './capture-countdown.ts'
+import { captureHost } from './capture-host.ts'
+import { mergeOcrText, readWithTesseract, refreshOcrText } from './screenshot-ocr.ts'
 import { publishScreenshots, screenshotStoreDir } from './screenshot-store.ts'
+import { keepPlaced, placeSupplementKeys, trimToOwnText } from './supplement-coupling.ts'
+import { mergeCatalogFiles, readLocaleFiles, BASE_LOCALE } from './i18n-catalog-lib.ts'
+import type { CaptureReport } from './screenshot-placement.ts'
+import type { SupplementPlatform } from './capture-platforms.ts'
 import type { CaptureKind } from './capture-countdown.ts'
-import { EN_US_LOCALE_ARGS, OVERLAY_SCROLLBAR_ARGS, pinUiLanguage } from '../test/e2e-shared/pin-locale.ts'
+import { pinUiLanguage } from '../test/e2e-shared/pin-locale.ts'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const desktopDir = join(here, '..')
+/** What this system photographs and how it launches the app (`capture-host.ts`). */
+const host = captureHost(process.platform, process.env)
 /**
  * Where this run's artifacts land, mirroring `i18n-capture-config.ts`'s split so
  * an overflow pass is judged against its own directory rather than the coupling
- * one. Used by the completeness check at the end of the run.
+ * one. Used by the completeness check at the end of the run. A system beside macOS
+ * keeps its whole set in a folder of its own (`capture-platforms.ts`).
  */
-const screenshotsBaseDir = join(desktopDir, 'src', 'lib', 'intl', 'messages', 'screenshots')
+const screenshotsBaseDir = join(desktopDir, 'src', 'lib', 'intl', 'messages', 'screenshots', host.supplement?.id ?? '')
 
 /**
  * `--locale <tag>` axis. Default `en` is the normal coupling capture (writes
@@ -140,7 +151,7 @@ function run(cmd: string, args: string[], opts: SpawnSyncOptions = {}) {
 let captureDataDir: string | null = null
 function ensureCaptureDataDir() {
   if (captureDataDir == null) {
-    captureDataDir = mkdtempSync(join(tmpdir(), 'cmdr-i18n-capture-data-'))
+    captureDataDir = host.makeDataDir()
     // Where a capture writes a managed policy for the surfaces that photograph one. Absent until
     // then, which reads as no policy. On `process.env` so the app and the spec both inherit it.
     process.env.CMDR_MANAGED_PREFS_FILE = join(captureDataDir, 'managed-prefs.plist')
@@ -164,17 +175,21 @@ function cleanupCaptureDataDir() {
 }
 process.on('exit', cleanupCaptureDataDir)
 
+/** The files a coupling run rewrites that git tracks. A supplement reads its own images, so its text is one. */
+const TRACKED_ARTIFACTS = [
+  'capture-report.json',
+  'capture-skipped.json',
+  ...(host.supplement === null ? [] : ['ocr-text.json']),
+]
+
 /**
- * Only a run that finishes green keeps its rewrite of the two files in
+ * Only a run that finishes green keeps its rewrite of the files in
  * `screenshots/` that git TRACKS. The PNGs beside them are gitignored and
  * regenerable, and an overflow pass writes to its own gitignored subdir, so it
- * guards nothing and those two are the whole tracked surface. Mechanism and why
+ * guards nothing and those files are the whole tracked surface. Mechanism and why
  * on `exit`: `capture-runtime.ts`.
  */
-const trackedArtifacts = createTrackedArtifactGuard(
-  screenshotsBaseDir,
-  isOverflow ? [] : ['capture-report.json', 'capture-skipped.json'],
-)
+const trackedArtifacts = createTrackedArtifactGuard(screenshotsBaseDir, isOverflow ? [] : TRACKED_ARTIFACTS)
 process.on('exit', () => {
   const restored = trackedArtifacts.restoreUnlessEarned()
   if (restored.length > 0) {
@@ -228,7 +243,7 @@ async function killAppAndWait(timeoutMs = 10000): Promise<void> {
 }
 
 /**
- * Formats the two tracked artifacts a green run just rewrote.
+ * Formats the tracked artifacts a green run just rewrote.
  *
  * The capture spec writes them with plain `JSON.stringify(…, 2)`, which oxfmt
  * reflows (a short `keys` array collapses onto one line), so without this every
@@ -241,7 +256,7 @@ async function killAppAndWait(timeoutMs = 10000): Promise<void> {
  * is right: its output is gitignored.
  */
 function formatTrackedArtifacts(): void {
-  const paths = ['capture-report.json', 'capture-skipped.json'].map((name) => join(screenshotsBaseDir, name))
+  const paths = TRACKED_ARTIFACTS.map((name) => join(screenshotsBaseDir, name))
   const fmt = spawnSync('pnpm', ['exec', 'oxfmt', ...paths], { cwd: desktopDir, stdio: 'inherit' })
   if (fmt.status !== 0) {
     console.warn(
@@ -249,6 +264,42 @@ function formatTrackedArtifacts(): void {
     )
   }
 }
+
+/** One launch with a mock the app reads at startup, and the surfaces only that launch can stage. */
+interface MockPass {
+  env: Record<string, string>
+  label: string
+  surfaces: string[]
+}
+
+/**
+ * PER-LAUNCH mock passes. Each carries an env the app reads once at startup,
+ * and the spec (keyed by `CMDR_I18N_CAPTURE_PASS`) captures only that pass's
+ * surface and MERGES into the report the main pass wrote. The E2E binary
+ * honors both mocks: `CMDR_MOCK_LICENSE` compiles into `playwright-e2e` builds,
+ * and `CMDR_MOCK_FDA` into every build. `CMDR_MOCK_LICENSE` values per
+ * `app_status.rs::get_mock_status`.
+ *
+ * `surfaces` is what each pass MUST end up contributing to the report. It's the
+ * completeness contract: these launches are the only way their surfaces can be
+ * captured, so a pass that silently doesn't run is otherwise invisible in a
+ * green report. Keep it in sync when a pass gains or loses a surface.
+ */
+const MOCK_PASSES: MockPass[] = [
+  // License states (paid About, perpetual About, commercial reminder, expired).
+  { env: { CMDR_MOCK_LICENSE: 'commercial' }, label: 'license:commercial', surfaces: ['about-commercial'] },
+  { env: { CMDR_MOCK_LICENSE: 'perpetual' }, label: 'license:perpetual', surfaces: ['about-perpetual'] },
+  { env: { CMDR_MOCK_LICENSE: 'personal_reminder' }, label: 'license:reminder', surfaces: ['commercial-reminder'] },
+  { env: { CMDR_MOCK_LICENSE: 'expired' }, label: 'license:expired', surfaces: ['expiration'] },
+  // FDA-variant onboarding step 1 (the default macOS launch already grants FDA,
+  // so these drive the not-yet-granted / denied banner copy).
+  ...(host.hasFullDiskAccess
+    ? [
+        { env: { CMDR_MOCK_FDA: 'notgranted' }, label: 'fda:notgranted', surfaces: ['onboarding-fda-notgranted'] },
+        { env: { CMDR_MOCK_FDA: 'denied' }, label: 'fda:denied', surfaces: ['onboarding-fda-denied'] },
+      ]
+    : []),
+]
 
 async function main() {
   // Coexisting with a running Cmdr is safe (PID-scoped teardown, window-ID-scoped
@@ -279,7 +330,7 @@ async function main() {
   // this can't launch a stale one. It carries everything the special surfaces
   // need: `playwright-e2e` (the capture sink, E2E IPC, the `CMDR_MOCK_LICENSE`
   // mock) and `virtual-mtp` (the fake device behind the MTP surfaces).
-  const binary = ensureE2eBinary('[i18n-capture]')
+  const binary = host.binary('[i18n-capture]')
 
   // Fresh fixtures so the panes have predictable content for the screenshot.
   // This dynamically imports a sibling `.ts` module; Node 25 strips its types
@@ -340,33 +391,11 @@ async function main() {
     return
   }
 
-  // PER-LAUNCH mock passes. Each carries an env the app reads once at startup,
-  // and the spec (keyed by `CMDR_I18N_CAPTURE_PASS`) captures only that pass's
-  // surface and MERGES into the report the main pass wrote. The E2E binary
-  // honors both mocks: `CMDR_MOCK_LICENSE` compiles into `playwright-e2e` builds,
-  // and `CMDR_MOCK_FDA` into every build. `CMDR_MOCK_LICENSE` values per
-  // `app_status.rs::get_mock_status`.
-  //
-  // `surfaces` is what each pass MUST end up contributing to the report. It's the
-  // completeness contract: these launches are the only way their surfaces can be
-  // captured, so a pass that silently doesn't run is otherwise invisible in a
-  // green report. Keep it in sync when a pass gains or loses a surface.
-  const passes: { env: Record<string, string>; label: string; surfaces: string[] }[] = [
-    // License states (paid About, perpetual About, commercial reminder, expired).
-    { env: { CMDR_MOCK_LICENSE: 'commercial' }, label: 'license:commercial', surfaces: ['about-commercial'] },
-    { env: { CMDR_MOCK_LICENSE: 'perpetual' }, label: 'license:perpetual', surfaces: ['about-perpetual'] },
-    { env: { CMDR_MOCK_LICENSE: 'personal_reminder' }, label: 'license:reminder', surfaces: ['commercial-reminder'] },
-    { env: { CMDR_MOCK_LICENSE: 'expired' }, label: 'license:expired', surfaces: ['expiration'] },
-    // FDA-variant onboarding step 1 (the default macOS launch already grants FDA,
-    // so these drive the not-yet-granted / denied banner copy).
-    { env: { CMDR_MOCK_FDA: 'notgranted' }, label: 'fda:notgranted', surfaces: ['onboarding-fda-notgranted'] },
-    { env: { CMDR_MOCK_FDA: 'denied' }, label: 'fda:denied', surfaces: ['onboarding-fda-denied'] },
-  ]
   // Run every pass even if one fails: a single broken pass must not abort the
   // others (each pass MERGES into the report, so partial progress is kept). A
   // failed Playwright run throws out of `launchAndCapture`; catch it, record the
   // pass, and continue. We surface the failures (non-zero exit) at the very end.
-  for (const { env: passEnv, label } of passes) {
+  for (const { env: passEnv, label } of MOCK_PASSES) {
     try {
       await launchAndCapture(binary, startPath, { ...passEnv, CMDR_I18N_CAPTURE_PASS: label }, label)
     } catch (e) {
@@ -375,11 +404,13 @@ async function main() {
     }
   }
 
-  assertRunIsComplete(passes, runStartedAtMs, failedPasses)
+  assertRunIsComplete(MOCK_PASSES, runStartedAtMs, failedPasses)
 
   if (failedPasses.length > 0) {
     throw new Error(`capture passes failed: ${failedPasses.join(', ')}`)
   }
+
+  if (host.supplement !== null) keepOwnTextOnly(host.supplement)
 
   // Complete and green: the rewritten report and skip list describe what this run
   // actually photographed, so they stay.
@@ -387,15 +418,53 @@ async function main() {
   stopwatch.recordSuccess()
 
   formatTrackedArtifacts()
-  // The PNGs are gitignored, so in a worktree they'd go with it. Copy this green run's set into
-  // the main clone's folder, the machine-wide store (`screenshot-store.ts`).
+  publishToStore()
+  console.log('[i18n-capture] done. Next: `pnpm i18n:couple` to write the couplings.')
+}
+
+/**
+ * The PNGs are gitignored, so in a worktree they'd go with it. Copies this green run's set into the
+ * main clone's folder, the machine-wide store (`screenshot-store.ts`). A container sees no main
+ * clone, so a supplement's launcher publishes from outside it (`publish-screenshots.ts`).
+ */
+function publishToStore(): void {
+  if (host.supplement !== null) return
   const published = publishScreenshots(screenshotsBaseDir, screenshotStoreDir())
   if (published > 0) {
     console.log(
       `[i18n-capture] copied ${String(published)} screenshot(s) into the main clone's store, so they outlive this worktree.`,
     )
   }
-  console.log('[i18n-capture] done. Next: `pnpm i18n:couple` to write @key.screenshot couplings.')
+}
+
+/**
+ * Cuts a finished supplement run down to what it's for: the surfaces that SHOW a text reading
+ * differently on this system. First by what each looked up, then by what OCR finds in the picture,
+ * the same judgment the coupler makes. Every other picture and its report entry goes.
+ */
+function keepOwnTextOnly(platform: SupplementPlatform): void {
+  const report = JSON.parse(readFileSync(reportPath, 'utf8')) as CaptureReport
+  const { messages } = mergeCatalogFiles(readLocaleFiles(BASE_LOCALE))
+  const candidates = trimToOwnText(report, messages, platform)
+  const imagesOf = (surfaces: CaptureReport): string[] => [
+    ...new Set(Object.values(surfaces).map(({ screenshot }) => screenshot)),
+  ]
+  const log = (line: string): void => {
+    console.log(`[ocr] ${line}`)
+  }
+  const read = refreshOcrText(screenshotsBaseDir, imagesOf(candidates), {}, log, readWithTesseract)
+  const kept = keepPlaced(candidates, placeSupplementKeys(candidates, read, messages, platform), platform)
+  const images = imagesOf(kept)
+  for (const name of readdirSync(screenshotsBaseDir)) {
+    if (name.endsWith('.png') && !images.includes(name)) rmSync(join(screenshotsBaseDir, name))
+  }
+  writeFileSync(reportPath, JSON.stringify(kept, null, 2) + '\n')
+  const ocrText = mergeOcrText(images, read, {})
+  writeFileSync(join(screenshotsBaseDir, 'ocr-text.json'), JSON.stringify(ocrText, null, 2) + '\n')
+  console.log(
+    `[i18n-capture] kept ${String(images.length)} of ${String(imagesOf(report).length)} pictures: ` +
+      `the ones showing a text ${platform.name} reads differently from macOS.`,
+  )
 }
 
 /**
@@ -417,11 +486,7 @@ async function main() {
  * Adds to `failedPasses` rather than throwing, so the caller reports every
  * problem at once instead of one per re-run.
  */
-function assertRunIsComplete(
-  passes: { label: string; surfaces: string[] }[],
-  runStartedAtMs: number,
-  failedPasses: string[],
-): void {
+function assertRunIsComplete(passes: readonly MockPass[], runStartedAtMs: number, failedPasses: string[]): void {
   let report: Record<string, { screenshot: string }>
   try {
     report = JSON.parse(readFileSync(reportPath, 'utf8')) as Record<string, { screenshot: string }>
@@ -476,16 +541,16 @@ async function launchAndCapture(
   // on where `/mcp` lives (mirrors what the standard E2E launcher passes). An E2E
   // binary is a release build, so MCP is off by default: `CMDR_MCP_ENABLED=1`
   // turns it on, and discovery needs the known port.
-  const mcpPort = await reserveFreePort()
+  const mcpPort = await host.mcpPort()
   const mcpEnv = { CMDR_MCP_PORT: String(mcpPort), CMDR_MCP_ENABLED: '1' }
 
   console.log(`[i18n-capture] launching app (${passLabel}); MCP port ${String(mcpPort)}…`)
-  // The locale args make this an en-US machine for this process alone, so the
+  // On macOS, the locale args make this an en-US machine for this process alone, so the
   // shots carry US dates and number grouping whatever the developer's region is.
   // See `test/e2e-shared/pin-locale.ts`.
   // Before the spread below: this is also what puts `CMDR_MANAGED_PREFS_FILE` on `process.env`.
   const dataDir = ensureCaptureDataDir()
-  appProc = spawn(binary, [...EN_US_LOCALE_ARGS, ...OVERLAY_SCROLLBAR_ARGS], {
+  appProc = spawn(binary, [...host.launchArgs], {
     cwd: desktopDir,
     stdio: 'inherit',
     env: {
@@ -530,6 +595,7 @@ async function launchAndCapture(
         ...process.env,
         CMDR_E2E_START_PATH: startPath,
         CMDR_E2E_SHARD_KIND: 'i18n-capture',
+        CMDR_I18N_CAPTURE_PLATFORM: host.supplement?.id ?? '',
         CMDR_PLAYWRIGHT_SOCKET: socket,
         ...mcpEnv,
         ...extraEnv,
