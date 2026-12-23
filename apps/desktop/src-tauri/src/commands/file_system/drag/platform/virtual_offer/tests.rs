@@ -381,7 +381,7 @@ async fn an_archives_links_stay_out_of_the_offer_and_are_named() {
     let resolve = move |_: &AppPath| Some(Arc::clone(&volume));
     let inside = |name: &str| {
         archive
-            .join(&*cmdr_fs::app_path::AppName::from_listed_text(name).expect("a name"))
+            .join(&cmdr_fs::app_path::AppName::from_listed_text(name).expect("a name"))
             .expect("joins")
     };
 

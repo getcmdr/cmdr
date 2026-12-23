@@ -42,7 +42,7 @@ impl Drag {
         let mut source = archive;
         for name in inner.split('/') {
             source = source
-                .join(&*cmdr_fs::app_path::AppName::from_listed_text(name).expect("a plain name"))
+                .join(&cmdr_fs::app_path::AppName::from_listed_text(name).expect("a plain name"))
                 .expect("joins");
         }
         fulfill_with_resolver(&ArchiveResolver(volume), "zip", &source, &self.dropped(leaf)).await
