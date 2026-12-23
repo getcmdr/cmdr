@@ -4,6 +4,11 @@
 //! selection and mandatory per-line PII redaction. See the resource entry in
 //! [`super::get_all_resources`] for the query syntax.
 
+use std::borrow::Cow;
+use std::sync::LazyLock;
+
+use regex::{Captures, Regex};
+
 use super::{ResourceError, parse_query};
 use crate::security_log::ContentTool;
 use crate::tools::sensitive::{Protected, note_refusal, refuse_private_key_text};
@@ -121,12 +126,44 @@ pub fn select_log_lines(text: &str, skip_partial_first: bool, opts: &LogOptions)
             break;
         }
         let redacted = crate::redact::redact_line(line);
+        let redacted = without_opened_folders(&redacted);
         if opts.filter.as_deref().is_none_or(|filter| redacted.contains(filter)) {
             picked.push(redacted.into_owned());
         }
     }
     picked.reverse();
     picked.join("\n")
+}
+
+/// A redacted line with every path that ends at a folder the redactor still names (`$HOME`,
+/// `$HOME/Documents`, `/Applications`) as `<dir>`. Opening a folder in a pane logs its path, so a
+/// name there would let an agent count and date someone's visits to it (`docs/security.md`
+/// § Folder-importance visit signal). ❗ It goes by the path's shape, ❌ never by which code wrote the
+/// line, so a new line about an opened folder is covered. A name further up a path stays.
+fn without_opened_folders(redacted: &str) -> Cow<'_, str> {
+    static PATH: LazyLock<Regex> = LazyLock::new(|| {
+        let segment = r#"(?:Application Support|(?:<[^>]*>|[^\s/\\"'<>()\[\]{},;:])+)"#;
+        let path = format!(r"(?:\$HOME|[A-Za-z]:)?(?:[/\\]{segment}?)+|\$HOME");
+        Regex::new(&format!(r#"(^|[\s="'(\[{{,])({path})"#)).expect("a valid pattern")
+    });
+    PATH.replace_all(redacted, |found: &Captures<'_>| {
+        let (before, path) = (&found[1], &found[2]);
+        let folder = path.trim_end_matches(['/', '\\']);
+        let named = match folder.rsplit(['/', '\\']).next().unwrap_or_default() {
+            // The root itself, unless it's a slash in a sentence (`3 / 10`).
+            "" => {
+                let label = &redacted[..found.get(2).map_or(0, |path| path.start())];
+                !before.starts_with(char::is_whitespace) || label.trim_end().ends_with(':')
+            }
+            // A placeholder names nothing, and a dot past the end of a sentence means a file.
+            last => !last.contains('<') && !last.trim_end_matches('.').contains('.'),
+        };
+        if named {
+            format!("{before}<dir>")
+        } else {
+            format!("{before}{path}")
+        }
+    })
 }
 
 /// Returns true when `line`'s leading ISO-8601 timestamp is strictly greater
