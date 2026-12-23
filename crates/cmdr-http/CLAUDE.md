@@ -23,7 +23,7 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
   can't reach this Mac's own `127.0.0.1` (the local llama-server, Ollama, LM Studio).
 - ❗ **Order**: local → `NO_PROXY` (direct, past every proxy) → `HTTP(S)_PROXY` / `ALL_PROXY` → macOS. Same variable
   names and precedence as reqwest's own reader, so an env setup that worked before still works. ❗ A broken address in
-  one is refused, ❌ never direct, and its value (a password!) never logged.
+  one is refused, ❌ never direct, and its value (a password!) never logged. GNOME's `socks://` means `socks5h://`.
 - **Adding `Proxy::custom` switches reqwest's own system-proxy reader off** (`ClientBuilder::proxy`), so this closure is
   the whole decision. Calling `.proxy()` or `.no_proxy()` again on top of `client_builder()` silently changes it.
 - **macOS answers via `CFNetworkCopyProxiesForURL`** (Safari's call), so the bypass list and "Exclude simple hostnames"

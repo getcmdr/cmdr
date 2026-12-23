@@ -61,6 +61,30 @@ fn a_socks_variable_keeps_its_scheme_and_so_its_dns_choice() {
     assert_eq!(route(&env, "http://example.com"), proxy("socks5://socks.corp"));
 }
 
+/// GNOME Terminal exports `ALL_PROXY=socks://host:port/` for a SOCKS proxy from the settings, and
+/// GNOME itself speaks SOCKS5 to that proxy first, names included.
+#[test]
+fn a_socks_address_without_a_version_means_socks5_with_the_proxy_resolving_names() {
+    for (value, expected) in [
+        ("socks://proxy.corp:1080/", "socks5h://proxy.corp:1080/"),
+        ("SOCKS://[2001:db8::1]:9050", "socks5h://[2001:db8::1]:9050"),
+        (
+            "socks://test_user_1:p%40ss@proxy.corp",
+            "socks5h://test_user_1:p%40ss@proxy.corp",
+        ),
+    ] {
+        assert_each_variable(value, proxy(expected));
+    }
+    // Still held to the check every address passes.
+    for value in [
+        "socks://",
+        "socks://::1:1080/",
+        "socks://test_user_1:12/ss@proxy.corp:1080",
+    ] {
+        assert_each_variable(value, UNREADABLE);
+    }
+}
+
 /// Every variable, on every scheme it decides for, in both spellings.
 const VARIABLES: [(&str, &[&str]); 6] = [
     ("HTTPS_PROXY", &["https"]),
@@ -98,7 +122,7 @@ fn an_address_reqwest_cant_use_is_refused_in_each_variable() {
         "http://{proxy}:3128",
         "socks5h://prøxy.corp:1080",
         // Proxy types reqwest doesn't speak.
-        "socks://proxy.corp:1080",
+        "socks6://proxy.corp:1080",
         "ftp://proxy.corp:21",
         "htp://proxy.corp:3128",
     ] {

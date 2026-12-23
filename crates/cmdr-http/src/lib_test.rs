@@ -254,6 +254,33 @@ async fn an_environment_socks_proxy_signs_in_with_its_credentials() {
     );
 }
 
+/// The address GNOME Terminal exports, trailing slash and all, reaches a SOCKS5 server with the name
+/// unresolved. ❌ Never direct, which is what reqwest alone makes of `socks://`.
+#[tokio::test]
+async fn gnomes_socks_variable_carries_the_request_and_resolves_the_name() {
+    let (socks, seen) = socks_server().await;
+    let client = builder_with(
+        env(&[("ALL_PROXY", &format!("socks://{socks}/"))]),
+        Arc::new(FixedSystem(Route::Direct)),
+    )
+    .build()
+    .expect("a client");
+
+    assert_eq!(
+        body(&client, "http://cmdr.invalid/g")
+            .await
+            .expect("the answer through the tunnel"),
+        "via socks"
+    );
+    assert_eq!(
+        *seen.lock().expect("an unpoisoned test log"),
+        [SocksAsk {
+            credentials: None,
+            target: "name cmdr.invalid:80".into(),
+        }]
+    );
+}
+
 /// ❗ The other half of refusing: what the check in `entries.rs` lets through, reqwest takes. Every
 /// printable character in a password either reaches the proxy or is refused, ❌ never goes direct.
 #[tokio::test]
@@ -449,7 +476,7 @@ async fn a_proxy_address_reqwest_cant_use_never_goes_direct() {
         "http://test_user_1:p#ss@proxy.test:9",
         "socks5h://prøxy.test:9",
         "socks5://",
-        "socks://proxy.test:9",
+        "socks://proxy.test:notaport",
         "ftp://proxy.test:9",
     ] {
         for variable in ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {

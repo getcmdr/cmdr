@@ -1,9 +1,10 @@
 //! The `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` environment variables, read once.
 //!
 //! Same names, precedence, and lowercase twins as reqwest's own reader (hyper-util's
-//! `Matcher::from_env`), so a setup that worked before this crate keeps working. One
-//! difference: an address reqwest can't use is refused, ❌ not read as "no proxy". A GUI app rarely
-//! has them (launchd doesn't pass a shell's), but `launchctl setenv` and a Terminal launch do.
+//! `Matcher::from_env`), so a setup that worked before this crate keeps working. Two
+//! differences: an address reqwest can't use is refused, ❌ not read as "no proxy", and `socks://`
+//! means `socks5h://`. A GUI app rarely has them (launchd doesn't pass a shell's), but
+//! `launchctl setenv` and a Terminal launch do.
 
 use std::ffi::{OsStr, OsString};
 use std::net::IpAddr;
@@ -92,12 +93,14 @@ impl EnvProxies {
     }
 }
 
-/// `proxy.corp:3128` means `http://proxy.corp:3128`, as in curl and reqwest.
+/// `proxy.corp:3128` means `http://proxy.corp:3128`, as in curl and reqwest. ❗ And `socks://`
+/// means `socks5h://`: GNOME Terminal writes a SOCKS proxy that way, and reqwest reads it as "no
+/// proxy" (`DETAILS.md` § "`socks://`").
 fn with_scheme(value: &str) -> String {
-    if value.contains("://") {
-        value.to_string()
-    } else {
-        format!("http://{value}")
+    match value.split_once("://") {
+        None => format!("http://{value}"),
+        Some((scheme, address)) if scheme.eq_ignore_ascii_case("socks") => format!("socks5h://{address}"),
+        Some(_) => value.to_string(),
     }
 }
 
