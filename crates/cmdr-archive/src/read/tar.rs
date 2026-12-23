@@ -155,6 +155,7 @@ pub(super) fn parse(
         }
 
         let xattrs = pax_xattrs(&mut entry, &mut xattr_budget);
+        let entry_size = entry.size();
         let header = entry.header();
 
         // The stand-in for a name that isn't UTF-8 keeps every ASCII byte in
@@ -181,7 +182,8 @@ pub(super) fn parse(
         // symlink is never a dir. Everything else (regular, hardlink, device,
         // fifo) is a browsable file — special files carry no data (size 0).
         let is_dir = !is_symlink && (entry_type.is_dir() || name.ends_with('/'));
-        let size = if is_dir { 0 } else { header.size()? };
+        // The entry's, ❌ never the header's: a pax record overrides that past 8 GiB.
+        let size = if is_dir { 0 } else { entry_size };
         let modified = header.mtime().ok().and_then(|m| i64::try_from(m).ok());
         // Every tar header carries a mode field; a header too damaged to parse
         // one answers `None` rather than a plausible default. Only the low nine
