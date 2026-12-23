@@ -16,6 +16,7 @@ use super::super::super::target_binding::TargetExpectation;
 use super::super::super::transfer::volume::{OtherCopies, copy_would_land_nothing};
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
+use super::super::plan::Replacement;
 use super::{CopyBatch, DeleteItem, Ending, Plan, Runner};
 
 impl Runner {
@@ -70,6 +71,79 @@ impl Runner {
             }
         }
         Ok(Some(why))
+    }
+
+    /// Runs `replacements` one after the other, and answers what ends the run, if anything does.
+    /// `held` names the ones that would land nothing, each with why.
+    ///
+    /// Each is asked again as its turn comes: the run may have copied for hours since the start, and
+    /// a link may lead somewhere else by now, or its target be gone. One that leads nowhere yet may
+    /// lead into what a later replacement brings (`Headers` into a new `Versions/Current`), so it's
+    /// asked once more after the others.
+    pub(super) async fn replace_each(
+        &mut self,
+        replacements: &[Replacement],
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
+        let mut replaced = 0;
+        let mut waiting = Vec::new();
+        for unit in replacements {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            let why = match held.get(&unit.place) {
+                Some(why) => Some(*why),
+                None => match self.lands_nothing_now(unit).await {
+                    Ok(Some(why @ (SkipReason::BrokenLink | SkipReason::UnverifiablePrecondition))) => {
+                        waiting.push((unit, why, replaced));
+                        continue;
+                    }
+                    Ok(why) => why,
+                    Err(ending) => return Some(ending),
+                },
+            };
+            replaced += usize::from(why.is_none());
+            if let Some(ending) = self.replace_or_leave(unit, held, why).await {
+                return Some(ending);
+            }
+        }
+        for (unit, why, replaced_then) in waiting {
+            if self.state.stop_or_park_async().await {
+                return Some(Ending::Cancelled);
+            }
+            let why = if replaced == replaced_then {
+                Some(why)
+            } else {
+                match self.lands_nothing_now(unit).await {
+                    Ok(why) => why,
+                    Err(ending) => return Some(ending),
+                }
+            };
+            replaced += usize::from(why.is_none());
+            if let Some(ending) = self.replace_or_leave(unit, held, why).await {
+                return Some(ending);
+            }
+        }
+        None
+    }
+
+    /// Replaces the old entry of `unit`, or leaves it for `why`.
+    async fn replace_or_leave(
+        &mut self,
+        unit: &Replacement,
+        held: &HashMap<AppPathBuf, SkipReason>,
+        why: Option<SkipReason>,
+    ) -> Option<Ending> {
+        match why {
+            Some(why) => self.leave_old(unit, why).await,
+            None => self.replace(unit, held).await,
+        }
+    }
+
+    /// Why the copies of `unit` would land nothing, with the run's plain copies in place.
+    async fn lands_nothing_now(&self, unit: &Replacement) -> Result<Option<SkipReason>, Ending> {
+        self.why_it_lands_nothing(unit.batches.iter(), &unit.place, OtherCopies::Landed)
+            .await
     }
 
     /// The replaced places that are empty now: their copies may land.
