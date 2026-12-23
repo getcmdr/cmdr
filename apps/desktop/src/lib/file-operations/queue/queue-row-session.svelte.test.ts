@@ -345,6 +345,7 @@ describe('a row parked on a clash', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     )
@@ -366,6 +367,7 @@ describe('a row parked on a clash', () => {
           openingSource: false,
           sourceInboundBytesPerSecond: null,
           reconnectingVolume: null,
+          itemsInUse: null,
         },
       }),
     )

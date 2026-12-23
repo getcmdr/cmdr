@@ -20,6 +20,7 @@ function activity(over: Partial<TransferActivity> = {}): TransferActivity {
     openingSource: false,
     sourceInboundBytesPerSecond: null,
     reconnectingVolume: null,
+    itemsInUse: null,
     ...over,
   }
 }
@@ -156,6 +157,17 @@ describe('waitLineFor', () => {
     })
   })
 
+  // #2230: an undo gives a file something else holds a moment. The bar stands still
+  // meanwhile, so the line says which file, or how many.
+  it('names the file an undo waits for, or counts them, and never calls that a stall', () => {
+    const one = activity({ waitingOn: 'inUse', itemsInUse: { name: 'photo-005.bin', count: 1 }, stillForSeconds: 60 })
+    expect(waitLineFor(one)).toEqual({ kind: 'inUse', name: 'photo-005.bin', count: 1 })
+    expect(stallNoticeFor(one)).toBeNull()
+
+    const several = activity({ waitingOn: 'inUse', itemsInUse: { name: null, count: 3 } })
+    expect(waitLineFor(several)).toEqual({ kind: 'inUse', name: null, count: 3 })
+  })
+
   it('puts the volume coming back ahead of an opening or a trickle under it', () => {
     // Nothing arrives from a volume that's gone, whatever a stale reading says.
     expect(
@@ -163,6 +175,7 @@ describe('waitLineFor', () => {
         activity({
           waitingOn: 'reconnecting',
           reconnectingVolume: 'Testnas',
+          itemsInUse: null,
           openingSource: true,
           sourceInboundBytesPerSecond: 5,
         }),

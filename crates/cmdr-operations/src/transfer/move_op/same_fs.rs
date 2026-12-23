@@ -433,12 +433,35 @@ pub(super) fn move_with_rename(
     })();
     clock.lap("the renames");
 
+    // A move back is instant and reports nothing, except while an item is in use: then it
+    // says which one, from the count the renames stopped at.
+    let put_back = |move_tx: &mut MoveTransaction, files_done: usize| {
+        let wind_down = WindDown::of(state);
+        let stands = || {
+            WriteProgressEvent::new(
+                operation_id.to_string(),
+                WriteOperationType::Move,
+                WriteOperationPhase::RollingBack,
+                None,
+                files_done + already_in_place,
+                total_items,
+                0,
+                0,
+            )
+        };
+        move_tx
+            .rollback(&wind_down, |in_use| {
+                wind_down.report_waiting(events, in_use, Some(stands()));
+            })
+            .into_cancel_rollback()
+    };
+
     // Handle cancellation: emit write-cancelled so the frontend can close the dialog.
     // The outer start_write_operation wrapper treats Cancelled as "already handled",
     // so we must emit the event here.
     if let Err(WriteOperationError::Cancelled { .. }) = &result {
         let rollback = match state.intent().load() {
-            OperationIntent::RollingBack => move_tx.rollback(&WindDown::of(state)).into_cancel_rollback(),
+            OperationIntent::RollingBack => put_back(&mut move_tx, files_done),
             _ => CancelRollback::none(),
         };
 
@@ -468,7 +491,7 @@ pub(super) fn move_with_rename(
             operation_id,
             move_tx.renamed_items().count()
         );
-        let rollback = move_tx.rollback(&WindDown::of(state)).into_cancel_rollback();
+        let rollback = put_back(&mut move_tx, files_done);
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,

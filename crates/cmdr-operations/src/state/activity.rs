@@ -3,9 +3,12 @@
 //!
 //! An operation with an in-flight table (a cross-volume transfer) is answered
 //! by the transfer probe; one without answers for itself off the waits it can
-//! name on its own: a pause, an unanswered question, and a volume it's waiting on to
-//! come back. Read in the same order the probe reads them, so the two can't
+//! name on its own: a pause, an unanswered question, a volume it's waiting on to come
+//! back, and an item in use its undo gives a moment. Read in the same order the probe reads them, so the two can't
 //! classify one wait two ways.
+
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::rollback::ItemsInUse;
 
 use super::{TransferActivity, TransferWaitReason, WriteOperationState, WriteProgressEvent};
 
@@ -45,6 +48,7 @@ impl WriteOperationState {
             opening_source: false,
             source_inbound_bytes_per_second: None,
             reconnecting_volume: self.reconnecting_volume(waiting_on),
+            items_in_use: self.items_in_use(waiting_on),
         })
     }
 
@@ -68,12 +72,33 @@ impl WriteOperationState {
         self.conflict_slot.is_awaiting() || self.locked_sources.is_awaiting() || self.unopenable_archive.is_awaiting()
     }
 
+    /// The items named on an activity whose wait is [`TransferWaitReason::InUse`], on the
+    /// same terms as [`reconnecting_volume`](Self::reconnecting_volume).
+    pub(crate) fn items_in_use(&self, waiting_on: TransferWaitReason) -> Option<ItemsInUse> {
+        if waiting_on == TransferWaitReason::InUse {
+            self.in_use.lock_ignore_poison().clone()
+        } else {
+            None
+        }
+    }
+
+    /// Whether this operation's undo is giving items in use a moment.
+    pub(crate) fn waits_for_items_in_use(&self) -> bool {
+        self.in_use.lock_ignore_poison().is_some()
+    }
+
+    /// What this operation's undo waits for from now on, `None` once it doesn't. The caller
+    /// sends the frame that says so.
+    pub(crate) fn set_items_in_use(&self, in_use: Option<ItemsInUse>) {
+        *self.in_use.lock_ignore_poison() = in_use;
+    }
+
     /// The wait an operation can name without an in-flight table: the two parks
-    /// that hold for somebody's decision, and a volume it's waiting on to come
-    /// back.
+    /// that hold for somebody's decision, a volume it's waiting on to come back,
+    /// and an item in use its undo is giving a moment.
     ///
-    /// All three are the ones the human-wait clock tracks
-    /// ([`human_wait`](super::super::human_wait)), read in the same order
+    /// The first three are the ones the human-wait clock tracks
+    /// ([`human_wait`](super::super::human_wait)). All are read in the same order
     /// `transfer_probe::wait_reason` reads them, so an operation with an
     /// in-flight table and one without classify the same wait the same way.
     fn decision_wait(&self) -> Option<TransferWaitReason> {
@@ -85,6 +110,9 @@ impl WriteOperationState {
         }
         if self.outage.waiting_for().is_some() {
             return Some(TransferWaitReason::Reconnecting);
+        }
+        if self.waits_for_items_in_use() {
+            return Some(TransferWaitReason::InUse);
         }
         None
     }

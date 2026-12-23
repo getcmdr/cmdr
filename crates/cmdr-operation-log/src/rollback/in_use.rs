@@ -4,7 +4,8 @@
 //!
 //! Both reversal families use the same waits ([`InUseWaits`]): the
 //! journal-driven one through [`reverse_with_retries`] and [`HeldBack`], the in-flight one
-//! a cancel runs in `cmdr_operations::reversal`. Two chances per item: a few tries on the
+//! a cancel runs in `cmdr_operations::reversal`. What a person reads during them is
+//! [`WaitNotice`]'s. Two chances per item: a few tries on the
 //! spot, then one more once every other file is done, before the folders go.
 //!
 //! ❗ **A retry is the whole item again**, recheck first, ❌ never the bare act: someone who
@@ -27,7 +28,9 @@ use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
 use super::originals::OriginalChecks;
-use super::{ItemResult, RollbackRunner, VolumeLookup, is_created_in_place, item_action};
+use super::target::{removal_target, stored_leaf};
+use super::wait_notice::{Held, ItemsInUse, WaitNotice};
+use super::{ItemResult, RollbackRunner, VolumeLookup, is_created_in_place, item_action, sweeps_folders_last};
 
 /// The waits before an item's second, third, and fourth try.
 const WAITS: [Duration; 3] = [
@@ -49,25 +52,44 @@ const STOP_CHECK: Duration = Duration::from_millis(25);
 /// so an operation of a million rows on a drive that calls everything busy stays bounded.
 const HELD_BACK_CAP: usize = 10_000;
 
-/// The waiting one phase of a reversal still has left.
-#[derive(Debug)]
-pub struct InUseWaits {
-    left: Duration,
+/// Which of its three allowances a wait comes off, so files that were all in use can't leave the
+/// others without a second try.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WaitPhase {
+    /// The files, and whatever else is undone in its own place in the order.
+    Files,
+    /// The folders, swept once the files are done.
+    Folders,
+    /// A rotation's items, on their way back out of a private name. ❗ Never the files' waiting: an
+    /// undo that waited that out would give up on a hidden item at once.
+    WayBack,
+}
+
+/// The waiting of one whole reversal: how much of it is left, and what a person reads
+/// meanwhile ([`WaitNotice`]).
+pub struct InUseWaits<'a> {
+    files_left: Duration,
+    folders_left: Duration,
+    way_back_left: Duration,
     /// Whether a pause parks the run between two tries. ❗ Not while a rotation's item sits on its
     /// private name, which a pause would hide for as long as it lasts.
     parks: bool,
+    notice: WaitNotice<'a>,
 }
 
-impl Default for InUseWaits {
-    fn default() -> Self {
+impl<'a> InUseWaits<'a> {
+    /// A run that hasn't waited yet. `tell` hears what it waits for once that's worth
+    /// saying, and `None` when that wait is over.
+    pub fn telling(tell: impl Fn(Option<ItemsInUse>) + Send + Sync + 'a) -> Self {
         Self {
-            left: WAIT_ALLOWANCE,
+            files_left: WAIT_ALLOWANCE,
+            folders_left: WAIT_ALLOWANCE,
+            way_back_left: WAIT_ALLOWANCE,
             parks: true,
+            notice: WaitNotice::new(tell),
         }
     }
-}
 
-impl InUseWaits {
     /// Whether a pause may park the tries that follow.
     pub(super) fn set_parks(&mut self, parks: bool) {
         self.parks = parks;
@@ -76,12 +98,17 @@ impl InUseWaits {
     /// How long to wait before trying an item again that came to `result` after `retries`
     /// retries. `None` when nothing holds it (it's decided), and once the item had its tries
     /// or the phase its waiting.
-    pub fn before_retry(&mut self, result: &ItemResult, retries: usize) -> Option<Duration> {
+    fn before_retry(&mut self, phase: WaitPhase, result: &ItemResult, retries: usize) -> Option<Duration> {
         if !is_in_use(result) {
             return None;
         }
         let wait = *WAITS.get(retries)?;
-        self.left = self.left.checked_sub(wait)?;
+        let left = match phase {
+            WaitPhase::Files => &mut self.files_left,
+            WaitPhase::Folders => &mut self.folders_left,
+            WaitPhase::WayBack => &mut self.way_back_left,
+        };
+        *left = left.checked_sub(wait)?;
         Some(wait)
     }
 
@@ -91,16 +118,115 @@ impl InUseWaits {
     /// operation its waiting.
     pub fn before_put_back(&mut self, retries: usize) -> Option<Duration> {
         let wait = *WAITS.iter().chain([&SETTLE]).nth(retries)?;
-        self.left = self.left.checked_sub(wait)?;
+        self.files_left = self.files_left.checked_sub(wait)?;
         Some(wait)
     }
 
-    /// Wait `wait` out, or until `stop` answers `true`. Whether it was waited out.
+    /// Whether the item called `name`, which came to `result`, gets another try on the spot,
+    /// answered once the wait before it is over. `retries` counts them. `false` ends the
+    /// item's turn: it's decided, its tries or the waiting are used up, or `stop` said so.
+    ///
+    /// ❗ The caller's next try is the WHOLE item, its recheck included.
+    pub async fn again(
+        &mut self,
+        phase: WaitPhase,
+        name: impl FnOnce() -> String,
+        result: &ItemResult,
+        retries: &mut usize,
+        stop: &(dyn Fn() -> bool + Sync),
+    ) -> bool {
+        let again = match self.before_retry(phase, result, *retries) {
+            Some(wait) => {
+                *retries += 1;
+                self.wait(wait, self.notice.one_more(name()), stop).await
+            }
+            None => false,
+        };
+        if !again {
+            self.notice.over();
+        }
+        again
+    }
+
+    /// [`Self::again`] on a blocking thread, where the local engine's reversals run.
+    pub fn block_again(
+        &mut self,
+        phase: WaitPhase,
+        name: impl FnOnce() -> String,
+        result: &ItemResult,
+        retries: &mut usize,
+        stop: &dyn Fn() -> bool,
+    ) -> bool {
+        let again = match self.before_retry(phase, result, *retries) {
+            Some(wait) => {
+                *retries += 1;
+                self.block(wait, self.notice.one_more(name()), stop)
+            }
+            None => false,
+        };
+        if !again {
+            self.notice.over();
+        }
+        again
+    }
+
+    /// An item that's still in use was put off until the last try.
+    pub fn set_aside(&mut self) {
+        self.notice.set_aside += 1;
+    }
+
+    /// The one wait before the last try of everything set aside, `name` being the first of
+    /// it. Whether it was waited out.
+    pub async fn settle(&mut self, name: String, stop: &(dyn Fn() -> bool + Sync)) -> bool {
+        let held = self.notice.all_set_aside(name);
+        let waited_out = self.wait(SETTLE, held, stop).await;
+        self.notice.over();
+        waited_out
+    }
+
+    /// [`Self::settle`] on a blocking thread.
+    pub fn block_to_settle(&mut self, name: String, stop: &dyn Fn() -> bool) -> bool {
+        let held = self.notice.all_set_aside(name);
+        let waited_out = self.block(SETTLE, held, stop);
+        self.notice.over();
+        waited_out
+    }
+
+    /// Wait `wait` out for `held`, or until `stop` answers `true`. Whether it was waited out.
+    async fn wait(&mut self, wait: Duration, held: Held, stop: &(dyn Fn() -> bool + Sync)) -> bool {
+        let waited_out = Self::nap(wait, |elapsed| self.notice.waiting(elapsed, &held), stop).await;
+        if waited_out {
+            self.notice.waited_out(wait);
+        }
+        waited_out
+    }
+
+    /// [`Self::wait`] on a blocking thread.
+    fn block(&mut self, wait: Duration, held: Held, stop: &dyn Fn() -> bool) -> bool {
+        let waited_out = Self::block_nap(wait, |elapsed| self.notice.waiting(elapsed, &held), stop);
+        if waited_out {
+            self.notice.waited_out(wait);
+        }
+        waited_out
+    }
+
+    /// Wait `wait` out with no word to the person, or until `stop` answers `true`. Whether it
+    /// was waited out. For what [`Self::before_put_back`] allows.
+    pub async fn wait_quietly(wait: Duration, stop: &(dyn Fn() -> bool + Sync)) -> bool {
+        Self::nap(wait, |_| {}, stop).await
+    }
+
+    /// [`Self::wait_quietly`] on a blocking thread.
+    pub fn block_quietly(wait: Duration, stop: &dyn Fn() -> bool) -> bool {
+        Self::block_nap(wait, |_| {}, stop)
+    }
+
+    /// `look` hears how far into the wait it is, each time it looks for a stop.
     ///
     /// ❗ By the clock, ❌ never by adding up the naps: the OS stretches a short sleep in a
     /// low-priority or background process (25 ms took 160 ms on macOS 27, 2026-12-23), and
     /// forty of those make one second six.
-    pub async fn wait(wait: Duration, stop: &(dyn Fn() -> bool + Sync)) -> bool {
+    async fn nap(wait: Duration, mut look: impl FnMut(Duration), stop: &(dyn Fn() -> bool + Sync)) -> bool {
         let until = crate::rt::time::now() + wait;
         loop {
             if stop() {
@@ -110,12 +236,13 @@ impl InUseWaits {
             if left.is_zero() {
                 return true;
             }
+            look(wait.saturating_sub(left));
             crate::rt::time::sleep(left.min(STOP_CHECK)).await;
         }
     }
 
-    /// [`Self::wait`] on a blocking thread, where the local engine's reversals run.
-    pub fn block(wait: Duration, stop: &dyn Fn() -> bool) -> bool {
+    /// [`Self::nap`] on a blocking thread.
+    fn block_nap(wait: Duration, mut look: impl FnMut(Duration), stop: &dyn Fn() -> bool) -> bool {
         let until = crate::rt::now() + wait;
         loop {
             if stop() {
@@ -125,18 +252,16 @@ impl InUseWaits {
             if left.is_zero() {
                 return true;
             }
+            look(wait.saturating_sub(left));
             std::thread::sleep(left.min(STOP_CHECK));
         }
     }
+}
 
-    /// The one wait before the last try of what was held back.
-    pub async fn settle(stop: &(dyn Fn() -> bool + Sync)) -> bool {
-        Self::wait(SETTLE, stop).await
-    }
-
-    /// [`Self::settle`] on a blocking thread.
-    pub fn block_to_settle(stop: &dyn Fn() -> bool) -> bool {
-        Self::block(SETTLE, stop)
+/// Waits nobody is told about: an original on its way back to its name.
+impl Default for InUseWaits<'_> {
+    fn default() -> Self {
+        Self::telling(|_| {})
     }
 }
 
@@ -184,30 +309,38 @@ pub(super) async fn reverse_with_retries(
     unit: &RollbackUnit,
     originals: &mut OriginalChecks<'_>,
     last_try: &mut LastTry,
-    waits: &mut InUseWaits,
+    waits: &mut InUseWaits<'_>,
 ) -> ItemResult {
     let on_the_spot = matches!(Retries::of(kind, unit), Retries::NowAndLast | Retries::Now);
+    let phase = match unit.entry_type {
+        EntryType::Dir if sweeps_folders_last(kind) => WaitPhase::Folders,
+        _ => WaitPhase::Files,
+    };
+    let stop = || runner.should_stop();
     let mut retries = 0;
     loop {
         let result = reverse_item(volumes, runner, kind, unit, originals, last_try).await;
-        if !on_the_spot {
-            return result;
-        }
-        let Some(wait) = waits.before_retry(&result, retries) else {
-            return result;
-        };
-        retries += 1;
-        if !InUseWaits::wait(wait, &|| runner.should_stop()).await {
+        if !on_the_spot
+            || !waits
+                .again(phase, || held_name(unit), &result, &mut retries, &stop)
+                .await
+        {
             return result;
         }
         if waits.parks {
             runner.wait_while_paused().await;
         }
         if runner.should_stop() {
+            waits.notice.over();
             return result;
         }
         originals.links.forget();
     }
+}
+
+/// What a person knows `unit` by: the name it carries now.
+pub(super) fn held_name(unit: &RollbackUnit) -> String {
+    stored_leaf(removal_target(unit).1).unwrap_or_default()
 }
 
 /// The items still in use after their tries on the spot, waiting for the last one.
@@ -225,20 +358,23 @@ impl HeldBack {
         unit: RollbackUnit,
         last_try: LastTry,
         result: &ItemResult,
+        run_waits: &mut InUseWaits<'_>,
     ) -> Option<RollbackUnit> {
         let waits =
             self.units.len() < HELD_BACK_CAP && matches!(Retries::of(kind, &unit), Retries::NowAndLast | Retries::Last);
         match result {
             ItemResult::Skipped(reason) if waits && reason.is_in_use() => {
                 self.units.push((unit, last_try, *reason));
+                run_waits.set_aside();
                 None
             }
             _ => Some(unit),
         }
     }
 
-    pub(super) fn is_empty(&self) -> bool {
-        self.units.is_empty()
+    /// The first of them by name, or `None` when nothing is held back.
+    pub(super) fn first_name(&self) -> Option<String> {
+        self.units.first().map(|(unit, ..)| held_name(unit))
     }
 
     /// Each with what it was held back for.
@@ -251,29 +387,33 @@ impl HeldBack {
 mod tests {
     use super::*;
 
+    const IN_USE: ItemResult = ItemResult::Skipped(SkipReason::InUse);
+
     #[test]
     fn an_item_gets_three_retries_each_after_a_longer_wait() {
-        let mut waits = InUseWaits::default();
+        let mut waits = InUseWaits::telling(|_| {});
         let given: Vec<_> = (0..5)
-            .map_while(|retries| waits.before_retry(&ItemResult::Skipped(SkipReason::InUse), retries))
+            .map_while(|retries| waits.before_retry(WaitPhase::Files, &IN_USE, retries))
             .collect();
         assert_eq!(given, WAITS);
     }
 
     /// Thousands of held files share one allowance, so the undo stays about as fast as
-    /// without a retry.
+    /// without a retry. The folders after them still have theirs.
     #[test]
     fn a_whole_phase_waits_no_longer_than_its_allowance() {
-        let mut waits = InUseWaits::default();
-        let mut waited = Duration::ZERO;
-        for _item in 0..10_000 {
-            let mut retries = 0;
-            while let Some(wait) = waits.before_retry(&ItemResult::Skipped(SkipReason::InUse), retries) {
-                waited += wait;
-                retries += 1;
+        let mut waits = InUseWaits::telling(|_| {});
+        for phase in [WaitPhase::Files, WaitPhase::Folders] {
+            let mut waited = Duration::ZERO;
+            for _item in 0..10_000 {
+                let mut retries = 0;
+                while let Some(wait) = waits.before_retry(phase, &IN_USE, retries) {
+                    waited += wait;
+                    retries += 1;
+                }
             }
+            assert!(waited > Duration::ZERO && waited <= WAIT_ALLOWANCE, "waited {waited:?}");
         }
-        assert!(waited > Duration::ZERO && waited <= WAIT_ALLOWANCE, "waited {waited:?}");
     }
 
     /// One file gets about 1.5 seconds, and a whole operation's files share one allowance.
@@ -296,11 +436,13 @@ mod tests {
             looks.set(looks.get() + 1);
             looks.get() == 3
         };
-        assert!(!InUseWaits::block(
-            Duration::from_secs(3_600),
-            &stopped_at_the_third_look
-        ));
+        let mut waits = InUseWaits::telling(|_| {});
+        let held = || Held {
+            name: "a.jpg".into(),
+            count: 1,
+        };
+        assert!(!waits.block(Duration::from_secs(3_600), held(), &stopped_at_the_third_look));
         assert_eq!(looks.get(), 3);
-        assert!(InUseWaits::block(Duration::from_millis(1), &|| false));
+        assert!(waits.block(Duration::from_millis(1), held(), &|| false));
     }
 }

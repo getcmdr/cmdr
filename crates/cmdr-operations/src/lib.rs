@@ -184,6 +184,8 @@ mod refused_names_latch;
 mod rename;
 mod rename_probe;
 mod reversal;
+#[cfg(test)]
+mod reversal_test_support;
 mod reversibility;
 mod rollback;
 mod routed_writes;

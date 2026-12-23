@@ -17,7 +17,7 @@ use std::time::{Duration, UNIX_EPOCH};
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::in_flight_temps;
 use super::super::super::ledger::WrittenFile;
-use super::super::super::reversal::{ReversalTally, drained, waited_to_retry};
+use super::super::super::reversal::{ReversalTally, drained};
 use super::super::super::state::{WindDown, WriteOperationState};
 use super::super::super::types::{
     StagedLeftoverFate, StagedLeftovers, WriteOperationError, WriteOperationPhase, WriteOperationType,
@@ -35,7 +35,7 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{ConnectionState, EntryKind, Volume, VolumeError};
-use cmdr_operation_log::rollback::{InUseWaits, ItemResult};
+use cmdr_operation_log::rollback::{InUseWaits, ItemResult, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
 
 use cmdr_fs::staging::STAGING_TEMP_MARKER as TEMP_INFIX;
@@ -113,7 +113,7 @@ pub(super) async fn volume_rollback_with_progress(
     emit(None, files_at_cancel, bytes_at_cancel);
 
     let stop = || wind_down.stop_requested();
-    let mut waits = InUseWaits::default();
+    let mut waits = InUseWaits::telling(|in_use| wind_down.report_waiting(events, in_use, None));
     let mut links = LinksOnTheWay::under(created_dirs);
     let mut held: Vec<HeldFile> = Vec::new();
     // Throttled progress events with decreasing values. The counters advance
@@ -156,7 +156,8 @@ pub(super) async fn volume_rollback_with_progress(
         let mut retries = 0;
         let result = loop {
             let result = file.reverse(&runtime, volume, &mut links).await;
-            if !waited_to_retry(&mut waits, wind_down, &result, &mut retries).await {
+            let name = || label_of(file.path()).unwrap_or_default();
+            if !waits.again(WaitPhase::Files, name, &result, &mut retries, &stop).await {
                 break result;
             }
             links.forget();
@@ -164,6 +165,7 @@ pub(super) async fn volume_rollback_with_progress(
         if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
             // Its last try comes once the others are done, so it isn't decided yet.
             held.push(file);
+            waits.set_aside();
             continue;
         }
         tally.record_named(result, || label_of(file.path()).unwrap_or_default());
@@ -175,8 +177,9 @@ pub(super) async fn volume_rollback_with_progress(
         }
     }
 
-    if !held.is_empty() {
-        let mut trying = InUseWaits::settle(&stop).await;
+    if let Some(first) = held.first() {
+        let name = label_of(first.path()).unwrap_or_default();
+        let mut trying = waits.settle(name, &stop).await;
         links.forget();
         for mut file in held {
             trying = trying && !stop();
@@ -197,7 +200,6 @@ pub(super) async fn volume_rollback_with_progress(
     // Prune the directories this operation newly created, deepest-first.
     // `created_dirs` is in creation order (shallowest first), so iterating in
     // reverse empties leaves before their parents are tried.
-    let mut waits = InUseWaits::default();
     for dir in created_dirs.iter().rev() {
         if wind_down.stop_requested() {
             tally.mark_canceled();
@@ -206,7 +208,11 @@ pub(super) async fn volume_rollback_with_progress(
         let mut retries = 0;
         let result = loop {
             let result = prune_created_dir_if_empty(&runtime, volume, dir).await;
-            if !waited_to_retry(&mut waits, wind_down, &result, &mut retries).await {
+            let name = || label_of(dir).unwrap_or_default();
+            if !waits
+                .again(WaitPhase::Folders, name, &result, &mut retries, &stop)
+                .await
+            {
                 break result;
             }
         };

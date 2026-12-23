@@ -670,13 +670,19 @@ var surfaceGuardedCrates = []struct {
 		// copy; the planner stores the looks and may delete a file on their word, so one type
 		// has to carry them across. `CameHome`, both looks with their time, is a field of the item
 		// row the history reads already answer.
+		//
+		// Raised 102 -> 104 on 2026-12-23 for what a person reads during those waits (#2349):
+		// in `rollback`, `ItemsInUse` (one name, or a count), which rides the write engine's
+		// progress events to the window, and `WaitPhase`, which of a run's two allowances a
+		// wait comes off. One notice spans a whole run, so its files and folders share an
+		// `InUseWaits`, and the caller has to say which it's on.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 102,
+			SubsystemItems: 104,
 		},
 	},
 	{

@@ -63,6 +63,7 @@ fn waiting_on(mut event: WriteProgressEvent, reason: TransferWaitReason) -> Writ
         opening_source: false,
         source_inbound_bytes_per_second: None,
         reconnecting_volume: None,
+        items_in_use: None,
     });
     event
 }

@@ -34,6 +34,7 @@
     import Trans from '#lib/intl/Trans.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
     import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
+    import { useShortenMiddle } from '#lib/utils/shorten-middle-action.js'
     import { formatDuration, formatFilesPerSecond, seconds, type Seconds } from '#lib/units/index.js'
     import { isAllWorkDone, shownFraction } from './progress-readout'
     import type { StallNotice, TransferWaitLine } from './transfer/transfer-stall'
@@ -96,6 +97,15 @@
         finished = false,
         density = 'comfortable',
     }: Props = $props()
+
+    /** An undo's wait for a file in use takes the whole line, since it names the file. */
+    const inUseText = $derived.by(() => {
+        if (stall || waitLine?.kind !== 'inUse') return null
+        const { name, count } = waitLine
+        return name === null
+            ? tString('fileOperations.transferProgress.waitingForItemsInUse', { count, countText: formatNumber(count) })
+            : tString('fileOperations.transferProgress.waitingForItemInUse', { name })
+    })
 
     const isCompact = $derived(density === 'compact')
 
@@ -263,13 +273,17 @@
     <!-- Rendered even while empty (see `.time:empty` below): the line holds its
          height so the readout doesn't grow a row, and shove everything under it
          down, the moment the estimator warms up. -->
-    <span class="left">{leftText ?? ''}</span>
-    <span class="time" class:stalled={stall !== null || waitLine?.kind === 'reconnecting'}
-        >{#if receivingRate !== null}<Trans
-                key="fileOperations.transferProgress.sourceReceiving"
-                snippets={{ size: receivingRateSize }}
-            />{:else}{timeText ?? ''}{/if}</span
-    >
+    {#if inUseText !== null}
+        <span class="in-use" use:useShortenMiddle={{ text: inUseText, tooltipWhenTruncated: true }}></span>
+    {:else}
+        <span class="left">{leftText ?? ''}</span>
+        <span class="time" class:stalled={stall !== null || waitLine?.kind === 'reconnecting'}
+            >{#if receivingRate !== null}<Trans
+                    key="fileOperations.transferProgress.sourceReceiving"
+                    snippets={{ size: receivingRateSize }}
+                />{:else}{timeText ?? ''}{/if}</span
+        >
+    {/if}
 </div>
 
 {#snippet estimatedTotalSize(children: import('svelte').Snippet)}<Size
@@ -349,6 +363,16 @@
         grid-column: 3 / -1;
         justify-self: end;
         white-space: nowrap;
+        color: var(--color-text-tertiary);
+    }
+
+    /* The readout's own width, ❌ never the text's: a long file name would push the
+       bars together, and the shortening action needs a width its text doesn't set. */
+    .in-use {
+        grid-column: 1 / -1;
+        width: 0;
+        min-width: 100%;
+        text-align: end;
         color: var(--color-text-tertiary);
     }
 

@@ -22,6 +22,7 @@ use super::super::tree::{UnitRole, unit_role};
 use super::super::types::{EntryType, OpKind, RowRole};
 use super::is_created_in_place;
 use super::target::{StoredPath, removal_target, stored_leaf};
+use super::wait_notice::ItemsInUse;
 use cmdr_fs::app_path::{AppPath, Namer};
 use cmdr_fs::metadata::AttributeState;
 use cmdr_fs::volume::app_paths::RootMove;
@@ -271,6 +272,10 @@ pub trait RollbackRunner: Sync {
     /// operation's progress interval is the implementation's business, as is
     /// making sure the frame that reaches the total goes out.
     fn report_progress(&self, progress: RollbackProgress<'_>);
+
+    /// The reversal has waited a while for something that's in use: say what, until it
+    /// says `None`. Defaults to saying nothing, for a runner nobody watches.
+    fn report_waiting(&self, _in_use: Option<ItemsInUse>) {}
 }
 
 /// Whether reversing `unit` moves the bar: every [`UnitRole::Selectable`] row, file

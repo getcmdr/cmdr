@@ -4,11 +4,10 @@ use crate::event_sinks::OperationEventSink;
 use crate::ledger::{CopyTransaction, WrittenFile};
 use crate::reversal::{
     LastTry, LocalRetries, OnDisk, Removals, ReversalTally, drained, remove_local_dir_if_empty, remove_local_file,
-    try_held_once_more,
 };
 use crate::state::{WindDown, WriteOperationState};
 use crate::types::{WriteCancelledEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
-use cmdr_operation_log::rollback::ItemResult;
+use cmdr_operation_log::rollback::{ItemResult, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
 use std::path::Path;
 use std::sync::Arc;
@@ -135,7 +134,7 @@ fn rollback_through(
     };
     emit(None, files_at_cancel, bytes_at_cancel);
 
-    let mut retries = LocalRetries::new(wind_down);
+    let mut retries = LocalRetries::telling(wind_down, |in_use| wind_down.report_waiting(events, in_use, None));
     let mut held: Vec<(WrittenFile, LastTry)> = Vec::new();
     // Throttled progress events with decreasing values. The counters advance
     // for every entry the reversal decided, removed or not.
@@ -175,10 +174,13 @@ fn rollback_through(
         // Rechecked here, one item before the act — ❌ never in a batch, where a
         // verification would age while other items were processed.
         let mut last_try = LastTry::default();
-        let result = retries.run(|| remove_local_file(&entry, &mut last_try, removals));
+        let result = retries.run(WaitPhase::Files, &entry.path, || {
+            remove_local_file(&entry, &mut last_try, removals)
+        });
         if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
             // Its last try comes once the others are done, so it isn't decided yet.
             held.push((entry, last_try));
+            retries.set_aside();
             continue;
         }
         tally.record(result, &entry.path);
@@ -191,9 +193,9 @@ fn rollback_through(
         }
     }
 
-    let finished = try_held_once_more(
+    let finished = retries.last_tries(
         held,
-        wind_down,
+        |(file, _)| &file.path,
         |(file, last_try)| remove_local_file(file, last_try, removals),
         |result, (file, _)| {
             tally.record(result, &file.path);
@@ -208,9 +210,9 @@ fn rollback_through(
     // The directories this copy created, deepest-first and empty-only. No
     // progress events: this is fast, and it's leftovers rather than anything a
     // person is waiting on.
-    let mut retries = LocalRetries::new(wind_down);
     for dir in transaction.created_dirs.iter().rev() {
-        tally.record(retries.run(|| remove_local_dir_if_empty(dir, removals)), dir);
+        let result = retries.run(WaitPhase::Folders, dir, || remove_local_dir_if_empty(dir, removals));
+        tally.record(result, dir);
     }
 
     // And the entries this copy renamed out of the way come home, now that the
