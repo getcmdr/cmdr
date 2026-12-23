@@ -373,21 +373,16 @@ fn no_answer_an_agent_gets_depends_on_how_often_or_when_a_folder_was_visited() {
     }
 }
 
-/// What rides along with every turn, a turn Cmdr started included, never speaks of visits either.
+/// What a tool or a view says about itself never offers visits either (the agent's own prompts:
+/// `agent/prompts/mod.rs`).
 #[test]
-fn no_instruction_or_tool_description_offers_visits() {
+fn no_tool_or_view_description_offers_visits() {
     let declared = format!("{:?}", agent_tool_declarations());
     let views: String = get_all_resources()
         .iter()
         .map(|view| view.description.clone())
         .collect();
-    for text in [
-        declared,
-        crate::tools::deferred_tool_lines(),
-        views,
-        crate::agent::prompts::system_prompt().to_string(),
-        crate::agent::prompts::followup(""),
-    ] {
+    for text in [declared, crate::tools::deferred_tool_lines(), views] {
         assert!(!text.to_lowercase().contains("visit"), "{text}");
     }
 }
