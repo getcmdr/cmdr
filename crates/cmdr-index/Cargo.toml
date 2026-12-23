@@ -100,7 +100,7 @@ tempfile = { version = "3", optional = true }
 # `ReadDirectoryChangesW` on Windows (`watch/watcher/platform/notify_backend.rs`).
 # macOS uses `cmdr-fsevent-stream` instead: only FSEvents carries the event IDs
 # that make watch-gap detection possible.
-notify = "8"
+notify = "9.0.1"
 
 [target.'cfg(unix)'.dependencies]
 # `getattrlistbulk` in the bulk directory reader (macOS), the scanner's `EPERM`

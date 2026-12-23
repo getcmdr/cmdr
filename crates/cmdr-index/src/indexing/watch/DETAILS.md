@@ -292,7 +292,20 @@ budget on ground we don't answer for, and fails outright on a big tree.
 
 That registration walk never follows a link (`Config::with_follow_symlinks(false)`; `notify` defaults to following).
 Following would let one link to `/` in a branch (a Wine prefix's `dosdevices/z:`) arm the whole disk and exhaust
-`max_user_watches`, and the scanner doesn't descend links, so the watch matches what the index holds (#1538).
+`max_user_watches`, and the scanner doesn't descend links, so the watch matches what the index holds (#1538). Nor does
+it ask for opens and closes (`EventKindMask::CORE`): they change no row, and each one queued brings an overflow closer.
+
+A folder inotify can't read costs only itself: `notify` 9 reports it as an error on the channel, logged at `debug`, and
+watches the rest, where 8 refused the whole root over one (most Linux system drives hold one). Running out of
+`max_user_watches` still refuses the root. ⚠️ So a whole-volume watch on `/` now really walks and watches it all,
+`/proc` and `/sys` included, where it used to stop at the first refusal; what that costs hasn't been measured, and what
+to do past the limit is #151.
+
+**❌ An unmount is not a removal.** `notify` 9 answers a drive unmounted under the watch with a `Remove` for every
+folder it watched there (8 said nothing), and the reconciler, finding none of them on disk, would delete the rows of a
+drive that was only unplugged. `translate_notify_event` drops `RemoveKind::Other`, which inotify uses for nothing else.
+Pinned by `an_unmounted_drive_is_not_a_removal`, and on a real tmpfs by `unmounting_a_watched_drive_removes_nothing`
+(needs root, so it's `#[ignore]`d; both red without the rule, `notify` 9.0.1, 2026-12-23).
 
 A branch inotify refuses (a path that's gone) is skipped with a warning, and `start_branches` fails only when it watched
 nothing at all. It used to fail on the first refusal, so one stale branch left every live one unwatched: a drive renamed
@@ -315,15 +328,14 @@ storm bounds and its own status, and the first one already has both.
   throttled single-flight drain. A burst of overflows merges to one anchor per root per flush, since the loop dedups by
   path. This backend used to skip the event as a non-mutation, so the index drifted with no log line (#1105).
 - **`ReadDirectoryChangesW`**: a read that overflowed its buffer completes with zero bytes or `ERROR_NOTIFY_ENUM_DIR`,
-  which the vendored `notify` turns into `Flag::Rescan` (`vendor/notify/CMDR-PATCH.md`, #1128). Its one watch is the
-  volume root, so the anchor is the root, re-anchored onto every branch on a branch-watched volume: one overflow
-  re-walks all walked ground, each branch at most once per its throttle window. The 64 KiB buffer is what keeps that
-  rarer: a burst of about 3,800 files copied and deleted on `C:` overflowed 16 KiB and not 64 KiB, and an idle `C:`
-  carried 0.2 events/s (Windows 10 22H2, the builder, two `FileSystemWatcher`s side by side, 2026-11-22). In the app
-  with an index walk holding both cores, the same burst overflowed 64 KiB three times in 2 s, merged into one round: 25
-  branch reconciles, 172 ms (19 walked branches; it scales with walked ground; same machine and day, debug build of
-  `b5eb63c64f`). The USN journal is the fix that removes it (#1364). (FSEvents and inotify verified against the source
-  of `notify` 8.2.1, 2026-11-12.)
+  which `notify` turns into `Flag::Rescan` (#1128). Its one watch is the volume root, so the anchor is the root,
+  re-anchored onto every branch on a branch-watched volume: one overflow re-walks all walked ground, each branch at most
+  once per its throttle window. The 64 KiB buffer is what keeps that rarer: a burst of about 3,800 files copied and
+  deleted on `C:` overflowed 16 KiB and not 64 KiB, and an idle `C:` carried 0.2 events/s (Windows 10 22H2, the builder,
+  two `FileSystemWatcher`s side by side, 2026-11-22). In the app with an index walk holding both cores, the same burst
+  overflowed 64 KiB three times in 2 s, merged into one round: 25 branch reconciles, 172 ms (19 walked branches; it
+  scales with walked ground; same machine and day, debug build of `b5eb63c64f`). The USN journal is the fix that removes
+  it (#1364). (FSEvents and inotify verified against the source of `notify` 9.0.1, 2026-12-23.)
 
 ❌ Don't route an OS overflow through `overflow_flag`. That flag means OUR bridge dropped events (the FSEvents channel);
 the `notify` bridge is unbounded and never sets it. Its recovery is a whole-volume rescan with no window, which a tree
@@ -335,25 +347,26 @@ scan".
 ### When the OS ends the watch
 
 A `ReadDirectoryChangesW` watch can end while its volume stays registered: a read error (a pulled drive, a detached VHD,
-a dropped `subst` target), a re-arm the OS refuses, or the watched root itself going away. The vendored `notify` reports
-each, then unwatches (`vendor/notify/CMDR-PATCH.md`). The index used to log the error at `debug` and keep reading a
-channel nothing would write to again, so the drive's index read live and stopped changing for the session (#1363).
+a dropped `subst` target), a re-arm the OS refuses, or the watched root itself going away. `notify` reports each, then
+unwatches. The index used to log the error at `debug` and keep reading a channel nothing would write to again, so the
+drive's index read live and stopped changing for the session (#1363).
 
 **Decision: a watch the OS ended is the watch's END, said in a typed way, and the lifecycle re-arms it.** **Why**: the
 loop sits below the registry and can't restart its own watcher (§ "A loop needing a rescan SAYS so" in `CLAUDE.md`), and
-re-arming inside the backend races the vendored backend's own queued unwatch of the same path.
+re-arming inside the backend races `notify`'s own queued unwatch of the same path.
 
 - **The backend** (`watcher/platform/notify_backend/forward.rs`): on Windows (`ROOT_LOSS_ENDS_THE_WATCH`) an `Err`, or a
   `Remove` naming a watched root, raises `ended_flag` and returns, which drops the sender and closes the channel. The
   flag goes up FIRST, so a loop that sees the close always sees why. ❌ A root's removal is never forwarded: the root of
-  a whole-volume watch is the volume, and its row going would empty the index of a drive that may only be unplugged.
-  Linux keeps logging its errors: inotify's name a subdirectory it couldn't watch, and a removed branch root is an
-  ordinary removal.
+  a whole-volume watch is the volume, and its row going would empty the index of a drive that may only be unplugged. One
+  error leaves the watch running: `notify` 9 failing to read a change record, which it follows with a rescan
+  (`is_a_garbled_record`). Linux keeps logging its errors: inotify's name a subdirectory it couldn't watch, and a
+  removed branch root is an ordinary removal.
 - **The loop** (`event_loop/live.rs`): a close with the flag up returns `LiveLoopEnd::WatchLost`; with it down, a stop.
-- **A watcher that fails to START counts too, on Windows** (`watcher::a_failed_start_is_a_lost_watch`): the vendored
-  `notify` fails `watch` when the first read is refused, `start_scan` hands the loop an already-raised flag, and the
-  loop ends `WatchLost` once its scan does, so a refused restart retries through the backoff instead of leaving the
-  volume unwatched. macOS and Linux keep "scan without a watcher".
+- **A watcher that fails to START counts too, on Windows** (`watcher::a_failed_start_is_a_lost_watch`): `notify` fails
+  `watch` when the first read is refused, `start_scan` hands the loop an already-raised flag, and the loop ends
+  `WatchLost` once its scan does, so a refused restart retries through the backoff instead of leaving the volume
+  unwatched. macOS and Linux keep "scan without a watcher".
 - **The lifecycle** (`../lifecycle/manager/watch_rearm.rs`, through `after_live_loop`) catches up the way a launch
   would, since nothing watched in between and `notify` keeps no journal:
   - **It re-arms only the LOST watch.** Each attempt first checks the manager still has no watcher or the dead one (its
@@ -381,11 +394,11 @@ re-arming inside the backend races the vendored backend's own queued unwatch of 
   flag nobody sets.
 
 **Cells**: the classification and the loop end run on every OS (`watcher/platform/notify_backend/forward.rs` tests,
-`event_loop/tests/watch_lost.rs`); one Windows cell deletes a watched folder under a real `ReadDirectoryChangesW` watch
-and expects the end. The vendored refused-read path (`start_read` failing on a re-arm or a first read) has no reliable
-trigger on a hosted runner, so it's checked on real Windows: pull a USB stick or detach a VHD that's being indexed, and
-look for "the watch ended on a read error" and a "Watch re-arm" line; plug it back and look for the re-arm once the root
-answers.
+`event_loop/tests/watch_lost.rs`); `notify_backend/watch_answers.rs` holds what the real OS says about each kind of
+change, on Linux and Windows; one Windows cell deletes a watched folder under a real `ReadDirectoryChangesW` watch and
+expects the end. The refused-read path (`start_read` failing on a re-arm or a first read) has no reliable trigger on a
+hosted runner, so it's checked on real Windows: pull a USB stick or detach a VHD that's being indexed, and look for "the
+watch ended on a read error" and a "Watch re-arm" line; plug it back and look for the re-arm once the root answers.
 
 The open root handle no longer vetoes "Safely remove" of a removable drive (#1363 part 2): the app's drive watcher hears
 the removal query and stops the index first (`apps/desktop/src-tauri/src/volumes/DETAILS.md` § "Windows: drive arrival

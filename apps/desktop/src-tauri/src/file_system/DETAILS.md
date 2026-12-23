@@ -1094,10 +1094,10 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
 - **A case-only rename** (`a.txt` → `A.txt`): a Windows stat of the old spelling answers for the new one, so the plain
   stat kept both rows. The handler stats through `get_single_entry` (`FindFirstFileExW` reads the folder's own
   name for it), so the old spelling reads as gone. On macOS and Linux it's the plain stat, no extra syscall.
-- **Lost events re-read.** notify 8.2.2 dropped a `ReadDirectoryChangesW` overflow and a deleted watch root silently;
-  `vendor/notify` (its `CMDR-PATCH.md`) backports notify 9.0's fix: an overflow emits a `Flag::Rescan` event
-  (`ListingChange::Rescan`, a full re-read), and a deleted root emits `Remove(Folder)` on the root
-  (`watch_root_identity_changed`, then `directory-deleted`). The same patch reaches the index's notify backend (#1128).
+- **Lost events re-read.** A `ReadDirectoryChangesW` overflow is a `Flag::Rescan` event (`ListingChange::Rescan`, a full
+  re-read), and a deleted root is a `Remove(Folder)` on the root (`watch_root_identity_changed`, then
+  `directory-deleted`). `notify` 8 dropped both silently, so a bump has to keep them (#1128, #1330; by hand on real
+  Windows: flood a watched folder with 20,000 files from four threads, then delete it).
 - **Coverage per drive kind**, decided at arm time (`coverage_for_watched_path`, the `GetDriveTypeW` probe in
   `cmdr-local`'s `filesystem_kind.rs`). Verified on Windows 10 22H2 with a `FileSystemWatcher` (which is
   `ReadDirectoryChangesW`) and a second process writing, 2026-11-21:
@@ -1129,8 +1129,8 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
 - **Cmdr's own writes release the watch first** (`watcher/release.rs`). The write engine announces every path before
   its syscall (`OwnWrites`, a rename both ends, a trash its source); on Windows `operations_host/own_writes.rs` hands
   each announce to `release_watches_at_or_below`, which closes every watch on that folder or below it, and waits for
-  the close: notify closes the handle on its own server thread, so `notify_stream::close_now` queues the `unwatch` and
-  then blocks on a `configure` round trip, which the same thread answers after it. A released watch's coverage is
+  the close: notify closes the handle on its own server thread, so `notify_stream::close_now` asks for the `unwatch` and
+  waits for its answer, which that thread gives once the handle is closed. A released watch's coverage is
   `None`; after 1 s with no further announce at or above it, it re-arms and re-reads (the pane lands on a parent if
   its folder went with the write). An announce inside a watched folder (every file of a copy) releases nothing and
   costs a read lock. Another program's rename of an ancestor still fails (#1340, decided: live with it).
@@ -1140,7 +1140,7 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   release let it go last, so a second hold or a write during the hold can't leave one behind. The Windows drive watcher
   (`volumes/DETAILS.md` § "Windows: drive arrival and removal") takes them back only if the removal is refused; a
   removal that went through moves the pane, which closes the listing.
-- **A watch the OS stopped** (a fatal completion error, which the patched notify now reports): notify unwatches after
+- **A watch the OS stopped** (a fatal completion error, which notify reports): notify unwatches after
   it, so `notify_stream::arm`'s `lost` hook drops the listing's coverage at once and re-arms after the same quiet
   period. Without it the listing kept `EveryWriter` over a dead watch.
 - **In the running app** (a debug build on the builder, 2026-11-21, PowerShell and `cmd` as the other program, the
@@ -1154,9 +1154,8 @@ Pinned by `watcher_fsevents_test.rs` (synthetic events, including a drop at `/` 
   ❗ `cmdr://state`'s rows don't refresh on a same-count change (#1343): check a rename by screenshot.
 - **Idle cost**: one directory handle and one pending overlapped read per watch, completed by the kernel, so nothing
   polls the disk. The debouncer thread waits with no timeout while nothing is pending and ticks (a quarter of the
-  window) only while events wait (`vendor/notify-debouncer-full/CMDR-PATCH.md`, #1345), so an idle watch on Linux
-  wakes nothing (inotify blocks with no timeout too). On Windows, notify's server thread also waits with no timeout,
-  where 8.2.2 woke every 100 ms (`vendor/notify/CMDR-PATCH.md`, a backport of 9.0's shared wakeup semaphore).
+  window) only while events wait (#1345), so an idle watch on Linux wakes nothing (inotify blocks with no timeout too).
+  On Windows, notify's server thread also waits with no timeout.
 
 ## Tag analytics
 

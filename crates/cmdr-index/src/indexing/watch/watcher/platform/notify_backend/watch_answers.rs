@@ -1,0 +1,256 @@
+//! What a LIVE watch puts on the loop's channel for each kind of change: inotify on Linux,
+//! `ReadDirectoryChangesW` on Windows. A removal here can drop index rows, and silence
+//! leaves them stale, so each kind is pinned against the real OS rather than a built event.
+
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::channel;
+
+use cmdr_fs::testing::watch_answers::{Folders, Heard};
+
+use super::*;
+
+/// A watched folder and what the watch says.
+struct Watched {
+    folders: Folders,
+    heard: Heard<FsChangeEvent>,
+    _backend: Box<dyn WatcherBackend>,
+}
+
+impl Watched {
+    fn new(label: &str) -> Self {
+        Self::over(Folders::new(label))
+    }
+
+    fn over(folders: Folders) -> Self {
+        let (event_tx, mut event_rx) = mpsc::unbounded_channel();
+        let backend = start(&folders.watched, 0, event_tx).expect("the watch starts");
+        let (reports_tx, reports) = channel();
+        std::thread::spawn(move || {
+            while let Some(event) = event_rx.blocking_recv() {
+                if reports_tx.send(event).is_err() {
+                    return;
+                }
+            }
+        });
+        let heard = Heard::on(&folders.watched, reports, |event: &FsChangeEvent| {
+            vec![PathBuf::from(&event.path)]
+        });
+        Self {
+            folders,
+            heard,
+            _backend: backend,
+        }
+    }
+
+    fn file(&self, name: &str) -> PathBuf {
+        self.folders.watched.join(name)
+    }
+
+    /// What the watch said about `path` since the last look, in order.
+    fn said_about(&mut self, path: &Path) -> Vec<Said> {
+        about(&self.heard.up_to_now(), path)
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Said {
+    Created,
+    Modified,
+    Removed,
+    Renamed,
+}
+
+fn said(event: &FsChangeEvent) -> Said {
+    match &event.flags {
+        flags if flags.item_removed => Said::Removed,
+        flags if flags.item_renamed => Said::Renamed,
+        flags if flags.item_created => Said::Created,
+        flags if flags.item_modified => Said::Modified,
+        flags => panic!("an event that says nothing: {flags:?}"),
+    }
+}
+
+/// `path` in the spelling the index keys on, which is what the event must carry.
+fn about(events: &[FsChangeEvent], path: &Path) -> Vec<Said> {
+    let path = event_path(path);
+    events.iter().filter(|event| event.path == path).map(said).collect()
+}
+
+/// A name that left: inotify pairs a move's halves and calls each a rename, and Windows
+/// calls a move to another folder a removal.
+fn left(said: &[Said]) -> bool {
+    matches!(said.last(), Some(Said::Removed | Said::Renamed))
+}
+
+/// A name that arrived, as [`left`] puts it.
+fn arrived(said: &[Said]) -> bool {
+    said.iter().any(|said| matches!(said, Said::Created | Said::Renamed))
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_is_heard_from_its_create_to_its_delete() {
+    let mut watched = Watched::new("index-answers-file");
+    let file = watched.file("a.txt");
+
+    std::fs::write(&file, b"one").expect("create");
+    assert!(watched.said_about(&file).contains(&Said::Created));
+
+    std::fs::write(&file, b"two, longer").expect("change");
+    let said = watched.said_about(&file);
+    assert!(
+        said.contains(&Said::Modified) && !said.contains(&Said::Removed),
+        "{said:?}"
+    );
+
+    std::fs::remove_file(&file).expect("delete");
+    assert_eq!(watched.said_about(&file).last(), Some(&Said::Removed));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_rename_and_a_move_in_and_out_name_every_end_under_the_root() {
+    let mut watched = Watched::new("index-answers-rename");
+    let (old, new) = (watched.file("old.txt"), watched.file("new.txt"));
+    let away = watched.folders.outside.join("away.txt");
+    std::fs::write(&old, b"x").expect("create");
+    watched.heard.up_to_now();
+
+    std::fs::rename(&old, &new).expect("rename within");
+    let events = watched.heard.up_to_now();
+    assert!(left(&about(&events, &old)), "{events:?}");
+    assert!(arrived(&about(&events, &new)), "{events:?}");
+
+    std::fs::rename(&new, &away).expect("move out");
+    let said = watched.said_about(&new);
+    assert!(left(&said), "{said:?}");
+
+    std::fs::rename(&away, &old).expect("move in");
+    let said = watched.said_about(&old);
+    assert!(arrived(&said), "{said:?}");
+}
+
+/// The last word on a file that came and went at once is that it's gone.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_created_and_deleted_at_once_ends_removed() {
+    let mut watched = Watched::new("index-answers-blink");
+    let file = watched.file("blink.txt");
+
+    std::fs::write(&file, b"x").expect("create");
+    std::fs::remove_file(&file).expect("delete");
+
+    let said = watched.said_about(&file);
+    assert_eq!(
+        (said.first(), said.last()),
+        (Some(&Said::Created), Some(&Said::Removed)),
+        "{said:?}"
+    );
+}
+
+/// inotify watches folder by folder, so the folders of a tree made in one go can exist
+/// before their parent's watch does. Each is still named, and the deepest is watched.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_tree_made_in_one_go_is_named_folder_by_folder_and_watched_to_its_bottom() {
+    let mut watched = Watched::new("index-answers-tree");
+    let folders = [watched.file("a"), watched.file("a/b"), watched.file("a/b/c")];
+
+    std::fs::create_dir_all(&folders[2]).expect("create the tree");
+    let mut events = watched.heard.up_to_now();
+    // The walk that names the inner folders ends after the marker's own batch.
+    let mut deep_heard = false;
+    for round in 0..10 {
+        let deep = folders[2].join(format!("deep-{round}.txt"));
+        std::fs::write(&deep, b"x").expect("create at the bottom");
+        events.extend(watched.heard.up_to_now());
+        deep_heard = !about(&events, &deep).is_empty();
+        if deep_heard {
+            break;
+        }
+    }
+
+    assert!(deep_heard, "the bottom folder is watched: {events:?}");
+    for folder in &folders {
+        assert!(
+            about(&events, folder).contains(&Said::Created),
+            "{folder:?}: {events:?}"
+        );
+    }
+}
+
+/// inotify reports the root's own end and the backend forwards it: a branch that goes is a
+/// removal the reconciler applies. (Windows ends the watch instead:
+/// `forward::tests::a_watched_folder_deleted_on_windows_ends_the_watch_for_real`.)
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_root_that_is_deleted_or_renamed_says_so() {
+    let mut deleted = Watched::new("index-answers-root-deleted");
+    let root = event_path(&deleted.folders.watched);
+    std::fs::remove_dir_all(&deleted.folders.watched).expect("delete the root");
+    let last = deleted
+        .heard
+        .next_where(|event| event.path == root && said(event) != Said::Modified);
+    assert_eq!(said(&last), Said::Removed);
+
+    let mut renamed = Watched::new("index-answers-root-renamed");
+    let root = event_path(&renamed.folders.watched);
+    std::fs::rename(&renamed.folders.watched, renamed.folders.outside.join("elsewhere")).expect("rename the root");
+    let last = renamed
+        .heard
+        .next_where(|event| event.path == root && said(event) != Said::Modified);
+    assert_eq!(said(&last), Said::Renamed);
+}
+
+/// One folder inotify can't open used to refuse the whole root, so a drive holding one
+/// (most Linux system drives do) had no live index at all.
+#[cfg(target_os = "linux")]
+#[tokio::test(flavor = "multi_thread")]
+async fn a_folder_inotify_cannot_read_costs_only_itself() {
+    use std::os::unix::fs::PermissionsExt;
+
+    if cmdr_fs::testing::is_root() {
+        return; // Root reads every folder.
+    }
+    let folders = Folders::new("index-answers-unreadable");
+    let (walled, open) = (folders.watched.join("a-walled"), folders.watched.join("b-open"));
+    for dir in [&walled, &open] {
+        std::fs::create_dir_all(dir).expect("create a folder");
+    }
+    std::fs::set_permissions(&walled, std::fs::Permissions::from_mode(0o000)).expect("wall it off");
+
+    let mut watched = Watched::over(folders);
+    let file = open.join("a.txt");
+    std::fs::write(&file, b"x").expect("create beside it");
+    let said = watched.said_about(&file);
+
+    std::fs::set_permissions(&walled, std::fs::Permissions::from_mode(0o700)).expect("let the cleanup in");
+    assert!(said.contains(&Said::Created), "{said:?}");
+}
+
+/// Unmounting a drive empties nothing: its rows are what an unplugged drive's index IS.
+/// Needs `CAP_SYS_ADMIN`, so run it as root:
+/// `cargo nextest run -p cmdr-index --run-ignored=ignored-only unmounting`.
+#[cfg(target_os = "linux")]
+#[ignore = "mounts a tmpfs, which needs CAP_SYS_ADMIN"]
+#[tokio::test(flavor = "multi_thread")]
+async fn unmounting_a_watched_drive_removes_nothing() {
+    let folders = Folders::new("index-answers-unmount");
+    let drive = folders.watched.join("drive");
+    std::fs::create_dir(&drive).expect("create the mount point");
+    let run = |program: &str, args: &[&str]| {
+        let status = std::process::Command::new(program)
+            .args(args)
+            .arg(&drive)
+            .status()
+            .expect("run it");
+        assert!(status.success(), "{program}");
+    };
+    run("mount", &["-t", "tmpfs", "none"]);
+    std::fs::create_dir_all(drive.join("photos/2026")).expect("fill the drive");
+    let mut watched = Watched::over(folders);
+
+    run("umount", &[]);
+    let events = watched.heard.up_to_now();
+
+    assert!(
+        events.iter().all(|event| said(event) != Said::Removed),
+        "an unmount is not a delete: {events:?}"
+    );
+}

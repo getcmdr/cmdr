@@ -27,10 +27,10 @@ use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use notify::{
-    EventKind, RecommendedWatcher, RecursiveMode, Watcher,
+    EventKind, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher,
     event::{ModifyKind, RenameMode},
 };
-use notify_debouncer_full::{DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt};
+use notify_debouncer_full::{Config, DebounceEventResult, DebouncedEvent, Debouncer, NoCache, new_debouncer_opt};
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 use tauri_specta::Event as _;
@@ -459,14 +459,19 @@ pub(crate) fn arm_debouncer<W: Watcher>(
     handler: BatchHandler,
 ) -> Result<Debouncer<W, DownloadsCache>, WatcherError> {
     let mut debouncer = new_debouncer_opt::<_, W, DownloadsCache>(
-        Duration::from_millis(DEBOUNCE_MS),
-        None,
+        Config::default()
+            .with_timeout(Duration::from_millis(DEBOUNCE_MS))
+            .with_notify_config(
+                notify::Config::default()
+                    // inotify arms a recursive watch per directory, walking the tree to
+                    // do it (and again under each new folder); this keeps that walk out
+                    // of a linked `/`. FSEvents and `ReadDirectoryChangesW` don't walk.
+                    .with_follow_symlinks(false)
+                    // Reads and closes never name a download.
+                    .with_event_kinds(EventKindMask::CORE),
+            ),
         move |result: DebounceEventResult| handler(result),
         DownloadsCache::default(),
-        // inotify arms a recursive watch per directory, walking the tree to
-        // do it (and again under each new folder); this keeps that walk out
-        // of a linked `/`. FSEvents and `ReadDirectoryChangesW` don't walk.
-        notify::Config::default().with_follow_symlinks(false),
     )
     .map_err(WatcherError::Debouncer)?;
     debouncer

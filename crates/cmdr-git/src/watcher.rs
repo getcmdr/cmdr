@@ -24,8 +24,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 use notify::event::{AccessKind, AccessMode};
-use notify::{EventKind, RecommendedWatcher, RecursiveMode};
-use notify_debouncer_full::{DebounceEventResult, NoCache, new_debouncer_opt};
+use notify::{EventKind, EventKindMask, RecommendedWatcher, RecursiveMode};
+use notify_debouncer_full::{Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt};
 
 use crate::repo::{RepoCache, RepoHandle, RepoInfo, repo_info};
 use crate::state_sink::GitStateSink;
@@ -131,21 +131,32 @@ impl GitWatcherBackend for NotifyWatcherBackend {
                 on_change();
             }
         };
-        let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-            DEBOUNCE,
-            None,
-            handler,
-            NoCache,
-            // inotify walks the recursive gitdir to arm it; a link in there
-            // mustn't take that walk elsewhere (#1538).
-            notify::Config::default().with_follow_symlinks(false),
-        )
-        .map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
-        // A failed watch costs live updates, ❌ not the chip: the handshake still
-        // reads the repository, so the subscribe goes ahead without one.
-        let _ = debouncer.watch(&watched_dir, RecursiveMode::Recursive);
-        Ok(Box::new(debouncer))
+        Ok(Box::new(debouncer_on(&watched_dir, handler)?))
     }
+}
+
+/// The OS stream on a gitdir and everything under it, handing `on_batch` what it hears.
+fn debouncer_on(
+    watched_dir: &Path,
+    on_batch: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> Result<Debouncer<RecommendedWatcher, NoCache>, FriendlyGitError> {
+    let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
+        Config::default().with_timeout(DEBOUNCE).with_notify_config(
+            notify::Config::default()
+                // inotify walks the recursive gitdir to arm it; a link in there
+                // mustn't take that walk elsewhere (#1538).
+                .with_follow_symlinks(false)
+                // No `Open`: a recompute opens half the gitdir (`is_a_read` says what that did).
+                .with_event_kinds(EventKindMask::CORE | EventKindMask::ACCESS_CLOSE),
+        ),
+        on_batch,
+        NoCache,
+    )
+    .map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
+    // A failed watch costs live updates, ❌ not the chip: the handshake still
+    // reads the repository, so the subscribe goes ahead without one.
+    let _ = debouncer.watch(watched_dir, RecursiveMode::Recursive);
+    Ok(debouncer)
 }
 
 /// What the operating system actually delivered for one repository, printed
@@ -584,16 +595,26 @@ const STATE_DIRS: [&str; 2] = ["refs", "worktrees"];
 /// Two gates, and each carries half the answer: the event has to name a path a
 /// snapshot reads ([`is_repo_state_path`]), and it has to be a WRITE rather than
 /// one of the reads [`is_a_read`] drops.
+///
+/// Two events count without naming such a path. A rescan says events were lost, not which.
+/// And the watched gitdir itself going: the debouncer drops what it still held for the files
+/// under a folder that went, so where the gitdir was REPLACED that one event is the change.
+/// (One that's gone for good costs a lookup that finds no repository.)
 pub(crate) fn is_repo_state_change(scope: &WatchScope, event: &notify::Event) -> bool {
-    !is_a_read(&event.kind) && event.paths.iter().any(|path| scope.is_state_path(path))
+    event.need_rescan()
+        || (!is_a_read(&event.kind)
+            && event
+                .paths
+                .iter()
+                .any(|path| scope.is_state_path(path) || (event.kind.is_remove() && path == scope.watched_dir())))
 }
 
 /// Whether an event kind says somebody READ something rather than wrote it.
 ///
 /// ❗ **Dropping reads is what stops the watcher feeding itself**, ❌ not an
-/// optimization. Linux inotify asks for `IN_OPEN` (`notify` 8.2 sets it in
-/// `add_single_watch`), so opening `HEAD`, `index`, `packed-refs`, or a `refs/`
-/// directory arrives as `Access(Open)` on a directory we watch — and a recompute
+/// optimization. Linux inotify reports opens to whoever asks (`notify`'s default event
+/// kinds do; [`debouncer_on`] doesn't), so opening `HEAD`, `index`, `packed-refs`, or a
+/// `refs/` directory arrives as `Access(Open)` on a directory we watch — and a recompute
 /// opens every one of them. Pass those on and each report becomes the trigger for
 /// the next, one per [`DEBOUNCE`] window, until the last subscriber leaves.
 /// macOS FSEvents reports no reads at all, so this only ever ran away on Linux
@@ -643,3 +664,6 @@ pub(crate) fn is_repo_state_path(git_dir: &Path, path: &Path) -> bool {
         }
     }
 }
+
+#[cfg(test)]
+mod watch_answers;
