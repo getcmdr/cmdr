@@ -61,6 +61,7 @@ async function openOn(desktop: ConventionsDesktop): Promise<HTMLElement> {
           more: 0,
         },
       ],
+      leavesBehind: null,
       foldersMerge: false,
       undo: 'yes',
     },

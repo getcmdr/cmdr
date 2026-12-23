@@ -7,7 +7,7 @@
 
 use cmdr_grants::AgentRef;
 use cmdr_operation_log::types::Initiator;
-use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, PlannedWrite, Reversibility};
+use cmdr_operations::{CarriedProtected, ConflictResolution, ExpectedSources, LeftBehind, PlannedWrite, Reversibility};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
@@ -115,6 +115,11 @@ pub struct WriteIntent {
     /// without one the engine walks again after admission and refuses. Empty
     /// for anything else.
     pub carried: Vec<CarriedProtected>,
+    /// What a move that COPIES (between two volumes or disks, or inside a bucket) would leave where
+    /// it is, as a bounded look found it (`Operations::a_move_leaves_behind`). `None` for a move
+    /// that renames and for every other write. ❗ For the question and the answer to say, ❌ never
+    /// something a yes lets through: such an entry stays whoever agrees.
+    pub leaves_behind: Option<LeftBehind>,
     /// Whether a source folder meeting a same-named folder at the destination merges into it: a
     /// copy, and an agent's move only between two volumes that aren't both local disks
     /// (`Operations::move_merges_folders`). Elsewhere an agent's move leaves such a folder where

@@ -19,11 +19,12 @@ gate.
   body per action (copy, move, trash, compress, rename), a list of the first three items each with its folder (the
   backend lists the items a caution is about first) and the count of the rest, the destination, and smaller `notes`
   under it: cautions first, one per kind of ground (code that runs before private data), each naming its item and, where
-  the engine's walk found them, the first entry inside and how many more; where the destination really is when it
-  differs; its volume; what a clash gets (a copy and a move only; folders merge where `foldersMerge` says so, and
-  otherwise a taken folder stays where it is, as an agent's move does on most routes); and whether undo can reverse all
-  of it (with a caution showing, that undo can't take back what a synced or shared folder already sent, or code that
-  ran). Every path goes through `pathParam`, so Windows shows its own spelling.
+  the engine's walk found them, the first entry inside and how many more; what a move that copies leaves where it is
+  (`leavesBehind`: the first entry, how many more, and "may" when Cmdr couldn't look everywhere); where the destination
+  really is when it differs; its volume; what a clash gets (a copy and a move only; folders merge where `foldersMerge`
+  says so, and otherwise a taken folder stays where it is, as an agent's move does on most routes); and whether undo can
+  reverse all of it (with a caution showing, that undo can't take back what a synced or shared folder already sent, or
+  code that ran). Every path goes through `pathParam`, so Windows shows its own spelling.
 - **No reflex yes from the keyboard** (`ToolAskDialog.keys.svelte.test.ts`): no default button, focus parked on the
   scrim (no button has it, so Return presses nothing), and the first Tab lands on Decline on every desktop, even where
   the row shows Allow first (`ModalDialog` passes `entersInDomOrder` to the focus trap for a dialog an agent started; a
