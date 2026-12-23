@@ -53,21 +53,51 @@ func fakeExe(t *testing.T, marker string) string {
 }
 
 // fakeHandler stands in for the compiled Explorer handler: the smallest file that reads as an x64
-// DLL, with no imports.
+// DLL with COM's two exports, and with no imports.
 func fakeHandler(t *testing.T) func(string) (string, error) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), handlerDLL)
-	must(t, os.WriteFile(path, fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64), 0o644))
+	must(t, os.WriteFile(path, fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, handlerExports...), 0o644))
 	return func(string) (string, error) { return path, nil }
 }
 
-func fakeDLL(machine uint16) []byte {
-	raw := make([]byte, 0x80+4+20)
+// fakeDLL is a PE image of one section, which holds its export table, one name per `exports`.
+func fakeDLL(machine uint16, exports ...string) []byte {
+	const (
+		headerAt, optionalSize = 0x80, 240
+		sectionRVA, dataAt     = 0x1000, 0x200
+		namesAt                = 40
+	)
+	le := binary.LittleEndian
+	table := make([]byte, namesAt+4*len(exports))
+	le.PutUint32(table[24:], uint32(len(exports)))
+	le.PutUint32(table[32:], sectionRVA+namesAt)
+	for i, name := range exports {
+		le.PutUint32(table[namesAt+4*i:], uint32(sectionRVA+len(table)))
+		table = append(append(table, name...), 0)
+	}
+
+	raw := make([]byte, dataAt, dataAt+len(table))
 	copy(raw, "MZ")
-	raw[0x3c] = 0x80
-	copy(raw[0x80:], "PE\x00\x00")
-	binary.LittleEndian.PutUint16(raw[0x84:], machine)
-	return raw
+	raw[0x3c] = headerAt
+	copy(raw[headerAt:], "PE\x00\x00")
+	file := raw[headerAt+4:]
+	le.PutUint16(file[0:], machine)
+	le.PutUint16(file[2:], 1) // sections
+	le.PutUint16(file[16:], optionalSize)
+	le.PutUint16(file[18:], pe.IMAGE_FILE_DLL)
+	optional := file[20:]
+	le.PutUint16(optional[0:], 0x20b)
+	le.PutUint32(optional[108:], 16) // data directories, the first one the exports'
+	le.PutUint32(optional[112:], sectionRVA)
+	le.PutUint32(optional[116:], uint32(len(table)))
+	section := optional[optionalSize:]
+	copy(section, ".edata")
+	le.PutUint32(section[8:], uint32(len(table)))
+	le.PutUint32(section[12:], sectionRVA)
+	le.PutUint32(section[16:], uint32(len(table)))
+	le.PutUint32(section[20:], dataAt)
+	return append(raw, table...)
 }
 
 // zipPack stands in for winapp: it zips the staged folder the way MakeAppx lays a package out,
@@ -222,6 +252,18 @@ func TestVerifyMSIXCatchesAWrongPackage(t *testing.T) {
 		{"a handler that isn't a DLL", func(stage, _ string) {
 			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), []byte("no"), 0o644))
 		}, "isn't a Windows DLL"},
+		{"a handler COM can't ask for a class", func(stage, _ string) {
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, "DllCanUnloadNow"), 0o644))
+		}, "exports no DllGetClassObject"},
+		{"a program in the handler's place", func(stage, _ string) {
+			raw := fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, handlerExports...)
+			binary.LittleEndian.PutUint16(raw[0x80+4+18:], 0)
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), raw, 0o644))
+		}, "isn't a DLL"},
+		{"no menu item on a folder's background", func(_, manifest string) {
+			raw, _ := os.ReadFile(manifest)
+			must(t, os.WriteFile(manifest, []byte(strings.Replace(string(raw), `Type="Directory\Background"`, `Type="*"`, 1)), 0o644))
+		}, `no "Open in Cmdr" on Directory\Background`},
 		{"a menu item naming another class", func(_, manifest string) {
 			raw, _ := os.ReadFile(manifest)
 			must(t, os.WriteFile(manifest, []byte(strings.Replace(string(raw), `Clsid="2a727818`, `Clsid="00000000`, 1)), 0o644))

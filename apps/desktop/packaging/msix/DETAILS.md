@@ -34,8 +34,9 @@ Store accepts and asks of us: `docs/notes/windows-port/store-distribution.md`.
   `resources.pri` index.
 
 `verify-msix` (also run at the end of `msix`) reopens the package and checks the identity, the `X.Y.Z.0` version, `x64`,
-the one application running `Cmdr.exe`, that exe unstamped, the Explorer handler (one class behind every menu item, an
-x64 DLL that needs no C++ runtime DLL), the logos and resources present, and no registry hive.
+the one application running `Cmdr.exe`, that exe unstamped, the Explorer handler (one class behind the menu item on each
+kind of place, and an x64 DLL that exports COM's two functions and needs no C++ runtime DLL), the logos and resources
+present, and no registry hive.
 
 ## The manifest, line by line
 

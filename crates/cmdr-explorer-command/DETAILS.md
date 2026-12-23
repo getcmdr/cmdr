@@ -67,7 +67,8 @@ itself. Always saying no would be simpler and would leave a `dllhost.exe` runnin
 ## The build
 
 `scripts/windows-package.sh msix` compiles it (`buildHandler`), with `crt-static`: a DLL that needs `vcruntime140.dll`
-silently doesn't load on a Windows without it. The packager checks the imports. Nothing about it needs a workflow step.
+silently doesn't load on a Windows without it. The packager checks the imports and the two COM exports. Nothing about it
+needs a workflow step.
 
 ## Testing
 

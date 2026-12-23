@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"debug/pe"
+	"encoding/binary"
 	"encoding/json"
 	"encoding/xml"
 	"errors"
@@ -32,6 +33,12 @@ const (
 	// placeholderPrefix marks an identity field David hasn't filled in from Partner Center yet.
 	placeholderPrefix = "PLACEHOLDER_"
 )
+
+// handlerExports are the two functions COM asks a handler DLL for.
+var handlerExports = []string{"DllGetClassObject", "DllCanUnloadNow"}
+
+// handlerKinds are the kinds of item "Open in Cmdr" shows on, by the manifest's names.
+var handlerKinds = []string{"Directory", `Directory\Background`, "Drive"}
 
 // logos are the manifest's images, from the icon set `tauri icon` generates
 // (`apps/desktop/src-tauri/icons/`, made from `brand/logos/cmdr.svg`).
@@ -407,9 +414,10 @@ func manifestProblems(raw []byte, id identity, version string) ([]string, error)
 }
 
 // handlerDeclarationProblems checks the Explorer menu's two halves against each other: one class, in
-// the handler DLL, behind every item. Windows registers a mismatch without a word and shows nothing.
+// the handler DLL, behind the item on each of `handlerKinds`. Windows registers a mismatch without a
+// word and shows nothing.
 func handlerDeclarationProblems(m appxManifest) []string {
-	var classes, items []string
+	var classes, items, kinds []string
 	var problems []string
 	for _, app := range m.Applications.Application {
 		for _, extension := range app.Extensions.Extension {
@@ -421,6 +429,7 @@ func handlerDeclarationProblems(m appxManifest) []string {
 			}
 			for _, menu := range extension.Menus {
 				for _, verb := range menu.Verbs {
+					kinds = append(kinds, menu.Type)
 					items = append(items, verb.Clsid)
 				}
 			}
@@ -428,6 +437,11 @@ func handlerDeclarationProblems(m appxManifest) []string {
 	}
 	if len(classes) != 1 || len(items) == 0 {
 		return append(problems, fmt.Sprintf("it declares %d COM classes and %d Explorer menu items, want one class behind each item", len(classes), len(items)))
+	}
+	for _, kind := range handlerKinds {
+		if !slices.Contains(kinds, kind) {
+			problems = append(problems, `it has no "Open in Cmdr" on `+kind)
+		}
 	}
 	for _, item := range items {
 		if item != classes[0] {
@@ -437,7 +451,8 @@ func handlerDeclarationProblems(m appxManifest) []string {
 	return problems
 }
 
-// handlerProblems checks the packed handler DLL: x64, and needing no library Windows doesn't have.
+// handlerProblems checks the packed handler DLL: x64, answering COM, and needing no library Windows
+// doesn't have.
 func handlerProblems(raw []byte) []string {
 	file, err := pe.NewFile(bytes.NewReader(raw))
 	if err != nil {
@@ -447,11 +462,80 @@ func handlerProblems(raw []byte) []string {
 	if file.Machine != pe.IMAGE_FILE_MACHINE_AMD64 {
 		return []string{handlerDLL + " isn't built for x64"}
 	}
+	if file.Characteristics&pe.IMAGE_FILE_DLL == 0 {
+		return []string{handlerDLL + " isn't a DLL"}
+	}
+	exports, err := exportedNames(file)
+	if err != nil {
+		return []string{fmt.Sprintf("%s's exports: %v", handlerDLL, err)}
+	}
+	for _, name := range handlerExports {
+		if !slices.Contains(exports, name) {
+			return []string{fmt.Sprintf("%s exports no %s, so COM can't use it", handlerDLL, name)}
+		}
+	}
 	symbols, err := file.ImportedSymbols()
 	if err != nil {
 		return []string{fmt.Sprintf("%s's imports: %v", handlerDLL, err)}
 	}
 	return runtimeImportProblems(symbols)
+}
+
+// exportedNames reads a 64-bit PE image's export table, which `debug/pe` doesn't.
+func exportedNames(file *pe.File) ([]string, error) {
+	optional, ok := file.OptionalHeader.(*pe.OptionalHeader64)
+	if !ok {
+		return nil, errors.New("not a 64-bit image")
+	}
+	table := optional.DataDirectory[pe.IMAGE_DIRECTORY_ENTRY_EXPORT].VirtualAddress
+	if table == 0 {
+		return nil, nil
+	}
+	// The table, its name list, and the names all sit in one section.
+	i := slices.IndexFunc(file.Sections, func(s *pe.Section) bool {
+		return table >= s.VirtualAddress && table-s.VirtualAddress < s.VirtualSize
+	})
+	if i < 0 {
+		return nil, errors.New("the table is outside every section")
+	}
+	section := file.Sections[i]
+	data, err := section.Data()
+	if err != nil {
+		return nil, err
+	}
+	at := func(rva uint32) ([]byte, error) {
+		if rva < section.VirtualAddress || uint64(rva-section.VirtualAddress) >= uint64(len(data)) {
+			return nil, fmt.Errorf("address %#x is outside the table's section", rva)
+		}
+		return data[rva-section.VirtualAddress:], nil
+	}
+	word := func(rva uint32) (uint32, error) {
+		raw, err := at(rva)
+		if err != nil || len(raw) < 4 {
+			return 0, errors.Join(err, errors.New("the table is cut short"))
+		}
+		return binary.LittleEndian.Uint32(raw), nil
+	}
+	// `NumberOfNames` and `AddressOfNames` of `IMAGE_EXPORT_DIRECTORY`.
+	count, countErr := word(table + 24)
+	list, listErr := word(table + 32)
+	if err := errors.Join(countErr, listErr); err != nil {
+		return nil, err
+	}
+	var names []string
+	for n := range count {
+		rva, err := word(list + 4*n)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := at(rva)
+		if err != nil {
+			return nil, err
+		}
+		name, _, _ := bytes.Cut(raw, []byte{0})
+		names = append(names, string(name))
+	}
+	return names, nil
 }
 
 // runtimeImportProblems refuses the C++ runtime's DLLs among a DLL's imports (`function:library`).
