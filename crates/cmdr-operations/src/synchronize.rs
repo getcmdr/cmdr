@@ -217,6 +217,8 @@ mod refused_by_rules_tests;
 #[cfg(test)]
 mod refused_folder_tests;
 #[cfg(test)]
+mod replacement_guard_tests;
+#[cfg(test)]
 mod replacement_review_tests;
 #[cfg(test)]
 mod replacement_test_support;

@@ -15,7 +15,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 
 use super::Outcome;
-use crate::carry::{Beside, Carried, TO_THE_END, carry, carry_back, keep_beside};
+use crate::carry::{Beside, Carried, ToTheEnd, carry, carry_back, keep_beside};
 use crate::local_disk::rename_exclusive as rename_local_exclusive;
 use crate::unique_name::{AppNameCandidates, NameCandidates, recovered_sibling, recovered_sibling_app};
 use cmdr_fs::log_error::LogError;
@@ -272,21 +272,21 @@ impl Surface for VolumeSurface {
     async fn rename_no_replace(&self, from: &AppPath, to: &AppPath) -> Renaming {
         // The backends' no-clobber rename, the same one `displaced_destination` leans on, and file
         // by file where a store has none for this entry.
-        self.moved(carry(&*self.0, from, to, TO_THE_END).await, from, to)
+        self.moved(carry(&*self.0, from, to, &ToTheEnd).await, from, to)
     }
 
     async fn gather(&self, aside: &AppPath, home: &AppPath) -> Renaming {
         if !self.0.renames_can_copy() {
             return Renaming::Refused;
         }
-        self.moved(carry_back(&*self.0, aside, home).await, aside, home)
+        self.moved(carry_back(&*self.0, aside, home, &ToTheEnd).await, aside, home)
     }
 
     async fn keep_unfinished(&self, path: &AppPath) -> Option<AppPathBuf> {
         if !matches!(self.0.entry_kind(path).await, Ok(EntryKind::Directory)) {
             return None;
         }
-        keep_beside(&*self.0, path, path, Beside::Unfinished).await
+        keep_beside(&*self.0, path, path, Beside::Unfinished, &ToTheEnd).await
     }
 
     /// The name as a person reads it: each escape as U+FFFD, what its `std::path` value's
