@@ -34,6 +34,12 @@ fn bytes_of(seed: usize) -> Vec<u8> {
     (0..FILE_BYTES).map(|i| ((i + seed) % 251) as u8).collect()
 }
 
+/// Lets `time` go by on the cell's paused clock.
+async fn pass(time: Duration) {
+    // allowed-test-sleep: virtual time on a `start_paused` runtime, so nothing really waits.
+    tokio::time::sleep(time).await;
+}
+
 /// A volume holding `/f0.bin`, `/f1.bin`, and so on.
 async fn holding(files: usize) -> Arc<InMemoryVolume> {
     let volume = Arc::new(InMemoryVolume::new("Local").with_space_info(1_000_000_000, 1_000_000_000));
@@ -151,8 +157,7 @@ impl Transfer {
     /// Resolves once the transfer waits for a server.
     async fn waits(&self) {
         while self.state.outage.waiting_for().is_none() {
-            // allowed-test-sleep: virtual time on a `start_paused` runtime.
-            tokio::time::sleep(Duration::from_millis(10)).await;
+            pass(Duration::from_millis(10)).await;
         }
     }
 }
@@ -397,8 +402,7 @@ async fn a_cancel_ends_the_wait_at_once_between_tries_and_inside_one() {
         let t = Transfer::new();
         let cancel = async {
             t.waits().await;
-            // allowed-test-sleep: virtual time on a `start_paused` runtime.
-            tokio::time::sleep(into_the_wait).await;
+            pass(into_the_wait).await;
             t.cancel();
             Instant::now()
         };
@@ -429,13 +433,12 @@ async fn a_pause_holds_the_wait_and_a_resume_goes_on_with_a_fresh_budget() {
     let pause = async {
         t.waits().await;
         t.state.pause_gate.pause();
-        // allowed-test-sleep: virtual time on a `start_paused` runtime.
-        tokio::time::sleep(MINUTE).await;
+        pass(MINUTE).await;
         let asked = nas.calls();
-        tokio::time::sleep(59 * MINUTE).await;
+        pass(59 * MINUTE).await;
         assert_eq!(nas.calls(), asked, "a paused transfer asks nothing");
         t.state.pause_gate.resume();
-        tokio::time::sleep(2 * SECOND).await;
+        pass(2 * SECOND).await;
         assert!(nas.calls() > asked, "a resumed one asks at once");
     };
 
