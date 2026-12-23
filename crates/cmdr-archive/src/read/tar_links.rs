@@ -56,7 +56,8 @@ struct Contents {
 ///
 /// A name means what it meant at that point in the archive, so a target a later
 /// entry replaces keeps its old contents under the link. A link that carries data
-/// of its own (pax tars may) gives it to every name it shares.
+/// of its own (pax tars may) gives it to every name it shares, unless the file
+/// already has as much.
 ///
 /// Names compare as the archive spells them, cleaned like every entry's: ❗ in
 /// their own bytes, before they're decoded, since two files whose names decode
@@ -102,6 +103,9 @@ pub(super) fn resolve(
             .and_then(|target| by_name.get(target).copied());
         let has_data = link.is_none() || entry.size != Some(0);
         let at = match target {
+            // The file's own data again, or a size with none behind it that
+            // passed for data: the file's stays, which is right either way.
+            Some(at) if contents[at].data_offset.is_ok() && contents[at].size == own.size => Some(at),
             Some(at) if has_data && own.data_offset.is_ok() && !contents[at].is_symlink => {
                 contents[at].data_offset = own.data_offset;
                 contents[at].size = own.size;

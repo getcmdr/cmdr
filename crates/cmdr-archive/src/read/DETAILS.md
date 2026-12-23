@@ -713,6 +713,10 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
 - **A record that can't be read** may have said anything about its member, a name or a size included, so the member
   lists with no size and its read fails (`Unreadable::DamagedRecords`). `tar -x` complains and carries on; a listing has
   nowhere to complain.
+- **A symlink, device, folder, or pipe has no data**, whatever its size field says (`has_no_data`): old writers left a
+  size there, and at its word the member after it is gone.
+- **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
+  (`Unreadable::Continued`): bsdtar extracts that rest as the file.
 - **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, as in
   `tar -x`.
 
@@ -740,9 +744,12 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
 - **A link may carry data** (POSIX 2001 pax; cpio's habit of storing it with a later name). It becomes the contents of
   every name sharing the file, as bsdtar extracts it. GNU tar ignores such data.
 - **A size with no data behind it** is what POSIX 1988 asked writers for. The `tar` crate takes a size at its word and
-  would read the members after the link as its data, so `TarInput::link_has_data` zeroes it on the way in, unless a pax
-  record went by or what follows is neither a header nor the archive's end (libarchive's heuristic). One case stays
-  undecidable: no pax record, and data that starts with 1 KiB of zeros, reads as the archive's end.
+  would read the members after the link as its data, so `TarInput::link_has_data` looks at what follows: a header means
+  no data. What looks like the archive's end means the same, unless a pax header went by. bsdtar 3.7.2 believes every
+  size in a pax tar and so loses the next member; GNU tar 1.35 believes none. One case stays undecidable: no pax header,
+  and data that starts with 1 KiB of zeros, reads as the archive's end.
+- **A link with as much data as its file already has** leaves the file's in place. Honest data is the same, and a size
+  that ran into the archive's end would replace it with zeros.
 - **Xattrs** come from the target when the link has none (GNU tar records them once; bsdtar repeats them), within the
   same `XattrBudget`. Mode and date are the link entry's own, which both tools copy from the file.
 - **Limits.** Each name counts at the full size, in the scan, the space check, and `extract_archive`'s byte limit, since

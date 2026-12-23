@@ -313,6 +313,32 @@ async fn a_size_with_no_data_behind_it_never_eats_the_next_member() {
     assert_eq!(open(TarCodec::Gzip, &tar).extract(&[""]).await.len(), 5);
 }
 
+/// The same in a tar with pax headers, where a link may carry data (#2313). bsdtar
+/// 3.7.2 takes the next member for it; GNU tar 1.35 doesn't.
+#[tokio::test]
+async fn a_size_with_no_data_behind_it_never_eats_the_next_member_of_a_pax_tar_either() {
+    let tar = tar_of(&[
+        file("a", vec![b'a'; 512]).pax(),
+        link("b", "a").claims(512),
+        file("c", "the next one"),
+        file("d", "the one after"),
+        link("last", "a").claims(512),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        for path in ["a", "b", "last"] {
+            assert_eq!(archive.read(path).await, Ok(vec![b'a'; 512]), "{codec:?} {path}");
+        }
+        for (path, contents) in [("c", "the next one"), ("d", "the one after")] {
+            assert_eq!(
+                archive.read(path).await.as_deref(),
+                Ok(contents.as_bytes()),
+                "{codec:?} {path}"
+            );
+        }
+    }
+}
+
 /// The same without a pax record before it: what follows isn't a header, so it's
 /// the link's data.
 #[tokio::test]
@@ -528,6 +554,38 @@ async fn a_damaged_tar_with_links_never_panics_or_hangs() {
             }
             let mut extract = index.open_subtree_extract(&node.path, Arc::clone(&source), None, &Runtime::current());
             while let Ok(Some(_)) = extract.next_member().await {}
+        }
+    }
+}
+
+/// Old writers left a size on what has no contents. `tar -x` (GNU tar 1.35 and
+/// bsdtar 3.7.2) passes over it, pax or not: at its word, the member after it is
+/// gone.
+#[tokio::test]
+async fn a_size_on_what_has_no_contents_never_hides_the_next_member() {
+    for kind in *b"23456" {
+        for pax in [false, true] {
+            let mut named = member(kind, if kind == FOLDER { "x/" } else { "x" }, "a", "").claims(1024);
+            if pax {
+                named = named.pax();
+            }
+            let tar = tar_of(&[
+                file("a", "contents"),
+                named,
+                file("b", vec![b'b'; 512]),
+                file("c", "last"),
+            ]);
+            for codec in CODECS {
+                let archive = open(codec, &tar);
+                let kind = char::from(kind);
+                assert!(archive.index.get("x").is_some(), "{codec:?} {kind}");
+                assert_eq!(archive.read("b").await, Ok(vec![b'b'; 512]), "{codec:?} {kind}");
+                assert_eq!(
+                    archive.read("c").await.as_deref(),
+                    Ok(b"last".as_slice()),
+                    "{codec:?} {kind}"
+                );
+            }
         }
     }
 }

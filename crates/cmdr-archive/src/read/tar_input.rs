@@ -156,17 +156,21 @@ impl TarInput {
     /// Writes a member's size into its header: its own pax record's, else the
     /// global one's, else the header's. A size that can't be read is damage, since
     /// nothing says where the next member starts, ❌ never the next best number.
+    /// A kind that has no data has none whatever its size says, as `tar -x` has it.
     fn settle_member(&mut self, mut header: tar::Header) -> io::Result<()> {
         let records = std::mem::take(&mut self.records);
         let kind = header.entry_type();
-        let mut size = match (records.size(), self.global_size) {
-            (Some(size), _) => size.map_err(damaged)?,
-            (None, Some(size)) if !(kind.is_hard_link() || kind.is_symlink() || kind.is_dir()) => size,
-            (None, _) => data_size(&header)?,
+        let claimed = match records.size() {
+            _ if has_no_data(kind) => 0,
+            Some(size) => size.map_err(damaged)?,
+            None if kind.is_hard_link() => data_size(&header)?,
+            None => self.global_size.map_or_else(|| data_size(&header), Ok)?,
         };
-        if kind.is_hard_link() && size > 0 && !self.link_has_data()? {
-            size = 0;
-        }
+        let size = if kind.is_hard_link() && claimed > 0 && !self.link_has_data()? {
+            0
+        } else {
+            claimed
+        };
         header.set_size(size);
         header.set_cksum();
         let is_extended = kind.is_gnu_sparse() && header.as_gnu().is_some_and(tar::GnuHeader::is_extended);
@@ -185,16 +189,13 @@ impl TarInput {
     /// after it, and lets pax tars store data since 2001. Taken at its word, a
     /// size with nothing behind it reads the members after the link as its data.
     ///
-    /// So it has data once the archive showed a pax header, and otherwise only
-    /// when what follows is neither a header nor the archive's end, which is how
-    /// bsdtar tells them apart too.
+    /// So it has none when a header follows, which is what GNU tar and bsdtar take
+    /// for an old tar. The archive's end may follow too, or data that starts like
+    /// it: once a pax header went by, the size counts there, as bsdtar has it.
     fn link_has_data(&mut self) -> io::Result<bool> {
-        if self.is_pax {
-            return Ok(true);
-        }
         self.look(2)?;
         let ends_here = self.ahead.iter().all(|byte| *byte == 0);
-        Ok(!ends_here && self.header_at(0).is_none())
+        Ok(self.header_at(0).is_none() && (self.is_pax || !ends_here))
     }
 
     /// Passes on the headers that carry the rest of a GNU sparse file's map,
@@ -268,6 +269,12 @@ impl TarInput {
         let holds = claimed == summed(i64::from) || claimed == summed(|byte| i64::from(byte.cast_signed()));
         holds.then_some(header)
     }
+}
+
+/// The kinds that name something without contents (a symlink, a device, a folder,
+/// a pipe). Old writers left a size on some with no data behind it.
+fn has_no_data(kind: tar::EntryType) -> bool {
+    kind.is_symlink() || kind.is_character_special() || kind.is_block_special() || kind.is_dir() || kind.is_fifo()
 }
 
 /// The size field of `header`. GNU tar's binary form holds more than a file can
