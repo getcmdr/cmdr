@@ -11,6 +11,7 @@ use crate::file_system::open_rules::rules::extension_key;
 /// What's at a file's path right now, never followed into: a `stat`, so a file that only lives in
 /// the cloud isn't downloaded for it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code, reason = "each OS answers only with the cases it has"))]
 pub(super) enum AtPath {
     File,
     /// A folder, or anything else that's no plain file.
@@ -18,37 +19,26 @@ pub(super) enum AtPath {
     Nothing,
     /// Windows: a file whose path has no plain spelling another app reads. Known up front, or it
     /// would hold back every other file of its app.
-    #[cfg_attr(
-        not(target_os = "windows"),
-        allow(dead_code, reason = "only Windows apps need the plain spelling")
-    )]
     NoPlainPath,
 }
 
 /// The app the OS opens a file in by default.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(not(test), allow(dead_code, reason = "each OS answers only with the cases it has"))]
 pub(super) enum DefaultApp {
     /// An app that can be handed files, by the OS's own name for it: the bundle's path on macOS,
     /// the Shell handler's id on Windows, the desktop-file id on Linux.
     App(String),
     /// The OS has a way to open it, but none that takes several files from us, so each file is
     /// opened as Enter opens it alone.
-    #[cfg_attr(
-        target_os = "macos",
-        allow(dead_code, reason = "every macOS app takes its files in one launch")
-    )]
     OneByOne,
     /// No app opens it.
-    #[cfg_attr(
-        target_os = "linux",
-        allow(dead_code, reason = "on Linux `xdg-open` has the last word, and refuses by itself")
-    )]
     NoApp,
 }
 
 /// What the plan asks of the OS.
 pub(super) trait Desktop {
-    fn at(&self, path: &Path) -> AtPath;
+    fn at(&self, path_text: &str, path: &Path) -> AtPath;
     /// The open rule for the file at this path text (`open_rules::host::rule_open_for`).
     fn rule(&self, path_text: &str) -> RuleOpen;
     fn default_app(&self, path: &Path) -> DefaultApp;
@@ -118,7 +108,7 @@ fn route(
     rules: &mut HashMap<Option<String>, RuleOpen>,
 ) -> Result<Launch, StayedClosed> {
     let path: PathBuf = crate::commands::wire_path::native(text).map_err(|_| StayedClosed::NotOnThisMac)?;
-    match desktop.at(&path) {
+    match desktop.at(text, &path) {
         AtPath::File => {}
         AtPath::Nothing => return Err(StayedClosed::Gone),
         AtPath::NoPlainPath => return Err(StayedClosed::NoPlainPath),

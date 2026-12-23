@@ -20,6 +20,9 @@ use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
+#[cfg(any(target_os = "windows", test))]
+mod windows_programs;
+
 /// Runs `ask` with this OS's [`Desktop`], on the thread and stack its lookups need, and waits for
 /// it. `None` when that thread couldn't run. Blocking: call it off the async workers.
 pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> T + Send + 'static) -> Option<T> {

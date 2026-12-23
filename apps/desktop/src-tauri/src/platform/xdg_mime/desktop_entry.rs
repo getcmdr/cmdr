@@ -167,6 +167,7 @@ impl DesktopEntry {
     pub(super) fn working_dir(&self) -> Option<PathBuf> {
         self.working_dir
             .as_deref()
+            // allowed-native-text: a desktop entry spells its own folder in the OS's form
             .map(PathBuf::from)
             .filter(|dir| dir.is_absolute())
     }

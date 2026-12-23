@@ -206,16 +206,12 @@ pub struct OpenWithNoPlainPath {
 /// whatever LaunchServices' default is, with the same exit-code answers and deadline.
 #[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
 async fn launch(path: String, app: Option<std::path::PathBuf>) -> Result<(), OpenPathError> {
-    match app {
-        Some(app) => launch_app_with(&app, &[path]).await,
-        None => run_opener("open", Vec::new(), &[path]).await,
+    let mut args: Vec<std::ffi::OsString> = Vec::new();
+    if let Some(app) = app {
+        args.push("-a".into());
+        args.push(app.into_os_string());
     }
-}
-
-/// `open -a <app> <files…>`: one launch, the files in this order.
-#[cfg(all(target_os = "macos", not(feature = "playwright-e2e")))]
-pub(super) async fn launch_app_with(app: &std::path::Path, paths: &[String]) -> Result<(), OpenPathError> {
-    run_opener("open", vec!["-a".into(), app.as_os_str().to_owned()], paths).await
+    run_opener("open", args, &[path]).await
 }
 
 /// No open rules on Linux (`open_rules`' seam answers none), so `_app` is always `None`.
@@ -254,7 +250,11 @@ pub(super) async fn launch_alone(path: String) -> Result<(), OpenPathError> {
 /// Runs `program args… paths…` to its exit, under [`OPEN_TIMEOUT`].
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 #[cfg(not(feature = "playwright-e2e"))]
-async fn run_opener(program: &str, args: Vec<std::ffi::OsString>, paths: &[String]) -> Result<(), OpenPathError> {
+pub(super) async fn run_opener(
+    program: &str,
+    args: Vec<std::ffi::OsString>,
+    paths: &[String],
+) -> Result<(), OpenPathError> {
     use crate::subprocess::{SubprocessError, output_within};
 
     let mut command = tokio::process::Command::new(program);
