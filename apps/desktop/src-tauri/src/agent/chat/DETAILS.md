@@ -693,9 +693,13 @@ The read is capped at `MAX_CMDR_MD_BYTES` (64 KB). The system string is never el
 nothing else bounding it. Over the cap, the head is fed and a one-line note says so, because a
 prompt that stops mid-sentence otherwise reads as the whole of what the user asked for. The cut is
 a byte cut, so it can land inside a multi-byte character; the read backs up to the last character
-boundary rather than discarding a large non-ASCII file entirely. A file that is not UTF-8 at all
-reads as absent, with a warning: silently believing the user wrote nothing is the failure worth
-being loud about.
+boundary rather than discarding a large non-ASCII file entirely.
+
+**Absent and unreadable are two answers.** No file, or an empty one, is `Ok(None)`: no rules. A file
+that is there and can't be read (no permission, a folder in its place, not UTF-8, a link that leads
+nowhere) is `UnreadableCmdrMd`, with a warning in the log. A turn the user started runs without it,
+since they see what it does; a turn Cmdr starts doesn't run (`../wake/DETAILS.md` § The person's own
+rules).
 
 `run_turn` is the driver and holds all the testable logic (no Tauri app needed): it takes
 the `AgentLlm`, a `ToolDispatcher`, a write `Connection`, the tools, the `TurnParams`, an

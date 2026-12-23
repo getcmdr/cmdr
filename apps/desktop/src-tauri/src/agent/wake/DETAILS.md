@@ -713,6 +713,22 @@ to think declines without leaving an empty conversation behind. The concrete `Ag
 a claim in one thread being backed by facts delivered to another, and the wrong scope makes
 `ImageFactsLedger` refuse every content-citing proposal.
 
+### The person's own rules
+
+A wake and the follow-up after a rejected sweep both carry the user's `CMDR.md` in the system string, read fresh for
+each turn by the reader a rail turn uses, with the same 64 KB cap and the same note where it's cut
+(`../chat/DETAILS.md` § Which `CMDR.md`, and how much of it). So an edit holds from the next turn on.
+
+**Decision: rules that are there and can't be read stop the turn.**
+**Why**: nobody watches these turns, so one that runs without "never touch ~/Work" has nobody to catch it. It declines
+where the slot resolves, before a thread opens: the wake logs a warning, reports `unavailable`, keeps its rows, and
+looks again five minutes later (`DECLINED_WAKE_BACKOFF`); a follow-up reports `followup_unavailable` and is dropped, like
+any other it can't run. No file at all means no rules, and the turn runs.
+
+⚠️ **The writer thread asks, so the read is bounded** (`read_cmdr_md_unattended`, two seconds, on a thread of its own):
+`CMDR.md` can be a link into a drive that stopped answering. No answer in time is unreadable, and while that read is
+still out no second one starts.
+
 **The sink** is a plain `UnboundedSender<AgentChatEvent>` the wake thread drains itself, through
 `stream::forward_to_windows` — the same projection a rail send uses, so the two can't drift. What
 the turn DECIDED is read off `WakeToolWatch` instead (§ Saying a wake staged something), never off

@@ -29,6 +29,8 @@ an interest score, scores deadlines, and a wake turns what waits into one budget
   a parallel FSEvents subscription.
 - **A wake reuses `ChatRuntime`** on its own thread (`ConversationOrigin::Notification`). Its first message is the
   digest as STRUCTURE, outliving every locale pass.
+- **Both background turns carry the user's `CMDR.md`**, and don't run when it's there and unreadable. `DETAILS.md` § The
+  person's own rules.
 - **The corner hears on its OWN event** (`indicator.rs`): ❌ clear it on every exit, or a stale spinner clicks into a
   deleted thread.
 - **`askCmdr.proactive` ships TRUE** (`settings.rs`). ⚠️ `settings.json` is sparse: spell defaults out, or

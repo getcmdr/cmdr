@@ -57,6 +57,7 @@ enum Script {
 pub struct FakeAgentLlm {
     script: Mutex<Script>,
     calls_seen: Mutex<Vec<Vec<AgentMessage>>>,
+    systems_seen: Mutex<Vec<String>>,
     pace: Option<Pace>,
 }
 
@@ -108,6 +109,7 @@ impl FakeAgentLlm {
         Self {
             script: Mutex::new(Script::Queue(turns.into())),
             calls_seen: Mutex::new(Vec::new()),
+            systems_seen: Mutex::new(Vec::new()),
             pace: None,
         }
     }
@@ -119,6 +121,7 @@ impl FakeAgentLlm {
         Self {
             script: Mutex::new(Script::ByPrompt(Box::new(pick))),
             calls_seen: Mutex::new(Vec::new()),
+            systems_seen: Mutex::new(Vec::new()),
             pace: None,
         }
     }
@@ -134,12 +137,18 @@ impl FakeAgentLlm {
     pub fn calls_seen(&self) -> Vec<Vec<AgentMessage>> {
         self.calls_seen.lock_ignore_poison().clone()
     }
+
+    /// The system string of every `respond` call, in call order.
+    #[cfg(test)]
+    pub fn systems_seen(&self) -> Vec<String> {
+        self.systems_seen.lock_ignore_poison().clone()
+    }
 }
 
 impl AgentLlm for FakeAgentLlm {
     fn respond<'a>(
         &'a self,
-        _system: &'a str,
+        system: &'a str,
         _tools: &'a [ToolDeclaration],
         messages: &'a [AgentMessage],
         _call: crate::agent::llm::CallSettings,
@@ -147,6 +156,7 @@ impl AgentLlm for FakeAgentLlm {
     ) -> BoxFuture<'a, Result<AgentDeltaStream, AgentLlmError>> {
         async move {
             self.calls_seen.lock_ignore_poison().push(messages.to_vec());
+            self.systems_seen.lock_ignore_poison().push(system.to_string());
 
             let (turn, usage) = match &mut *self.script.lock_ignore_poison() {
                 Script::Queue(turns) => turns
