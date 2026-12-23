@@ -437,6 +437,38 @@ async fn a_7z_past_its_own_limit_can_be_a_zip_instead() {
     }
 }
 
+/// The queue's row says where the archive goes, so it follows the person's choice.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_queue_names_the_zip_that_is_made_instead() {
+    let settings = Settings {
+        read_limits: ReadLimits {
+            sevenz_header_bytes: 1,
+            ..ReadLimits::default()
+        },
+        ..Settings::default()
+    };
+    let compress = Compress::start("project.7z", settings).await;
+    compress.asked().await;
+    let goes_to = || {
+        let rows = compress.engine.list_operations();
+        rows.first().and_then(|row| row.destination.clone())
+    };
+    assert_eq!(goes_to(), Some(compress.landed_path("project.7z")));
+
+    // Paused, so the row stays while this looks at it.
+    compress.engine.pause_operation(&compress.operation_id);
+    compress
+        .engine
+        .answer_unopenable_archive(&compress.operation_id, UnopenableArchiveAnswer::MakeZip);
+    wait_until_async(Duration::from_secs(20), "the row to follow", || {
+        goes_to() == Some(compress.landed_path("project.zip"))
+    })
+    .await;
+    compress.engine.resume_operation(&compress.operation_id);
+    compress.settled().await;
+    assert_eq!(compress.landed(), ["project.zip"]);
+}
+
 /// The number of items holds a zip back too, and a zip can't hide its names.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_zip_isnt_offered_where_it_wouldnt_do() {

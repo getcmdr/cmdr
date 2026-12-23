@@ -811,6 +811,22 @@ impl OperationManager {
         }
     }
 
+    /// The op makes its archive at `destination` now, `shown` as its row names it: the person
+    /// settled for another one than it started with.
+    pub(super) fn now_goes_to(&self, operation_id: &str, destination: String, shown: String) {
+        {
+            let mut inner = self.inner.lock_ignore_poison();
+            let Some(rec) = inner.records.get_mut(operation_id) else {
+                return;
+            };
+            rec.descriptor.summary.destination = Some(destination);
+            if let Some(items) = &mut rec.descriptor.summary.items {
+                items.to = Some(shown);
+            }
+        }
+        self.emit_changed();
+    }
+
     /// The host this manager's engine reaches the app through, for the scan
     /// bridge's ticks, which speak for an op the manager knows.
     pub(super) fn host(&self) -> &EngineHost {
