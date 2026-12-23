@@ -18,7 +18,7 @@ use super::super::super::types::{
 use super::super::recovered_name::{FinalizeFailure, LandingAftermath};
 use super::super::volume_outage::{self, LostConnection, OutageFailure};
 use cmdr_fs::error_detail::ErrorDetail;
-use cmdr_fs::volume::VolumeError;
+use cmdr_fs::volume::{VolumeError, git_error::FriendlyGitErrorKind};
 
 /// Which side of a transfer a failing path belongs to.
 ///
@@ -437,6 +437,11 @@ fn not_connected(path: &str, role: PathRole) -> WriteOperationError {
     }
 }
 
+fn device_left(path: &str) -> WriteOperationError {
+    let path = path.to_string();
+    WriteOperationError::DeviceDisconnected { path, side: None }
+}
+
 /// Maps VolumeError to WriteOperationError, attaching path context where the original error lacks
 /// one.
 ///
@@ -444,9 +449,8 @@ fn not_connected(path: &str, role: PathRole) -> WriteOperationError {
 /// volume answered, and only the caller knows. ❌ Never guess it here.
 pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeError) -> WriteOperationError {
     match e {
-        // The same errno, two different stories for the user. Reporting a
-        // destination that couldn't be addressed as a missing SOURCE is what sent
-        // a NAS user hunting for a file that had never moved.
+        // The same errno, two different stories for the user. Reporting a destination that couldn't be
+        // addressed as a missing SOURCE sent a NAS user hunting for a file that had never moved.
         VolumeError::NotFound(path) => match role {
             PathRole::Source => WriteOperationError::SourceNotFound { path },
             PathRole::Destination => WriteOperationError::DestinationNotFound { path },
@@ -489,10 +493,9 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             WriteOperationError::permission_denied(context_path.to_string(), message, raw_os_error, None, side)
         }
         VolumeError::AlreadyExists(path) => WriteOperationError::DestinationExists { path },
-        // ❗ Name the ROLE. The bare wording said only "this volume type", so a
-        // transfer that died here left a reader unable to tell which of the two
-        // volumes refused, let alone which call. `role` is the one fact the
-        // caller has and the error doesn't, and it costs nothing to spend it.
+        // ❗ Name the ROLE. The bare wording said only "this volume type", so a transfer that died here
+        // left a reader unable to tell which of the two volumes refused, let alone which call. `role`
+        // is the one fact the caller has and the error doesn't, and it costs nothing to spend it.
         // (This is a technical-details string for the log and the details panel,
         // not rendered prose: the FE renders its copy from the typed variant.)
         VolumeError::NotSupported => WriteOperationError::IoError {
@@ -534,18 +537,15 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             path: context_path.to_string(),
             message,
         },
-        // A backend session that dropped (MTP, SMB), which has no mount table
-        // and no captured sides behind it, so the copy stays the
-        // volume-agnostic one. A LOCAL drive that leaves is named at the
-        // operation's boundary instead (`transfer_sides.rs`).
-        VolumeError::DeviceDisconnected(_) => WriteOperationError::DeviceDisconnected {
-            path: context_path.to_string(),
-            side: None,
-        },
-        // Names the half that asked, the same way an unregistered volume does
-        // before a transfer starts (`unregistered_volume_error`). ❌ Never
-        // `DeviceDisconnected`, which would tell the user a session dropped
-        // mid-copy.
+        // A backend session that dropped (MTP, SMB), which has no mount table and no captured
+        // sides behind it, so the copy stays the volume-agnostic one. A LOCAL drive that leaves is
+        // named at the operation's boundary instead (`transfer_sides.rs`).
+        VolumeError::DeviceDisconnected(_) => device_left(context_path),
+        // A repo's reader notices its drive left before the mount table does.
+        VolumeError::FriendlyGit(e) if e.kind == FriendlyGitErrorKind::VolumeGone => device_left(context_path),
+        // Names the half that asked, the same way an unregistered volume does before a transfer
+        // starts (`unregistered_volume_error`). ❌ Never `DeviceDisconnected`, which would tell the
+        // user a session dropped mid-copy.
         VolumeError::NotConnected(_) => not_connected(context_path, role),
         // A server's share list is never a source or a destination (the pane refuses
         // both before any write starts); defensively, a share that isn't mounted is

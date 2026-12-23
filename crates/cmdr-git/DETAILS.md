@@ -438,11 +438,12 @@ left.
 
 **`fault_guard.rs` refuses the answer.** A `FaultWatch` compares the recovery's generation from before the repo was
 opened with the one after the operation; one that moved means some page read may have been zeros, so the operation
-answers `FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away") and drops the
-repo's cached status. The watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries
-the stop flag of § "Letting go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`,
-every `GitPortalVolume` call (its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a
-bare watch (its rows then stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
+answers `FriendlyGitErrorKind::VolumeGone` (the host words it as "the drive with this repo went away", and a copy out of
+the repo as the drive's disconnect, `cmdr-operations`' `map_volume_error`) and drops the repo's cached status. The
+watches sit at every entry point a host reaches, inside a `GuardedRead` (which also carries the stop flag of § "Letting
+go of a volume that's about to unmount"): `repo_info`, `list_status`'s walk, `path_status`, every `GitPortalVolume` call
+(its `blocking` wrapper), and `GitPortal::category_rows`; `commit_rows_with_counts` takes a bare watch (its rows then
+stay pending). The watcher's recompute and the chip's handshake go through `repo_info`.
 
 - **❗ An operation handed a `RepoHandle` watches from that handle's open, ❌ not from its own start**
   (`GuardedRead::over`). The zeros stay in the mapping for as long as the handle lives, and reading them again moves no
