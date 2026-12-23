@@ -145,7 +145,7 @@ fn empty_listing_returns_empty_vec() {
     let font = seed_font(7.0);
     let listing = insert_listing("bc_empty", vec![]);
 
-    let widths = column_widths(listing.id(), 5, false, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, false, &font, false);
     assert!(widths.is_empty());
 }
 
@@ -155,7 +155,7 @@ fn empty_listing_with_has_parent_returns_one_column() {
     let font = seed_font(7.0);
     let listing = insert_listing("bc_empty_parent", vec![]);
 
-    let widths = column_widths(listing.id(), 5, true, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, true, &font, false);
     assert_eq!(widths.len(), 1);
     // Width of ".." (2 chars) * 7.0
     assert_eq!(widths[0], 14.0);
@@ -170,7 +170,7 @@ fn single_column_single_short_name() {
     let font = seed_font(10.0);
     let listing = insert_listing("bc_single", vec![make_entry("abc")]);
 
-    let widths = column_widths(listing.id(), 5, false, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, false, &font, false);
     assert_eq!(widths.len(), 1);
     assert_eq!(widths[0], 30.0);
 }
@@ -187,7 +187,7 @@ fn long_name_unclamped_width() {
     let long = "a".repeat(200);
     let listing = insert_listing("bc_long", vec![make_entry(&long)]);
 
-    let widths = column_widths(listing.id(), 5, false, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, false, &font, false);
     assert_eq!(widths.len(), 1);
     assert_eq!(widths[0], 8.0 * 200.0);
 }
@@ -212,7 +212,7 @@ fn two_columns_second_shorter() {
     ];
     let listing = insert_listing("bc_two_cols", entries);
 
-    let widths = column_widths(listing.id(), 3, false, &font, false);
+    let widths = column_widths(listing.id().as_str(), 3, false, &font, false);
     assert_eq!(widths.len(), 2);
     assert_eq!(widths[0], 9.0 * 5.0); // "wide-name"
     assert_eq!(widths[1], 6.0 * 5.0); // "ok.txt"
@@ -228,7 +228,7 @@ fn items_per_column_zero_rejected() {
     let font = seed_font(5.0);
     let listing = insert_listing("bc_zero", vec![make_entry("a.txt")]);
 
-    let result = compute_brief_column_text_widths(listing.id(), 0, false, &font, false);
+    let result = compute_brief_column_text_widths(listing.id().as_str(), 0, false, &font, false);
     assert_eq!(result, Err(BriefColumnsError::InvalidItemsPerColumn));
 }
 
@@ -269,7 +269,7 @@ fn has_parent_offset_math_items_per_column_5() {
 
     let listing = insert_listing("bc_parent", entries);
 
-    let widths = column_widths(listing.id(), 5, true, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, true, &font, false);
     assert_eq!(widths.len(), 3, "expected 3 columns, got {:?}", widths);
     assert_eq!(widths[0], 7.0 * 3.0, "col 0: widest is 'ddddddd' (7 chars)");
     assert_eq!(widths[1], 9.0 * 3.0, "col 1: widest is 'iiiiiiiii' (9 chars)");
@@ -283,7 +283,7 @@ fn has_parent_parent_literal_counts_in_col0() {
 
     let listing = insert_listing("bc_parent_widest", vec![make_entry("a"), make_entry("b")]);
 
-    let widths = column_widths(listing.id(), 5, true, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, true, &font, false);
     assert_eq!(widths.len(), 1);
     assert_eq!(
         widths[0],
@@ -302,7 +302,7 @@ fn has_parent_items_per_column_1() {
 
     let listing = insert_listing("bc_parent_ipc1", vec![make_entry("foo"), make_entry("longername")]);
 
-    let widths = column_widths(listing.id(), 1, true, &font, false);
+    let widths = column_widths(listing.id().as_str(), 1, true, &font, false);
     assert_eq!(widths.len(), 3);
     assert_eq!(widths[0], 2.0 * 2.0); // ".."
     assert_eq!(widths[1], 3.0 * 2.0); // "foo"
@@ -321,7 +321,7 @@ fn include_hidden_false_filters_dotfiles() {
         vec![make_entry(".hidden-very-long-name"), make_entry("v")],
     );
 
-    let widths = column_widths(listing.id(), 5, false, &font, false);
+    let widths = column_widths(listing.id().as_str(), 5, false, &font, false);
     assert_eq!(widths.len(), 1);
     // Only "v" remains; ".hidden..." is filtered out.
     assert_eq!(widths[0], 1.0 * 5.0);
@@ -338,7 +338,7 @@ fn include_hidden_true_includes_dotfiles() {
         ],
     );
 
-    let widths = column_widths(listing.id(), 5, false, &font, true);
+    let widths = column_widths(listing.id().as_str(), 5, false, &font, true);
     assert_eq!(widths.len(), 1);
     assert_eq!(widths[0], 22.0 * 5.0);
 }
@@ -354,8 +354,8 @@ fn non_default_font_id_uses_alt_metrics() {
 
     let listing = insert_listing("bc_alt_font", vec![make_entry("hello")]);
 
-    let widths_default = column_widths(listing.id(), 5, false, &font, false);
-    let widths_alt = column_widths(listing.id(), 5, false, &alt_font, false);
+    let widths_default = column_widths(listing.id().as_str(), 5, false, &font, false);
+    let widths_alt = column_widths(listing.id().as_str(), 5, false, &alt_font, false);
 
     assert_eq!(widths_default[0], 5.0 * 5.0);
     assert_eq!(widths_alt[0], 5.0 * 8.0);
@@ -379,11 +379,11 @@ fn an_unmeasured_size_answers_at_once_from_a_measured_one() {
     store_metrics(format!("{family}-400-10"), widths);
     let listing = insert_listing("bc_scaled", vec![make_entry("abcd.txt")]);
 
-    let exact = compute_brief_column_text_widths(listing.id(), 5, false, &format!("{family}-400-10"), false)
+    let exact = compute_brief_column_text_widths(listing.id().as_str(), 5, false, &format!("{family}-400-10"), false)
         .expect("the measured size answers");
     assert_eq!((exact.widths, exact.approximate), (vec![8.0], false));
 
-    let scaled = compute_brief_column_text_widths(listing.id(), 5, false, &format!("{family}-400-20"), false)
+    let scaled = compute_brief_column_text_widths(listing.id().as_str(), 5, false, &format!("{family}-400-20"), false)
         .expect("a neighboring size stands in");
     assert_eq!(scaled.widths, vec![16.0], "8 characters at 1 px, scaled 20/10");
     assert!(
@@ -404,7 +404,13 @@ fn an_unmeasured_size_answers_at_once_from_a_measured_one() {
 fn missing_font_id_returns_font_metrics_not_ready() {
     let listing = insert_listing("bc_no_font", vec![make_entry("a.txt")]);
 
-    let result = compute_brief_column_text_widths(listing.id(), 5, false, "definitely-not-cached-font-id-xyz", false);
+    let result = compute_brief_column_text_widths(
+        listing.id().as_str(),
+        5,
+        false,
+        "definitely-not-cached-font-id-xyz",
+        false,
+    );
     assert_eq!(result, Err(BriefColumnsError::FontMetricsNotReady));
 }
 
@@ -436,7 +442,7 @@ fn all_returned_widths_are_finite() {
     let entries: Vec<FileEntry> = (0..50).map(|i| make_entry(&format!("entry-{:03}", i))).collect();
     let listing = insert_listing("bc_finite", entries);
 
-    let widths = column_widths(listing.id(), 7, true, &font, false);
+    let widths = column_widths(listing.id().as_str(), 7, true, &font, false);
 
     assert!(!widths.is_empty());
     for (i, w) in widths.iter().enumerate() {
@@ -455,7 +461,7 @@ fn unmeasured_code_points_are_reported_without_failing() {
     let font = seed_font(4.0);
     let listing = insert_listing("bc_fill_report", vec![make_entry("猫.txt"), make_entry("plain.txt")]);
 
-    let result = compute_brief_column_text_widths(listing.id(), 5, false, &font, false)
+    let result = compute_brief_column_text_widths(listing.id().as_str(), 5, false, &font, false)
         .expect("an unmeasured code point must not fail the query");
 
     assert_eq!(result.widths.len(), 1, "two entries in one column of five");
@@ -479,7 +485,7 @@ fn fill_in_report_is_ascending_and_deduplicated() {
         vec![make_entry("éa.txt"), make_entry("éb.txt"), make_entry("ß.txt")],
     );
 
-    let result = compute_brief_column_text_widths(listing.id(), 1, false, &font, false)
+    let result = compute_brief_column_text_widths(listing.id().as_str(), 1, false, &font, false)
         .expect("unmeasured code points must not fail the query");
 
     assert_eq!(
@@ -511,7 +517,8 @@ fn an_escaped_name_measures_its_shown_text() {
         .expect("joins");
     let listing = insert_listing("bc_escaped_name", vec![FileEntry::new(name, path, false, false)]);
 
-    let result = compute_brief_column_text_widths(listing.id(), 5, false, &font, false).expect("widths compute");
+    let result =
+        compute_brief_column_text_widths(listing.id().as_str(), 5, false, &font, false).expect("widths compute");
 
     assert!(
         result.missing_code_points.is_empty(),
@@ -527,7 +534,8 @@ fn fully_measured_listing_reports_nothing_to_fill() {
     let font = seed_font(4.0);
     let listing = insert_listing("bc_fill_none", vec![make_entry("ascii.txt")]);
 
-    let result = compute_brief_column_text_widths(listing.id(), 5, false, &font, false).expect("widths compute");
+    let result =
+        compute_brief_column_text_widths(listing.id().as_str(), 5, false, &font, false).expect("widths compute");
 
     assert!(
         result.missing_code_points.is_empty(),

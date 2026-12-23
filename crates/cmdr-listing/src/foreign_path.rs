@@ -26,6 +26,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use tokio_util::sync::CancellationToken;
 
 use crate::Inner;
+use crate::listing_id::ListingId;
 use crate::pipeline::ReadBy;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
@@ -218,7 +219,7 @@ impl Inner {
     pub(crate) fn respell_if_read_by_a_replaced_backend(
         self: &std::sync::Arc<Self>,
         volume_id: &VolumeId,
-        listing_id: &str,
+        listing_id: &ListingId,
         path: &AppPath,
         read_by: &std::sync::Arc<dyn Volume>,
     ) {
@@ -230,7 +231,7 @@ impl Inner {
             );
             // A strong handle: the respell ends.
             let engine = std::sync::Arc::clone(self);
-            let (volume_id, listing_id, path) = (volume_id.clone(), listing_id.to_string(), path.to_owned());
+            let (volume_id, listing_id, path) = (volume_id.clone(), listing_id.clone(), path.to_owned());
             self.runtime
                 .spawn(async move { engine.respell_listing(volume_id, listing_id, path).await });
         }
@@ -240,7 +241,7 @@ impl Inner {
     pub(crate) async fn respell_listing(
         self: &std::sync::Arc<Self>,
         volume_id: VolumeId,
-        listing_id: String,
+        listing_id: ListingId,
         path: AppPathBuf,
     ) {
         let turn = self.refresh_turn(&volume_id, &path).await;
@@ -249,7 +250,7 @@ impl Inner {
         let Some(volume) = resolved.volume else {
             return;
         };
-        let read = self.start_read([listing_id.as_str()]);
+        let read = self.start_read([&listing_id]);
         // Nobody asked for this re-read, so it takes the volume's plain read.
         let listed = match list_as_stored_for(Reader::Other, volume.as_ref(), &path, None, None).await {
             Ok(listed) => listed,
@@ -286,7 +287,7 @@ impl Inner {
 
     /// Moves `listing_id` to `stored`, the same directory in its volume's spelling,
     /// and tells its pane. A no-op when the pane closed meanwhile.
-    fn rekey_listing(&self, listing_id: &str, volume_id: &VolumeId, stored: &AppPath) {
+    fn rekey_listing(&self, listing_id: &ListingId, volume_id: &VolumeId, stored: &AppPath) {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
         // Built before taking the cache: it reads the volume registry.
@@ -299,8 +300,7 @@ impl Inner {
             listing.path = key;
         }
         log::info!("listing {listing_id} respelled to the volume's own spelling");
-        self.events
-            .respelled(&crate::listing_id::ListingId::new(listing_id), stored);
+        self.events.respelled(listing_id, stored);
     }
 }
 

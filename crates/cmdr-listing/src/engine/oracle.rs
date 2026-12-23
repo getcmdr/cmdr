@@ -31,24 +31,24 @@ impl Listings {
     /// The listings showing `path` on `volume_id`, matched in that volume's
     /// spelling.
     pub fn listings_for_path_on_volume(&self, volume_id: &VolumeId, path: &AppPath) -> Vec<ListingId> {
-        ids(self.inner.find_listings_for_path_on_volume(Some(volume_id), path))
+        self.inner.find_listings_for_path_on_volume(Some(volume_id), path)
     }
 
     /// The listings showing `path`, compared verbatim across EVERY volume, so a
     /// remote pane showing the same path string matches too. Only for a local
     /// caller that doesn't know its own volume id.
     pub fn listings_for_local_path(&self, path: &AppPath) -> Vec<ListingId> {
-        ids(self.inner.find_listings_for_path_on_volume(None, path))
+        self.inner.find_listings_for_path_on_volume(None, path)
     }
 
     /// The volume id and directory `id` lists.
     pub fn location(&self, id: &ListingId) -> Option<(VolumeId, AppPathBuf)> {
-        self.inner.get_listing_volume_id_and_path(id.as_str())
+        self.inner.get_listing_volume_id_and_path(id)
     }
 
     /// Whether the engine holds `id`.
     pub fn contains(&self, id: &ListingId) -> bool {
-        self.inner.contains(id.as_str())
+        self.inner.contains(id)
     }
 
     /// The distinct volume ids under `prefix` that some listing shows.
@@ -71,9 +71,7 @@ impl Listings {
         names: &BTreeSet<String>,
     ) -> Result<Vec<FileEntry>, ListingLookupError> {
         let cache = self.inner.cache.read_ignore_poison();
-        let listing = cache
-            .get(id.as_str())
-            .ok_or_else(|| ListingLookupError::gone(id.as_str()))?;
+        let listing = cache.get(id).ok_or_else(|| ListingLookupError::gone(id))?;
         Ok(listing
             .entries()
             .iter()
@@ -86,9 +84,4 @@ impl Listings {
     pub fn summaries(&self) -> Vec<ListingSummary> {
         self.inner.snapshot_listings()
     }
-}
-
-/// A lookup's matches as typed ids.
-fn ids(found: Vec<String>) -> Vec<ListingId> {
-    found.into_iter().map(ListingId::new).collect()
 }

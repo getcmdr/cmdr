@@ -19,14 +19,14 @@ pub enum Heard {
     /// An open of listing `id`.
     Opened {
         /// The listing.
-        id: String,
+        id: ListingId,
         /// Whether the engine's cache held it right then.
         cached: bool,
     },
     /// A close of listing `id`.
     Closed {
         /// The listing.
-        id: String,
+        id: ListingId,
         /// Whether the engine's cache held it right then.
         cached: bool,
     },
@@ -64,7 +64,7 @@ impl RecordingObserver {
         self.engine
             .get()
             .and_then(Weak::upgrade)
-            .is_some_and(|engine| engine.contains(id.as_str()))
+            .is_some_and(|engine| engine.contains(id))
     }
 }
 
@@ -76,17 +76,16 @@ impl ListingObserver for RecordingObserver {
     fn listing_opened(&self, opened: &OpenedListing<'_>) {
         let cached = self.cached(opened.id);
         self.heard.lock_ignore_poison().push(Heard::Opened {
-            id: opened.id.to_string(),
+            id: opened.id.clone(),
             cached,
         });
     }
 
     fn listing_closed(&self, id: &ListingId) {
         let cached = self.cached(id);
-        self.heard.lock_ignore_poison().push(Heard::Closed {
-            id: id.to_string(),
-            cached,
-        });
+        self.heard
+            .lock_ignore_poison()
+            .push(Heard::Closed { id: id.clone(), cached });
     }
 }
 

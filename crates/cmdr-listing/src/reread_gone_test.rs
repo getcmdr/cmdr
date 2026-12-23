@@ -29,7 +29,7 @@ async fn a_folder_that_is_now_a_file_is_gone() {
         .insert(&engine, "gone-through-a-file");
 
     assert_eq!(
-        engine.refresh(&listing.listing_id()).await,
+        engine.refresh(listing.id()).await,
         RefreshOutcome::DirectoryGone(cmdr_fs::app_path!("/test/pack.ktmod").to_owned())
     );
 }

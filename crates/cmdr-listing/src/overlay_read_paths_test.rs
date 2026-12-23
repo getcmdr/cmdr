@@ -12,6 +12,7 @@
 //! The overlay is a `StaticOverlay` marker, which decorates only a volume with
 //! its name. What the git portal decides is `file_system/git/overlay_tests.rs`.
 
+use crate::testing::unique_listing_id;
 use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 use std::time::Duration;
@@ -88,7 +89,7 @@ fn assert_decorated(listing: &TestListingGuard) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_streaming_read_folds_in_overlay_rows() {
     let volume = MarkerVolume::new("overlay-path-streaming");
-    let listing = TestListingGuard::adopt(&volume.engine, unique_test_id("overlay-path-streaming"));
+    let listing = TestListingGuard::adopt(&volume.engine, unique_listing_id("overlay-path-streaming"));
 
     volume
         .engine
@@ -110,11 +111,7 @@ async fn a_full_refresh_folds_in_overlay_rows() {
     volume
         .engine
         .inner
-        .notify_full_refresh(
-            test_volume_id(&volume.id),
-            app_text("/"),
-            vec![listing.id().to_string()],
-        )
+        .notify_full_refresh(test_volume_id(&volume.id), app_text("/"), vec![listing.id().clone()])
         .await;
 
     assert_decorated(&listing);
@@ -128,7 +125,7 @@ async fn the_respell_re_read_folds_in_overlay_rows() {
     volume
         .engine
         .inner
-        .respell_listing(test_volume_id(&volume.id), listing.id().to_string(), app_text("/"))
+        .respell_listing(test_volume_id(&volume.id), listing.id().clone(), app_text("/"))
         .await;
 
     assert_decorated(&listing);
@@ -141,7 +138,7 @@ async fn the_watchers_full_re_read_folds_in_overlay_rows() {
 
     // `Listings::refresh` IS the watcher's full re-read; the app's
     // `handle_directory_change` only acts on how it ended.
-    volume.engine.refresh(&listing.listing_id()).await;
+    volume.engine.refresh(listing.id()).await;
 
     assert_decorated(&listing);
 }

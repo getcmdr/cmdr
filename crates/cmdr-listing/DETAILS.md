@@ -42,7 +42,7 @@ let listings = Listings::builder(Arc::new(MyVolumes), Arc::new(MyEvents))
     .observer(Arc::new(MyObserver))
     .build();
 listings.start_orphan_reaper();
-let id = ListingId::new("pane-1-nav-7");
+let id = ListingId::from_wire("pane-1-nav-7"); // the text your frontend minted
 listings.start(ListingRequest {
     id: id.clone(),
     volume_id: "root".into(),
@@ -210,8 +210,9 @@ Every test in this crate builds its own engine (`testing/`): `TestEngine` is a `
 reads back (`FakeVolumes`, `RecordingEvents`, `RecordingLeases`, a fixed `en` locale, plus `FakeMountTable`,
 `StaticOverlay`, and `RecordingObserver` on request), and `TestListing::insert(&engine, tag)` puts a listing straight
 into its cache. Two engines share nothing, so a test asserts on engine-wide state (every listing on a path, an orphan
-sweep, scratch visibility) without seeing anyone else's, and needs no lock to flip a setting. A test reaches engine
-internals through `engine.inner`, which every module in the crate can see.
+sweep, scratch visibility) without seeing anyone else's, and needs no lock to flip a setting. A `TestListing`'s guard
+hands out its `ListingId` (`id()`); a test naming its own takes `test_listing_id`. A test reaches engine internals
+through `engine.inner`, which every module in the crate can see.
 
 The `testing` feature makes the same fixtures `pub` for the host's tests. Cmdr's half, which shares one engine and so
 keeps unique ids: `apps/desktop/src-tauri/src/listing_host/DETAILS.md` § "Tests".
@@ -801,9 +802,19 @@ and the reaper tick.
   one with no events leaves every pane on "loading", so forgetting either is a compile error, not a degraded mode. The
   no-op defaults are public unit types so a caller can pass one explicitly (the app's test engine passes `NoEvents`).
 - **A listing id is a `ListingId` in every Rust signature**; only the IPC boundary sees a `String`. **Why:** a listing
-  id and a volume id were both `&str` side by side in a dozen signatures, the confusable-positional-params shape
-  `AGENTS.md` bans. It's not a `specta::Type`, since an exported type would change the generated bindings. Volume ids
-  stay `&str`: they're `cmdr_fs` vocabulary.
+  id, a volume id, and an operation id are all opaque text, and they sit side by side in dozens of signatures. As types,
+  the compiler tells them apart. The frontend mints every id (`listing-loader.ts`, one per navigation), and no
+  production Rust does, so there are two doors in, each greppable:
+  - **`ListingId::from_wire`** adopts the text of an IPC argument. ❌ Never past the IPC boundary: code further in holds
+    the id already.
+  - **`testing::test_listing_id`** (any text) and **`testing::unique_listing_id`** (a fresh id per call) are the tests'
+    doors, so a search for `from_wire` finds only ids that came from the frontend.
+
+  ❌ No `From<String>`, `Deserialize`, `Deref`, or `Borrow<str>`: the first two are ways in that no search finds, and
+  the last two let any text ask a map keyed by listing for an entry. It's not a `specta::Type` either: a wire payload
+  (`ListingLookupError`, the app's `listing-*` events) names its field `String`, so the generated bindings never see the
+  type.
+
 - **Nothing long-lived holds the engine strongly.** Background loops (the orphan reaper) and anything the engine hands
   out that outlives a call hold `Inner` weakly and give up, or answer the no-op, once the last `Listings` is dropped.
   **Why:** a strong handle in a loop leaks one engine per test, and one held by a volume closes a cycle (`Listings` →

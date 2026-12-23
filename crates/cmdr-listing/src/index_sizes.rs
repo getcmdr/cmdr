@@ -9,6 +9,7 @@ use super::cached_listing::CachedListing;
 use super::diff::DiffChange;
 use super::lookup_error::ListingLookupError;
 use super::read_generation::ReadGeneration;
+use crate::listing_id::ListingId;
 
 /// The seven `recursive_*` fields the drive index fills in on a folder row: data,
 /// so a writer can't touch a name or a path under the cache lock. Each field
@@ -115,7 +116,7 @@ impl Inner {
     /// an index event (`DirsUpdated`), so a later `get_listing_stats` sees fresh
     /// sizes.
     #[cfg(test)]
-    pub(crate) fn refresh_listing_index_sizes(&self, listing_id: &str) -> Result<(), String> {
+    pub(crate) fn refresh_listing_index_sizes(&self, listing_id: &ListingId) -> Result<(), String> {
         self.enrich_index_sizes(listing_id);
         Ok(())
     }
@@ -125,7 +126,7 @@ impl Inner {
     ///
     /// Under the cache write lock this was two SQLite queries per open pane per
     /// index event, and every pane read and IPC accessor waited behind them.
-    pub(crate) fn ask_index_sizes(&self, listing_id: &str) -> Option<AskedSizes> {
+    pub(crate) fn ask_index_sizes(&self, listing_id: &ListingId) -> Option<AskedSizes> {
         let (volume_id, generation, mut folders) = {
             let cache = self.cache.read_ignore_poison();
             let listing = cache.get(listing_id)?;
@@ -152,7 +153,7 @@ impl Inner {
     /// index-size worker sends only what differs from the cache, so a size
     /// written here silently (say the replace step's, newer than the pipeline's
     /// that the re-read's diff carried) would never reach the pane.
-    pub(crate) fn enrich_index_sizes(&self, listing_id: &str) {
+    pub(crate) fn enrich_index_sizes(&self, listing_id: &ListingId) {
         let Some(asked) = self.ask_index_sizes(listing_id) else {
             return;
         };
@@ -181,7 +182,7 @@ impl Inner {
     /// no re-sort and no `last_accessed_ms` bump. Returns how many found a row.
     pub(crate) fn update_index_sizes(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         sizes: &[(String, IndexSizes)],
     ) -> Result<usize, ListingLookupError> {
         let paths: Vec<String> = sizes.iter().map(|(path, _)| path.clone()).collect();

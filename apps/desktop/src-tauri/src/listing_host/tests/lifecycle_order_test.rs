@@ -27,9 +27,9 @@ use crate::test_support::wait_until_async;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_listing::ListingId;
-use cmdr_listing::testing::{TestListingGuard, read_to_end, request};
+use cmdr_listing::testing::{TestListingGuard, read_to_end, request, unique_listing_id};
 
-async fn stream(listing_id: &str, volume_id: &str, path: &Path) {
+async fn stream(listing_id: &ListingId, volume_id: &str, path: &Path) {
     read_to_end(
         listings(),
         &request(
@@ -71,12 +71,12 @@ const ARMS_WITHIN: std::time::Duration = std::time::Duration::from_secs(30);
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_streamed_listing_arms_its_watch_in_the_test_binary() {
     let (scratch, volume_id) = local_volume("arming-streamed");
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("arming-streamed"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("arming-streamed"));
 
     stream(listing.id(), &volume_id, &scratch).await;
 
     wait_until_async(ARMS_WITHIN, "the streamed listing to arm its watch", || {
-        is_watching(listing.id())
+        is_watching(listing.id().as_str())
     })
     .await;
     drop(listing);
@@ -90,24 +90,24 @@ async fn a_streamed_listing_arms_its_watch_in_the_test_binary() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn the_watch_disarms_after_the_listing_left_the_cache() {
     let (scratch, volume_id) = local_volume("disarm-order");
-    let listing = TestListingGuard::adopt(listings(), unique_test_id("disarm-order"));
+    let listing = TestListingGuard::adopt(listings(), unique_listing_id("disarm-order"));
     stream(listing.id(), &volume_id, &scratch).await;
     wait_until_async(ARMS_WITHIN, "the streamed listing to arm its watch", || {
-        is_watching(listing.id())
+        is_watching(listing.id().as_str())
     })
     .await;
-    record_lifecycle_of(listing.id());
-    record_disarms_of(listing.id());
+    record_lifecycle_of(listing.id().as_str());
+    record_disarms_of(listing.id().as_str());
 
-    listings().end(&ListingId::new(listing.id()));
+    listings().end(listing.id());
 
     assert_eq!(
-        disarms_of(listing.id()),
+        disarms_of(listing.id().as_str()),
         [false],
         "the disarm saw the listing gone from the cache"
     );
     assert_eq!(
-        heard(listing.id()),
+        heard(listing.id().as_str()),
         [Heard::Closed {
             cached: false,
             watching: false

@@ -66,14 +66,10 @@ async fn a_pane_entered_with_enter_is_found_at_the_url_changes_are_reported_unde
     let reported = AppPath::from_normalized(&format!("mtp://{}/{}/Documents", device.id, device.storage_id))
         .expect("a canonical MTP URL")
         .to_owned();
-    let found: Vec<String> = listings()
-        .listings_for_path_on_volume(&test_volume_id(&volume_id), &reported)
-        .iter()
-        .map(|id| id.as_str().to_string())
-        .collect();
+    let found = listings().listings_for_path_on_volume(&test_volume_id(&volume_id), &reported);
     assert_eq!(
         found,
-        [listing.id()],
+        [listing.id().clone()],
         "a delete or move reported at the storage URL must reach the pane that entered the folder with Enter"
     );
 

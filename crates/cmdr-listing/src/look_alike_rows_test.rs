@@ -254,12 +254,12 @@ fn a_watchers_batch_naming_the_other_form_patches_the_one_row() {
     let listing = shows(&engine, forms, vec![row(NFD, 7, 10), row("gone.txt", 8, 1)]);
     let at = |name: &str| PathBuf::from(format!("{DIR}/{name}"));
     engine.observe_children(
-        &listing.listing_id(),
+        listing.id(),
         vec![(at(NFC), Some(row(NFC, 7, 40))), (at(NFD), Some(row(NFD, 7, 40)))],
     );
     assert_eq!(names(&listing), names_of(&[NFD, "gone.txt"]));
 
-    engine.observe_children(&listing.listing_id(), vec![(at(NFC), None), (at("gone.txt"), None)]);
+    engine.observe_children(listing.id(), vec![(at(NFC), None), (at("gone.txt"), None)]);
     assert!(
         names(&listing).is_empty(),
         "the removal finds the row under either form"
@@ -477,7 +477,7 @@ fn one_file_stays_one_row_whatever_order_a_read_and_a_patch_land_in() {
         for read_saw_it in [true, false] {
             let engine = engine(forms, &[NFC]);
             let listing = shows(&engine, forms, vec![row("a.txt", 1, 1)]);
-            let read = engine.begin_read(&listing.listing_id()).expect("the listing is open");
+            let read = engine.begin_read(listing.id()).expect("the listing is open");
             change(&engine, DirectoryChange::Added(row(NFC, 1, 10)));
             let mut found = vec![row("a.txt", 1, 1)];
             if read_saw_it {
@@ -496,7 +496,7 @@ fn a_file_removed_under_one_form_while_a_read_saw_the_other_stays_gone() {
     let forms = UnicodeForms::OneName;
     let engine = engine(forms, &["a.txt"]);
     let listing = shows(&engine, forms, vec![row("a.txt", 1, 1), row(NFC, 7, 10)]);
-    let read = engine.begin_read(&listing.listing_id()).expect("the listing is open");
+    let read = engine.begin_read(listing.id()).expect("the listing is open");
     change(&engine, DirectoryChange::Removed(NFC.to_string()));
     let runtime = tokio::runtime::Runtime::new().expect("a runtime");
     runtime.block_on(engine.refresh_from_entries(read, vec![row("a.txt", 1, 1), row(NFD, 7, 10)]));

@@ -190,7 +190,7 @@ async fn test_handle_directory_change_refreshes_from_volume() {
         .entries(vec![make_entry_in("x.txt", "/testdir", Some(100))])
         .insert(crate::listing_host::listings(), "watcher-hdc");
 
-    handle_directory_change(listing.id()).await;
+    handle_directory_change(listing.id().as_str()).await;
 
     // Assert: cache now has both X and Y
     let names = listing.entry_names();
@@ -237,7 +237,7 @@ async fn test_handle_directory_change_detects_new_entries() {
         .unwrap();
 
     // Trigger re-read
-    handle_directory_change(listing.id()).await;
+    handle_directory_change(listing.id().as_str()).await;
 
     // Assert: cache now has A and B
     let names = listing.entry_names();
@@ -292,9 +292,12 @@ fn entries_that_went_with_a_replaced_watch_root_leave_the_listing() {
             list_directory_core(&watched, &crate::listing_host::backends::AppListings).expect("the fresh dir lists"),
         )
         .insert(crate::listing_host::listings(), "watch-root-replaced");
-    watch_for_real(listing.id());
-    start_watching(listing.id(), &watched).expect("start_watching should succeed on a real dir");
-    assert!(has_os_stream(listing.id()), "this cell needs a real FSEvents stream");
+    watch_for_real(listing.id().as_str());
+    start_watching(listing.id().as_str(), &watched).expect("start_watching should succeed on a real dir");
+    assert!(
+        has_os_stream(listing.id().as_str()),
+        "this cell needs a real FSEvents stream"
+    );
 
     // Arming an FSEvents stream is asynchronous, so prove the watch is delivering
     // before the replacement. Without this, a miss could just mean "too early".
@@ -352,17 +355,20 @@ fn a_detached_arm_attaches_the_watch() {
     let listing = TestListing::new()
         .path(&*crate::test_support::native_app_path(&watched).wire())
         .insert(crate::listing_host::listings(), "detached-arm-attaches");
-    assert!(!is_watching(listing.id()), "nothing should be watching before the arm");
+    assert!(
+        !is_watching(listing.id().as_str()),
+        "nothing should be watching before the arm"
+    );
 
-    start_watching_detached(listing.id(), &watched);
+    start_watching_detached(listing.id().as_str(), &watched);
 
     // Generous deadline: the arm runs on the blocking pool and a saturated `rust-tests`
     // run starves it. A satisfied wait returns immediately, so the headroom is free.
     wait_until(Duration::from_secs(30), "the detached arm to attach the watch", || {
-        is_watching(listing.id())
+        is_watching(listing.id().as_str())
     });
 
-    stop_watching(listing.id());
+    stop_watching(listing.id().as_str());
 }
 
 /// A detached arm can land AFTER its listing already ended, because
@@ -437,7 +443,7 @@ fn a_detached_arm_rereads_a_change_that_landed_while_it_was_in_flight() {
         )
         .insert(crate::listing_host::listings(), "arm-in-flight-change");
 
-    arm_and_reconcile(listing.id(), &watched, SystemTime::now(), |id, path| {
+    arm_and_reconcile(listing.id().as_str(), &watched, SystemTime::now(), |id, path| {
         std::fs::write(path.join("late.txt"), b"l").expect("scratch dir is writable");
         start_watching(id, path)
     });
@@ -450,7 +456,7 @@ fn a_detached_arm_rereads_a_change_that_landed_while_it_was_in_flight() {
         || listing.entry_names().iter().any(|name| name == "late.txt"),
     );
 
-    stop_watching(listing.id());
+    stop_watching(listing.id().as_str());
 }
 
 /// A test build arms the bookkeeping and nothing else: a test that asserts a watch is
@@ -558,7 +564,7 @@ fn rewrite_a_dotfile_beside_a_visible_file(
     std::fs::write(&dotfile, b"ls\ncd ~\n").expect("scratch dir is writable");
     // In the app spelling `translate` hands the handler (`C:/…` on Windows, the path itself elsewhere).
     let dotfile = cmdr_local::reading::listing_spelling_of(&dotfile);
-    handle_directory_change_incremental(listing.id(), vec![ListingChange::Content(dotfile)]);
+    handle_directory_change_incremental(listing.id().as_str(), vec![ListingChange::Content(dotfile)]);
     (scratch, listing)
 }
 

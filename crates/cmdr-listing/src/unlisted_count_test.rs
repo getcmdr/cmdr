@@ -7,11 +7,11 @@ use cmdr_archive::test_fixtures::{FixtureFile, build_zip, stored};
 use cmdr_archive::{ArchiveFormat, ArchiveVolume};
 use cmdr_fs::app_path::{AppPathBuf, RelativeAppPath};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::{AppTestDir, unique_test_id};
+use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{InMemoryVolume, RoutedKind, Volume};
 
-use super::testing::{TestEngine, TestListingGuard, read_to_end, request};
+use super::testing::{TestEngine, TestListingGuard, read_to_end, request, unique_listing_id};
 
 struct Rig {
     dir: AppTestDir,
@@ -50,13 +50,13 @@ impl Rig {
                 .expect("an app path"),
             None => self.zip.clone(),
         };
-        let listing = TestListingGuard::adopt(&self.engine, unique_test_id("unlisted"));
+        let listing = TestListingGuard::adopt(&self.engine, unique_listing_id("unlisted"));
         read_to_end(&self.engine, &request(listing.id(), "drive", &path.wire()))
             .await
             .expect("the listing lands");
         let counts = self.engine.events.unlisted_counts.lock_ignore_poison();
         let (id, count) = counts.last().expect("a completed listing").clone();
-        assert_eq!(id, listing.id());
+        assert_eq!(&id, listing.id());
         (listing, count)
     }
 }
@@ -89,13 +89,13 @@ async fn a_change_that_moves_only_the_count_reaches_an_open_pane() {
 
     let rewritten = build_zip(&[stored("a.txt", "a"), stored("../up.txt", "up")]);
     std::fs::write(rig.dir.native().join("a.zip"), rewritten).expect("rewrite the zip");
-    inner.refresh(&crate::listing_id::ListingId::new(listing.id())).await;
+    inner.refresh(listing.id()).await;
 
     let batches = inner.diffs.pending_batches(listing.id());
     assert_eq!(batches.len(), 1, "one batch for the count alone");
     assert_eq!((batches[0].changes.len(), batches[0].unlisted_count), (0, 1));
 
-    inner.refresh(&crate::listing_id::ListingId::new(listing.id())).await;
+    inner.refresh(listing.id()).await;
     assert_eq!(
         inner.diffs.pending_batches(listing.id()).len(),
         1,

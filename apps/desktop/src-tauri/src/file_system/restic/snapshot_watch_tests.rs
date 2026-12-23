@@ -17,7 +17,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::restic_view::VIRTUAL_ENTRY_NAME;
 use cmdr_fs::volume::{DirectoryChange, UnlockOutcome, Volume};
 use cmdr_listing::ListingId;
-use cmdr_listing::testing::{read_to_end, request};
+use cmdr_listing::testing::{read_to_end, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 use cmdr_restic::test_fixtures::{FixtureRepo, path_in_snapshot};
 
@@ -116,7 +116,7 @@ impl Repo {
 
     /// Opens `path` the way a pane does, answering the listing id to close with.
     async fn open(&self, path: &Path) -> ListingId {
-        let listing_id = uuid::Uuid::new_v4().to_string();
+        let listing_id = unique_listing_id("snapshot-watch");
         read_to_end(
             listings(),
             &request(
@@ -127,7 +127,7 @@ impl Repo {
         )
         .await
         .expect("the pane opens the listing");
-        ListingId::new(listing_id)
+        listing_id
     }
 
     /// A backup another app made: `restic backup` writes its files into the

@@ -12,6 +12,7 @@
 //! count is the engine's own cell (`crates/cmdr-listing/src/overlay_read_paths_test.rs`).
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_listing::ListingId;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -99,7 +100,7 @@ async fn a_full_refresh_of_dot_git_tracks_what_the_overlay_contributes() {
 }
 
 /// One watcher-driven `FullRefresh` of `path`, landing on `listing_id`.
-async fn refresh(volume_id: &str, path: &cmdr_fs::app_path::AppPath, listing_id: &str) {
+async fn refresh(volume_id: &str, path: &cmdr_fs::app_path::AppPath, listing_id: &ListingId) {
     full_refresh(listings(), volume_id, path, listing_id).await;
 }
 
@@ -131,7 +132,7 @@ async fn a_listing_refresh_of_dot_git_keeps_the_portal_rows() {
 
     // A new real file, so the re-read differs from the cache and the diff lands.
     std::fs::write(dot_git.join("ORIG_HEAD"), b"0000\n").expect("write ORIG_HEAD");
-    crate::file_system::watcher::handle_directory_change(listing.id()).await;
+    crate::file_system::watcher::handle_directory_change(listing.id().as_str()).await;
 
     let names = listing.entry_names();
     assert!(names.iter().any(|n| n == "ORIG_HEAD"), "the re-read landed: {names:?}");

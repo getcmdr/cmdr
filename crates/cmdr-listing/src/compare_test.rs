@@ -8,6 +8,7 @@ use super::sorting_test_support::sort_entries;
 use super::testing::{
     TestEngine, TestListing, TestListingGuard, pending_changes, publish_replacement, replace_entries,
 };
+use crate::testing::test_listing_id;
 use cmdr_fs::entry::FileEntry;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
@@ -980,7 +981,7 @@ fn a_gone_listing_is_an_error_not_an_empty_answer() {
             .compare_directories(
                 left.id(),
                 false,
-                "no-such-listing",
+                &test_listing_id("no-such-listing"),
                 false,
                 CompareDirectoriesMode::Missing
             )

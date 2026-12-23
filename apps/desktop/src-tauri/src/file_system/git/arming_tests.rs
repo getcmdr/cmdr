@@ -20,7 +20,7 @@ use crate::listing_host::listings;
 use crate::test_support::wait_until_async;
 use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
 use cmdr_listing::ListingId;
-use cmdr_listing::testing::{read_to_end, request};
+use cmdr_listing::testing::{read_to_end, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 
 use super::{arming, wiring};
@@ -60,8 +60,8 @@ impl Repo {
     }
 
     /// Opens `path` the way a pane does, answering the listing id to close with.
-    async fn open(&self, path: &Path) -> String {
-        let listing_id = uuid::Uuid::new_v4().to_string();
+    async fn open(&self, path: &Path) -> ListingId {
+        let listing_id = unique_listing_id("arming");
         read_to_end(
             listings(),
             &request(
@@ -107,7 +107,7 @@ async fn a_lone_portal_listing_arms_the_repos_watcher() {
         "the repo the pane is standing in has a live watch"
     );
 
-    listings().end(&ListingId::new(&listing));
+    listings().end(&listing);
     watched_repos_settle_at(0).await;
     repo.drop_it();
 }
@@ -121,7 +121,7 @@ async fn a_lone_dot_git_listing_arms_the_repos_watcher() {
     let listing = repo.open(&repo.dot_git()).await;
     watched_repos_settle_at(1).await;
 
-    listings().end(&ListingId::new(&listing));
+    listings().end(&listing);
     watched_repos_settle_at(0).await;
     repo.drop_it();
 }
@@ -137,14 +137,14 @@ async fn two_listings_on_one_repo_share_a_watch_until_the_last_one_closes() {
     let dot_git = repo.open(&repo.dot_git()).await;
     watched_repos_settle_at(1).await;
 
-    listings().end(&ListingId::new(&branches));
+    listings().end(&branches);
     watched_repos_settle_at(1).await;
     assert!(
         wiring::portal().fire_watcher(&repo.root),
         "the `.git/` listing still holds the watch"
     );
 
-    listings().end(&ListingId::new(&dot_git));
+    listings().end(&dot_git);
     watched_repos_settle_at(0).await;
     repo.drop_it();
 }

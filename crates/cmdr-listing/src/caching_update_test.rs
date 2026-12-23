@@ -7,6 +7,7 @@
 use super::caching_test::{insert_test_listing, make_dir_entry, make_entry};
 use super::diff::PaneRows;
 use super::testing::TestEngine;
+use crate::testing::test_listing_id;
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 #[test]
@@ -250,8 +251,9 @@ fn test_update_entry_sorted_returns_none_for_missing_entry() {
 #[test]
 fn test_update_entry_sorted_returns_none_for_missing_listing() {
     let engine = TestEngine::new();
-    let result = engine
-        .inner
-        .update_entry_sorted("nonexistent_listing", make_entry("test.txt", false, Some(100)));
+    let result = engine.inner.update_entry_sorted(
+        &test_listing_id("nonexistent_listing"),
+        make_entry("test.txt", false, Some(100)),
+    );
     assert!(result.is_none());
 }
