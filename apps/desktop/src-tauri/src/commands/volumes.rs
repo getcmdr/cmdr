@@ -244,6 +244,9 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
         );
     }
 
+    // `~/…`, a home folder as the app writes it (a search result's folder), means nothing to the OS:
+    // macOS's `statfs` finds no such path, and Linux's prefix match lands on `/` wherever home is.
+    let path = cmdr_fs::tilde::expand_tilde(&path);
     // Filesystem paths: resolve via the mount table with a timeout. A path INSIDE an
     // archive resolves to the PARENT drive (display semantics — the FE holds the parent
     // drive id, never a per-archive id), so read the `.zip`'s real location, not the
@@ -311,6 +314,24 @@ mod tests {
         let location = result.location.expect("local file should resolve to a volume");
         assert_eq!(location.volume_id, DEFAULT_VOLUME_ID);
         assert_eq!(location.path, path);
+    }
+
+    /// A search result's folder reads `~/…` (`home_relative_parent`), and its path pills send that
+    /// back. macOS's `statfs` finds no `~`, so there it resolved to no volume at all.
+    #[tokio::test]
+    async fn resolve_location_of_a_home_relative_path_returns_the_drive_holding_home() {
+        let home = cmdr_fs::tilde::expand_tilde("~");
+        let expected = resolve_location_inner(home, TEST_FS_TIMEOUT).await;
+
+        let result = resolve_location_inner("~".to_string(), TEST_FS_TIMEOUT).await;
+
+        let location = result.location.expect("the home folder is on a volume");
+        assert_eq!(
+            Some(location.volume_id),
+            expected.location.map(|location| location.volume_id)
+        );
+        // Kept as asked: a pane shows and stores `~` paths as they are.
+        assert_eq!(location.path, "~");
     }
 
     #[tokio::test]
