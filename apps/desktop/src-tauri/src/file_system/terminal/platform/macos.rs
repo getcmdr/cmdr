@@ -108,6 +108,12 @@ pub const KNOWN_TERMINALS: &[KnownTerminal] = &[
     },
 ];
 
+pub(in crate::file_system::terminal) fn is_known_terminal(bundle_id: &str) -> bool {
+    KNOWN_TERMINALS
+        .iter()
+        .any(|terminal| terminal.id.eq_ignore_ascii_case(bundle_id))
+}
+
 /// The known terminal with this bundle id, if Cmdr carries a recipe for it.
 pub fn known_terminal(bundle_id: &str) -> Option<&'static KnownTerminal> {
     KNOWN_TERMINALS.iter().find(|t| t.id == bundle_id)

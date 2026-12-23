@@ -25,6 +25,8 @@ pub(crate) mod index_provider;
 /// Cmdr's own "open with this app" rules. Ungated: the wire types cross IPC on every platform;
 /// only macOS offers rules today.
 pub mod open_rules;
+/// Enter on a selection: each app started once with its files.
+pub mod open_selection;
 #[cfg(any(target_os = "macos", target_os = "windows"))]
 pub mod open_with;
 /// Asking macOS which visible dotted folders are packages.

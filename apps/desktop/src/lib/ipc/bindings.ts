@@ -4563,6 +4563,13 @@ export const commands = {
   openPathIgnoringRules: (path: string, volumeId: string | null) =>
     typedError<null, OpenPathError>(__TAURI_INVOKE('open_path_ignoring_rules', { path, volumeId })),
   /**
+   *  Opens several files of one pane, each app started once with its files, in the order sent.
+   *  Backs Enter on a selection with "Open all selected files" on. The answer names every
+   *  file that stayed closed, and why (`file_system::open_selection`).
+   */
+  openSelection: (paths: string[], volumeId: string | null) =>
+    __TAURI_INVOKE<OpenSelectionReport>('open_selection', { paths, volumeId }),
+  /**
    *  The Google Drive web URLs for an item, or `None` when the path isn't one we can
    *  identify. Backs "Open in Google Drive", "Copy Google Drive link", and "Ask Gemini".
    *
@@ -11771,6 +11778,13 @@ export type CloseConfirmation = null
  */
 export type CloseFileViewer = {
   path: string | null
+}
+
+// One file that stayed closed.
+export type ClosedFile = {
+  // The path as the caller sent it.
+  path: string
+  reason: StayedClosed
 }
 
 /**
@@ -21218,6 +21232,14 @@ export type OpenSettings = {
   section: string
 }
 
+// What opening a selection came to.
+export type OpenSelectionReport = {
+  // How many files an app took.
+  opened: number
+  // The files that stayed closed, in the order they were sent.
+  stayedClosed: ClosedFile[]
+}
+
 /**
  *  `open-settings-link`: show Settings for a link from outside Cmdr. Emitted to the main window,
  *  which owns the settings registry and so resolves the ID
@@ -28484,6 +28506,34 @@ export type StateRecovery = {
  *  `Serialize` only beside the derive, like `SecurityNoticeRaised`: nothing listens Rust-side.
  */
 export type StateRecoveryQueued = null
+
+// Why one file of a selection stayed closed. The frontend words every variant.
+export type StayedClosed =
+  // Nothing is at its path any more.
+  | { type: 'gone' }
+  // The OS knows no app for it.
+  | { type: 'noApp' }
+  /**
+   *  It runs when opened (a program, a script, a shortcut to one), and a selection never
+   *  starts those.
+   */
+  | { type: 'runsWhenOpened' }
+  /**
+   *  The app one of Cmdr's open rules names for it is gone
+   *  ([`OpenPathError::RuleAppMissing`]'s fields).
+   */
+  | { type: 'ruleAppMissing'; extension: string; appName: string }
+  /**
+   *  Its volume hands out paths no other app can open right now
+   *  ([`OpenPathError::NotOnThisMac`]).
+   */
+  | { type: 'notOnThisMac' }
+  // Windows: its path has no plain spelling another app reads ([`OpenPathError::NoPlainPath`]).
+  | { type: 'noPlainPath' }
+  // The OS was asked and refused, or it's no plain file any more.
+  | { type: 'notOpened' }
+  // The OS didn't answer in time. The app may still open it.
+  | { type: 'timedOut' }
 
 /**
  *  The remembered time left after each checklist step finishes, keyed by the

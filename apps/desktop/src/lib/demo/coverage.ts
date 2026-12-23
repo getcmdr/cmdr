@@ -112,6 +112,7 @@ export const notInDemo = {
   listTextEditors: OS_SHELL,
   // Cmdr's own open rules: they name apps on the visitor's Mac, which a page can't see or launch.
   openPathIgnoringRules: OS_SHELL,
+  openSelection: OS_SHELL,
   openRulesList: OS_SHELL,
   // Enter on an `.exe` probes it for a self-extracting RAR (`pane/opening/entry-activation.ts`).
   probeSfxArchive: SFX_PROBE,

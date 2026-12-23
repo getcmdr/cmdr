@@ -371,6 +371,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_actions::open_in_editor,
                     crate::commands::file_actions::open_path,
                     crate::commands::file_actions::open_path_ignoring_rules,
+                    crate::commands::file_actions::open_selection,
                     crate::commands::file_actions::google_drive_links,
                     crate::commands::share_link::copy_share_link,
                     crate::commands::file_actions::cloud_make_available_offline,

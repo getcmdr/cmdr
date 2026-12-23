@@ -228,6 +228,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `file_system/text_editor/`: which app F4 opens a file in: the text editors LaunchServices lists, the stored choice
   (the system default, a bundle id, or a picked `.app`), and the fallback when that app is gone. Rationale: the module's
   own docs
+- `file_system/open_selection/`: Enter on several selected files, each app started once with its own.
 - `file_system/open_rules/`: Cmdr's own per-extension "open with this app" rules (macOS): the list rules, the
   `open-with-rules.json` store, where a rule's app is now, and the Enter path that follows them. Rationale:
   `apps/desktop/src-tauri/src/file_system/DETAILS.md` § "Open rules"
