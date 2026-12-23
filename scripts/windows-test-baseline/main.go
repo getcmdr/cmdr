@@ -210,6 +210,9 @@ type junitProblem struct {
 	Message string `xml:"message,attr"`
 	Type    string `xml:"type,attr"`
 	Text    string `xml:",chardata"`
+	// A retried try carries its own output (a test's last try has it on the case itself).
+	SystemOut string `xml:"system-out"`
+	SystemErr string `xml:"system-err"`
 }
 
 type junitCase struct {
@@ -245,8 +248,9 @@ type report struct {
 	// (`cmdr_fs::testing::SKIP_MARKER`). nextest has no runtime skip, so only the marker tells such a pass from a
 	// real one, and the report holds a pass's output only under the `windows-baseline` profile.
 	SelfSkipped []testID
-	// Flaky is every test that failed a try and then passed on a retry: green, but worth naming.
-	Flaky []testID
+	// Flaky is every test that failed a try and then passed on a retry, with the failed tries' text: green, but worth
+	// naming, and the failed try is the only one that says why.
+	Flaky []failure
 	// Scope is which crates the run covered (`scope.go`).
 	Scope scope
 }
@@ -289,25 +293,27 @@ func readReport(path string) (report, error) {
 			r.Ran[id] = true
 			problems := append(append([]junitProblem{}, c.Failures...), c.Errors...)
 			if len(problems) == 0 {
-				if len(c.FlakyFailures)+len(c.FlakyErrors) > 0 {
-					r.Flaky = append(r.Flaky, id)
+				if tries := append(append([]junitProblem{}, c.FlakyFailures...), c.FlakyErrors...); len(tries) > 0 {
+					r.Flaky = append(r.Flaky, failure{ID: id, Text: problemsText(tries)})
 				}
 				if skippedItself(c.SystemOut + "\n" + c.SystemErr) {
 					r.SelfSkipped = append(r.SelfSkipped, id)
 				}
 				continue
 			}
-			var text strings.Builder
-			for _, p := range problems {
-				fmt.Fprintf(&text, "%s\n%s\n%s\n", p.Type, p.Message, p.Text)
-			}
-			text.WriteString(c.SystemOut)
-			text.WriteString("\n")
-			text.WriteString(c.SystemErr)
-			r.Failures = append(r.Failures, failure{ID: id, Text: text.String()})
+			r.Failures = append(r.Failures, failure{ID: id, Text: problemsText(problems) + c.SystemOut + "\n" + c.SystemErr})
 		}
 	}
 	return r, nil
+}
+
+// problemsText joins what a test's failures say, for `firstPanic` to read the cause from.
+func problemsText(problems []junitProblem) string {
+	var text strings.Builder
+	for _, p := range problems {
+		fmt.Fprintf(&text, "%s\n%s\n%s\n%s\n%s\n", p.Type, p.Message, p.Text, p.SystemOut, p.SystemErr)
+	}
+	return text.String()
 }
 
 // crateOf turns nextest's suite name (`cmdr-fs`, `cmdr-fs::lib`, `cmdr::bin/Cmdr`) into the crate.

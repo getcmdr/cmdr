@@ -142,7 +142,7 @@ func TestARetriedRunReadsPassesOnARetryApartFromFailures(t *testing.T) {
 	if len(r.Failures) != 1 || r.Failures[0].ID.Test != "store::tests::always" {
 		t.Fatalf("failures: %+v", r.Failures)
 	}
-	if len(r.Flaky) != 1 || r.Flaky[0].Test != "store::tests::flips" {
+	if len(r.Flaky) != 1 || r.Flaky[0].ID.Test != "store::tests::flips" {
 		t.Fatalf("flaky: %+v", r.Flaky)
 	}
 	if len(r.Ran) != 3 {
@@ -150,11 +150,31 @@ func TestARetriedRunReadsPassesOnARetryApartFromFailures(t *testing.T) {
 	}
 }
 
+// The failed try is the only place the cause shows, so the summary and the annotation both carry its panic.
+func TestAPassOnARetrySaysWhyTheFailedTryFailed(t *testing.T) {
+	r, err := readReport(writeJUnit(t, `<testsuites><testsuite name="cmdr-operations">
+    <testcase name="trash::tests::flips"><flakyFailure type="test failure"><system-err>thread &apos;trash::tests::flips&apos; panicked at src\trash.rs:46:18:
+no Recycle Bin</system-err></flakyFailure></testcase>
+  </testsuite></testsuites>`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := judge(nil, r)
+	var summary, annotations strings.Builder
+	writeVerdict(&summary, nil, v)
+	annotate(&annotations, v, false)
+	for _, out := range []string{summary.String(), annotations.String()} {
+		if !strings.Contains(out, "trash::tests::flips") || !strings.Contains(out, ": no Recycle Bin\n") {
+			t.Fatalf("the cause is missing:\n%s", out)
+		}
+	}
+}
+
 func TestAListedFailureThatPassesOnARetryStillFails(t *testing.T) {
 	list := []listEntry{entry("a", statusFails)}
 	r := runOf(nil, nil, nil)
 	r.Ran[testID{"cmdr-fs", "a"}] = true
-	r.Flaky = []testID{{"cmdr-fs", "a"}}
+	r.Flaky = []failure{{ID: testID{"cmdr-fs", "a"}}}
 	if v := judge(list, r); !v.clean() {
 		t.Fatalf("a listed failure that failed once and then passed isn't fixed: %+v", v)
 	}
@@ -162,12 +182,12 @@ func TestAListedFailureThatPassesOnARetryStillFails(t *testing.T) {
 
 func TestAnUnlistedPassOnARetryIsNamedLoudlyButStaysGreen(t *testing.T) {
 	r := runOf([]string{"b"}, nil, nil)
-	r.Flaky = []testID{{"cmdr-fs", "b"}}
+	r.Flaky = []failure{{ID: testID{"cmdr-fs", "b"}}}
 	v := judge(nil, r)
 	if !v.clean() {
 		t.Fatalf("a pass on a retry must not block a landing: %+v", v)
 	}
-	if len(v.Flaky) != 1 || v.Flaky[0].Test != "b" {
+	if len(v.Flaky) != 1 || v.Flaky[0].ID.Test != "b" {
 		t.Fatalf("flaky: %+v", v.Flaky)
 	}
 	var out bytes.Buffer
