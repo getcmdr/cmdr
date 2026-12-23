@@ -100,6 +100,12 @@ pub trait TypedPathHost {
     /// (`Volume::parent_for_dot_dot`), within the host's timeout. ❌ Never a lexical
     /// guess when the volume can't answer.
     fn parent_for_dot_dot(&self, path: &AppPath) -> impl Future<Output = Result<AppPathBuf, VolumeError>>;
+
+    /// The resolved `typed` as the host's listings spell it, for a host whose OS takes a second
+    /// spelling of a name (the desktop writes a Windows 8.3 short name long). As it is by default.
+    fn spelled_as_listed(&self, typed: TypedPath) -> impl Future<Output = TypedPath> {
+        async { typed }
+    }
 }
 
 /// Resolves `text`, typed `by` someone, against `base` (the pane's folder, for a relative
@@ -165,7 +171,7 @@ pub async fn resolve_typed_with(
             }
         }
     }
-    Ok(TypedPath { path: at, crossed_link })
+    Ok(host.spelled_as_listed(TypedPath { path: at, crossed_link }).await)
 }
 
 /// `text` with `/` as its only separator: on Windows `\` separates too (except in a scheme
@@ -183,7 +189,7 @@ fn separated(text: &str, flavor: PathFlavor, by: TypedBy) -> Result<String, Type
 }
 
 /// The byte offset of the first `..` name in `/`-separated text.
-fn first_dot_dot(text: &str) -> Option<usize> {
+pub(crate) fn first_dot_dot(text: &str) -> Option<usize> {
     let mut offset = 0;
     for name in text.split('/') {
         if name == ".." {
@@ -209,4 +215,4 @@ pub fn namer_of(text: &str) -> Namer {
 
 #[cfg(test)]
 #[path = "typed_path_test.rs"]
-mod tests;
+pub(crate) mod tests;
