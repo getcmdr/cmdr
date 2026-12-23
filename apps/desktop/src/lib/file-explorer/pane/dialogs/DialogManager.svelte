@@ -32,6 +32,7 @@
         CompletionView,
     } from './dialog-props'
     import type { FriendlyError, WriteOperationError } from '../../types'
+    import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
     import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 
     const {
@@ -73,6 +74,9 @@
         onTransferErrorRetry,
         onTransferErrorCopyAnyway,
         onTransferErrorAskFinder,
+        onTransferErrorGoOnAnyway,
+        onTransferErrorConnectDirectly,
+        onDeleteConnectDirectly,
         onUnlockSubmit,
         onUnlockCancel,
         onNewFolderCreated,
@@ -142,6 +146,9 @@
         onTransferErrorCopyAnyway?: () => void
         /** A cloud drive's trash refusal: trash what it kept through Finder (`ask-finder.ts`). */
         onTransferErrorAskFinder?: () => void
+        onTransferErrorGoOnAnyway?: () => void
+        onTransferErrorConnectDirectly?: () => void
+        onDeleteConnectDirectly?: (error: HiddenLinksDoubt) => void
         onUnlockSubmit: (answer: { password: string; remember: boolean }) => void
         onUnlockCancel: () => void
         onNewFolderCreated: (folderName: string) => void
@@ -250,6 +257,7 @@
             packedBy={transferProgressProps.packedBy}
             spaceShortfall={transferProgressProps.spaceShortfall}
             askFinderToTrash={transferProgressProps.askFinderToTrash}
+            acceptHiddenLinks={transferProgressProps.acceptHiddenLinks}
             itemSizes={transferProgressProps.itemSizes}
             fileCount={transferProgressProps.fileCount}
             folderCount={transferProgressProps.folderCount}
@@ -287,6 +295,7 @@
                 onConfirmInBackground={onTrashInBackground}
                 registerConfirmer={registerDeleteConfirmer}
                 onCancel={onDeleteCancel}
+                onConnectDirectly={onDeleteConnectDirectly}
             />
         {/key}
     {/if}
@@ -351,6 +360,8 @@
             onRetry={transferErrorProps.retry ? onTransferErrorRetry : undefined}
             onCopyAnyway={transferErrorProps.retry ? onTransferErrorCopyAnyway : undefined}
             onAskFinder={transferErrorProps.retry ? onTransferErrorAskFinder : undefined}
+            onGoOnAnyway={transferErrorProps.retry ? onTransferErrorGoOnAnyway : undefined}
+            onConnectDirectly={onTransferErrorConnectDirectly}
         />
     {/if}
 

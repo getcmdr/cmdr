@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Папки тут можуть бути посиланнями на інші папки",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, і розрізнити їх може лише її сервер. Cmdr не може запитати його, поки пряме підʼєднання вимкнено, тому зупинився, нічого не вилучивши.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а її сервер застарий, щоб їх розрізнити. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а щоб запитати в сервера, де посилання, Cmdr спершу має ввійти. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Спільна папка «{share}» показує посилання на інші папки як звичайні папки, а підʼєднатися до її сервера напряму й запитати, де посилання, Cmdr не вдалося. Якщо вибрана папка є посиланням або містить його, після продовження буде видалено й файли, до яких це посилання веде.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Увімкніть пряме підʼєднання для цієї спільної папки, і Cmdr поверне вас до того самого запитання.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Прямі підʼєднання вимкнено для всіх спільних папок. Можна ввімкнути його лише для цієї, і Cmdr поверне вас до того самого запитання.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Продовжуйте, лише якщо знаєте, що посилань там немає.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Посилання тут веде назад до власної папки",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Нічого не видалено. «{name}» у папці «{folder}» — це посилання, яке веде назад до «{target}», і вилучити його може лише сервер.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Вилучіть посилання на самому сервері, а тоді спробуйте ще раз.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Виявлено цикл посилань",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

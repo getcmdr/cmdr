@@ -1281,6 +1281,23 @@ keeps `proceed`. An MCP-started copy surfaces the same refusal to the agent, and
 Pinned by `TransferErrorDialog.typed.test.ts`, `DialogManager.svelte.test.ts`, and
 `dialog-state.failure-handover.svelte.test.ts`.
 
+## Folders that may be links
+
+`folders_may_be_links` is a question too, for a delete, move, or overwrite on a mounted share where nobody could tell
+links from folders (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"). Nothing was removed. `why` picks the
+text and the buttons:
+
+- Switched off, for the share or for all: "Turn on direct connection", and no way to go on.
+- Anything else: "Go on anyway", which starts the same operation with `acceptHiddenLinks: true`, and "Connect directly"
+  unless the server is too old, which connecting won't change.
+
+Connecting runs `connectDirectly`; once connected, the dialog the person had confirmed opens again as it was (`askedIn`
+on the birth context). A start no dialog asked about (a paste) starts again. Cancel is the safe answer (Enter). An agent
+gets the same words back as its answer (`transfer-dispatch.ts`'s `whyForAgent`).
+
+`link_leads_back` names a link that leads back up its own path, its folder, and where it leads. Only the server can
+remove it, so Retry is for once somebody did.
+
 ## Gotchas
 
 - **Always use batch IPC for selection lookups.** `get_selection_snapshot` (paths and counts), `get_selection_entries`

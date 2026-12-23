@@ -39,6 +39,7 @@ import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
 import AttributesCompleteToastContent from '#lib/file-operations/attributes/AttributesCompleteToastContent.svelte'
 import { attributesCompleteToastId } from '#lib/file-operations/attributes/attributes-undo.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
+import type { HiddenLinksDoubt } from '#lib/file-operations/delete/delete-scan-state.svelte.js'
 import { deleteItemCount } from '#lib/file-operations/delete/delete-dialog-utils.js'
 import { isOperationLogRecording } from '#lib/operation-log/recording.js'
 import {
@@ -92,7 +93,9 @@ import type {
   TransferErrorPropsData,
   TransferProgressPropsData,
   BrowseUnlockRequest,
+  ConfirmedDialog,
 } from './dialog-props'
+import { connectDirectly } from '../../network/direct-connect'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
 import type { AttributeChangeRequest, TagRenameRequest, TrashRefusedItems } from '#lib/ipc/bindings.js'
 import { isAnySoftDialogOpen } from '#lib/ui/open-dialogs.svelte.js'
@@ -740,10 +743,27 @@ export function createDialogState(deps: DialogStateDeps) {
       itemSizes,
       mcpRequestId: origin?.mcpRequestId,
       initiator: deleteDialogProps.initiator,
+      acceptHiddenLinks: origin?.acceptHiddenLinks,
+      askedIn: { kind: 'delete', props: deleteDialogProps },
       ...(deleteDialogProps.packedBy !== undefined ? { packedBy: deleteDialogProps.packedBy } : {}),
       // A delete creates nothing, so there is never a copy to name.
       duplicateFollowUp: 'nothing',
     }
+  }
+
+  /** Opens a confirmed dialog again, as it was: the person decides once more, over what Cmdr can
+   *  tell now. Held while another dialog is up. */
+  function reopen(dialog: ConfirmedDialog): void {
+    whenDialogsClear.run(() => {
+      if (dialog.kind === 'delete') state.showDeleteConfirmation(dialog.props)
+      else state.showTransfer(dialog.props)
+    })
+  }
+
+  /** Connects to the share directly, which turns its switch on: the press is the consent. The
+   *  flow says itself why no connection came of it, and then nothing more happens. */
+  function connectAndAskAgain(error: HiddenLinksDoubt, askAgain: () => void): void {
+    void connectDirectly({ volumeId: error.volumeId, shareName: error.share, onConnected: askAgain })
   }
 
   const attributesDialog = createAttributesDialog({ startBirthOperation, onRefocus: deps.onRefocus })
@@ -979,6 +999,7 @@ export function createDialogState(deps: DialogStateDeps) {
         initiator: transferDialogProps.initiator,
         duplicateFollowUp: destinationName ? 'nothing' : transferDialogProps.duplicateFollowUp,
         newName,
+        askedIn: { kind: 'transfer', props: transferDialogProps },
       }
 
       showTransferDialog = false
@@ -1224,6 +1245,40 @@ export function createDialogState(deps: DialogStateDeps) {
     handleTransferErrorCopyAnyway() {
       const retry = transferErrorProps?.retry ?? null
       startAgainFromErrorDialog(retry && { ...retry, spaceShortfall: 'proceed' }, 'started anyway')
+    },
+
+    /** The error dialog's "Go on anyway", where nobody can tell a share's links from its
+     *  folders: the same operation again, which the person now knows may follow one. */
+    handleTransferErrorGoOnAnyway() {
+      const retry = transferErrorProps?.retry ?? null
+      startAgainFromErrorDialog(retry && { ...retry, acceptHiddenLinks: true }, 'went on despite hidden links')
+    },
+
+    /** The error dialog's "Turn on direct connection" / "Connect directly": connects, then asks
+     *  the question the person had confirmed again (`connectAndAskAgain`). */
+    handleTransferErrorConnectDirectly() {
+      const error = transferErrorProps?.error
+      const retry = transferErrorProps?.retry ?? null
+      if (error?.type !== 'folders_may_be_links') return
+      settleTransferError()
+      deps.onRefocus()
+      connectAndAskAgain(error, () => {
+        if (retry?.askedIn) reopen(retry.askedIn)
+        // Nothing asked before this one started (a paste), so what the person pressed for is the start.
+        else if (retry) startBirthOperation(retry)
+      })
+    },
+
+    /** The delete dialog's own button for the same: it steps aside for a sign-in sheet, and
+     *  comes back once Cmdr can tell. */
+    handleDeleteConnectDirectly(error: HiddenLinksDoubt) {
+      const props = deleteDialogProps
+      state.handleDeleteCancel()
+      if (props) {
+        connectAndAskAgain(error, () => {
+          reopen({ kind: 'delete', props })
+        })
+      }
     },
 
     /** The error dialog's "Ask Finder to delete" after a cloud drive refused the trash: a new

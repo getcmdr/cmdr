@@ -1525,6 +1525,18 @@
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
   },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Увімкнути пряме підʼєднання",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Підʼєднатися напряму",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Усе одно продовжити",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
+  },
   "fileOperations.errorDialog.close": "Закрити",
   "@fileOperations.errorDialog.close": {
     "sourceHash": "7d9eb7a"

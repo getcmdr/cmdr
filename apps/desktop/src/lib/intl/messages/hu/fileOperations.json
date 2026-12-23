@@ -1526,6 +1526,18 @@
   "@fileOperations.errorDialog.copyAnyway": {
     "sourceHash": "f794181"
   },
+  "fileOperations.errorDialog.turnOnDirectConnection": "Közvetlen kapcsolat bekapcsolása",
+  "@fileOperations.errorDialog.turnOnDirectConnection": {
+    "sourceHash": "2cf6e6e"
+  },
+  "fileOperations.errorDialog.connectDirectly": "Közvetlen csatlakozás",
+  "@fileOperations.errorDialog.connectDirectly": {
+    "sourceHash": "367540b"
+  },
+  "fileOperations.errorDialog.goOnAnyway": "Folytatás mindenképp",
+  "@fileOperations.errorDialog.goOnAnyway": {
+    "sourceHash": "3e04b07"
+  },
   "fileOperations.errorDialog.close": "Bezárás",
   "@fileOperations.errorDialog.close": {
     "sourceHash": "7d9eb7a"

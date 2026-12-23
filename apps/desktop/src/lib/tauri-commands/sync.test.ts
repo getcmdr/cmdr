@@ -90,7 +90,7 @@ const resultCalls: [string, (...args: never[]) => Promise<unknown>, unknown, unk
   ['syncSetOptions', syncSetOptions, commands.syncSetOptions, ['S', 'bothWays', options]],
   ['syncCompareContents', syncCompareContents, commands.syncCompareContents, ['S']],
   ['syncSummary', syncSummary, commands.syncSummary, ['S']],
-  ['syncStart', syncStart, commands.syncStart, ['S', 200]],
+  ['syncStart', syncStart, commands.syncStart, ['S', 200, true]],
   ['saveSyncPreset', saveSyncPreset, commands.saveSyncPreset, [presets[0]]],
 ]
 

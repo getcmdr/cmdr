@@ -104,6 +104,8 @@
         spaceShortfall?: SpaceShortfall
         /** Trash only: the person's "Ask Finder to delete" (`../delete/ask-finder.ts`). */
         askFinderToTrash?: boolean
+        /** The person chose to go on where nobody can tell a share's links from its folders. */
+        acceptHiddenLinks?: boolean
         /** Compress only: the zip's password, handed to the dispatch. ❌ Never logged or shown. */
         compressPassword?: string
         /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
@@ -167,6 +169,7 @@
         osJunkFiles,
         spaceShortfall,
         askFinderToTrash,
+        acceptHiddenLinks,
         compressPassword,
         compressEncryptFilenames,
         compressMovesSources,
@@ -283,6 +286,7 @@
         osJunkFiles,
         spaceShortfall,
         askFinderToTrash,
+        acceptHiddenLinks,
         compressPassword,
         compressEncryptFilenames,
         compressMovesSources,

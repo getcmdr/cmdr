@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Các thư mục ở đây có thể là liên kết đến thư mục khác",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và chỉ máy chủ của mục này mới phân biệt được. Cmdr không thể hỏi máy chủ khi kết nối trực tiếp đang tắt, nên đã dừng trước khi xóa bất cứ thứ gì.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và máy chủ của mục này quá cũ để phân biệt được. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và Cmdr cần thông tin đăng nhập trước khi có thể hỏi máy chủ đâu là liên kết. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Mục chia sẻ “{share}” hiển thị liên kết đến thư mục khác như thư mục thông thường, và Cmdr không kết nối trực tiếp được tới máy chủ để hỏi đâu là liên kết. Nếu một thư mục bạn chọn là liên kết hoặc có chứa liên kết, việc tiếp tục cũng sẽ xóa các tệp mà liên kết đó dẫn đến.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Hãy bật kết nối trực tiếp cho mục chia sẻ này, rồi Cmdr sẽ đưa bạn trở lại đúng câu hỏi này.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Kết nối trực tiếp đang tắt cho mọi mục chia sẻ. Bạn có thể bật riêng cho mục chia sẻ này, rồi Cmdr sẽ đưa bạn trở lại đúng câu hỏi này.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Chỉ tiếp tục nếu bạn biết chắc trong đó không có liên kết nào.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Một liên kết ở đây dẫn trở lại chính thư mục chứa nó",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Chưa có gì bị xóa. “{name}” trong “{folder}” là một liên kết dẫn trở lại “{target}”, và chỉ máy chủ mới xóa được liên kết này.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Hãy xóa liên kết ngay trên máy chủ, rồi thử lại.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Phát hiện vòng lặp liên kết",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

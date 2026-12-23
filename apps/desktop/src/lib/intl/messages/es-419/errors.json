@@ -391,6 +391,26 @@
   "@errors.write.destinationNotAFolder.message": {
     "sourceHash": "33614a7"
   },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y solo su servidor puede distinguirlos. Cmdr no puede preguntarle mientras la conexión directa está desactivada, así que se detuvo antes de eliminar nada.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "3496f77"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y su servidor es demasiado antiguo para distinguirlos. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "d86961d"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr necesita iniciar sesión antes de poder preguntar a su servidor cuáles son enlaces. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "b5fd6f3"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr no pudo conectarse directamente a su servidor para preguntar cuáles son enlaces. Si una carpeta que elegiste es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "3dbb5a5"
+  },
+  "errors.write.linkLeadsBack.message": "No se eliminó nada. “{name}”, en “{folder}”, es un enlace que vuelve a “{target}”, y solo el servidor puede eliminarlo.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "1589b23"
+  },
   "errors.write.symlinkLoop.title": "Se detectó un bucle de enlaces",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "76fafe1"

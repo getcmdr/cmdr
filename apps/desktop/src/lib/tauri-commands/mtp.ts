@@ -179,6 +179,8 @@ export interface VolumeCopyConfig {
   /** Compress only: remember how each source looked when it was read, for a delete that names
    *  this compress (`WriteOperationConfig.packedBy`). */
   rememberOriginals?: boolean
+  /** The person was told folders here may be links to other folders, and chose to go on. */
+  acceptHiddenLinks?: boolean
 }
 
 /** Input for source item in conflict scanning. */

@@ -128,6 +128,22 @@ Deleting, trashing, moving, or renaming the person's own home folder, or a folde
   `homeFolderRefusal`, and `DeleteDialog` swaps its body for the words and its footer for Close (Enter and an MCP
   `dialog_confirm` press nothing).
 
+## Folders on a share may be links
+
+A network share the OS mounted shows a link to a folder as that folder, so a delete there can take files nobody picked.
+The engine refuses such a start (`crates/cmdr-operations/DETAILS.md` § "Links a share hides"); the dialog says it first.
+`delete-scan-state` asks `checkHiddenLinks` beside the walk, for a selection with a folder on a volume with no trash.
+The question may connect to the share, where that's switched on, so it never holds the walk or the dialog up.
+
+- **The person switched the direct connection off**: the body and the footer change to a refusal, with "Turn on direct
+  connection" as the default. It closes the dialog, runs the one "Connect directly" flow, and opens the same dialog
+  again once connected (`dialog-state.handleDeleteConnectDirectly`). No connection, no dialog: the flow says why.
+- **Nobody can tell** (`serverTooOld`, `signInNeeded`, `notReachable`): a warning over the usual dialog, with "Connect
+  directly" where that could help. Delete then carries `acceptHiddenLinks`, because the person saw the warning.
+- **A Delete pressed before the answer** starts without it, and the engine's refusal opens the error dialog instead
+  (`../transfer/DETAILS.md` § "Folders that may be links").
+- ❌ **An agent's press never accepts**: it goes to the start, whose refusal tells it why.
+
 ## Scan-preview detail
 
 `data-scan-state` on `.scan-stats` (`counting` | `done`) is the only "counting done" signal; tests and MCP wait on it. A

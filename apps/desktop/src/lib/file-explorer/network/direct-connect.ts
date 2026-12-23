@@ -72,6 +72,12 @@ export interface DirectConnectTarget {
    * backend can't name.
    */
   shareName: string
+  /**
+   * Runs once a direct session is installed, whichever step got there: the saved
+   * credentials, the password macOS saved, or the sign-in sheet long after this flow
+   * returned `askingForCredentials`.
+   */
+  onConnected?: () => void
 }
 
 /** Where the flow left the volume once it ran its course. */
@@ -115,7 +121,7 @@ export async function connectDirectly(target: DirectConnectTarget): Promise<Dire
     const result = await upgradeToSmbVolume(target.volumeId)
     dismissToast(connectingToastId)
 
-    if (result.status === 'success') return announceSuccess()
+    if (result.status === 'success') return announceSuccess(target)
     if (result.status === 'credentialsNeeded') {
       // Before asking anyone to type a password, see whether macOS/Finder already
       // saved one for this share (a prompt-free probe).
@@ -159,7 +165,7 @@ async function tryUseSavedPassword(
   try {
     const result = await upgradeToSmbVolumeUsingSavedPassword(target.volumeId)
     dismissToast(savedToastId)
-    if (result.status === 'success') return announceSuccess()
+    if (result.status === 'success') return announceSuccess(target)
     if (result.status === 'credentialsNeeded') {
       // The saved password was absent, denied, or wrong: fall to the sheet.
       return askForCredentials(result, target)
@@ -171,9 +177,10 @@ async function tryUseSavedPassword(
   }
 }
 
-function announceSuccess(): DirectConnectOutcome {
+function announceSuccess(target: DirectConnectTarget): DirectConnectOutcome {
   addToast(tString('fileExplorer.pane.connectedDirectlyToast'), { level: 'success' })
   requestVolumeRefresh()
+  target.onConnected?.()
   return 'connected'
 }
 
@@ -225,7 +232,7 @@ async function upgradeWithCredentials(
       answer.remember,
     )
     if (result.status === 'success') {
-      announceSuccess()
+      announceSuccess(target)
       return { kind: 'handed_off' }
     }
     if (result.status === 'credentialsNeeded') return { kind: 'refused', refusal: REFUSAL_FOR_REASON[result.reason] }

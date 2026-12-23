@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Ordner hier könnten Links zu anderen Ordnern sein",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und nur ihr Server kann sie auseinanderhalten. Cmdr kann ihn nicht fragen, solange die direkte Verbindung ausgeschaltet ist, und hat deshalb gestoppt, bevor etwas entfernt wurde.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und ihr Server ist zu alt, um sie auseinanderzuhalten. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und Cmdr muss sich erst anmelden, bevor es den Server fragen kann, was ein Link ist. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Die Freigabe „{share}“ zeigt Links zu anderen Ordnern als normale Ordner an, und Cmdr konnte sich nicht direkt mit dem Server verbinden, um zu fragen, was ein Link ist. Wenn ein ausgewählter Ordner ein Link ist oder einen enthält, werden beim Fortfahren auch die Dateien entfernt, zu denen dieser Link führt.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Schalte die direkte Verbindung für diese Freigabe ein, dann bringt Cmdr dich zur selben Frage zurück.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direkte Verbindungen sind für alle Freigaben ausgeschaltet. Du kannst sie nur für diese Freigabe einschalten, dann bringt Cmdr dich zur selben Frage zurück.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Fahre nur fort, wenn du weißt, dass dort keine Links enthalten sind.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Ein Link hier führt zurück in seinen eigenen Ordner",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Es wurde nichts gelöscht. „{name}“ in „{folder}“ ist ein Link, der zurück zu „{target}“ führt, und nur der Server kann ihn entfernen.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Entferne den Link direkt auf dem Server und versuche es dann noch einmal.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Verknüpfungsschleife erkannt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

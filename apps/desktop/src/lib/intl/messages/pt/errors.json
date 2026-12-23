@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Algumas pastas aqui podem ser links para outras pastas",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e só o servidor dele consegue diferenciar. O Cmdr não pode perguntar ao servidor enquanto a conexão direta está desativada, então parou antes de remover qualquer coisa.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o servidor dele é antigo demais para diferenciar. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o Cmdr precisa iniciar a sessão antes de poder perguntar ao servidor quais são links. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "O compartilhamento “{share}” mostra links para outras pastas como pastas comuns, e o Cmdr não conseguiu se conectar diretamente ao servidor para perguntar quais são links. Se uma pasta que você escolheu for um link ou contiver um, continuar também vai remover os arquivos aos quais esse link leva.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Ative a conexão direta para este compartilhamento, e o Cmdr traz você de volta à mesma pergunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "As conexões diretas estão desativadas para todos os compartilhamentos. Você pode ativar uma só para este compartilhamento, e o Cmdr traz você de volta à mesma pergunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Continue somente se você souber que não há links ali.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Um link aqui leva de volta à própria pasta",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Nada foi apagado. “{name}”, em “{folder}”, é um link que leva de volta a “{target}”, e só o servidor pode removê-lo.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Remova o link no próprio servidor e tente novamente.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Loop de link detectado",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

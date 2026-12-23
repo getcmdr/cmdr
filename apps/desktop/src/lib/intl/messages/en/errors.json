@@ -2038,6 +2038,103 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.foldersMayBeLinks.title": "Folders here may be links to other folders",
+  "@errors.write.foldersMayBeLinks.title": {
+    "description": "Title of the dialog shown when Cmdr can't tell links from folders on a network share, so it asks or refuses before a delete, move, or folder synchronization. On some network shares a link to another folder looks like an ordinary folder, so deleting or moving it would take the other folder's files. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Also the bold first line of a warning in the delete confirmation. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "“{share}” shows links to other folders as ordinary folders, and only its server can tell them apart. Cmdr can’t ask it while the direct connection is off, so it stopped before removing anything.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "description": "Body of the dialog when the user has switched Cmdr's direct connection off, so the delete, move, or synchronization is refused. \"Direct connection\" is Cmdr's own feature that talks to a network share without the operating system in between; use the same words as fileExplorer.navigation.connectDirectly. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "“{share}” shows links to other folders as ordinary folders, and its server is too old to tell them apart. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "description": "Body of the warning when the server's software is too old to say which folders are links. The user may go on or cancel. Shown in the delete confirmation and in the dialog that asks before a move or a synchronization. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "“{share}” shows links to other folders as ordinary folders, and Cmdr needs to sign in before it can ask its server which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "description": "Body of the same warning when Cmdr has no password for the server, or the server turned the saved one down. The user may go on, cancel, or press a button that signs in. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "“{share}” shows links to other folders as ordinary folders, and Cmdr couldn’t connect to its server directly to ask which is which. If a folder you picked is a link or holds one, going on also removes the files that link leads to.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "description": "Body of the same warning when Cmdr's own connection to the server didn't come about. The user may go on, cancel, or press a button that tries to connect again. Plain text.",
+    "placeholders": {
+      "share": {
+        "description": "The name of the network share, for example Photos, as the volume switcher shows it. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Turn on the direct connection for this share, and Cmdr takes you back to the same question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "description": "Second line of the dialog that refuses because the direct connection is off for this one share. The button below does it. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "Direct connections are off for every share. You can turn one on for this share alone, and Cmdr takes you back to the same question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "description": "Second line of the dialog that refuses because direct connections are switched off for every share in Cmdr's settings. The button below turns one on for this share only. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Go on only if you know there are no links in there.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "description": "Second line of the warning when nobody can tell links from folders on the share and the user may go on or cancel. \"In there\" is what they picked to delete, move, or synchronize. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.title": "A link here leads back to its own folder",
+  "@errors.write.linkLeadsBack.title": {
+    "description": "Title of the dialog shown when a folder on a network share can't be deleted because a link inside it leads back up to a folder it's in. \"Link\" is a symbolic link; use the word your language uses for it elsewhere in Cmdr. Plain text, no period.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.message": "Nothing was deleted. “{name}” in “{folder}” is a link that leads back to “{target}”, and only the server can remove it.",
+  "@errors.write.linkLeadsBack.message": {
+    "description": "Body of the same dialog. The network connection shows the link as a folder, so Cmdr can't remove it. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The link's name, for example current. Do not translate or reformat it."
+      },
+      "folder": {
+        "description": "The name of the folder the link is in, for example 2024. Do not translate or reformat it."
+      },
+      "target": {
+        "description": "The name of the folder the link leads back to, for example album. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.linkLeadsBack.suggestion": "Remove the link on the server itself, then try again.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "description": "Second line of the same dialog: what the user can do about the link. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.symlinkLoop.title": "Link loop detected",
   "errors.write.symlinkLoop.message": "This folder contains symbolic links that create an infinite loop.",
   "errors.write.symlinkLoop.suggestion": "One of the symbolic links leads to a folder that holds it. Delete that one first. On a network share, you may need to do that on the server itself.",

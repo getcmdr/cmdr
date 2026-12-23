@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Algunas carpetas de aquí pueden ser enlaces a otras carpetas",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y solo su servidor puede distinguirlos. Cmdr no puede preguntarle mientras la conexión directa está desactivada, así que se ha detenido antes de eliminar nada.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y su servidor es demasiado antiguo para distinguirlos. Si una carpeta que has elegido es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr necesita iniciar sesión antes de poder preguntar a su servidor cuáles son enlaces. Si una carpeta que has elegido es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "El recurso compartido “{share}” muestra los enlaces a otras carpetas como carpetas normales, y Cmdr no ha podido conectarse directamente a su servidor para preguntar cuáles son enlaces. Si una carpeta que has elegido es un enlace o contiene alguno, al continuar también se eliminarán los archivos a los que lleva ese enlace.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Activa la conexión directa para este recurso compartido y Cmdr volverá a hacerte la misma pregunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "La conexión directa está desactivada para todos los recursos compartidos. Puedes activarla solo para este, y Cmdr volverá a hacerte la misma pregunta.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Continúa solo si sabes que ahí no hay enlaces.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Un enlace de aquí vuelve a su propia carpeta",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "No se ha eliminado nada. “{name}”, en “{folder}”, es un enlace que vuelve a “{target}”, y solo el servidor puede eliminarlo.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Elimina el enlace en el propio servidor y vuelve a intentarlo.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Se ha detectado un bucle de enlaces",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

@@ -1377,6 +1377,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "Certains dossiers ici sont peut-être des liens vers d’autres dossiers",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et seul son serveur sait les distinguer. Cmdr ne peut rien lui demander tant que la connexion directe est désactivée ; il s’est donc arrêté avant de supprimer quoi que ce soit.",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et son serveur est trop ancien pour les distinguer. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et Cmdr doit s’identifier avant de pouvoir demander au serveur lesquels sont des liens. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "Le partage « {share} » affiche les liens vers d’autres dossiers comme des dossiers ordinaires, et Cmdr n’a pas pu se connecter directement à son serveur pour lui demander lesquels sont des liens. Si un dossier que vous avez choisi est un lien ou en contient un, continuer supprimera aussi les fichiers auxquels ce lien mène.",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "Activez la connexion directe pour ce partage, et Cmdr vous fera revenir à la même question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "La connexion directe est désactivée pour tous les partages. Vous pouvez l’activer pour ce partage seulement, et Cmdr vous fera revenir à la même question.",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "Ne continuez que si vous savez qu’il n’y a aucun lien là-dedans.",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "Un lien ici ramène à son propre dossier",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "Rien n’a été supprimé. « {name} », dans « {folder} », est un lien qui ramène à « {target} », et seul le serveur peut le supprimer.",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "Supprimez le lien sur le serveur lui-même, puis réessayez.",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "Boucle de liens détectée",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"

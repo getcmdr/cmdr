@@ -422,6 +422,7 @@ export {
   deleteFiles,
   trashFiles,
   trashRoutingForPaths,
+  checkHiddenLinks,
   checkHomeFolderGuard,
   localMoveIsRename,
   cancelWriteOperation,

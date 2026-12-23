@@ -1376,6 +1376,50 @@
   "@errors.write.destinationInsideSource.suggestion.compress": {
     "sourceHash": "f8a0d49"
   },
+  "errors.write.foldersMayBeLinks.title": "这里的文件夹可能是指向其他文件夹的链接",
+  "@errors.write.foldersMayBeLinks.title": {
+    "sourceHash": "86a8a6a"
+  },
+  "errors.write.foldersMayBeLinks.message.switchedOff": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，只有它的服务器才能分辨。直接连接关闭时，Cmdr 无法询问服务器，所以在移除任何内容之前就停下了。",
+  "@errors.write.foldersMayBeLinks.message.switchedOff": {
+    "sourceHash": "39c8194"
+  },
+  "errors.write.foldersMayBeLinks.message.serverTooOld": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而它的服务器版本太旧，无法分辨。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.serverTooOld": {
+    "sourceHash": "4386791"
+  },
+  "errors.write.foldersMayBeLinks.message.signInNeeded": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而 Cmdr 需要先登录，才能询问服务器哪些是链接。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.signInNeeded": {
+    "sourceHash": "5aaab75"
+  },
+  "errors.write.foldersMayBeLinks.message.notReachable": "共享“{share}”会把指向其他文件夹的链接显示成普通文件夹，而 Cmdr 没能直接连接到它的服务器，无法询问哪些是链接。如果你选择的文件夹是链接，或者里面有链接，继续操作也会移除该链接指向的文件。",
+  "@errors.write.foldersMayBeLinks.message.notReachable": {
+    "sourceHash": "2686d8e"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": "为这个共享开启直接连接，Cmdr 就会带你回到同一个问题。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForShare": {
+    "sourceHash": "34a0782"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": "所有共享的直接连接都已关闭。你可以只为这个共享开启，Cmdr 会带你回到同一个问题。",
+  "@errors.write.foldersMayBeLinks.suggestion.switchedOffForAll": {
+    "sourceHash": "af80c2b"
+  },
+  "errors.write.foldersMayBeLinks.suggestion.goOn": "只有在你确定里面没有链接时才继续。",
+  "@errors.write.foldersMayBeLinks.suggestion.goOn": {
+    "sourceHash": "98a4d8f"
+  },
+  "errors.write.linkLeadsBack.title": "这里有一个链接指回了它自己所在的文件夹",
+  "@errors.write.linkLeadsBack.title": {
+    "sourceHash": "6ef8e7c"
+  },
+  "errors.write.linkLeadsBack.message": "没有删除任何内容。“{folder}”中的“{name}”是一个指回“{target}”的链接，只有服务器才能移除它。",
+  "@errors.write.linkLeadsBack.message": {
+    "sourceHash": "f15b755"
+  },
+  "errors.write.linkLeadsBack.suggestion": "请在服务器上移除这个链接，然后再试一次。",
+  "@errors.write.linkLeadsBack.suggestion": {
+    "sourceHash": "138e669"
+  },
   "errors.write.symlinkLoop.title": "检测到链接死循环",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
