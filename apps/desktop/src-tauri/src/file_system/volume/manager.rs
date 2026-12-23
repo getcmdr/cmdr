@@ -9,6 +9,7 @@ use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::VolumeId;
+use std::borrow::Borrow;
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::Path;
 use std::sync::{Arc, LazyLock, Mutex, RwLock};
@@ -206,7 +207,8 @@ impl VolumeManager {
     /// Whether `id` is not provably one tree: it holds two roots now, or held two at once
     /// earlier this run. Anything that would carry a path from one of an id's roots to
     /// another (the saved-root rebase) must refuse such an id, or it could land on a clone.
-    pub fn has_shared_identity(&self, id: &str) -> bool {
+    pub fn has_shared_identity(&self, id: &(impl Borrow<str> + ?Sized)) -> bool {
+        let id = id.borrow();
         if self.shared_ids.read_ignore_poison().contains(id) {
             return true;
         }
@@ -251,7 +253,8 @@ impl VolumeManager {
     /// Tells the listeners a registered `id` reconnected in place: the same
     /// news as an arrival, for work waiting on that volume to be reachable
     /// ([`ArrivalOnReconnect`]). Silent for an id nothing registered.
-    pub fn announce_reconnected(&self, id: &str) {
+    pub fn announce_reconnected(&self, id: &(impl Borrow<str> + ?Sized)) {
+        let id = id.borrow();
         // `registered_id` releases the registry's lock before any listener may ask it back.
         if let Some(id) = self.registered_id(id) {
             self.announce_arrival(&id);
@@ -262,8 +265,8 @@ impl VolumeManager {
     ///
     /// Every way into the registry takes a [`VolumeId`], so a volume can only be
     /// registered under an id the funnel minted, and everything the registry hands back
-    /// names a volume by that same id. The lookups take text: they answer for whatever a
-    /// caller asks, and can only find what was registered.
+    /// names a volume by that same id. The lookups take an id or its text (`impl Borrow<str>`):
+    /// they answer for whatever a caller asks, and can only find what was registered.
     ///
     /// Replacing the volume at the SAME root is routine, and this is how it's
     /// done: that's an OS-mounted SMB share being upgraded in place to a direct
@@ -326,7 +329,8 @@ impl VolumeManager {
     /// sees its own changes.
     ///
     /// [`register`]: Self::register
-    pub fn would_keep_incumbent(&self, id: &str, root: &AppPath) -> bool {
+    pub fn would_keep_incumbent(&self, id: &(impl Borrow<str> + ?Sized), root: &AppPath) -> bool {
+        let id = id.borrow();
         self.volumes
             .read_ignore_poison()
             .get(id)
@@ -368,7 +372,8 @@ impl VolumeManager {
     /// Unregisters a volume by ID, dropping every mount root it owned.
     ///
     /// If this was the default volume, the default is cleared.
-    pub fn unregister(&self, id: &str) {
+    pub fn unregister(&self, id: &(impl Borrow<str> + ?Sized)) {
+        let id = id.borrow();
         let removed = self.volumes.write_ignore_poison().remove(id);
         if let Some(entry) = removed {
             retire(&entry.volume);
@@ -392,13 +397,15 @@ impl VolumeManager {
     }
 
     /// Gets a volume by ID.
-    pub fn get(&self, id: &str) -> Option<Arc<dyn Volume>> {
+    pub fn get(&self, id: &(impl Borrow<str> + ?Sized)) -> Option<Arc<dyn Volume>> {
+        let id = id.borrow();
         Some(self.volumes.read_ignore_poison().get(id)?.volume.clone())
     }
 
     /// [`Self::get`], with the id the volume is registered under: what a caller holding only
     /// text registers a successor by, ❌ never by adopting its own text.
-    pub fn registered(&self, id: &str) -> Option<(VolumeId, Arc<dyn Volume>)> {
+    pub fn registered(&self, id: &(impl Borrow<str> + ?Sized)) -> Option<(VolumeId, Arc<dyn Volume>)> {
+        let id = id.borrow();
         let volumes = self.volumes.read_ignore_poison();
         let (id, entry) = volumes.get_key_value(id)?;
         Some((id.clone(), entry.volume.clone()))
@@ -449,7 +456,8 @@ impl VolumeManager {
     /// Sets the default volume by ID.
     ///
     /// Returns true if the volume exists and was set as default.
-    pub fn set_default(&self, id: &str) -> bool {
+    pub fn set_default(&self, id: &(impl Borrow<str> + ?Sized)) -> bool {
+        let id = id.borrow();
         // Verify the volume exists
         let Some(id) = self.registered_id(id) else {
             return false;

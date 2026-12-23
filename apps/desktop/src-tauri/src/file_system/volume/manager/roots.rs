@@ -13,6 +13,7 @@ use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::VolumeId;
+use std::borrow::Borrow;
 use std::cmp::Ordering;
 use std::path::Path;
 use std::sync::Arc;
@@ -210,7 +211,8 @@ impl VolumeManager {
     /// Every mount root known to reach `id`, active one first. Empty for an id
     /// nothing registered. A forget of a container's saved password reads it to
     /// clear the copy filed through each root (`forget_saved_container_password`).
-    pub fn known_roots(&self, id: &str) -> Vec<AppPathBuf> {
+    pub fn known_roots(&self, id: &(impl Borrow<str> + ?Sized)) -> Vec<AppPathBuf> {
+        let id = id.borrow();
         let volumes = self.volumes.read_ignore_poison();
         let Some(entry) = volumes.get(id) else {
             return Vec::new();
@@ -290,7 +292,8 @@ impl VolumeManager {
     /// find out whether it's alive (that blocks for 30–120 s on a wedged one),
     /// so the evidence arrives as a failed operation and the promotion rides on
     /// it. A root already known stale re-reports cheaply and changes nothing.
-    pub fn mark_root_stale(&self, id: &str, root: &AppPath) -> StaleRootOutcome {
+    pub fn mark_root_stale(&self, id: &(impl Borrow<str> + ?Sized), root: &AppPath) -> StaleRootOutcome {
+        let id = id.borrow();
         let mut volumes = self.volumes.write_ignore_poison();
         let Some(entry) = volumes.get_mut(id) else {
             return StaleRootOutcome::Unchanged;

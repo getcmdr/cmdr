@@ -264,7 +264,7 @@ pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOu
     let connected = server.endpoint().and_then(|(host, port)| {
         let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username);
         let live = manager
-            .get(volume_id.as_str())
+            .get(&volume_id)
             .filter(|volume| volume.as_any().is::<WebdavVolume>())?;
         Some((
             volume_id,
@@ -332,7 +332,7 @@ pub fn apply_auto_reconnect(url: &str, username: &str, on: bool) -> bool {
     };
     let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, username);
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    if let Some(live) = manager.get(volume_id.as_str())
+    if let Some(live) = manager.get(&volume_id)
         && let Some(webdav) = live.as_any().downcast_ref::<WebdavVolume>()
     {
         webdav.set_auto_reconnect(on);

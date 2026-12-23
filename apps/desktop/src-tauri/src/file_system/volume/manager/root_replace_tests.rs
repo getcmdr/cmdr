@@ -110,7 +110,7 @@ fn a_replace_announces_the_volume_like_register_does() {
     registry.on_volume_arrival(move |id| {
         let root = asked
             .upgrade()
-            .and_then(|registry| registry.get(id.as_str()))
+            .and_then(|registry| registry.get(id))
             .map(|volume| volume.root().to_owned());
         recorder.lock_ignore_poison().push((id.to_string(), root));
     });

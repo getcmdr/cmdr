@@ -110,7 +110,7 @@ impl VolumeManager {
         self.register_if_absent(&portal_id, volume);
         self.touch_git_portal_lru(&portal_id);
 
-        match self.get(portal_id.as_str()) {
+        match self.get(&portal_id) {
             Some(volume) => ResolvedVolume {
                 volume: Some(volume),
                 path: path.to_owned(),
@@ -134,7 +134,7 @@ impl VolumeManager {
             super::routing::touch_routed_lru(&mut lru, id, GIT_PORTAL_LRU_CAP)
         };
         for old in evicted {
-            self.unregister(old.as_str());
+            self.unregister(&old);
         }
     }
 }
@@ -368,7 +368,7 @@ mod tests {
         // The parent plus exactly the cap: the oldest portal was evicted.
         assert_eq!(manager.count(), 1 + GIT_PORTAL_LRU_CAP);
         let oldest = git_portal_volume_id(&std::fs::canonicalize(&repos[0]).expect("canonical"));
-        assert!(manager.get(oldest.as_str()).is_none());
+        assert!(manager.get(&oldest).is_none());
 
         manager.register(
             &test_volume_id("root"),
@@ -381,7 +381,7 @@ mod tests {
                 .routed,
             Some(RoutedKind::GitPortal)
         );
-        assert!(manager.get(oldest.as_str()).is_some(), "re-visiting re-registers it");
+        assert!(manager.get(&oldest).is_some(), "re-visiting re-registers it");
 
         for dir in &repos {
             cleanup(dir);

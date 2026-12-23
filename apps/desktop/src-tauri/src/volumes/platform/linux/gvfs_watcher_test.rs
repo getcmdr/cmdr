@@ -54,17 +54,11 @@ fn a_share_mounted_later_is_registered_and_its_unmount_noticed() {
 
     fs::create_dir(dir.join(SHARE)).unwrap();
     folder.look();
-    assert!(
-        get_volume_manager().get(id.as_str()).is_some(),
-        "the new share is registered"
-    );
+    assert!(get_volume_manager().get(&id).is_some(), "the new share is registered");
 
     fs::remove_dir(dir.join(SHARE)).unwrap();
     folder.look();
-    assert!(
-        get_volume_manager().get(id.as_str()).is_none(),
-        "and gone with its folder"
-    );
+    assert!(get_volume_manager().get(&id).is_none(), "and gone with its folder");
 }
 
 /// Only a share that came gets a direct connection, one that comes back included: a copy

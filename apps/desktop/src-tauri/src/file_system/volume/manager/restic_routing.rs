@@ -112,7 +112,7 @@ impl VolumeManager {
                 .get(&view_id)
                 .is_some_and(|minted_over| Weak::ptr_eq(minted_over, &Arc::downgrade(&parent)))
         };
-        if !current || self.get(view_id.as_str()).is_none() {
+        if !current || self.get(&view_id).is_none() {
             let view = Arc::new(cmdr_restic::ResticVolume::new_at(
                 Arc::clone(wiring::repos()),
                 volume_id,
@@ -129,7 +129,7 @@ impl VolumeManager {
         }
         self.touch_restic_lru(&view_id);
 
-        match self.get(view_id.as_str()) {
+        match self.get(&view_id) {
             Some(volume) => ResolvedVolume {
                 volume: Some(volume),
                 path: path.to_owned(),
@@ -155,7 +155,7 @@ impl VolumeManager {
             evicted
         };
         for old in evicted {
-            self.unregister(old.as_str());
+            self.unregister(&old);
         }
     }
 }

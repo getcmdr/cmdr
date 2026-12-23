@@ -229,7 +229,7 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
     let Some(live) = manager
-        .get(volume_id.as_str())
+        .get(&volume_id)
         .filter(|volume| volume.as_any().is::<SftpVolume>())
     else {
         // Not connected: the store is the only copy, and the next connect dials it.
@@ -292,7 +292,7 @@ pub fn apply_auto_reconnect(host: &str, port: u16, username: &str, on: bool) -> 
     }
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, port, username);
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    if let Some(live) = manager.get(volume_id.as_str())
+    if let Some(live) = manager.get(&volume_id)
         && let Some(sftp) = live.as_any().downcast_ref::<SftpVolume>()
     {
         sftp.set_auto_reconnect(on);

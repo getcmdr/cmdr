@@ -519,13 +519,13 @@ async fn upgrading_an_already_direct_volume_costs_nothing() {
         result.is_ok(),
         "an already-direct volume is the desired end state, so the upgrade succeeds trivially"
     );
-    let current = manager.get(volume_id.as_str()).expect("still registered");
+    let current = manager.get(&volume_id).expect("still registered");
     assert!(
         std::sync::Arc::ptr_eq(&current, &direct),
         "the healthy volume must not be swapped out from under its holders"
     );
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 /// The same short-circuit on the auto-upgrade path (startup and mount-time),
@@ -561,13 +561,13 @@ async fn the_auto_upgrade_path_skips_an_already_direct_volume() {
         "must short-circuit before any connect attempt; took {:?}",
         elapsed
     );
-    let current = manager.get(volume_id.as_str()).expect("still registered");
+    let current = manager.get(&volume_id).expect("still registered");
     assert!(
         std::sync::Arc::ptr_eq(&current, &direct),
         "the healthy volume must not be swapped"
     );
 
-    manager.unregister(volume_id.as_str());
+    manager.unregister(&volume_id);
 }
 
 /// Only a HEALTHY direct volume is "nothing left to do". A DISCONNECTED
@@ -919,7 +919,7 @@ async fn the_auto_upgrade_path_leaves_a_switched_off_share_on_the_os_mount() {
     );
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
-            .get(volume_id.as_str())
+            .get(&volume_id)
             .is_none(),
         "nothing may be registered for a share that stays on the OS mount"
     );
@@ -1130,9 +1130,7 @@ async fn smb_integration_an_in_app_only_connect_lists_through_its_synthetic_root
     );
 
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager
-        .get(volume_id.as_str())
-        .expect("the in-app volume is registered");
+    let volume = manager.get(&volume_id).expect("the in-app volume is registered");
     assert_eq!(volume.backend_kind(), BackendKind::Smb);
     assert_eq!(volume.root().wire(), root);
     assert!(
@@ -1153,7 +1151,7 @@ async fn smb_integration_an_in_app_only_connect_lists_through_its_synthetic_root
         crate::network::smb_in_app_only::disconnect_volume(volume_id.as_str()).await,
         "disconnect drops the in-app session"
     );
-    assert!(manager.get(volume_id.as_str()).is_none(), "and unregisters it");
+    assert!(manager.get(&volume_id).is_none(), "and unregisters it");
 }
 
 /// A guest the share turns away answers `AuthRequired` in-app-only too (the
@@ -1175,7 +1173,7 @@ async fn smb_integration_an_in_app_only_guest_refusal_asks_for_sign_in() {
     );
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
-            .get(volume_id.as_str())
+            .get(&volume_id)
             .is_none(),
         "a refused in-app dial registers nothing"
     );

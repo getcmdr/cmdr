@@ -150,7 +150,7 @@ fn mounted_share(
     let manager = crate::file_system::volume::manager::get_volume_manager();
     if let Some(at) = places
         .iter()
-        .position(|place| !ejected.contains(place) && manager.get(place.as_str()).is_some())
+        .position(|place| !ejected.contains(place) && manager.get(place).is_some())
     {
         return Some(shares[at].share_name.clone());
     }
@@ -332,7 +332,7 @@ fn old_mounts(server: &SmbServer, shares: &[&KnownNetworkShare], places: &[Volum
     let mut mounts = Vec::new();
     let mut roots = Vec::new();
     for (row, place) in shares.iter().zip(places) {
-        if let Some(volume) = manager.get(place.as_str()) {
+        if let Some(volume) = manager.get(place) {
             roots.push(
                 crate::volumes::mount_text_of(volume.root()).unwrap_or_else(|| volume.root().wire().into_owned()),
             );

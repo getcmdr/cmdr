@@ -300,13 +300,13 @@ pub(crate) async fn register_replacing_predecessor(
     // only records the new root, so retiring the incumbent here would leave the ID
     // pointing at a volume whose watcher we just stopped: the share stays listed
     // and silently stops seeing its own changes.
-    let refused = manager.would_keep_incumbent(volume_id.as_str(), new_volume.root());
+    let refused = manager.would_keep_incumbent(volume_id, new_volume.root());
     // Carry the mount roots across before anyone is retired. The registry keeps
     // the roots it has for this ID either way, so whichever instance ends up
     // holding it has to know where each of them sits inside the share, or a later
     // promotion has to refuse a root that is perfectly good.
-    carry_mount_roots(manager.get(volume_id.as_str()).as_deref(), new_volume.as_ref());
-    if !refused && let Some(prev) = manager.get(volume_id.as_str()) {
+    carry_mount_roots(manager.get(volume_id).as_deref(), new_volume.as_ref());
+    if !refused && let Some(prev) = manager.get(volume_id) {
         log::debug!("Replacing existing volume at id={volume_id}; retiring the predecessor (session stays up)");
         let _ = tokio::task::spawn_blocking(move || prev.on_superseded()).await;
     }

@@ -214,7 +214,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
         return Err(switched_off_now(scope));
     }
     if crate::network::smb_upgrade::is_already_direct(volume_id.as_str())
-        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(volume_id.as_str())
+        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(&volume_id)
     {
         return Ok((volume_id, existing.root().wire().into_owned()));
     }
@@ -261,7 +261,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.
             let served = crate::file_system::volume::manager::get_volume_manager()
-                .get(volume_id.as_str())
+                .get(&volume_id)
                 .map(|v| v.root().wire().into_owned())
                 .unwrap_or(served_root);
             Ok((volume_id, served))

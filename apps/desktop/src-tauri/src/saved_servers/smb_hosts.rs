@@ -395,7 +395,7 @@ fn is_host_of(group: &SmbHostGroup, row: &KnownNetworkShare, hosts: &[NetworkHos
 fn share_place(row: &KnownNetworkShare, manager: &crate::file_system::volume::manager::VolumeManager) -> SavedPlace {
     let volume_id = crate::network::known_shares::place_id(row);
     SavedPlace {
-        connected: manager.get(volume_id.as_str()).is_some(),
+        connected: manager.get(&volume_id).is_some(),
         app_root: row
             .mount_path
             .clone()
