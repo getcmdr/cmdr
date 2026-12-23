@@ -613,16 +613,16 @@ device its provider lists but nobody dialed, or a saved SFTP / WebDAV server nob
 `WriteOperationError::SourceNotConnected` / `DestinationNotConnected { path }` (the preview's
 `VolumeScanError::*VolumeNotConnected`), and the frontend says "Not connected yet" and points at the volume switcher,
 with no Retry. Any other id is a volume that left the registry: as a SOURCE it becomes
-`SourceNoLongerConnected { path }` ("Not connected anymore", plug the phone back in or reopen the server; a phone
-unplugged under a search-results pane is how a person gets there), and as a destination it stays the `IoError` naming
-the volume, as an unmount race is. The scan preview (`Operations::start_scan_preview`, `scan_source_volume`) refuses any
-unregistered non-local id up front with `ScanPreviewRefusal::SourceNotConnected`, ❌ never walking it on the Mac
-(frontend side: `apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "When the dialog can't find out").
-`map_volume_error` maps a backend's `VolumeError::NotConnected` to the same pair by `PathRole`. ❌ Never
-`DeviceDisconnected`: no session existed to drop. ❌ Never "volume not found" for a listed one either: the user reads a
-place that's gone, when opening it is the way through. A refusal never dials; only a pane's connect does. Pinned by
-`adb_transfer_test.rs` § "A phone the switcher lists but nobody dialed" (copy, move, delete, new folder, preview,
-against the fake ADB server),
+`SourceNoLongerConnected { path }` ("Not connected anymore", reconnect it; a USB drive unplugged under a pane, or a
+phone under a search-results one, is how a person gets there, and the words name all three since the volume is gone),
+and as a destination it stays the `IoError` naming the volume, as an unmount race is. The scan preview
+(`Operations::start_scan_preview`, `scan_source_volume`) refuses any unregistered non-local id up front with
+`ScanPreviewRefusal::SourceNotConnected`, ❌ never walking it on the Mac (frontend side:
+`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "When the dialog can't find out"). `map_volume_error` maps
+a backend's `VolumeError::NotConnected` to the same pair by `PathRole`. ❌ Never `DeviceDisconnected`: no session
+existed to drop. ❌ Never "volume not found" for a listed one either: the user reads a place that's gone, when opening
+it is the way through. A refusal never dials; only a pane's connect does. Pinned by `adb_transfer_test.rs` § "A phone
+the switcher lists but nobody dialed" (copy, move, delete, new folder, preview, against the fake ADB server),
 `server_volumes_test.rs::a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected`, and
 `routing/tests.rs` (the mapping row, an unknown destination id staying a missing volume, and an unknown source id
 reading as no longer connected).

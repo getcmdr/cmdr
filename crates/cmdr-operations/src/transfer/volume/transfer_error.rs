@@ -383,8 +383,8 @@ pub(super) fn write_error_event_from(
 /// A listed phone or a saved server nothing has connected is
 /// `SourceNotConnected` / `DestinationNotConnected`, so the user hears that opening
 /// it is the way through. Any other id is a volume that left the registry: as a
-/// source, `SourceNoLongerConnected` (a phone unplugged under a search-results
-/// pane is how a person gets here); as a destination, an unmount race, an
+/// source, `SourceNoLongerConnected` (a USB drive or phone unplugged under a pane
+/// is how a person gets here); as a destination, an unmount race, an
 /// `IoError` naming the id. The classification itself: `OperationVolumes::unregistered`.
 pub(crate) async fn unregistered_volume_error(
     host: &EngineHost,
