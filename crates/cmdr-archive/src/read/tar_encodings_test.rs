@@ -13,6 +13,7 @@ use std::sync::Arc;
 use cmdr_fs::rt::Runtime;
 use encoding_rs::{EUC_JP, EUC_KR, Encoding, GBK, KOI8_R, SHIFT_JIS, WINDOWS_1251, WINDOWS_1252};
 
+use super::name_detect::detect;
 use super::name_lists::{
     EUROPEAN, EUROPEAN_READ_AS_JAPANESE, JAPANESE, JAPANESE_READ_AS_LATIN, MORE_LATIN, OTHER_CODE_PAGES,
     TAKEN_FOR_ANOTHER_SCRIPT, encoded,
@@ -244,6 +245,18 @@ fn names_in_an_unrecognized_code_page_keep_their_windows_1252_reading() {
             .map(|name| WINDOWS_1252.decode_without_bom_handling(name).0);
         assert_eq!(listed_together(&names), sorted(kept), "{label}");
     }
+}
+
+/// The detector drops an encoding that a name isn't clean in, but it reads only the
+/// first MiB of names. One past that would list with U+FFFD, and `é` and `è` alike.
+#[test]
+fn a_name_past_what_the_detector_reads_must_be_clean_in_its_answer_too() {
+    let photos = encoded(&"照片文档音乐".repeat(5_000), GBK);
+    assert_eq!(detect([&photos].into_iter()), Some(GBK));
+
+    let mut names = vec![photos; 20];
+    names.extend([b"\xE9.txt".to_vec(), b"\xE8.txt".to_vec()]);
+    assert_eq!(detect(names.iter()), None);
 }
 
 /// A tar put together from two systems: the Western name read right before, and
