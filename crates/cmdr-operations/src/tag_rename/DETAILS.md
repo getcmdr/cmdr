@@ -19,8 +19,12 @@ operations list needed no new kind.
   a link back up its own path that a row calls a folder is left out like any link (`../mounted_walk.rs`, #2224). Any
   other link on a share without a direct connection is walked into, and its target's tag renamed with the rest, undoable
   like them (`../attributes/DETAILS.md` § "Known limits").
-- **Writing (ChangingAttributes)**: per found item, a `Verified` read, `finder_tags::renamed`, a write only when the
-  bytes change, the journal row, and the pane nudge. A respell to the same bytes writes nothing.
+- **Writing (ChangingAttributes)**: a chunk of up to 256 found items at a time. One `Verified` read of them all says
+  what each needs, and the ones that need a write go to the history before the first is written
+  (`crates/cmdr-operation-log/DETAILS.md` § "A metadata write is recorded before it happens"). Then, per item, another
+  `Verified` read, `finder_tags::renamed`, a write only when the bytes change, and the pane nudge. The second read is
+  what the write starts from: another app may retag a file while the rest of the chunk is written, or during a pause. A
+  respell to the same bytes writes nothing. Pinned by `crash_tests.rs`.
 
 ## Counting
 

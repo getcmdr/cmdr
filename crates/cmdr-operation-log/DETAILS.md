@@ -24,7 +24,12 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
 - **One writer thread, one cross-volume DB, NO per-volume registry.** `record_items` BLOCKS under backpressure
   (lossless); a DB error drops that ONE row, and the completeness check degrades the op rather than under-reversing it.
 - **The flush timer holds the lock every op records under, so ❌ it never blocks on the writer.** It offers rows, and
-  waits for a writer that's behind only with nothing locked (§ "When a waiting row reaches the writer").
+  waits for a writer that's behind only with nothing locked (§ "When a waiting row reaches the writer"). Nor does an op
+  hold it while a chunk of its rows commits (§ "A metadata write is recorded before it happens").
+- **A `pending` row is in no read but the undo's.** It says a metadata write was about to happen, and nobody knows
+  whether it did, so a person or an agent must never see it as done. Every SQL read of `operation_items` that answers
+  them takes `store::IS_HISTORY_SQL`, and `ItemOutcome::Pending` refuses to be serialized, so a read that forgets it
+  fails rather than lies.
 - **Classification is typed end to end**: every `kind`, `initiator`, status, `row_role`, `outcome`, and
   `rollback_skip_reason` is a `types.rs` enum with a stable token, mapped ONLY there. Renaming a token is a schema
   change; renaming a variant is free.
@@ -253,24 +258,27 @@ fifth, `operation_originals`, § "A compress's originals must still be there", a
   restores the exact prior state"). The nullable `source_mtime` (v9) is a copied file's ORIGINAL's own date, beside
   `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). The nullable `came_home`
   TEXT (v10) is both files' looks after a move back that couldn't remove the moved copy (§ "A move back that's half
-  done"). Directories the op created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC`
-  rollback removes files before the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not
-  interned** — a b-tree handles the massive duplication across a large op fine, and names must stay directly queryable.
-  The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes:
-  `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)`
-  plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and
-  which the writer builds after open, outside the ladder (§ "Tree summary").
+  done"). An `outcome` may read `pending` (v12, a step that changes no table and is there so an older build refuses the
+  file): § "A metadata write is recorded before it happens". Directories the op created are **first-class `dir` rows**
+  sequenced after their contents, so a `seq DESC` rollback removes files before the dirs that held them. Names are
+  indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the massive duplication across a large
+  op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's
+  tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and
+  `(op_id, source_dir_id, source_name_folded)` plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this
+  folder's files of this op, in name order" and which the writer builds after open, outside the ladder (§ "Tree
+  summary").
 
 ## The writer (`writer.rs`)
 
 One dedicated OS thread owns the single write connection; the cloneable `OperationLogWriter` handle is the only way in.
 Message surface: `OpenOperation` (insert the header, `Running`, its tree summary `built`), `RecordItems` (batched insert
-of a slice in one transaction, interning dirs + folding names), `FinalizeOperation` (write terminal state, return
-per-`row_role` durable counts), `SetRollbackState` and `SetItemOutcomes` (the rollback engine's two writes, each a
-barrier), `FillSelfDirs` and `WriteTreeSummary` (a tree backfill's two writes, each a barrier,
-`src/writer/backfill.rs`), `BuildTreeIndexes`, `Prune` (retention), `Flush` (barrier), `Shutdown`. `RecordItems` and
-`SetItemOutcomes` carry the op's tree-summary delta in their own transaction (`src/writer/tree_summary.rs`, § "Tree
-summary").
+of a slice in one transaction, interning dirs + folding names), `IntendItems` (a chunk of pending rows, all or none, a
+barrier) and `SettleItems` (what became of them; `src/writer/intend.rs`), `FinalizeOperation` (write terminal state,
+return per-`row_role` durable counts), `SetRollbackState` and `SetItemOutcomes` (the rollback engine's two writes, each
+a barrier), `FillSelfDirs` and `WriteTreeSummary` (a tree backfill's two writes, each a barrier,
+`src/writer/backfill.rs`), `BuildTreeIndexes`, `Prune` (retention), `Flush` (barrier), `Shutdown`. `RecordItems`,
+`SettleItems`, and `SetItemOutcomes` carry the op's tree-summary delta in their own transaction
+(`src/writer/tree_summary.rs`, § "Tree summary").
 
 - **Lossless with backpressure.** The channel is a bounded `sync_channel`; `record_items` blocks briefly if the writer
   falls behind rather than dropping. Safe for "logging never slows an op": a batched row insert is far cheaper than the
@@ -396,10 +404,9 @@ since every write transaction begins IMMEDIATE (`store/connection.rs`). ❌ Not 
 writes, so SQLite refuses its first write at once and the batch loses every row. Pinned by
 `writer/tests.rs::a_batch_waits_for_another_program_to_let_go_of_the_history`.
 
-**What the timer can't see: rows the write engine hasn't recorded yet.** Three record late, and a crash before that
-loses more than the last moment: a volume transfer (a server, a phone) records a top-level source's files when that
-source is done, so ONE big folder's rows all come at its end; the app's tag writers journal once the whole action ended
-(§ "Per-kind record points and granularity", tag); and a copy's created folders come after its files.
+**What the timer can't see: rows the write engine hasn't recorded yet.** Two record late, and a crash before that loses
+more than the last moment: a volume transfer (a server, a phone) records a top-level source's files when that source is
+done, so ONE big folder's rows all come at its end; and a copy's created folders come after its files.
 
 How the timer, a full batch, the op's end, and a retraction stay out of each other's way:
 
@@ -420,6 +427,56 @@ Pinned by `src/capture/flush_tests.rs`, whose clock moves by hand (`WriterJourna
 run against a writer that only queues (`writer/offer.rs`'s `HeldWriter`); by
 `capture/tests.rs::a_crash_mid_batch_keeps_whole_batches_and_no_move_claims_a_rollback`; and through the real engine by
 `cmdr-operations`' `journal_capture_tests.rs::a_copy_waiting_on_a_clash_has_its_landed_files_in_the_history`.
+
+### A metadata write is recorded before it happens
+
+A tag write or an attributes change destroys the one thing its undo needs, the value before, and nothing left on disk
+says it was there. So their rows don't follow the write, they lead it (`OpJournal::intend`, `src/capture/intended.rs`):
+
+1. The caller hands over a chunk of up to 256 rows (`OpJournal::INTENDED_CHUNK`), in the order it's about to write their
+   items, each with the value before and the one the write is to leave.
+2. The journal gives them their `seq`s, and the writer commits them as `pending`, all of them or none. `intend` returns
+   once they're committed.
+3. The caller writes the items, and reports each write that landed, with what it LEFT (`IntendedRows::wrote`).
+4. `settle` says the rest in one message: a reported row turns `done`, with another result than intended where there was
+   one, and a row nobody reported goes, as if it had never been recorded.
+
+**A row stays `pending` when nobody can say whether its write landed**: the app died in the chunk, or the volume left in
+the middle of that one write (`IntendedRows::in_doubt`). The undo finds out by looking at the item (§ "A tag write
+restores the exact prior value", § "An attributes change restores the exact prior state"):
+
+- It holds exactly `after`: the write landed, and is undone like any.
+- It holds `before`: the write never happened. The row goes, and no count, report, or inverse row mentions it
+  (`bookkeeping.rs::never_happened`). A pass that met only such rows finishes a partly undone op.
+- Anything else is skipped with its reason, as ever, and is history from then on.
+
+**Until then no read shows it**: not the item list and its count, not a search, not the tree, its summary, or its
+backfill, nor "where an item landed" (`IS_HISTORY_SQL`). Decision/Why hidden rather than worded: the person can't act on
+"maybe", and the detail of an interrupted op already says it may be missing something. The op offers its undo all the
+same, also with nothing else in it. An undo of PICKED items leaves the pending ones alone (`PageFilter::admits`), since
+nobody could pick them, so the op stays partial and "Roll back the rest" takes them.
+
+- **The caller's half is one per host**: `crates/cmdr-operations/src/journal_in_place.rs` for Change attributes and the
+  tag rename, `tags_journal.rs` beside the app's tag writers. Both wait for the commit on a blocking thread. ❗ Both
+  read each item AGAIN right before its write: the rest of the chunk, or a pause, sits between.
+- **❌ No lock is held while the chunk commits.** The `seq`s are taken under the ops lock, the wait comes after it, and
+  the counts after that.
+- **A history that can't take the chunk costs one wait** (up to the 5 s busy timeout), ❌ never one per chunk: from
+  there on the op records each write after it (`OpAccum::records_after`), like every other kind. What doesn't go in then
+  ends the op as `journal_incomplete`, through the completeness check. A chunk goes in whole or not at all, so nobody
+  writes on half a promise.
+- **The completeness check counts a pending row as written.** A settle the database refuses leaves its rows pending,
+  which is still true of them, so the op stays undoable.
+- **It covers the app dying, ❌ not a power cut.** `synchronous = NORMAL` commits without flushing the disk, so after a
+  power cut the newest commits can be gone, a chunk's rows with them, while its writes are on disk. Those files then
+  have no undo. Flushing per chunk would cost every edit a disk flush per 256 files for that.
+- **Not for a kind whose items say what happened.** A copy, a move, or a trash leaves its evidence on disk, and its rows
+  aren't the only record of what was there.
+
+Pinned by `src/capture/intended_tests.rs` (durable before the first write, unseen, settled three ways, a file that takes
+no rows, nobody else waiting), `planner_tests/pending_tests.rs` (what the undo does with each), and end to end, a crash
+before, inside, and after a chunk: `crates/cmdr-operations/src/attributes/crash_tests.rs` and
+`tag_rename/crash_tests.rs`.
 
 ### Why a reader waits for `write-settled`
 
@@ -487,8 +544,9 @@ The per-kind record points:
   backend that reports no mtime records `None` and falls back to the size-only check. ❗ A folder's row says `dir`
   (`recorder.rs::entry_type_of`): it has no size or mtime, so recorded as a file it was `UnverifiablePrecondition` and
   undo left every renamed folder under its new name.
-- **tag** — not an engine op: the app's tag writers collect what they changed and journal it as one `tag` op through
-  `OperationLog::journal_open` once the action ends (§ "A tag write restores the exact prior value").
+- **tag** and **attributes** — a chunk at a time, before its files are written (§ "A metadata write is recorded before
+  it happens"). The app's own tag writers aren't an engine op: they open one `tag` op through
+  `OperationLog::journal_open` with their first write (§ "A tag write restores the exact prior value").
 - **compress** (`archive_edit`) — spawns directly (not through `start_write_operation`), so `copy_into.rs`'s deferred
   carries its OWN open/finalize bracket. The compress driver supplies the `archive_edit` subkind + a net-new flag
   (probed before the seed overwrites the target) via `ArchiveProvenance`. The subkind is written when the row OPENS, so
@@ -1324,10 +1382,12 @@ context-menu circles (`user`), and the `tag` tool (`agent` or `ai_client`, by ca
 - **The runner tells the panes**: a tag lands with no new size (and on a QNAP no new date), so `ReversalRunner` asks
   `ListingHost::row_xattrs_may_have_changed` after each write, the same door the share watcher uses. The reversal runs
   as its own `WriteOperationType::Tag`, so the queue, the quit prompt, and the corner chip name it as a tag change.
-- **One user action is one op.** A `toggle` of two colors makes a pass per color; the app merges them per file (first
-  before, last after) and drops a file that ended where it started. A file whose value can't be read isn't written at
-  all (the app's typed skip), so there's never a change with no before. A write that failed partway still journals the
-  files before it, under a `failed` op.
+- **One user action is one op**, open before its first write (§ "A metadata write is recorded before it happens"), and
+  one write per file: a `toggle` of two colors works out both first, and a file that would end where it started isn't
+  written. A file whose value can't be read isn't written at all (the app's typed skip), so there's never a change with
+  no before. A write that failed partway keeps the files before it, under a `failed` op.
+- **On a `pending` row, no attribute is `before` too** when `before` is the empty array: that's how a file without one
+  was recorded, so its write never came.
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/tag_tests.rs` (restore, retagged since, gone, already back,
 the undo refused a rollback of its own, a row with no values) and `tags_journal_test.rs` beside the app's writer (exact
@@ -1353,19 +1413,19 @@ change left as it was journals nothing.
   `Failed`. Act: `InverseAct::WriteAttributes`; the executor notifies the item's folder (`Modified`), since a write
   doesn't (`crates/cmdr-fs/DETAILS.md` § "Changing attributes").
 - **The order is the forward walk's, reversed** (Decision/Why). The walk orders each folder's write against its contents
-  by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), journaling
-  each item right after its write, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder
-  its access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in
-  the stream: most kinds hold folders back for a deepest-first sweep after the files (§ "Streaming + ordering"), which
-  here would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
+  by whether its owner can enter it (`crates/cmdr-operations/src/attributes/DETAILS.md` § "Access order"), and records
+  each chunk in that order, so `seq` is write order. The undo streams `seq DESC`, which gives a revoked folder its
+  access back before its contents and takes a granted one's away after them. ❗ So this kind's folder rows stay in the
+  stream: most kinds hold folders back for a deepest-first sweep after the files (§ "Streaming + ordering"), which here
+  would restore a `000` folder AFTER the items it locks away, skipping each as `Failed`.
   `action_table.rs::sweeps_folders_last` decides it per kind, exhaustively. No kind-specific sort: the journal's order
   IS the plan.
 - **No redo.** Its inverse is an `attributes` op whose rows hold the values swapped (what it wrote over what it found),
   as a record only: an undo is never rolled back (§ "No rollback of a rollback"), so the swap is never checked. A
   reversal's write that lands something other than `before` (setgid dropped again) still counts reversed.
-- **An interrupted change stays rollbackable** (`interrupted.rs`): each item is recorded right after its write, so what
-  the log holds is undoable item by item. The items of the last moment before a crash can be missing from it (§ "When a
-  waiting row reaches the writer"), and stay changed.
+- **An interrupted change stays rollbackable** (`interrupted.rs`): each item was recorded before its write (§ "A
+  metadata write is recorded before it happens"), so what the log holds is every item the change reached, undoable one
+  by one.
 
 Pinned by `crates/cmdr-operations/src/rollback/planner_tests/attributes_tests.rs` (exact restore, a mode or a flag
 changed since, gone, already back, a folder where a file was, a row with no values, a Locked file, no redo, and both
@@ -2172,9 +2232,10 @@ wait comes off), raised by three for the credit a host gives an operation (`type
 `attribute_operation` and `release_attributions`; § "Which agent did it"), and raised by a method and two items for an
 item a batch rename left hidden (`note_back_from_private_name` with `writer::BackFromPrivateName`, and
 `rollback::HiddenItem`; § "An item that was stuck under a private name")
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
-(`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
-caller. By module:
+(`scripts/check/checks/index-crate-isolation-ceilings.go`). `capture::IntendedRows`, a chunk of rows on its way from
+intended to settled, came in without a raise: `compute_eligibility`, which nothing outside ever called, went
+crate-private for it. A helper only this crate's tests call stays `#[cfg(test)]` (`OperationLogStore::conn` and
+`schema_version`, `query::coverage_is_complete`), so the count promises nothing to no caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
   handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, `would_journal`

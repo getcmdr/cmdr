@@ -2381,8 +2381,9 @@ disagree. Decision/Why:
   through it (SMB's DFS link). A walk that must stay on one drive counts it and never enters; the local disk's mount
   points stay the mount table's. `InMemoryVolume::with_another_drive_at` stands one in.
 - **A remote write whose reply never comes is reported untouched** (`resulted: None`), though the server may have
-  applied it. A lost reply is a transport fault, which fails the engine's whole operation, so the person sees it; the
-  journal can't record a state nobody read.
+  applied it. A lost reply is a transport fault, which fails the engine's whole operation, so the person sees it. The
+  item's row stays in doubt, and the undo looks at the item (`crates/cmdr-operation-log/DETAILS.md` § "A metadata write
+  is recorded before it happens").
 - **`write_attributes` doesn't tell the listings; its caller does** (`notify_mutation` with `Modified`), whether the
   write landed or refused midway with `resulted: Some`. One rule for every backend, so no caller has to know which ones
   notify (SMB's arm writes through `set_basic_info_quietly` for that reason).

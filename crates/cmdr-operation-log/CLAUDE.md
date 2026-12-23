@@ -19,11 +19,12 @@ In full: DETAILS § "Must-knows, in full".
 
 - **The log never names its host**: its data dir, settings, runtime, and volume lookup come in.
 - **DURABLE and MIGRATES; never delete-and-recreate.** Append a `Migration` to `store/migrations.rs`, ❌ NEVER edit or
-  renumber a shipped step. A downgrade is refused; only an unparseable file is rebuilt (typed sqlite code).
-- **NO `platform_case` collation**: `name_folded` plus plain b-tree equality keeps the file `sqlite3`-openable.
-- **One writer thread, one DB.** `record_items` BLOCKS under backpressure; a DB error drops ONE row and the completeness
-  check degrades the op.
-- **The flush timer holds every op's lock**: ❌ never let it block.
+  renumber a shipped step. A downgrade is refused; only an unparseable file is rebuilt.
+- **NO `platform_case` collation**: `name_folded` keeps the file `sqlite3`-openable.
+- **One writer thread, one DB.** `record_items` BLOCKS under backpressure; a DB error drops ONE row, which degrades the
+  op.
+- **Every op records under one lock**: ❌ never block with it held (flush timer, `intend`).
+- **Only the undo reads a `pending` row** (a metadata write in doubt): others filter by `IS_HISTORY_SQL`.
 - **Classification is typed end to end**, each token mapped ONLY in `types.rs`. Renaming a token is a schema change.
 - **The writer stores terminal state; eligibility is `capture.rs`'s**, and a driver's note beats the per-kind rule.
 - **Capture is the op's `OpJournal`, fixed at `journal_open`** and carried in the op's scope (❌ never extend
