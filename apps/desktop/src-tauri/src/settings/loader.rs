@@ -47,11 +47,11 @@ pub struct Settings {
     #[serde(alias = "onboarding.fullDiskAccessChoice", alias = "fullDiskAccessChoice", default)]
     pub full_disk_access_choice: FullDiskAccessChoice,
     /// `agents.enabled`: whether agents can reach this Cmdr (the agent socket). Absent means the
-    /// legacy `developer_mcp_enabled` carries over, else the build's default (`mcp::config`).
+    /// legacy `developer_mcp_enabled` carries over, else the build's default (`settings::agent_access`).
     #[serde(alias = "agents.enabled", default)]
     pub agents_enabled: Option<bool>,
     /// What the old `developer.mcpEnabled` says about agents, only before migration 12 ran
-    /// (`mcp::config::legacy_carry_over`); `None` afterward.
+    /// (`settings::agent_access::legacy_carry_over`); `None` afterward.
     #[serde(skip)]
     pub agents_carry_over: Option<bool>,
     /// `developer.mcpEnabled`: the HTTP door's switch (debug and E2E builds), and before
@@ -367,7 +367,7 @@ fn parse_settings(contents: &str) -> Result<Settings, serde_json::Error> {
 
     let agents_enabled = json.get("agents.enabled").and_then(|v| v.as_bool());
     let developer_mcp_enabled = json.get("developer.mcpEnabled").and_then(|v| v.as_bool());
-    let agents_carry_over = crate::mcp::config::legacy_carry_over(
+    let agents_carry_over = crate::settings::agent_access::legacy_carry_over(
         json.get("_schemaVersion").and_then(|v| v.as_u64()),
         developer_mcp_enabled,
     );

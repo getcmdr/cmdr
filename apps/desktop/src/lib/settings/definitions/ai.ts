@@ -351,8 +351,8 @@ export const aiSettings: SettingDefinitionSource[] = [
     // The one switch for agents in every build: it starts and stops the agent socket (`cmdr mcp`
     // forwards to it), and with it on, closing the window keeps Cmdr running. Rust reads it from
     // `settings.json` at launch and takes live changes from `set_agents_enabled`
-    // (`src-tauri/src/mcp/config.rs`). The default matches Rust's: on in a dev build, off in a
-    // shipped one, and a stored `developer.mcpEnabled: true` carries over (settings migration 12).
+    // (`src-tauri/src/settings/agent_access.rs`). The default matches Rust's: on in a dev build, off
+    // in a shipped one, and a stored `developer.mcpEnabled: true` carries over (settings migration 12).
     id: 'agents.enabled',
     section: ['AI', 'MCP server'],
     labelKey: 'settings.agents.enabled.label',
