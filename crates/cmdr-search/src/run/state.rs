@@ -15,11 +15,8 @@ pub enum SearchPhase {
     /// Asking the index what it can't answer for yet, and loading its arena.
     ResolvingCoverage,
     /// Coverage IS resolved, and every bit of uncovered ground this run needs is
-    /// already held by a walk in flight. One walk per patch of ground
-    /// (`lifecycle/cover/live.rs`), so all this run can do is wait for that one and
-    /// read what it wrote. ❌ Not [`Walking`](Self::Walking): no folder of this
-    /// run's is being read, and saying otherwise puts "0 folders scanned" under a
-    /// sentence about walking.
+    /// already held by a walk it can only wait for. No desktop run says it: a search
+    /// joins a read that's going on, and that is [`Walking`](Self::Walking).
     WaitingForAnotherWalk,
     /// Scanning the arena: the half the index already covers.
     ReadingIndex,
@@ -37,9 +34,8 @@ pub enum WalkEnding {
     /// Every frontier root this run took was covered end to end.
     Completed,
     /// It stopped before covering its frontier: the drive went away mid-walk, a
-    /// root couldn't be read, or the volume couldn't be walked at all. Whatever
-    /// it did read is in the index; the rest is still frontier and the next
-    /// search asks for it again.
+    /// root couldn't be read, or the volume couldn't be walked at all. What it did
+    /// read still answers the next search, which asks for the rest again.
     Interrupted,
     /// Somebody stopped it (Escape, or the dialog closing).
     Cancelled,
@@ -101,8 +97,8 @@ pub struct SearchRunCoverage {
     /// Nothing for the user to fix, so the copy explains rather than offers.
     pub declined: Vec<String>,
     /// Ground another walk on this volume is covering right now, so this run left
-    /// it alone. Its rows reach the same index, so this is "these arrive a bit
-    /// later", never "these are lost".
+    /// it alone: "these arrive a bit later", never "these are lost". Empty on the
+    /// desktop, whose searches join a read that's going on.
     pub still_covering: Vec<String>,
     /// Scope paths that routed to this volume but aren't in its index and
     /// couldn't be walked either. The typed "Cmdr can't speak for this folder"
@@ -112,7 +108,7 @@ pub struct SearchRunCoverage {
     /// server), so this run neither read an index for them nor walked them. The
     /// live twin of `SearchResult::uncovered_scopes`, and the only thing on the
     /// wire that says why a server pane's search came back empty. ❌ Never
-    /// "fixed" by walking: a walk stands an index up for the volume it walks.
+    /// "fixed" by walking: there can be a whole server behind it.
     #[serde(default)]
     pub uncovered_scopes: Vec<String>,
     /// Whether ground was given up on: a directory that stopped responding, one

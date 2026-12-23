@@ -52,6 +52,7 @@ pub use ingest::{
 };
 
 use crate::indexing::events::{Diagnostic, EventSink};
+use crate::indexing::ground_read::{self, GroundRead, GroundRoot};
 use crate::indexing::host::policy::HostPolicy;
 use crate::indexing::host::volumes::VolumeProvider;
 use crate::indexing::lifecycle::cover::{self, CoverWalk};
@@ -66,6 +67,34 @@ use crate::{IndexDebugStatusResponse, IndexStatusResponse, VolumeIndexStatus};
 #[cfg(any(test, feature = "testing"))]
 pub use builder::TestInstallGuard;
 pub use refusal::DriveIndexRefusal;
+
+/// A volume no drive index can serve isn't walked either, whatever the walk is for.
+fn refuse_an_unindexable_volume(volume_id: &str, asked: &str) -> Result<(), IndexError> {
+    if crate::indexing::host::volumes::current()
+        .get(volume_id)
+        .is_some_and(|volume| !volume.capabilities().can_be_indexed)
+    {
+        log::info!(target: "indexing", "{asked}: refusing '{volume_id}', no drive index can serve its backend");
+        return Err(IndexError::NotIndexable {
+            volume_id: volume_id.to_string(),
+        });
+    }
+    Ok(())
+}
+
+fn cant_walk(volume_id: &str, why: cover::NoCoverContext) -> IndexError {
+    match why {
+        // Nothing to walk into and nothing built: from out here that reads
+        // exactly like a drive that was never indexed, which is what it is.
+        cover::NoCoverContext::NotMounted => IndexError::NotIndexed {
+            volume_id: volume_id.to_string(),
+        },
+        // The volume IS being indexed, so `NotIndexed` would be a lie. No
+        // caller acts on the difference yet; the walk simply doesn't run,
+        // because the scan already covers what it would have walked.
+        other => IndexError::Internal(Diagnostic(format!("can't walk '{volume_id}': {other}"))),
+    }
+}
 
 #[cfg(test)]
 mod cover_refusal_tests;
@@ -711,27 +740,31 @@ impl Index {
         // ❗ Refused FIRST, before a writer-only instance is stood up: a walk builds
         // an index for whatever it walks, so this is the one door that could hand a
         // server the index `start_volume` refuses it. Same test, same answer.
-        if crate::indexing::host::volumes::current()
-            .get(volume_id)
-            .is_some_and(|volume| !volume.capabilities().can_be_indexed)
-        {
-            log::info!(target: "indexing", "cover: refusing '{volume_id}', no drive index can serve its backend");
-            return Err(IndexError::NotIndexable {
-                volume_id: volume_id.to_string(),
-            });
-        }
-        let context = cover::context_for_walk(volume_id, &cancel, cover::WalkFor::TheUser).map_err(|e| match e {
-            // Nothing to walk into and nothing built: from out here that reads
-            // exactly like a drive that was never indexed, which is what it is.
-            cover::NoCoverContext::NotMounted => IndexError::NotIndexed {
-                volume_id: volume_id.to_string(),
-            },
-            // The volume IS being indexed, so `NotIndexed` would be a lie. No
-            // caller acts on the difference yet; the walk simply doesn't run,
-            // because the scan already covers what it would have walked.
-            other => IndexError::Internal(Diagnostic(format!("can't walk '{volume_id}': {other}"))),
-        })?;
+        refuse_an_unindexable_volume(volume_id, "cover")?;
+        let context = cover::context_for_walk(volume_id, &cancel, cover::WalkFor::TheUser)
+            .map_err(|e| cant_walk(volume_id, e))?;
         Ok(cover::start(context, frontier, dimension))
+    }
+
+    /// Read the folders a [`coverage`](Self::coverage) answer named, and hand back what's in them
+    /// without keeping any of it.
+    ///
+    /// The other way to answer for ground the index doesn't cover: [`cover`](Self::cover) fills the
+    /// index in, and this leaves it as it was. Nothing is written, no index is built for a volume that
+    /// has none, and the ground is as uncovered afterwards as before. What the folders hold is the
+    /// caller's to remember.
+    ///
+    /// `roots` are read in order, and none may be inside another. Stop it through `cancel`, or by
+    /// dropping the handle. Refused for the volumes `cover` refuses, and while a volume's own full scan
+    /// runs.
+    pub fn read_ground(
+        &self,
+        volume_id: &str,
+        roots: Vec<GroundRoot>,
+        cancel: &CancellationToken,
+    ) -> Result<GroundRead, IndexError> {
+        refuse_an_unindexable_volume(volume_id, "read_ground")?;
+        ground_read::start(volume_id, roots, cancel).map_err(|e| cant_walk(volume_id, e))
     }
 
     /// The user is looking at this directory; check that the index still matches

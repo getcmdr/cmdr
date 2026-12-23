@@ -56,7 +56,7 @@ export function reopenHandedOffSearch(): void {
 
 /**
  * Stops the handed-off walk. The terminal event does the rest, which is why this
- * flips nothing itself: what the walk found stays in the pane and in the index.
+ * flips nothing itself: what the walk found stays in the pane.
  */
 export function stopHandedOffWalk(): void {
   const runId = handoff?.runId

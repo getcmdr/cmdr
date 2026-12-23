@@ -148,19 +148,17 @@ async function indexAnswers(): Promise<boolean> {
 /**
  * Makes sure the local index can answer for `scope`, repairing it if it can't.
  *
- * A search whose index holds nothing for its scope can PARK: when every frontier root
- * is already claimed by another walk, `search/execute/live_run.rs::wait_for_the_other_walk`
- * waits for that walk with no deadline (by design — the alternative is the empty answer
- * it exists to remove). A spec that treats the dialog's results as bounded then dies on
- * whatever wait it used, having proven nothing.
+ * A search whose index holds nothing for its scope walks it, for as long as the walk
+ * takes. A spec that treats the dialog's results as bounded then dies on whatever wait
+ * it used, having proven nothing.
  *
  * Both preconditions are inherited, not caused: [`makeLocalVolumeUnindexed`] empties the
  * index and [`restoreLocalVolumeIndex`] puts it back from an `afterAll`, so a restore that
- * didn't complete lands on a later spec in the shard. An index-served run can't park, so
+ * didn't complete lands on a later spec in the shard. An index-served run doesn't walk, so
  * proving one is the whole guard.
  *
  * Cheap when it already holds: one MCP `search` and no repair, which is the normal case.
- * ❌ Don't replace this with a plain wait — the run parks forever, so no wait is long enough.
+ * ❌ Don't replace this with a plain wait: a throttled walk outlasts it.
  */
 export async function ensureLocalIndexAnswers(): Promise<void> {
   if (await indexAnswers()) return

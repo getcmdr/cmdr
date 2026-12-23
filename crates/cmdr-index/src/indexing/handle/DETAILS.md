@@ -23,6 +23,7 @@ counts. What justifies the twelve:
 
 - **Two are the coverage pair** (`coverage`, `coverage_token`), added 2026-08-05. See § "Coverage: the one concept added
   since the audit" below.
+- **One reads without writing** (`read_ground`), added 2026-12-23. Same section.
 - **One follows a renamed drive** (`follow_volume_move`), added 2026-10-06. See § "A drive whose mount point moved"
   below.
 
@@ -48,7 +49,7 @@ for yet?** David approved the ceiling raise with one instruction — design the 
 ceilings to match, rather than a bump per method — so the shape below is the whole thing, including the half that hasn't
 landed.
 
-Two calls, one question:
+Two calls, one question, and two ways to act on the answer:
 
 - **`coverage(volume_id, scope_path, dimension)`** — the frontier (the shallowest directories nothing has listed), the
   directories a walk has tried and can't read, and the token saying which state of the index the answer describes.
@@ -65,6 +66,12 @@ Two calls, one question:
   somebody is waiting on it, so a background walk over ground it names is asked to hand that ground over rather than
   keeping it. It is never asked to yield in turn. The mechanism, and who may be asked, is
   `../lifecycle/cover/live/DETAILS.md`.
+
+- **`read_ground(volume_id, roots, cancel)`** — the same reading for a caller that must not change the index: search. It
+  answers with `GroundBatch`es, which carry what a caller that keeps the rows itself needs (numbers, parents, which
+  folders are listed whole, which were refused) and `CoveredEntry` doesn't. A method beside `cover` rather than a flag
+  on it, because everything the two return differs. Six types: `GroundRead`, `GroundRoot`, `GroundBatch`, `GroundEntry`,
+  `GroundRootSeen`, `GroundOutcome`. Its design: `../ground_read/DETAILS.md`.
 
 **Why the covered half is not in the answer.** It's tempting to return "these subtrees are covered, those aren't", and
 it would be a second, weaker copy of something the index already has. The two halves are complementary over the same

@@ -215,7 +215,7 @@ export function liveWalkProgress(view: LiveRunView): string {
  *
  * The waiting phase is the one with nothing else to show — no count of its own, no
  * folder it is reading — so this is what separates "still going" from "wedged" on
- * screen. `wait_for_the_other_walk` has no deadline by design, so the number can climb
+ * screen. The wait has no deadline by design, so the number can climb
  * a long way; minutes stay readable past an hour, which is the honest ceiling here.
  */
 export function liveWaitElapsed(view: LiveRunView, now: number): string {

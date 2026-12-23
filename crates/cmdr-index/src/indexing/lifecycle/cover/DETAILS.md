@@ -10,11 +10,15 @@ or advising. What the registry and the phase machine owe a walk, and what a walk
 volume's real index through its ONE writer (Decision 2 of `docs/specs/unindexed-search-plan.md`), so the work outlives
 the search that paid for it and the next search over the same ground walks less.
 
-**The walk is deliberately caller-agnostic**, and search is the first caller rather than the only one. Getting a
-folder's recursive size on demand (pressing Space on it) is the same question over the same frontier, so it wants a
-trigger and a consumer for the batches, ❌ never a second scoped-walk primitive beside this one. That is why the API is
-"give me a frontier, take batches and an outcome" rather than anything search-shaped, and why nothing here knows what a
-query is.
+**The app's search doesn't take this walk.** It reads uncovered folders with `Index::read_ground`
+(`../../ground_read/DETAILS.md`), which writes nothing. The phase machine is the walk's one caller in the app;
+`Index::cover`, `WalkFor::TheUser`, and `Activation::WriterOnly` are reached by this crate's tests, and by databases
+such walks left behind. Where the docs below say "a search's walk", they mean that door.
+
+**The walk is deliberately caller-agnostic.** Getting a folder's recursive size on demand (pressing Space on it) is the
+same question over the same frontier, so it wants a trigger and a consumer for the batches, ❌ never a second
+scoped-walk primitive beside this one. That is why the API is "give me a frontier, take batches and an outcome" rather
+than anything search-shaped, and why nothing here knows what a query is.
 
 **Which ground, and which walk reads it** (`Ground`). Every volume kind falls in one of two halves, and that is the ONE
 per-kind branch in the whole coverage concept: a local filesystem is read by the guarded walker, and everything else — a
@@ -42,8 +46,7 @@ updated row was already in the arena, and sending it would double it in the resu
 The pulse is a separate obligation from the rows, and skipping it costs two different things. `foldersFound` and the
 dialog's "N folders scanned" are read off `WalkHeartbeat::dirs_scanned`, never off the entries, so a pulseless repair
 fills a list while claiming it walked nothing. And a SECOND run waiting on this ground judges the walk by that same
-number (`search/execute/live_run.rs`'s `OTHER_WALK_STALL`, 30 s), so it reads the unmoving zero as a stall and answers
-with a lower bound rather than waiting for a walk that is working.
+number (`CoverageMap::walk_pulse`), so it reads the unmoving zero as a stall.
 
 Handing back `(None, Covered)` instead is a silent wrong answer, not a missing nicety: search a folder, then search its
 parent, and the parent's frontier root is exactly this case — the second search returned only the first one's rows,

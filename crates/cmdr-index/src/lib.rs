@@ -97,6 +97,9 @@ pub use indexing::events::{
     PhaseRecord, RescanReason, ScanRunKind, VolumeIndexStatus,
 };
 
+/// Reading ground the index doesn't cover, with nothing kept: what to read, and what comes back.
+pub use indexing::ground_read::{GroundBatch, GroundEntry, GroundOutcome, GroundRead, GroundRoot, GroundRootSeen};
+
 /// The vocabulary the handle's own signatures are written in.
 pub use indexing::aggregator::AggregationPhase;
 pub use indexing::handle::DriveIndexRefusal;

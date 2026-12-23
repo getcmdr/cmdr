@@ -130,8 +130,8 @@ impl SearchRuns {
     ///
     /// The dialog asks one question at a time, so an EARLIER dialog run's results
     /// are by definition for a query the user has moved on from. ❌ Superseding does
-    /// not cancel: their walks keep filling the index, which is what makes the
-    /// refined query cheaper than the first one.
+    /// not cancel: their walks go on, and the refined query joins them, which is
+    /// what makes it cheaper than the first one.
     ///
     /// ❗ Earlier means a smaller [`RunOrigin::Dialog`] `order`, ❌ never "registered
     /// first". Starts reach this in whatever order the IPC runtime runs them, so a run

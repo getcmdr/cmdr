@@ -1,18 +1,19 @@
 //! A live search, end to end, over a drive the index has never seen.
 //!
-//! Nothing is faked below the search: a real `Index`, a real walk over a real
-//! `Volume`, real rows in a real database, and the real arena loaded back off
-//! disk. What the volume is made of is the only fiction — an `InMemoryVolume`, so
-//! the test needs no disk, no share, and no permissions.
+//! Nothing is faked below the search: a real `Index`, a real read of a real
+//! `Volume`, and the real arena loaded off disk where there is one. What the volume
+//! is made of is the only fiction — an `InMemoryVolume`, so the test needs no disk,
+//! no share, and no permissions.
 //!
-//! It pins the two properties that fail SILENTLY:
+//! It pins the properties that fail SILENTLY:
 //!
-//! 1. **A search reads back what the walk wrote.** Convergence: the second search
-//!    over the same folder answers from the index and returns the same files.
-//! 2. **A search after a walk doesn't return FEWER results** (Decision 12). The
-//!    arena is a snapshot; a walk writes rows behind it; the next query prunes
-//!    that ground as covered. Without the invalidation the answer is empty, and
-//!    nothing anywhere says so.
+//! 1. **A search has what the one before it found.** The second search over the same
+//!    folder reads nothing and returns the same files.
+//! 2. **A search never returns FEWER results than the one before** (Decision 12). The
+//!    arena is a snapshot; once the index has listed a folder a search went beyond it
+//!    for, the next query trusts the index there, and an arena that predates the
+//!    folder's rows would answer with nothing.
+//! 3. **The index is as it was.** No search leaves a row, or an index, behind.
 
 use std::sync::Arc;
 
@@ -20,12 +21,11 @@ use cmdr_fs::volume::Volume;
 use cmdr_index::testing::host::{FakeVolumeProvider, test_lock};
 use cmdr_index::{CoverageDimension, Index, NoopEventSink};
 
-use super::super::coverage::{AfterAnotherWalk, arena_for_coverage, coverage_of};
+use super::super::coverage::{arena_for_coverage, coverage_of};
 use super::live_drive::*;
 use super::*;
-use crate::ignore_poison::IgnorePoison;
 use crate::search::live::events::CollectorSearchEventSink;
-use crate::search::live::{self, AnswerEnding, CoverageKind, SearchPhase, WalkEnding};
+use crate::search::live::{self, AnswerEnding, CoverageKind, RunOrigin, SearchPhase, WalkEnding};
 
 // ── How many arenas one coverage answer costs (Decision 12) ──────────
 
@@ -55,10 +55,10 @@ fn a_cold_arena_is_built_once_even_though_the_index_moved_while_it_loaded() {
     // Then a walk writes rows and moves the token, exactly as a first index does
     // while the arena underneath it is still loading.
     cover_to_completion(&index, &format!("{root}/b"));
-    volumes::mark_walked_behind(VOLUME_ID);
+    volumes::mark_shown_beyond(VOLUME_ID);
 
     let before = volumes::arenas_built_for_test();
-    let load = arena_for_coverage(VOLUME_ID, &question, AfterAnotherWalk::No);
+    let load = arena_for_coverage(VOLUME_ID, &question);
     assert_eq!(
         volumes::arenas_built_for_test() - before,
         1,
@@ -109,11 +109,11 @@ fn a_warm_arena_a_walk_wrote_behind_catches_up_in_place_before_it_answers() {
 
     // A walk writes behind that arena, and only THEN is the answer taken.
     cover_to_completion(&index, &format!("{root}/b"));
-    volumes::mark_walked_behind(VOLUME_ID);
+    volumes::mark_shown_beyond(VOLUME_ID);
     let question = coverage_of(VOLUME_ID, std::slice::from_ref(&root));
 
     let before = volumes::arenas_built_for_test();
-    let load = arena_for_coverage(VOLUME_ID, &question, AfterAnotherWalk::No);
+    let load = arena_for_coverage(VOLUME_ID, &question);
     assert_eq!(
         volumes::arenas_built_for_test() - before,
         0,
@@ -298,104 +298,65 @@ fn a_scoped_search_answers_with_its_own_folder_whether_or_not_the_drive_is_index
 }
 
 #[test]
-fn a_run_whose_whole_scope_another_walk_claimed_waits_for_it_rather_than_answering_empty() {
-    // Two searches over the same uncovered folder: one walk takes the ground and
-    // the other is told it's taken (`cover/live.rs` — two walkers over one
-    // directory orphan each other's subtrees, so only one may have it). The one
-    // that loses used to finish immediately, having walked nothing, and present as
-    // "No files found" under a note promising the files would turn up in a moment.
-    // They never turned up in that run.
-    //
-    // Nothing of the scope is covered here, so there is nothing to show while
-    // waiting and nothing lost by waiting: the run holds until the ground is
-    // free, and answers from what the other walk wrote.
+fn a_second_search_joins_the_read_the_first_one_is_in() {
+    // The next letter typed, or an agent asking for the folder a person is searching. The second search
+    // is shown what the read has found so far and then what it goes on to find: nothing twice, nothing
+    // missed, and the folder read once.
     let _serialized = test_lock();
     let _one_run_at_a_time = live::test_registry_lock();
     let data = tempfile::tempdir().expect("index data dir");
     let _search_data = volumes::install_data_dir_for_test(data.path());
     let root = format!("{MOUNT_PREFIX}/{VOLUME_ID}");
     let scope = format!("{root}/a");
-
-    let gated = Arc::new(GatedDrive::new(&root, &scope));
+    let gated = Arc::new(GatedDrive::new(&root, &format!("{root}/a/nested")));
     let volumes = FakeVolumeProvider::shared();
     volumes
         .register(VOLUME_ID, Arc::clone(&gated) as Arc<dyn Volume>)
         .mark_network(&root);
-    let (index, _installed) = Index::builder()
+    let (_index, _installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&volumes) as Arc<_>)
         .events(NoopEventSink::shared())
         .install_for_test();
 
-    // Somebody else's walk takes the scope and parks inside it. Its claim is taken
-    // on THIS thread before `cover` returns, so there is no race to lose.
-    let held = index
-        .cover(
-            VOLUME_ID,
-            vec![scope.clone()],
-            CoverageDimension::Listing,
-            tokio_util::sync::CancellationToken::new(),
-        )
-        .expect("the drive is walkable");
+    // The first search parks half way: `one.txt` is found and `nested` isn't listed.
+    let first_scope = scope.clone();
+    let first = std::thread::spawn(move || search_for("joined-first", &first_scope, "txt"));
     gated.wait_until_reached();
 
-    // The search that lost the race, on a thread of its own because it is
-    // expected to wait rather than answer.
-    let searched_scope = scope.clone();
+    let second_scope = scope.clone();
     let watched = Arc::new(CollectorSearchEventSink::default());
     let sink = Arc::clone(&watched);
-    let searcher = std::thread::spawn(move || search_watched("claim-race", &searched_scope, "txt", &sink));
-
-    // Wait until it has said so more than once — which only a run that is WAITING
-    // for the ground does. A run that answered instead reaches its terminal event
-    // here and never announces the wait at all.
-    //
-    // The phase is `WaitingForAnotherWalk`, ❌ not `ResolvingCoverage`: coverage
-    // IS resolved by now, and the answer was "somebody else has this ground".
+    let second =
+        std::thread::spawn(move || search_watched_as("joined-second", RunOrigin::Agent, &second_scope, "o", &sink));
     cmdr_fs::testing::wait_until(
-        std::time::Duration::from_secs(10),
-        "the run to wait for the ground another walk is covering",
-        || {
-            watched
-                .progress
-                .lock_ignore_poison()
-                .iter()
-                .filter(|event| event.phase == SearchPhase::WaitingForAnotherWalk)
-                .count()
-                > 1
-        },
+        std::time::Duration::from_secs(7),
+        "the second search to show what the read found before it came",
+        || watched.rows().iter().any(|row| row.name == "one.txt"),
     );
 
-    // Let the other walk finish. Its rows land in the same index, which is where
-    // the waiting run reads them from.
     gated.release();
-    while held.next_batch().is_some() {}
-    let outcome = held.finish();
-    assert!(!outcome.cancelled, "the other walk ran to the end");
-
-    let answer = searcher.join().expect("the waiting run finishes");
+    let first = first.join().expect("the first search finishes");
+    let second = second.join().expect("the second search finishes");
+    let files = [format!("{root}/a/nested/two.txt"), format!("{root}/a/one.txt")];
+    assert_eq!(first.paths, files);
+    assert_eq!(second.paths, files, "each with its own question's answer");
     assert_eq!(
-        answer.paths,
-        vec![format!("{root}/a/nested/two.txt"), format!("{root}/a/one.txt")],
-        "the run that waited answers with what the other walk wrote, not with nothing"
+        (first.walk, second.walk),
+        (WalkEnding::Completed, WalkEnding::Completed)
     );
-    assert_eq!(answer.match_count, 2);
-    assert!(
-        !answer.phases.contains(&SearchPhase::Walking),
-        "and never claimed to be walking, having walked nothing: {:?}",
-        answer.phases
-    );
+    assert_eq!(second.match_count, 2, "and counted once each");
+    assert_eq!(gated.times_reached(), 1, "the folder was listed once");
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
 }
 
 #[test]
 fn an_agent_that_stops_waiting_does_not_stop_the_walk() {
     // The half of "streaming" a one-shot transport can still carry: handing back
-    // an answer is not a cancel. The walk's rows land in the index either way, so
-    // the next call picks up ground this one never saw — which is what makes
-    // "run it again" honest advice rather than "start over".
+    // an answer is not a cancel. The read goes on, and what it finds is there for
+    // the next call — which is what makes "run it again" honest advice rather than
+    // "start over".
     let _serialized = test_lock();
     let _one_run_at_a_time = live::test_registry_lock();
     let data = tempfile::tempdir().expect("index data dir");
@@ -418,18 +379,14 @@ fn an_agent_that_stops_waiting_does_not_stop_the_walk() {
         cut_short.ending
     );
 
-    // The walk nobody is waiting for covers the drive anyway.
+    // The read nobody is waiting for gets to the end anyway: an answer without one is whole.
     cmdr_fs::testing::wait_until(
-        std::time::Duration::from_secs(30),
-        "the abandoned walk to cover its frontier",
-        || {
-            index
-                .coverage(VOLUME_ID, &root, CoverageDimension::Listing)
-                .is_ok_and(|map| map.frontier.is_empty())
-        },
+        std::time::Duration::from_secs(7),
+        "the read to get to the end by itself",
+        || run_blocking(query_for(&root)).is_ok_and(|answer| answer.total_count == 3),
     );
 
-    // So the next call answers from the index, in full.
+    // So the next call has it all at once.
     let next = agent_search(&root, std::time::Duration::from_secs(30));
     assert_eq!(settled(&next.ending).walk, WalkEnding::NothingToWalk);
     assert_eq!(
@@ -439,7 +396,7 @@ fn an_agent_that_stops_waiting_does_not_stop_the_walk() {
             format!("{root}/a/one.txt"),
             format!("{root}/b/three.txt"),
         ],
-        "and it holds everything the abandoned walk wrote"
+        "and it holds everything the read found"
     );
 
     volumes::forget_volume_for_test(VOLUME_ID);
@@ -447,7 +404,7 @@ fn an_agent_that_stops_waiting_does_not_stop_the_walk() {
 }
 
 #[test]
-fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote() {
+fn a_drive_with_no_index_is_read_live_then_answered_from_memory_and_never_indexed() {
     let _serialized = test_lock();
     let _one_run_at_a_time = live::test_registry_lock();
     let data = tempfile::tempdir().expect("index data dir");
@@ -483,11 +440,11 @@ fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote(
         first.phases
     );
 
-    // 2. Convergence: the same search again has nothing left to walk, and the
-    //    index answers for what the first one covered.
+    // 2. The same search again has nothing left to read: memory answers for what the
+    //    first one found, the way an index would.
     let second = search("e2e-2", &format!("{root}/a"));
     assert_eq!(second.walk, WalkEnding::NothingToWalk, "the frontier is gone");
-    assert_eq!(second.kind, CoverageKind::Covered, "and the index answered all of it");
+    assert_eq!(second.kind, CoverageKind::Covered, "and all of it was at hand");
     assert_eq!(second.paths, first.paths, "and the answer is the same one");
     assert!(
         !second.phases.contains(&SearchPhase::Walking),
@@ -495,9 +452,7 @@ fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote(
         second.phases
     );
 
-    // The arena is warm now, and about to go out of date.
-    // 3. A different branch, never listed: walked live, its rows landing behind
-    //    the arena the search above loaded.
+    // 3. A different branch, never read.
     let third = search("e2e-3", &format!("{root}/b"));
     assert_eq!(third.paths, vec![format!("{root}/b/three.txt")]);
     assert_eq!(third.walk, WalkEnding::Completed);
@@ -525,9 +480,7 @@ fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote(
         third.off_limits
     );
 
-    // 4. THE anchor. `b` now reads as covered, so nothing walks it — and the
-    //    warm arena predates every row in it. Without Decision 12's reload this
-    //    comes back empty, silently, one keystroke after showing the file.
+    // 4. THE anchor: one keystroke after showing the file, it's still there.
     let fourth = search("e2e-4", &format!("{root}/b"));
     assert_eq!(fourth.walk, WalkEnding::NothingToWalk);
     assert_eq!(
@@ -536,10 +489,8 @@ fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote(
         "the second search after a walk must not return fewer results than the first"
     );
 
-    // 5. The union. The volume root itself was never listed (only materialized so
-    //    the walk had somewhere to start), so a search of the whole drive walks it
-    //    while the arena already holds the rows underneath — each file exactly
-    //    once, counted once.
+    // 5. The whole drive, two branches of which are in memory from two reads: each
+    //    file exactly once, counted once.
     let whole = search("e2e-5", &root);
     assert_eq!(
         whole.paths,
@@ -552,19 +503,25 @@ fn a_drive_with_no_index_is_walked_live_then_read_back_from_what_the_walk_wrote(
     );
     assert_eq!(whole.match_count, 3, "and counted once each");
 
-    // 6. And now the whole drive is covered, so a search of it walks nothing.
+    // 6. And now the whole drive is in memory, so a search of it reads nothing.
     let settled = search("e2e-6", &root);
     assert_eq!(settled.walk, WalkEnding::NothingToWalk);
     assert_eq!(settled.paths, whole.paths);
+
+    // 7. And in memory alone. Six searches, and the drive has no index and no row anywhere.
     assert!(
+        !data.path().join(format!("index-{VOLUME_ID}.db")).exists(),
+        "searching a drive must not index it"
+    );
+    assert!(!index.volume_ids().contains(&VOLUME_ID.to_string()));
+    assert_eq!(
         index
             .coverage(VOLUME_ID, &root, CoverageDimension::Listing)
             .expect("the drive answers for its own coverage")
-            .frontier
-            .is_empty(),
-        "searching a drive is what indexed it"
+            .frontier,
+        std::slice::from_ref(&root),
+        "it's as uncovered as before the first one"
     );
 
     volumes::forget_volume_for_test(VOLUME_ID);
-    let _ = index.forget_volume(VOLUME_ID);
 }
