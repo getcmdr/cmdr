@@ -1127,7 +1127,7 @@
   },
   "fileOperations.unopenableArchive.message": "Tento archiv by pak Cmdr nedokázal otevřít, i když jiné aplikace možná ano.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "Obsahoval by {maxText} nebo více položek včetně složek.",
   "@fileOperations.unopenableArchive.items": {

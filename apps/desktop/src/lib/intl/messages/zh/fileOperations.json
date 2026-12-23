@@ -1125,7 +1125,7 @@
   },
   "fileOperations.unopenableArchive.message": "创建后，Cmdr 将无法打开这个压缩文件，不过其他 App 也许可以。",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "它会包含 {maxText} 个或更多项目（文件夹也算在内）。",
   "@fileOperations.unopenableArchive.items": {

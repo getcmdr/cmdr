@@ -1,5 +1,5 @@
 /**
- * The main window's host for "Cmdr couldn’t open this archive afterwards: make it anyway?".
+ * The main window's host for the "Make this archive anyway?" question.
  *
  * A compress that would run past a limit of Cmdr's own archive reader asks before it packs
  * anything (#2306): it emits `write-unopenable-archive` and parks until somebody answers Make it

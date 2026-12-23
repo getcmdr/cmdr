@@ -1126,7 +1126,7 @@
   },
   "fileOperations.unopenableArchive.message": "Cmdr потім не зможе відкрити цей архів, хоча інші програми, можливо, зможуть.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "У ньому було б {maxText} елементів або більше разом із папками.",
   "@fileOperations.unopenableArchive.items": {
