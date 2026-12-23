@@ -63,6 +63,60 @@ async fn a_given_up_rename_onto_a_cleared_name_that_went_through_counts_as_lande
     assert!(!inner.exists(app_path!("/notes (recovered).txt")).await);
 }
 
+/// A destination that takes longer over a rename than its caller waits: the first
+/// one times out, and goes through as the second one arrives, which then finds the
+/// name taken.
+struct RenamesLate {
+    inner: Arc<InMemoryVolume>,
+    renames: std::sync::atomic::AtomicUsize,
+}
+
+impl Volume for RenamesLate {
+    forward_volume_methods!(inner => name, root, get_metadata, exists, delete, list_directory, open_read_stream);
+
+    fn as_any(&self) -> &dyn std::any::Any {
+        self
+    }
+
+    fn rename<'a>(
+        &'a self,
+        from: &'a AppPath,
+        to: &'a AppPath,
+        force: bool,
+    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
+        Box::pin(async move {
+            if self.renames.fetch_add(1, std::sync::atomic::Ordering::SeqCst) == 0 {
+                return Err(VolumeError::ConnectionTimeout("the server is still at it".into()));
+            }
+            self.inner.rename(from, to, force).await?;
+            Err(VolumeError::AlreadyExists("/notes.txt".into()))
+        })
+    }
+}
+
+/// The rename that timed out goes through right before it's asked for again, and the
+/// second one meets our own file. ❌ Never reported as somebody else's in the way.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_rename_that_goes_through_late_is_not_mistaken_for_someone_elses_file() {
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+    let inner = Arc::new(InMemoryVolume::new("dest"));
+    let dest: Arc<dyn Volume> = Arc::new(RenamesLate {
+        inner: Arc::clone(&inner),
+        renames: std::sync::atomic::AtomicUsize::new(0),
+    });
+    let staged = StagedWrite::begin_unannounced(&state, app_path!("/notes.txt"), WriteStaging::Stage);
+    inner.create_file(staged.target_app(), b"THE NEW BYTES").await.unwrap();
+    let Err(LandingError::CutOff(cut_off)) = staged.commit(&dest, 13).await else {
+        panic!("the first rename timed out, so the landing is cut off");
+    };
+
+    let resumed = cut_off.resume(&dest, None).await;
+
+    assert!(matches!(resumed, Resumed::Landed));
+    assert_eq!(size_of(&inner, "/notes.txt").await, Some(13));
+}
+
 /// A source whose file opens and then never answers a read: what comparing a
 /// multi-GB file looks like from the Cancel button. `reading` says the compare
 /// got to it.
