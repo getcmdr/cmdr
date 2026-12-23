@@ -45,7 +45,8 @@ pub(crate) enum Refusal {
         reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
     )]
     DroppedVersionedSocks,
-    /// The proxy's address makes no URL (`999.1.1.1:8080`), so there's no proxy to hand reqwest.
+    /// The proxy's address is one reqwest can't use (`999.1.1.1:8080`, or an environment variable's
+    /// `ftp://` proxy), so there's no proxy to hand it.
     UnreadableProxy,
 }
 

@@ -140,19 +140,36 @@ fn usable(entry: &Entry) -> Option<Route> {
 /// on: reqwest reads a proxy URL it can't parse as "no proxy", and would go direct around it.
 fn proxied(scheme: &str, host: &str, port: u16, credentials: Option<&(String, String)>) -> Route {
     let proxy = proxy_url(scheme, host, port, credentials);
-    if Url::parse(&proxy).is_ok_and(|url| url.host_str().is_some_and(is_plain_host)) {
+    if is_usable(&proxy) {
         return Route::Proxy(proxy);
     }
     log::warn!(target: "cmdr_http", "refusing this connection rather than going direct: the proxy's address makes no URL");
     Route::Refused(Refusal::UnreadableProxy)
 }
 
+/// Whether reqwest routes through `proxy` rather than reading it as "no proxy", and through the
+/// proxy it was meant to name.
+pub(crate) fn is_usable(proxy: &str) -> bool {
+    let Ok(url) = Url::parse(proxy) else { return false };
+    // The proxy types reqwest speaks (hyper-util's `parse_env_uri`); it goes direct for the rest.
+    let known_type = matches!(
+        url.scheme(),
+        "http" | "https" | "socks4" | "socks4a" | "socks5" | "socks5h"
+    );
+    // An `@` past the host means an unescaped `/`, `?`, or `#` in the credentials ended the address
+    // early, so the "host" is really the user name. ❌ Never dial (or look up) that.
+    let cut_short = url[url::Position::BeforePath..].contains('@');
+    known_type && !cut_short && url.host_str().is_some_and(is_plain_host)
+}
+
 /// Whether a parsed URL's host is one reqwest's second, stricter parse (hyper-util's, as an
 /// `http::Uri`) takes too: that one refuses the `%` a SOCKS URL spells `prøxy.test` with, and
 /// `"`, `{`, or `` ` ``, which a URL allows. No real host name holds anything but these.
 fn is_plain_host(host: &str) -> bool {
-    host.bytes()
-        .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b':' | b'[' | b']'))
+    !host.is_empty()
+        && host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'.' | b'-' | b'_' | b':' | b'[' | b']'))
 }
 
 fn proxy_url(scheme: &str, host: &str, port: u16, credentials: Option<&(String, String)>) -> String {

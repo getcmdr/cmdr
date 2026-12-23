@@ -24,13 +24,33 @@ request, once per request (to decide on proxy auth). `route::decide` answers:
    A value without a scheme gets `http://`. Credentials in the URL are kept; reqwest's matcher turns them into a
    `Proxy-Authorization` header, or for a SOCKS URL into the SOCKS5 username/password sign-in (RFC 1929). A `socks4` /
    `socks4a` / `socks5` / `socks5h` value is passed through as typed, so `socks5://` resolves names on this Mac and
-   `socks5h://` at the proxy (curl's convention, and what someone writing the variable expects).
+   `socks5h://` at the proxy (curl's convention, and what someone writing the variable expects). An address reqwest
+   can't use → `Route::Refused` (§ "A broken address in a variable").
 5. **The OS** (`system::OsSystem`, per OS under `system/platform/`) → on macOS CFNetwork's verdict, on Windows the
    user's Internet settings walked as WinINet walks them (§ "The Windows answer"). Linux reads no system layer (no GNOME
    or KDE settings), so this step is direct there.
 
 The environment is snapshotted on the first `client_builder()` call (`OnceLock`): a running process's environment
 doesn't change.
+
+### A broken address in a variable
+
+**Decision: refuse, not direct** (David, #2278, 2026-12-23), unlike reqwest's own reader: someone who set a proxy
+expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `EnvProxy::new` holds each
+value to `entries.rs::is_usable`, the check the system's proxies pass too. Refused:
+
+- A value that makes no URL (`proxy.corp:notaport`), has no host (`socks5://`), or whose host reqwest's second parse
+  refuses.
+- A proxy type reqwest doesn't speak (`ftp://`, or the `socks://` GNOME writes), which it reads as "no proxy" too
+  (hyper-util 0.1.20, `parse_env_uri`).
+- An `@` past the host: an unescaped `/`, `?`, or `#` in the password (or a `\` in an `http(s)` one) ended the address
+  early, so the "host" is the user name. reqwest would dial that, and look the user name up in DNS. Any other unescaped
+  character has one reading and works (`lib_test.rs` sends every printable one through reqwest).
+- A value that isn't Unicode, which `std::env::var` reports like an unset one.
+
+The variable that would have decided is the one that refuses, ❌ never a fall-through to `ALL_PROXY` or the OS. An empty
+value is unset, and local hosts and `NO_PROXY` still go direct. The warning names the variable, ❌ never its value,
+which can hold a password.
 
 ## The macOS answer
 
@@ -47,8 +67,8 @@ doesn't change.
   answer never names another PAC). A PAC that can't run moves on to the next entry.
 - A proxy whose address reqwest can't use (`999.1.1.1`, or a SOCKS proxy at `prøxy.test`) → `Route::Refused`, since
   reqwest would read it as "no proxy" and go direct. It parses the URL twice, the second time as a stricter `http::Uri`,
-  so `entries.rs::is_plain_host` holds the host to what both take. The same on Windows. An env var's is left to reqwest,
-  as its own reader would.
+  so `entries.rs::is_plain_host` holds the host to what both take. The same on Windows, and for an env var (§ "A broken
+  address in a variable").
 - FTP, or an entry whose host is missing or blank (switched on, never filled in) → skipped, logged at debug; the next
   entry decides.
 

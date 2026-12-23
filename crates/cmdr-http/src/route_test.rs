@@ -11,7 +11,7 @@ impl SystemProxies for AlwaysProxy {
 }
 
 fn env(vars: &[(&str, &str)]) -> EnvProxies {
-    EnvProxies::from_vars(|name| vars.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string()))
+    EnvProxies::from_vars(|name| vars.iter().find(|(n, _)| *n == name).map(|(_, v)| v.into()))
 }
 
 fn decide_for(url: &str, env: &EnvProxies) -> Route {
