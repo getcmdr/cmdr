@@ -13,7 +13,8 @@ use cmdr_fs::deadline::blocking_with_timeout;
 
 use super::finder_extension::{FinderExtensionStatus, for_this_copy};
 use super::homebrew;
-use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration, own_bundle_id};
+use super::registration::{GlobalDomain, RevealHandlerBlocker, RevealHandlerStatus, RevealRegistration};
+use crate::prod_instance::platform::macos::own_bundle_id;
 
 /// Build the registration state machine over the real global domain.
 fn registration() -> RevealRegistration<GlobalDomain> {

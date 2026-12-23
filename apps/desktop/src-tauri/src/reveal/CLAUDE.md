@@ -7,8 +7,8 @@ jump list (`../shell_open/`).
 
 ## Module map
 
-- **`registration.rs`**: the `NSFileViewer` state machine, its `ViewerPreference` seam, and `own_bundle_id`, which
-  decides whether this build may write at all.
+- **`registration.rs`**: the `NSFileViewer` state machine and its `ViewerPreference` seam. Whether this build may write
+  at all is `own_bundle_id` (`../prod_instance/platform/macos.rs`).
 - **`delivery.rs`**: `take_requests` is the one door; `requests_from_urls` sorts the URLs; `plan_moves` makes the pane
   moves; `PendingReveals` parks what the frontend isn't up for yet (drained by `drain_pending_reveals`); `deliver` moves
   the pane.
