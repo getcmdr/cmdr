@@ -82,6 +82,9 @@ Umbrella-level files:
   kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid,
   an original kept under a ` (recovered)` name because something else has its own). BE:
   `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
+- `renamed-items-back.ts`: says once per item that it has a name again after a batch rename that was cut off had left it
+  hidden. Drains the backend's queue at start and on each nudge, since most turn up before the window does, and stays
+  until dismissed. BE: `crates/cmdr-operations/DETAILS.md` § "An item parked under a private name".
 
 ## S3 cost line
 

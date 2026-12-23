@@ -1578,6 +1578,14 @@
   "@fileOperations.leftovers.originalKept": {
     "sourceHash": "01adbc3"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "{nameBefore} está de vuelta como {nameNow}, después de que un cambio de nombre que se detuvo a medias dejara oculto el elemento.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "{name} está de vuelta con su propio nombre, después de que un cambio de nombre que se detuvo a medias dejara oculto el elemento.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr ha encontrado archivos de un movimiento sin terminar en {volumeName} y los ha conservado donde estaban, en una carpeta oculta llamada {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

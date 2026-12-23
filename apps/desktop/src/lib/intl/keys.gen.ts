@@ -3589,6 +3589,8 @@ export type MessageKey =
   | 'fileOperations.errorDialog.tooLargeAndMore'
   | 'fileOperations.errorDialog.turnOnDirectConnection'
   | 'fileOperations.leftovers.originalKept'
+  | 'fileOperations.leftovers.renamedItemHasNewName'
+  | 'fileOperations.leftovers.renamedItemIsBack'
   | 'fileOperations.leftovers.replacementUndone'
   | 'fileOperations.leftovers.stagingFolderKept'
   | 'fileOperations.leftovers.unfinishedLandingKept'

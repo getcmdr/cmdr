@@ -440,6 +440,8 @@ export {
   onWriteConflictCompared,
   onWriteSourceItemsDone,
   onLeftoversKept,
+  onRenamedItemsBackQueued,
+  takeRenamedItemsBack,
 } from './write-operations'
 export type { Event, UnlistenFn } from './write-operations'
 

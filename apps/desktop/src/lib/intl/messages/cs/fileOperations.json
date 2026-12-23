@@ -1578,6 +1578,14 @@
   "@fileOperations.leftovers.originalKept": {
     "sourceHash": "01adbc3"
   },
+  "fileOperations.leftovers.renamedItemHasNewName": "Položka „{nameBefore}“ je zpátky jako „{nameNow}“: přejmenování se předtím zastavilo v půlce a nechalo ji skrytou.",
+  "@fileOperations.leftovers.renamedItemHasNewName": {
+    "sourceHash": "ff92e50"
+  },
+  "fileOperations.leftovers.renamedItemIsBack": "Položka „{name}“ je zpátky pod vlastním názvem: přejmenování se předtím zastavilo v půlce a nechalo ji skrytou.",
+  "@fileOperations.leftovers.renamedItemIsBack": {
+    "sourceHash": "ab14c93"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr našel na svazku {volumeName} soubory z nedokončeného přesunu a nechal je na místě, ve skryté složce {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

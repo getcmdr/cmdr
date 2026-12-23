@@ -345,56 +345,6 @@ pub(super) fn is_recorded_on(state: &WriteOperationState, volume_id: &str, root:
         .any(|record| record.names(volume_id, root, path))
 }
 
-/// Records `temp` as a partial in both ledgers, in the `+` line shape every
-/// build before the kinded records wrote. Nothing in production writes it any
-/// more; the replay cells use it to leave the log an earlier build would have.
-///
-/// `home: None` keeps the path in memory only, as [`track_temp`] does.
-#[cfg(test)]
-pub(super) fn register(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    temp.to_path_buf().list(state);
-    let Some(record) = record_for(temp, home) else {
-        log::debug!(
-            target: "copy",
-            "not persisting the in-flight temp {}: the operation didn't name the volume it writes to",
-            temp.display()
-        );
-        return;
-    };
-    let mut store = Ledger::of(state).store();
-    store.recorded.insert(record.clone());
-    append(&mut store, record.add_op(), &record);
-}
-
-/// Retires a [`register`]ed temp, in the `-` line shape earlier builds wrote.
-/// `home` must be the one `register` was given.
-#[cfg(test)]
-pub(super) fn deregister(state: &WriteOperationState, temp: &Path, home: Option<TempHome<'_>>) {
-    temp.to_path_buf().unlist(state);
-    let Some(record) = record_for(temp, home) else {
-        return;
-    };
-    let mut store = Ledger::of(state).store();
-    store.recorded.remove(&record);
-    append(&mut store, record.retire_op(), &record);
-    compact_if_large(&mut store);
-}
-
-/// The `+`-line record for a path in `home`.
-#[cfg(test)]
-fn record_for(temp: &Path, home: Option<TempHome<'_>>) -> Option<Record> {
-    let temp = match home? {
-        TempHome::LocalFs => RecordedTemp::Local(temp.to_path_buf()),
-        TempHome::Volume(volume_id) => RecordedTemp::OnVolume(VolumeTemp {
-            volume_id: volume_id.to_string(),
-            // The volume's own spelling, as the engine's seam holds it: a share's `/a` is
-            // no app path in this host's flavor on Windows, so `from_text` would refuse it.
-            path: crate::testing::app_path_of(temp),
-        }),
-    };
-    Some(Record::Legacy(temp))
-}
-
 /// Records something at `absolute` under the rules its `kind` earns at the next
 /// sweep, and hands back the record for whoever made it to settle.
 ///
@@ -788,6 +738,8 @@ use claim::read_recorded;
 #[cfg(test)]
 #[path = "in_flight_temps_test_support.rs"]
 mod test_support;
+#[cfg(test)]
+pub(super) use test_support::{deregister, register};
 
 #[cfg(test)]
 #[path = "in_flight_temps_tests.rs"]
