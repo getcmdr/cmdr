@@ -32155,6 +32155,7 @@ export type WriteCompleteEvent = {
    *  case, means no reason came up.
    */
   skipReasons?: SkipReasonCount[]
+  /**
    *  What came of a compress that asked about an archive Cmdr couldn't open. `None`, the
    *  ordinary case and every other operation's, means it never asked. See [`AskedAboutArchive`].
    */
@@ -33325,38 +33326,6 @@ export type WriteSourcesGoneEvent = {
   next: SourcesGoneNext
 }
 
-/* Tauri Specta runtime */
-async function typedError<T, E>(
-  result: Promise<T>,
-): Promise<{ status: 'ok'; data: T } | { status: 'error'; error: E }> {
-  try {
-    return { status: 'ok', data: await result }
-  } catch (e) {
-    if (e instanceof Error) throw e
-    return { status: 'error', error: e as any }
-  }
-}
-
-function makeEvent<T>(name: string) {
-  const base = {
-    listen: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.listen(name, cb),
-    once: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.once(name, cb),
-    emit: ((payload: T) => __TAURI_EVENT.emit(name, payload) as unknown) as T extends null
-      ? () => Promise<void>
-      : (payload: T) => Promise<void>,
-  }
-
-  const fn = (target: import('@tauri-apps/api/webview').Webview | import('@tauri-apps/api/window').Window) => ({
-    listen: (cb: __TAURI_EVENT.EventCallback<T>) => target.listen(name, cb),
-    once: (cb: __TAURI_EVENT.EventCallback<T>) => target.once(name, cb),
-    emit: ((payload: T) => target.emit(name, payload) as unknown) as T extends null
-      ? () => Promise<void>
-      : (payload: T) => Promise<void>,
-  })
-
-  return Object.assign(fn, base)
-}
-
 /**
  *  A compress found that Cmdr couldn't open its archive afterwards, though another
  *  app may, and asks whether to make it all the same. It asks before it packs
@@ -33389,4 +33358,36 @@ export type WriteUnopenableArchiveEvent = {
    *  in full to check it.
    */
   originalsStay: boolean
+}
+
+/* Tauri Specta runtime */
+async function typedError<T, E>(
+  result: Promise<T>,
+): Promise<{ status: 'ok'; data: T } | { status: 'error'; error: E }> {
+  try {
+    return { status: 'ok', data: await result }
+  } catch (e) {
+    if (e instanceof Error) throw e
+    return { status: 'error', error: e as any }
+  }
+}
+
+function makeEvent<T>(name: string) {
+  const base = {
+    listen: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.listen(name, cb),
+    once: (cb: __TAURI_EVENT.EventCallback<T>) => __TAURI_EVENT.once(name, cb),
+    emit: ((payload: T) => __TAURI_EVENT.emit(name, payload) as unknown) as T extends null
+      ? () => Promise<void>
+      : (payload: T) => Promise<void>,
+  }
+
+  const fn = (target: import('@tauri-apps/api/webview').Webview | import('@tauri-apps/api/window').Window) => ({
+    listen: (cb: __TAURI_EVENT.EventCallback<T>) => target.listen(name, cb),
+    once: (cb: __TAURI_EVENT.EventCallback<T>) => target.once(name, cb),
+    emit: ((payload: T) => target.emit(name, payload) as unknown) as T extends null
+      ? () => Promise<void>
+      : (payload: T) => Promise<void>,
+  })
+
+  return Object.assign(fn, base)
 }

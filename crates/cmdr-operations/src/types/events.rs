@@ -19,9 +19,9 @@ use serde::{Deserialize, Serialize};
 use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
-    AskedAboutArchive, AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot, ProgressAxis,
-    RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity, TrashRefusalKind,
-    WriteOperationError, WriteOperationPhase, WriteOperationType,
+    AskedAboutArchive, AttributeSkips, CompareVolumes, ConflictId, KnownSize, LeftOutOfArchive, OperationSnapshot,
+    ProgressAxis, RecoveredOriginal, SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity,
+    TrashRefusalKind, WriteOperationError, WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
