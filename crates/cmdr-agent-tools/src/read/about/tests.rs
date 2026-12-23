@@ -446,6 +446,7 @@ fn biggest_card() -> AboutCard {
             band: ImportanceBand::High,
             stale: true,
             reasons: vec!["projectMarker".to_owned(), "recentVisits".to_owned(), "size".to_owned()],
+            reasons_besides_visits: Vec::new(),
             visits: Some(41),
         })),
         owner: Some(Fact::Known(OwnerClaim::ByName {

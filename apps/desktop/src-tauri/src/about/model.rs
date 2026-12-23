@@ -125,15 +125,10 @@ pub(crate) fn for_agent(card: &AboutCard, path: &str, gated: Gate) -> ModelCard 
     let mut card = card.clone();
     if let Some(Fact::Known(importance)) = &mut card.importance {
         importance.visits = None;
-        importance
-            .reasons
-            .retain(|token| !VISIT_REASONS.contains(&token.as_str()));
+        importance.reasons = std::mem::take(&mut importance.reasons_besides_visits);
     }
     for_model(&card, path, gated)
 }
-
-/// The importance reasons (`index::reasons`) that say the person opened a folder often or lately.
-const VISIT_REASONS: [&str; 2] = ["visitActivity", "lastUsed"];
 
 fn reason(protected: Protected) -> ProtectedReason {
     match protected {
@@ -239,6 +234,9 @@ mod tests {
             reasons: ["visitActivity", "projectMarker", "lastUsed"]
                 .map(str::to_string)
                 .to_vec(),
+            reasons_besides_visits: ["projectMarker", "mtimeRecency", "extensionDiversity"]
+                .map(str::to_string)
+                .to_vec(),
             visits: Some(41),
         }));
         let path = "/Users/jane/code";
@@ -248,7 +246,7 @@ mod tests {
 
         assert_eq!(
             row(for_agent(&folder, path, gated())),
-            serde_json::json!({ "band": "high", "stale": false, "reasons": ["projectMarker"] })
+            serde_json::json!({ "band": "high", "stale": false, "reasons": ["projectMarker", "mtimeRecency", "extensionDiversity"] })
         );
         assert_eq!(row(for_model(&folder, path, gated()))["visits"], 41);
     }

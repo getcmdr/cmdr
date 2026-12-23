@@ -222,6 +222,11 @@ pub struct Importance {
     /// class (`projectRoot`, `userContent`), or for a floored folder why it floors
     /// (`nameDenylisted`, `hiddenOrSystem`, `underFlooredAncestor`).
     pub reasons: Vec<String>,
+    /// [`Self::reasons`] as if nobody ever opened the folder: what an agent's lookup
+    /// gets instead. ❌ Never on the wire, where the person's own card has no use for it.
+    #[serde(skip)]
+    #[specta(skip)]
+    pub reasons_besides_visits: Vec<String>,
     /// How many times a Cmdr pane visited the folder. `None`: the score keeps no
     /// visit count.
     pub visits: Option<u64>,
