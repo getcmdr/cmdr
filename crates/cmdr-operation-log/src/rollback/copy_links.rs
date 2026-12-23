@@ -6,7 +6,7 @@
 //! place to the copy: "the original" is then the copy itself, at the same size and date, and
 //! the undo would delete the only bytes there are.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
@@ -15,6 +15,7 @@ use cmdr_fs::volume::{BackendKind, EntryKind, Volume, VolumeError};
 use super::super::store::RollbackUnit;
 use super::super::types::SkipReason;
 use super::target::removal_target;
+use crate::rt::Instant;
 
 /// How long a checked way holds. Short, since what was seen before a pause authorizes no delete,
 /// and long enough that a big copy's undo asks a server once in a while, never per file.

@@ -75,6 +75,10 @@ async fn left_the_queue(demo: &Demo, operation_id: &str) {
 
 const BIG: u64 = 64 * 1024 * 1024;
 
+/// When the files were saved. The page dates every file too, and an undo keeps the copy of
+/// an original with no date.
+const SAVED_MS: u64 = 1_600_000_000_000;
+
 fn demo() -> (Demo, Arc<Collector>) {
     let tree: DemoTree = serde_json::from_value(json!({
         "volumeId": "root",
@@ -83,11 +87,11 @@ fn demo() -> (Demo, Arc<Collector>) {
             { "path": "/Users", "kind": "dir" },
             { "path": "/Users/you", "kind": "dir" },
             { "path": "/Users/you/Documents", "kind": "dir" },
-            { "path": "/Users/you/Documents/b.txt", "kind": "file", "size": 7 },
-            { "path": "/Users/you/a.txt", "kind": "file", "size": 1_000 },
-            { "path": "/Users/you/b.txt", "kind": "file", "size": 2_000 },
-            { "path": "/Users/you/c.txt", "kind": "file", "size": 3_000 },
-            { "path": "/Users/you/big.bin", "kind": "file", "size": BIG },
+            { "path": "/Users/you/Documents/b.txt", "kind": "file", "size": 7, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/a.txt", "kind": "file", "size": 1_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/b.txt", "kind": "file", "size": 2_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/c.txt", "kind": "file", "size": 3_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/big.bin", "kind": "file", "size": BIG, "modifiedMs": SAVED_MS },
             { "path": "/Users/you/dated.txt", "kind": "file", "size": 10, "modifiedMs": 1_700_000_000_000u64 },
         ],
     }))

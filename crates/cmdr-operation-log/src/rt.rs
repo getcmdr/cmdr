@@ -4,4 +4,4 @@
 //! `crates/cmdr-fs/DETAILS.md` § "The browser build". `clippy.toml` refuses the
 //! direct calls.
 
-pub(crate) use cmdr_fs::rt::{now, time, wall_now};
+pub(crate) use cmdr_fs::rt::{Instant, now, time, wall_now};
