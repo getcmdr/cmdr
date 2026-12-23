@@ -487,7 +487,7 @@ pub async fn execute_rollback_with_selection(
         };
 
         for reading in page {
-            let unit = match live_roots.rebase(reading) {
+            let mut unit = match live_roots.rebase(reading) {
                 UnitReading::Read(unit) => unit,
                 // A stored path the undo can't name: recorded with its reason, ❌ never acted
                 // on, so it needs no pause, pace, or deepest-first turn.
@@ -588,8 +588,14 @@ pub async fn execute_rollback_with_selection(
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
             // reason the skip column exists to explain, and an unrecorded item is one
-            // an idempotent retry simply re-attempts. An item found home is no such skip.
+            // an idempotent retry simply re-attempts. An item found home is no such skip. Nor is a
+            // file that's home already with its moved copy still there: that retry needs the row
+            // to say so.
+            unit.came_home = last_try.came_home.or(unit.came_home);
             if matches!(result, ItemResult::Skipped(reason) if !reason.counts_as_reversed()) && runner.should_stop() {
+                if last_try.came_home.is_some() {
+                    acc.record(&unit, result);
+                }
                 canceled = true;
                 break 'pages;
             }
@@ -638,31 +644,38 @@ pub async fn execute_rollback_with_selection(
         let mut trying = !read_failed && !canceled && InUseWaits::settle(&|| runner.should_stop()).await;
         // Whatever the earlier tries saw of the links on the way, they saw before that wait.
         originals.links.forget();
-        for (tried, (unit, mut last_try)) in held_back.into_units().into_iter().enumerate() {
-            let unit = &unit;
+        for (tried, (mut unit, mut last_try)) in held_back.into_units().into_iter().enumerate() {
             if tried > 0 && tried % ROLLBACK_PAGE as usize == 0 {
                 acc.flush(writer, inverse_op_id, &original.operation_id());
             }
-            let mut result = ItemResult::Skipped(SkipReason::InUse);
+            // What it was held back for.
+            let held = |last_try: &LastTry| {
+                ItemResult::Skipped(match last_try.came_home {
+                    Some(_) => SkipReason::MovedCopyInUse,
+                    None => SkipReason::InUse,
+                })
+            };
+            let mut result = held(&last_try);
             if trying {
                 runner.wait_while_paused().await;
                 trying = !runner.should_stop();
             }
             if trying {
-                let credits = credits_progress(original.kind, unit);
+                let credits = credits_progress(original.kind, &unit);
                 if credits {
-                    stand.announce(runner, Some(unit));
+                    stand.announce(runner, Some(&unit));
                 }
-                result = reverse_item(volumes, runner, original.kind, unit, &mut originals, &mut last_try).await;
+                result = reverse_item(volumes, runner, original.kind, &unit, &mut originals, &mut last_try).await;
                 if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
                     // The stop answered, not the item.
                     trying = false;
-                    result = ItemResult::Skipped(SkipReason::InUse);
+                    result = held(&last_try);
                 } else if credits {
-                    stand.credit(unit);
+                    stand.credit(&unit);
                 }
             }
-            acc.record(unit, result);
+            unit.came_home = last_try.came_home.or(unit.came_home);
+            acc.record(&unit, result);
         }
         canceled |= !trying && !read_failed;
         acc.flush(writer, inverse_op_id, &original.operation_id());
@@ -731,6 +744,7 @@ fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool 
 pub(crate) mod action_table;
 mod attributes;
 mod bookkeeping;
+mod came_home;
 mod copy_links;
 mod folder_sweep;
 mod gate;
@@ -771,7 +785,7 @@ use page::admit_page;
 pub use reconcile::reconcile_rolling_back_on_open;
 use rotation::{Hands, Rotations};
 use runner::ProgressStand;
-pub use runner::{ActRefusal, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
+pub use runner::{ActRefusal, HalfMoved, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
 use self_collision::is_self_collision;
 #[cfg(test)]
 use self_collision::{SelfCollision, SpellingTwin, classify_self_collision, listing_confirms_twin};

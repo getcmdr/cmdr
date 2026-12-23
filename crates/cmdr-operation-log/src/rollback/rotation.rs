@@ -274,6 +274,7 @@ fn write_down(rows: impl IntoIterator<Item = (i64, (ItemOutcome, Option<SkipReas
         seq,
         outcome,
         skip_reason,
+        came_home: None,
     });
     if let Err(e) = hands.writer.set_item_outcomes(hands.original_op_id, updates.collect()) {
         log::warn!(target: "operation_log", "rollback: writing a rotation's hops down failed: {e}");
@@ -303,6 +304,7 @@ pub(super) fn rejoin_halves(conn: &Connection, writer: &OperationLogWriter, op_i
         seq,
         outcome: ItemOutcome::Done,
         skip_reason: None,
+        came_home: None,
     };
     let rejoined = half_undone_pairs(conn, op_id.as_str(), BULK_RENAME_TEMP_PREFIX).and_then(|pairs| {
         if pairs.is_empty() {

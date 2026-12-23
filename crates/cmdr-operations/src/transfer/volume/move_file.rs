@@ -18,9 +18,11 @@ use super::preflight::SourceFileFacts;
 use super::strategy::WriteStaging;
 use super::stream_pipe::stream_pipe_file;
 use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_operation_log::rollback::HalfMoved;
+use cmdr_operation_log::store::FileLook;
 
 /// Move one file from `source_volume` to `dest_volume`, streaming its bytes and
-/// then removing the source side. Returns the bytes transferred.
+/// then removing the source side.
 ///
 /// **The order is the data-safety property.** The bytes land whole at the
 /// destination (staged on a `.cmdr-tmp-*` sibling and renamed into place) before
@@ -45,8 +47,9 @@ pub(crate) async fn move_file_across_volumes(
     dest_app: &AppPath,
     state: &Arc<WriteOperationState>,
     on_file_progress: &(dyn Fn(FileProgress) -> ControlFlow<()> + Sync),
-) -> Result<u64, VolumeError> {
-    let bytes = stream_pipe_file(
+) -> Result<(), MoveFileRefusal> {
+    let source = FileLook::at(source_volume.as_ref(), source_app).await;
+    stream_pipe_file(
         source_volume,
         source_app,
         // No size hint: the stream reports the REAL length, so a source whose
@@ -66,8 +69,25 @@ pub(crate) async fn move_file_across_volumes(
     // `WriteStaging::Stage` means `LandingName::ExpectedFree`, and a landing that
     // expected a free name never clears anything, so it never rescues anything
     // either: `new_data_at` is `None` on every failure this call can produce.
-    .map_err(|f| f.error)?
-    .bytes;
-    source_volume.delete(source_app).await?;
-    Ok(bytes)
+    .map_err(|f| MoveFileRefusal::NotMoved(f.error))?;
+    // ❗ Read before the removal, which can take long to be refused: what's there a while
+    // later may be somebody else's.
+    let landed = FileLook::at(dest_volume.as_ref(), dest_app).await;
+    match source_volume.delete(source_app).await {
+        Ok(()) | Err(VolumeError::NotFound(_)) => Ok(()),
+        Err(refused) => Err(MoveFileRefusal::SourceStays(Box::new(HalfMoved {
+            source,
+            landed,
+            refused,
+        }))),
+    }
+}
+
+/// How far [`move_file_across_volumes`] got.
+#[derive(Debug)]
+pub(crate) enum MoveFileRefusal {
+    /// The destination has nothing, and the source is as it was.
+    NotMoved(VolumeError),
+    /// The file landed whole, and its source couldn't be removed.
+    SourceStays(Box<HalfMoved>),
 }

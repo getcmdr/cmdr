@@ -62,6 +62,8 @@ pub(super) async fn restore_tags(
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => vanished_item(&[(&*volume, app)]),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
-        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Failed),
+        Err(ActRefusal::Locked | ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_)) => {
+            ItemResult::Skipped(SkipReason::Failed)
+        }
     }
 }

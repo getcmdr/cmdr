@@ -11,8 +11,9 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{Volume, VolumeError};
 
-use super::super::store::RollbackUnit;
+use super::super::store::{CameHome, RollbackUnit};
 use super::super::types::{EntryType, OpKind, SkipReason};
+use super::came_home::{End, moved_copy_stays, remove_moved_copy};
 use super::copy_links::LinksSinceCopy;
 use super::last_try::LastTry;
 use super::originals::{OriginalChecks, PackedOriginals, original_stays};
@@ -51,7 +52,7 @@ pub(super) async fn reverse_item(
             remove_file_if_unchanged(volumes, runner, unit, redundant, last_try).await
         }
         InverseAction::RemoveDirIfEmpty => remove_dir_if_empty(volumes, runner, unit).await,
-        InverseAction::RestoreMove => restore_move(volumes, runner, unit).await,
+        InverseAction::RestoreMove => restore_move(volumes, runner, unit, last_try).await,
         InverseAction::RestoreTags => restore_tags(volumes, runner, unit).await,
         InverseAction::RestoreAttributes => restore_attributes(volumes, runner, unit).await,
     }
@@ -144,8 +145,9 @@ fn removal_verdict(removed: Result<(), ActRefusal>, volume: &dyn Volume, path: &
         Ok(()) => ItemResult::Reversed,
         Err(ActRefusal::Volume(VolumeError::NotFound(_))) => missing_item(&[(volume, path)]),
         Err(ActRefusal::Locked) => ItemResult::Skipped(SkipReason::Locked),
-        // Only an attributes write answers it; a removal that did would have changed nothing.
-        Err(ActRefusal::NotTheCheckedItem) => ItemResult::Skipped(SkipReason::Drift),
+        // Only an attributes write or a move back answers these; a removal that did would
+        // have changed nothing.
+        Err(ActRefusal::NotTheCheckedItem | ActRefusal::MovedCopyStays(_)) => ItemResult::Skipped(SkipReason::Drift),
         Err(ActRefusal::Volume(e)) => ItemResult::Skipped(SkipReason::of_refusal(&e)),
     }
 }
@@ -229,7 +231,12 @@ pub(super) async fn moved_on(volumes: &dyn VolumeLookup, unit: &RollbackUnit) ->
     gone_from_where_it_landed([(&*from, from_path), (&*to, &unit.source_path)]).await
 }
 
-async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, unit: &RollbackUnit) -> ItemResult {
+async fn restore_move(
+    volumes: &dyn VolumeLookup,
+    runner: &dyn RollbackRunner,
+    unit: &RollbackUnit,
+    last_try: &mut LastTry,
+) -> ItemResult {
     if !unit.awaits_reversal() {
         return ItemResult::Skipped(SkipReason::Failed);
     }
@@ -263,6 +270,20 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
         Err(VolumeError::NotFound(_)) => return gone_from_where_it_landed(sides).await,
         Err(e) => return ItemResult::Skipped(SkipReason::of_refusal(&e)),
     };
+    // An earlier try brought the file home and couldn't remove this copy. With nothing at home
+    // any more, this copy is the only one left, so the whole move runs again.
+    if let Some(record) = last_try.came_home.or(unit.came_home)
+        && !matches!(to_volume.get_metadata(to_app).await, Err(VolumeError::NotFound(_)))
+    {
+        let [moved, home] = [(&from_volume, from_app), (&to_volume, to_app)].map(|(volume, path)| End { volume, path });
+        let unchanged = landed_node_holds(&*from_volume, from_app, unit).await.is_ok()
+            && verify_snapshot(unit.size, unit.mtime, from_entry.size, from_entry.modified_at)
+                == SnapshotVerdict::Match;
+        if !unchanged {
+            return ItemResult::Skipped(SkipReason::BothKept);
+        }
+        return remove_moved_copy(runner, unit, &record, moved, home).await;
+    }
     // It must be the very node the op left there, when the op recorded which: the
     // Trash gives a freed name to the next item trashed under it, and a folder's
     // recheck below is existence alone.
@@ -314,6 +335,16 @@ async fn restore_move(volumes: &dyn VolumeLookup, runner: &dyn RollbackRunner, u
         .await
     {
         Ok(()) => ItemResult::Reversed,
+        // The bytes are home; only the copy they came from stayed. Remembered, so that a
+        // retry or the next undo removes only that.
+        Err(ActRefusal::MovedCopyStays(half)) => {
+            last_try.came_home = Some(CameHome {
+                home: half.landed,
+                moved: half.source,
+                at: super::super::now_secs(),
+            });
+            ItemResult::Skipped(moved_copy_stays(&half.refused))
+        }
         Err(ActRefusal::Volume(VolumeError::AlreadyExists(_))) => {
             ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
         }

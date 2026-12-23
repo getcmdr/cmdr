@@ -11,6 +11,7 @@ use cmdr_fs::metadata::AttributesChange;
 use cmdr_fs::volume::NodeIdentity;
 use rusqlite::Connection;
 
+use super::came_home::CameHome;
 use super::escape_mark::{StoredPathReading, StoredPathRefusal, stored_path_reading};
 use super::{OperationItemRow, OperationLogStoreError, awaits_reversal, join_leaf_text, resolve_dir};
 use crate::types::{EntryType, ItemOutcome, SkipReason};
@@ -60,6 +61,9 @@ pub struct RollbackUnit<P = AppPathBuf> {
     /// An attributes change's values before and after. The undo writes `before` back only
     /// while the item still reads `after`.
     pub attributes: Option<AttributesChange>,
+    /// What an earlier undo left when it brought the file home and couldn't remove the moved
+    /// copy. Only then may an undo take the file at home for its own.
+    pub came_home: Option<CameHome>,
 }
 
 impl<P> RollbackUnit<P> {
@@ -89,6 +93,7 @@ impl<P> RollbackUnit<P> {
             dest_identity,
             tags,
             attributes,
+            came_home,
         } = self;
         RollbackUnit {
             seq,
@@ -106,6 +111,7 @@ impl<P> RollbackUnit<P> {
             dest_identity,
             tags,
             attributes,
+            came_home,
         }
     }
 
@@ -127,6 +133,7 @@ impl<P> RollbackUnit<P> {
             dest_identity: self.dest_identity,
             tags: self.tags,
             attributes: self.attributes,
+            came_home: self.came_home,
         }
     }
 }
@@ -209,6 +216,7 @@ impl<'a> UnitReader<'a> {
             dest_identity: item.dest_identity,
             tags: item.tags.clone(),
             attributes: item.attributes,
+            came_home: item.came_home,
         };
         let source = self.path_of(&stored.source_volume_id, &source_text);
         let dest = match (&stored.dest_volume_id, &dest_text) {

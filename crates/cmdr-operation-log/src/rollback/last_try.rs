@@ -3,12 +3,16 @@
 
 use cmdr_fs::entry::FileEntry;
 
+use super::super::store::CameHome;
+
 /// What the last try saw of a file whose removal it was refused, which the next one has to
 /// find unchanged. A snapshot can be blind to a save at the same size (a row records no date
 /// when nothing read it back), and whoever held the file is who would save over it.
 #[derive(Debug, Default)]
 pub(super) struct LastTry {
     saw: Option<Look>,
+    /// The file came home in an earlier try, and the moved copy stayed.
+    pub(super) came_home: Option<CameHome>,
 }
 
 /// One live file. Whole seconds, so a server that rounds the date it was given can't pass for

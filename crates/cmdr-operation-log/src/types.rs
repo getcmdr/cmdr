@@ -300,6 +300,16 @@ token_enum! {
         /// busy) and still did when the undo last tried. It retries first
         /// (`rollback/in_use.rs`), so this is never a first answer.
         InUse => "in_use",
+        /// Undoing a move between two places brought the file home, but the moved copy was in
+        /// use, so it's still there too. The row says what came home (`came_home`), and the
+        /// next undo removes only the copy.
+        MovedCopyInUse => "moved_copy_in_use",
+        /// The same, where the moved copy couldn't be removed for another reason (missing
+        /// rights, a lost connection).
+        MovedCopyStays => "moved_copy_stays",
+        /// An earlier undo brought the file home and left the moved copy. One of the two
+        /// changed since, or couldn't be checked, so both stay.
+        BothKept => "both_kept",
         /// The row's stored path names no place undo can act on (relative text, a `..`
         /// name, or anything else the typed app path refuses), so the undo never touches
         /// it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -331,6 +341,11 @@ impl SkipReason {
     /// Why an item a volume refused stays: held by something else, or not doable.
     pub fn of_refusal(refused: &cmdr_fs::volume::VolumeError) -> Self {
         if refused.is_in_use() { Self::InUse } else { Self::Failed }
+    }
+
+    /// Whether something else held the item, or its moved copy, so another try may do.
+    pub fn is_in_use(self) -> bool {
+        matches!(self, Self::InUse | Self::MovedCopyInUse)
     }
 }
 

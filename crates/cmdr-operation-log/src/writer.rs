@@ -45,7 +45,7 @@ use std::thread;
 
 use rusqlite::Connection;
 
-use super::store::attributes_codec;
+use super::store::{CameHome, attributes_codec, came_home};
 use super::store::{
     OperationLogStoreError, build_tree_item_indexes, fold_name, intern_child_dir, intern_dir, open_write_connection,
 };
@@ -194,6 +194,8 @@ pub(crate) struct ItemOutcomeUpdate {
     pub(crate) outcome: ItemOutcome,
     /// Why it was skipped, for a skip.
     pub(crate) skip_reason: Option<SkipReason>,
+    /// What a half-done move back left, for a skip that needs it next time. `None` clears it.
+    pub(crate) came_home: Option<CameHome>,
 }
 
 /// Durable row counts per `row_role`, returned by finalize — the input to the capture
@@ -703,7 +705,7 @@ fn insert_one_item(
 /// Set per-item outcomes (+ the nullable rollback skip reason) by `(op_id, seq)` in one
 /// transaction (rollback). A seq with no matching row updates nothing (not an error).
 ///
-/// Both columns are written together on purpose: a reason without its `skipped` outcome
+/// The columns are written together on purpose: a reason without its `skipped` outcome
 /// — or one left behind by an earlier attempt that has since reversed the item — would
 /// be a stale explanation of something that no longer happened.
 ///
@@ -720,7 +722,8 @@ fn apply_set_item_outcomes(
     let mut summary = SummaryBatch::begin(&tx, op_id);
     {
         let mut stmt = tx.prepare_cached(
-            "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = ?4 WHERE op_id = ?1 AND seq = ?2",
+            "UPDATE operation_items SET outcome = ?3, rollback_skip_reason = ?4, came_home = ?5
+             WHERE op_id = ?1 AND seq = ?2",
         )?;
         for update in updates {
             let before = summary.maintains().then(|| read_row_facts(&tx, op_id, update.seq));
@@ -729,6 +732,7 @@ fn apply_set_item_outcomes(
                 update.seq,
                 update.outcome.as_token(),
                 update.skip_reason.map(|r| r.as_token()),
+                update.came_home.as_ref().map(came_home::encode),
             ])?;
             match before {
                 Some(Ok(rows)) => {

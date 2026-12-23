@@ -17,7 +17,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use super::super::store::RollbackUnit;
+use super::super::store::{FileLook, RollbackUnit};
 use super::super::types::EntryType;
 use super::target::{StoredPath, removal_target, stored_leaf};
 use cmdr_fs::app_path::{AppPath, Namer};
@@ -106,6 +106,15 @@ pub enum InverseAct<'a> {
         /// same-volume restore (a cross-volume target can never be self).
         force: bool,
     },
+    /// Delete the moved copy at `path`, whose file an earlier try brought home: verified
+    /// unchanged, and the file at home verified as the one that came back. ❌ Never clears a
+    /// lock: nothing here says who locked it.
+    RemoveMovedCopy {
+        /// The volume the copy is on.
+        volume: &'a Arc<dyn Volume>,
+        /// The copy.
+        path: &'a AppPath,
+    },
     /// Replace extended attribute `name` on `path` with `value` (a tag write's undo,
     /// verified to still carry what the write left). Never creates the file.
     WriteXattr {
@@ -137,6 +146,17 @@ pub enum InverseAct<'a> {
     },
 }
 
+/// A move that copied its file whole and then couldn't remove what it copied from.
+#[derive(Debug)]
+pub struct HalfMoved {
+    /// What it copied from, read before its bytes were.
+    pub source: FileLook,
+    /// What landed, read before the removal was tried.
+    pub landed: FileLook,
+    /// Why the source stays.
+    pub refused: VolumeError,
+}
+
 /// Why a decided act didn't happen.
 #[derive(Debug)]
 pub enum ActRefusal {
@@ -145,6 +165,9 @@ pub enum ActRefusal {
     /// The item is the operation's own, verified, but it wears a lock this
     /// process can't clear (`schg`), so it can't be removed.
     Locked,
+    /// A [`InverseAct::Restore`] that copies: the file is home, but the copy it was read from
+    /// couldn't be removed. Boxed, since it's by far the largest and the rarest.
+    MovedCopyStays(Box<HalfMoved>),
     /// The path no longer holds the item the planner checked: a link, or another node,
     /// took its name between the check and the act. Nothing was written.
     NotTheCheckedItem,

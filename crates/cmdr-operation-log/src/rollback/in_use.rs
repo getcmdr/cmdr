@@ -13,7 +13,8 @@
 //! item's own checks can't see over a wait: a link made during it, so the links on the way
 //! are looked up again (`LinksSinceCopy::forget`), and a save at the same size where the
 //! journal recorded no date, so a retry also needs the file as the last try saw it
-//! ([`LastTry`]).
+//! ([`LastTry`]). A move back that copied its file home before it met the holder remembers
+//! that there too, so the next try only removes the copy (`came_home.rs`).
 //!
 //! **Bounded over the RUN, not only per item**: a folder of 10,000 held files costs the same
 //! few seconds of waiting as one of ten, then each is tried without a wait.
@@ -21,7 +22,7 @@
 use std::time::Duration;
 
 use super::super::store::RollbackUnit;
-use super::super::types::{EntryType, OpKind, SkipReason};
+use super::super::types::{EntryType, OpKind};
 use super::action_table::InverseAction;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
@@ -140,7 +141,7 @@ impl InUseWaits {
 }
 
 fn is_in_use(result: &ItemResult) -> bool {
-    matches!(result, ItemResult::Skipped(SkipReason::InUse))
+    matches!(result, ItemResult::Skipped(reason) if reason.is_in_use())
 }
 
 /// When an item something else holds is tried again.
@@ -152,8 +153,6 @@ enum Retries {
     Now,
     /// At the end only: one try costs minutes.
     Last,
-    /// Not at all.
-    Never,
 }
 
 impl Retries {
@@ -161,14 +160,6 @@ impl Retries {
         match item_action(kind, unit.entry_type, is_created_in_place(unit)) {
             // Every try checks every original the archive packed again.
             Some(InverseAction::RemoveArchiveIfOriginalsStay) => Self::Last,
-            // Copies the bytes home, then removes what they were copied from. When that
-            // removal is what met the holder, a second run would find the file it had
-            // brought home itself and report its place as taken.
-            Some(InverseAction::RestoreMove)
-                if unit.dest_volume_id.as_deref() != Some(unit.source_volume_id.as_str()) =>
-            {
-                Self::Never
-            }
             _ => match kind {
                 // A rename may wait for the name another one frees, and an attributes
                 // change goes back in access order (`sweeps_folders_last`).
@@ -184,7 +175,8 @@ impl Retries {
 /// [`reverse_item`], tried again on the spot while something else holds the item.
 ///
 /// A pause parks between the tries, BEFORE the item is checked again (unless
-/// [`InUseWaits::set_parks`] says it can't), and a stop ends them at once, answering [`SkipReason::InUse`] with the stop still readable off the runner.
+/// [`InUseWaits::set_parks`] says it can't), and a stop ends them at once, answering that it's
+/// in use with the stop still readable off the runner.
 pub(super) async fn reverse_with_retries(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
@@ -255,6 +247,7 @@ impl HeldBack {
 
 #[cfg(test)]
 mod tests {
+    use super::super::super::types::SkipReason;
     use super::*;
 
     #[test]

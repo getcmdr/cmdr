@@ -245,14 +245,15 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
   write, both set or both NULL, only on a `tag` op's rows (§ "A tag write restores the exact prior value"). The nullable
   `attrs_before` + `attrs_after` TEXT pair (v7) is an attributes change's values, same rules (§ "An attributes change
   restores the exact prior state"). The nullable `source_mtime` (v9) is a copied file's ORIGINAL's own date, beside
-  `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). Directories the op
-  created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC` rollback removes files before
-  the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not interned** — a b-tree handles the
-  massive duplication across a large op fine, and names must stay directly queryable. The nullable `self_dir_id` (v6) is
-  a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes: `(op_id, seq)`, `(source_name_folded)`,
-  partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)` plus partial
-  `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and which the
-  writer builds after open, outside the ladder (§ "Tree summary").
+  `mtime`, which on most rows is the landed copy's (§ "A copy's original must still be there"). The nullable `came_home`
+  TEXT (v10) is both files' looks after a move back that couldn't remove the moved copy (§ "A move back that's half
+  done"). Directories the op created are **first-class `dir` rows** sequenced after their contents, so a `seq DESC`
+  rollback removes files before the dirs that held them. Names are indexed folded (search) and, unlike dirs, **not
+  interned** — a b-tree handles the massive duplication across a large op fine, and names must stay directly queryable.
+  The nullable `self_dir_id` (v6) is a DIR row's own folder on the op's tree axis (§ "Tree summary"). Indexes:
+  `(op_id, seq)`, `(source_name_folded)`, partial `(dest_name_folded)`, and `(op_id, source_dir_id, source_name_folded)`
+  plus partial `(op_id, dest_dir_id, dest_name_folded)`, which serve "this folder's files of this op, in name order" and
+  which the writer builds after open, outside the ladder (§ "Tree summary").
 
 ## The writer (`writer.rs`)
 
@@ -777,8 +778,9 @@ Not every item gets every try (`Retries::of`):
   rename frees, access a folder gives back).
 - **Folders only on the spot**: they already go last, deepest first.
 - **A compress's archive only at the end**: each try checks every original it packed, which can take minutes.
-- **A restore to another volume not at all**: it copies the file home and then deletes it here. When that delete met the
-  holder, a second run would find its own copy at home and report the place as taken. It's still reported as `InUse`.
+
+A restore to another volume copies the file home and then deletes it here. When that delete meets the holder, the next
+try finds the file home already and only has the delete left: § "A move back that's half done".
 
 On a stop, what was held back is recorded as `InUse` (it was), and the item the stop interrupted as nothing. The
 in-flight reversals use the same waits: `crates/cmdr-operations/src/transfer/DETAILS.md` § "What a reversal does with
@@ -849,6 +851,30 @@ the recheck can't say which of the two is there now. The batch's own rows can:
 deleted, a quit would leave nothing to say so, and the next undo would give its old name to its neighbor.
 
 Names match folded, the way the batch's plan matched them.
+
+### A move back that's half done
+
+Undoing a move between two volumes, or on a store that renames by copying (S3, `renames_can_copy`), copies the file home
+and then deletes the moved copy. When that delete is refused (another app holds the copy, or the server doesn't allow
+it), the file is in both places. The next undo then finds something at the old name, and "the name is taken" would leave
+the copy there for good. So `src/rollback/came_home.rs` finishes it. ❗ **It's the one place an undo deletes a file
+because of what stands somewhere else**, and it does that only on a record's word:
+
+- **The runner answers `ActRefusal::MovedCopyStays`** with both files' looks (`HalfMoved`: size, date, node), read after
+  the copy landed, and the planner stores them on the row (`operation_items.came_home`, `src/store/came_home.rs`) with
+  the time. The skip is `MovedCopyInUse`, which gets the retries above, or `MovedCopyStays` for any other refusal.
+- **The next try deletes the moved copy only when both files are still exactly those** (`FileLook::is_still`: a size AND
+  a date on both, plus the node where the volume has one), no link made since joins the two places (`LinksSinceCopy`),
+  and they aren't one node on one volume. The moved copy also passes the row's own snapshot check first, as on any undo.
+- **Any doubt keeps both files** and says so (`SkipReason::BothKept`): a changed file on either side, a volume that
+  couldn't answer, a file without a date, a damaged record.
+- **A row without a record** (written before v10, or the app quit between the delete and the record) is an occupied
+  restore target, as ever: `RestoreTargetOccupied`, nothing deleted.
+
+**Residual**: a store whose dates are upload times in whole seconds can't tell a file saved again within that same
+second at that same size. Pinned by `planner_tests/came_home_tests.rs` (held once then done, either file edited,
+replaced, or undated, an app restart between, a row without the record, S3, and a refused right) and the migration tests
+in `src/store/`.
 
 ### What counts as already gone
 
@@ -1954,7 +1980,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 99
+`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 102
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -1966,7 +1992,9 @@ other read answers by an item's DESTINATION, and the rule that keeps the answer 
 it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
 raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
 neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
-waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds")
+waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), and raised by three for
+what the runner answers about a move back that's half done and what its row keeps (`rollback::HalfMoved`,
+`store::FileLook`, `store::CameHome`; § "A move back that's half done")
 (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
 (`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
 caller. By module:
