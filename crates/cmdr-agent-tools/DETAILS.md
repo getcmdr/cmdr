@@ -427,7 +427,8 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
 - **A move that renames carries folders whole, so it's walked** (`Operations::protected_a_move_carries`): the plan
   collects every entry the engine's walk finds (`WriteIntent::carried`, each with its kinds), and `carried_cautions`
   turns them into one caution per source and side, about the item the person named, with the first entry inside and how
-  many more. A start with nobody asked refuses `needsPerson`.
+  many more. A start with nobody asked refuses `needsPerson`. A folder on S3 renames by copying, so its move leaves such
+  entries out, and the question never offers to take them along.
 - **Ground under a place is a caution, not a name** (`holds_under`, `gate::cautions_under`): a source that MOVES holds
   protected ground when it sits above an anchored rule; a folder LANDING (a source folder meeting a folder already at
   the destination, where folders merge: a copy, or an agent's move between two volumes that aren't both local disks,

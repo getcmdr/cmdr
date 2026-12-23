@@ -602,7 +602,11 @@ async fn rename_within(engine: &TestOperations, answers: Option<StartAnswers>) -
 
 /// `mem` holds `/src/proj/` (`notes.txt`, `deploy/.ssh/id_ed25519`) and an empty `/out`.
 async fn rename_tree(engine: &TestOperations) -> Arc<InMemoryVolume> {
-    let mem = Arc::new(InMemoryVolume::new("Mem"));
+    rename_tree_on(engine, InMemoryVolume::new("Mem")).await
+}
+
+async fn rename_tree_on(engine: &TestOperations, mem: InMemoryVolume) -> Arc<InMemoryVolume> {
+    let mem = Arc::new(mem);
     for folder in ["/src", "/src/proj", "/src/proj/deploy", "/src/proj/deploy/.ssh", "/out"] {
         mem.create_directory(&path(folder)).await.expect("a folder");
     }
@@ -673,4 +677,86 @@ async fn a_persons_rename_inside_one_volume_is_unchanged() {
 
     assert!(collector.errors.lock_ignore_poison().is_empty());
     assert!(mem.exists(&path("/out/proj/deploy/.ssh/id_ed25519")).await);
+}
+
+/// What the plan says a move of `/src/proj` into `/out` inside `mem` would carry along.
+async fn planned_to_carry(engine: &TestOperations) -> Vec<String> {
+    engine
+        .protected_a_move_carries("mem", &[path("/src/proj")], Some(("mem", "/out")), &Default::default())
+        .await
+        .expect("the plan reads the tree")
+        .iter()
+        .map(|hit| hit.path().to_string())
+        .collect()
+}
+
+/// ❗ The question and the move agree on S3 too (#2164). A folder's rename copies there, so the
+/// move leaves a protected entry where it is, whatever anybody agreed to: a question that offered
+/// to take it along got a yes the move didn't keep, and the folder came apart unannounced.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_whose_renames_copy_leaves_credentials_and_its_question_never_offers_them() {
+    let nothing = AgreedGround::nothing();
+    let everything = AgreedGround {
+        carried: vec![(path("/src/proj"), private())],
+        landing: Vec::new(),
+    };
+    for agreed in [nothing, everything] {
+        let engine = engine();
+        let mem = rename_tree_on(&engine, InMemoryVolume::new("Mem").with_object_store_renames()).await;
+
+        assert_eq!(planned_to_carry(&engine).await, Vec::<String>::new());
+
+        let answers = StartAnswers {
+            agreed: agreed.clone(),
+            ..StartAnswers::skipping_clashes()
+        };
+        let collector = rename_within(&engine, Some(answers)).await;
+
+        let skipped = settled(&collector).await.expect("a skip list");
+        assert_eq!(
+            protected_names(&skipped),
+            vec!["/src/proj/deploy/.ssh".to_string()],
+            "{agreed:?}"
+        );
+        assert!(
+            mem.exists(&path("/src/proj/deploy/.ssh/id_ed25519")).await,
+            "{agreed:?}: it stays where it was"
+        );
+        assert!(
+            !mem.exists(&path("/out/proj/deploy/.ssh")).await,
+            "{agreed:?}: ❌ and never lands"
+        );
+        assert!(
+            mem.exists(&path("/out/proj/notes.txt")).await,
+            "{agreed:?}: the rest moves"
+        );
+        assert!(!mem.exists(&path("/src/proj/notes.txt")).await, "{agreed:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_that_renames_still_asks_about_the_credentials_it_carries() {
+    let engine = engine();
+    rename_tree(&engine).await;
+
+    assert_eq!(
+        planned_to_carry(&engine).await,
+        vec!["/src/proj/deploy/.ssh".to_string()]
+    );
+}
+
+/// Which way the folder renames can't be read: the plan fails closed, ❌ never "nothing to carry".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plan_that_cannot_tell_how_a_source_renames_fails_closed() {
+    let engine = engine();
+    rename_tree_on(&engine, InMemoryVolume::new("Mem").with_object_store_renames()).await;
+
+    let unchecked = engine
+        .protected_a_move_carries("mem", &[path("/src/gone")], Some(("mem", "/out")), &Default::default())
+        .await;
+
+    assert_eq!(
+        unchecked.map_err(|unchecked| unchecked.path),
+        Err("/src/gone".to_string())
+    );
 }

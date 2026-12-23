@@ -22,7 +22,7 @@
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{RenameWork, Volume};
 
 use crate::host::{Grounds, ProtectedEntries};
 use crate::transfer::volume::{ListedName, listed_path};
@@ -337,10 +337,10 @@ impl crate::Operations {
     /// which takes a folder whole too and lands nowhere a rule names: every entry protected where
     /// it sits (only a local volume trashes; one that can't be walked natively fails closed).
     /// A cancelled `cancel` ends the walk, which then fails closed like a folder it couldn't read.
-    /// Empty when a move doesn't rename (it copies, and leaves such entries out), when nothing is
-    /// protected under it, or when the host protects nothing. Asked by an agent's plan, so the
-    /// question can name them; the engine walks again after admission and refuses what the
-    /// person's yes didn't cover.
+    /// Empty when a move doesn't rename (it copies, on one volume too where renames copy, and leaves
+    /// such entries out), when nothing is protected under it, or when the host protects nothing.
+    /// Asked by an agent's plan, so the question can name them; the engine walks again after
+    /// admission and refuses what the person's yes didn't cover.
     pub async fn protected_a_move_carries(
         &self,
         source_volume_id: &str,
@@ -404,6 +404,15 @@ impl crate::Operations {
                 });
         }
         let keys: Vec<AppPathBuf> = sources.iter().map(|path| crate::wire_paths::start_key(path)).collect();
+        // One source whose rename copies sends the whole move through the per-file engine
+        // (`transfer/volume/move_same.rs::moves_by_copy`), which carries nothing protected.
+        for source in &keys {
+            match source_volume.rename_work(source).await {
+                Ok(RenameWork::CopyThenDelete) => return Ok(Vec::new()),
+                Ok(RenameWork::OneCall) => {}
+                Err(_) => return Err(unplaced(&source.wire())),
+            }
+        }
         carried_on(
             source_volume.as_ref(),
             &*protected,

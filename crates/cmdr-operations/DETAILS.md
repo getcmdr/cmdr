@@ -1777,10 +1777,11 @@ M8a.
   the agreed ground doesn't cover (`WriteOperationError::HoldsProtected` where it sits, `LandsProtected` where it would
   land), ❌ never acting partially. A link is a leaf and never entered (a rename carries it as the link); a folder it
   can't list fails closed. `Operations::protected_a_move_carries` runs the same walk for the agent tools' plan,
-  collecting every hit (only when `move_shape` says the move renames), so the question can name them and the yes cover
-  exactly them; `Operations::move_merges_folders` says whether an agent's move merges folders at all (only the per-file
-  move between two non-local volumes does), so the question says what the move does. **An agent's trash walks the same
-  way** (`local_trash_start`, before `trashItemAtURL`: it takes a folder whole too), with no landing to ask about
+  collecting every hit (only when `move_shape` says the move renames and no source's `Volume::rename_work` copies, since
+  that move leaves them out whatever anyone agreed to), so the question can name them and the yes cover exactly them;
+  `Operations::move_merges_folders` says whether an agent's move merges folders at all (only the per-file move between
+  two non-local volumes does), so the question says what the move does. **An agent's trash walks the same way**
+  (`local_trash_start`, before `trashItemAtURL`: it takes a folder whole too), with no landing to ask about
   (`carried_local` takes `destination: None`); `protected_a_move_carries` with no destination is its plan-time twin, and
   `agent_trash_tests.rs` pins both.
 - **No link inside an agent's tree is dereferenced, on any backend** (`merge.rs`, per entry): once the entry's
