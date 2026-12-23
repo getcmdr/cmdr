@@ -4,6 +4,7 @@
 use std::borrow::Cow;
 
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+use cmdr_fs::volume::path_grammar::from_user_input;
 
 use super::local_days::LocalDays;
 use super::types::{PatternType, SearchQuery};
@@ -204,11 +205,15 @@ pub fn parse_size(text: &str) -> Option<u64> {
 /// Syntax: `~/projects, !node_modules, !.git`
 /// - `~` expands to the user's home directory
 /// - `!` prefix means exclude
-/// - Quoted segments (single or double quotes) and backslash-escaped commas are supported
+/// - Quoted segments (single or double quotes) work everywhere. A backslash escapes the next
+///   character on macOS and Linux, and is a separator on Windows ([`split_scope_segments`])
 ///
 /// `home` is the absolute home folder `~` expands to; with `None` a `~` stays literal.
-pub fn parse_scope(input: &str, home: Option<&str>) -> super::types::ParsedScope {
-    let segments = split_scope_segments(input);
+/// `flavor` is the platform whose scope this is (`PathFlavor::HOST` in the app). A Windows
+/// path comes back in the app spelling (`C:/Users/x`), the one the volume router and the
+/// index's rows read.
+pub fn parse_scope(input: &str, home: Option<&str>, flavor: PathFlavor) -> super::types::ParsedScope {
+    let segments = split_scope_segments(input, flavor);
 
     let mut include_paths = Vec::new();
     let mut exclude_patterns = Vec::new();
@@ -235,6 +240,7 @@ pub fn parse_scope(input: &str, home: Option<&str>) -> super::types::ParsedScope
         } else {
             value.to_string()
         };
+        let expanded = from_user_input(&expanded, flavor);
 
         if is_exclude {
             exclude_patterns.push(expanded);
@@ -249,31 +255,45 @@ pub fn parse_scope(input: &str, home: Option<&str>) -> super::types::ParsedScope
     }
 }
 
-/// `value` spelled so [`split_scope_segments`] reads it back as one segment, unchanged: every
-/// `\`, `,`, `"`, and `'` backslash-escaped. For a host that rewrites a scope's parts (the MCP
-/// path door resolves each absolute one) and must hand back a scope this parser reads the same.
-pub fn escape_scope_value(value: &str) -> String {
-    let mut out = String::with_capacity(value.len());
-    for c in value.chars() {
-        if matches!(c, '\\' | ',' | '"' | '\'') {
-            out.push('\\');
+/// `value` spelled so [`split_scope_segments`] reads it back as one segment, unchanged. For a
+/// host that rewrites a scope's parts (the MCP path door resolves each absolute one) and must
+/// hand back a scope this parser reads the same.
+///
+/// On macOS and Linux every `\`, `,`, `"`, and `'` is backslash-escaped. On Windows, where a `\`
+/// separates, a value holding a `,` or a quote mark is quoted: `"…"`, with each `"` in it as `'"'`.
+pub fn escape_scope_value(value: &str, flavor: PathFlavor) -> String {
+    match flavor {
+        PathFlavor::Posix => {
+            let mut out = String::with_capacity(value.len());
+            for c in value.chars() {
+                if matches!(c, '\\' | ',' | '"' | '\'') {
+                    out.push('\\');
+                }
+                out.push(c);
+            }
+            out
         }
-        out.push(c);
+        PathFlavor::Windows if value.contains([',', '"', '\'']) => format!("\"{}\"", value.replace('"', r#""'"'""#)),
+        PathFlavor::Windows => value.to_string(),
     }
-    out
 }
 
-/// Split a scope string on commas, respecting quoting and backslash escapes. Each segment comes
-/// back decoded (quotes and escapes gone) and untrimmed.
-pub fn split_scope_segments(input: &str) -> Vec<String> {
+/// Split a scope string on commas, respecting quoting and escapes. Each segment comes back
+/// decoded (quotes and escapes gone) and untrimmed.
+///
+/// A `\` outside quotes is `flavor`'s to read: on macOS and Linux it escapes the next
+/// character, and on Windows it's a native separator, always (#1354). ❌ Never read `\,` as an
+/// escaped comma there: `C:\, D:\src` is two folders. Quotes are how a Windows scope spells a
+/// `,` (`"C:\a,b"`), a `'` (`"it's"`), or a `"` (`'"'`).
+pub fn split_scope_segments(input: &str, flavor: PathFlavor) -> Vec<String> {
     let mut segments = Vec::new();
     let mut current = String::new();
-    let mut chars = input.chars().peekable();
+    let mut chars = input.chars();
     let mut in_quote: Option<char> = None;
 
     while let Some(c) = chars.next() {
         match c {
-            '\\' if in_quote.is_none() => {
+            '\\' if in_quote.is_none() && flavor == PathFlavor::Posix => {
                 // Backslash-escaped character: consume next char literally
                 if let Some(next) = chars.next() {
                     current.push(next);

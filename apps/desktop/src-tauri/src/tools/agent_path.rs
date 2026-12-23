@@ -331,13 +331,13 @@ fn concrete_pointers(params: &Value, pattern: &str) -> Vec<String> {
 }
 
 /// A scope string with each absolute part resolved; patterns and the `!` marks stay. Split and
-/// re-spelled by the search parser's own rules (`cmdr_search::query`: quotes, `\` escapes), so
+/// re-spelled by the search parser's own rules (`cmdr_search::query`: quotes, and `\` as this platform reads it), so
 /// a `..` can't hide in a quoted or escaped part, and a resolved name holding a `,` reads back
 /// as one part.
 async fn typed_scope(text: &str, host: &AppHost, pointer: &str) -> Result<String, ToolError> {
     use cmdr_search::query::{escape_scope_value, parse_scope, split_scope_segments};
     let mut parts = Vec::new();
-    for segment in split_scope_segments(text) {
+    for segment in split_scope_segments(text, PathFlavor::HOST) {
         let trimmed = segment.trim();
         if trimmed.is_empty() {
             continue;
@@ -353,11 +353,14 @@ async fn typed_scope(text: &str, host: &AppHost, pointer: &str) -> Result<String
         } else {
             body.to_string()
         };
-        parts.push(format!("{mark}{}", escape_scope_value(&typed)));
+        parts.push(format!("{mark}{}", escape_scope_value(&typed, PathFlavor::HOST)));
     }
     let typed = parts.join(", ");
     // Unchanged in meaning: hand the agent's own spelling on.
-    let (before, after) = (parse_scope(text, None), parse_scope(&typed, None));
+    let (before, after) = (
+        parse_scope(text, None, PathFlavor::HOST),
+        parse_scope(&typed, None, PathFlavor::HOST),
+    );
     if before.include_paths == after.include_paths && before.exclude_patterns == after.exclude_patterns {
         return Ok(text.to_string());
     }
@@ -365,12 +368,13 @@ async fn typed_scope(text: &str, host: &AppHost, pointer: &str) -> Result<String
 }
 
 /// Whether a scope part is a path rather than a pattern: `/…`, `~` or `~/…`, a scheme, or a
-/// drive. A `~name` is a pattern, as the search reads a bare name. (The search parser has
-/// already read every `\` as an escape, so no `~\…` reaches here.)
+/// drive or a `\…`. A `~name` is a pattern, as the search reads a bare name. `~\…` counts on
+/// Windows alone: elsewhere the search parser has already read every `\` as an escape.
 fn looks_absolute(text: &str) -> bool {
     text.starts_with('/')
         || text == "~"
         || text.starts_with("~/")
+        || (PathFlavor::HOST == PathFlavor::Windows && text.starts_with(r"~\"))
         || text.starts_with('\\')
         || is_scheme_url(text)
         || (text.len() >= 2 && text.as_bytes()[1] == b':' && text.as_bytes()[0].is_ascii_alphabetic())

@@ -331,7 +331,7 @@ const HOME: &str = "/Users/tester";
 
 #[test]
 fn parse_scope_basic_include() {
-    let scope = parse_scope("~/projects", Some(HOME));
+    let scope = parse_scope("~/projects", Some(HOME), PathFlavor::Posix);
     let home = HOME;
     assert_eq!(scope.include_paths, vec![format!("{home}/projects")]);
     assert!(scope.exclude_patterns.is_empty());
@@ -339,14 +339,14 @@ fn parse_scope_basic_include() {
 
 #[test]
 fn parse_scope_basic_exclude() {
-    let scope = parse_scope("!node_modules", Some(HOME));
+    let scope = parse_scope("!node_modules", Some(HOME), PathFlavor::Posix);
     assert!(scope.include_paths.is_empty());
     assert_eq!(scope.exclude_patterns, vec!["node_modules"]);
 }
 
 #[test]
 fn parse_scope_mixed() {
-    let scope = parse_scope("~/projects, !node_modules, !.git", Some(HOME));
+    let scope = parse_scope("~/projects, !node_modules, !.git", Some(HOME), PathFlavor::Posix);
     let home = HOME;
     assert_eq!(scope.include_paths, vec![format!("{home}/projects")]);
     assert_eq!(scope.exclude_patterns, vec!["node_modules", ".git"]);
@@ -354,7 +354,7 @@ fn parse_scope_mixed() {
 
 #[test]
 fn parse_scope_multiple_includes() {
-    let scope = parse_scope("~/projects, ~/Documents", Some(HOME));
+    let scope = parse_scope("~/projects, ~/Documents", Some(HOME), PathFlavor::Posix);
     let home = HOME;
     assert_eq!(
         scope.include_paths,
@@ -364,25 +364,25 @@ fn parse_scope_multiple_includes() {
 
 #[test]
 fn parse_scope_quoted_commas_double() {
-    let scope = parse_scope("\"path,with,commas\"", Some(HOME));
+    let scope = parse_scope("\"path,with,commas\"", Some(HOME), PathFlavor::Posix);
     assert_eq!(scope.include_paths, vec!["path,with,commas"]);
 }
 
 #[test]
 fn parse_scope_quoted_commas_single() {
-    let scope = parse_scope("'path,with,commas'", Some(HOME));
+    let scope = parse_scope("'path,with,commas'", Some(HOME), PathFlavor::Posix);
     assert_eq!(scope.include_paths, vec!["path,with,commas"]);
 }
 
 #[test]
 fn parse_scope_backslash_escaped_commas() {
-    let scope = parse_scope("path\\,with\\,commas", Some(HOME));
+    let scope = parse_scope("path\\,with\\,commas", Some(HOME), PathFlavor::Posix);
     assert_eq!(scope.include_paths, vec!["path,with,commas"]);
 }
 
 #[test]
 fn parse_scope_empty_segments() {
-    let scope = parse_scope("~/projects, , !.git", Some(HOME));
+    let scope = parse_scope("~/projects, , !.git", Some(HOME), PathFlavor::Posix);
     let home = HOME;
     assert_eq!(scope.include_paths, vec![format!("{home}/projects")]);
     assert_eq!(scope.exclude_patterns, vec![".git"]);
@@ -390,29 +390,99 @@ fn parse_scope_empty_segments() {
 
 #[test]
 fn parse_scope_bare_exclude_wildcard() {
-    let scope = parse_scope("!.*", Some(HOME));
+    let scope = parse_scope("!.*", Some(HOME), PathFlavor::Posix);
     assert_eq!(scope.exclude_patterns, vec![".*"]);
 }
 
 #[test]
 fn parse_scope_absolute_exclude_path() {
-    let scope = parse_scope("!/Users/test_user_4/Downloads", Some(HOME));
+    let scope = parse_scope("!/Users/test_user_4/Downloads", Some(HOME), PathFlavor::Posix);
     assert_eq!(scope.exclude_patterns, vec!["/Users/test_user_4/Downloads"]);
 }
 
 #[test]
 fn parse_scope_empty_input() {
-    let scope = parse_scope("", Some(HOME));
+    let scope = parse_scope("", Some(HOME), PathFlavor::Posix);
     assert!(scope.include_paths.is_empty());
     assert!(scope.exclude_patterns.is_empty());
 }
 
 #[test]
 fn parse_scope_whitespace_trimming() {
-    let scope = parse_scope("  ~/projects  ,  !node_modules  ", Some(HOME));
+    let scope = parse_scope("  ~/projects  ,  !node_modules  ", Some(HOME), PathFlavor::Posix);
     let home = HOME;
     assert_eq!(scope.include_paths, vec![format!("{home}/projects")]);
     assert_eq!(scope.exclude_patterns, vec!["node_modules"]);
+}
+
+// ── A Windows scope (#1354) ─────────────────────────────────────
+
+/// The Windows home folder, in the app spelling `host_home_dir` hands over.
+const WINDOWS_HOME: &str = "C:/Users/test_user_1";
+
+fn windows_includes(input: &str) -> Vec<String> {
+    let scope = parse_scope(input, Some(WINDOWS_HOME), PathFlavor::Windows);
+    assert!(scope.exclude_patterns.is_empty(), "{input}: {scope:?}");
+    scope.include_paths
+}
+
+/// Regression (#1354): every `\` was read as an escape and dropped, so `C:\Users\x` searched
+/// `C:Usersx`.
+#[test]
+fn a_windows_scope_keeps_its_native_separators() {
+    let segments = |input| split_scope_segments(input, PathFlavor::Windows);
+    assert_eq!(segments(r"C:\Users\x"), [r"C:\Users\x"]);
+    assert_eq!(segments(r"\\testnas.local\share\x"), [r"\\testnas.local\share\x"]);
+    // A trailing separator belongs to its folder, ❌ never to the comma after it.
+    assert_eq!(segments(r"C:\,D:\x\,E:\"), [r"C:\", r"D:\x\", r"E:\"]);
+    assert_eq!(segments(r"C:\"), [r"C:\"]);
+}
+
+/// The parsed paths are app paths, the spelling the index's rows and the router read.
+#[test]
+fn a_windows_scope_reads_as_app_paths() {
+    assert_eq!(windows_includes(r"C:\Users\x"), ["C:/Users/x"]);
+    assert_eq!(windows_includes("C:/Users/x"), ["C:/Users/x"]);
+    assert_eq!(
+        windows_includes(r"\\testnas.local\share\x"),
+        ["//testnas.local/share/x"]
+    );
+    assert_eq!(windows_includes(r"C:\, D:\x\"), ["C:/", "D:/x"]);
+    assert_eq!(windows_includes(r"~\Documents"), ["C:/Users/test_user_1/Documents"]);
+    assert_eq!(windows_includes("~"), ["C:/Users/test_user_1"]);
+    let scope = parse_scope(
+        r"D:\src, !D:\src\target, !node_modules, !*.tmp",
+        Some(WINDOWS_HOME),
+        PathFlavor::Windows,
+    );
+    assert_eq!(scope.include_paths, ["D:/src"]);
+    assert_eq!(scope.exclude_patterns, ["D:/src/target", "node_modules", "*.tmp"]);
+}
+
+/// Quotes are the escape on Windows, since `\` can't be one: a comma and either quote mark
+/// has a spelling, and a `\` inside quotes separates too.
+#[test]
+fn quotes_escape_in_a_windows_scope() {
+    assert_eq!(windows_includes(r#""C:\a,b\c", D:\x"#), ["C:/a,b/c", "D:/x"]);
+    assert_eq!(windows_includes(r#""C:\it's here""#), ["C:/it's here"]);
+    assert_eq!(windows_includes(r#"C:\a","b"#), ["C:/a,b"]);
+    let quote = |input| split_scope_segments(input, PathFlavor::Windows);
+    assert_eq!(quote(r#"'say "hi"'"#), [r#"say "hi""#]);
+}
+
+/// A plain Windows path stays as typed when re-spelled, so what an agent reads back is a path.
+#[test]
+fn a_plain_windows_value_needs_no_escaping() {
+    let escaped = |value| escape_scope_value(value, PathFlavor::Windows);
+    assert_eq!(escaped(r"C:\Users\x"), r"C:\Users\x");
+    assert_eq!(escaped("C:/a,b"), "\"C:/a,b\"");
+}
+
+/// macOS and Linux keep `\` as the escape it always was.
+#[test]
+fn a_posix_scope_still_escapes_with_a_backslash() {
+    let scope = parse_scope(r"/tmp/My\ Folder, /tmp/a\\b", None, PathFlavor::Posix);
+    assert_eq!(scope.include_paths, ["/tmp/My Folder", r"/tmp/a\b"]);
 }
 
 // ── split_scope_segments + parse_scope (property-based) ──────────
@@ -431,7 +501,7 @@ mod scope_proptests {
         /// the round-trip `segments.join(",") == input` holds.
         #[test]
         fn plain_input_round_trips(input in "[^,\"'\\\\]*") {
-            let segments = split_scope_segments(&input);
+            let segments = split_scope_segments(&input, PathFlavor::Posix);
             prop_assert_eq!(segments.len(), 1, "no commas → exactly 1 segment");
             prop_assert_eq!(&segments[0], &input, "the only segment must equal input");
             prop_assert_eq!(segments.join(","), input.clone(), "round-trip via join must match");
@@ -442,7 +512,7 @@ mod scope_proptests {
         /// comma count + 1.
         #[test]
         fn comma_count_matches_segment_count(input in "[^\"'\\\\]*") {
-            let segments = split_scope_segments(&input);
+            let segments = split_scope_segments(&input, PathFlavor::Posix);
             let comma_count = input.chars().filter(|&c| c == ',').count();
             prop_assert_eq!(
                 segments.len(),
@@ -455,19 +525,28 @@ mod scope_proptests {
         }
 
         /// An escaped value reads back as exactly one segment holding it, whatever it
-        /// holds: the MCP path door re-spells a scope's parts through this.
+        /// holds, on both platforms: the MCP path door re-spells a scope's parts through this.
         #[test]
-        fn an_escaped_value_reads_back_as_itself(value in ".*") {
-            let segments = split_scope_segments(&escape_scope_value(&value));
-            prop_assert_eq!(segments, vec![value]);
+        fn an_escaped_value_reads_back_as_itself(value in r#"(.|[,"'\\])*"#) {
+            for flavor in [PathFlavor::Posix, PathFlavor::Windows] {
+                let segments = split_scope_segments(&escape_scope_value(&value, flavor), flavor);
+                prop_assert_eq!(segments, vec![value.clone()], "{:?}", flavor);
+            }
+        }
+
+        /// Outside quotes, a Windows scope loses nothing but its commas.
+        #[test]
+        fn a_windows_scope_keeps_every_backslash(input in "[^\"']*") {
+            let segments = split_scope_segments(&input, PathFlavor::Windows);
+            prop_assert_eq!(segments.join(","), input);
         }
 
         /// `parse_scope` never panics, and the count of resolved
         /// include/exclude entries is bounded by the segment count.
         #[test]
         fn parse_scope_never_overcounts(input in ".*") {
-            let scope = parse_scope(&input, Some(HOME));
-            let segments = split_scope_segments(&input);
+            let scope = parse_scope(&input, Some(HOME), PathFlavor::Posix);
+            let segments = split_scope_segments(&input, PathFlavor::Posix);
             prop_assert!(
                 scope.include_paths.len() + scope.exclude_patterns.len() <= segments.len(),
                 "parse_scope produced more entries than segments: input={:?}, scope={:?}, segments={:?}",

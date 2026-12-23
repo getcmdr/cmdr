@@ -373,7 +373,7 @@ or a handler reads it. Handlers keep reading strings; the strings are the resolv
   unknown` ("couldn't check"), ❌ never as landing where its text says. The walk takes a slot of the list's
   destination-check gate (`held`), freed when the walk's thread ends (`agent/suggested_ops/DETAILS.md`).
 - **Which fields** is `fields(tool)`: for the crate's own tools (`create_folder`, `create_file`, `tag_items`) the crate's request types declare them (`cmdr_agent_tools::path_fields`, a `parent` a write target and the tag `paths` write sources), so a path field the door misses can't exist for those; for the app's tools, JSON pointers with `*` over arrays, plus a scope string (split and re-spelled by the search parser's own rules,
-  `cmdr_search::query::split_scope_segments` and `escape_scope_value`, so a quoted or `\,`-escaped part can't hide a
+  `cmdr_search::query::split_scope_segments` and `escape_scope_value`, read with this platform's flavor (`crates/cmdr-search/DETAILS.md` § "The scope text"), so a quoted or escaped part can't hide a
   `..`; `!` excludes; only absolute parts resolved, a `~name` staying a pattern) and `await`'s `value` under `condition: "path"`.
   `every_path_shaped_schema_property_is_a_declared_field` walks every schema for `path`, `paths`, `sourcePath`,
   `under`, `scope`, `parent`, and `destination`, so a new one is declared or listed as no app path with why (the memory tools' jailed
