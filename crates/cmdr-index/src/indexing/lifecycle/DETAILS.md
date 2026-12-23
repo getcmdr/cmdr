@@ -640,6 +640,12 @@ partial drive never re-walks covered ground, so its gap comes back through the b
 old watch recorded (`../watch/DETAILS.md` § "A watch that starts from now records where now is";
 `phases/tests/relaunch.rs::a_quiet_session_still_leaves_the_next_one_a_point_to_replay_from`).
 
+**Until the restart, the old root's events can't empty the index** (#553). The old watch reports its own root renamed
+away, and every path under it stats as "not found" while the drive is still mounted; the shared event gate drops that
+batch (`../reconcile/DETAILS.md` § "The delete gates"). Without it a completed drive reached its restart with no rows,
+so the restart truncated and rebuilt from nothing with every size gone, instead of the reconcile in place above. Both
+list every folder once; only one keeps the sizes on screen.
+
 **The restart is RECORDED in the critical section that takes the volume down, ❌ never a stop followed by a start.** A
 stop frees the slot, a user's disable landing in the gap finds nothing to veto, and the start after it would bring back
 a drive the user just turned off. So a `Running` volume publishes `ShuttingDown { restart: Some(at the new root) }` and

@@ -372,10 +372,9 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
         // boot disk), and the boot-disk scan excludes `/Volumes/` outright
         // (`scanner/exclusions.rs`), so no row reachable from here sits on a drive that
         // can leave the mount table. ❌ The moment verification runs for any other
-        // volume kind, gather these into a batch and send it the way
-        // `replay.rs::send_replay_deletes` does — a presence read AFTER the probes, then
-        // `deletes::batch_sent` — or a drive pulled mid-pass reaps its whole index and
-        // nothing marks the index for a rebuild.
+        // volume kind, gather these into a batch and send it through
+        // `deletes::send_event_batch`, which asks AFTER the probes, or a drive pulled
+        // mid-pass reaps its whole index and nothing marks the index for a rebuild.
         //
         // Detect stale entries (in DB but not on disk)
         for child in db_children {
