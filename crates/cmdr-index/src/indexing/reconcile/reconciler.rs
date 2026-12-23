@@ -79,7 +79,8 @@ use events::origin_dir;
 /// The shallow-anchor sweep window, re-exported for its out-of-module users:
 /// `manager::resume_or_scan` reseeds it from `meta` at index start,
 /// `scan_completion` restarts it whenever a full walk finishes, and `queries`
-/// reads the record for the volume status surface.
+/// reads the record (and the rescans still due) for the volume status surface.
+pub(in crate::indexing) use rescan::due::rescans_due;
 pub(in crate::indexing) use rescan::route::{
     SHALLOW_COALESCED_KEY, SHALLOW_RESCAN_MIN_INTERVAL, SHALLOW_SWEEP_AT_KEY, now_unix, record_sweep_completed,
     seed_from_meta, sweep_record,
@@ -335,9 +336,11 @@ impl EventReconciler {
     ///
     /// It decides the ground the reconciler may walk: never into a cover walk's
     /// in-flight ground (on any volume), and on a branch-watched one never outside
-    /// the covered branches. See `WatchScope::may_walk`.
+    /// the covered branches. See `WatchScope::may_walk`. It also makes this THE
+    /// volume's reconciler: its queue is the one `rescan::due` answers from.
     pub(crate) fn within(&mut self, scope: crate::indexing::watch::branches::WatchScope) -> &mut Self {
         self.scope = Some(scope);
+        rescan::due::publish(&self.volume_id, &self.pending_rescans, &self.active_rescan_path);
         self
     }
 

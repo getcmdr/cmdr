@@ -1309,7 +1309,7 @@ The per-drive freshness UX drives any drive through three thin `commands/indexin
 SMB/MTP/ local-external routing lives in `../transports/CLAUDE.md`. `enable`/`rescan` return `EnableIndexingOutcome`
 (`{ status: "started" }` or, for SMB, `{ status: "refused", reason: DriveIndexRefusal }`). The per-volume status IPC
 (`get_volume_index_status_by_id`, for the dropdown rows) builds
-`VolumeIndexStatus { volume_id, enabled, freshness, scan_completed_at, scan_duration_ms, coalesced_signals_since_sweep, next_sweep_due_at, live_watch }`:
+`VolumeIndexStatus { volume_id, enabled, freshness, scan_completed_at, scan_duration_ms, coalesced_signals_since_sweep, rescans_due, next_sweep_due_at, live_watch }`:
 freshness from the registry, the scan facts from the persisted `meta`. `enabled: false` + `freshness: None` is gray. The
 path→volume resolution feeding these lives in `../paths/CLAUDE.md`.
 
