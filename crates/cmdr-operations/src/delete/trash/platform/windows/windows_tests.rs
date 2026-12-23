@@ -358,8 +358,13 @@ fn sparse_file(dir: &Path, name: &str, len: u64) -> Option<PathBuf> {
     sparse_of_len(&file, len).then_some(file)
 }
 
-/// The Recycle Bin limit of the drive `dir` sits on, as `bin.rs` reads it.
+/// The Recycle Bin limit of the drive `dir` sits on, as `bin.rs` reads it. Recycles a file first:
+/// Windows writes the limit at a drive's first recycle, and it's twice what `bin.rs` takes before
+/// that, so another test's first recycle would otherwise move the line under this one.
 fn bin_limit(dir: &Path) -> u64 {
+    let settles = dir.join("settles-the-limit.txt");
+    fs::write(&settles, "x").unwrap();
+    drop(recycled(&settles));
     bin::limit_of(&PathBuf::from(dir.to_string_lossy().replace('/', "\\"))).expect("a fixed drive has a bin limit")
 }
 
