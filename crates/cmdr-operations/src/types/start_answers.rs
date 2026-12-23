@@ -255,7 +255,8 @@ pub enum SkipCause {
     Protected,
     /// An agent's transfer meets a link it would have to follow (a move across volumes, or a
     /// destination that can't hold links), and never dereferences one inside a tree: it stays
-    /// where it is.
+    /// where it is. Also a link whose target is gone, which any transfer that follows links
+    /// leaves out.
     Link,
     /// A move found it Locked and left it in place.
     Locked,

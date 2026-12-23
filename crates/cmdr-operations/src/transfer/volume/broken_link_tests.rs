@@ -25,7 +25,9 @@ use super::{copy_volumes_with_progress, move_volumes_with_progress};
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
-use crate::types::{ConflictResolution, SourceItemOutcome, VolumeCopyConfig, WriteCompleteEvent, WriteOperationError};
+use crate::types::{
+    ConflictResolution, SkipCause, SourceItemOutcome, VolumeCopyConfig, WriteCompleteEvent, WriteOperationError,
+};
 
 /// The two transfers that can meet one.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -204,6 +206,34 @@ async fn a_picked_broken_link_is_left_out_and_the_rest_arrives() {
             assert_eq!(tmp.join("plain.txt").exists(), verb == Verb::Copy, "{what}");
         }
     }
+}
+
+/// The skip list an agent reads names it, picked or deep: a count alone says nothing it
+/// can act on.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_skip_list_names_a_broken_link() {
+    let tmp = planted();
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let result = copy_volumes_with_progress(
+        Arc::new(CollectorEventSink::new()),
+        "op-skip-list",
+        &state,
+        local(&tmp),
+        &crate::testing::app_path_bufs(["/gone", "/tree"]),
+        share().await,
+        app_path!("/inbox"),
+        &VolumeCopyConfig::default(),
+    )
+    .await;
+
+    assert!(result.is_ok(), "{result:?}");
+    let mut named: Vec<_> = state.skips.snapshot().items;
+    named.sort_by(|a, b| a.path.cmp(&b.path));
+    assert_eq!(named.len(), 2, "{named:?}");
+    assert!(named.iter().all(|item| item.reason == SkipCause::Link), "{named:?}");
+    assert_eq!(named[0].path, "/gone");
+    assert!(named[1].path.ends_with("/tree/sub/gone"), "{named:?}");
 }
 
 /// Picked alone, it's a finished operation that landed nothing.

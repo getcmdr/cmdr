@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
+use super::super::super::types::SkipCause;
 use super::super::retry;
 use super::super::staged_write::{CutOffLanding, StagedWrite, WriteStaging, announce_app_on};
 use super::super::transfer_driver::FileProgress;
@@ -552,9 +553,11 @@ impl FileRun<'_> {
                 OutageEnd::Cancelled => ControlFlow::Break(Err(volume_outage::cancelled()).at_source(self.source_app)),
                 // A link whose target is gone has no contents to copy: the typed
                 // skip, ❌ never the end of the transfer (#2287).
-                OutageEnd::NotWaitable if self.leads_nowhere(&error).await => ControlFlow::Break(
-                    Err(VolumeError::NoContent(failed_path_text(self.source_app))).at_source(self.source_app),
-                ),
+                OutageEnd::NotWaitable if self.leads_nowhere(&error).await => {
+                    let link = failed_path_text(self.source_app);
+                    self.state.skips.record(link.clone(), SkipCause::Link);
+                    ControlFlow::Break(Err(VolumeError::NoContent(link)).at_source(self.source_app))
+                }
                 OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable => {
                     ControlFlow::Break(Err(PathedVolumeError::new(PathRole::Source, self.source_app, error)
                         .with_lost_connection(connection_lost)))
@@ -641,17 +644,15 @@ impl FileRun<'_> {
     }
 
     /// Whether an open that failed with `error` met a link whose target is GONE:
-    /// the source said nothing is there, while the link itself still stands. A
-    /// source that vanished answers `NotFound` to both, and a target that's
-    /// there but won't open (no permission, a lost connection, a loop) never
-    /// answers `NotFound`, so both stay failures. Asked only on a failure, so an
-    /// ordinary transfer pays nothing for it.
+    /// nothing is there, while the link itself still stands. A source that vanished
+    /// has no link left either, and a target that won't open (no permission, a lost
+    /// connection) never answers `NotFound`, so both stay failures.
     async fn leads_nowhere(&self, error: &VolumeError) -> bool {
-        matches!(error, VolumeError::NotFound(_))
-            && matches!(
-                self.source_volume.entry_kind(self.source_app).await,
-                Ok(EntryKind::Symlink)
-            )
+        let gone = matches!(error, VolumeError::NotFound(_));
+        gone && matches!(
+            self.source_volume.entry_kind(self.source_app).await,
+            Ok(EntryKind::Symlink)
+        )
     }
 
     /// A cut-off landing whose wait ended without the destination: settled by
