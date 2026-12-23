@@ -51,7 +51,7 @@
   "@fileOperations.delete.cloudOnlineOnlyHandedBack": {
     "sourceHash": "04a6895"
   },
-  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {壓縮檔裡沒有資源回收筒。} other {壓縮檔裡沒有垃圾桶。}}",
+  "fileOperations.delete.archiveWarningStrong": "{platform, select, windows {封存檔裡沒有資源回收筒。} other {封存檔裡沒有垃圾桶。}}",
   "@fileOperations.delete.archiveWarningStrong": {
     "sourceHash": "423ca00"
   },
@@ -635,11 +635,11 @@
   "@fileOperations.transferProgress.rollbackUnavailableSameVolumeTooltip": {
     "sourceHash": "a182b8a"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "這裡沒有可以復原的東西。Cmdr 會在最後一次重寫整個壓縮檔，所以「取消」會讓它原封不動。",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": "這裡沒有可以復原的東西。Cmdr 會在最後一次重寫整個封存檔，所以「取消」會讓它原封不動。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveRewriteTooltip": {
     "sourceHash": "1705cab"
   },
-  "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "這裡沒有可以復原的東西。Cmdr 要等這些項目全部解壓縮出來，才會把它們從壓縮檔中移除，所以「取消」會讓壓縮檔保持原樣。已經解壓縮出來的項目會以副本的形式留在目標位置。",
+  "fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": "這裡沒有可以復原的東西。Cmdr 要等這些項目全部解壓縮出來，才會把它們從封存檔中移除，所以「取消」會讓封存檔保持原樣。已經解壓縮出來的項目會以副本的形式留在目標位置。",
   "@fileOperations.transferProgress.rollbackUnavailableArchiveMoveOutTooltip": {
     "sourceHash": "ad17dc7"
   },
@@ -1015,7 +1015,7 @@
   "@fileOperations.transferProgress.conflictRollback": {
     "sourceHash": "c591f55"
   },
-  "fileOperations.operationConflict.context": "{hasDestination, select, yes {{type, select, copy {正在複製到「{destination}」} move {正在移動到「{destination}」} archive_edit {正在編輯「{destination}」} other {正在「{destination}」中處理}}} other {{type, select, copy {正在複製} move {正在移動} archive_edit {正在編輯壓縮檔} other {正在作業}}}}",
+  "fileOperations.operationConflict.context": "{hasDestination, select, yes {{type, select, copy {正在複製到「{destination}」} move {正在移動到「{destination}」} archive_edit {正在編輯「{destination}」} other {正在「{destination}」中處理}}} other {{type, select, copy {正在複製} move {正在移動} archive_edit {正在編輯封存檔} other {正在作業}}}}",
   "@fileOperations.operationConflict.context": {
     "sourceHash": "ff68b4d"
   },
@@ -1495,7 +1495,7 @@
   "@fileOperations.archivePassword.retryMessage": {
     "sourceHash": "3d62c0c"
   },
-  "fileOperations.archivePassword.inputAria": "壓縮檔密碼",
+  "fileOperations.archivePassword.inputAria": "封存檔密碼",
   "@fileOperations.archivePassword.inputAria": {
     "sourceHash": "3c652b7"
   },

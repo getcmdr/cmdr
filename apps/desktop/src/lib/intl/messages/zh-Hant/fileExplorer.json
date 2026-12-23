@@ -1,5 +1,5 @@
 {
-  "fileExplorer.archiveEnterMenu.ariaLabel": "開啟壓縮檔或套件",
+  "fileExplorer.archiveEnterMenu.ariaLabel": "開啟封存檔或套件",
   "@fileExplorer.archiveEnterMenu.ariaLabel": {
     "sourceHash": "df385c5"
   },
@@ -937,11 +937,11 @@
   "@fileExplorer.readOnly.deleteMessage": {
     "sourceHash": "a456b51"
   },
-  "fileExplorer.readOnly.archiveTitle": "唯讀壓縮檔",
+  "fileExplorer.readOnly.archiveTitle": "唯讀封存檔",
   "@fileExplorer.readOnly.archiveTitle": {
     "sourceHash": "56ff9e9"
   },
-  "fileExplorer.readOnly.archiveMessage": "Cmdr 可以瀏覽和解壓縮 tar 與 7z 壓縮檔，但只有 zip 壓縮檔可以編輯。",
+  "fileExplorer.readOnly.archiveMessage": "Cmdr 可以瀏覽和解壓縮 tar 與 7z 封存檔，但只有 zip 壓縮檔可以編輯。",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
   },

@@ -801,7 +801,7 @@
   "@settings.fileOperations.defaultConflictPolicy.opt.stop": {
     "sourceHash": "5d74b49"
   },
-  "settings.archives.card.archives": "壓縮檔",
+  "settings.archives.card.archives": "封存檔",
   "@settings.archives.card.archives": {
     "sourceHash": "e404aa8"
   },
@@ -809,7 +809,7 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "壓縮檔",
+  "settings.archives.zip.label": "封存檔",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
   },
@@ -2900,7 +2900,7 @@
   "@settings.behavior.openTerminalHereToastSeen.keywords": {
     "sourceHash": "a7e75dc"
   },
-  "settings.section.archives": "壓縮檔",
+  "settings.section.archives": "封存檔",
   "@settings.section.archives": {
     "sourceHash": "e404aa8"
   },
@@ -3392,11 +3392,11 @@
   "@settings.summary.navigationAndFileOps": {
     "sourceHash": "68e38d0"
   },
-  "settings.summary.archives": "製作 zip 和 7z 壓縮檔：格式和壓縮層級。",
+  "settings.summary.archives": "製作 zip 和 7z 封存檔：格式和壓縮層級。",
   "@settings.summary.archives": {
     "sourceHash": "50a9931"
   },
-  "settings.summary.openingFiles": "在壓縮檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
+  "settings.summary.openingFiles": "在封存檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
   "@settings.summary.openingFiles": {
     "sourceHash": "9439c22"
   },

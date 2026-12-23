@@ -755,11 +755,11 @@
   "@errors.listing.isADirectory.suggestion": {
     "sourceHash": "fcf6f9d"
   },
-  "errors.listing.archiveUnreadable.title": "無法開啟這個壓縮檔",
+  "errors.listing.archiveUnreadable.title": "無法開啟這個封存檔",
   "@errors.listing.archiveUnreadable.title": {
     "sourceHash": "939ba84"
   },
-  "errors.listing.archiveUnreadable.explanation": "這個檔案看起來是壓縮檔，但 Cmdr 讀不到裡面的內容。它可能已經損壞、加了密，或是 Cmdr 還無法開啟的壓縮格式。",
+  "errors.listing.archiveUnreadable.explanation": "這個檔案看起來是封存檔，但 Cmdr 讀不到裡面的內容。它可能已經損壞、加了密，或是 Cmdr 還無法開啟的封存檔格式。",
   "@errors.listing.archiveUnreadable.explanation": {
     "sourceHash": "b1e7d8b"
   },
@@ -815,11 +815,11 @@
   "@errors.listing.missingArchivePart.suggestion": {
     "sourceHash": "4aee6a5"
   },
-  "errors.listing.archiveNeedsPassword.title": "這個壓縮檔需要密碼",
+  "errors.listing.archiveNeedsPassword.title": "這個封存檔需要密碼",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
   },
-  "errors.listing.archiveNeedsPassword.explanation": "這個壓縮檔受到保護，在你解鎖之前，裡面的內容會一直鎖著。",
+  "errors.listing.archiveNeedsPassword.explanation": "這個封存檔受到保護，在你解鎖之前，裡面的內容會一直鎖著。",
   "@errors.listing.archiveNeedsPassword.explanation": {
     "sourceHash": "f566496"
   },
@@ -2497,7 +2497,7 @@
   "@errors.mutation.volumeGone": {
     "sourceHash": "2d24729"
   },
-  "errors.mutation.archiveNotEditable": "Cmdr 現在無法開啟這個壓縮檔來編輯。",
+  "errors.mutation.archiveNotEditable": "Cmdr 現在無法開啟這個封存檔來編輯。",
   "@errors.mutation.archiveNotEditable": {
     "sourceHash": "47c44dd"
   },
@@ -2505,19 +2505,19 @@
   "@errors.mutation.archiveReadOnly": {
     "sourceHash": "a636f2a"
   },
-  "errors.mutation.renameOutOfArchive": "重新命名沒辦法把項目搬出壓縮檔。請改用「移動」。",
+  "errors.mutation.renameOutOfArchive": "重新命名沒辦法把項目搬出封存檔。請改用「移動」。",
   "@errors.mutation.renameOutOfArchive": {
     "sourceHash": "5e82283"
   },
-  "errors.mutation.renameAcrossArchives": "重新命名沒辦法把項目從一個壓縮檔搬到另一個。請改用「移動」。",
+  "errors.mutation.renameAcrossArchives": "重新命名沒辦法把項目從一個封存檔搬到另一個。請改用「移動」。",
   "@errors.mutation.renameAcrossArchives": {
     "sourceHash": "89b3231"
   },
-  "errors.mutation.archiveEditNotReady": "Cmdr 還在啟動，所以壓縮檔編輯還沒準備好。",
+  "errors.mutation.archiveEditNotReady": "Cmdr 還在啟動，所以封存檔編輯還沒準備好。",
   "@errors.mutation.archiveEditNotReady": {
     "sourceHash": "1a71ae7"
   },
-  "errors.mutation.archiveEditCouldntStart": "這次壓縮檔編輯沒能開始。",
+  "errors.mutation.archiveEditCouldntStart": "這次封存檔編輯沒能開始。",
   "@errors.mutation.archiveEditCouldntStart": {
     "sourceHash": "c67e249"
   },
@@ -2661,7 +2661,7 @@
   "@errors.volume.ioError": {
     "sourceHash": "59e7d6a"
   },
-  "errors.volume.needsPassword": "這個壓縮檔有密碼保護。",
+  "errors.volume.needsPassword": "這個封存檔有密碼保護。",
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
   },
