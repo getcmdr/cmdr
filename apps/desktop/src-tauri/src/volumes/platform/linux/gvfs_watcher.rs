@@ -15,7 +15,7 @@ use cmdr_fs::log_private::LogPrivate;
 use futures_util::{Stream, StreamExt};
 use log::{debug, error, info};
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::time::Duration;
 
 /// Who sends the mount signals: `gvfsd`, on the session bus.
@@ -40,6 +40,12 @@ const LOOKS: [Duration; 3] = [Duration::ZERO, Duration::from_millis(250), Durati
 /// The running watch, kept until [`stop_gvfs_watcher`].
 static WATCH: Mutex<Option<tauri::async_runtime::JoinHandle<()>>> = Mutex::new(None);
 
+/// The folder the running watch reads.
+static FOLDER: OnceLock<Arc<ShareFolder>> = OnceLock::new();
+
+/// What waits for the watch's first read.
+static FIRST_READ: FirstRead = FirstRead::new();
+
 /// Starts watching for GVFS shares on a background task. Where there's no session bus,
 /// there's no GVFS either: that's logged once, and nothing is watched.
 pub(super) fn start_gvfs_watcher() {
@@ -55,9 +61,10 @@ pub(super) fn stop_gvfs_watcher() {
 }
 
 async fn watch_gvfs(gvfs_dir: String) {
-    let folder = Arc::new(ShareFolder::new(gvfs_dir));
+    let folder = Arc::clone(FOLDER.get_or_init(|| Arc::new(ShareFolder::new(gvfs_dir))));
     // What's mounted already is discovery's to register, so it's no news here.
     on_blocking_pool(&folder, ShareFolder::take_stock).await;
+    FIRST_READ.done();
     match keep_watching(subscribe, || look_and_connect(&folder)).await {
         Ok(()) => info!("Stopped watching for GVFS shares: the session bus closed and didn't come back"),
         Err(why) => info!("Not watching for GVFS shares: {why}"),
@@ -96,6 +103,39 @@ where
     }
 }
 
+/// Runs `pass` once the watch has read which shares were mounted before Cmdr started, or right away
+/// when it has. For what startup does with every mounted share: it can't wait for that read, which
+/// a frozen `gvfsd-fuse` never answers.
+pub(crate) fn once_late_shares_are_known(pass: impl FnOnce() + Send + 'static) {
+    FIRST_READ.then(Box::new(pass));
+}
+
+type Pass = Box<dyn FnOnce() + Send>;
+
+/// The passes waiting for the first read, or `None` once it's done.
+struct FirstRead(Mutex<Option<Vec<Pass>>>);
+
+impl FirstRead {
+    const fn new() -> Self {
+        Self(Mutex::new(Some(Vec::new())))
+    }
+
+    fn then(&self, pass: Pass) {
+        if let Some(waiting) = &mut *self.0.lock_ignore_poison() {
+            waiting.push(pass);
+            return;
+        }
+        pass();
+    }
+
+    fn done(&self) {
+        let waiting = self.0.lock_ignore_poison().take();
+        for pass in waiting.into_iter().flatten() {
+            pass();
+        }
+    }
+}
+
 /// Why there's nothing to hear about GVFS shares on.
 #[derive(Debug, thiserror::Error)]
 enum NoSignals {
@@ -113,14 +153,19 @@ async fn subscribe() -> Result<impl Stream<Item = ()> + Unpin, NoSignals> {
     Ok(signals.await??)
 }
 
-/// Looks at the folder, and connects directly to each share that came.
+/// Looks at the folder. The server of a share that came joins the Servers list, and the share gets
+/// Cmdr's direct connection.
 async fn look_and_connect(folder: &Arc<ShareFolder>) {
     let came = on_blocking_pool(folder, ShareFolder::look).await.unwrap_or_default();
+    if !came.is_empty() {
+        // Whoever mounted it, as for a CIFS share (`watcher.rs`). No network.
+        std::thread::spawn(crate::network::manual_servers::remember_mounted_servers);
+    }
     if !crate::file_system::is_direct_smb_enabled() {
         return;
     }
     for path in came {
-        tauri::async_runtime::spawn(try_direct_connection(Arc::clone(folder), path));
+        tauri::async_runtime::spawn(try_direct_connection(path));
     }
 }
 
@@ -128,10 +173,9 @@ async fn look_and_connect(folder: &Arc<ShareFolder>) {
 /// mounts (`volumes/platform/lifecycle.rs`): best-effort, and from what this run already
 /// knows, since a mount is no request to sign in.
 ///
-/// ❗ Nothing else would make this connection: the pane-open upgrade reads the mount table,
-/// which has no GVFS share. A copy waiting for a share that was unmounted needs it too, since
-/// it carries on only once a direct connection serves the share again.
-async fn try_direct_connection(folder: Arc<ShareFolder>, path: String) {
+/// ❗ Not left to the pane-open upgrade: a copy waiting for a share that was unmounted needs it
+/// too, since it carries on only once a direct connection serves the share again.
+async fn try_direct_connection(path: String) {
     let Some(share) = super::get_smb_mount_info(&path) else {
         return;
     };
@@ -145,7 +189,18 @@ async fn try_direct_connection(folder: Arc<ShareFolder>, path: String) {
         crate::network::smb_server_address::CredentialLookup::SessionOnly,
     )
     .await;
-    on_blocking_pool(&folder, move |folder| folder.drop_if_gone(&path)).await;
+}
+
+/// Lets go of the GVFS share at `mount_path` if it unmounted while a direct connection to it was
+/// being made. Nothing for any other mount. Returns at once: letting go waits for the session.
+pub(crate) fn let_go_if_unmounted(mount_path: &str) {
+    if !super::is_gvfs_share(mount_path) {
+        return;
+    }
+    if let Some(folder) = FOLDER.get().cloned() {
+        let path = mount_path.to_string();
+        tauri::async_runtime::spawn_blocking(move || folder.drop_if_gone(&path));
+    }
 }
 
 /// Runs `job` off the async runtime: a dead share can block a read of the folder, and
@@ -217,6 +272,8 @@ async fn look_after_signals<Looked: Future<Output = ()>>(
 /// GVFS's folder, and the SMB shares it held at the last read.
 struct ShareFolder {
     dir: String,
+    /// `gvfs_shares::read`, except where a test stands in for a frozen `gvfsd-fuse`.
+    read: fn(&str) -> Option<BTreeSet<String>>,
     known: Mutex<BTreeSet<String>>,
 }
 
@@ -224,6 +281,7 @@ impl ShareFolder {
     fn new(dir: String) -> Self {
         Self {
             dir,
+            read: super::gvfs_shares::read,
             known: Mutex::new(BTreeSet::new()),
         }
     }
@@ -232,7 +290,9 @@ impl ShareFolder {
     fn take_stock(&self) {
         if let Some(current) = self.read() {
             debug!("Initial GVFS SMB mounts: {} entries", current.len());
-            *self.known.lock_ignore_poison() = current;
+            let mut known = self.known.lock_ignore_poison();
+            super::gvfs_shares::note_listed(&current);
+            *known = current;
         }
     }
 
@@ -243,6 +303,7 @@ impl ShareFolder {
         let Some(current) = self.read() else {
             return Vec::new();
         };
+        super::gvfs_shares::note_listed(&current);
         if current == *known {
             return Vec::new();
         }
@@ -278,7 +339,7 @@ impl ShareFolder {
     }
 
     fn read(&self) -> Option<BTreeSet<String>> {
-        super::gvfs_shares::read(&self.dir)
+        (self.read)(&self.dir)
     }
 }
 

@@ -38,6 +38,8 @@ const _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
 const _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
 const _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
 const _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
+const _: fn(&str) = let_go_if_unmounted;
+const _: fn(fn()) = once_late_shares_are_known;
 const _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
 const _: fn() -> SmbMounts = smb_mounts;
 const _: fn() -> MountRows = mount_rows;
@@ -132,6 +134,16 @@ pub(crate) use imp::smb_mount_info_at;
 
 /// Every SMB mount in the table, `None` when the table can't be read (❌ never read as "none").
 pub(crate) use imp::smb_mounts;
+
+/// Runs what startup does with every mounted share once more, when the shares the mount table
+/// doesn't list are known (Linux: GVFS's, whose first read startup can't wait for). Never runs it
+/// where the table lists them all.
+pub(crate) use imp::once_late_shares_are_known;
+
+/// Lets go of the share at `mount_path` if it unmounted while a direct connection to it was being
+/// made, where the unmount's own event can't be relied on to come after the connection (Linux:
+/// GVFS). Returns at once.
+pub(crate) use imp::let_go_if_unmounted;
 
 /// The whole mount table, another account's mounts included, `None` when it can't be read.
 pub(crate) use imp::mount_rows;

@@ -61,6 +61,12 @@ pub(crate) const NETWORK_FS_TYPE: &str = "smbfs";
 /// default: the stated assumption.
 pub(crate) const LOCAL_DISK_CASE_SENSITIVE: bool = false;
 
+/// Nothing comes late: the mount table lists every share.
+pub(crate) fn once_late_shares_are_known(_pass: impl FnOnce() + Send + 'static) {}
+
+/// Every unmount has its own event, which takes the volume with it.
+pub(crate) fn let_go_if_unmounted(_mount_path: &str) {}
+
 /// One local root volume owns every local path here, `~`-rooted ones included.
 pub(crate) fn local_volume_id_for_path(_path: &str) -> String {
     DEFAULT_VOLUME_ID.to_string()

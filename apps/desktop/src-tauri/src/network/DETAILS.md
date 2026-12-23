@@ -383,7 +383,7 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   `already_mounted`, whoever mapped it. Disconnect (`os_mount::unmount_host_shares`) takes every letter mapped to the
   server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too. Windows has no SMB
   mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
-  mapped letters here, the mount table elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
+  mapped letters here, the mount table and GVFS's list elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
   (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `file_system/volume/eject/platform/windows.rs`); a share
   with no letter lets go of its UNC root instead.
 - **The direct session sits at the letter's root** (`Z:/`, `wnet_rules::drive_root`): `cmdr-smb`'s path conversion
@@ -468,11 +468,13 @@ launch and on every network action) leaves it out of the list too.
 
 `remember_mounted_servers` (`manual_servers_mounted.rs`) saves the SERVER of every SMB share the kernel has mounted
 (Finder's, `mount_smbfs`'s, anyone's) that no store knows yet, so it shows in the Servers list and stays there after the
-share unmounts. It runs at launch (not under E2E: `may_adopt_preexisting_network_mounts`) and on every mount event (the
-macOS and Windows `lifecycle::handle_volume_mounted`, Linux's mount-table watcher), off the calling thread.
+share unmounts. It runs at launch (not under E2E: `may_adopt_preexisting_network_mounts`; on Linux once more when the
+GVFS shares are known) and on every mount event (the macOS and Windows `lifecycle::handle_volume_mounted`, Linux's
+mount-table watcher and GVFS watch), off the calling thread.
 
 - **Only the server, ❌ never a share**: a share the person never opened in Cmdr is no history (§ "Saved SMB shares").
-- **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share),
+- **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share; on
+  Linux the GVFS shares its watch last saw are in it too),
   both stores, and `fresh_discovered_hosts`. A server any manual entry or share-history row already is (by
   `SmbServer::is`) is skipped, and the write re-checks by id under `STORE_LOCK`, so passes are idempotent.
 - **Keyed by the mount's own spelling, port included**, ❌ never by `smb_share_parent::made_host`'s resolved address,

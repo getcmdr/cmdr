@@ -2,7 +2,8 @@
 //!
 //! ❗ `gvfsd-fuse` serves that folder, so reading it blocks for as long as that daemon is frozen.
 //! [`read`] is the raw read, for a thread that may wait forever (the GVFS watch's own).
-//! Everyone else asks [`is_mounted`] or [`mounted`], which give up after [`READ_LIMIT`].
+//! Everyone else asks [`is_mounted`] or [`mounted`], which give up after [`READ_LIMIT`], or
+//! [`last_listed`], which reads nothing.
 
 use std::collections::BTreeSet;
 use std::io;
@@ -46,6 +47,27 @@ pub(super) fn read(dir: &str) -> Option<BTreeSet<String>> {
             None
         }
     }
+}
+
+/// The share folders the GVFS watch found at its last read.
+static LAST_LISTED: Mutex<BTreeSet<String>> = Mutex::new(BTreeSet::new());
+
+/// The share folders GVFS listed when its watch last read them, none before its first read. Never
+/// blocks, so it's the answer for a caller that can't wait at all: startup, and a pane opening a
+/// folder. It trails the truth by however long the watch takes to hear of a change.
+pub(crate) fn last_listed() -> BTreeSet<String> {
+    LAST_LISTED.lock_ignore_poison().clone()
+}
+
+/// Keeps what the watch just read for [`last_listed`].
+pub(super) fn note_listed(shares: &BTreeSet<String>) {
+    LAST_LISTED.lock_ignore_poison().clone_from(shares);
+}
+
+/// Takes a share Cmdr itself unmounted out of [`last_listed`], ahead of the watch: whoever waited
+/// for that unmount asks next whether the server still has a share mounted.
+pub(crate) fn note_unmounted(share_root: &str) {
+    LAST_LISTED.lock_ignore_poison().remove(share_root);
 }
 
 /// Whether GVFS still has the share at `share_root` mounted, by its folder being listed. `None`

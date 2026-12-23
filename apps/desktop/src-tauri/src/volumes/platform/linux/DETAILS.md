@@ -77,7 +77,10 @@ covers a share anyone mounts or unmounts, Cmdr included.
   whoever unmounts, so a copy over it waits ("Waiting for public to come back…") and carries on only once a direct
   session serves the share again (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Waiting out a volume that went
   away"). Without the connection on mount, a share remounted in the file manager would stay on the slow mount, and the
-  copy would wait out its 15 minutes. `drop_if_gone` lets go of a connection that lands after its share unmounted.
+  copy would wait out its 15 minutes. `let_go_if_unmounted` lets go of a connection that lands after its share
+  unmounted, whichever path made it.
+- **Its server joins the Servers list**, as a CIFS share's does (`network/DETAILS.md` § "Servers behind mounted
+  shares").
 - **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
   the bus and takes every share along, with nothing left to send a signal (gvfs 1.54.4, `dbus-daemon` killed and
   started again: the folder emptied, and the next `gio mount` started a new `gvfsd`, 2026-12-23).
@@ -100,6 +103,13 @@ share folder blocks for as long as the share's server is silent. `gvfs_shares.rs
 - **Someone acting on a share** (an eject, a mount, a server's Disconnect) reads it fresh under a 1 s limit
   (`is_mounted`, `mounted`). While an abandoned read is still stuck, the next one answers "couldn't tell" at once, so a
   frozen daemon costs one second and one thread, however often someone asks.
+- **Anyone who can't wait at all** reads nothing: `last_listed` is what the watch saw last, and `smb_mounts` answers from
+  it beside `/proc/mounts`. Startup asks it, and so does a pane each time it opens a folder.
+
+So at launch `smb_mounts` knows no GVFS share yet. What startup does with every mounted share (its server joins the
+Servers list, and the share gets the direct connection) runs again through `once_late_shares_are_known` when the first
+read is done, however long that takes. A share Cmdr itself unmounted leaves `last_listed` at once (`note_unmounted`):
+whoever waited for it asks right after whether its server still has a share mounted.
 
 Reading means LISTING the folder. ❌ Never `stat` a share's path to learn whether it's mounted: the kernel goes on
 answering for it for about a second after it's gone (gvfs 1.54.4, 2026-12-23).

@@ -588,6 +588,7 @@ pub(crate) async fn resolve_and_register_smb_volume(
             account = LogPrivate::user(&account),
         ),
     }
+    crate::volumes::let_go_if_unmounted(mount_path);
 }
 
 /// Hands the share under `volume_id` back to the macOS mount it rides on, when a

@@ -33,7 +33,7 @@ mounted).
 - **GVFS shares never reach the table, and inotify can't see them**: GVFS's mount tracker (D-Bus) says when to look.
   DETAILS § "Watching GVFS shares".
 - **❌ Never read the GVFS folder, or `stat` a share in it, outside `gvfs_shares.rs`**: a frozen `gvfsd-fuse` or a dead
-  server never answers. DETAILS § "Who may read the GVFS folder".
+  server never answers. `smb_mounts` reads neither. DETAILS § "Who may read the GVFS folder".
 - **An unreadable mount table or GVFS folder is `None`, ❌ never empty**: read as empty, it unmounts every volume.
 - **The watchers register with `register_if_absent`**, ❌ never `register`, which would put the slow mount back over a
   share's direct session.
