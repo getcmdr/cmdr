@@ -14,7 +14,9 @@ Each line: the question the seam asks, its trait file, who answers it in Cmdr, a
   `cmdr-fs`'s shared fallback, ❌ never a `Handle::current()` captured at build (it would orphan every op admitted onto
   a runtime torn down later).
 - **Which volume serves an id or a path**: `OperationVolumes` (`volumes.rs`), with the rollback planner's `VolumeLookup`
-  as its supertrait. App: `operations_host/volumes.rs` over the `VolumeManager` and `unregistered_volumes`. Required.
+  as its supertrait. It also says which network share a path is on (`share_at`) and puts one on its direct connection
+  (`connect_share`), or why not; the defaults know no shares. App: `operations_host/volumes.rs` over the `VolumeManager`
+  and `unregistered_volumes`. Required.
 - **Engine-wide facts**: `EngineEvents` (`events.rs`), its error reports as `OperationErrorReport` (`error_report.rs`).
   App: `operations_host/events.rs` (Tauri emits through `operations_host/wire.rs`, `priority::transfers`, PostHog,
   `log_error!`). Required.

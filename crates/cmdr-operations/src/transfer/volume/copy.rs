@@ -297,6 +297,7 @@ impl crate::Operations {
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );
+        state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_source_volume_id = source_volume_id.clone();
         let journal_dest_volume_id = dest_volume_id.clone();
 

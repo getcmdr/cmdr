@@ -255,7 +255,8 @@ async fn a_hidden_link_back_up_refuses_the_delete_before_anything_is_removed() {
         .await;
 
         assert!(
-            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/sub/up")),
+            matches!(&result, Err(super::super::types::WriteOperationError::LinkLeadsBack { path, leads_to })
+                if path.ends_with("project/sub/up") && !leads_to.ends_with("project")),
             "{ids:?}: names the link, on the first lap: {result:?}"
         );
         assert!(
@@ -323,7 +324,7 @@ async fn a_selected_hidden_link_back_up_refuses_as_a_loop() {
         .await;
 
         assert!(
-            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/up")),
+            matches!(&result, Err(super::super::types::WriteOperationError::LinkLeadsBack { path, .. }) if path.ends_with("project/up")),
             "{ids:?}, previewed {previewed}: {result:?}"
         );
         assert!(
@@ -425,7 +426,7 @@ async fn a_selected_hidden_link_back_up_a_pane_listing_calls_a_folder_is_named_i
         .await;
 
         assert!(
-            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/up")),
+            matches!(&result, Err(super::super::types::WriteOperationError::LinkLeadsBack { path, .. }) if path.ends_with("project/up")),
             "{ids:?}: {result:?}"
         );
         assert!(

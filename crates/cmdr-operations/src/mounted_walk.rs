@@ -80,6 +80,17 @@ pub(crate) async fn is_hidden_link_back_up(
     .await
 }
 
+/// What `read` makes of the file the volume opens for `path`, on the blocking pool; `None` where
+/// there's none.
+pub(crate) async fn at_the_disk<T: Send + 'static>(
+    volume: &dyn Volume,
+    path: &AppPath,
+    runtime: &Runtime,
+    read: impl FnOnce(PathBuf) -> T + Send + 'static,
+) -> Result<Option<T>, VolumeError> {
+    ask(volume, path, runtime, None, |on_disk| Ok(Some(read(on_disk)))).await
+}
+
 /// Runs `read` on the blocking pool at the file the volume opens for `path`, or answers
 /// `elsewhere` where there's none: no loop can hide from a volume with no local path, and a
 /// path with no native spelling is refused at the volume's own read.

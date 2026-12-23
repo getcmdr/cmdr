@@ -72,7 +72,7 @@ pub(crate) async fn as_met_at_a_clash<'e>(
 /// (`transfer/volume/merge.rs`), so a Samba link to a FILE is a link too: one `entry_kind` per
 /// listed entry there, none on a backend whose listings mark links: one round trip per entry, so
 /// an agent's copy off an SMB share pays about one extra stat per file (unmeasured; a person's copy
-/// pays nothing). Samba older than 4.23 answers the stat through the link, so nothing marks its
+/// pays nothing). Samba older than 4.22 answers the stat through the link, so nothing marks its
 /// links (an accepted limit, `docs/threat-model.md`).
 pub(crate) async fn mark_every_hidden_link(volume: &dyn Volume, entries: &mut [FileEntry]) -> Result<(), VolumeError> {
     if volume.backend_kind().listings_mark_links() {

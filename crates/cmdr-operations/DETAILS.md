@@ -1421,6 +1421,54 @@ one delete per object, which needs a scan, byte progress, pause, cancel, conflic
   `validity::lands_on_itself` on a volume) stays an instant self-rename, and a free name an exclusive one, so a file
   created in between is refused, ❌ never replaced. Pinned by `src/rename/replace_tests.rs`.
 
+## Links a share hides
+
+Samba lists a link to a folder as that folder, and the OS's mount passes it on: through the mount nothing on this
+computer can tell. A delete or a move there went into the link and took files nobody picked (#2298). Only the server can
+say, over Cmdr's own connection, so `share_links.rs` settles that before anything is removed.
+
+**What a start gets** from `share_links::way_into(host, volume_id, paths, accepted)`:
+
+- `AsAsked`: no share is involved, nothing selected is a folder, or nobody can tell and the person said to go on.
+- `Direct { volume_id, volume }`: the share's direct connection now serves the id, so the VOLUME engines run, which ask
+  the server about each folder right before they go in (`hidden_links.rs`, § "A link is a leaf" in
+  `src/delete/DETAILS.md`). A link goes as a link.
+- `FoldersMayBeLinks { why }`, before anything is removed. `why` is a `LinkDoubt`: a switch that's off
+  (`is_switched_off`) can't be accepted away; the rest (`ServerTooOld`, `SignInNeeded`, `NotReachable`) can, with
+  `accept_hidden_links`, which only a person's press sets. An agent's answers clear it (`held_to_its_answers`).
+
+The app answers two questions for it (`host::OperationVolumes`): `share_at`, from memory, which share a path is on,
+whatever volume id it was addressed with; and `connect_share`, which connects if the switches allow it. The backend says
+whether its server can tell at all (`Volume::tells_links_apart`).
+
+Where each operation asks (files under `src/`):
+
+- **Delete**: `write_start.rs` and `delete/volume_start.rs`.
+- **Move off the share, or into an archive**: `src/routing/move_links.rs`, and an archive's again in
+  `archive_edit/copy_into.rs`.
+- **Move on the share, or a rename that runs as a move**: `src/routing/move_links.rs`, only for a folder that meets a
+  folder, since anything else is one rename that carries the link along.
+- **Overwrite of a folder**: `overwrite.rs` and `transfer/volume/displaced_destination.rs`, before the swap.
+- **Synchronize**: `synchronize/start.rs`, and each delete's own path again in `run_real_folders.rs`.
+
+- **Asked twice.** An operation can wait in the queue while a file becomes a link or a switch goes off, so whatever
+  still runs through the mount asks again as it starts (`still_as_asked`, `still_as_asked_on_disk`), and refuses if it
+  would now need the connection. Over the direct connection the walk itself is the second question.
+- **A synchronize deletes by path**, off a plan a person reviewed a while ago, so a folder on the way that has become a
+  link leads to a file that can look exactly like the one reviewed. `RealFolders` asks about each folder between the
+  root and the item, and keeps an answer for five seconds.
+- **"Couldn't ask" is never "it's a folder"**: an item that won't say counts as a folder in the selection, and a folder
+  that won't say on the way of a synchronize keeps its item.
+- **What stays as it was**: copies, a selection of files, local disks, a plain rename, and trash (no share has one).
+- **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
+  through the mount nothing can remove it. `SymlinkLoop` stays for a tree too deep to walk.
+- **What nobody closes**: a server too old to say, once the person goes on; and a folder swapped for a link between the
+  server's answer and the listing after it.
+
+Cells: `share_links_tests.rs` (every row, over a played share with and without its connection),
+`src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
+start).
+
 ## Look-alike names
 
 `look_alike.rs` answers one question for every write that makes a name: does the folder already hold it under another
@@ -1686,12 +1734,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 126 root promises, 71 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 127 root promises, 72 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (126), by who needs them:
+Root promises (127), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1744,7 +1792,7 @@ Root promises (126), by who needs them:
   (#528). `TransferLeaves` is the type of both transfer configs' `leaves` field: on the wire it's the single
   `destinationName`, and the per-source map only Rust builds (the agent's approval bridge, and the app's SMB and MTP
   filing cells) needs its constructor named. `HomeFolderAction` is `check_home_folder_guard`'s argument (the home-folder
-  guard below). `CompressEncryption` is `compress_files`' own argument, beside its config rather than in it: the config
+  guard below). `LinkDoubt` is what `OperationVolumes::connect_share` refuses with. `CompressEncryption` is `compress_files`' own argument, beside its config rather than in it: the config
   is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
   `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
   is generated from them, so none can go private without the frontend losing a type.
@@ -1763,7 +1811,7 @@ Root promises (126), by who needs them:
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (72), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1786,7 +1834,7 @@ verbs read one-to-one:
   `attributes_summary` (the Change attributes dialog's read of the selection: the volumes, routes, and home-folder rule
   it needs are engine-side; `src/attributes/DETAILS.md`), and `home_folder_guard`: whether a delete, move, or rename
   would be refused for the person's own home folder, asked BEFORE its confirm dialog or the rename editor renders
-  (`home_folder.rs`). No verb answers that without starting something, and a frontend copy of the rule would drift from
+  (`home_folder.rs`), and `hidden_links_guard`, the same for folders that may be links (§ "Links a share hides"). No verb answers that without starting something, and a frontend copy of the rule would drift from
   what MCP meets. And `name_rules_at`: which names a folder's filesystem takes (`name_rules.rs`), the one resolver
   behind the engine's own create and rename refusals, which the rename editor's and New folder's keystroke hints
   (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's `CON` can't read
@@ -1907,10 +1955,10 @@ M8a.
   at the source, counted `SkipCause::Link`. It's decided from the ENTRY's own type, ❌ never from a volume capability.
   Where listings hide links (`BackendKind::listings_mark_links` false: Samba lists a link as what it points to), each
   level's entries, files included, are asked by their own stat first (`hidden_links::mark_every_hidden_link`, one
-  `entry_kind` per entry there, none elsewhere). Samba before 4.23 answers the stat through the link too, so nothing
-  marks its links: an accepted limit (`docs/threat-model.md` § "8. Cloud AI providers and prompt injection"). The native
-  engines never follow one: the scan treats a link as a leaf, the copy lands it as a link or refuses `LinksNotSupported`
-  typed on a drive that holds none.
+  `entry_kind` per entry there, none elsewhere). Samba before 4.22 answers for the target, so nothing marks its links:
+  an accepted limit (`docs/threat-model.md` § "8. Cloud AI providers and prompt injection"). The native engines never
+  follow one: the scan treats a link as a leaf, the copy lands it as a link or refuses `LinksNotSupported` typed on a
+  drive that holds none.
 - **A folder meeting a folder, on a move, is skipped when the start's answers say so**
   (`StartAnswers::skips_folder_merges`, default true; ❌ never inferred from the answers existing, so a windowless
   operation that isn't an agent's says false and merges as a person's does; a batch rename skips too, by a rule of its

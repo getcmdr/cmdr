@@ -4,7 +4,7 @@
 //! (`gate.rs`) can name it without a cycle.
 
 use cmdr_fs::validation::{PlainLeafRefusal, ValidationError};
-use cmdr_operations::{MutationError, WriteOperationError};
+use cmdr_operations::{LinkDoubt, MutationError, WriteOperationError};
 use serde::Serialize;
 
 use super::intent::ReversibilityView;
@@ -123,6 +123,30 @@ pub(crate) enum TransferRefusal {
     NotUndoable { reversibility: ReversibilityView },
 }
 
+/// Why the engine wouldn't touch folders on a share that shows links as folders, and what the
+/// person can do about it: going on is theirs to choose, ❌ never an agent's.
+fn hidden_links_message(error: &WriteOperationError) -> Option<String> {
+    let WriteOperationError::FoldersMayBeLinks { share, why, .. } = error else {
+        return None;
+    };
+    let reason = match why {
+        LinkDoubt::SwitchedOffForShare => "its direct connection is switched off",
+        LinkDoubt::SwitchedOffForAll => "direct connections are switched off for every share",
+        LinkDoubt::ServerTooOld => "its server is too old to say",
+        LinkDoubt::SignInNeeded => "Cmdr would need to sign in to its server first",
+        LinkDoubt::NotReachable => "Cmdr couldn't connect to its server directly",
+    };
+    let way_out = if why.is_switched_off() {
+        "Ask the user to turn on the direct connection for this share, then try again."
+    } else {
+        "Ask the user to do this from Cmdr, which lets them connect directly or go on anyway."
+    };
+    Some(format!(
+        "On the share '{share}', a folder may be a link to another folder, and moving or removing it would take that \
+         folder's files too. Only the server can tell, and {reason}, so nothing happened. {way_out}"
+    ))
+}
+
 impl WireRefusal for TransferRefusal {
     fn message(&self) -> String {
         match self {
@@ -142,7 +166,8 @@ impl WireRefusal for TransferRefusal {
             Self::NoTrashHere { path } => format!("{path} is on a place with no Trash (a network share, a phone, a server, or inside an archive), and Cmdr never deletes for good, so nothing happened. Tell the user, who can delete it themselves."),
             Self::NeedsPerson { .. } => "This takes protected ground along or merges into it, so it needs the person's yes, and nobody was asked. Nothing happened. Ask the user to run it from Cmdr.".into(),
             Self::ChangedWhileAsking => "This changed since the question that should have come first (a volume came online), and nobody agreed to what it is now, so nothing happened. Try again.".into(),
-            Self::EngineRefused { .. } => "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into(),
+            Self::EngineRefused { error } => hidden_links_message(error)
+                .unwrap_or_else(|| "Cmdr's engine refused to start it, so nothing happened. `error` says why.".into()),
             Self::NameNotPlain { name, .. } => format!("'{name}' isn't one plain, visible name (`why` says which rule it breaks), so nothing happened. Send one name, not a path."),
             Self::NameNotAllowed { .. } => "This volume doesn't take that name. `reason` says which rule it breaks. Nothing happened; send one name, not a path.".into(),
             Self::AlreadyExists { name } => format!("Something named '{name}' already exists there, or two renames would land on it. Nothing happened; pick another name."),

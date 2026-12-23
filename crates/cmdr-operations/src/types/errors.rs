@@ -8,7 +8,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use super::{RecoveredOriginal, StagedLeftovers};
+use super::{LinkDoubt, RecoveredOriginal, StagedLeftovers};
 
 mod log_detail;
 mod payloads;
@@ -279,6 +279,24 @@ pub enum WriteOperationError {
     },
     SymlinkLoop {
         path: String,
+    },
+    /// A folder on a network share may be a link to another folder, and nobody can tell: removing
+    /// it would take the other folder's files. Refused before anything is removed. `path` is the
+    /// first folder of the selection, `share` the name its volume shows, and `why` says whether the
+    /// person may go on (`LinkDoubt::is_switched_off`: they switch the direct connection on
+    /// instead).
+    FoldersMayBeLinks {
+        path: String,
+        volume_id: String,
+        share: String,
+        why: LinkDoubt,
+    },
+    /// A folder on a mounted share holds a link that leads back up its own path. The mount calls
+    /// it a folder that isn't empty, so nothing can remove it from here, and the whole delete is
+    /// refused before anything goes. `path` is the link, `leads_to` the folder it leads back to.
+    LinkLeadsBack {
+        path: String,
+        leads_to: String,
     },
     /// The destination's file system refused to hold a symlink the copy carries (no link
     /// operation: `ENOTSUP`, `ENOSYS`; on Windows FAT or exFAT). The link is staged under a
@@ -775,6 +793,8 @@ macro_rules! item_path_of {
             | WriteOperationError::SharesItsName { path }
             | WriteOperationError::ItemOutOfReach { path }
             | WriteOperationError::FolderStayed { path, .. }
+            | WriteOperationError::FoldersMayBeLinks { path, .. }
+            | WriteOperationError::LinkLeadsBack { path, .. }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

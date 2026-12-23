@@ -19,12 +19,13 @@ use std::sync::{Arc, Mutex};
 
 use super::super::super::in_flight_temps::{self, ItemKind, NotOnDisk, TrackedRecord, VolumeHome};
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{KeptAsideReason, RecoveredOriginal};
+use super::super::super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
 use super::super::recovered_name::{rescue_out_of_temp_space, take_kept_originals};
 use super::super::staged_paths::aside_sibling;
 use super::super::volume_outage::{OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure};
 use super::cleanup::{TreeRemoval, remove_tree};
 use super::transfer_error::{FailedAt, PathRole, PathedVolumeError, failed_path_text};
+use crate::share_links::{WayIn, way_into};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -65,6 +66,9 @@ pub(crate) struct DisplacedDestination {
     /// that never named its destination volume, which production always does.
     record: Option<TrackedRecord<AppPathBuf>>,
     state: Arc<WriteOperationState>,
+    /// The share's direct connection, for a folder on a mounted share: it takes a link inside as
+    /// a link, where the mount calls it a folder (`../../share_links.rs`).
+    direct: Option<Arc<dyn Volume>>,
 }
 
 /// Hand-rolled: the operation's state has no `Debug`, and the two paths are the
@@ -77,6 +81,29 @@ impl std::fmt::Debug for DisplacedDestination {
             .field("is_directory", &self.is_directory)
             .finish()
     }
+}
+
+/// The direct connection a replaced folder on a mounted share goes over, `None` where `volume`
+/// itself shows its links.
+///
+/// # Errors
+///
+/// As `share_links::way_into`: the folder is still in place.
+async fn direct_way_out(
+    state: &Arc<WriteOperationState>,
+    volume: &Arc<dyn Volume>,
+    folder: &AppPath,
+) -> Result<Option<Arc<dyn Volume>>, WriteOperationError> {
+    // Only the OS's mount hides what this asks about; without an id there's no share to name.
+    let Some(volume_id) = state.dest_volume_id().filter(|_| volume.local_path().is_some()) else {
+        return Ok(None);
+    };
+    let folders = [folder.to_owned()];
+    let way = way_into(state.scope().host(), volume_id, &folders, state.accepts_hidden_links()).await?;
+    Ok(match way {
+        WayIn::AsAsked => None,
+        WayIn::Direct { volume, .. } => Some(volume),
+    })
 }
 
 /// Renames whatever is at `original` to a `.cmdr-temp-<uuid>` sibling, so the
@@ -112,6 +139,13 @@ pub(crate) async fn displace_destination(
             .await
             .map_err(|refusal| PathedVolumeError::refused(original_app, refusal))?;
     }
+    let direct = if is_directory {
+        direct_way_out(state, volume, original_app)
+            .await
+            .map_err(|refusal| PathedVolumeError::refused(original_app, refusal))?
+    } else {
+        None
+    };
     let (aside, aside_app) = mint_aside(original_app, state);
     // On disk before the rename below puts the original here (`track_in`). The
     // rename goes ahead whether or not the line made it.
@@ -130,7 +164,8 @@ pub(crate) async fn displace_destination(
         ),
         None => None,
     };
-    let displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
+    let mut displaced = DisplacedDestination::new(aside, aside_app, original_app, is_directory, record, state);
+    displaced.direct = direct;
     let volumes = [volume];
     let mut outages = 0;
     loop {
@@ -265,6 +300,7 @@ impl DisplacedDestination {
             is_directory,
             record,
             state: Arc::clone(state),
+            direct: None,
         }
     }
 
@@ -340,6 +376,7 @@ impl DisplacedDestination {
     /// prompt naming both types, and what replaced it has fully landed.
     pub(crate) async fn discard(self, volume: &Arc<dyn Volume>) {
         let removed = if self.is_directory {
+            let volume = self.direct.as_ref().unwrap_or(volume);
             remove_tree(volume, &self.aside_app, TreeRemoval::UserChoseOverwriteAcrossTypes)
                 .await
                 .map_err(|e| e.error)

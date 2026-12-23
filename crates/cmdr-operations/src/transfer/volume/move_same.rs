@@ -113,6 +113,7 @@ impl crate::Operations {
                 .answering(config.answers.clone())
                 .leaving_out_protected(),
         );
+        state.note_hidden_links_accepted(config.accept_hidden_links);
         let journal_volume_id = volume_id.clone();
 
         // Same-volume move: a single lane (the volume's own).

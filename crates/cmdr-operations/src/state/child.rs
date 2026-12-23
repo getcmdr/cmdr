@@ -52,6 +52,7 @@ impl WriteOperationState {
         child.backend_abort = parent.backend_abort.child_token();
         child.out_of_reach = Arc::clone(&parent.out_of_reach);
         child.expected_targets = parent.expected_targets.clone();
+        child.note_hidden_links_accepted(parent.accepts_hidden_links());
         child
     }
 }

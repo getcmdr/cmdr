@@ -517,6 +517,15 @@ impl TreeRemoval {
     }
 }
 
+/// [`remove_tree`] for the folder a local landing replaced, on a share whose direct connection
+/// takes it (`share_links::FolderRemoval`).
+#[cfg(not(target_family = "wasm"))]
+pub(crate) async fn remove_replaced_tree(volume: &Arc<dyn Volume>, path: &AppPath) -> Result<(), VolumeError> {
+    remove_tree(volume, path, TreeRemoval::UserChoseOverwriteAcrossTypes)
+        .await
+        .map_err(|e| e.error)
+}
+
 /// Recursively removes a file or directory tree, reporting the path that
 /// actually refused to go.
 ///

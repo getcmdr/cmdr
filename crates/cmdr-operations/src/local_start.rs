@@ -327,6 +327,7 @@ impl Operations {
             config.os_junk_files,
             config.answers.clone(),
             move |events, op_id, state| {
+                state.note_hidden_links_accepted(config.accept_hidden_links);
                 let sources = match retain_bound_sources(
                     &*events,
                     &op_id,
@@ -416,6 +417,7 @@ impl Operations {
                 config.answers.clone(),
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
+                    state.note_hidden_links_accepted(config.accept_hidden_links);
                     let sources = match retain_bound_sources(
                         &*events,
                         &op_id,
@@ -519,6 +521,7 @@ impl Operations {
                 OsJunkFiles::Include,
                 config.answers.clone(),
                 move |events, op_id, state| {
+                    state.note_hidden_links_accepted(config.accept_hidden_links);
                     // The one read of each source (`preflight.rs`): cancellable, and reporting.
                     let mut preflight =
                         Preflight::new(&*events, &op_id, WriteOperationType::Delete, &state, sources.len());

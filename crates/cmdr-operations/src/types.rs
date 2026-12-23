@@ -30,6 +30,7 @@ mod kept_aside;
 mod known_size;
 mod left_out;
 mod leftovers;
+mod link_doubt;
 mod out_of_reach;
 mod queue_row;
 mod scan_preview;
@@ -47,6 +48,7 @@ pub(crate) use kept_aside::*;
 pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason};
 pub(crate) use leftovers::*;
+pub use link_doubt::LinkDoubt;
 pub(crate) use out_of_reach::*;
 pub use queue_row::*;
 pub use scan_preview::*;
@@ -690,6 +692,11 @@ pub struct WriteOperationConfig {
     /// hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
     #[serde(default)]
     pub packed_by: Option<String>,
+    /// The person was told that folders here may be links to other folders, which nobody can tell
+    /// apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+    /// is switched off: that one is refused either way.
+    #[serde(default)]
+    pub accept_hidden_links: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -711,6 +718,7 @@ impl Default for WriteOperationConfig {
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             ask_finder_to_trash: false,
             packed_by: None,
+            accept_hidden_links: false,
             answers: None,
         }
     }
@@ -732,6 +740,8 @@ impl WriteOperationConfig {
             self.conflict_resolution = answers.on_clash.policy();
             self.space_shortfall = SpaceShortfall::Refuse;
             self.ask_finder_to_trash = false;
+            // Nobody was told, so nobody chose to go on.
+            self.accept_hidden_links = false;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
         }
@@ -844,6 +854,11 @@ pub struct VolumeCopyConfig {
     /// (`WriteOperationConfig::packed_by`).
     #[serde(default)]
     pub remember_originals: bool,
+    /// The person was told that folders here may be links to other folders, which nobody can tell
+    /// apart on this share, and chose to go on. ❌ Never set for a share whose direct connection
+    /// is switched off: that one is refused either way.
+    #[serde(default)]
+    pub accept_hidden_links: bool,
     /// The answers an operation nobody is watching starts with, so it never
     /// parks on a person. ❌ Never on the wire. See [`StartAnswers`].
     #[serde(skip)]
@@ -857,6 +872,7 @@ impl VolumeCopyConfig {
         if let Some(answers) = &self.answers {
             self.conflict_resolution = answers.on_clash.policy();
             self.space_shortfall = SpaceShortfall::Refuse;
+            self.accept_hidden_links = false;
             self.preview_id = None;
             self.pre_known_conflicts.clear();
         }
@@ -878,6 +894,7 @@ impl Default for VolumeCopyConfig {
             source_kinds: None,
             os_junk_files: cmdr_fs::os_junk_files::OsJunkFiles::Include,
             remember_originals: false,
+            accept_hidden_links: false,
             answers: None,
         }
     }
@@ -899,6 +916,7 @@ impl From<&WriteOperationConfig> for VolumeCopyConfig {
             source_kinds: config.source_kinds,
             os_junk_files: config.os_junk_files,
             remember_originals: false,
+            accept_hidden_links: false,
             answers: config.answers.clone(),
         }
     }

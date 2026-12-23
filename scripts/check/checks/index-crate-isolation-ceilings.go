@@ -839,11 +839,18 @@ var surfaceGuardedCrates = []struct {
 		// `a_move_leaves_behind` and its answer `LeftBehind` (what stays, and whether the bounded
 		// look covered everything). `protected_a_move_carries` can't answer it: what that one
 		// finds becomes permission, and what stays must ❌ never turn into a yes that takes it.
+		//
+		// Raised to 127 root promises and 72 methods on 2026-12-23 for links a mounted share
+		// hides (#2298): `hidden_links_guard`, so the delete dialog says before the press what
+		// the start would refuse, off the same decision (a second one app-side could drift, and
+		// a drift here deletes files nobody picked), and `LinkDoubt`, why nobody can tell a
+		// share's links from its folders, which `OperationVolumes::connect_share` answers with
+		// and the dialogs word.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   126,
-			HandleMethods:  71,
+			RootPromises:   127,
+			HandleMethods:  72,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

@@ -34,7 +34,7 @@ use cmdr_listing::{DirectorySortMode, EffectiveSort, SortColumn, SortOrder, TagR
 use cmdr_operation_log::rollback::VolumeLookup;
 
 use super::super::types::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
+    LeftoversKeptEvent, LinkDoubt, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
     WriteProgressEvent,
 };
 use super::{
@@ -131,6 +131,16 @@ pub struct FakeVolumes {
     ejecting: Mutex<Vec<String>>,
     /// Told when [`Self::set_ejecting`] ends an eject.
     eject_listeners: Mutex<Vec<Arc<dyn Fn() + Send + Sync>>>,
+    /// Set by [`Self::play_share`].
+    shares: Mutex<Vec<FakeShare>>,
+}
+
+/// A mounted share [`FakeVolumes`] knows, and what asking for its direct connection answers.
+struct FakeShare {
+    volume_id: String,
+    root: AppPathBuf,
+    direct: Result<Arc<dyn Volume>, LinkDoubt>,
+    times_asked: usize,
 }
 
 /// A path prefix [`FakeVolumes`] serves through a route rather than its drive.
@@ -172,6 +182,29 @@ impl FakeVolumes {
     /// so `"root"` is a volume like any other.
     pub fn without_local_disk(&self) {
         self.no_local_disk.store(true, Ordering::Relaxed);
+    }
+
+    /// From now on, the volume registered under `volume_id` is a share mounted at `root`: asking
+    /// for its direct connection registers `direct` in its place, or answers why there is none.
+    /// Playing it again changes the answer.
+    pub fn play_share(&self, volume_id: &str, root: &AppPath, direct: Result<Arc<dyn Volume>, LinkDoubt>) {
+        let mut shares = self.shares.lock_ignore_poison();
+        shares.retain(|share| share.volume_id != volume_id);
+        shares.push(FakeShare {
+            volume_id: volume_id.to_string(),
+            root: root.to_owned(),
+            direct,
+            times_asked: 0,
+        });
+    }
+
+    /// How often the share's direct connection was asked for.
+    pub fn times_share_was_asked(&self, volume_id: &str) -> usize {
+        let shares = self.shares.lock_ignore_poison();
+        shares
+            .iter()
+            .find(|share| share.volume_id == volume_id)
+            .map_or(0, |share| share.times_asked)
     }
 
     /// Serves every path strictly under `under` (on any volume id) through
@@ -314,6 +347,30 @@ impl OperationVolumes for FakeVolumes {
 
     fn local_disk_id(&self) -> Option<&str> {
         (!self.no_local_disk.load(Ordering::Relaxed)).then_some(cmdr_fs::volume::DEFAULT_VOLUME_ID)
+    }
+
+    fn share_at(&self, _volume_id: &str, path: &AppPath) -> Option<String> {
+        let shares = self.shares.lock_ignore_poison();
+        shares
+            .iter()
+            .find(|share| path.starts_with(&share.root))
+            .map(|share| share.volume_id.clone())
+    }
+
+    fn connect_share<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
+        Box::pin(async move {
+            let direct = {
+                let mut shares = self.shares.lock_ignore_poison();
+                let share = shares
+                    .iter_mut()
+                    .find(|share| share.volume_id == volume_id)
+                    .ok_or(LinkDoubt::NotReachable)?;
+                share.times_asked += 1;
+                share.direct.clone()?
+            };
+            self.register(volume_id, direct);
+            Ok(())
+        })
     }
 
     fn is_ejecting(&self, volume_id: &str) -> bool {

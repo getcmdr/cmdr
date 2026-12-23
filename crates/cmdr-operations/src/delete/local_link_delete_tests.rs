@@ -152,7 +152,7 @@ async fn a_hidden_link_back_up_refuses_the_delete_before_anything_is_removed() {
         let errors = delete_permanently(vec![dir.join("project")]).await;
 
         assert_eq!(errors.len(), 1, "{ids:?}");
-        assert!(errors[0].contains("SymlinkLoop"), "{ids:?}: {errors:?}");
+        assert!(errors[0].contains("LinkLeadsBack"), "{ids:?}: {errors:?}");
         assert!(
             errors[0].contains("data\""),
             "{ids:?}: names the link, on the first lap: {errors:?}"

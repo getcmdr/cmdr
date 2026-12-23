@@ -72,6 +72,15 @@ fn remove_one_leaf(
     Ok(())
 }
 
+/// The refusal for `link`, which leads back up its own path on a mount that calls it a folder.
+pub(super) fn link_leads_back(link: &Path) -> WriteOperationError {
+    let leads_to = cmdr_fs::dir_read::hidden_loops::leads_back_to(link);
+    WriteOperationError::LinkLeadsBack {
+        path: crate::wire_paths::engine_text(link),
+        leads_to: crate::wire_paths::engine_text(leads_to.or(link.parent()).unwrap_or(link)),
+    }
+}
+
 pub(crate) fn delete_files_with_progress_inner(
     events: &dyn OperationEventSink,
     operation_id: &str,
@@ -79,6 +88,7 @@ pub(crate) fn delete_files_with_progress_inner(
     sources: &[PathBuf],
     config: &WriteOperationConfig,
 ) -> Result<(), WriteOperationError> {
+    crate::share_links::still_as_asked_on_disk(state, sources)?;
     // Phase 1: Scan (or reuse cached preview results)
     let scan_result = if let Some(preview_id) = &config.preview_id {
         // Volume scans cache aggregate stats with an empty `files` list; the
@@ -113,9 +123,7 @@ pub(crate) fn delete_files_with_progress_inner(
     // leads to, and that one isn't empty. Refused whole, before anything is
     // removed, ❌ never a delete that reports itself done with the folder still there.
     if let Some(link) = scan_result.loops_left_out.first() {
-        return Err(WriteOperationError::SymlinkLoop {
-            path: crate::wire_paths::engine_text(link),
-        });
+        return Err(link_leads_back(link));
     }
 
     // Handle dry-run mode (delete has no conflicts)
