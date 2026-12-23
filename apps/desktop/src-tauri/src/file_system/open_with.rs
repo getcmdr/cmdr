@@ -121,7 +121,7 @@ mod imp;
 
 #[cfg(target_os = "macos")]
 pub use imp::{
-    OpenPanelFor, OpenWithMenu, app_icon_data_url, apps_changed_generation, compute_open_with_menu,
+    OpenPanelFor, OpenWithMenu, alias_target, app_icon_data_url, apps_changed_generation, compute_open_with_menu,
     counts_as_on_this_disk, default_app_for_file, find_rule_app, installed_app_on_this_disk, installed_app_path,
     open_paths_with, pick_app_via_open_panel, read_app_display_name, read_bundle_identifier,
     start_invalidation_observer,

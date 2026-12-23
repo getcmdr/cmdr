@@ -33,6 +33,8 @@ struct PretendDesktop {
     /// The types that run, and the apps that run what they're handed.
     programs: Vec<&'static str>,
     running_apps: Vec<&'static str>,
+    /// What a link leads to, by file name.
+    links: HashMap<&'static str, PathBuf>,
     rule_lookups: Mutex<Vec<String>>,
 }
 
@@ -61,6 +63,10 @@ impl Desktop for PretendDesktop {
     fn runs(&self, extension: Option<&str>, _path: &Path, app: Option<&str>) -> bool {
         extension.is_some_and(|e| self.programs.contains(&e)) || app.is_some_and(|a| self.running_apps.contains(&a))
     }
+
+    fn link_target(&self, path: &Path) -> Option<PathBuf> {
+        self.links.get(path.file_name()?.to_str()?).cloned()
+    }
 }
 
 fn app(id: &str) -> DefaultApp {
@@ -73,7 +79,7 @@ fn media_desktop() -> PretendDesktop {
             ("mkv", app("Player")),
             ("mp4", app("Player")),
             ("pdf", app("Reader")),
-            ("odd", DefaultApp::OneByOne),
+            ("odd", DefaultApp::OneByOne { program: None }),
         ]),
         ..PretendDesktop::default()
     }
@@ -170,6 +176,35 @@ fn a_program_nothing_is_set_to_open_is_called_a_program() {
     let mut desktop = media_desktop();
     desktop.programs = vec!["run"];
     let answer = plan(&all(&["setup.run"]), &desktop);
+    assert_eq!(answer.closed, vec![Some(StayedClosed::RunsWhenOpened)]);
+}
+
+/// A link's name says nothing about what it starts: `Holiday.mkv` can lead to a program.
+#[test]
+fn a_link_to_a_program_stays_closed_whatever_its_name() {
+    let mut desktop = media_desktop();
+    desktop.programs = vec!["cmd"];
+    desktop.running_apps = vec!["Terminal"];
+    desktop.apps.insert("", app("Terminal"));
+    desktop.links = HashMap::from([
+        ("a.mkv", PathBuf::from("/bin_dir/tool.cmd")),
+        ("b.mkv", PathBuf::from("/bin_dir/tool")),
+        ("c.mkv", PathBuf::from("/other_dir/real.mkv")),
+    ]);
+    let answer = plan(&all(&["a.mkv", "b.mkv", "c.mkv", "d.mkv"]), &desktop);
+    assert_eq!(answer.launches, vec![together("Player", &[2, 3])]);
+    let runs = Some(StayedClosed::RunsWhenOpened);
+    assert_eq!(answer.closed, vec![runs.clone(), runs, None, None]);
+}
+
+/// Windows can name what it starts for a type that no handler stands for.
+#[test]
+fn a_file_opened_one_by_one_in_a_script_host_stays_closed() {
+    let mut desktop = media_desktop();
+    desktop.running_apps = vec!["ScriptHost"];
+    let program = Some("ScriptHost".to_string());
+    desktop.apps.insert("script", DefaultApp::OneByOne { program });
+    let answer = plan(&all(&["a.script"]), &desktop);
     assert_eq!(answer.closed, vec![Some(StayedClosed::RunsWhenOpened)]);
 }
 
