@@ -1638,12 +1638,12 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 
 ## The public surface is capped
 
-`index-crate-isolation` holds this crate to 125 root promises, 69 `Operations` methods, one public module (`host`), and
+`index-crate-isolation` holds this crate to 126 root promises, 70 `Operations` methods, one public module (`host`), and
 27 public items inside it (`scripts/check/checks/index-crate-isolation-ceilings.go`). The numbers are exactly what the
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (125), by who needs them:
+Root promises (126), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -1700,20 +1700,22 @@ Root promises (125), by who needs them:
   is `Debug` and rides retry recipes, and this carries a password (its `ArchivePassword` has a redacting `Debug` and no
   `Serialize`, and is reachable only through the field, so it costs no promise). `ipc.rs` registers them; `bindings.ts`
   is generated from them, so none can go private without the frontend losing a type.
-- **An agent's write, answered at start** (13): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
+- **An agent's write, answered at start** (14): `plan_reversibility`'s vocabulary (`ReversibilityQuery`, `PlannedWrite`,
   `Reversibility`, `ReversibilityUnknown`), the start config that never parks on a person (`StartAnswers`,
   `ClashAnswer`, whose two answers make `Stop` and the Overwrite family unrepresentable, and `AgreedGround`, exactly
   what a person's yes covered), the skip list `write-settled` carries (`SkippedItems`, `SkippedItem`, `SkipCause`,
   `DestinationEntry`), which the path-addressed tools read typed, and `protected_a_move_carries`' answer
   (`CarriedProtected`, `CarryUnchecked`): the engine owns which moves rename and the walk it repeats after admission, so
-  the tools' question names what the engine would refuse (#1993, § "An agent's write: answers at start").
+  the tools' question names what the engine would refuse (#1993, § "An agent's write: answers at start"), and
+  `LeftBehind`, `a_move_leaves_behind`' answer: what a move that copies won't take, and whether the look covered
+  everything (#2276).
 - **Renaming a Finder tag across files** (3): `TagRenameConfig`, `TagRenameReach`, and `TagRenameCount`
   (`src/tag_rename/CLAUDE.md`).
 - **Comparing a clash's files** (4): `CompareVolumes` (`WriteConflictEvent::compare_volumes`), `ConflictCompareVerdict`,
   and the two payloads `EngineEvents` takes (`WriteConflictCompareProgressEvent`, `WriteConflictComparedEvent`).
 - **`host`** (1): the public module below.
 
-`Operations` methods (69), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
+`Operations` methods (70), grouped by caller below. The two `testing`-gated ones (`render_live_transfer_dump` and
 `route_archive_copy_into`) count apart. Each IPC command, MCP tool, and quit step is a one-line pass-through, so the
 verbs read one-to-one:
 
@@ -1740,7 +1742,9 @@ verbs read one-to-one:
   keystroke hints (`get_name_rules`), Multi-Rename's preview, and the MCP `multi_rename` tool ask too, so a share's
   `CON` can't read fine in the field and then be refused on Enter. And `plan_reversibility`: whether a write would be
   fully rollbackable, asked before it starts, with `protected_a_move_carries` (what an agent's renaming move would carry
-  whole) and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write: answers at start").
+  whole), `a_move_leaves_behind` (what one that copies would leave, information a yes changes nothing about, so it's ❌
+  not an answer of the first), and `move_merges_folders` (whether its folders merge at all) (§ "An agent's write:
+  answers at start").
 - **The queue and one operation's controls**: `list_operations`, `latest_operation_progress`, `get_operation_status`,
   `operations_need_volume`, `cancel_operation`, `cancel_operations`, `cancel_write_operation`, `pause_operation`,
   `resume_operation`, `pause_all`, `resume_all`, `move_queued_operation`, `place_queued_operation`,
@@ -1837,6 +1841,15 @@ M8a.
   **An agent's trash walks the same way** (`local_trash_start`, before `trashItemAtURL`: it takes a folder whole too),
   with no landing to ask about (`carried_local` takes `destination: None`); `protected_a_move_carries` with no
   destination is its plan-time twin, and `agent_trash_tests.rs` pins both.
+- **A move that copies says what it leaves before it starts** (`left_behind.rs`, `Operations::a_move_leaves_behind`,
+  #2276): between two volumes or disks, or in a bucket, private entries, links, and landings in protected ground stay
+  whoever agrees, so the question names them. It judges with the move's own rules (`AgreedGround::keeps_out`,
+  `ProtectedEntries`) and the answers a yes would start it with, so a landing the question asks to let through is ❌
+  never named as staying, and a top-level folder its taken name keeps whole isn't walked (the clash line says so). ❗
+  Information only: nothing of it reaches the engine. **Bounded** (`WalkLimits`: 10,000 listed entries, 3 s), since a
+  person waits and S3 bills each listing: it looks near the top first, and a limit or an unreadable folder answers
+  `complete: false`, "more may stay", ❌ never a refusal or a "nothing". Pinned by `left_behind_tests.rs`, which runs
+  the real move and compares.
 - **No link inside an agent's tree is dereferenced, on any backend** (`merge.rs`, per entry): once the entry's
   `link_target` is known, a link with none (a source that can't read targets: SMB, NFS, ADB, git, archives; a
   destination whose proof fails or that holds none; a copy inside one volume; every move, which carries no links) stays

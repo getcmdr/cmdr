@@ -127,6 +127,7 @@ mod local_disk;
 #[cfg(test)]
 mod foreign_escape_move_tests;
 mod ledger;
+mod left_behind;
 #[cfg(not(target_family = "wasm"))]
 mod local_start;
 mod look_alike;
@@ -248,6 +249,7 @@ pub use carried_protected::{CarriedProtected, CarryUnchecked};
 pub use handle::OperationsBuilder;
 /// Why a second `Operations::claim_ledger` refused.
 pub use in_flight_temps::AlreadyClaimed;
+pub use left_behind::LeftBehind;
 
 // The two event sink seams. The app builds its Tauri-backed answers
 // (`operations_host::sinks`) at the IPC edge and hands them to a start; the

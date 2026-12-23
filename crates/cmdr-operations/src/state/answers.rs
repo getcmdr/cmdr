@@ -58,25 +58,17 @@ impl WriteOperationState {
         Some((self.protected.as_deref()?, &self.answers.as_ref()?.agreed))
     }
 
-    /// Whether an entry an agent's copy or move would land at `landing`, which is `grounds`
-    /// ground, stays out: protected ground the person didn't agree to there, and Cmdr's own data
-    /// always. `folder_existed` says whether the folder it lands in was there before this
-    /// operation: a repository's hooks landing in a folder this walk made (a fresh repo keeping its
-    /// own) merge into nothing, so they're exempt; every other kind counts wherever it lands.
+    /// Whether an entry an agent's copy or move would land at `landing` stays out
+    /// (`AgreedGround::keeps_out`). A person's operation keeps nothing out.
     pub(crate) fn landing_stays_out(
         &self,
         landing: &cmdr_fs::app_path::AppPath,
         grounds: super::super::host::Grounds,
         folder_existed: impl FnOnce() -> bool,
     ) -> bool {
-        let Some(answers) = &self.answers else {
-            return false;
-        };
-        if grounds.cmdr_data {
-            return true;
-        }
-        let counts = !grounds.merges_only_into_what_was_there() || folder_existed();
-        grounds.any() && !answers.agreed.covers_landing(landing, grounds) && counts
+        self.answers
+            .as_ref()
+            .is_some_and(|answers| answers.agreed.keeps_out(landing, grounds, folder_existed))
     }
 }
 
