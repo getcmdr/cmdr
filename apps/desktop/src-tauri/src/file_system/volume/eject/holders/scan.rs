@@ -44,8 +44,9 @@ mod macos {
     #[derive(Debug, Clone, Copy)]
     pub(in crate::file_system::volume::eject::holders) enum Among {
         /// Every process, the only answer an eject can use. ❗ `libproc` asks each one about
-        /// every file and thread it has, a system call apiece, so the cost is the machine's:
-        /// seconds on a busy Mac, whatever the path.
+        /// every file it has open, a system call apiece, so the cost is the machine's: seconds
+        /// on a busy Mac, whatever the path. With `FILE_FLAGS` it's also a call per memory
+        /// region of each, so ❌ never ask about one file among everyone.
         Everyone,
         /// The process group a test started, so the real call answers in no time however busy
         /// the Mac is (#2273).
