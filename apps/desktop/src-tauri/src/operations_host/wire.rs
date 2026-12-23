@@ -45,7 +45,7 @@ wire_event!(ScanConflict(engine::ConflictInfo) = "scan-conflict");
 wire_event!(DryRunComplete(engine::DryRunResult) = "dry-run-complete");
 wire_event!(WriteSettled(engine::WriteSettledEvent) = "write-settled");
 
-// An instant mutation that outlived its reply deadline (`commands/settled.rs`).
+// An instant mutation that outlived its reply deadline (`settled.rs`).
 wire_event!(MutationSettled(engine::MutationSettled) = "mutation-settled");
 
 // Engine-wide facts (`events.rs`'s `TauriEngineEvents`).

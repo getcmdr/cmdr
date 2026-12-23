@@ -1,10 +1,10 @@
 //! Tauri commands for write operations (create, copy, move, delete, trash) and scan preview.
 
-use crate::commands::settled::broadcast_settled;
 use crate::operations_host::{
     TauriEventSink, TauriScanPreviewSink, operations, refuse_instant_not_installed, refuse_not_installed,
     refuse_scan_preview_not_installed, wire,
 };
+use crate::settled::broadcast_settled;
 use cmdr_operations::{
     ConflictId, ConflictResolution, ConflictResolutionOutcome, LockedSourcesAnswer, LockedSourcesAnswerOutcome,
     MUTATION_REPLY_DEADLINE, MutationError, MutationReply, MutationSettled, OperationEventSink, ScanPreviewPurpose,

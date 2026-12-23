@@ -130,7 +130,7 @@ pub(crate) async fn paste_as_file(
 
     // Tilde-expand for the local `root` volume only; volume paths are volume-relative.
     let expanded = if volume_id.as_deref().unwrap_or("root") == "root" {
-        crate::commands::file_system::expand_tilde(&directory)
+        cmdr_fs::tilde::expand_tilde(&directory)
     } else {
         directory
     };
@@ -145,7 +145,7 @@ pub(crate) async fn paste_as_file(
         volume_id,
         dir,
         payload,
-        crate::commands::settled::broadcast_settled(app, std::convert::identity),
+        crate::settled::broadcast_settled(app, std::convert::identity),
     )
     .await
 }
