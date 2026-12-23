@@ -11,7 +11,7 @@ import { _setMeasureForTests, computeFullListColumnWidths, holdSizeColumnWidth }
 import { isDirSizeUpdating } from './full-list-utils'
 import { NO_WALKED_GROUND, isPathAffectedByWalk, type WalkedGround } from '#lib/indexing/walked-ground.js'
 import { _setFormatLocaleForTests, _setLocaleForTests } from '#lib/intl/locale.js'
-import { _setCatalogForTests } from '#lib/intl/messages.svelte.js'
+import { _setCatalogForTests, tString } from '#lib/intl/messages.svelte.js'
 import { formatSizeForDisplay } from '../selection/selection-info-utils'
 
 const fakeMeasure = (text: string): number => text.length * 7
@@ -425,6 +425,16 @@ describe('computeFullListColumnWidths', () => {
     // The `<dir>` placeholder text is the same in both, but the scanning row also
     // draws the hourglass, so its column must reserve the extra icon width.
     expect(scanning.size).toBeGreaterThan(idle.size)
+  })
+
+  it('fits the `..` row’s placeholder while the folder’s size is unknown, where German cut off “<Ordner>”', () => {
+    const placeholder = tString('fileExplorer.dirSize.dirPlaceholder')
+    _setMeasureForTests((text) => (text === placeholder ? 300 : fakeMeasure(text)))
+    const files = [entry({ name: 'a', size: 1 })]
+    const inSight = computeFullListColumnWidths({ ...baseArgs, entries: files, showsParentRow: true })
+    expect(inSight.size).toBeGreaterThanOrEqual(300)
+    const scrolledAway = computeFullListColumnWidths({ ...baseArgs, entries: files })
+    expect(scrolledAway.size).toBeLessThan(300)
   })
 
   it('includes parentDirStats size when provided', () => {

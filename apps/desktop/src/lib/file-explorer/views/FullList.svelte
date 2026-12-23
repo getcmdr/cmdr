@@ -692,6 +692,7 @@
         const measured = computeFullListColumnWidths({
             entries: visible,
             parentDirStats: parentStats,
+            showsParentRow: isParentRowVisible,
             formattedDate,
             sizeDisplayMode,
             isSizeUpdating,

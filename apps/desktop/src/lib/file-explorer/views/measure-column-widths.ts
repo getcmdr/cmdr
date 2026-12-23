@@ -327,6 +327,8 @@ function sizeIconSuffixForEntry(
 export function computeFullListColumnWidths(args: {
   entries: FileEntry[]
   parentDirStats?: DirStats | null
+  /** Whether the ".." row is in sight: it reads `<dir>` while its folder's size is unknown. */
+  showsParentRow?: boolean
   formattedDate: (timestamp: number) => FormattedDate
   sizeDisplayMode: 'smart' | 'logical' | 'physical'
   /** Whether THIS row's folder size is in flux, so the size cell draws an
@@ -457,12 +459,11 @@ export function computeFullListColumnWidths(args: {
 
   // The ".." row borrows the current folder's recursive size, often the largest
   // number in the listing, so fold it in or the column snaps wider the moment it loads.
-  if (parentDirStats) {
-    const s = shownSize(parentDirStats.shownSize, sizeDisplayMode)
-    if (s !== undefined) {
-      const w = measureNum(sizeCellText(s, sizeFormatOpts)) + sizeIconSuffixMax
-      if (w > sizeMax) sizeMax = w
-    }
+  const parentSize = parentDirStats ? shownSize(parentDirStats.shownSize, sizeDisplayMode) : undefined
+  if (parentSize !== undefined) {
+    sizeMax = Math.max(sizeMax, measureNum(sizeCellText(parentSize, sizeFormatOpts)) + sizeIconSuffixMax)
+  } else if (args.showsParentRow === true) {
+    sizeMax = Math.max(sizeMax, measureNum(tString('fileExplorer.dirSize.dirPlaceholder')))
   }
 
   return {
