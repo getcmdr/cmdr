@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError, XattrNames};
 use tokio_util::sync::CancellationToken;
 
 type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send + 'a>>;
@@ -20,6 +20,8 @@ type Answer<'a, T> = Pin<Box<dyn Future<Output = Result<T, VolumeError>> + Send 
 pub(crate) enum Moment {
     /// About to answer a stat or a listing.
     Looks,
+    /// About to say which attributes some items wear.
+    AsksAttributes,
     /// Done with a request that removed something, the `nth` one so far.
     Removed {
         /// One for the first removal.
@@ -126,6 +128,14 @@ super::forward_volume_methods!(impl Volume for WatchedSource, inner => every_oth
     fn list_directory_as_source<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Vec<FileEntry>> {
         self.tell(Moment::Looks);
         self.inner.list_directory_as_source(path)
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        self.tell(Moment::AsksAttributes);
+        self.inner.list_xattrs_many(paths)
     }
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, ()> {

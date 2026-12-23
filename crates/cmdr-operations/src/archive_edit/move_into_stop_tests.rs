@@ -348,6 +348,68 @@ async fn the_count_includes_an_original_that_had_to_stay() {
     run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached");
 }
 
+/// So does one that stays because the zip has no place for what it wears (#2311).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_count_includes_an_original_the_zip_doesnt_hold_all_of() {
+    let run = Move::of(Source::Remote).await;
+    let memory = run.source.unwatched::<InMemoryVolume>();
+    let mut hidden = memory
+        .read_attributes(app_path!("/a.txt"))
+        .await
+        .expect("read the attributes");
+    hidden.dos = cmdr_fs::metadata::DosAttributes::HIDDEN;
+    memory
+        .write_attributes(app_path!("/a.txt"), &hidden)
+        .await
+        .expect("hide it");
+    run.when(|moment| moment == Moment::Removed { nth: 1 }, Move::cancel);
+    run.start().await;
+    run.settle().await;
+
+    assert_eq!(run.source.removed(), ["/b.txt"]);
+    run.assert_the_zip_is_whole("one is hidden");
+    run.assert_cancelled_with(2, "`a.txt` stayed, and `d` was never reached");
+}
+
+/// Asking a server what an original wears takes a request of its own, right before the one that
+/// removes it. A Cancel that comes in between still keeps it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_while_the_source_is_asked_about_attributes_removes_nothing_after_it() {
+    for kind in [Source::Remote, Source::ObjectStore] {
+        for nth in 1.. {
+            let run = Move::of(kind).await;
+            let (asks, removed) = (Arc::new(Mutex::new(0)), Arc::new(Mutex::new(None)));
+            let (this, told) = (Arc::downgrade(&run), Arc::clone(&removed));
+            run.source.watch(move |moment| {
+                let Some(run) = this.upgrade() else { return };
+                if moment != Moment::AsksAttributes || !run.zip_is_written() {
+                    return;
+                }
+                let mut asks = asks.lock_ignore_poison();
+                *asks += 1;
+                if *asks == nth {
+                    *told.lock_ignore_poison() = Some(run.source.requests());
+                    run.cancel();
+                }
+            });
+            run.start().await;
+            run.settle().await;
+
+            let what = format!("{kind:?}, at ask {nth}");
+            let Some(removed) = *removed.lock_ignore_poison() else {
+                assert!(nth > 3, "{what}: the picked files, and at least two folders");
+                break;
+            };
+            assert_eq!(
+                run.source.files_removed_after(removed),
+                Vec::<String>::new(),
+                "{what}: no file goes after the cancel"
+            );
+            run.assert_the_zip_is_whole(&what);
+        }
+    }
+}
+
 /// A Pause holds the removal where it is, inside a folder too, and a Resume finishes it. What
 /// changed while it was held is looked at again, ❌ never removed on what it was before.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
