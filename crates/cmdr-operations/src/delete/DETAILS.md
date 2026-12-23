@@ -587,6 +587,18 @@ is one rename, so a folder costs one call.
     file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good.
   - ❌ Never `FOF_WANTNUKEWARNING` instead: it raises the Shell's own dialog. ❌ Never drop a wall because another one
     or the switcher row ("no trash", the same `cmdr_local::recycle_bin` answer) seems to cover it.
+  - **The first delete on a drive may be asked again** (`ask_until_settled`). While a drive's `$Recycle.Bin\<SID>` is
+    being made, by our own first delete or another program's, the Shell announces an item WITHOUT the recycle flag, as
+    on a drive with no bin: the sink vetoes it, and the person read "no Recycle Bin" on a drive that has one (#2161). So
+    that one answer, on a drive `bin.rs` read a bin for, is asked again after each of `WAITS`, and a `trash` warning
+    logs each retry with the veto's trigger and flags. ❌ Never relax the veto instead: every try weighs the item and
+    passes all three walls afresh, and the last answer stands. Every other refusal is final at once. (Measured on CI's
+    Windows Server runner, NTFS, a scratch VHD whose bin was removed before each round, 2026-12-23, PR #2219: 64 of
+    1,080 first deletes from 8 threads were vetoed this way (flags `0x202`), and 61 of 1,992 from 24; none stayed vetoed
+    when asked again. Asked again by the engine, 872 of 872 landed. Once the bin exists, 0 of 2,240 parallel deletes
+    were vetoed. A `<SID>` folder that exists without the Shell's setup gets the same veto every time, one missing only
+    its `desktop.ini` doesn't: which points to a second delete finding the first one's folder half made. A bin left
+    broken that way stays refused.)
   - A success with no bin item still logs an error (`trash` target): it's how the Shell reports a delete for good it
     chose, so a case none of the walls knows reaches a report.
   - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,

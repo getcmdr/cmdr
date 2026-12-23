@@ -74,6 +74,117 @@ fn a_file_lands_in_the_recycle_bin_with_its_bytes() {
     );
 }
 
+/// Many deletes in parallel, each from its own thread and apartment: every file lands, and none
+/// reads as "no Recycle Bin". On a drive whose bin doesn't exist yet (a fresh CI runner), the
+/// first of them race to make it, which is what #2161 was.
+#[test]
+fn many_files_at_once_all_land() {
+    const THREADS: usize = 8;
+    const EACH: usize = 5;
+    let dir = TestDir::new("recycle_stress");
+    let barrier = std::sync::Barrier::new(THREADS);
+
+    let refused: Vec<String> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..THREADS)
+            .map(|thread| {
+                let (dir, barrier) = (&dir, &barrier);
+                scope.spawn(move || {
+                    let files: Vec<PathBuf> = (0..EACH).map(|i| dir.join(format!("{thread}-{i}.txt"))).collect();
+                    for file in &files {
+                        fs::write(file, file.to_string_lossy().as_bytes()).unwrap();
+                    }
+                    barrier.wait();
+                    let mut refused = Vec::new();
+                    for file in &files {
+                        match move_to_trash_sync(file) {
+                            Ok(Some(landed)) => {
+                                let landed = InBin(landed);
+                                assert_eq!(fs::read_to_string(&landed.0).unwrap(), file.to_string_lossy());
+                            }
+                            other => refused.push(format!("{other:?}")),
+                        }
+                    }
+                    refused
+                })
+            })
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().unwrap()).collect()
+    });
+
+    assert!(refused.is_empty(), "{} refused: {}", refused.len(), refused.join(" | "));
+}
+
+/// The sink's veto of an item the Shell offered no recycle for, or of a later announcement.
+fn vetoed(trigger: VetoTrigger) -> Stopped {
+    Stopped::Shell(Refusal::NoRecycleBin(Veto {
+        trigger,
+        flags: 0x202,
+        first_flags: 0x202,
+        first_result: None,
+        same_item: true,
+    }))
+}
+
+/// While a drive's bin is being made, the Shell says it wouldn't recycle (#2161): asked again, it does.
+#[test]
+fn a_bin_being_made_is_asked_again() {
+    let mut answers = vec![
+        Ok("landed"),
+        Err(vetoed(VetoTrigger::NotRecycling)),
+        Err(vetoed(VetoTrigger::NotRecycling)),
+    ];
+    let mut waited = Vec::new();
+
+    let result = ask_until_settled(|| answers.pop().unwrap(), |pause| waited.push(pause));
+
+    assert_eq!(result, Ok("landed"));
+    assert_eq!(waited, WAITS[..2]);
+}
+
+/// A Shell that keeps saying so is believed: the refusal stands, and the item stays.
+#[test]
+fn a_shell_that_never_offers_the_bin_is_refused_in_the_end() {
+    let mut tries = 0;
+
+    let result: Result<(), _> = ask_until_settled(
+        || {
+            tries += 1;
+            Err(vetoed(VetoTrigger::NotRecycling))
+        },
+        |_| {},
+    );
+
+    assert_eq!(result, Err(vetoed(VetoTrigger::NotRecycling)));
+    assert_eq!(tries, 1 + WAITS.len());
+}
+
+/// Only that one answer may pass: a folder that can't move whole, a drive with no bin, an item
+/// past the limit, and one held open are settled the first time.
+#[test]
+fn every_other_refusal_is_final_at_once() {
+    use windows::core::HRESULT;
+
+    for stopped in [
+        vetoed(VetoTrigger::SecondAnnouncement),
+        Stopped::KeepsNone,
+        Stopped::PastLimit,
+        Stopped::Shell(Refusal::Refused(HRESULT::from_win32(32))),
+        Stopped::Shell(Refusal::Setup(HRESULT::from_win32(5))),
+    ] {
+        let mut tries = 0;
+
+        let result: Result<(), _> = ask_until_settled(
+            || {
+                tries += 1;
+                Err(stopped)
+            },
+            |_| {},
+        );
+
+        assert_eq!((result, tries), (Err(stopped), 1));
+    }
+}
+
 #[test]
 fn a_folder_lands_whole() {
     let dir = TestDir::new("recycle_folder");
@@ -214,7 +325,7 @@ fn the_sink_vetoes_a_delete_the_shell_would_not_recycle() {
     let result = shell::recycle(&through_share);
 
     assert!(
-        matches!(result, Err(shell::Refusal::NoRecycleBin(_))),
+        matches!(result, Err(Refusal::NoRecycleBin(_))),
         "{:?}",
         result.as_ref().err()
     );

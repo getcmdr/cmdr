@@ -14,6 +14,9 @@
 //!   and any delete past the first (the Shell fell back to a folder's children, which
 //!   it does when the folder can't move whole).
 //!
+//! A veto of the item itself is asked again a few times ([`ask_until_settled`]): the Shell
+//! also answers that way for a moment while another delete is making the drive's bin (#2161).
+//!
 //! ❌ Never pass `FOF_WANTNUKEWARNING` instead: it shows the Shell's own dialog.
 //!
 //! The in-trash location is the Shell's `$R…` item under
@@ -24,8 +27,10 @@
 mod bin;
 mod shell;
 
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::path_grammar::host_app_path;
@@ -34,7 +39,7 @@ use super::super::super::super::mutation_error::MutationError;
 use super::super::super::super::types::TrashRefusalKind;
 
 use bin::Bin;
-use shell::Recycled;
+use shell::{Recycled, Refusal, Veto, VetoTrigger};
 
 /// The Shell's file operation reports where each item landed (`reversibility.rs`).
 pub(crate) const REPORTS_WHERE_IT_LANDS: bool = true;
@@ -64,25 +69,7 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
             codes: None,
         });
     };
-    // Asked before the Shell: a file too big for the bin is one the sink never sees
-    // (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
-    let file_size = fs::symlink_metadata(path)
-        .ok()
-        .filter(fs::Metadata::is_file)
-        .map(|m| m.len());
-    let no_bin = match bin::verdict(&plain, file_size) {
-        Bin::Takes => None,
-        Bin::KeepsNone => Some("this drive keeps no Recycle Bin (not a fixed disk, or its bin is turned off)"),
-        Bin::PastLimit => Some("the item is past the Recycle Bin's size limit"),
-    };
-    if let Some(detail) = no_bin {
-        return Err(MutationError::TrashRefused {
-            reason: TrashRefusalKind::NoTrashForVolume,
-            detail: detail.into(),
-            codes: None,
-        });
-    }
-    let landed = match shell::recycle(&plain) {
+    let landed = match ask_until_settled(|| weigh_and_recycle(path, &plain), std::thread::sleep) {
         Ok(Recycled::InBin(landed)) => Some(host_app_path(landed)),
         // A success with no bin item is how the Shell reports a delete for good it chose
         // itself (an item past the bin's limit that `bin.rs` didn't catch). Nothing can
@@ -113,6 +100,95 @@ pub fn move_to_trash_sync(path: &Path) -> Result<Option<PathBuf>, MutationError>
         });
     }
     Ok(landed)
+}
+
+/// Why an item stayed: one of the three walls, or the Shell's own answer.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stopped {
+    /// `bin.rs`: the drive keeps no bin.
+    KeepsNone,
+    /// `bin.rs`: a file past the bin's size limit.
+    PastLimit,
+    /// The Shell's own answer, or the sink's veto.
+    Shell(Refusal),
+}
+
+impl Stopped {
+    fn kind(self) -> TrashRefusalKind {
+        match self {
+            Self::KeepsNone | Self::PastLimit => TrashRefusalKind::NoTrashForVolume,
+            Self::Shell(refusal) => refusal.kind(),
+        }
+    }
+
+    /// Whether the Shell offered no recycle for the item itself, on a drive `bin.rs` had just read
+    /// a bin for: what it answers for a moment while a drive's bin is being made.
+    fn may_pass(self) -> bool {
+        matches!(
+            self,
+            Self::Shell(Refusal::NoRecycleBin(Veto {
+                trigger: VetoTrigger::NotRecycling,
+                ..
+            }))
+        )
+    }
+}
+
+impl fmt::Display for Stopped {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::KeepsNone => {
+                f.write_str("this drive keeps no Recycle Bin (not a fixed disk, or its bin is turned off)")
+            }
+            Self::PastLimit => f.write_str("the item is past the Recycle Bin's size limit"),
+            Self::Shell(refusal) => refusal.fmt(f),
+        }
+    }
+}
+
+/// One try behind all three walls: the item weighed as it is now, then the Shell asked.
+fn weigh_and_recycle(path: &Path, plain: &Path) -> Result<Recycled, Stopped> {
+    // Asked before the Shell: a file too big for the bin is one the sink never sees
+    // (`bin.rs`), and a drive with no bin at all gets a second wall in front of the veto.
+    let file_size = fs::symlink_metadata(path)
+        .ok()
+        .filter(fs::Metadata::is_file)
+        .map(|m| m.len());
+    match bin::verdict(plain, file_size) {
+        Bin::Takes => shell::recycle(plain).map_err(Stopped::Shell),
+        Bin::KeepsNone => Err(Stopped::KeepsNone),
+        Bin::PastLimit => Err(Stopped::PastLimit),
+    }
+}
+
+/// How long to wait before each further try at a refusal that may pass. Short, since a bin that
+/// stays broken costs it for every item (the measurements: `DETAILS.md` § Windows).
+const WAITS: [Duration; 3] = [
+    Duration::from_millis(10),
+    Duration::from_millis(50),
+    Duration::from_millis(100),
+];
+
+/// Runs `attempt`, and again after each of [`WAITS`] while the Shell says it wouldn't recycle an
+/// item on a drive that keeps a bin (`DETAILS.md` § Windows, "The first delete on a drive"). ❗ Each
+/// try passes every wall afresh: this asks again, ❌ it never relaxes the veto, and the last answer
+/// stands.
+fn ask_until_settled<T>(
+    mut attempt: impl FnMut() -> Result<T, Stopped>,
+    mut wait: impl FnMut(Duration),
+) -> Result<T, Stopped> {
+    let mut answer = attempt();
+    for (retry, pause) in WAITS.into_iter().enumerate() {
+        match &answer {
+            Err(stopped) if stopped.may_pass() => {
+                log::warn!(target: "trash", "asking the Shell again (retry {}): {stopped}", retry + 1);
+            }
+            _ => break,
+        }
+        wait(pause);
+        answer = attempt();
+    }
+    answer
 }
 
 /// Never reached: [`trash_dir_for_path`] names no folder here.
