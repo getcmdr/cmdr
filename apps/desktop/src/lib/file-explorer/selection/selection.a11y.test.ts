@@ -14,8 +14,9 @@
  */
 
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { mount, tick } from 'svelte'
+import { createRawSnippet, mount, tick } from 'svelte'
 import FileIcon from './FileIcon.svelte'
+import PictureTile from './PictureTile.svelte'
 import SelectionInfo from './SelectionInfo.svelte'
 import SortableHeader from './SortableHeader.svelte'
 import TagDotCluster from './TagDotCluster.svelte'
@@ -435,5 +436,29 @@ describe('TagDotCluster a11y', () => {
     expect(target.querySelector('.dot-cluster')?.getAttribute('aria-hidden')).toBe('true')
     expect(target.querySelector('.tag-chip')).not.toBeNull()
     await expectNoA11yViolations(target)
+  })
+})
+
+/** A search result's or a rename review row's picture, or why there's none. */
+describe('PictureTile a11y', () => {
+  it.each([
+    ['a picture', { type: 'picture', token: 'tok1' }],
+    ['a photo that is only in the cloud', { type: 'onlineOnly' }],
+    ['a file with no picture', { type: 'noPicture' }],
+  ] as const)('%s has no a11y violations', async (_name, thumbnail) => {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    mount(PictureTile, {
+      target,
+      props: {
+        path: '/photos/IMG_0001.HEIC',
+        thumbnail,
+        iconSize: 32,
+        fallback: createRawSnippet(() => ({ render: () => '<span aria-hidden="true"></span>' })),
+      },
+    })
+    await tick()
+    await expectNoA11yViolations(target)
+    target.remove()
   })
 })

@@ -78,7 +78,7 @@
         onerror={() => void askWhyItFailed()}
     />
 {:else if shown?.type === 'onlineOnly'}
-    <span class="online-only" style:--tile-icon-size={`${String(iconSize)}px`}>
+    <span class="online-only" style:width={`${String(iconSize)}px`} style:height={`${String(iconSize)}px`}>
         <img class="type-icon" src={iconUrl} alt="" draggable="false" />
         <picture>
             <source srcset={getSyncIconLightPath('online_only')} media="(prefers-color-scheme: light)" />
@@ -105,8 +105,6 @@
     .online-only {
         position: relative;
         display: inline-flex;
-        width: var(--tile-icon-size);
-        height: var(--tile-icon-size);
     }
 
     .type-icon {
