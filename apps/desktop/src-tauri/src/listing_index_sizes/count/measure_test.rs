@@ -66,6 +66,25 @@ fn a_link_back_up_that_lists_as_a_folder_counts_nothing() {
     }
 }
 
+/// #2225: on Windows, a folder `new.` beside `new` read as `new`, so the parent counted one twice.
+#[test]
+fn a_folder_ending_in_a_dot_counts_beside_its_sibling() {
+    let dir = TestDir::new("measure-dotted");
+    let exact = std::fs::canonicalize(&dir).expect("the exact form");
+    for (folder, size) in [("new", 1), ("new.", 20)] {
+        std::fs::create_dir(exact.join(folder)).expect("mkdir");
+        std::fs::write(exact.join(folder).join("same.txt"), vec![0u8; size]).expect("write");
+    }
+
+    let measured = walk_local(&dir, &fresh_job("measure-dotted"), &Live::default()).expect("readable");
+
+    assert_eq!((measured.progress.files, measured.progress.bytes), (2, 21));
+    jobs::cancel("measure-dotted");
+    for folder in ["new", "new."] {
+        cmdr_fs::dir_read::remove_dir_all(exact.join(folder)).expect("clean up");
+    }
+}
+
 /// A file with two names counts its bytes once on disk (`physical`), while the running
 /// total counts every name it met. On Windows the node id comes off the folder's bulk listing,
 /// and the link count through a handle on the repeated file alone.

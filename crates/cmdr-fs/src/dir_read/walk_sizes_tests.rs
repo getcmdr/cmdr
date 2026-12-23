@@ -222,3 +222,42 @@ fn a_hidden_identity_hides_from_a_bulk_listing_too() {
         (2 * LISTED_LEN, 2 * LISTED_LEN)
     );
 }
+
+/// #2225: Windows can hold `new` and `new.` side by side, but Win32 drops the dot off a plain
+/// path, so the walk of their parent read `new` for both. Each folder's own files, at their own
+/// sizes, under the plain paths callers compare; the same everywhere else, where a dot is a letter.
+#[test]
+fn folders_whose_names_differ_by_a_last_dot_or_space_are_each_walked() {
+    let dir = TestDir::new("dir_walk_dotted");
+    // Windows makes such a name only through the verbatim path, which `canonicalize` answers.
+    let exact = fs::canonicalize(&dir).expect("the exact form");
+    let folders = ["new", "new.", "new "];
+    for (size, folder) in folders.iter().enumerate() {
+        fs::create_dir_all(exact.join(folder).join("sub.")).expect("mkdir");
+        fs::write(exact.join(folder).join("same.txt"), vec![0u8; size + 1]).expect("write");
+        fs::write(exact.join(folder).join("sub.").join(format!("{size}.txt")), b"4444").expect("write");
+    }
+
+    for start in [walk::<&Path>, walk_sizes::<&Path>] {
+        let mut found: Vec<(PathBuf, u64, u64)> = start(&dir)
+            .map(|entry| entry.expect("readable"))
+            .filter(|entry| entry.file_type().is_file())
+            .map(|entry| {
+                let len = entry.metadata().expect("reads").len();
+                (entry.path().to_path_buf(), entry.sized().expect("sized").len(), len)
+            })
+            .collect();
+        found.sort();
+        let mut want: Vec<(PathBuf, u64, u64)> = Vec::new();
+        for (size, folder) in folders.iter().enumerate() {
+            let len = size as u64 + 1;
+            want.push((dir.join(folder).join("same.txt"), len, len));
+            want.push((dir.join(folder).join("sub.").join(format!("{size}.txt")), 4, 4));
+        }
+        want.sort();
+        assert_eq!(found, want);
+    }
+    for folder in folders {
+        remove_dir_all(exact.join(folder)).expect("clean up");
+    }
+}

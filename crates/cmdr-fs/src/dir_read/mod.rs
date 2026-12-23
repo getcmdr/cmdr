@@ -29,13 +29,14 @@ mod walk_tests;
 #[path = "walk_sizes_tests.rs"]
 mod walk_sizes_tests;
 
+use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::file_identity::DeviceId;
+use crate::file_identity::{DeviceId, NodeStat};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
 
@@ -103,6 +104,22 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
     let path = path.as_ref();
     let stream = platform::Stream::open(path)?;
     Ok(ReadDir::new(path, stream))
+}
+
+/// The spelling of `path` that opens the very item a listing named: `path` itself, but on Windows
+/// the verbatim one (`\\?\`) where a name on the way ends in a dot or a space, which Win32 drops
+/// off a plain path, so `C:\x\new.` would open `C:\x\new` (#2225).
+///
+/// ❗ For READING a listed item only. What the caller keeps, compares, and hands on stays the plain
+/// path: the index and the mount checks compare those, and the write engine opens plain ones
+/// (#1842), so a guard that asks about an item must read the one the engine will write.
+pub fn as_listed(path: &Path) -> Cow<'_, Path> {
+    platform::as_listed(path)
+}
+
+/// `NodeStat::lstat` of the very item a listing named at `path` ([`as_listed`]).
+pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
+    NodeStat::lstat(&as_listed(path))
 }
 
 /// Removes `path` and everything under it, like `std::fs::remove_dir_all`: a link at `path`
@@ -225,7 +242,7 @@ impl DirEntry {
         }
         match self.raw.kind {
             Some(kind) => Ok(FileType(kind)),
-            None => Ok(std::fs::symlink_metadata(self.path())?.file_type().into()),
+            None => Ok(std::fs::symlink_metadata(as_listed(&self.path()))?.file_type().into()),
         }
     }
 

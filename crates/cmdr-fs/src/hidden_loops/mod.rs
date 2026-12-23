@@ -38,7 +38,7 @@ use std::io;
 use std::path::Path;
 use std::time::SystemTime;
 
-use crate::dir_read::{FileType, read_dir};
+use crate::dir_read::{FileType, as_listed, read_dir};
 use crate::file_identity::{DeviceId, FileId, Follow, NodeStat, SizedNode};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
@@ -156,7 +156,7 @@ impl Place {
     /// `folder` with everything above it on its own mount: a link can lead above the walk's
     /// root too, and would bring in what nobody selected.
     fn at_the_top(folder: &Path) -> Self {
-        let stat = |path: &Path| NodeStat::stat(path).ok();
+        let stat = |path: &Path| NodeStat::stat(&as_listed(path)).ok();
         let facts = |stat: Option<&NodeStat>| stat.map_or(FolderFacts::UNKNOWN, FolderFacts::from);
         let own = facts(stat(folder).as_ref());
         let mut above: Vec<FolderFacts> = folder
@@ -223,7 +223,7 @@ pub fn leads_back_to(folder: &Path) -> Option<&Path> {
     if !may_hide_links(folder) {
         return None;
     }
-    let facts = FolderFacts::from(&NodeStat::stat(folder).ok()?);
+    let facts = FolderFacts::from(&NodeStat::stat(&as_listed(folder)).ok()?);
     let up = Place::at_the_top(folder.parent()?).proven_above(folder, &facts)?;
     lap(folder, up).map(|(above, _)| above)
 }
@@ -243,7 +243,7 @@ fn lap(folder: &Path, up: usize) -> Option<(&Path, &Path)> {
 
 /// Whether going the same way on from `folder` reaches `id` once more.
 fn comes_round_by_id(folder: &Path, up: usize, id: FileId) -> bool {
-    lap(folder, up).is_some_and(|(_, way)| FileId::at(&folder.join(way), Follow::Links) == Some(id))
+    lap(folder, up).is_some_and(|(_, way)| FileId::at(&as_listed(&folder.join(way)), Follow::Links) == Some(id))
 }
 
 /// Whether going the same way on from `folder`, again and again, still finds a folder of the
@@ -255,7 +255,7 @@ fn comes_round_by_date(folder: &Path, up: usize, modified: SystemTime) -> bool {
     let mut laps_on = folder.to_path_buf();
     laps_on.extend(std::iter::repeat_n(way, LAPS_WITHOUT_AN_ID));
     let still_there =
-        std::fs::metadata(&laps_on).is_ok_and(|m| m.is_dir() && m.modified().ok() == Some(modified));
+        std::fs::metadata(as_listed(&laps_on)).is_ok_and(|m| m.is_dir() && m.modified().ok() == Some(modified));
     if !still_there {
         return false;
     }

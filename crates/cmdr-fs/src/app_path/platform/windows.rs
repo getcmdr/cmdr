@@ -146,3 +146,24 @@ fn os_units(text: &str) -> Vec<u16> {
     }
     out
 }
+
+/// The verbatim spelling where a name on the way ends in a dot or a space: Win32 drops those off a
+/// plain path's names, so a plain `C:\x\new.\*` lists `C:\x\new` (#2225). Every other path goes
+/// as it is, for one scan of its bytes.
+pub fn exact_spelling(path: &Path) -> Cow<'_, Path> {
+    if !loses_a_dot_or_space(path.as_os_str().as_encoded_bytes()) {
+        return Cow::Borrowed(path);
+    }
+    // A path with no app reading (relative, a `..`) keeps its spelling: nothing lists one.
+    AppPathBuf::from_native(path)
+        .ok()
+        .and_then(|app| app.to_native().ok())
+        .map_or(Cow::Borrowed(path), Cow::Owned)
+}
+
+fn loses_a_dot_or_space(path: &[u8]) -> bool {
+    !path.starts_with(br"\\?\")
+        && path
+            .split(|byte| matches!(byte, b'\\' | b'/'))
+            .any(|name| name.ends_with(b".") || name.ends_with(b" "))
+}

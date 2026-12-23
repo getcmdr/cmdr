@@ -775,6 +775,14 @@ it can't panic a release build.
 - **`remove_dir_all` is `std`'s algorithm over the tolerant stream**: descriptor-relative (`openat` `O_NOFOLLOW`,
   `unlinkat`), so a folder swapped for a link mid-delete can't redirect it (CVE-2022-21658); a link at the root is
   removed, never followed; a child that vanished meanwhile is fine.
+- **On Windows a folder opens as `as_listed` spells it**: the path itself, but the verbatim one (`\\?\`) where a name on
+  the way ends in a dot or a space. Win32 drops those off a plain path (Microsoft's "File path formats on Windows
+  systems"), so a plain `C:\x\new.` listed `C:\x\new`, and a parent holding both counted one twice and missed the other
+  (#2225; the red cell passes on Wine 9.0, 2026-12-23). Both listings, `WalkEntry`'s reads, and the drive index's stats
+  (`lstat_listed`) go through it. The paths a walk hands back stay plain, because the index and the mount checks compare
+  them. ❗ It's for READING a listed item: `file_identity`'s by-path readers don't use it, since a guard has to ask
+  about the item the write engine will open, and that engine still opens the plain path (#1842). `remove_dir_all`
+  doesn't either.
 - **The test seam is the close itself** (`platform::Closer`): tests swap in one that really closes, then answers
   `ENXIO`, since no test can pull a drive (`src/dir_read/tests.rs`, `walk_tests.rs`).
 
@@ -813,10 +821,6 @@ pure and bounds-checked, so its tests run on every OS.
   in a record says that a file is open, so an exact total means an open per file again; the records are what the
   folder's own rows, Explorer, and `dir` show, so the total equals the rows it stands for; and a transfer that finds
   more than the scan counted raises its totals and says so (`cmdr-operations`' `raised_totals.rs`).
-- **The folder opens with a trailing separator**: Win32 drops a path's trailing spaces and dots, so a plain `C:\x\new `
-  would open its sibling `C:\x\new`. A single trailing dot drops even before a separator (Microsoft's "File path formats
-  on Windows systems"; Wine 9.0's `GetFullPathNameW` agrees, 2026-12-23), so on a walk whose root isn't verbatim
-  (`\\?\`), a folder `new.` beside `new` counts as `new` twice, here and in the ordinary listing alike.
 - **Measuring it**: `examples/size_walk_bench.rs`; commands and targets in
   `docs/notes/windows-port/size-walk-bulk-listing-2026-12.md`.
 

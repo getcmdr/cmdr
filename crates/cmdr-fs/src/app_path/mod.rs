@@ -58,6 +58,8 @@ pub use native::{NativeRefusal, NotPlainSafe};
 pub use parse::NotAnAppPath;
 pub(crate) use parse::explorer_trimmed;
 #[cfg(cmdr_host)]
+pub(crate) use platform::exact_spelling;
+#[cfg(cmdr_host)]
 pub use platform::expand_short_names;
 /// This host's `OsStr` as its lossless escaped spelling, and back: the grammar's text helpers
 /// run over the escaped text (`volume::path_grammar::host_app_path`).

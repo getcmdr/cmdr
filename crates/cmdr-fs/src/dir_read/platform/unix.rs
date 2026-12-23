@@ -140,6 +140,8 @@ impl Stream {
     }
 }
 
+pub(crate) use crate::app_path::exact_spelling as as_listed;
+
 /// See the re-export in `mod.rs`.
 pub(crate) fn list_with_sizes(_folder: &Path) -> SizedListing {
     SizedListing::NotOffered

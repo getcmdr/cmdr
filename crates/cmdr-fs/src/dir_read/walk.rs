@@ -17,7 +17,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use super::platform::{SizedListing, list_with_sizes};
-use super::{FileType, ReadDir};
+use super::{FileType, ReadDir, as_listed, lstat_listed};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
 use crate::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
@@ -147,9 +147,9 @@ impl Walk {
     }
 
     fn root_entry(&mut self, root: PathBuf) -> Result<WalkEntry, WalkError> {
-        match std::fs::metadata(&root) {
+        match std::fs::metadata(as_listed(&root)) {
             Ok(meta) => {
-                let is_link = std::fs::symlink_metadata(&root).is_ok_and(|m| m.file_type().is_symlink());
+                let is_link = std::fs::symlink_metadata(as_listed(&root)).is_ok_and(|m| m.file_type().is_symlink());
                 Ok(WalkEntry {
                     path: root,
                     depth: 0,
@@ -256,7 +256,7 @@ impl Walk {
         // Off the bulk listing where it names the folder, else one `lstat`.
         let facts = match entry.listed.as_ref().and_then(FolderFacts::listed) {
             Some(facts) => facts,
-            None => NodeStat::lstat(&entry.path)
+            None => lstat_listed(&entry.path)
                 .as_ref()
                 .map_or(FolderFacts::UNKNOWN, FolderFacts::from),
         };
@@ -428,9 +428,9 @@ impl WalkEntry {
     /// Its metadata: following the link for the root, not following one anywhere else.
     pub fn metadata(&self) -> io::Result<std::fs::Metadata> {
         if self.followed {
-            std::fs::metadata(&self.path)
+            std::fs::metadata(as_listed(&self.path))
         } else {
-            std::fs::symlink_metadata(&self.path)
+            std::fs::symlink_metadata(as_listed(&self.path))
         }
     }
 
@@ -440,9 +440,9 @@ impl WalkEntry {
     /// ❌ Never `NodeStat::lstat(entry.path())`: it reads a followed root's link instead.
     pub fn node_stat(&self) -> io::Result<NodeStat> {
         if self.followed {
-            NodeStat::stat(&self.path)
+            NodeStat::stat(&as_listed(&self.path))
         } else {
-            NodeStat::lstat(&self.path)
+            lstat_listed(&self.path)
         }
     }
 

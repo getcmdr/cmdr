@@ -20,6 +20,7 @@ use windows_sys::Win32::Storage::FileSystem::{
 
 use super::bulk_records::{self, Record};
 use super::{SizedEntry, SizedListing};
+pub(crate) use crate::app_path::exact_spelling as as_listed;
 use crate::file_identity::{DeviceId, FileId, SizedNode};
 
 pub(crate) use super::std_reader::{RawEntry, Stream, remove_dir_all};
@@ -76,11 +77,8 @@ fn open_folder(folder: &Path) -> io::Result<File> {
         .access_mode(FILE_LIST_DIRECTORY)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
         .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        // ❗ With a trailing separator: Win32 drops trailing spaces and dots off a path's last
-        // name, so a plain `C:\x\new ` would open its sibling `C:\x\new` and count that instead.
-        // One dot before the separator still drops (`C:\x\new.\` is `C:\x\new\`), as it does for
-        // `std::fs::read_dir`: only a verbatim path tells those two apart.
-        .open(folder.join(""))
+        // ❗ Never the plain path of a name ending in a dot or a space: that opens its sibling.
+        .open(as_listed(folder))
 }
 
 /// The next records of `folder`'s listing, or `None` past the last.

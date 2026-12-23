@@ -16,7 +16,8 @@ impl Stream {
         reason = "the one door to `std`'s reader, on targets whose drop doesn't panic"
     )]
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
-        Ok(Self(Some(std::fs::read_dir(path)?)))
+        // `std` joins the path it was given onto `\\*`, so a name this spelling fixes stays fixed.
+        Ok(Self(Some(std::fs::read_dir(super::as_listed(path))?)))
     }
 
     pub(crate) fn next_raw(&mut self) -> Option<io::Result<RawEntry>> {

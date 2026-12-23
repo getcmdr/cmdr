@@ -21,7 +21,7 @@ use crate::indexing::paths::path_prefix::compute_parent_path;
 use crate::indexing::scanner::{self, LiveWalk};
 use crate::indexing::store::IndexStore;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 
 use super::diff::{LiveChild, MissingRows, diff_dir_against_db};
 use super::dir_read::read_fs_children;
@@ -205,7 +205,7 @@ pub(in crate::indexing) fn reconcile_subtree(
             };
 
             // Stat the root directory and upsert it
-            let stat = match NodeStat::lstat(root) {
+            let stat = match lstat_listed(root) {
                 Ok(m) => m,
                 Err(e) => {
                     // The root vanished between the event and now: nothing to index

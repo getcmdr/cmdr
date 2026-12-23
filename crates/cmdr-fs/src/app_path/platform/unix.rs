@@ -120,3 +120,8 @@ fn os_bytes(text: &str) -> Vec<u8> {
     }
     out
 }
+
+/// A Unix path has one spelling.
+pub fn exact_spelling(path: &Path) -> Cow<'_, Path> {
+    Cow::Borrowed(path)
+}

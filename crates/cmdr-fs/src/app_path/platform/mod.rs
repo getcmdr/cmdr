@@ -31,6 +31,8 @@ const _: fn(&std::path::Path, PathFlavor) -> Result<super::AppPathBuf, super::No
 
 #[cfg(cmdr_host)]
 const _: fn(&std::path::Path) -> std::io::Result<std::path::PathBuf> = expand_short_names;
+#[cfg(cmdr_host)]
+const _: fn(&std::path::Path) -> Cow<'_, std::path::Path> = exact_spelling;
 
 /// `path` (a native path the OS reported) with every 8.3 short name spelled long
 /// (`GetLongPathNameW`), the spelling a listing shows: `TEMP` under an account name past
@@ -42,6 +44,12 @@ const _: fn(&std::path::Path) -> std::io::Result<std::path::PathBuf> = expand_sh
 /// What `GetLongPathNameW` answers, a missing path included.
 #[cfg(cmdr_host)]
 pub use imp::expand_short_names;
+
+/// The spelling of a native path that opens the very item it names: the path itself, but on
+/// Windows the verbatim one (`\\?\`) where Win32 would read a plain one as another item. A caller
+/// that lists or stats goes through `dir_read::as_listed`, whose docs say who must not.
+#[cfg(cmdr_host)]
+pub(crate) use imp::exact_spelling;
 
 /// This OS's flavor: drives and UNC shares on Windows, `/` elsewhere (the browser build's
 /// demo tree is POSIX).
