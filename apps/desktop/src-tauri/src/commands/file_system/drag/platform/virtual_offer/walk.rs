@@ -7,7 +7,7 @@
 //! (`crate::native_drag::fulfillment`): a listing's `is_directory` follows links on some
 //! backends, and a folder leading back up would offer the same tree again and again.
 
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
+use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::link_walk::{Descending, RootLinks, WalkPath, descend_into, walk_root};
@@ -65,8 +65,10 @@ pub(in crate::commands::file_system::drag::platform) async fn plan_offer(
     plan
 }
 
-/// The descriptor units of the app name `name`, or `Unofferable`.
+/// The descriptor units of the app name `name`, or `Unofferable`. Spelled in UTF-16's own
+/// alphabet first: a server's or a zip's differs (#1244).
 fn native_units(name: &AppName) -> Result<Vec<u16>, LeftOut> {
+    let name = name.respelled_for(Namer::Units);
     name.to_native_windows().map_err(|_| LeftOut::Unofferable)
 }
 

@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 
 use super::*;
 use crate::file_system::volume::InMemoryVolume;
@@ -216,6 +216,29 @@ async fn an_item_holding_a_backslash_name_is_left_out_whole_and_the_rest_goes() 
     .await;
     assert_eq!(plan.left_out, vec![0]);
     assert_eq!(relatives(&plan), vec![("cover.jpg".to_string(), false)]);
+}
+
+/// A server or a zip spells a plane-16 code point in bytes and a phone in UTF-16 units (#1244).
+/// Either way the descriptor carries the text, at the top level and inside a folder.
+#[tokio::test]
+async fn a_name_the_source_spells_in_the_other_alphabet_is_offered_as_its_text() {
+    use cmdr_fs::app_path::AppNameBuf;
+    use cmdr_fs::volume::BackendKind;
+    let rare = "x\u{10FEFF}";
+    for kind in [BackendKind::Archive, BackendKind::Sftp, BackendKind::Mtp] {
+        let volume = Arc::new(InMemoryVolume::new("Source").with_backend_kind(kind));
+        let name = AppNameBuf::from_native_text(rare, kind.namer()).expect("a plain name");
+        let folder = app("/").join(&name).expect("joins");
+        volume.create_directory(&folder).await.expect("makes a folder");
+        let file = folder.join(&name).expect("joins");
+        volume.create_file(&file, b"x").await.expect("makes a file");
+
+        let plan = plan_offer(resolving(&volume).as_ref(), &[folder]).await;
+
+        assert!(plan.left_out.is_empty(), "{kind:?}");
+        let expected = vec![(rare.to_string(), true), (format!(r"{rare}\{rare}"), false)];
+        assert_eq!(relatives(&plan), expected, "{kind:?}");
+    }
 }
 
 #[tokio::test]

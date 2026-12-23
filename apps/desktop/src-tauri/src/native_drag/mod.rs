@@ -47,11 +47,11 @@ pub mod uti;
 
 pub use promises::set_app_handle;
 pub use type_plan::DragSessionLocality;
-use type_plan::{PasteboardItemPlan, plan_pasteboard_items};
+use type_plan::{PasteboardItemPlan, plan_pasteboard_items, promised_leaf};
 
 use std::path::{Path, PathBuf};
 
-use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::AppPathBuf;
 use objc2::MainThreadMarker;
 use objc2::msg_send;
 use objc2::rc::Retained;
@@ -156,9 +156,7 @@ pub fn start_drag(
                 .iter()
                 .map(|path| {
                     let is_directory = false; // Resolved at fulfillment time; UTI uses the leaf below.
-                    let leaf = path
-                        .file_name()
-                        .map_or_else(|| "file".to_string(), |name| name.wire().into_owned());
+                    let leaf = promised_leaf(path);
                     let uti = uti::uti_for_item(&leaf, is_directory);
                     promises::PromiseItem {
                         leaf,

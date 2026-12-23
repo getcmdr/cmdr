@@ -44,6 +44,8 @@
 //! pasteboard payload is empty here; the parent module attaches the
 //! `NSFilePromiseProvider` writer that streams the real bytes on an external drop.
 
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
+
 /// Whether a drag session's source volume is locally materialized (local FS, an
 /// OS-mounted share, or direct SMB — whose share stays mounted alongside the
 /// smb2 session, so a `file://` URL is real) or protocol-only / virtual (MTP,
@@ -117,6 +119,17 @@ pub fn plan_pasteboard_items(paths: &[String], locality: DragSessionLocality) ->
     }
 }
 
+/// The file name a promised item asks Finder to create: the name's own text, its escapes
+/// decoded. ❌ Never the app spelling (`wire()`), whose escape code points Finder would write
+/// as a different name (#1244). One that isn't text (a lone surrogate off a phone) has no
+/// spelling an `NSString` name carries, so it lands as the pane shows it.
+pub fn promised_leaf(source: &AppPath) -> String {
+    let Some(name) = source.file_name() else {
+        return "file".to_string();
+    };
+    name.native_text().unwrap_or_else(|| name.shown()).into_owned()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +197,25 @@ mod tests {
     fn empty_paths_yield_empty_plan_for_both_localities() {
         assert!(plan_pasteboard_items(&[], DragSessionLocality::Local).is_empty());
         assert!(plan_pasteboard_items(&[], DragSessionLocality::Virtual).is_empty());
+    }
+
+    // --- The promised name ---
+
+    /// Finder makes the file under the text it's given, so a phone's (UTF-16) or a server's
+    /// (bytes) escaped name crosses as the text it spells, ❌ never as its escapes (#1244).
+    #[test]
+    fn a_promised_name_is_its_own_text_whichever_alphabet_spells_it() {
+        use cmdr_fs::app_path;
+        use cmdr_fs::app_path::{AppNameBuf, Namer};
+        let under = |name: &AppNameBuf| app_path!("/DCIM").join(name).expect("joins");
+        for text in ["sunset.jpg", "x\u{10FEFF}\u{10E800}.jpg"] {
+            for namer in [Namer::Bytes, Namer::Units] {
+                let name = AppNameBuf::from_native_text(text, namer).expect("a plain name");
+                assert_eq!(promised_leaf(&under(&name)), text, "{namer:?}");
+            }
+        }
+        let lone = AppNameBuf::from_native_units(&[0x78, 0xD800]).expect("a plain name");
+        assert_eq!(promised_leaf(&under(&lone)), "x\u{FFFD}", "no text: as shown");
+        assert_eq!(promised_leaf(app_path!("/")), "file");
     }
 }

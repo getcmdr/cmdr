@@ -33,7 +33,8 @@ SMB stayed misclassified.
 
 When Finder accepts a promise drop, it calls the delegate per item:
 
-- `filePromiseProvider:fileNameForType:` (MAIN thread): returns the leaf name we already know, zero I/O.
+- `filePromiseProvider:fileNameForType:` (MAIN thread): returns the leaf name we already know, zero I/O:
+  the name's own text (`type_plan.rs::promised_leaf`), ❌ never its app spelling, whose escapes Finder would write out.
 - `filePromiseProvider:writePromiseToURL:completionHandler:` (operation-queue thread): `block_on`s the async
   `fulfillment::fulfill` and calls the completion block with `null` (success) or a mapped `NSError` (failure).
 - `operationQueueForFilePromiseProvider:`: returns ONE shared serial queue per drag session.
