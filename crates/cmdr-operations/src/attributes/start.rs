@@ -110,7 +110,7 @@ impl crate::Operations {
         volume_id: &str,
         sources: Vec<AppPathBuf>,
     ) -> Result<Vec<(AppPathBuf, AttributeModelAnswer)>, WriteOperationError> {
-        if let Some((_, _)) = first_routed(self.host(), volume_id, &sources).await {
+        if first_routed(self.host(), volume_id, &sources).await.is_some() {
             let first = sources.first().map(|p| failed_path_text(p)).unwrap_or_default();
             return Err(WriteOperationError::AttributesUnavailable {
                 path: first,

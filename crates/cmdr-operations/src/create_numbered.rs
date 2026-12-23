@@ -16,7 +16,7 @@ use cmdr_fs::volume::VolumeError;
 use cmdr_operation_log::types::{EntryType, Initiator, OpKind};
 
 use super::mutation_error::MutationError;
-use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::routed_writes::route_serving;
 use super::types::WriteOperationType;
 
 impl super::Operations {
@@ -46,11 +46,8 @@ impl super::Operations {
         // read-only; the drive underneath would take a real file there.
         let first_candidate = crate::wire_paths::typed_child(dir, &numbered_name(stem, Some(ext), 0), namer)
             .map_err(|reason| MutationError::NameNotAllowed { reason })?;
-        if route_serving(self.host(), &volume_id_str, &first_candidate)
-            .await
-            .is_some()
-        {
-            return Err(routed_mutation_refusal(&first_candidate));
+        if let Some(routed) = route_serving(self.host(), &volume_id_str, &first_candidate).await {
+            return Err(routed.mutation_refusal());
         }
         // Plain `get`: the route gate above sent an in-zip or `.git` folder away.
         let Some(volume) = self.host().volumes().get(&volume_id_str) else {

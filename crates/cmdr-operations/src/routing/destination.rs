@@ -11,6 +11,7 @@ use std::path::Path;
 use cmdr_fs::volume::{RoutedKind, Volume};
 
 use super::{dest_volume_missing, destination_takes_no_writes, host};
+use crate::routed_writes::unanswered_archive;
 use crate::types::WriteOperationError;
 
 /// Turns the destination a caller sent into the path the destination volume
@@ -118,17 +119,15 @@ pub(crate) struct ResolvedDestination {
 /// could put a real folder inside someone's repo, or files meant for an archive outside it, so it
 /// refuses (`ResolvedVolume::unconfirmed`'s contract).
 pub(super) fn destination_undecided(kind: RoutedKind, path: &AppPath) -> WriteOperationError {
-    let path = crate::transfer::volume::failed_path_text(path);
-    match kind {
-        // The question went unanswered, and asking again is what helps: the connection is why.
-        kind if kind.is_archive() => WriteOperationError::ConnectionInterrupted { path },
-        // Worded for the place the person typed, with no device name: the drive underneath
-        // is fine, so "your drive is read-only" would be wrong (the dialog says "that folder").
-        _ => WriteOperationError::ReadOnlyDevice {
-            path,
-            device_name: None,
-            side: crate::types::ReadOnlySide::Destination,
-        },
+    if kind.is_archive() {
+        return unanswered_archive(path);
+    }
+    // Worded for the place the person typed, with no device name: the drive underneath
+    // is fine, so "your drive is read-only" would be wrong (the dialog says "that folder").
+    WriteOperationError::ReadOnlyDevice {
+        path: crate::transfer::volume::failed_path_text(path),
+        device_name: None,
+        side: crate::types::ReadOnlySide::Destination,
     }
 }
 

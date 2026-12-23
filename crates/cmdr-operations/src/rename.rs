@@ -26,7 +26,7 @@ use super::host::{self, InstantMutationFact, InstantOp, InstantTarget};
 use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
-use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::routed_writes::route_serving;
 use super::twin_names::{refuse_shared_rename_source, refuse_unreachable_look_alike};
 use super::types::{ReadOnlySide, WriteOperationType};
 use as_move::start_rename_as_move;
@@ -221,8 +221,8 @@ async fn rename_managed_inner(
     // Inside a repo's `.git/<category>/` trees the portal serves the path read-only;
     // the drive underneath would rename a real entry in the repository's `.git`.
     for path in [&typed.from, &typed.to] {
-        if route_serving(host, &volume_id, path).await.is_some() {
-            return (Err(routed_mutation_refusal(path)), InstantTarget::Volume);
+        if let Some(routed) = route_serving(host, &volume_id, path).await {
+            return (Err(routed.mutation_refusal()), InstantTarget::Volume);
         }
     }
 
