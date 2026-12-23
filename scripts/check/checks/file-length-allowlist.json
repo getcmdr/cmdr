@@ -293,10 +293,6 @@
       "lines": 990,
       "reason": "Just over: `ResolvedDestination` (what a conflict resolution answers) and the indexed-size lookup moved in from `overwrite.rs` and `durability.rs`, the local landing, so the browser build, which leaves those out, keeps them; the synchronize run's target-binding gate (`TargetChanged` skips) added a few arms, and so did the prompt's comparison offer (#1739) and its check for a cancel that landed before the question was up. Everything here is one conflict's lifecycle (detect, prompt, apply), and no cut between functions reads better than one file: the one candidate, the apply-to-all latches (`ApplyToAll`, `ClashKind`, `LatchedResolution`), was tried and doesn't split, because `LatchedResolution::at` calls `resolution_for_clash` and `conflict.rs` reads its fields back, so the two modules would import each other."
     },
-    "crates/cmdr-operations/src/journal.rs": {
-      "lines": 800,
-      "reason": "TODO: one module for every journal write a local op makes (open, rows, notes, finalize). Split the finalize half (`finalize_op`, `finalize_op_reporting`, `header_totals_from_status`, and their helpers) into `journal_finalize.rs`, about 150 lines out."
-    },
     "crates/cmdr-operations/src/manager.rs": {
       "lines": 1108,
       "reason": "TODO: the admission state machine is still buried under code that never touches its lock (the wire types already live in `manager/wire.rs`, and reordering in `manager/reorder.rs`). Move the two RAII guards (`ManagedTaskGuard`, `InstantTaskGuard`, about 85 lines), the retained-failure block (`FAILURE_CAPACITY`, `record_failure`, `dismiss_failure`, `dismiss_all_failures`, about 110 lines, whose out-of-band lifetime is the one piece of manager state that outlives a record), and the thin free-function facade at the bottom (`list_operations` through `dismiss_all_failed_operations`, about 95 lines) into children of the existing `manager/` directory. That leaves roughly 750 lines: `ManagerInner`, `OpRecord`, and the `spawn_managed` / `run_admission_pass` / `on_settled` / `free_and_remove` / `cancel_if_queued` machinery that genuinely has to share one `Mutex`."
