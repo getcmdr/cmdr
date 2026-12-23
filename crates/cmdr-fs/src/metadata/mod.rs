@@ -54,6 +54,7 @@ mod local_carried;
 mod mode;
 mod platform;
 mod staged;
+mod strict_xattrs;
 
 use std::path::Path;
 
@@ -78,6 +79,7 @@ pub use local_attributes::{read_local_attributes, write_local_attributes};
 pub use local_carried::{FORK_STREAM_THRESHOLD, LocalCarried};
 pub use mode::{default_file_mode, default_folder_mode, routed_mode};
 pub use staged::{apply_staged, apply_staged_local};
+pub use strict_xattrs::{XattrValue, read_xattr_at, read_xattr_of, xattr_names_at, xattr_names_of};
 
 // The blockers' public doors sit here, not in `blockers.rs`: that module holds the types the
 // per-OS arms answer in, so a door there would make it and `platform/` import each other.

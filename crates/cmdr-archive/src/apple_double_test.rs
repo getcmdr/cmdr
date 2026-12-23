@@ -234,3 +234,41 @@ fn a_sibling_sidecar_names_its_sibling() {
         assert_eq!(sibling_sidecar_target(hostile), None, "{hostile}");
     }
 }
+
+/// The bytes macOS writes for "no fork" in every `._name` it makes on a FAT disk.
+#[test]
+fn a_blank_fork_is_not_worth_keeping() {
+    let mut blank = vec![0; 286];
+    let tag = b"This resource fork intentionally left blank";
+    blank[16..16 + tag.len()].copy_from_slice(tag);
+
+    assert!(!worth_keeping(RESOURCE_FORK_XATTR, &blank));
+    assert!(!worth_keeping(RESOURCE_FORK_XATTR, b""));
+    blank.push(0);
+    assert!(worth_keeping(RESOURCE_FORK_XATTR, &blank));
+}
+
+/// Equal prints decide that an original may be deleted for good.
+#[test]
+fn a_print_tells_apart_whatever_a_person_would_miss() {
+    let print = |xattrs: &[Xattr]| AttributesPrint::of(xattrs);
+    let tagged = print(&[xattr("a", b"1"), xattr("b", b"2")]);
+
+    assert!(tagged.is_some());
+    assert_eq!(
+        tagged,
+        print(&[xattr("b", b"2"), xattr("com.apple.quarantine", b"x"), xattr("a", b"1")])
+    );
+    for other in [
+        print(&[xattr("a", b"1")]),
+        print(&[xattr("a", b"1"), xattr("b", b"3")]),
+        print(&[xattr("a", b"1b"), xattr("", b"2")]),
+        print(&[xattr("a", b"2"), xattr("b", b"1")]),
+    ] {
+        assert_ne!(tagged, other);
+    }
+    assert_eq!(
+        print(&[xattr("com.apple.quarantine", b"x"), xattr(FINDER_INFO_XATTR, &[0; 32])]),
+        None
+    );
+}

@@ -18,8 +18,8 @@ use crate::log_private::LogPrivate;
 
 pub use super::unix::Acl;
 pub(crate) use super::unix::{
-    list_xattrs, local_xattr_names, mode_of, open_parent_folder, probe_umask, read_xattr, write_mode_at,
-    write_mode_staged, write_xattrs, xattrs_at,
+    list_xattrs, list_xattrs_at, local_xattr_names, mode_of, open_parent_folder, probe_umask, read_xattr,
+    read_xattr_at, write_mode_at, write_mode_staged, write_xattrs, xattrs_at,
 };
 
 /// Only `user.*`: `system.posix_acl_*` is the ACL (`exacl` carries it), and `trusted.*` and

@@ -146,6 +146,7 @@ mod operation_intent;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+mod packed_attributes;
 mod packed_originals;
 mod placed_entries;
 mod preflight;

@@ -438,6 +438,7 @@ describe('composeTransferCompleteToast', () => {
             itemCount: 2,
             changedCount: 0,
             unprovenCount: 0,
+            notHeldCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -458,6 +459,7 @@ describe('composeTransferCompleteToast', () => {
             itemCount: 1,
             changedCount: 0,
             unprovenCount: 0,
+            notHeldCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -478,6 +480,7 @@ describe('composeTransferCompleteToast', () => {
             itemCount: 5,
             changedCount: 0,
             unprovenCount: 0,
+            notHeldCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 2,
@@ -500,6 +503,7 @@ describe('composeTransferCompleteToast', () => {
             itemCount: 0,
             changedCount: 2,
             unprovenCount: 0,
+            notHeldCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 1,
@@ -520,6 +524,7 @@ describe('composeTransferCompleteToast', () => {
             itemCount: 1,
             changedCount: 1,
             unprovenCount: 0,
+            notHeldCount: 0,
             archiveUnconfirmed: false,
             folderName: 'Work',
             folderCount: 2,
@@ -610,6 +615,7 @@ describe('the note about metadata the destination couldn’t keep', () => {
           itemCount: 1,
           changedCount: 0,
           unprovenCount: 0,
+          notHeldCount: 0,
           archiveUnconfirmed: false,
           folderName: 'Work',
           folderCount: 1,
@@ -847,6 +853,7 @@ describe('a "Move into the archive" delete that kept originals', () => {
     itemCount: 0,
     changedCount: 0,
     unprovenCount: 0,
+    notHeldCount: 0,
     archiveUnconfirmed: false,
     folderName: 'Work',
     folderCount: 1,
@@ -911,6 +918,25 @@ describe('a "Move into the archive" delete that kept originals', () => {
     )
     expect(plan.message).toBeNull()
     expect(plan.kept).toBe('3 items stay in Work: Cmdr couldn’t tell whether they changed during the move.')
+  })
+
+  it('says which stayed because the archive has no place for their tags', () => {
+    const keptWith = (appearedDuringMove: Partial<typeof kept>) =>
+      planCompletionToasts(
+        {
+          operationType: 'delete',
+          filesProcessed: 5,
+          filesSkipped: 0,
+          appearedDuringMove: { ...kept, ...appearedDuringMove },
+        },
+        quiet,
+      ).kept
+    expect(keptWith({ notHeldCount: 1 })).toBe(
+      '1 item stays in Work: the archive doesn’t hold its tags or other attributes.',
+    )
+    expect(keptWith({ changedCount: 1, notHeldCount: 2, folderCount: 2 })).toBe(
+      '1 item changed during the move and stays in Work and other source folders. 2 items stay in Work and other source folders: the archive doesn’t hold their tags or other attributes.',
+    )
   })
 
   it('adds nothing to a delete that took everything', () => {

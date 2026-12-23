@@ -24,9 +24,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
+use cmdr_archive::mutator::AttributesPrint;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::{FileEntry, ListedNode};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::{CarriedMetadata, UserFlags};
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{LaneKey, Volume, VolumeError};
@@ -60,6 +62,8 @@ pub(crate) struct LocalStamp {
     /// (FAT, exFAT, `cmdr_fs::apple_double`): macOS deletes it along with the file,
     /// so new tags are a change of the file, one no date of its own shows.
     sidecar: Option<SidecarStamp>,
+    /// Its flags. Not part of the comparison: a change of them moves `changed`.
+    flags: UserFlags,
 }
 
 /// What an `lstat` of a file's `._name` says.
@@ -137,6 +141,7 @@ impl Look {
             node: WrittenIdentity::node_of_stat(path, &metadata),
             changed,
             sidecar: SidecarStamp::beside(path)?,
+            flags: CarriedMetadata::of_local_stat(&metadata).flags,
         }))
     }
 
@@ -263,6 +268,9 @@ pub(crate) enum Verdict {
     Changed,
     /// Nothing shows a change, and nothing could have.
     Unproven,
+    /// It is, but it wears something worth keeping that the archive doesn't hold: tags, a
+    /// comment, a resource fork, a flag.
+    NotHeld,
     /// Nothing is there any more.
     Gone,
 }
@@ -278,6 +286,8 @@ pub(crate) struct PackedOriginals {
     /// Keyed by app path, as the plan's walk named each file.
     files: HashMap<AppPathBuf, (Option<Stamp>, u64)>,
     folders: HashSet<AppPathBuf>,
+    /// The xattrs the archive holds, for each file and folder it holds any of.
+    held: HashMap<AppPathBuf, AttributesPrint>,
     /// For sources INSIDE a zip: that zip, as it was before the walk. Its entries
     /// change only when the zip does, so it answers for all of them.
     source_archive: Option<(AppPathBuf, Option<Stamp>)>,
@@ -296,12 +306,16 @@ impl PackedOriginals {
         os_junk: OsJunkFiles,
         read_from: SystemTime,
         source_archive: Option<(AppPathBuf, Option<Look>)>,
-        originals: impl Iterator<Item = PackedOriginal<'a>>,
+        originals: impl Iterator<Item = (PackedOriginal<'a>, Option<AttributesPrint>)>,
     ) -> Self {
         let stamp = |look: Look| Stamp::new(look, read_from);
         let mut files = HashMap::new();
         let mut folders = HashSet::new();
-        for original in originals {
+        let mut held_xattrs = HashMap::new();
+        for (original, held) in originals {
+            if let Some(held) = held {
+                held_xattrs.insert(original.path.to_owned(), held);
+            }
             if original.is_directory {
                 folders.insert(original.path.to_owned());
             } else {
@@ -316,6 +330,7 @@ impl PackedOriginals {
             read_from,
             files,
             folders,
+            held: held_xattrs,
             source_archive: source_archive.map(|(archive, look)| (archive, look.map(stamp))),
             os_junk,
             made: None,
@@ -346,6 +361,11 @@ impl PackedOriginals {
 
     pub(crate) fn packed(&self, file: &AppPath) -> bool {
         self.files.contains_key(file)
+    }
+
+    /// Everything it packed, folders included.
+    pub(crate) fn everything(&self) -> impl Iterator<Item = &AppPathBuf> {
+        self.files.keys().chain(&self.folders)
     }
 
     pub(crate) fn size_of(&self, file: &AppPath) -> u64 {
@@ -426,18 +446,34 @@ pub(crate) async fn look_at_planned_file(
     look_at(state, volume, file, listed).await.map(Box::new)
 }
 
-/// How the zip at `archive` on `parent` looks, for sources inside it, before the walk.
-pub(crate) async fn look_at_source_archive(
+/// Sources INSIDE a zip change only when that zip does, so a compress that
+/// remembers its originals looks at the zip too, before its walk reads anything.
+pub(crate) async fn look_at_archive_holding_the_sources(
     state: &WriteOperationState,
-    parent: &dyn Volume,
-    archive: &AppPath,
-) -> Option<Look> {
+    source_volume_id: Option<&str>,
+    source_paths: &[AppPathBuf],
+) -> Option<(AppPathBuf, Option<Look>)> {
+    let (volume_id, first) = (source_volume_id?, source_paths.first()?);
+    let volumes = state.scope().host().volumes();
+    if !volumes.path_is_inside_archive(volume_id, first).await {
+        return None;
+    }
+    let (archive, _) = crate::archive_edit::archive_and_inner(first)?;
+    // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
+    let parent = volumes.get(volume_id)?;
+    let look = look_at_source_archive(state, &*parent, &archive).await;
+    Some((archive, look))
+}
+
+/// How the zip at `archive` on `parent` looks, for sources inside it, before the walk.
+async fn look_at_source_archive(state: &WriteOperationState, parent: &dyn Volume, archive: &AppPath) -> Option<Look> {
     let entry = parent.get_metadata(archive).await.ok()?;
     look_at(state, parent, archive, &entry).await
 }
 
 /// Judges the file at `path`, which `listed` describes: on a local disk by its
-/// own `lstat` right now.
+/// own `lstat` right now, and by the attributes it wears. Elsewhere those are
+/// `packed_attributes.rs`'s to ask, many files at once.
 pub(crate) async fn judge_file(
     state: &WriteOperationState,
     volume: &dyn Volume,
@@ -448,7 +484,7 @@ pub(crate) async fn judge_file(
     let Some((Some(stamp), _)) = packed.files.get(path) else {
         return Verdict::Unproven;
     };
-    let stamp = *stamp;
+    let (stamp, held) = (*stamp, packed.held.get(path).copied());
     let Some(file) = local_file(volume, path) else {
         return stamp.judge(&Look::of_listed(listed));
     };
@@ -456,17 +492,59 @@ pub(crate) async fn judge_file(
         .scope()
         .host()
         .runtime()
-        .spawn_blocking(move || judge_local(&stamp, &file))
+        .spawn_blocking(move || judge_local(&stamp, held.as_ref(), &file))
         .await
         .unwrap_or(Verdict::Unproven)
 }
 
-fn judge_local(stamp: &Stamp, file: &Path) -> Verdict {
+fn judge_local(stamp: &Stamp, held: Option<&AttributesPrint>, file: &Path) -> Verdict {
     match Look::of_local(file) {
-        Ok(now) => stamp.judge(&now),
+        Ok(now) => match (stamp.judge(&now), now) {
+            (Verdict::Unchanged, Look::Local(LocalStamp { flags, .. })) if !archive_holds(file, flags, held) => {
+                Verdict::NotHeld
+            }
+            (verdict, _) => verdict,
+        },
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Verdict::Gone,
         Err(_) => Verdict::Unproven,
     }
+}
+
+/// Whether the archive, which holds `held` of the xattrs of the local item at `path`, holds
+/// everything worth keeping that it wears.
+fn archive_holds(path: &Path, flags: UserFlags, held: Option<&AttributesPrint>) -> bool {
+    // A dot file is hidden by its name already, and Samba marks every one of them.
+    let dotted = path
+        .file_name()
+        .is_some_and(|name| name.as_encoded_bytes().starts_with(b"."));
+    let flags = if dotted {
+        flags.without(UserFlags::HIDDEN)
+    } else {
+        flags
+    };
+    flags.is_empty() && cmdr_archive::mutator::archive_holds_xattrs_at(path, held)
+}
+
+/// Whether the archive holds everything worth keeping that the local folder at `folder` wears,
+/// asked right now: nothing else shows that a folder got new tags. `false` for any doubt.
+pub(crate) async fn holds_local_folder(
+    state: &WriteOperationState,
+    packed: &PackedOriginals,
+    folder: &AppPath,
+    native: PathBuf,
+) -> bool {
+    let held = packed.held.get(folder).copied();
+    state
+        .scope()
+        .host()
+        .runtime()
+        .spawn_blocking(move || {
+            std::fs::symlink_metadata(&native).is_ok_and(|metadata| {
+                archive_holds(&native, CarriedMetadata::of_local_stat(&metadata).flags, held.as_ref())
+            })
+        })
+        .await
+        .unwrap_or(false)
 }
 
 /// Judges the zip the sources sit in, right before the edit that drops them from it.

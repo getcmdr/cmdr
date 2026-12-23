@@ -143,6 +143,14 @@ pub(crate) fn read_xattr(file: &File, name: &OsStr) -> std::io::Result<Option<Ve
     file.get_xattr(name)
 }
 
+pub(crate) fn list_xattrs_at(path: &Path) -> std::io::Result<Vec<OsString>> {
+    Ok(xattr::list(path)?.filter(super::carries_xattr).collect())
+}
+
+pub(crate) fn read_xattr_at(path: &Path, name: &OsStr) -> std::io::Result<Option<Vec<u8>>> {
+    xattr::get(path, name)
+}
+
 pub(crate) fn xattrs_at(path: &Path) -> Vec<Xattr> {
     match xattr::list(path) {
         Ok(names) => names

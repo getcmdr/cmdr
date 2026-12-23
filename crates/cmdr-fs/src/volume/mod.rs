@@ -1219,6 +1219,29 @@ pub trait Volume: Send + Sync {
         Box::pin(async move { paths.iter().map(|_| Err(VolumeError::NotSupported)).collect() })
     }
 
+    /// The names of the xattrs each of `paths` carries, one answer per path in input order: what
+    /// a delete asks before it takes the only copy. An `Err` is a path that couldn't say, ❌
+    /// never an empty list. A missing path may answer either way.
+    ///
+    /// The default is no I/O: none on a volume that stores none, and an `Err` on one that
+    /// stores them and doesn't list them.
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        let stores = self.supports_xattrs();
+        Box::pin(async move {
+            let answer = || {
+                if stores {
+                    Err(VolumeError::NotSupported)
+                } else {
+                    Ok(Vec::new())
+                }
+            };
+            paths.iter().map(|_| answer()).collect()
+        })
+    }
+
     /// Creates or replaces xattr `name` on `path`. A missing file is
     /// [`VolumeError::NotFound`], and is ❌ never created.
     fn write_xattr<'a>(
@@ -2960,7 +2983,7 @@ pub use types::*;
 pub use unicode_forms::UnicodeForms;
 pub use usb_speed::UsbSpeed;
 pub use write_progress::{StreamLength, StreamWriteProgress};
-pub use xattr_read_mode::{XattrAnswer, XattrReadMode};
+pub use xattr_read_mode::{XattrAnswer, XattrNames, XattrReadMode};
 
 #[cfg(test)]
 mod capabilities_test;

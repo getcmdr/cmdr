@@ -5,7 +5,7 @@ use super::InMemoryVolume;
 use crate::app_path::{AppPath, AppPathBuf};
 use crate::ignore_poison::RwLockIgnorePoison;
 use crate::metadata::Xattr;
-use crate::volume::{VolumeError, XattrAnswer, XattrReadMode};
+use crate::volume::{VolumeError, XattrAnswer, XattrNames, XattrReadMode};
 
 impl InMemoryVolume {
     pub(super) fn read_xattr_many_impl(
@@ -25,6 +25,22 @@ impl InMemoryVolume {
                     .find(|xattr| xattr.name == *name)
                     .map(|xattr| xattr.value.clone())),
                 None if mode == XattrReadMode::AssumePathsExist => Ok(None),
+                None => Err(VolumeError::NotFound(super::shown(path))),
+            })
+            .collect()
+    }
+
+    pub(super) fn list_xattrs_many_impl(&self, paths: &[AppPathBuf]) -> Vec<XattrNames> {
+        let entries = self.entries.read_ignore_poison();
+        paths
+            .iter()
+            .map(|path| match entries.get(&*self.normalize(path)) {
+                Some(entry) => Ok(entry
+                    .extra
+                    .xattrs
+                    .iter()
+                    .map(|xattr| xattr.name.to_string_lossy().into_owned())
+                    .collect()),
                 None => Err(VolumeError::NotFound(super::shown(path))),
             })
             .collect()

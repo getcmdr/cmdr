@@ -7021,6 +7021,7 @@ export type MessageKey =
   | 'transfer.metadataClass.permissions'
   | 'transfer.metadataLeftBehind'
   | 'transfer.movedPhrase'
+  | 'transfer.notHeldByArchive'
   | 'transfer.split.clean'
   | 'transfer.split.skipped'
   | 'transfer.systemLockedKept'

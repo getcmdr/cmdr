@@ -14,7 +14,7 @@ use cmdr_archive::mutator::{MutationHooks, MutationProgress};
 use super::super::OperationEventSink;
 use super::super::Operations;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
-use super::super::packed_originals::{Look, MadeArchive, PackedOriginals, look_at_source_archive};
+use super::super::packed_originals::{MadeArchive, PackedOriginals, look_at_archive_holding_the_sources};
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
@@ -34,8 +34,9 @@ use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, val
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
 use super::fresh_validate::{ExpectedIndex, check_entry_names, validate_stage};
+use super::fresh_zip::HeldXattrs;
 use super::outage_wait::{Next, StepError, wait_out};
-use super::routing::archive_and_inner;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
     WriteMode,
@@ -419,6 +420,7 @@ async fn run(
         total_entries: plan.entries.len(),
         total_bytes: plan.source_bytes,
         settings,
+        held: state.remembers_originals.then(HeldXattrs::default),
     };
     MutationHooks::on_progress(
         &*hooks,
@@ -440,13 +442,17 @@ async fn run(
     } else {
         produce_via_spool(&plan, &target, &state, &hooks, &runs).await?;
     }
-    let packed = state.remembers_originals.then(|| {
+    let packed = runs.held.as_ref().map(|held| {
+        let held = held.lock_ignore_poison();
         PackedOriginals::of(
             &*source_volume,
             state.os_junk,
             read_from,
             source_archive,
-            plan.entries.iter().map(PlannedEntry::packed_original),
+            plan.entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| (entry.packed_original(), held.get(&index).copied())),
         )
     });
     Ok(Ran {
@@ -461,25 +467,6 @@ struct Ran {
     skipped: usize,
     /// What it packed, when it will move its sources.
     packed: Option<PackedOriginals>,
-}
-
-/// Sources INSIDE a zip change only when that zip does, so a compress that
-/// remembers its originals looks at the zip too, before its walk reads anything.
-async fn look_at_archive_holding_the_sources(
-    state: &WriteOperationState,
-    source_volume_id: Option<&str>,
-    source_paths: &[AppPathBuf],
-) -> Option<(AppPathBuf, Option<Look>)> {
-    let (volume_id, first) = (source_volume_id?, source_paths.first()?);
-    let volumes = state.scope().host().volumes();
-    if !volumes.path_is_inside_archive(volume_id, first).await {
-        return None;
-    }
-    let (archive, _) = archive_and_inner(first)?;
-    // Plain `get`: the `.zip` file itself is a plain file on its parent drive.
-    let parent = volumes.get(volume_id)?;
-    let look = look_at_source_archive(state, &*parent, &archive).await;
-    Some((archive, look))
 }
 
 /// Generates the archive straight into a tracked stage on the destination,

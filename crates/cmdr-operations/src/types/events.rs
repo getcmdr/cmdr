@@ -374,6 +374,10 @@ pub struct AppearedDuringMove {
     /// changed (a phone that reports no dates). Only the delete of a compress's
     /// originals counts these; a move leaves it 0.
     pub unproven_count: u32,
+    /// How many originals stayed because they wear something the archive doesn't hold: Finder
+    /// tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
+    /// delete of a compress's originals counts these.
+    pub not_held_count: u32,
     /// Only the delete of a compress's originals sets it: the archive they went into wasn't
     /// found as that compress made it (deleted, replaced, or its drive gone), so every one of
     /// them stayed.

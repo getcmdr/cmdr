@@ -7,7 +7,7 @@ use super::SmbVolume;
 use super::dfs_links::{LinkCall, is_behind_dfs_link};
 use super::session::SessionLease;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrReadMode};
+use cmdr_fs::volume::{VolumeError, XattrAnswer, XattrNames, XattrReadMode};
 use log::debug;
 use smb2::SmbClient;
 use smb2::client::Connection;
@@ -35,6 +35,19 @@ fn is_refused_by_the_store(err: &smb2::Error) -> bool {
         err,
         smb2::Error::NamedStreamsUnsupported { .. } | smb2::Error::StreamDeleteIgnored { .. }
     )
+}
+
+/// How many stream listings one call has on the wire at once.
+const LISTINGS_IN_FLIGHT: usize = 32;
+
+/// The xattrs `streams` stand for. A fork stream that holds nothing isn't one.
+fn xattr_names(streams: &[smb2::StreamInfo]) -> Vec<String> {
+    streams
+        .iter()
+        .map(|stream| (smb2::stream_xattr_name(&stream.name), stream.size))
+        .filter(|(name, size)| *size > 0 || *name != "com.apple.ResourceFork")
+        .map(|(name, _)| name.to_string())
+        .collect()
 }
 
 impl SmbVolume {
@@ -130,6 +143,48 @@ impl SmbVolume {
             results.push(answer);
         }
         results
+    }
+
+    /// Each path's stream listing, [`LISTINGS_IN_FLIGHT`] at once on the main session. No frame at
+    /// all on a share without named streams.
+    pub(super) async fn list_xattrs_many_impl(&self, paths: &[AppPathBuf]) -> Vec<XattrNames> {
+        use futures_util::StreamExt as _;
+
+        if !self.stores_xattrs() {
+            return paths.iter().map(|_| Ok(Vec::new())).collect();
+        }
+        let SessionLease { tree, conn, generation } = match self.clone_session().await {
+            Ok(lease) => lease,
+            Err(e) => return paths.iter().map(|_| Err(e.clone())).collect(),
+        };
+        let mut listings = Vec::with_capacity(paths.len());
+        for path in paths {
+            listings.push(self.list_xattrs_of(path, tree.clone(), conn.clone(), generation));
+        }
+        futures_util::stream::iter(listings)
+            .buffered(LISTINGS_IN_FLIGHT)
+            .collect()
+            .await
+    }
+
+    async fn list_xattrs_of(
+        &self,
+        path: &AppPath,
+        tree: std::sync::Arc<Tree>,
+        mut conn: Connection,
+        generation: super::state::SessionGeneration,
+    ) -> XattrNames {
+        let smb_path = self.to_smb_path(path)?;
+        let listed = self
+            .or_through_link(
+                generation,
+                &smb_path,
+                tree.list_streams(&mut conn, &smb_path),
+                |client, tree, path| Box::pin(async move { client.list_streams(tree, path).await }),
+            )
+            .await;
+        self.handle_smb_result("list_xattrs_many", &smb_path, generation, listed)
+            .map(|streams| xattr_names(&streams))
     }
 
     /// One xattr read of `wire` on one wire (`open_by_name`, else listing streams first). A sweep

@@ -19,7 +19,9 @@ use super::fresh_7z::{SevenZOptions, produce_7z};
 use super::fresh_plan::{FreshPlan, RemoteFeed};
 use super::fresh_rows::CompressRows;
 use super::fresh_validate::ReadBack;
-use super::fresh_zip::{FreshZipCancellation, FreshZipError, FreshZipProgressObserver, spawn_fresh_zip_with_progress};
+use super::fresh_zip::{
+    FreshZipCancellation, FreshZipError, FreshZipProgressObserver, HeldXattrs, spawn_fresh_zip_with_progress,
+};
 use super::outage_wait::StepError;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{StreamLength, StreamWriteProgress, Volume, VolumeError, WriteMode};
@@ -40,6 +42,10 @@ pub(super) struct PipelineEnd {
 /// joins every participant: the writer, the producer thread, and the remote
 /// feed task. The feed and the producer's join run on `runtime` (the
 /// engine's). The plan stays the caller's, for another run.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one run of the pipeline: its plan, both ends, and what every run shares"
+)]
 pub(super) async fn produce_into(
     runtime: &Handle,
     plan: &FreshPlan,
@@ -48,10 +54,11 @@ pub(super) async fn produce_into(
     settings: &CompressSettings,
     progress: FreshZipProgressObserver,
     cancellation: FreshZipCancellation,
+    held: Option<HeldXattrs>,
 ) -> PipelineEnd {
     let source_volume = Arc::clone(&plan.source_volume);
     let (entries, remote_feeds) = plan.bridged();
-    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone()) {
+    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone(), held) {
         Ok(output) => output,
         Err(error) => {
             return PipelineEnd {
@@ -251,6 +258,9 @@ pub(super) struct ProducerRuns {
     /// The level and password every run writes with. The password is shared,
     /// ❌ never moved out: a run a dropped share cut off runs again.
     pub(super) settings: CompressSettings,
+    /// Where a zip's producer notes the xattrs its sidecars hold, when the compress moves its
+    /// sources.
+    pub(super) held: Option<HeldXattrs>,
 }
 
 impl ProducerRuns {
@@ -343,6 +353,7 @@ impl ProducerRuns {
             &self.settings,
             progress,
             cancellation,
+            self.held.clone(),
         )
         .await
     }
