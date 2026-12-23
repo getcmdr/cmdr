@@ -10,7 +10,7 @@ use crate::testing::TestOperations;
 use crate::types::{LockedKept, LockedSourcesAnswer};
 use cmdr_fs::app_path;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, MetadataFixture, flags};
+use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, MetadataFixture, flags, set_flags};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_local::LocalVolume;
 use std::path::Path;
@@ -134,6 +134,59 @@ async fn skip_leaves_each_locked_item_out_and_moves_the_rest() {
             system_locked: 0
         })
     );
+}
+
+/// A Locked folder left out whole still counts every file in it, and only once: both bars run up
+/// to their totals and never past them or back. (`files_skipped` counts it as the one item it is.)
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_skipped_locked_folder_fills_both_bars_once() {
+    let engine = TestOperations::new();
+    let fixture = MetadataFixture::new("volume_move_locked_folder_bars");
+    let folder = fixture.join("album");
+    std::fs::create_dir_all(folder.join("sub")).expect("create the folder");
+    for (name, content) in [
+        ("a.bin", vec![1u8; 700]),
+        ("b.bin", vec![2; 300]),
+        ("sub/c.bin", vec![3; 5_000]),
+    ] {
+        std::fs::write(folder.join(name), content).expect("write");
+    }
+    set_flags(&folder, LOCKED_FLAG);
+    let plain = fixture.join("plain.bin");
+    std::fs::write(&plain, vec![4u8; 1_000]).expect("write");
+    let dest = dest();
+    let state = make_state(&engine);
+    let events = answering(&state, LockedSourcesAnswer::Skip);
+
+    run(
+        &state,
+        &events,
+        local_source(&fixture),
+        &[folder.clone(), plain.clone()],
+        &dest,
+    )
+    .await;
+
+    assert!(folder.join("sub/c.bin").exists(), "the Locked folder stays whole");
+    assert!(dest.exists(app_path!("/plain.bin")).await);
+    let ticks = events.progress.lock_ignore_poison().clone();
+    let (mut files, mut bytes) = (0, 0);
+    for tick in ticks.iter().filter(|tick| tick.phase == WriteOperationPhase::Copying) {
+        assert!(
+            tick.files_done >= files && tick.bytes_done >= bytes,
+            "a bar went back: {tick:?}"
+        );
+        assert!(
+            tick.files_done <= tick.files_total && tick.bytes_done <= tick.bytes_total,
+            "a bar went past its end: {tick:?}"
+        );
+        (files, bytes) = (tick.files_done, tick.bytes_done);
+    }
+    let last = ticks.last().expect("the move reported");
+    assert_eq!((last.files_done, last.bytes_done), (4, 7_000), "every file counted");
+    assert_eq!((last.files_total, last.bytes_total), (4, 7_000));
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1);
+    set_flags(&folder, 0);
 }
 
 /// A source that isn't local can't wear Locked: nothing is walked, nobody asked.

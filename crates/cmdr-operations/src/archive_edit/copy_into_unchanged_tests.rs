@@ -28,15 +28,38 @@ async fn copy_skipping(
     parent_id: String,
     is_move: bool,
 ) -> WriteCompleteEvent {
+    let source = source_folder(src_root);
+    copy_folder(
+        engine,
+        source,
+        src_root,
+        archive,
+        parent_id,
+        ConflictResolution::Skip,
+        is_move,
+    )
+    .await
+}
+
+/// Copies (or moves) `d` of `source` into the root of `archive` under `conflict`, to its end.
+async fn copy_folder(
+    engine: &TestOperations,
+    source: Arc<dyn Volume>,
+    src_root: &Path,
+    archive: &Path,
+    parent_id: String,
+    conflict: ConflictResolution,
+    is_move: bool,
+) -> WriteCompleteEvent {
     let events = Arc::new(CollectorEventSink::new());
     engine
         .route_archive_copy_into(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            source_folder(src_root),
+            source,
             vec![src_root.join("d")],
             archive.to_path_buf(),
             parent_id,
-            ConflictResolution::Skip,
+            conflict,
             0,
             is_move,
             None,
@@ -152,4 +175,51 @@ async fn a_copy_that_only_adds_an_empty_folder_still_lands_it() {
         read_remote_entry(parent.as_ref(), &remote, "d/empty/").await.is_some(),
         "the zip on the server has the folder"
     );
+}
+
+/// ❗ The same name and the same size is still an edit: only the bytes differ, and they land.
+#[tokio::test]
+async fn an_overwrite_of_the_same_size_is_a_change() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let src_root = tmp.path().join("src");
+    let local = tmp.path().join("a.zip");
+    write_multi_zip(&local, &[("d/a.txt", b"OLD")]);
+    let engine = TestOperations::new();
+    let remote = PathBuf::from("/device/bundle.zip");
+    let (parent_id, parent) = register_remote_zip(&engine, &remote, &[("d/a.txt", b"OLD")]).await;
+
+    for (archive, parent_id) in [(&local, unique_lane_id()), (&remote, parent_id)] {
+        let source = source_folder(&src_root);
+        let overwrite = ConflictResolution::Overwrite;
+        let complete = copy_folder(&engine, source, &src_root, archive, parent_id, overwrite, false).await;
+        assert_eq!(complete.files_skipped, 0);
+    }
+
+    assert_eq!(read_entry(&local, "d/a.txt").as_deref(), Some(b"NEW".as_slice()));
+    assert_eq!(
+        read_remote_entry(parent.as_ref(), &remote, "d/a.txt").await.as_deref(),
+        Some(b"NEW".as_slice())
+    );
+}
+
+/// Moving a folder the zip already has, with nothing in it but folders the zip has too, changes
+/// nothing in the zip and still finishes the move: the source goes, and nothing was skipped.
+#[tokio::test]
+async fn a_move_of_folders_the_zip_already_has_leaves_the_zip_and_takes_the_source() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let src_root = tmp.path().join("src");
+    let local = tmp.path().join("a.zip");
+    write_multi_zip(&local, &[("d/", b""), ("d/empty/", b""), ("d/a.txt", b"OLD")]);
+    let before = std::fs::read(&local).expect("read");
+    let source = source_folder(&src_root);
+    std::fs::remove_file(src_root.join("d/a.txt")).expect("only folders");
+    std::fs::create_dir(src_root.join("d/empty")).expect("mkdir");
+    let engine = TestOperations::new();
+
+    let skip = ConflictResolution::Skip;
+    let complete = copy_folder(&engine, source, &src_root, &local, unique_lane_id(), skip, true).await;
+
+    assert_eq!(complete.files_skipped, 0);
+    assert_eq!(std::fs::read(&local).expect("read"), before);
+    assert!(!src_root.join("d").exists(), "the move took its source");
 }
