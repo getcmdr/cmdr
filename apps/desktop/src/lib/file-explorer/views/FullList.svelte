@@ -577,11 +577,6 @@
      */
     const cellOrder = $derived(Object.fromEntries(columns.shownOrder.map((column, i) => [column, i + 1])))
 
-    /** The row whose name the rename field is editing. */
-    const renamingRow = $derived(
-        renameState?.active === true ? renameEditorRow(renameState.target, visibleFiles, cursorIndex) : undefined,
-    )
-
     /** A Git or Ext cell the rename field spans over on its row (`columns.renameCovers`). */
     function givesWayToRename(column: 'git' | 'ext', globalIndex: number): boolean {
         return columns.renameCovers.includes(column) && globalIndex === renamingRow
@@ -792,6 +787,10 @@
     )
     // The listbox, not the scroller around it: focus and `aria-activedescendant` share one element.
     let listboxElement: HTMLDivElement | undefined = $state()
+    /** The row whose name the rename field is editing. */
+    const renamingRow = $derived(
+        renameState?.active === true ? renameEditorRow(renameState.target, visibleFiles, cursorIndex) : undefined,
+    )
     /** The renamed row's empty name slot, which `RenameOverlay` lays the field over. */
     let renameSlot = $state<HTMLElement | null>(null)
 

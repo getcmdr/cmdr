@@ -316,16 +316,6 @@
     let listboxElement: HTMLDivElement | undefined = $state()
     /** The renamed row's empty name slot, which `RenameOverlay` lays the field over. */
     let renameSlot = $state<HTMLElement | null>(null)
-    /** The row whose name the rename field is editing. */
-    const renamingRow = $derived(
-        renameState?.active === true
-            ? renameEditorRow(
-                  renameState.target,
-                  visibleColumns.flatMap((column) => column.files),
-                  cursorIndex,
-              )
-            : undefined,
-    )
 
     function holdRenameSlot(node: HTMLElement) {
         renameSlot = node
@@ -583,6 +573,17 @@
         }
         return columns
     })
+
+    /** The row whose name the rename field is editing. */
+    const renamingRow = $derived(
+        renameState?.active === true
+            ? renameEditorRow(
+                  renameState.target,
+                  visibleColumns.flatMap((column) => column.files),
+                  cursorIndex,
+              )
+            : undefined,
+    )
 
     // What `aria-activedescendant` may name: the cursor row, only while it's rendered.
     const cursorRow = $derived(
