@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.} windows {Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.} other {Ezt csak egy rendszergazda tudja leválasztani, például a sudo paranccsal egy terminálban.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} windows {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} other {Még nem érkezett válasz, de a művelet magától is befejeződhet.}}",
   "@errors.eject.timedOut": {

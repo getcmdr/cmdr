@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.} windows {Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.} other {Odpojit to může jen správce, třeba příkazem sudo v terminálu.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {Disk zatím neodpověděl, takže se může ještě vysunout sám.} windows {Disk zatím neodpověděl, takže se může ještě vysunout sám.} other {Zatím nepřišla odpověď, takže se operace může ještě dokončit sama.}}",
   "@errors.eject.timedOut": {

@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.} windows {Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.} other {Aushängen lässt sich das nur mit einem Administratorkonto, zum Beispiel mit sudo in einem Terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} windows {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} other {Es kam noch keine Antwort, der Vorgang klappt also womöglich trotzdem noch.}}",
   "@errors.eject.timedOut": {

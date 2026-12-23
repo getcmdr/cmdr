@@ -2982,7 +2982,8 @@
     "confidence": "confirmed",
     "sources": "macOS Finder pt-BR (NE104 Iniciar Sessão…)",
     "exceptions": {
-      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão."
+      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão.",
+      "errors.eject.needsAdministrator": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "decision": "Server pane, sign in, and forget",
     "windows": {

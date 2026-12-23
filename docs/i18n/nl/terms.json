@@ -3307,6 +3307,9 @@
       "chosen": "aanmelden",
       "accept": ["aanmeld", "aangemeld", "aan te melden", "meld je"],
       "note": "MS terminology sign in → aanmelden (NLD, BEL); in prose de volgende keer dat je je aanmeldt; om je aan te melden; meld je één keer aan."
+    },
+    "exceptions": {
+      "errors.eject.needsAdministrator": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     }
   },
   "sign-out": {

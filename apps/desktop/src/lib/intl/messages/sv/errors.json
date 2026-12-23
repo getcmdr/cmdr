@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.} windows {Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.} other {Bara en administratör kan avmontera den, till exempel med sudo i en terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} windows {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} other {Det har inte kommit något svar än, så åtgärden kan fortfarande gå igenom.}}",
   "@errors.eject.timedOut": {

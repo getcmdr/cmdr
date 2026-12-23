@@ -1024,7 +1024,9 @@ unmounting, by path, since a share mounted as a guest and with an account is two
   which shares stayed and why (`ServerDisconnect::kept`), so the Servers list never says "Disconnected" or "No mounted
   shares" over one that did. macOS and Windows log those instead and answer an empty `kept`.
 - A CIFS mount stays with `umount`, which only root may run. A share's Disconnect therefore only drops the direct session
-  there, and a server's names it as kept.
+  there, and a server's names it as kept. `umount` exits 32 for a busy mount and a forbidden one alike, so
+  `eject/platform/rights.rs` tells them apart by who may unmount: a refusal to anyone but root, on a mount `/etc/fstab`
+  gives no `user` option, is `NeedsAdministrator`, which isn't retried and doesn't send anyone to close files.
 
 **An ID the registry no longer knows stays `VolumeNotFound`.** It could be a volume that finished unmounting a moment
 ago, or an ID that never existed (an MCP caller's typo), and with no mount root left there's nothing typed to ask, so

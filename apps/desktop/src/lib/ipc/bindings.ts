@@ -13059,11 +13059,12 @@ export type EjectError =
     }
   /**
    *  The OS wants an administrator's rights for this eject (Windows: locking or detaching a
-   *  mounted VHD). Nobody holds the drive, so ❌ never worded as "close what's using it".
+   *  mounted VHD; Linux: a CIFS mount, which is root's to unmount). Nobody holds the drive, so
+   *  ❌ never worded as "close what's using it".
    */
   | {
       type: 'needsAdministrator'
-      // What Windows answered, for the log and the details line.
+      // What the OS answered, for the log and the details line.
       detail: string
     }
   /**

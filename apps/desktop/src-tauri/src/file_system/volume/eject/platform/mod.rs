@@ -14,6 +14,7 @@ const _: fn(UnmountVerb, &str) -> ToolOutcome = run_tool_blocking;
 const _: fn(&str) -> bool = is_ejectable;
 const _: fn(&str) -> bool = is_network_mount;
 const _: fn(&str) -> Option<bool> = is_mounted;
+const _: fn(&str) -> bool = only_root_may_unmount;
 const _: fn(Option<&str>) -> bool = disconnect_unmounts;
 
 /// The command `verb` runs, as a log line names it.
@@ -26,6 +27,11 @@ pub(super) use imp::run_tool_blocking;
 /// Whether something is still mounted at `mount_path`, read without touching the mount itself.
 /// `None` when that couldn't be read, ❌ never "gone".
 pub(super) use imp::is_mounted;
+
+/// Whether a tool that turned the unmount of `mount_path` down could never have done it for the
+/// account Cmdr runs under (a Linux CIFS mount), so there's no open file to look for. macOS and
+/// Windows ask for rights themselves, or answer typed. Reads no mount.
+pub(super) use imp::only_root_may_unmount;
 
 /// Whether the volume at `mount_path` is a removable or ejectable one (a USB drive, an SD card, a
 /// disk image), so an eject runs the tool's `Eject` verb. Blocking, and can hang on a dead

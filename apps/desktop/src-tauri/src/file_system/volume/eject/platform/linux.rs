@@ -3,6 +3,7 @@
 
 mod gvfs_unmount;
 mod open_files;
+mod rights;
 mod server_shares;
 
 use std::path::Path;
@@ -11,6 +12,7 @@ use super::super::holders::{VolumeHolder, root_device};
 use super::super::unmount_tool::{ToolOutcome, UnmountVerb};
 use crate::volumes::is_gvfs_share;
 
+pub(crate) use rights::only_root_may_unmount;
 pub(crate) use server_shares::unmount_shares;
 
 /// Only a GVFS share: `gio` unmounts it with this account's rights. A CIFS mount is root's, so a

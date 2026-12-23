@@ -267,6 +267,20 @@ describe('a refused unmount names who held the drive', () => {
     )
   })
 
+  it('sends a Linux person to sudo for a share only root may unmount, and leaves the other systems’ words alone', () => {
+    const rights: EjectError = { type: 'needsAdministrator', detail: 'umount: must be superuser to unmount' }
+    onTestFinished(withPlatform('linux'))
+    expect(renderEjectError(rights)).toBe(
+      'Only an administrator can unmount this one, for example with sudo in a terminal.',
+    )
+    for (const platform of ['macos', 'windows'] as const) {
+      withPlatform(platform)
+      expect(renderEjectError(rights)).toBe(
+        'This needs an administrator’s rights. Ask an administrator to eject it, or sign in as one and try again.',
+      )
+    }
+  })
+
   it('owns it when Cmdr is the holder, and invites a report', () => {
     expect(renderEjectError(refusedBy([holder('cmdr', 'cmdr')]))).toBe(
       'Cmdr itself is still using something there. Wait a moment and try again, or send a report if it keeps happening.',

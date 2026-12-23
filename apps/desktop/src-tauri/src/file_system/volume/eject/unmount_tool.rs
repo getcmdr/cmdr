@@ -61,6 +61,12 @@ pub(super) enum ToolOutcome {
         /// The tool's stderr, trimmed. Usually names the process holding the drive.
         stderr: String,
     },
+    /// The tool ran and may never do this for the account Cmdr runs under: nobody holds the mount,
+    /// and trying again changes nothing.
+    NeedsAdministrator {
+        /// The tool's stderr, trimmed.
+        stderr: String,
+    },
     /// The tool couldn't be started at all (not on `PATH`, say).
     CouldNotStart {
         /// The spawn error.
@@ -99,6 +105,7 @@ impl std::fmt::Display for ToolOutcome {
                 stderr,
             } => write!(f, "exit status {code}, stderr: {stderr}"),
             Self::Exited { code: None, stderr } => write!(f, "ended by a signal, stderr: {stderr}"),
+            Self::NeedsAdministrator { stderr } => write!(f, "needs root's rights, stderr: {stderr}"),
             Self::CouldNotStart { detail } => write!(f, "couldn't start: {detail}"),
             Self::TimedOut => write!(f, "no answer within {} s", TOOL_TIMEOUT.as_secs()),
             Self::TaskFailed { detail } => write!(f, "the task running it failed: {detail}"),
@@ -110,11 +117,16 @@ impl std::fmt::Display for ToolOutcome {
 pub(super) async fn run(verb: UnmountVerb, mount_path: &str) -> ToolOutcome {
     let path = mount_path.to_string();
     within_tool_timeout(async move {
-        tokio::task::spawn_blocking(move || super::platform::run_tool_blocking(verb, &path))
-            .await
-            .unwrap_or_else(|join_err| ToolOutcome::TaskFailed {
-                detail: join_err.to_string(),
-            })
+        tokio::task::spawn_blocking(move || match super::platform::run_tool_blocking(verb, &path) {
+            ToolOutcome::Exited { code: Some(_), stderr } if super::platform::only_root_may_unmount(&path) => {
+                ToolOutcome::NeedsAdministrator { stderr }
+            }
+            outcome => outcome,
+        })
+        .await
+        .unwrap_or_else(|join_err| ToolOutcome::TaskFailed {
+            detail: join_err.to_string(),
+        })
     })
     .await
 }
@@ -218,6 +230,9 @@ pub(super) fn settle(outcome: &ToolOutcome, verb: UnmountVerb, still_mounted: im
         // "nobody is holding it". `run_teardown` runs the one scan after the retries.
         ToolOutcome::Exited { code: Some(_), stderr } => EjectError::UnmountRefused {
             holders: super::holders::HolderScan::not_scanned(),
+            detail: format!("{verb}: {stderr}"),
+        },
+        ToolOutcome::NeedsAdministrator { stderr } => EjectError::NeedsAdministrator {
             detail: format!("{verb}: {stderr}"),
         },
         ToolOutcome::TimedOut => EjectError::TimedOut,
@@ -395,6 +410,36 @@ mod tests {
             matches!(error, EjectError::UnmountRefused { ref detail, .. } if *detail == expected_detail),
             "got {error:?}"
         );
+    }
+
+    /// ❗ "Close any open files" would send someone looking for a file nobody has open. And it's
+    /// asked once, since no retry gains rights.
+    #[tokio::test(start_paused = true)]
+    async fn a_tool_without_the_rights_says_so_and_isnt_run_again() {
+        let runs = Cell::new(0);
+        let target = Target {
+            volume_id: "smb-test",
+            verb: UnmountVerb::Unmount,
+            mount_path: "/mnt/test-share",
+        };
+        let settled = settle_with_retries(
+            target,
+            || {
+                runs.set(runs.get() + 1);
+                async {
+                    ToolOutcome::NeedsAdministrator {
+                        stderr: "must be superuser to unmount".to_string(),
+                    }
+                }
+            },
+            still_mounted,
+        )
+        .await;
+        assert!(
+            matches!(settled, Err(EjectError::NeedsAdministrator { .. })),
+            "got {settled:?}"
+        );
+        assert_eq!(runs.get(), 1);
     }
 
     #[test]

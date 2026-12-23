@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Il faut des droits d’administrateur. Demandez à une personne qui a ces droits d’effectuer l’éjection, ou ouvrez une session avec un compte administrateur, puis réessayez.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Il faut des droits d’administrateur. Demandez à une personne qui a ces droits d’effectuer l’éjection, ou ouvrez une session avec un compte administrateur, puis réessayez.} windows {Il faut des droits d’administrateur. Demandez à une personne qui a ces droits d’effectuer l’éjection, ou ouvrez une session avec un compte administrateur, puis réessayez.} other {Seul un administrateur peut le démonter, par exemple avec sudo dans un terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.} windows {Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.} other {Il n’y a pas encore de réponse, donc l’opération peut encore aboutir d’elle-même.}}",
   "@errors.eject.timedOut": {

@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.} windows {Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.} other {Alleen een beheerder kan dit ontkoppelen, bijvoorbeeld met sudo in een terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} windows {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} other {Er is nog geen reactie, dus misschien lukt het toch nog.}}",
   "@errors.eject.timedOut": {

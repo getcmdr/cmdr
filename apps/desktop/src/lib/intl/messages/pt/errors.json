@@ -2837,9 +2837,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Isso exige permissões de administrador. Peça a alguém com permissões de administrador para ejetar o disco, ou inicie a sessão com uma conta de administrador e tente de novo.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Isso exige permissões de administrador. Peça a alguém com permissões de administrador para ejetar o disco, ou inicie a sessão com uma conta de administrador e tente de novo.} windows {Isso exige permissões de administrador. Peça a alguém com permissões de administrador para ejetar o disco, ou inicie a sessão com uma conta de administrador e tente de novo.} other {Só um administrador consegue desmontá-lo, por exemplo com sudo em um terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.} windows {O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.} other {Ainda não houve resposta, então a operação ainda pode ser concluída sozinha.}}",
   "@errors.eject.timedOut": {

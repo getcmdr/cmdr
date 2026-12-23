@@ -2836,9 +2836,9 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。",
+  "errors.eject.needsAdministrator": "{platform, select, macos {这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。} windows {这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。} other {只有管理员可以卸载它，比如在终端里用 sudo。}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
   "errors.eject.timedOut": "{platform, select, macos {这个驱动器还没有响应，可能过一会儿它会自己推出。} windows {这个驱动器还没有响应，可能过一会儿它会自己推出。} other {还没有收到响应，操作可能过一会儿会自己完成。}}",
   "@errors.eject.timedOut": {

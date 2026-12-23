@@ -12,6 +12,10 @@ pub(crate) fn is_mounted(mount_path: &str) -> Option<bool> {
     cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path))
 }
 
+pub(crate) fn only_root_may_unmount(_mount_path: &str) -> bool {
+    false
+}
+
 pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
     match verb {
         UnmountVerb::Eject => "diskutil eject",
