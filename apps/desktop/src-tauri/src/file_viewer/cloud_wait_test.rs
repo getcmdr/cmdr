@@ -2,9 +2,12 @@
 //! provider can make a cloud-only stub, so the metadata check is a stand-in here; which file a
 //! path reads first (its own, or its archive's) is `cmdr-fs`'s cell (`cloud_files_test.rs`).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
+#[cfg(unix)]
+use std::path::PathBuf;
 
 use cmdr_fs::app_path::AppPath;
+#[cfg(unix)]
 use cmdr_fs::cloud_files::OnlineOnlyFile;
 
 use super::cloud_wait::cloud_download_for;

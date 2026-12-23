@@ -28,7 +28,9 @@ use crate::test_support::{TestDir, wait_until_async};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::unique_test_id;
-use cmdr_fs::volume::friendly_error::{ListingError, ListingErrorReason, Provider};
+#[cfg(unix)]
+use cmdr_fs::volume::friendly_error::Provider;
+use cmdr_fs::volume::friendly_error::{ListingError, ListingErrorReason};
 use cmdr_fs::volume::{
     InMemoryVolume, ListingPhase, ListingProgress, LockedContainer, RoutedKind, Volume, VolumeError,
 };

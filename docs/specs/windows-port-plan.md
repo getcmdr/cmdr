@@ -161,8 +161,7 @@ owns its real body. Remove a line when its body lands.
   every-OS code and work.
 - The app crate's Windows build warns about dead code like the other two: a function no Windows caller reaches fails the
   lane. An item only another OS calls lives behind its `platform/` seam or carries its own item-level
-  `expect(dead_code)` with the reason. The test build still `expect`s `unused_imports` crate-wide (`lib.rs`), for
-  imports only the macOS and Linux cells use.
+  `expect(dead_code)` with the reason. An import only the macOS and Linux test cells use is `#[cfg(unix)]`.
 - App tests on Windows: 31 test files are `#![cfg(unix)]` and 36 more gate their POSIX-only cells (and helpers) with
   `#[cfg(unix)]`, each for `LocalPosixVolume`, POSIX modes, inodes, `libc` errnos, or `std::os::unix`. Each un-gates as
   `LocalWindowsVolume` grows (task 35).

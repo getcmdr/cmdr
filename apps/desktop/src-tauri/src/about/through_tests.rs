@@ -5,6 +5,7 @@
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
+#[cfg(unix)]
 use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -12,6 +13,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_about::card::{AboutFact, VolumeLimit};
 use cmdr_about::fact::{AboutTarget, Fact, FactKind, UnknownWhy};
+#[cfg(unix)]
 use cmdr_about::headline::HeadlineLead;
 use cmdr_about::payload::SnapshotKind;
 use cmdr_about::removal::RemovalConsequence;
@@ -27,9 +29,9 @@ use cmdr_about::actions::{ActionCaps, RemoveBy};
 use super::route::{Way, action_caps, caps_for, hinted_target, through_plan};
 use super::session::{Timing, Watch};
 use super::tests::{LONG, assert_well_formed, gather};
-use super::through::{
-    ArchiveRecord, Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, asks_the_volume, category_segment,
-};
+#[cfg(unix)]
+use super::through::ArchiveRecord;
+use super::through::{Asked, DownloadFrom, MAX_STUCK_PER_VOLUME, STUCK, Through, asks_the_volume, category_segment};
 use super::through::{mode_of, snapshot_of};
 use crate::test_support::{TestDir, wait_until};
 

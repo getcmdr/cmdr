@@ -5,9 +5,14 @@
 //! only by `advance`, so "five minutes" costs nothing and nothing fires early.
 
 use super::*;
-use crate::test_support::{TestDir, wait_until};
+use crate::test_support::TestDir;
+#[cfg(unix)]
+use crate::test_support::wait_until;
+#[cfg(unix)]
 use std::process::{Child, Command};
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+#[cfg(unix)]
+use std::sync::atomic::AtomicU32;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 const PORT: u16 = 4242;
 /// A PID above macOS's default `PID_MAX` (99999), so it's never a live process.
