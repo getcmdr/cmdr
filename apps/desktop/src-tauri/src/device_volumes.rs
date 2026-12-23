@@ -17,8 +17,8 @@ use std::pin::Pin;
 use std::sync::{Arc, LazyLock, RwLock};
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::DeviceReadiness;
 use cmdr_fs::volume::app_paths::path_is_under;
+use cmdr_fs::volume::{DeviceReadiness, VolumeId};
 
 use crate::usb_speed::UsbSpeed;
 use crate::volume_listing::{LocationCategory, LocationInfo};
@@ -29,7 +29,7 @@ use crate::volume_listing::{LocationCategory, LocationInfo};
 #[derive(Debug, Clone)]
 pub(crate) struct DeviceVolumeEntry {
     /// The volume id the registry files the backend under.
-    pub id: String,
+    pub id: VolumeId,
     /// What the picker shows.
     pub name: String,
     /// The `scheme://…` root a pane navigates to.

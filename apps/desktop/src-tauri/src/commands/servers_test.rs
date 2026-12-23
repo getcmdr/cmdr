@@ -363,7 +363,7 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
     assert!(manager.get(&volume_id).is_none(), "the volume left the registry");
     let place = crate::server_volumes::server_places()
         .into_iter()
-        .find(|place| place.id == volume_id)
+        .find(|place| place.id.as_str() == volume_id)
         .expect("❗ a disconnect never forgets the place");
     assert_eq!(place.state, cmdr_fs::volume::ConnectionState::Saved);
 }

@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use cmdr_fs::volume::{MountClass, SpaceInfo, Volume};
+use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 use tauri::AppHandle;
 
 use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
@@ -43,8 +43,8 @@ const _: fn() -> SmbMounts = smb_mounts;
 const _: fn() -> MountRows = mount_rows;
 const _: fn() -> Option<Vec<String>> = registrable_mount_roots;
 const _: fn(&str) -> MountPointFacts = get_mount_point;
-const _: fn(&str) -> String = volume_id_for_mount;
-const _: fn(&str) -> String = local_volume_id_for_path;
+const _: fn(&str) -> VolumeId = volume_id_for_mount;
+const _: fn(&str) -> VolumeId = local_volume_id_for_path;
 const _: fn(&str) -> Option<u64> = mount_identity_at;
 const _: fn(u64) -> Option<bool> = has_mount_identity;
 const _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;

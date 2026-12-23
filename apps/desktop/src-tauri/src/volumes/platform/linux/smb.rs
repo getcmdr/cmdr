@@ -19,7 +19,7 @@ use super::{LocationInfo, SmbMountInfo, linux_mounts};
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = manager.get(vol.id.as_str()) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -197,7 +197,7 @@ mod enrichment_tests {
         );
 
         let mut locations = vec![LocationInfo {
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             name: "photos".to_string(),
             path: "sftp://test_user_1@nas:22/srv".to_string(),
             category: LocationCategory::Network,

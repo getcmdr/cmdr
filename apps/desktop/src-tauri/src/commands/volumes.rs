@@ -138,7 +138,10 @@ pub async fn resolve_location(path: String) -> ResolveLocationResult {
 async fn resolve_location_inner(path: String, fs_timeout: Duration) -> ResolveLocationResult {
     let (volume, timed_out) = resolve_path_to_volume(path.clone(), fs_timeout).await;
     ResolveLocationResult {
-        location: volume.map(|v| Location { volume_id: v.id, path }),
+        location: volume.map(|v| Location {
+            volume_id: v.id.into_unswept(),
+            path,
+        }),
         timed_out,
     }
 }
@@ -184,7 +187,7 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
             .and_then(|id| manager.get(id.as_str()).map(|volume| (id, volume)));
         return (
             volume.map(|(id, volume)| VolumeInfo {
-                id: id.into_unswept(),
+                id,
                 name: volume.name().to_string(),
                 path: volume.root().wire().into_owned(),
                 category: LocationCategory::Network,
@@ -216,7 +219,7 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
     if path.starts_with("smb://") {
         return (
             Some(VolumeInfo {
-                id: cmdr_fs::volume::network_volume_id().into_unswept(),
+                id: cmdr_fs::volume::network_volume_id(),
                 name: volume_listing::SERVERS_VOLUME_NAME.to_string(),
                 path: "smb://".to_string(),
                 category: LocationCategory::Network,
@@ -356,7 +359,7 @@ mod tests {
 
         assert!(!result.timed_out);
         let volume = result.volume.expect("an smb:// path resolves to the network volume");
-        assert_eq!(volume.id, "network");
+        assert_eq!(volume.id.as_str(), "network");
         assert_eq!(volume.category, LocationCategory::Network);
         // The OS's own name for an SMB mount, so the fs-type predicates recognize it.
         assert_eq!(volume.fs_type.as_deref(), Some(NETWORK_FS_TYPE));

@@ -399,7 +399,7 @@ async fn follow(moved: Move) {
     let mut announced = Vec::new();
     let mut favorites = Vec::new();
     for (old_id, new_id) in &moved.places {
-        let Some(place) = places.iter().find(|place| place.id == *new_id) else {
+        let Some(place) = places.iter().find(|place| place.id.as_str() == new_id) else {
             continue;
         };
         announced.push(MovedPlace {

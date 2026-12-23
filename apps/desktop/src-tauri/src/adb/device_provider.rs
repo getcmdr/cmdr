@@ -156,7 +156,7 @@ fn entries_for(devices: &[AdbDevice]) -> Vec<DeviceVolumeEntry> {
         .iter()
         .filter_map(|d| {
             Some(DeviceVolumeEntry {
-                id: cmdr_fs::volume::adb_volume_id(&d.serial).into_unswept(),
+                id: cmdr_fs::volume::adb_volume_id(&d.serial),
                 name: d.display_name(),
                 path: device_path(&d.serial),
                 fs_type: "adb",
@@ -281,7 +281,7 @@ mod tests {
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].device_readiness, Some(DeviceReadiness::Ready));
         assert_eq!(entries[0].path, "adb://R58M1");
-        assert_eq!(entries[0].id, cmdr_fs::volume::adb_volume_id("R58M1").into_unswept());
+        assert_eq!(entries[0].id, cmdr_fs::volume::adb_volume_id("R58M1"));
     }
 
     #[test]

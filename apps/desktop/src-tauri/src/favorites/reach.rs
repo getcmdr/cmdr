@@ -64,7 +64,12 @@ pub(crate) fn annotate(rows: &mut [LocationInfo], facts: &ReachFacts) -> Vec<(St
             Some(stored) => stored,
             None => match claim_for(&row.path, on_disk, &volumes) {
                 Some(claimed) => {
-                    let favorite_id = row.id.strip_prefix("fav-").unwrap_or(&row.id).to_string();
+                    let favorite_id = row
+                        .id
+                        .as_str()
+                        .strip_prefix("fav-")
+                        .unwrap_or(row.id.as_str())
+                        .to_string();
                     claims.push((favorite_id, claimed.clone()));
                     claimed
                 }
@@ -79,7 +84,7 @@ pub(crate) fn annotate(rows: &mut [LocationInfo], facts: &ReachFacts) -> Vec<(St
         };
 
         target.volume_id = Some(volume.id.clone());
-        let Some(volume_row) = volumes.iter().find(|candidate| candidate.id == volume.id) else {
+        let Some(volume_row) = volumes.iter().find(|candidate| candidate.id.as_str() == volume.id) else {
             target.volume_name = Some(volume.name);
             target.volume_root = None;
             target.reach = reach_without_row(&volume.id, facts, &volumes);
@@ -126,11 +131,11 @@ fn claim_for(path: &str, on_disk: OnDisk, volumes: &[LocationInfo]) -> Option<Fa
         OnDisk::Yes | OnDisk::Assumed => true,
         OnDisk::No | OnDisk::Unchecked => false,
     };
-    if row.id == DEFAULT_VOLUME_ID && !seen {
+    if row.id.as_str() == DEFAULT_VOLUME_ID && !seen {
         return None;
     }
     Some(FavoriteVolume {
-        id: row.id.clone(),
+        id: row.id.to_string(),
         root: row.path.clone(),
         name: row.name.clone(),
     })
@@ -221,7 +226,7 @@ fn phone_has_other_storage(volume_id: &str, volumes: &[LocationInfo]) -> bool {
     };
     volumes
         .iter()
-        .any(|volume| mtp_ids::device_id_of_volume(&volume.id) == Some(device))
+        .any(|volume| mtp_ids::device_id_of_volume(volume.id.as_str()) == Some(device))
 }
 
 #[cfg(test)]

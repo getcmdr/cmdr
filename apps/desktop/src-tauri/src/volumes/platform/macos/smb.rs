@@ -25,7 +25,7 @@ use super::{ConnectionState, LocationInfo, SmbMountInfo, is_smb_fs_type};
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = manager.get(vol.id.as_str()) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -294,7 +294,7 @@ mod enrichment_tests {
 
     fn location(id: &str) -> LocationInfo {
         LocationInfo {
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             name: "Test".to_string(),
             path: "/tmp/enrichment-test".to_string(),
             category: crate::volumes::LocationCategory::AttachedVolume,

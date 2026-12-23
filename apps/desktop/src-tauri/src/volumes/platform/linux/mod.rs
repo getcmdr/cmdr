@@ -48,7 +48,9 @@ use fs_type::supports_trash_for_mount;
 use mounts::get_mounted_volumes;
 use std::path::Path;
 
-use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
+use cmdr_fs::volume::{VolumeId, root_volume_id};
+
+use crate::volumes::{LocationCategory, LocationInfo, SmbMountInfo, VolumeInfo};
 
 /// What the synthetic `network` volume reports as its `fs_type`: what Linux calls an SMB mount.
 pub(crate) const NETWORK_FS_TYPE: &str = "cifs";
@@ -58,8 +60,8 @@ pub(crate) const NETWORK_FS_TYPE: &str = "cifs";
 pub(crate) const LOCAL_DISK_CASE_SENSITIVE: bool = true;
 
 /// One local root volume owns every local path here, `~`-rooted ones included.
-pub(crate) fn local_volume_id_for_path(_path: &str) -> String {
-    DEFAULT_VOLUME_ID.to_string()
+pub(crate) fn local_volume_id_for_path(_path: &str) -> VolumeId {
+    root_volume_id()
 }
 
 /// The `(fs type, source)` of the mount `path` lexically lies on, from `/proc/mounts` alone.
@@ -124,7 +126,7 @@ fn favorite_location(
     };
     let on_disk = on_disk(&favorite.path, probe, exists);
     LocationInfo {
-        id: cmdr_fs::volume::favorite_volume_id(&favorite.id).into_unswept(),
+        id: cmdr_fs::volume::favorite_volume_id(&favorite.id),
         name: favorite.name,
         // A scheme path has no mount, so no OS trash either.
         supports_trash: mount.is_some_and(|mount| supports_trash_for_mount(Some(&mount.device), Some(&mount.fstype))),
@@ -157,7 +159,7 @@ fn get_main_volume(mounts: &[MountEntry]) -> Option<LocationInfo> {
     let fs_type = mount.map(|mount| mount.fstype.clone());
     let supports_trash = mount.is_some_and(|mount| supports_trash_for_mount(Some(&mount.device), Some(&mount.fstype)));
     Some(LocationInfo {
-        id: DEFAULT_VOLUME_ID.to_string(),
+        id: root_volume_id(),
         name: "Root".to_string(),
         path: "/".to_string(),
         category: LocationCategory::MainVolume,
@@ -325,7 +327,7 @@ mod tests {
         let main = get_main_volume(&mounts);
         assert!(main.is_some());
         let main = main.unwrap();
-        assert_eq!(main.id, "root");
+        assert_eq!(main.id.as_str(), "root");
         assert_eq!(main.path, "/");
         assert_eq!(main.category, LocationCategory::MainVolume);
         assert_eq!(main.fs_type.as_deref(), Some("ext4"));
@@ -369,7 +371,7 @@ mod tests {
     #[test]
     fn a_missing_local_favorite_still_publishes_a_row() {
         let row = favorite_location(favorite("/home/nobody/gone"), &with_a_share(), |_| false);
-        assert_eq!(row.id, "fav-f1");
+        assert_eq!(row.id.as_str(), "fav-f1");
         let target = row.favorite_target.expect("a favorite row carries its target");
         assert_eq!(target.discovered.on_disk, OnDisk::No);
         assert_eq!(target.reach, FavoriteReach::NotFound);
@@ -388,7 +390,11 @@ mod tests {
             "relative/dir",
             "",
         ] {
-            assert_eq!(local_volume_id_for_path(path), DEFAULT_VOLUME_ID, "{path:?}");
+            assert_eq!(
+                local_volume_id_for_path(path).as_str(),
+                crate::volumes::DEFAULT_VOLUME_ID,
+                "{path:?}"
+            );
         }
     }
 

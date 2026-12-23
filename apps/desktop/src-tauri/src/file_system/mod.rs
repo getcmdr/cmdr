@@ -190,7 +190,7 @@ fn register_discovered_volumes() {
             let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
+            get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered attached volume: {} -> {}",
                 location.id,
@@ -208,7 +208,7 @@ fn register_discovered_volumes() {
             ) else {
                 continue;
             };
-            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
+            get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered cloud drive: {} -> {}",
                 location.id,
@@ -232,7 +232,7 @@ fn register_discovered_volumes() {
             let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&cmdr_fs::volume::VolumeId::from_unswept(&location.id), volume);
+            get_volume_manager().register(&location.id, volume);
             log::debug!(
                 "  Registered volume: {} -> {}",
                 location.id,

@@ -289,7 +289,7 @@ fn unregister_volume_from_manager(volume_path: &str) {
     use crate::file_system::volume::manager::get_volume_manager;
 
     let volume_id = super::volume_id_for_mount(volume_path);
-    get_volume_manager().unregister(&volume_id);
+    get_volume_manager().unregister(volume_id.as_str());
     debug!(
         "Unregistered volume: {} ({})",
         volume_id,
@@ -359,7 +359,7 @@ pub(crate) fn handle_volume_renamed(old_path: &str, new_path: &str) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let keeps_its_id = manager
         .find_by_root(crate::volumes::os_mount_path(old_path))
-        .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id.as_str());
+        .is_some_and(|(id, _)| super::volume_id_for_mount(new_path) == id);
     if !keeps_its_id {
         handle_volume_unmounted(old_path);
         handle_volume_mounted(new_path);
@@ -441,20 +441,20 @@ mod tests {
         let volume_id = super::super::volume_id_for_mount(volume_path);
 
         // Make sure we start clean.
-        get_volume_manager().unregister(&volume_id);
+        get_volume_manager().unregister(volume_id.as_str());
         assert!(
-            get_volume_manager().get(&volume_id).is_none(),
+            get_volume_manager().get(volume_id.as_str()).is_none(),
             "precondition: volume should not be registered"
         );
 
         handle_volume_mounted(volume_path);
 
         assert!(
-            get_volume_manager().get(&volume_id).is_some(),
+            get_volume_manager().get(volume_id.as_str()).is_some(),
             "expected volume registered after mount handler"
         );
 
-        get_volume_manager().unregister(&volume_id);
+        get_volume_manager().unregister(volume_id.as_str());
     }
 
     // A macOS mount path; the Windows arm's own cells inject drive roots
@@ -475,16 +475,16 @@ mod tests {
             volume_path,
             crate::volume_host::host(),
         ));
-        get_volume_manager().register_if_absent(&cmdr_fs::testing::test_volume_id(&volume_id), volume);
+        get_volume_manager().register_if_absent(&volume_id, volume);
         assert!(
-            get_volume_manager().get(&volume_id).is_some(),
+            get_volume_manager().get(volume_id.as_str()).is_some(),
             "precondition: volume should be registered"
         );
 
         handle_volume_unmounted(volume_path);
 
         assert!(
-            get_volume_manager().get(&volume_id).is_none(),
+            get_volume_manager().get(volume_id.as_str()).is_none(),
             "expected volume unregistered after unmount handler"
         );
     }
@@ -544,13 +544,13 @@ mod tests {
 
         let volume_path = "/Volumes/cmdr-test-roundtrip";
         let volume_id = super::super::volume_id_for_mount(volume_path);
-        get_volume_manager().unregister(&volume_id);
+        get_volume_manager().unregister(volume_id.as_str());
 
         handle_volume_mounted(volume_path);
-        assert!(get_volume_manager().get(&volume_id).is_some());
+        assert!(get_volume_manager().get(volume_id.as_str()).is_some());
 
         handle_volume_unmounted(volume_path);
-        assert!(get_volume_manager().get(&volume_id).is_none());
+        assert!(get_volume_manager().get(volume_id.as_str()).is_none());
     }
 
     #[test]

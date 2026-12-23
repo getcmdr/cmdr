@@ -511,7 +511,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 let rows: Vec<SelectableVolume> = locations
                     .into_iter()
                     .map(|location| SelectableVolume {
-                        id: location.id,
+                        id: location.id.into_unswept(),
                         name: location.name,
                         is_favorite: location.category == crate::volumes::LocationCategory::Favorite,
                     })

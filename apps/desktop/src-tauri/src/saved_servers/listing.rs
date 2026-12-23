@@ -27,7 +27,7 @@ pub(crate) fn listing(
     // the Servers list's rows and the switcher's rows spell one prefix.
     let app_roots: std::collections::HashMap<String, String> = crate::server_volumes::server_places()
         .into_iter()
-        .map(|place| (place.id, place.app_root))
+        .map(|place| (place.id.into_unswept(), place.app_root))
         .collect();
     let mut servers = Vec::new();
 

@@ -11,7 +11,7 @@ pub(crate) fn identity_from_statfs(mount_path: &str) -> Option<MountIdentity> {
         .strip_prefix("//")
         .is_some_and(|rest| rest.trim_end_matches('/').split('/').count() == 2);
     (crate::volumes::is_smb_fs_type(Some(&fs_type)) && whole_share).then(|| MountIdentity {
-        volume_id: crate::volumes::volume_id_for_mount(&root),
+        volume_id: crate::volumes::volume_id_for_mount(&root).into_unswept(),
         share_root: String::new(),
     })
 }

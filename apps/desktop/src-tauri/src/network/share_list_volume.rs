@@ -517,7 +517,7 @@ impl ServerShares for AppServerShares {
         // Each saved place's standing in the registry, the switcher's own read.
         let volume_states = crate::server_volumes::server_places()
             .into_iter()
-            .map(|place| (place.id, place.state))
+            .map(|place| (place.id.into_unswept(), place.state))
             .collect();
         // The kernel's mount-table snapshot: no call per mount, so a dead share can't
         // stall the Servers list.

@@ -73,7 +73,7 @@ fn name_for_root(root: &Path) -> String {
 ///
 /// [`VolumeManager::register_if_absent`]: super::manager::VolumeManager::register_if_absent
 pub(crate) fn register_mount_root(root: &str) {
-    let volume_id = VolumeId::from_unswept(&volume_id_for_mount(root));
+    let volume_id = volume_id_for_mount(root);
     register_mount_root_as(&volume_id, root);
 }
 
@@ -157,7 +157,7 @@ pub(crate) fn adopt_mount_serving(volume_id: &str, path: &Path) -> Option<Arc<dy
 /// The live mount that owns `path`, named by the ID funnel.
 fn live_mount_under(path: &Path) -> Option<MountIdentity> {
     let (root, _fs_type, _source) = get_mount_point(&path.to_string_lossy())?;
-    let volume_id = VolumeId::from_unswept(&volume_id_for_mount(&root));
+    let volume_id = volume_id_for_mount(&root);
     Some(MountIdentity {
         root: crate::volumes::os_mount_path(&root).to_path_buf(),
         volume_id,

@@ -7,6 +7,7 @@
 //! can't drift into handing one volume two IDs.
 
 use super::smb::get_smb_mount_info;
+use cmdr_fs::volume::VolumeId;
 use cmdr_local::linux_mounts;
 
 pub(crate) use crate::file_system::volume::{local_volume_id, smb_volume_id};
@@ -27,13 +28,13 @@ pub(crate) use crate::file_system::volume::{local_volume_id, smb_volume_id};
 /// Every branch but GVFS's (which reads only the folder name) reads the mount table,
 /// so after an unmount this returns the path-derived fallback rather than the ID the volume was registered under. The
 /// unmount path uses `VolumeManager::find_by_root` instead.
-pub(crate) fn volume_id_for_mount(mount_path: &str) -> String {
+pub(crate) fn volume_id_for_mount(mount_path: &str) -> VolumeId {
     // A GVFS share folder (its name carries server, port, and share) or a CIFS mount
     // (`/proc/mounts` records the source as `//server[:port]/share`).
     if let Some(info) = get_smb_mount_info(mount_path) {
-        return smb_volume_id(&info.server, info.port, &info.share).into_unswept();
+        return smb_volume_id(&info.server, info.port, &info.share);
     }
-    local_volume_id(volume_uuid_for_mount(mount_path).as_deref(), mount_path).into_unswept()
+    local_volume_id(volume_uuid_for_mount(mount_path).as_deref(), mount_path)
 }
 
 /// The filesystem UUID backing `mount_path`, by matching its `/proc/mounts`
@@ -68,14 +69,11 @@ mod tests {
 
     #[test]
     fn path_ids_separate_confusable_mount_points() {
-        assert_eq!(path_volume_id("/").into_unswept(), "root");
+        assert_eq!(path_volume_id("/").as_str(), "root");
+        assert_ne!(path_volume_id("/mnt/data"), path_volume_id("/mnt/Data"));
         assert_ne!(
-            path_volume_id("/mnt/data").into_unswept(),
-            path_volume_id("/mnt/Data").into_unswept()
-        );
-        assert_ne!(
-            path_volume_id("/run/media/user/My-Drive").into_unswept(),
-            path_volume_id("/run/media/user/My Drive").into_unswept()
+            path_volume_id("/run/media/user/My-Drive"),
+            path_volume_id("/run/media/user/My Drive")
         );
     }
 
@@ -87,8 +85,8 @@ mod tests {
         let gvfs = "/run/user/1000/gvfs";
         let on_445 = volume_id_for_mount(&format!("{gvfs}/smb-share:server=localhost,share=public"));
         let on_11480 = volume_id_for_mount(&format!("{gvfs}/smb-share:port=11480,server=localhost,share=public"));
-        assert_eq!(on_445, smb_volume_id("localhost", 445, "public").into_unswept());
-        assert_eq!(on_11480, smb_volume_id("localhost", 11480, "public").into_unswept());
+        assert_eq!(on_445, smb_volume_id("localhost", 445, "public"));
+        assert_eq!(on_11480, smb_volume_id("localhost", 11480, "public"));
         assert_ne!(on_445, on_11480);
     }
 

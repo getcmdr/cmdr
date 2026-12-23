@@ -56,7 +56,7 @@ pub(super) fn fill_icons(rows: &mut [LocationInfo], kinds: &HashMap<String, Wind
     };
     for (row, favorite) in rows.iter_mut().zip(favorite_ids) {
         let stock = kinds.get(&row.path).map(|&kind| stock_icon_for(kind));
-        row.icon = if row.id == DEFAULT_VOLUME_ID {
+        row.icon = if row.id.as_str() == DEFAULT_VOLUME_ID {
             system_drive_icon(SHELL_ICON_WAIT)
                 .or_else(|| crate::icons::platform::stock_drive_icon(StockDriveIcon::Fixed))
         } else if let Some(stock) = stock {
@@ -165,7 +165,7 @@ mod tests {
     #[test]
     fn a_network_drive_gets_its_stock_icon_with_no_lookup() {
         let mut rows = vec![super::super::row(
-            "smb-test",
+            cmdr_fs::testing::test_volume_id("smb-test"),
             "share",
             std::path::Path::new("//cmdr-test.invalid/share/"),
             LocationCategory::Network,
@@ -192,7 +192,7 @@ mod tests {
         let locations = super::super::list_locations();
         let system = locations
             .iter()
-            .find(|l| l.id == DEFAULT_VOLUME_ID)
+            .find(|l| l.id.as_str() == DEFAULT_VOLUME_ID)
             .expect("the system drive is listed");
         assert_eq!(system.icon.as_ref(), Some(&shells));
     }
@@ -203,7 +203,12 @@ mod tests {
     #[test]
     fn a_favorite_off_the_system_drive_takes_its_kinds_standard_icon() {
         let desktop = dirs::desktop_dir().expect("a desktop folder");
-        let row = super::super::row("desktop", "Desktop", &desktop, LocationCategory::Favorite);
+        let row = super::super::row(
+            cmdr_fs::testing::test_volume_id("desktop"),
+            "Desktop",
+            &desktop,
+            LocationCategory::Favorite,
+        );
         let system_root = cmdr_fs::mount_layout::boot_volume_root();
         assert_eq!(
             favorite_icon(&row, &system_root),
@@ -222,10 +227,20 @@ mod tests {
     #[test]
     fn a_non_favorite_or_a_plain_folder_has_no_favorite_icon() {
         let desktop = dirs::desktop_dir().expect("a desktop folder");
-        let drive = super::super::row("desktop", "Desktop", &desktop, LocationCategory::AttachedVolume);
+        let drive = super::super::row(
+            cmdr_fs::testing::test_volume_id("desktop"),
+            "Desktop",
+            &desktop,
+            LocationCategory::AttachedVolume,
+        );
         assert_eq!(favorite_icon(&drive, "Z:/"), None);
         let plain = desktop.join("cmdr-not-special");
-        let plain = super::super::row("plain", "plain", &plain, LocationCategory::Favorite);
+        let plain = super::super::row(
+            cmdr_fs::testing::test_volume_id("plain"),
+            "plain",
+            &plain,
+            LocationCategory::Favorite,
+        );
         assert_eq!(favorite_icon(&plain, "Z:/"), None);
     }
 

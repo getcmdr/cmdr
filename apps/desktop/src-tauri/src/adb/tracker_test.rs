@@ -47,7 +47,7 @@ async fn row_readiness(serial: &str) -> Option<Option<DeviceReadiness>> {
         .entries()
         .await
         .into_iter()
-        .find(|entry| entry.id == id)
+        .find(|entry| entry.id.as_str() == id)
         .map(|entry| entry.device_readiness)
 }
 

@@ -227,9 +227,9 @@ fn favorite_volume_from(
     if !path_is_under(path, &volume.path) {
         return Err(AddFavoriteError::NotAPlace);
     }
-    match registered_backend(&volume.id) {
+    match registered_backend(volume.id.as_str()) {
         Some(kind) if backend_holds_favorites(kind) => Ok(FavoriteVolume {
-            id: volume.id,
+            id: volume.id.into_unswept(),
             root: volume.path,
             name: volume.name,
         }),
@@ -425,7 +425,7 @@ mod add_gate_tests {
     /// A resolved row, the way the resolver hands one back.
     fn row(id: &str, path: &str, category: LocationCategory, state: Option<ConnectionState>) -> LocationInfo {
         LocationInfo {
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             name: format!("{id} name"),
             path: path.to_string(),
             category,

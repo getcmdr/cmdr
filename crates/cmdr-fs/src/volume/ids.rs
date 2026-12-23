@@ -467,6 +467,14 @@ pub(super) fn mtp_storage_volume_id(device_id: &str, storage_id: u32) -> VolumeI
     VolumeId::minted(format!("{device_id}:{storage_id}"))
 }
 
+/// Build the ID for a phone's row before its storages are known.
+///
+/// [`super::mtp_ids::mtp_waiting_volume_id`] is the name to call, beside the shape it must not
+/// match.
+pub(super) fn mtp_waiting_row_id(device_id: &str) -> VolumeId {
+    VolumeId::minted(format!("{device_id}:waiting"))
+}
+
 /// Build the ID for an Android device reached over ADB from its (opaque,
 /// verbatim) serial.
 ///

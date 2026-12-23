@@ -27,6 +27,7 @@ use std::os::windows::ffi::OsStringExt;
 use std::os::windows::io::{AsRawHandle, OwnedHandle};
 use std::sync::Arc;
 
+use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::windows_eject::{EjectRoute, RequestVerdict, request_verdict};
 use windows_sys::Win32::Devices::DeviceAndDriverInstallation::CM_Request_Device_EjectW;
 use windows_sys::Win32::Foundation::{
@@ -142,11 +143,11 @@ pub(in crate::file_system::volume::eject) async fn eject_ejectable(
         });
     };
     // The registry's id leads, whatever the table spelled: it's the one in the ejecting set.
-    let mut unit: Vec<(String, String)> = target.unit;
+    let mut unit: Vec<(VolumeId, String)> = target.unit;
     if let Some(first) = unit.first_mut() {
-        first.0 = volume_id.to_string();
+        first.0 = VolumeId::from_wire(volume_id);
     }
-    let ids: Vec<String> = unit.iter().map(|(id, _)| id.clone()).collect();
+    let ids: Vec<String> = unit.iter().map(|(id, _)| id.to_string()).collect();
     let Some(key) = target.key else {
         return Err(EjectError::Unexpected {
             detail: "no removable device above the disk".to_owned(),
@@ -194,7 +195,7 @@ pub(in crate::file_system::volume::eject) async fn eject_ejectable(
 /// One unit Cmdr's eject takes away, as the flight sees it.
 struct WindowsDriveSide {
     /// `(volume id, app root)` of every volume the request takes down, the one asked about first.
-    unit: Vec<(String, String)>,
+    unit: Vec<(VolumeId, String)>,
     route: EjectRoute,
     key: UnitKey,
     locks_for_writing: bool,
@@ -203,7 +204,7 @@ struct WindowsDriveSide {
 impl DriveSide for WindowsDriveSide {
     fn let_go(&self) {
         for (volume_id, root) in &self.unit {
-            crate::volumes::let_go_for_eject(volume_id, root);
+            crate::volumes::let_go_for_eject(volume_id.as_str(), root);
         }
     }
 
@@ -232,14 +233,14 @@ impl DriveSide for WindowsDriveSide {
 
     fn take_back(&self) {
         for (volume_id, root) in &self.unit {
-            crate::volumes::take_back_after_eject(volume_id, root);
+            crate::volumes::take_back_after_eject(volume_id.as_str(), root);
         }
     }
 
     fn is_listed(&self, volume_id: &str) -> bool {
         self.unit
             .iter()
-            .find(|(id, _)| id == volume_id)
+            .find(|(id, _)| id.as_str() == volume_id)
             .is_some_and(|(_, root)| super::super::is_still_mounted(root))
     }
 }

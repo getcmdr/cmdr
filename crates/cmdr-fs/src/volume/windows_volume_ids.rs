@@ -130,7 +130,7 @@ pub fn mapped_drive(root: &str, unc: Option<&str>, system_root: &str) -> Windows
         unc: unc.to_string(),
     });
     WindowsDrive {
-        id: windows_volume_id(root, &identity, system_root).into_unswept(),
+        id: windows_volume_id(root, &identity, system_root),
         root: root.to_string(),
         kind: WindowsDriveKind::Network,
         label: remote
@@ -246,7 +246,7 @@ pub struct WindowsDrive {
     /// Its app root: `D:/`, a folder mount's `C:/mnt/data`, or a share's `//server/share/`.
     pub root: String,
     /// Its volume id.
-    pub id: String,
+    pub id: VolumeId,
     /// What it is.
     pub kind: WindowsDriveKind,
     /// The volume label (`build`), or for a share its name; `None` when it has none.

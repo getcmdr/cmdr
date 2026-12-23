@@ -333,7 +333,7 @@ fn register_volume_with_manager(volume_path: &str) {
     };
     // ❌ Never `register`: the share's direct session may already serve this root (Cmdr's own
     // mounts are heard here too), and that would put the slow mount back in its place.
-    if get_volume_manager().register_if_absent(&cmdr_fs::volume::VolumeId::from_unswept(&volume_id), volume) {
+    if get_volume_manager().register_if_absent(&volume_id, volume) {
         debug!(
             "Registered mounted volume: {} -> {}",
             volume_id,
@@ -453,11 +453,13 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
         let id = super::super::volume_id_for_mount(path);
         let (direct, _) = RetiringVolume::at(path);
         let direct: Arc<dyn Volume> = direct;
-        let _registered = TestVolumeRegistration::install(&id, Arc::clone(&direct));
+        let _registered = TestVolumeRegistration::install(id.as_str(), Arc::clone(&direct));
 
         register_volume_with_manager(path);
 
-        let serving = get_volume_manager().get(&id).expect("the share is still registered");
+        let serving = get_volume_manager()
+            .get(id.as_str())
+            .expect("the share is still registered");
         assert!(Arc::ptr_eq(&serving, &direct), "the direct session was replaced");
     }
 
@@ -473,11 +475,14 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
         let id = super::super::volume_id_for_mount(as_guest);
         assert_eq!(id, super::super::volume_id_for_mount(as_account), "one share, one id");
         let (volume, is_retired) = RetiringVolume::at(as_guest);
-        let _registered = TestVolumeRegistration::install(&id, volume);
+        let _registered = TestVolumeRegistration::install(id.as_str(), volume);
 
         assert_eq!(unregister_volume_from_manager(as_account), None);
 
-        assert!(get_volume_manager().get(&id).is_some(), "still mounted as a guest");
+        assert!(
+            get_volume_manager().get(id.as_str()).is_some(),
+            "still mounted as a guest"
+        );
         assert!(!is_retired());
     }
 

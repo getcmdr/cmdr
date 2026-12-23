@@ -9,7 +9,7 @@ const ALL_ON: ReachFacts = ReachFacts {
 
 fn volume_row(id: &str, path: &str, category: LocationCategory) -> LocationInfo {
     LocationInfo {
-        id: id.to_string(),
+        id: cmdr_fs::testing::test_volume_id(id),
         name: format!("{id} name"),
         path: path.to_string(),
         category,

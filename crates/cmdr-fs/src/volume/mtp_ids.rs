@@ -56,6 +56,13 @@ pub fn mtp_volume_id(device_id: &str, storage_id: u32) -> VolumeId {
     super::ids::mtp_storage_volume_id(device_id, storage_id)
 }
 
+/// Build the ID of the row a phone shows as while its session opens, before anything knows its
+/// storages: `{device_id}:waiting`. It names no storage: the tail fails [`split_volume_id`], so
+/// nothing reads the row as one.
+pub fn mtp_waiting_volume_id(device_id: &str) -> VolumeId {
+    super::ids::mtp_waiting_row_id(device_id)
+}
+
 /// Split a `{device_id}:{storage_id}` MTP volume id into its parts, robustly.
 ///
 /// Splits on the LAST `:` so a device id built from a serial containing `:`
@@ -179,6 +186,17 @@ mod tests {
         // in `:something-nonnumeric` and that has NO real storage tail is rejected
         // rather than mis-read.
         assert_eq!(split_volume_id("mtp-AA:BB"), None);
+    }
+
+    /// Nothing may read a connecting phone's row as a storage, or an eject or an index
+    /// lookup finds a volume there.
+    #[test]
+    fn a_waiting_rows_id_names_the_phone_and_no_storage() {
+        let device_id = device_id_for(Some("ABC123"), 0);
+        let id = mtp_waiting_volume_id(&device_id);
+        assert_eq!(id.as_str(), format!("{device_id}:waiting"));
+        assert_eq!(split_volume_id(id.as_str()), None);
+        assert!(!is_mtp_volume_id(id.as_str()));
     }
 
     #[test]

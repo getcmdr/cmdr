@@ -25,7 +25,7 @@ fn listed(key: &str) -> Vec<super::SavedServer> {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let app_roots = crate::server_volumes::server_places()
         .into_iter()
-        .map(|place| (place.id, place.app_root))
+        .map(|place| (place.id.to_string(), place.app_root))
         .collect();
     s3_accounts(manager, &app_roots)
         .into_iter()

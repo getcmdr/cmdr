@@ -62,7 +62,7 @@ pub enum EjectRoute {
 
 /// How `drive` ejects, or `None` when it doesn't (module docs).
 pub fn eject_route(drive: &WindowsDrive, facts: Option<StorageFacts>) -> Option<EjectRoute> {
-    if drive.is_alias || drive.id == DEFAULT_VOLUME_ID {
+    if drive.is_alias || drive.id.as_str() == DEFAULT_VOLUME_ID {
         return None;
     }
     let bus_type = facts.map(|facts| facts.bus_type);
@@ -164,7 +164,7 @@ mod tests {
     fn drive(id: &str, kind: WindowsDriveKind) -> WindowsDrive {
         WindowsDrive {
             root: "E:/".to_string(),
-            id: id.to_string(),
+            id: crate::testing::test_volume_id(id),
             kind,
             label: None,
             share_root: None,

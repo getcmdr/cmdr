@@ -44,6 +44,7 @@ use std::time::{Duration, Instant};
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::windows_device_change::{LetGoCause, diff_drives, hears_removal_queries, sort_leaving};
 use cmdr_fs::volume::windows_volume_ids::WindowsDrive;
 use log::{debug, info, warn};
@@ -178,7 +179,7 @@ impl<A: Announce> Worker<A> {
             .cloned()
             .collect();
         for drive in &local {
-            self.track(&drive.id, &drive.root);
+            self.track(drive.id.as_str(), &drive.root);
         }
         // Nobody waits on it but a test.
         let _ = baseline.try_send(());
@@ -285,15 +286,15 @@ impl<A: Announce> Worker<A> {
             self.announce.left(&drive.root);
             // Only now, with the root gone from the table and the registry: no index start can
             // land on the drive any more.
-            self.lift_pending(&drive.id);
+            self.lift_pending(drive.id.as_str());
         }
         super::super::storage::probe_soon(&changes.arrived, crate::volume_broadcast::emit_volumes_changed);
         for drive in &changes.arrived {
             info!(target: "volumes::windows", "Drive arrived: {}", LogPrivate::dir_path(&drive.root));
-            self.lift_pending(&drive.id);
+            self.lift_pending(drive.id.as_str());
             self.announce.arrived(&drive.root);
             if hears_removal_queries(drive) {
-                self.track(&drive.id, &drive.root);
+                self.track(drive.id.as_str(), &drive.root);
             }
         }
         true
@@ -558,7 +559,7 @@ fn register(window: isize, handle: &OwnedHandle) -> Option<usize> {
 struct QueryOwner {
     /// Volume id to the epoch its query's release set, for an index that was running.
     stopped: Mutex<HashMap<String, u64>>,
-    listed: Mutex<HashSet<String>>,
+    listed: Mutex<HashSet<VolumeId>>,
 }
 
 impl QueryOwner {
@@ -592,7 +593,7 @@ impl ResumeOwner for QueryOwner {
     }
 
     fn is_listed(&self, candidate: &ResumeCandidate) -> bool {
-        self.listed.lock_ignore_poison().contains(&candidate.volume_id)
+        self.listed.lock_ignore_poison().contains(candidate.volume_id.as_str())
     }
 
     fn is_ejected_by_another_owner(&self, candidate: &ResumeCandidate) -> bool {

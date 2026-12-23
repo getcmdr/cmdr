@@ -10,7 +10,7 @@ use crate::file_system::volume::manager::get_volume_manager;
 use cmdr_fs::deadline::{Deadline, SESSION_IO_TIMEOUT, TimedOut, blocking_with_timeout, timeout_detached_typed};
 use cmdr_fs::numbered_names::numbered_file_names;
 use cmdr_fs::validation::{HOST_NAME_LIMIT, HOST_PATH_LIMIT, LengthLimit, NameRules};
-use cmdr_fs::volume::Presence;
+use cmdr_fs::volume::{Presence, VolumeId};
 use cmdr_operations::held_in_another_spelling;
 
 use super::expand_tilde;
@@ -60,25 +60,25 @@ pub async fn get_name_rules(volume_id: Option<String>, dir: String) -> NameRules
     let Ok(engine) = crate::operations_host::operations() else {
         return NameRules::POSIX;
     };
-    let volume_id = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&dir));
+    let volume_id = volume_id.map_or_else(|| crate::volumes::local_volume_id_for_path(&dir), VolumeId::from_wire);
     // Anchored on its volume's root like the transfer's own destination
     // (`resolve_dest_path`), the boot volume's too: on Windows its root is `C:/`, and the
     // dialog's `/Users/x` is `C:/Users/x` there.
-    let dir = match get_volume_manager().get(&volume_id) {
+    let dir = match get_volume_manager().get(volume_id.as_str()) {
         // A local volume's folder, anchored on its root; a `..` in typed text resolves on the
         // volume, as the transfer's own destination does (`wire_path::destination`).
         Some(volume) if volume.local_path().is_some() => match cmdr_operations::resolve_dest_path(&volume, &dir) {
             Ok(anchored) => Some(anchored),
             Err(_) => crate::commands::wire_path::destination(&volume, &dir).await.ok(),
         },
-        _ if volume_id == "root" => crate::commands::wire_path::read_on_volume(&expand_tilde(&dir)).ok(),
+        _ if volume_id.as_str() == "root" => crate::commands::wire_path::read_on_volume(&expand_tilde(&dir)).ok(),
         // A volume serving its own I/O answers by its backend, whatever the folder.
         _ => crate::commands::wire_path::read_on_volume(&dir).ok(),
     };
     let engine = engine.clone();
     // The engine probes a local folder at its native spelling (`to_native`).
     blocking_with_timeout(NAME_RULES_TIMEOUT, NameRules::POSIX, move || {
-        engine.naming_in_folder(&volume_id, dir.as_deref()).0
+        engine.naming_in_folder(volume_id.as_str(), dir.as_deref()).0
     })
     .await
 }
@@ -197,13 +197,17 @@ async fn exists_on_volume(
     within: Option<&Deadline>,
 ) -> TimedOut<bool> {
     let at_most = |budget: Duration| within.map_or(budget, |deadline| budget.min(deadline.remaining()));
-    let volume_id = volume_id.unwrap_or_else(|| crate::volumes::local_volume_id_for_path(&path));
+    let volume_id = volume_id.map_or_else(|| crate::volumes::local_volume_id_for_path(&path), VolumeId::from_wire);
 
     // For local volumes, expand tilde
-    let expanded_path = if volume_id == "root" { expand_tilde(&path) } else { path };
+    let expanded_path = if volume_id.as_str() == "root" {
+        expand_tilde(&path)
+    } else {
+        path
+    };
 
     // Resolve so an archive-inner path checks existence inside the `.zip`.
-    if let Some(volume) = box_volume(&volume_id, &expanded_path).await {
+    if let Some(volume) = box_volume(volume_id.as_str(), &expanded_path).await {
         // On a remote volume an immediate `Absent` may be the session
         // dying (`clone_session` returns `Err`) rather than the path actually missing.
         // Snapshot whether this volume HAS a session, so the answer can be re-checked
@@ -233,7 +237,7 @@ async fn exists_on_volume(
                 // into the box) resolves the way the write's will, inside this probe's budget,
                 // its place asked of the volume serving it (`wire_path::probed_destination`).
                 let (volume, target) =
-                    crate::commands::wire_path::probed_destination(&volume_id, volume, &expanded_path)
+                    crate::commands::wire_path::probed_destination(volume_id.as_str(), volume, &expanded_path)
                         .await
                         .map_err(|_| ())?;
                 // The local `lstat` crosses to the native file; the look-alike check below is
@@ -276,10 +280,10 @@ async fn exists_on_volume(
                 timed_out: true,
             },
         }
-    } else if crate::device_volumes::provider_for_volume_id(&volume_id)
+    } else if crate::device_volumes::provider_for_volume_id(volume_id.as_str())
         .await
         .is_some()
-        || crate::server_volumes::place_root(&volume_id).is_some()
+        || crate::server_volumes::place_root(volume_id.as_str()).is_some()
     {
         // A device its provider lists but nobody has dialed (an ADB phone before its
         // pane's connect lands, or after an eject), or a saved SFTP / WebDAV server

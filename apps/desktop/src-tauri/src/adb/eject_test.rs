@@ -20,7 +20,7 @@ async fn row_has_capabilities(volume_id: &str) -> Option<bool> {
     crate::volume_listing::complete(Vec::new())
         .await
         .into_iter()
-        .find(|row| row.id == volume_id)
+        .find(|row| row.id.as_str() == volume_id)
         .map(|row| row.capabilities.is_some())
 }
 

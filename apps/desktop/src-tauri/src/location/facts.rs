@@ -156,13 +156,13 @@ pub(crate) async fn now() -> VolumeFacts {
     }
 
     for place in crate::server_volumes::server_places() {
-        if known(&volumes, &place.id) {
+        if known(&volumes, place.id.as_str()) {
             continue;
         }
         let Some(kind) = kind_of_fs_type(place.fs_type) else {
             continue;
         };
-        let stored = StoredScan::read(&place.id);
+        let stored = StoredScan::read(place.id.as_str());
         let Some(root) = volume_root(RootSources {
             index_meta: stored.root.as_deref(),
             saved: Some(&place.app_root),
@@ -171,7 +171,7 @@ pub(crate) async fn now() -> VolumeFacts {
             continue;
         };
         volumes.push(fact(
-            place.id,
+            place.id.into_unswept(),
             place.name,
             kind,
             root,
@@ -216,13 +216,13 @@ pub(crate) async fn now() -> VolumeFacts {
     crate::device_volumes::append_device_volumes(&mut devices).await;
     for device in devices {
         // An MTP phone still connecting has no storage a model could go to.
-        if known(&volumes, &device.id) || device.device_readiness == Some(DeviceReadiness::Connecting) {
+        if known(&volumes, device.id.as_str()) || device.device_readiness == Some(DeviceReadiness::Connecting) {
             continue;
         }
         let Some(kind) = device.fs_type.as_deref().and_then(kind_of_fs_type) else {
             continue;
         };
-        let stored = StoredScan::read(&device.id);
+        let stored = StoredScan::read(device.id.as_str());
         let Some(root) = volume_root(RootSources {
             index_meta: stored.root.as_deref(),
             saved: Some(&device.path),
@@ -231,7 +231,7 @@ pub(crate) async fn now() -> VolumeFacts {
             continue;
         };
         volumes.push(fact(
-            device.id,
+            device.id.into_unswept(),
             device.name,
             kind,
             root,

@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::test_volume_id;
 use crate::volume::{VolumeScheme, smb_volume_id};
 
 /// The GUID paths, `subst` target, and share Windows 10 22H2 reported on the builder
@@ -101,7 +102,7 @@ fn a_mapped_drive_records_what_it_maps_and_only_a_share_root_has_an_alias() {
     let whole = mapped_drive("Z:/", Some(r"\\testnas.local\media"), "C:/");
     assert_eq!(whole.remote.as_deref(), Some("//testnas.local/media/"));
     assert_eq!(whole.share_root.as_deref(), Some("//testnas.local/media/"));
-    assert_eq!(whole.id, smb_volume_id("testnas.local", 445, "media").as_str());
+    assert_eq!(whole.id, smb_volume_id("testnas.local", 445, "media"));
     assert_eq!(whole.kind, WindowsDriveKind::Network);
 
     let folder = mapped_drive("W:/", Some(r"\\localhost\C$\Users\Admin\w1481"), "C:/");
@@ -114,7 +115,7 @@ fn a_mapped_drive_records_what_it_maps_and_only_a_share_root_has_an_alias() {
 
     let unknown = mapped_drive("Y:/", None, "C:/");
     assert_eq!((unknown.remote, unknown.share_root), (None, None));
-    assert_eq!(unknown.id, path_volume_id("Y:/").as_str());
+    assert_eq!(unknown.id, path_volume_id("Y:/"));
 }
 
 /// #1495: two letters on one share (or one folder of it) are one volume, so the drive table
@@ -253,7 +254,7 @@ fn a_subst_target_reads_as_an_app_path() {
 fn drive(root: &str, kind: WindowsDriveKind, label: Option<&str>) -> WindowsDrive {
     WindowsDrive {
         root: root.to_string(),
-        id: format!("id-{root}"),
+        id: test_volume_id(&format!("id-{root}")),
         kind,
         label: label.map(str::to_string),
         share_root: None,

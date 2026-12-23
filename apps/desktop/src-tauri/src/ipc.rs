@@ -1562,6 +1562,25 @@ mod tests {
         .expect("Failed to export bindings");
     }
 
+    /// A volume id is a type in Rust and plain text to the frontend. A field that carries it
+    /// through a serde codec has to name its wire type, so this also fails when one doesn't.
+    #[test]
+    fn a_switcher_rows_id_is_a_string_in_the_bindings() {
+        let dir = crate::test_support::TestDir::new("bindings-volume-id");
+        let out = dir.join("bindings.ts");
+        builder()
+            .export(specta_typescript::Typescript::default(), &out)
+            .expect("the bindings export");
+        let exported = std::fs::read_to_string(&out).expect("the exported bindings");
+        let row = exported
+            .split("export type LocationInfo = {")
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .expect("the switcher row is exported");
+        assert!(row.contains("\tid: string,"), "{row}");
+        assert!(!exported.contains("VolumeId ="), "a volume id is no type of its own");
+    }
+
     fn exported_command_names() -> Vec<String> {
         let mut types = specta::Types::default();
         collect_all_types(&mut types)
