@@ -30,10 +30,20 @@ pub(super) enum DefaultApp {
     /// the Shell handler's id on Windows, the desktop-file id on Linux.
     App(String),
     /// The OS has a way to open it, but none that takes several files from us, so each file is
-    /// opened as Enter opens it alone.
-    OneByOne,
+    /// opened as Enter opens it alone. `program` is what the OS starts, when it says.
+    OneByOne { program: Option<String> },
     /// No app opens it.
     NoApp,
+}
+
+impl DefaultApp {
+    /// What the OS starts for the file, as far as it says.
+    fn program(&self) -> Option<&str> {
+        match self {
+            Self::App(program) | Self::OneByOne { program: Some(program) } => Some(program),
+            Self::OneByOne { program: None } | Self::NoApp => None,
+        }
+    }
 }
 
 /// What the plan asks of the OS.
@@ -45,6 +55,8 @@ pub(super) trait Desktop {
     /// Whether opening a file with this extension key in `app` runs it
     /// (`programs.rs`).
     fn runs(&self, extension: Option<&str>, path: &Path, app: Option<&str>) -> bool;
+    /// What a link at `path` leads to in the end, `None` for anything that's no link.
+    fn link_target(&self, path: &Path) -> Option<PathBuf>;
 }
 
 /// How one group of files starts.
@@ -133,16 +145,21 @@ fn destination_of(
         }
         RuleOpen::NoRule => desktop.default_app(&path),
     };
-    let app_id = match &app {
-        DefaultApp::App(id) => Some(id.as_str()),
-        DefaultApp::OneByOne | DefaultApp::NoApp => None,
-    };
-    if desktop.runs(extension.as_deref(), &path, app_id) {
+    if desktop.runs(extension.as_deref(), &path, app.program()) || leads_to_a_program(&path, desktop) {
         return Err(StayedClosed::RunsWhenOpened);
     }
     match app {
         DefaultApp::App(app) => Ok(Launch::Together { app }),
-        DefaultApp::OneByOne => Ok(Launch::Alone),
+        DefaultApp::OneByOne { .. } => Ok(Launch::Alone),
         DefaultApp::NoApp => Err(StayedClosed::NoApp),
     }
+}
+
+/// Whether `path` is a link to something that runs. A link may be called anything (`Holiday`, or
+/// `notes.txt`), and the OS follows it, so what it leads to is asked about like a file of its own.
+fn leads_to_a_program(path: &Path, desktop: &dyn Desktop) -> bool {
+    desktop.link_target(path).is_some_and(|target| {
+        let extension = target.extension().map(|e| e.to_string_lossy().to_lowercase());
+        desktop.runs(extension.as_deref(), &target, desktop.default_app(&target).program())
+    })
 }

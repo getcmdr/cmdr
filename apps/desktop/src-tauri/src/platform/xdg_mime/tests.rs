@@ -414,10 +414,10 @@ fn the_default_apps_command_is_its_own_entrys_exec_line() {
         "sys/share/applications/player.desktop",
         "[Desktop Entry]\nType=Application\nName=Player\nExec=sh %F\nMimeType=image/png;\n",
     );
-    let command = default_command(&xdg.env(), "a.png", || false).expect("an app is set");
+    let command = default_command(&xdg.env(), "image/png").expect("an app is set");
     assert_eq!(command.id, "player.desktop");
     assert!(command.takes_several());
     assert_eq!(command_of(&xdg.env(), "player.desktop"), Some(command));
-    assert_eq!(default_command(&xdg.env(), "a.gz", || false), None, "no app is set");
+    assert_eq!(default_command(&xdg.env(), "application/gzip"), None, "no app is set");
     assert_eq!(command_of(&xdg.env(), "gone.desktop"), None);
 }
