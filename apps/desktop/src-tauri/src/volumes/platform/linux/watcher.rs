@@ -457,9 +457,7 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
 
         register_volume_with_manager(path);
 
-        let serving = get_volume_manager()
-            .get(id.as_str())
-            .expect("the share is still registered");
+        let serving = get_volume_manager().get(&id).expect("the share is still registered");
         assert!(Arc::ptr_eq(&serving, &direct), "the direct session was replaced");
     }
 
@@ -479,10 +477,7 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
 
         assert_eq!(unregister_volume_from_manager(as_account), None);
 
-        assert!(
-            get_volume_manager().get(id.as_str()).is_some(),
-            "still mounted as a guest"
-        );
+        assert!(get_volume_manager().get(&id).is_some(), "still mounted as a guest");
         assert!(!is_retired());
     }
 

@@ -81,7 +81,7 @@ async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
     );
 
     let serving = crate::file_system::volume::manager::get_volume_manager()
-        .get(volume_id.as_str())
+        .get(&volume_id)
         .expect("the place is registered");
     assert!(Arc::ptr_eq(&serving, &second), "the later install holds the one id");
     assert!(!Arc::ptr_eq(&serving, &first));

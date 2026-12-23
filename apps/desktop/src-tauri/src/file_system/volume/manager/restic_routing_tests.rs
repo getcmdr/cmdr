@@ -408,10 +408,10 @@ async fn the_lru_caps_how_many_views_stay_registered() {
     }
     assert_eq!(manager.count(), 1 + RESTIC_LRU_CAP);
     let oldest = restic_volume_id("restic-lru", &app(&repos[0]));
-    assert!(manager.get(oldest.as_str()).is_none());
+    assert!(manager.get(&oldest).is_none());
 
     manager.resolve("restic-lru", &at(&repos[0], "Browse snapshots")).await;
-    assert!(manager.get(oldest.as_str()).is_some(), "re-visiting re-registers it");
+    assert!(manager.get(&oldest).is_some(), "re-visiting re-registers it");
 }
 
 /// The view isn't a mount: a path inside it belongs to the drive holding the

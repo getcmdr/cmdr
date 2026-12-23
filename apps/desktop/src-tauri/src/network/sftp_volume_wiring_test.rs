@@ -78,9 +78,7 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
     };
 
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager
-        .get(volume_id.as_str())
-        .expect("a connect registers the volume it made");
+    let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
     assert!(
         volume
             .exists(&cmdr_operations::testing::under_root(volume.as_ref(), "hello.txt"))
@@ -161,7 +159,7 @@ async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_vo
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(volume_id.as_str()).expect("just registered");
+    let volume = manager.get(&volume_id).expect("just registered");
 
     let disconnected = tokio::time::timeout(
         Duration::from_secs(5),
@@ -172,7 +170,7 @@ async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_vo
 
     assert!(disconnected);
     assert!(
-        manager.get(volume_id.as_str()).is_none(),
+        manager.get(&volume_id).is_none(),
         "a disconnected server is out of the registry, not a dead entry in it"
     );
     assert!(
@@ -403,7 +401,7 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    assert!(manager.get(volume_id.as_str()).is_some(), "just registered");
+    assert!(manager.get(&volume_id).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
         Duration::from_secs(5),
@@ -414,7 +412,7 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
 
     assert!(forgotten);
     assert!(
-        manager.get(volume_id.as_str()).is_none(),
+        manager.get(&volume_id).is_none(),
         "a forgotten server is out of the registry, not a live volume no store can name"
     );
     assert!(
@@ -447,7 +445,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(volume_id.as_str()).expect("just registered");
+    let volume = manager.get(&volume_id).expect("just registered");
     let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP volume");
     let saved = || {
         sftp_known_servers::find(&params.host, params.port, &params.username)
@@ -531,7 +529,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let narrow = manager.get(volume_id.as_str()).expect("just registered");
+    let narrow = manager.get(&volume_id).expect("just registered");
     let session_before = narrow
         .as_any()
         .downcast_ref::<SftpVolume>()
@@ -543,7 +541,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
     let outcome = sftp_volume_wiring::save_without_connecting(edited(&params, FIXTURE_ROOT)).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
-    let wide = manager.get(volume_id.as_str()).expect("still registered");
+    let wide = manager.get(&volume_id).expect("still registered");
     let wide_root = app_path(&params, FIXTURE_ROOT);
     assert_eq!(
         wide.root(),
@@ -630,7 +628,7 @@ async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_write
     );
     let manager = crate::file_system::volume::manager::get_volume_manager();
     assert_eq!(
-        manager.get(volume_id.as_str()).expect("still registered").root(),
+        manager.get(&volume_id).expect("still registered").root(),
         AppPath::from_normalized(&app_path(&params, FIXTURE_ROOT)).expect("a canonical app path")
     );
 

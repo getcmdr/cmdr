@@ -363,7 +363,7 @@ pub async fn list_smb_volumes() -> Vec<SmbVolumeRef> {
     let manager = get_volume_manager();
     let mut out = Vec::new();
     for (id, name) in manager.list_volumes() {
-        let Some(vol) = manager.get(id.as_str()) else { continue };
+        let Some(vol) = manager.get(&id) else { continue };
         // Hold the Arc<dyn Volume> across the await — downcast is sync,
         // returns a borrow tied to `vol`, so the await stays inside the
         // borrow's scope.

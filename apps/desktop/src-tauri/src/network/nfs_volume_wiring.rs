@@ -283,7 +283,7 @@ pub(crate) async fn save_without_connecting_with(
     // Typed rather than a guess at the id's shape: only this backend's volume
     // has an identity to compare.
     let connected = manager
-        .get(volume_id.as_str())
+        .get(&volume_id)
         .and_then(|live| Some((backend.params_of(&*live)?, live)));
     let Some((live_params, live)) = connected else {
         // Not connected: the store is the only copy, and the next connect dials it.

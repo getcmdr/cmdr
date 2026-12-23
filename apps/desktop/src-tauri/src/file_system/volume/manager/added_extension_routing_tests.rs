@@ -192,11 +192,7 @@ async fn removing_an_added_extension_drops_the_route_it_registered() {
             .archive_lru
             .lock_ignore_poison()
             .iter()
-            .filter(|id| {
-                manager
-                    .get(id.as_str())
-                    .is_some_and(|volume| Arc::ptr_eq(&volume, &archive))
-            })
+            .filter(|id| manager.get(*id).is_some_and(|volume| Arc::ptr_eq(&volume, &archive)))
             .count()
     };
     assert_eq!(registered(&manager), 1);

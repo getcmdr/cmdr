@@ -19,7 +19,7 @@ use super::{LocationInfo, SmbMountInfo, linux_mounts};
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(vol.id.as_str()) {
+        if let Some(registered) = manager.get(&vol.id) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }

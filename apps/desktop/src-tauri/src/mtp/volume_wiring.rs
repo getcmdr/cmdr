@@ -52,7 +52,7 @@ pub(crate) fn volume_registrar() -> MtpVolumeRegistrar {
         },
         detach: |device_id, storage_id| {
             let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
-            get_volume_manager().unregister(volume_id.as_str());
+            get_volume_manager().unregister(&volume_id);
             debug!("Unregistered MTP volume: {volume_id}");
             crate::volume_broadcast::emit_volumes_changed();
         },

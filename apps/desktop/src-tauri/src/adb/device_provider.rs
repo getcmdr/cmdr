@@ -102,7 +102,7 @@ pub(crate) fn apply_device_list(devices: Vec<AdbDevice>) {
     for (serial, volume) in gone {
         log::info!(target: "volume", "adb device {serial} left; retiring its volume");
         volume.note_device_gone();
-        get_volume_manager().unregister(volume.volume_id().as_str());
+        get_volume_manager().unregister(volume.volume_id());
     }
     notify_devices_changed("adb");
 }

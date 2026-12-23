@@ -255,11 +255,11 @@ async fn resolve_evicts_the_least_recently_used_archive_past_the_cap() {
     let oldest_id = archive_volume_id_over(VolumeRoute::Archive, &zips[0], |native| {
         std::fs::canonicalize(native).ok()
     });
-    assert!(manager.get(oldest_id.as_str()).is_none());
+    assert!(manager.get(&oldest_id).is_none());
     // ...but re-resolving it re-registers lazily (eviction is harmless).
     let re = manager.resolve("root", &at(&zips[0], "inner")).await;
     assert!(re.is_routed());
-    assert!(manager.get(oldest_id.as_str()).is_some());
+    assert!(manager.get(&oldest_id).is_some());
 }
 
 #[tokio::test]
