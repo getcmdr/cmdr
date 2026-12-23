@@ -740,8 +740,9 @@ clears the flag first.
 produced by `PathPills.svelte`. Clicking a pill calls the dialog's `onOpenFolder(folderPath)` callback, which closes the
 dialog and opens that folder in the active pane (❌ not `onNavigate`, which reveals its path inside the parent). The
 strip is the mouse's alone: `aria-hidden` plain spans with no Tab stop, and the row reads the path from an `sr-only`
-copy. The keyboard route to a result's folder is Enter on the row, then going up. How a path splits: § PathPills
-measurement.
+copy, a server's or a phone's under its volume's name, as the strip shows it. The hidden pills live in the one shared
+tooltip that every strip on screen listens to, so each names its own strip. The keyboard route to a result's folder is
+Enter on the row, then going up. How a path splits: § PathPills measurement.
 
 When the path doesn't fit its column, the middle pills collapse into a single `…` pill. Width is measured with
 `@chenglou/pretext` (the same canvas-based measurer the rest of the app uses); the first and last segments stay visible.

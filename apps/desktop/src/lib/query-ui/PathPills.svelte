@@ -34,6 +34,7 @@
         type Layout,
     } from './path-pills-layout'
     import { resultPathSegments } from './result-path-segments'
+    import { schemeUrlRoot } from '#lib/path/grammar.js'
     import { displayPath } from '#lib/utils/display-path.js'
 
     interface Props {
@@ -49,6 +50,14 @@
     const { path, onPick }: Props = $props()
 
     const segments = $derived(resultPathSegments(path))
+
+    /**
+     * The path as the row's option reads it: what the strip shows. A server or phone path goes by its
+     * volume's name, since `mtp://0-5/65537/DCIM` read aloud names nothing the person knows.
+     */
+    const readPath = $derived(
+        schemeUrlRoot(path) === null ? displayPath(path) : segments.map((segment) => segment.label).join('/'),
+    )
 
     // ── Measure-driven collapse ────────────────────────────────────────────────
     //
@@ -196,7 +205,7 @@
 
 {#if segments.length > 0}
     <!-- The row's option reads the whole path from here; the strip below is the mouse's. -->
-    <span class="sr-only">{displayPath(path)}</span>
+    <span class="sr-only">{readPath}</span>
     <span class="path-pills" bind:this={container} aria-hidden="true" onclick={handleStripClick}>
         {#each layout.leading as seg, i (seg.fullPath)}
             {#if i > 0}

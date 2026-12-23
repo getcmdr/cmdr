@@ -106,7 +106,8 @@ describe('PathPills', () => {
     expect(onPick.mock.calls).toEqual([['s3://test_key@s3.test:443/'], ['s3://test_key@s3.test:443/photos']])
     // The path a person reads leaves the account's key id out (`displayPath`).
     expect(pillTooltip(pills[1])).toBe('s3://s3.test:443/photos')
-    expect(target.querySelector('.sr-only')?.textContent).toBe('s3://s3.test:443/photos/2024')
+    // The row reads the volume's name too, ❌ never an address nobody would recognize by ear.
+    expect(target.querySelector('.sr-only')?.textContent).toBe('Test account/photos/2024')
     vi.useRealTimers()
     volumes.length = 0
     target.remove()
