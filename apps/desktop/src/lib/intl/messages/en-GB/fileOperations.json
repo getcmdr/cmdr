@@ -35,9 +35,9 @@
   "@fileOperations.trash.goToTrashAction": {
     "sourceHash": "687dada"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Put back {restoredText} {restored, plural, one {file} other {files}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Recycle Bin.} other {Put back {restoredText} {restored, plural, one {file} other {files}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Bin.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Put back {restoredText} {restored, plural, one {item} other {items}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Recycle Bin.} other {Put back {restoredText} {restored, plural, one {item} other {items}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Bin.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.noTrashHere": "{platform, select, windows {This drive doesn’t have a Recycle Bin.} other {This drive doesn’t keep a Bin.}}",
   "@fileOperations.trash.noTrashHere": {

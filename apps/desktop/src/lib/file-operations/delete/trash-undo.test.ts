@@ -115,16 +115,16 @@ describe('trashUndoOutcome', () => {
 
 describe('trashUndoMessage (en)', () => {
   it('words a single restored file in the singular', () => {
-    expect(trashUndoMessage({ status: 'restored', restored: 1 })).toBe('Put back 1 file.')
+    expect(trashUndoMessage({ status: 'restored', restored: 1 })).toBe('Put back 1 item.')
   })
 
   it('words several restored files in the plural, with thousands separators', () => {
-    expect(trashUndoMessage({ status: 'restored', restored: 1234 })).toBe('Put back 1,234 files.')
+    expect(trashUndoMessage({ status: 'restored', restored: 1234 })).toBe('Put back 1,234 items.')
   })
 
   it('names both halves of a partial result', () => {
     expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 0 })).toBe(
-      'Put back 2 files; 1 item stayed in the trash.',
+      'Put back 2 items; 1 item stayed in the trash.',
     )
   })
 
@@ -133,7 +133,7 @@ describe('trashUndoMessage (en)', () => {
     // gives a translator nothing to agree with, which is what sent three
     // languages hunting for a workaround (`docs/i18n/*/style.md` § Plurals).
     expect(trashUndoMessage({ status: 'partial', restored: 1, skipped: 3, gone: 0 })).toBe(
-      'Put back 1 file; 3 items stayed in the trash.',
+      'Put back 1 item; 3 items stayed in the trash.',
     )
   })
 
@@ -148,10 +148,10 @@ describe('trashUndoMessage (en)', () => {
 
   it('adds what was gone to a partial result', () => {
     expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 0, gone: 1 })).toBe(
-      'Put back 2 files. 1 item was no longer in the trash.',
+      'Put back 2 items. 1 item was no longer in the trash.',
     )
     expect(trashUndoMessage({ status: 'partial', restored: 2, skipped: 1, gone: 3 })).toBe(
-      'Put back 2 files; 1 item stayed in the trash. 3 items were no longer in the trash.',
+      'Put back 2 items; 1 item stayed in the trash. 3 items were no longer in the trash.',
     )
   })
 
@@ -206,7 +206,7 @@ describe('runTrashUndo', () => {
     // takes its place.
     expect(dismissToast).toHaveBeenCalledWith('trash-undo')
     const result = raised()[1]
-    expect(result.message).toBe('Put back 2 files.')
+    expect(result.message).toBe('Put back 2 items.')
     expect(result.options.level).toBe('success')
     expect(result.options.dismissal).toBeUndefined()
   })
@@ -216,7 +216,7 @@ describe('runTrashUndo', () => {
     await runTrashUndo('op-1')
 
     const result = raised()[1]
-    expect(result.message).toBe('Put back 2 files; 1 item stayed in the trash.')
+    expect(result.message).toBe('Put back 2 items; 1 item stayed in the trash.')
     expect(result.options.level).toBe('info')
   })
 

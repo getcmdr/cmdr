@@ -75,13 +75,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "已把 {countText} 個{count, plural, other {檔案}}放回原處。",
+  "fileOperations.trash.undone": "已把 {countText} 個{count, plural, other {項目}}放回原處。",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {已把 {restoredText} 個{restored, plural, other {檔案}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在資源回收筒裡。} other {已把 {restoredText} 個{restored, plural, other {檔案}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在垃圾桶裡。}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {已把 {restoredText} 個{restored, plural, other {項目}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在資源回收筒裡。} other {已把 {restoredText} 個{restored, plural, other {項目}}放回原處，{skippedText} 個{skipped, plural, other {項目}}留在垃圾桶裡。}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "沒有可以放回的東西。這些項目可能已經回到原處，或是它們所在的磁碟機沒有連接。",
   "@fileOperations.trash.undoUnavailable": {

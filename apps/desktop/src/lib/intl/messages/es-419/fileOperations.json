@@ -35,13 +35,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "21197c3"
   },
-  "fileOperations.trash.undone": "Se {count, plural, one {devolvió} many {devolvieron} other {devolvieron}} {countText} {count, plural, one {archivo} many {archivos} other {archivos}} a su lugar.",
+  "fileOperations.trash.undone": "Se {count, plural, one {devolvió} many {devolvieron} other {devolvieron}} {countText} {count, plural, one {elemento} many {elementos} other {elementos}} a su lugar.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "3edec7c"
+    "sourceHash": "bbdfd84"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en la Papelera de reciclaje.} other {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en el basurero.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {elemento} many {elementos} other {elementos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en la Papelera de reciclaje.} other {Se {restored, plural, one {devolvió} many {devolvieron} other {devolvieron}} {restoredText} {restored, plural, one {elemento} many {elementos} other {elementos}} a su lugar; {skippedText} {skipped, plural, one {elemento se quedó} many {elementos se quedaron} other {elementos se quedaron}} en el basurero.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "b0c523a"
+    "sourceHash": "7128cf4"
   },
   "fileOperations.trash.undoGone": "{platform, select, windows {No hay nada que devolver: {count, plural, one {el elemento ya no estaba} many {los elementos ya no estaban} other {los elementos ya no estaban}} en la Papelera de reciclaje.} other {No hay nada que devolver: {count, plural, one {el elemento ya no estaba} many {los elementos ya no estaban} other {los elementos ya no estaban}} en el basurero.}}",
   "@fileOperations.trash.undoGone": {

@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Повернуто назад {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}.",
+  "fileOperations.trash.undone": "Повернуто назад {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Повернуто назад {restoredText} {restored, plural, one {файл} few {файли} many {файлів} other {файлу}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено в Кошику.} other {Повернуто назад {restoredText} {restored, plural, one {файл} few {файли} many {файлів} other {файлу}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено у Смітнику.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Повернуто назад {restoredText} {restored, plural, one {елемент} few {елементи} many {елементів} other {елемента}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено в Кошику.} other {Повернуто назад {restoredText} {restored, plural, one {елемент} few {елементи} many {елементів} other {елемента}}; {skippedText} {skipped, plural, one {елемент} few {елементи} many {елементів} other {елемента}} залишено у Смітнику.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Немає чого повернути назад. Можливо, ці елементи вже повернуто або їхній диск не підʼєднано.",
   "@fileOperations.trash.undoUnavailable": {

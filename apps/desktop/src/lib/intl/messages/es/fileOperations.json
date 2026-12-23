@@ -75,13 +75,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Se {count, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {countText} {count, plural, one {archivo} many {archivos} other {archivos}} a su sitio.",
+  "fileOperations.trash.undone": "Se {count, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {countText} {count, plural, one {elemento} many {elementos} other {elementos}} a su sitio.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Se {restored, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su sitio; {skippedText} {skipped, plural, one {elemento se ha quedado} many {elementos se han quedado} other {elementos se han quedado}} en la Papelera de reciclaje.} other {Se {restored, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {restoredText} {restored, plural, one {archivo} many {archivos} other {archivos}} a su sitio; {skippedText} {skipped, plural, one {elemento se ha quedado} many {elementos se han quedado} other {elementos se han quedado}} en la papelera.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Se {restored, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {restoredText} {restored, plural, one {elemento} many {elementos} other {elementos}} a su sitio; {skippedText} {skipped, plural, one {elemento se ha quedado} many {elementos se han quedado} other {elementos se han quedado}} en la Papelera de reciclaje.} other {Se {restored, plural, one {ha devuelto} many {han devuelto} other {han devuelto}} {restoredText} {restored, plural, one {elemento} many {elementos} other {elementos}} a su sitio; {skippedText} {skipped, plural, one {elemento se ha quedado} many {elementos se han quedado} other {elementos se han quedado}} en la papelera.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "No hay nada que devolver. Puede que estos elementos ya estén de vuelta, o que su unidad no esté conectada.",
   "@fileOperations.trash.undoUnavailable": {

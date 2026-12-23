@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{count, plural, one {{countText} arquivo colocado de volta} many {{countText} arquivos colocados de volta} other {{countText} arquivos colocados de volta}}.",
+  "fileOperations.trash.undone": "{count, plural, one {{countText} item colocado de volta} many {{countText} itens colocados de volta} other {{countText} itens colocados de volta}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restored, plural, one {{restoredText} arquivo colocado de volta} many {{restoredText} arquivos colocados de volta} other {{restoredText} arquivos colocados de volta}}; {skipped, plural, one {{skippedText} item ficou} many {{skippedText} itens ficaram} other {{skippedText} itens ficaram}} na Lixeira.} other {{restored, plural, one {{restoredText} arquivo colocado de volta} many {{restoredText} arquivos colocados de volta} other {{restoredText} arquivos colocados de volta}}; {skipped, plural, one {{skippedText} item ficou} many {{skippedText} itens ficaram} other {{skippedText} itens ficaram}} no Lixo.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restored, plural, one {{restoredText} item colocado de volta} many {{restoredText} itens colocados de volta} other {{restoredText} itens colocados de volta}}; {skipped, plural, one {{skippedText} item ficou} many {{skippedText} itens ficaram} other {{skippedText} itens ficaram}} na Lixeira.} other {{restored, plural, one {{restoredText} item colocado de volta} many {{restoredText} itens colocados de volta} other {{restoredText} itens colocados de volta}}; {skipped, plural, one {{skippedText} item ficou} many {{skippedText} itens ficaram} other {{skippedText} itens ficaram}} no Lixo.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Nada a colocar de volta. Estes itens talvez já estejam de volta, ou o disco deles não está conectado.",
   "@fileOperations.trash.undoUnavailable": {

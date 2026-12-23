@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{count, plural, one {Vrácen zpět {countText} soubor} few {Vráceny zpět {countText} soubory} many {Vráceno zpět {countText} souboru} other {Vráceno zpět {countText} souborů}}.",
+  "fileOperations.trash.undone": "{count, plural, one {Vrácena zpět {countText} položka} few {Vráceny zpět {countText} položky} many {Vráceno zpět {countText} položky} other {Vráceno zpět {countText} položek}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restored, plural, one {Vrácen zpět {restoredText} soubor} few {Vráceny zpět {restoredText} soubory} many {Vráceno zpět {restoredText} souboru} other {Vráceno zpět {restoredText} souborů}}; {skippedText} {skipped, plural, one {položka zůstala} few {položky zůstaly} many {položky zůstalo} other {položek zůstalo}} v koši.} other {{restored, plural, one {Vrácen zpět {restoredText} soubor} few {Vráceny zpět {restoredText} soubory} many {Vráceno zpět {restoredText} souboru} other {Vráceno zpět {restoredText} souborů}}; {skippedText} {skipped, plural, one {položka zůstala} few {položky zůstaly} many {položky zůstalo} other {položek zůstalo}} v koši.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restored, plural, one {Vrácena zpět {restoredText} položka} few {Vráceny zpět {restoredText} položky} many {Vráceno zpět {restoredText} položky} other {Vráceno zpět {restoredText} položek}}; {skippedText} {skipped, plural, one {položka zůstala} few {položky zůstaly} many {položky zůstalo} other {položek zůstalo}} v koši.} other {{restored, plural, one {Vrácena zpět {restoredText} položka} few {Vráceny zpět {restoredText} položky} many {Vráceno zpět {restoredText} položky} other {Vráceno zpět {restoredText} položek}}; {skippedText} {skipped, plural, one {položka zůstala} few {položky zůstaly} many {položky zůstalo} other {položek zůstalo}} v koši.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Není co vrátit zpět. Tyto položky už možná jsou zpátky na svém místě, nebo jejich disk není připojený.",
   "@fileOperations.trash.undoUnavailable": {

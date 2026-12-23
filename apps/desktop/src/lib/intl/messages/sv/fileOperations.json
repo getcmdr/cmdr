@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Lade tillbaka {countText} {count, plural, one {fil} other {filer}}.",
+  "fileOperations.trash.undone": "Lade tillbaka {countText} {count, plural, one {objekt} other {objekt}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Lade tillbaka {restoredText} {restored, plural, one {fil} other {filer}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i Papperskorgen.} other {Lade tillbaka {restoredText} {restored, plural, one {fil} other {filer}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i papperskorgen.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Lade tillbaka {restoredText} {restored, plural, one {objekt} other {objekt}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i Papperskorgen.} other {Lade tillbaka {restoredText} {restored, plural, one {objekt} other {objekt}}; {skippedText} {skipped, plural, one {objekt} other {objekt}} ligger kvar i papperskorgen.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Det finns inget att lägga tillbaka. Objekten kan redan vara tillbaka, eller så är deras enhet inte ansluten.",
   "@fileOperations.trash.undoUnavailable": {

@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Восстановлено: {countText} {count, plural, one {файл} few {файла} many {файлов} other {файла}}.",
+  "fileOperations.trash.undone": "Восстановлено: {countText} {count, plural, one {объект} few {объекта} many {объектов} other {объекта}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Восстановлено: {restoredText} {restored, plural, one {файл} few {файла} many {файлов} other {файла}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.} other {Восстановлено: {restoredText} {restored, plural, one {файл} few {файла} many {файлов} other {файла}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Восстановлено: {restoredText} {restored, plural, one {объект} few {объекта} many {объектов} other {объекта}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.} other {Восстановлено: {restoredText} {restored, plural, one {объект} few {объекта} many {объектов} other {объекта}}; в Корзине осталось: {skippedText} {skipped, plural, one {объект} few {объекта} many {объектов} other {объекта}}.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Нечего восстанавливать. Возможно, эти объекты уже восстановлены или их диск не подключен.",
   "@fileOperations.trash.undoUnavailable": {

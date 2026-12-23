@@ -101,15 +101,15 @@
   "@fileOperations.trash.undoing": {
     "description": "Replaces the toast while an undo is running, after the user pressed Undo on the trash toast. Putting files back can take a while on a slow or busy drive, so this is a progress state, not a result. Sentence case; the character at the end is an ellipsis. The files come back OUT of the Trash, so use the same verb as fileOperations.trash.undone."
   },
-  "fileOperations.trash.undone": "Put back {countText} {count, plural, one {file} other {files}}.",
+  "fileOperations.trash.undone": "Put back {countText} {count, plural, one {item} other {items}}.",
   "@fileOperations.trash.undone": {
-    "description": "Result toast when an undo put every trashed item back where it came from. This is restoring from the trash (Finder’s \"Put Back\", the Recycle Bin’s \"Restore\"): the items come back OUT of the trash to their old folder, a different action from putting a file's old NAME back (askCmdr.renameUndo.undone), so use the verb your language uses for restoring from the trash. Sentence case.",
+    "description": "Result toast when an undo put every trashed item (files and folders alike) back where it came from. This is restoring from the trash (Finder’s \"Put Back\", the Recycle Bin’s \"Restore\"): the items come back OUT of the trash to their old folder, a different action from putting a file's old NAME back (askCmdr.renameUndo.undone), so use the verb your language uses for restoring from the trash. Sentence case.",
     "placeholders": {
       "countText": "how many items came back, formatted for display (e.g. 1,234)",
       "count": "the same number (drives the singular/plural form of the noun)"
     }
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Put back {restoredText} {restored, plural, one {file} other {files}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Recycle Bin.} other {Put back {restoredText} {restored, plural, one {file} other {files}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the trash.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Put back {restoredText} {restored, plural, one {item} other {items}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the Recycle Bin.} other {Put back {restoredText} {restored, plural, one {item} other {items}}; {skippedText} {skipped, plural, one {item} other {items}} stayed in the trash.}}",
   "@fileOperations.trash.undonePartial": {
     "description": "Result toast when an undo could only put SOME items back. Cmdr never overwrites while undoing, so an item whose old spot is taken again, or that changed since, is deliberately left where it is. Say this as a considered choice, not as something going wrong. Sentence case. “Put back” is restoring from the trash; use the same verb as fileOperations.trash.undone. In each branch, name that OS’s trash the way it does: the Trash on macOS and Linux, the Recycle Bin on Windows.",
     "placeholders": {

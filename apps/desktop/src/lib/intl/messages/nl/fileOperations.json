@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {bestand} other {bestanden}} teruggezet.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {onderdeel} other {onderdelen}} teruggezet.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenbak.} other {{restoredText} {restored, plural, one {bestand} other {bestanden}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {onderdeel} other {onderdelen}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenbak.} other {{restoredText} {restored, plural, one {onderdeel} other {onderdelen}} teruggezet; {skippedText} {skipped, plural, one {onderdeel bleef} other {onderdelen bleven}} in de prullenmand.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Er is niets terug te zetten. Deze onderdelen staan misschien al terug, of hun schijf is niet verbonden.",
   "@fileOperations.trash.undoUnavailable": {

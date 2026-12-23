@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "Đã đưa trở lại {countText} {count, plural, other {tệp}}.",
+  "fileOperations.trash.undone": "Đã đưa trở lại {countText} {count, plural, other {mục}}.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {Đã đưa trở lại {restoredText} {restored, plural, other {tệp}}; {skippedText} {skipped, plural, other {mục}} vẫn ở trong Thùng rác.} other {Đã đưa trở lại {restoredText} {restored, plural, other {tệp}}; {skippedText} {skipped, plural, other {mục}} vẫn ở trong thùng rác.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {Đã đưa trở lại {restoredText} {restored, plural, other {mục}}; {skippedText} {skipped, plural, other {mục}} vẫn ở trong Thùng rác.} other {Đã đưa trở lại {restoredText} {restored, plural, other {mục}}; {skippedText} {skipped, plural, other {mục}} vẫn ở trong thùng rác.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Không có gì để đưa trở lại. Có thể các mục này đã được đưa trở lại, hoặc ổ đĩa của chúng chưa được kết nối.",
   "@fileOperations.trash.undoUnavailable": {

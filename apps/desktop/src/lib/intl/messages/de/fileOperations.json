@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {Datei} other {Dateien}} zurückgelegt.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {Objekt} other {Objekte}} zurückgelegt.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {Datei} other {Dateien}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.} other {{restoredText} {restored, plural, one {Datei} other {Dateien}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {Objekt} other {Objekte}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.} other {{restoredText} {restored, plural, one {Objekt} other {Objekte}} zurückgelegt; {skippedText} {skipped, plural, one {Objekt blieb} other {Objekte blieben}} im Papierkorb.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Es gibt nichts zurückzulegen. Diese Objekte sind vielleicht schon zurück, oder ihr Laufwerk ist nicht verbunden.",
   "@fileOperations.trash.undoUnavailable": {

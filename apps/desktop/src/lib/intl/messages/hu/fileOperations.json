@@ -76,13 +76,13 @@
   "@fileOperations.trash.undoing": {
     "sourceHash": "3272a7a"
   },
-  "fileOperations.trash.undone": "{countText} {count, plural, one {fájl} other {fájl}} visszahelyezve.",
+  "fileOperations.trash.undone": "{countText} {count, plural, one {elem} other {elem}} visszahelyezve.",
   "@fileOperations.trash.undone": {
-    "sourceHash": "a76ffee"
+    "sourceHash": "6a4f80c"
   },
-  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {fájl} other {fájl}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Lomtárban maradt.} other {{restoredText} {restored, plural, one {fájl} other {fájl}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Kukában maradt.}}",
+  "fileOperations.trash.undonePartial": "{platform, select, windows {{restoredText} {restored, plural, one {elem} other {elem}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Lomtárban maradt.} other {{restoredText} {restored, plural, one {elem} other {elem}} visszahelyezve; {skippedText} {skipped, plural, one {elem} other {elem}} a Kukában maradt.}}",
   "@fileOperations.trash.undonePartial": {
-    "sourceHash": "820579a"
+    "sourceHash": "e4555ee"
   },
   "fileOperations.trash.undoUnavailable": "Nincs mit visszahelyezni. Lehet, hogy ezek az elemek már a helyükön vannak, vagy a meghajtójuk nincs csatlakoztatva.",
   "@fileOperations.trash.undoUnavailable": {
