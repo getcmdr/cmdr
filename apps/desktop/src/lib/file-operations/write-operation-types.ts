@@ -300,6 +300,9 @@ export type WriteOperationError =
   // The edit would leave an entry under a FILE entry of the zip, which every
   // reader drops. Refused before anything is written.
   | { type: 'archive_entry_under_file'; path: string; entry: string; file: string }
+  // The zip doesn't list an item the edit was asked to change: it changed since
+  // the pane listed it. Refused before anything is written.
+  | { type: 'archive_entry_not_found'; path: string; name: string }
   | { type: 'symlink_loop'; path: string }
   // The destination's file system can't hold a symlink the copy carries. The link
   // is made under a temp name first, so whatever held `path` is untouched.

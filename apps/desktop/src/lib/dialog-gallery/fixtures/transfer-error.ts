@@ -234,6 +234,14 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       file: 'notes',
     },
   },
+  archive_entry_not_found: {
+    operationType: 'archive_edit',
+    error: {
+      type: 'archive_entry_not_found',
+      path: '/Users/test_user_11/Downloads/project.zip',
+      name: 'notes/a.txt',
+    },
+  },
   symlink_loop: {
     operationType: 'copy',
     error: { type: 'symlink_loop', path: '/Users/test_user_11/dev/node_modules/.pnpm/self/node_modules/self' },
