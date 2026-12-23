@@ -169,6 +169,7 @@ mod tests {
     #[test]
     fn no_turns_prompt_speaks_of_visits() {
         for prompt in [system_prompt().into_owned(), followup("")] {
+            // allowed-error-string-match: our own prompt's text is what's under test, never an error.
             assert!(!prompt.to_lowercase().contains("visit"), "{prompt}");
         }
     }
