@@ -26,6 +26,9 @@ mod network_archive_test_support;
 // A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_look_alike_test_support;
+// A mirror that swaps a folder and a file, finished and stopped partway.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod network_mirror_test_support;
 // A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod network_move_drift_test_support;
@@ -113,6 +116,9 @@ mod smb_full_concurrency_test;
 // A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod smb_look_alike_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod smb_mirror_test;
 // Finder tags and other xattrs onto and off a share: the local half writes `com.apple.*` xattrs.
 #[cfg(target_os = "macos")]
 mod smb_xattrs_test;
@@ -174,6 +180,9 @@ mod s3_engine_integration_test;
 // A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_live_engine_test;
+// A live server suite: its Docker fixture stacks run on Linux and macOS only.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+mod s3_mirror_integration_test;
 // A live server suite: its Docker fixture stacks run on Linux and macOS only.
 #[cfg(any(target_os = "macos", target_os = "linux"))]
 mod s3_rename_integration_test;

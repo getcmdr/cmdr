@@ -77,8 +77,9 @@ Umbrella-level files:
   shows its letter through `Button`'s `keyHint`) (§ "Letter keys on decision prompts"). `test-button-label.ts` is the
   tests' way to read such a button's label without its chip.
 - `leftover-notice-bridge.ts`: words the engine-wide `leftovers-kept` event, one toast per kind (a move's staging folder
-  kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid).
-  BE: `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
+  kept on a drive, an unfinished landing kept under a ` (recovered)` name, a replacement a quit cut off and Cmdr undid,
+  an original kept under a ` (recovered)` name because something else has its own). BE:
+  `crates/cmdr-operations/DETAILS.md` § "What the sweep does with each kind".
 
 ## S3 cost line
 
@@ -569,8 +570,10 @@ snapshot's `WriteOperationType` — so `op-kind.ts` maps both onto `OpKind`, the
 and set-asides, `crates/cmdr-operations/DETAILS.md` § "Synchronize"), so `op-kind.ts` maps it to `copy` for the one
 question asked of the run itself, how its progress counts. Its reversal is never asked: `rollbackSupport: 'synchronize'`
 makes `liveRollbackBlock` answer `cantReverse`, and the disabled button's tooltip says Cancel keeps what's done and the
-undoable parts undo from the operation history. The queue row wears `refresh-cw`; the progress dialog titles it
-"Synchronizing" from the same `{type}` selects as the other verbs.
+undoable parts undo from the operation history. ❗ Its `rolling_back` phase isn't a rollback: a stopped run is carrying
+a replaced folder's files back, so the dialog titles it by `windDownVariant`, ❌ never by the kind, which would say a
+copy is removing files. The queue row wears `refresh-cw`; the progress dialog titles it "Synchronizing" from the same
+`{type}` selects as the other verbs.
 
 **Two more axes, orthogonal to `variant`: `rest` and `subset`.** An operation that's already PARTLY rolled back offers
 to roll back the rest rather than start a fresh reversal, so the dialog swaps its title
