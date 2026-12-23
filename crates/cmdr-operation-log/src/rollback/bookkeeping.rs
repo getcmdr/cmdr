@@ -112,14 +112,7 @@ impl RunAcc {
         unit: &RollbackUnit<P>,
         result: &ItemResult,
     ) -> (ItemOutcome, Option<SkipReason>) {
-        // A skip that counts as reversed (`AlreadyGone` — the end state already holds)
-        // is NOT a skip, so it reports no reason: the column explains items the undo
-        // left behind, and an idempotent no-op left nothing behind.
-        let (original_outcome, skip_reason) = match result {
-            ItemResult::Reversed => (ItemOutcome::RolledBack, None),
-            ItemResult::Skipped(r) if r.counts_as_reversed() => (ItemOutcome::RolledBack, None),
-            ItemResult::Skipped(reason) => (ItemOutcome::Skipped, Some(*reason)),
-        };
+        let (original_outcome, skip_reason) = original_outcome_of(result);
         self.original_outcomes.push(ItemOutcomeUpdate {
             seq: unit.seq,
             outcome: original_outcome,
@@ -155,6 +148,19 @@ impl RunAcc {
         {
             log::warn!(target: "operation_log", "rollback: set original item outcomes failed: {e}");
         }
+    }
+}
+
+/// What `result` makes of the original's row: its outcome, with the reason it was left.
+///
+/// A skip that counts as reversed (`AlreadyGone` — the end state already holds)
+/// is NOT a skip, so it reports no reason: the column explains items the undo
+/// left behind, and an idempotent no-op left nothing behind.
+pub(super) fn original_outcome_of(result: &ItemResult) -> (ItemOutcome, Option<SkipReason>) {
+    match result {
+        ItemResult::Reversed => (ItemOutcome::RolledBack, None),
+        ItemResult::Skipped(reason) if reason.counts_as_reversed() => (ItemOutcome::RolledBack, None),
+        ItemResult::Skipped(reason) => (ItemOutcome::Skipped, Some(*reason)),
     }
 }
 

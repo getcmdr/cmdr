@@ -20,6 +20,7 @@ mod dirs;
 mod escape_mark;
 mod migrations;
 pub(crate) mod originals;
+mod rename_names;
 mod rollback_unit;
 mod tree_indexes;
 
@@ -28,7 +29,6 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::Namer;
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::metadata::AttributesChange;
-use cmdr_fs::name_fold::normalize_for_comparison;
 use cmdr_fs::volume::NodeIdentity;
 use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use unicode_normalization::UnicodeNormalization;
@@ -40,6 +40,7 @@ pub(crate) use dirs::{find_dir, intern_child_dir, intern_dir, join_leaf_text};
 #[cfg(test)]
 pub(crate) use dirs::{find_dir_as, intern_dir_as};
 pub use migrations::{MIGRATIONS, Migration, run_migrations};
+pub(crate) use rename_names::{FirstOwner, awaits_leaving, half_undone_pairs, name_given_back, row_leading_to};
 pub use rollback_unit::RollbackUnit;
 pub(crate) use rollback_unit::{UnitReader, UnitReading};
 pub(crate) use tree_indexes::{build_tree_item_indexes, tree_item_indexes_exist};
@@ -554,52 +555,6 @@ pub(crate) fn read_rollback_rows_page(
         items.push(map_item_row(row)?);
     }
     Ok(items)
-}
-
-/// Whether the item that had `row`'s new name before `row`'s operation, a batch rename, is back
-/// under it: that rename freed the name first (a lower `seq`), and an undo reversed it. Then
-/// whatever sits there isn't `row`'s item, which a folder's row has nothing else to tell by.
-/// Names match as the batch's plan matched them, by the host's own folding.
-pub(crate) fn name_given_back(conn: &Connection, row: &OperationItemRow) -> Result<bool, OperationLogStoreError> {
-    let (Some(dir_id), Some(name)) = (row.dest_dir_id, row.dest_name.as_deref()) else {
-        return Ok(false);
-    };
-    let mut stmt = conn.prepare_cached(
-        "SELECT source_name FROM operation_items \
-         WHERE source_name_folded = ?1 AND op_id = ?2 AND source_dir_id = ?3 AND outcome = ?4 AND seq < ?5",
-    )?;
-    let mut rows = stmt.query(rusqlite::params![
-        fold_name(name),
-        row.op_id,
-        dir_id,
-        ItemOutcome::RolledBack.as_token(),
-        row.seq
-    ])?;
-    let own = normalize_for_comparison(name);
-    while let Some(freed) = rows.next()? {
-        if normalize_for_comparison(&freed.get::<_, String>(0)?) == own {
-            return Ok(true);
-        }
-    }
-    Ok(false)
-}
-
-/// Whether a row of `op_id` that takes an item FROM the name `name` still awaits its reversal.
-/// Only asked about a batch rename's private name, whose random part makes it the one row.
-pub(crate) fn awaits_leaving(conn: &Connection, op_id: &str, name: &str) -> Result<bool, OperationLogStoreError> {
-    let sql = format!(
-        "SELECT EXISTS (SELECT 1 FROM operation_items \
-         WHERE source_name_folded = ?1 AND op_id = ?2 AND {AWAITS_REVERSAL_SQL})"
-    );
-    Ok(conn.prepare_cached(&sql)?.query_row(
-        rusqlite::params![
-            fold_name(name),
-            op_id,
-            ItemOutcome::Done.as_token(),
-            ItemOutcome::Skipped.as_token()
-        ],
-        |row| row.get(0),
-    )?)
 }
 
 /// What a reversal of `op_id` has ahead of it: how many rows it will credit on its

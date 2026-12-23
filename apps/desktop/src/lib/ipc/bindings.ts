@@ -26306,12 +26306,15 @@ export type SkipCause =
  *  "reason not recorded" and never a default: a pre-v2 row, a mutation path that
  *  recorded its own `Skipped` outcome, and the inverse op's mirror rows all have no
  *  rollback verdict to report. `AlreadyGone` counts as reversed (the desired end
- *  state already holds), so it lands `RolledBack` and is never stored.
+ *  state already holds), so it lands `RolledBack`; it's stored only while a batch
+ *  rename's rotation is being undone, so only a quit in there leaves one.
  *
- *  WHICH variant is stored is reporting fidelity only: no variant may change
- *  whether an item is skipped, retried, or forced. That a reason is stored at all
- *  is load-bearing: it tells a row a rollback held back (which "Roll back the rest" retries)
- *  from the operation's own skip (`RollbackUnit::awaits_reversal`).
+ *  WHICH variant is stored is reporting fidelity: none may change whether an item is
+ *  skipped, retried, or forced. (On a batch rename's rows, `AlreadyGone` and `Vanished`
+ *  also tell the next undo that whatever is at the new name isn't this row's item.)
+ *  That a reason is stored at all is load-bearing: it tells a row a rollback held back
+ *  (which "Roll back the rest" retries) from the operation's own skip
+ *  (`RollbackUnit::awaits_reversal`).
  */
 export type SkipReason =
   /**

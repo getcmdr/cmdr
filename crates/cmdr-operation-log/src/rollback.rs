@@ -453,14 +453,10 @@ pub async fn execute_rollback_with_selection(
         waits: InUseWaits::default(),
     };
     let mut before = i64::MAX;
+    if resumed_rename {
+        rotation::rejoin_halves(&conn, writer, &original_op_id);
+    }
     'pages: loop {
-        // Also asked per page, not only per item: a narrow selection over a big op
-        // streams page after page it keeps nothing of (2M rows take about 3 s), and a
-        // stop in there must land on the click.
-        if runner.should_stop() {
-            canceled = true;
-            break;
-        }
         let rows = match read_rollback_rows_page(&conn, &original.op_id, before, ROLLBACK_PAGE) {
             Ok(rows) => rows,
             Err(e) => {
@@ -470,6 +466,14 @@ pub async fn execute_rollback_with_selection(
             }
         };
         let Some(last) = rows.last() else { break };
+        // Also asked per page, not only per item: a narrow selection over a big op
+        // streams page after page it keeps nothing of (2M rows take about 3 s), and a
+        // stop in there must land on the click. After the last row there's nothing left to
+        // stop, and an undo that finished must not say it's partial.
+        if runner.should_stop() {
+            canceled = true;
+            break;
+        }
         // Page on the raw rows, never the kept ones: a page the selection keeps none of
         // would otherwise read again forever.
         before = last.seq;
@@ -551,27 +555,22 @@ pub async fn execute_rollback_with_selection(
                 stand.announce(runner, Some(&unit));
             }
             let mut last_try = LastTry::default();
-            let mut hands = Hands {
+            let hands = Hands {
                 volumes,
                 runner,
                 originals: &mut originals,
                 writer,
                 original_op_id: &original_op_id,
             };
-            rotations.meet(original.kind, &unit, hands.lend(), &mut acc).await;
-            if let Some(private) = rotations.lone_last_hop(&conn, original.kind, &unit, &original_op_id)
-                && !rotation::is_there(volumes, &unit.source_volume_id, private).await
-            {
-                left_out += 1;
+            rotations.before(&unit, hands, &mut acc).await;
+            if rotations.has_nothing_to_bring_home(&conn, original.kind, &unit, &original_op_id) {
                 if credits {
                     stand.credit(&unit);
                 }
                 continue;
             }
-            rotations.book_ahead(&unit, &hands);
-            let result = if rotations.has_nothing_to_bring_home(&unit) {
-                ItemResult::Skipped(SkipReason::RestoreTargetOccupied)
-            } else if given_back.contains(&unit.seq) {
+            let last_seq = rotation::last_hop_of(&conn, original.kind, &unit, &original_op_id);
+            let mut result = if names::is_given_back(&unit, given_back.get(&unit.seq), &mut live_roots, volumes).await {
                 moved_on(volumes, &unit).await
             } else {
                 reverse_with_retries(
@@ -585,7 +584,9 @@ pub async fn execute_rollback_with_selection(
                 )
                 .await
             };
-            let result = rotations.already_away(&unit, result, volumes).await;
+            if last_seq.is_some() {
+                result = rotation::already_away(&unit, result, volumes).await;
+            }
             let result = stayed.judge(original.kind, &unit, result);
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
@@ -610,7 +611,12 @@ pub async fn execute_rollback_with_selection(
                 writer,
                 original_op_id: &original_op_id,
             };
-            rotations.settle(unit, result, hands, &mut acc).await;
+            rotations.settle(unit, result, last_seq, hands, &mut acc).await;
+            // ❗ A rename's rows are written down one by one, before the next takes the name this
+            // one freed: after a quit, a row that lags behind would take the item there for its own.
+            if original.kind == OpKind::Rename && !rotations.holds_one_away() {
+                acc.flush(writer, inverse_op_id, &original_op_id);
+            }
         }
         // Flush this page's side-effects durably (bounded memory: never buffer the
         // whole op's inverse rows; and a crash mid-stream leaves the inverse op's

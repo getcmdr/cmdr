@@ -14,20 +14,21 @@ use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 
 use rusqlite::Connection;
 
-use super::super::store::{RollbackUnit, awaits_leaving};
+use super::super::store::{RollbackUnit, awaits_leaving, half_undone_pairs, row_leading_to};
 use super::super::types::{ItemOutcome, OpKind, OperationId, SkipReason};
 use super::super::writer::{ItemOutcomeUpdate, OperationLogWriter};
 use super::ItemResult;
-use super::bookkeeping::RunAcc;
+use super::bookkeeping::{RunAcc, original_outcome_of};
 use super::in_use::InUseWaits;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
-use super::names;
 use super::originals::OriginalChecks;
 use super::runner::{RollbackRunner, VolumeLookup};
 
-/// The rotation the run is inside of: rows stream newest first and a batch runs one rotation
-/// after the other, so there's never a second.
+/// The rotation whose first item is on its private name right now, if any: rows stream newest
+/// first and a batch runs one rotation after the other, so there's never a second. A rotation
+/// whose first item stayed where it was is none: nobody is hidden, so its other rows are undone
+/// like any chain's.
 #[derive(Default)]
 pub(super) struct Rotations {
     open: Option<Rotation>,
@@ -37,8 +38,10 @@ pub(super) struct Rotations {
 }
 
 struct Rotation {
-    /// The private name its first item went through.
+    /// The private name its first item is on.
     temporary: AppPathBuf,
+    /// The `seq` of the row that went onto it, the lowest of the rotation's rows.
+    last_seq: i64,
     /// The hops undone or refused so far, in the order the run met them, the first item's
     /// first.
     hops: Vec<Hop>,
@@ -74,112 +77,82 @@ pub(super) struct Hands<'a, 'o> {
     pub(super) original_op_id: &'a OperationId,
 }
 
-impl<'o> Hands<'_, 'o> {
-    /// The same hands for one call, back with the caller after it.
-    pub(super) fn lend(&mut self) -> Hands<'_, 'o> {
-        Hands {
-            volumes: self.volumes,
-            runner: self.runner,
-            originals: &mut *self.originals,
-            writer: self.writer,
-            original_op_id: self.original_op_id,
-        }
-    }
-}
-
 impl Rotations {
-    /// Opens a rotation when `unit` is its newest hop: the one that left the private name.
-    /// One still open that `unit` isn't part of ends first: its last row isn't coming.
-    pub(super) async fn meet(&mut self, kind: OpKind, unit: &RollbackUnit, hands: Hands<'_, '_>, acc: &mut RunAcc) {
-        if self.open.as_ref().is_some_and(|rotation| !rotation.goes_on_with(unit)) {
-            self.abandon(false, hands, acc).await;
-        }
-        if kind == OpKind::Rename && self.open.is_none() && is_temporary(&unit.source_path) {
-            self.open = Some(Rotation {
-                temporary: unit.source_path.clone(),
-                hops: Vec::new(),
-            });
-        }
-    }
-
-    /// Whether an item sits on the private name right now, so ❌ nothing may park the run.
+    /// Whether an item sits on a private name right now, so ❌ nothing may park the run.
     pub(super) fn holds_one_away(&self) -> bool {
-        self.open.as_ref().is_some_and(Rotation::holds_one_away)
+        self.open.is_some()
     }
 
-    /// The private name `unit`, a rotation's last hop, would bring its item home from, when the
-    /// first hop still awaits its undo but isn't in this run (left out by the selection, or
-    /// unreadable). With nothing there, the item never went onto it, and whoever sits at its old
-    /// name isn't it, so the row stays as it is: ❌ neither tried nor done.
-    pub(super) fn lone_last_hop<'u>(
+    /// Whether `unit` would bring an item home from a private name it isn't on: the row that
+    /// took it off that name still waits, because its item stayed or the selection left it out.
+    /// Tried, this one could find another item at the old name and count its own as home.
+    pub(super) fn has_nothing_to_bring_home(
         &self,
         conn: &Connection,
         kind: OpKind,
-        unit: &'u RollbackUnit,
-        op_id: &OperationId,
-    ) -> Option<&'u AppPath> {
-        let private = unit.dest_path.as_deref()?;
-        let is_lone = kind == OpKind::Rename
-            && self.open.is_none()
-            && is_temporary(private)
-            && first_hop_awaits(conn, op_id, private);
-        is_lone.then_some(private)
-    }
-
-    /// Whether `unit` is the last hop of a rotation whose item never went back onto the
-    /// private name, so there's nothing to bring home: trying would find another item there
-    /// and count this one as home.
-    pub(super) fn has_nothing_to_bring_home(&self, unit: &RollbackUnit) -> bool {
-        self.open
-            .as_ref()
-            .is_some_and(|rotation| rotation.ends_with(unit) && !rotation.holds_one_away())
-    }
-
-    /// ❗ Before the last hop: writes down that the others went home, so an app that quits
-    /// right after it leaves that one row, which the next undo finds done. Without this, it
-    /// would find a finished swap with no row touched, and swap two folders all over again.
-    pub(super) fn book_ahead(&self, unit: &RollbackUnit, hands: &Hands<'_, '_>) {
-        if let Some(rotation) = self.open.as_ref().filter(|rotation| rotation.ends_with(unit)) {
-            rotation.mark_the_ones_home(ItemOutcome::RolledBack, hands);
-        }
-    }
-
-    /// `result` of undoing `unit`, corrected for a rotation's first hop: an undo that a quit
-    /// cut short left its item on the private name already, whoever sits at its new name by
-    /// now. Nothing else can hold a name with that random part.
-    pub(super) async fn already_away(
-        &self,
         unit: &RollbackUnit,
-        result: ItemResult,
-        volumes: &dyn VolumeLookup,
-    ) -> ItemResult {
-        let is_first = self.open.as_ref().is_some_and(|rotation| rotation.hops.is_empty());
-        if is_first && !went_home(&result) && is_there(volumes, &unit.source_volume_id, &unit.source_path).await {
-            return ItemResult::Skipped(SkipReason::AlreadyGone);
+        op_id: &OperationId,
+    ) -> bool {
+        kind == OpKind::Rename
+            && self.open.is_none()
+            && unit
+                .dest_path
+                .as_deref()
+                .is_some_and(|dest| is_temporary(dest) && first_hop_awaits(conn, op_id, dest))
+    }
+
+    /// What comes before `unit`: ends the open rotation if `unit` is past it (its last row isn't
+    /// coming).
+    ///
+    /// ❗ If `unit` is its last hop, writes the others down for good, so an app that quits right
+    /// after it leaves that one row, which the next undo finds done. Without this, it would take
+    /// a finished rotation for one whose first item is gone.
+    pub(super) async fn before(&mut self, unit: &RollbackUnit, hands: Hands<'_, '_>, acc: &mut RunAcc) {
+        let Some(rotation) = &self.open else { return };
+        if unit.seq < rotation.last_seq {
+            self.abandon(false, hands, acc).await;
+        } else if rotation.ends_with(unit) {
+            let went = |hop: &Hop| (hop.unit.seq, original_outcome_of(&hop.result));
+            write_down(rotation.hops.iter().map(went), &hands);
         }
-        result
     }
 
     /// Books `unit`'s result: at once outside a rotation, with its last hop inside one.
+    /// `last_seq` is [`last_hop_of`]'s answer: an item that went onto its private name opens a
+    /// rotation.
     pub(super) async fn settle(
         &mut self,
         unit: RollbackUnit,
         result: ItemResult,
+        last_seq: Option<i64>,
         hands: Hands<'_, '_>,
         acc: &mut RunAcc,
     ) {
+        if self.open.is_none()
+            && let Some(last_seq) = last_seq
+            && went_home(&result)
+        {
+            self.open = Some(Rotation {
+                temporary: unit.source_path.clone(),
+                last_seq,
+                hops: Vec::new(),
+            });
+        }
         let Some(rotation) = &mut self.open else {
             acc.record(&unit, result);
             return;
         };
-        let last = rotation.ends_with(&unit);
-        rotation.hops.push(Hop {
-            unit,
-            result,
-            returned: false,
-        });
-        if last && let Some(rotation) = self.open.take() {
-            rotation.close(hands, &mut self.way_back, acc).await;
+        if !rotation.ends_with(&unit) {
+            // ❗ Written down at once, as outside a rotation: once the next item took its name, a
+            // quit would leave nothing to tell the two apart by.
+            write_down([(unit.seq, so_far(&result))], &hands);
+            rotation.hops.push(Hop {
+                unit,
+                result,
+                returned: false,
+            });
+        } else if let Some(rotation) = self.open.take() {
+            rotation.close(&unit, result, hands, &mut self.way_back, acc).await;
         }
     }
 
@@ -188,7 +161,7 @@ impl Rotations {
     pub(super) async fn abandon(&mut self, stopped: bool, hands: Hands<'_, '_>, acc: &mut RunAcc) {
         if let Some(rotation) = self.open.take() {
             let refused = (!stopped).then_some(SkipReason::RestoreTargetOccupied);
-            rotation.give_up(refused, None, hands, &mut self.way_back, acc).await;
+            rotation.give_up(refused, hands, &mut self.way_back, acc).await;
         }
     }
 }
@@ -199,56 +172,21 @@ impl Rotation {
         unit.dest_path.as_ref() == Some(&self.temporary)
     }
 
-    /// Whether `unit` is this rotation's next hop: each one goes back to the name the hop
-    /// before it left, and the last leaves the private one. In whichever spelling: `b → A`
-    /// frees the name `a → B` took.
-    fn goes_on_with(&self, unit: &RollbackUnit) -> bool {
-        self.ends_with(unit)
-            || self
-                .hops
-                .last()
-                .and_then(|before| before.unit.dest_path.as_ref())
-                .is_some_and(|freed| names::key(freed) == names::key(&unit.source_path))
-    }
-
-    /// Whether its first item went back onto the private name, and is still there.
-    fn holds_one_away(&self) -> bool {
-        self.hops.first().is_some_and(Hop::is_home)
-    }
-
-    /// Writes `outcome` down for every hop that's home, right now.
-    fn mark_the_ones_home(&self, outcome: ItemOutcome, hands: &Hands<'_, '_>) {
-        let updates: Vec<_> = self
-            .hops
-            .iter()
-            .filter(|hop| hop.is_home())
-            .map(|hop| ItemOutcomeUpdate {
-                seq: hop.unit.seq,
-                outcome,
-                skip_reason: None,
-            })
-            .collect();
-        if updates.is_empty() {
-            return;
-        }
-        if let Err(e) = hands.writer.set_item_outcomes(hands.original_op_id, updates) {
-            log::warn!(target: "operation_log", "rollback: writing a rotation's hops down failed: {e}");
-        }
-    }
-
-    async fn close(mut self, hands: Hands<'_, '_>, waits: &mut InUseWaits, acc: &mut RunAcc) {
-        let Some(last) = self.hops.pop() else {
-            return;
-        };
-        let gone = matches!(last.result, ItemResult::Skipped(SkipReason::Vanished));
-        if !self.holds_one_away() || !(gone || went_home(&last.result)) {
-            // A quit on the way back must find every row waiting again.
-            self.mark_the_ones_home(ItemOutcome::Done, &hands);
-            let refused = match last.result {
-                ItemResult::Skipped(reason) => reason,
-                ItemResult::Reversed => SkipReason::RestoreTargetOccupied,
-            };
-            self.give_up(Some(refused), Some(last), hands, waits, acc).await;
+    /// The last hop, `last`, came to `result`.
+    async fn close(
+        self,
+        last: &RollbackUnit,
+        result: ItemResult,
+        hands: Hands<'_, '_>,
+        waits: &mut InUseWaits,
+        acc: &mut RunAcc,
+    ) {
+        let gone = matches!(result, ItemResult::Skipped(SkipReason::Vanished));
+        if let ItemResult::Skipped(reason) = result
+            && !gone
+            && !went_home(&result)
+        {
+            self.give_up(Some(reason), hands, waits, acc).await;
             return;
         }
         for (index, hop) in self.hops.into_iter().enumerate() {
@@ -261,59 +199,119 @@ impl Rotation {
             acc.record(&hop.unit, result);
         }
         // The first item's second hop. One item, one line, so it isn't counted again.
-        acc.record_uncounted(&last.unit, last.result);
+        acc.record_uncounted(last, result);
     }
 
     /// Does every undone hop again the other way round, newest first, and books why each item
     /// stayed: the first one for `refused`, or nothing when the undo stopped, as for any item
-    /// it never got to. `last` is the refused hop off the private name, if the run met it.
-    ///
-    /// With nothing on the private name there's no one to save, so every item stays where it
-    /// got to. Someone did get home then only because another item is gone.
+    /// it never got to. The last hop's row stays as it is, so the next undo has the whole
+    /// rotation again.
     async fn give_up(
         mut self,
         refused: Option<SkipReason>,
-        last: Option<Hop>,
         mut hands: Hands<'_, '_>,
         waits: &mut InUseWaits,
         acc: &mut RunAcc,
     ) {
-        if self.holds_one_away() {
-            for hop in self.hops.iter_mut().rev().filter(|hop| hop.is_home()) {
-                if !go_forward_again(&hop.unit, &mut hands, waits).await {
-                    // The name it would take is still held, so nothing older can move either.
-                    break;
-                }
-                hop.returned = true;
+        // ❗ A quit on the way back must find every row waiting again, each saying where its item
+        // is: back until right before it moves.
+        write_down(self.hops.iter().map(|hop| (hop.unit.seq, so_far(&hop.result))), &hands);
+        for hop in self.hops.iter_mut().rev().filter(|hop| hop.is_home()) {
+            write_down([(hop.unit.seq, (ItemOutcome::Done, None))], &hands);
+            if !go_forward_again(&hop.unit, &mut hands, waits).await {
+                // The name it would take is still held, so nothing older can move either.
+                break;
             }
+            hop.returned = true;
         }
-        // One item, one line: the refused hop speaks for the first item only when that one
-        // is still under the private name.
-        let still_away = self.holds_one_away();
-        for (index, hop) in self.hops.into_iter().enumerate() {
+        for (index, mut hop) in self.hops.into_iter().enumerate() {
             let first = index == 0;
-            if hop.returned {
-                let Some(reason) = refused else { continue };
+            if first && !hop.returned {
+                // Still on the private name, which the report has to say. The next undo finds
+                // it there ([`already_away`]).
+                hop.unit.dest_path = Some(self.temporary.clone());
+                let reason = refused.unwrap_or(SkipReason::RestoreTargetOccupied);
+                acc.record(&hop.unit, ItemResult::Skipped(reason));
+            } else if !hop.returned {
+                acc.record(&hop.unit, hop.result);
+            } else if let Some(reason) = refused {
                 let reason = if first {
                     reason
                 } else {
                     SkipReason::RestoreTargetOccupied
                 };
                 acc.record(&hop.unit, ItemResult::Skipped(reason));
-            } else if !(first && still_away) {
-                acc.record(&hop.unit, hop.result);
-            } else if last.is_some() {
-                acc.record_uncounted(&hop.unit, hop.result);
-            } else {
-                // No other row of this run says it: it's still owed, and the next undo finds
-                // it on the private name (`Rotations::already_away`).
-                let reason = refused.unwrap_or(SkipReason::RestoreTargetOccupied);
-                acc.record(&hop.unit, ItemResult::Skipped(reason));
             }
         }
-        if still_away && let Some(last) = last {
-            acc.record(&last.unit, last.result);
+    }
+}
+
+/// `result` of undoing `unit`, corrected for a rotation's first hop: an undo that a quit cut
+/// short left its item on the private name already, whoever sits at its new name by now.
+/// Nothing else can hold a name with that random part.
+pub(super) async fn already_away(unit: &RollbackUnit, result: ItemResult, volumes: &dyn VolumeLookup) -> ItemResult {
+    if !went_home(&result)
+        && let Some(volume) = volumes.get(&unit.source_volume_id)
+        && volume.get_metadata(&unit.source_path).await.is_ok()
+    {
+        return ItemResult::Skipped(SkipReason::AlreadyGone);
+    }
+    result
+}
+
+/// What a row says while its rotation is under way. One that went back still waits, with
+/// `AlreadyGone` as its reason: it's back, but the rotation isn't over (`names::is_given_back`).
+fn so_far(result: &ItemResult) -> (ItemOutcome, Option<SkipReason>) {
+    match went_home(result) {
+        true => (ItemOutcome::Skipped, Some(SkipReason::AlreadyGone)),
+        false => original_outcome_of(result),
+    }
+}
+
+/// Writes these rows' outcomes down, by `seq`, right now.
+fn write_down(rows: impl IntoIterator<Item = (i64, (ItemOutcome, Option<SkipReason>))>, hands: &Hands<'_, '_>) {
+    let updates = rows.into_iter().map(|(seq, (outcome, skip_reason))| ItemOutcomeUpdate {
+        seq,
+        outcome,
+        skip_reason,
+    });
+    if let Err(e) = hands.writer.set_item_outcomes(hands.original_op_id, updates.collect()) {
+        log::warn!(target: "operation_log", "rollback: writing a rotation's hops down failed: {e}");
+    }
+}
+
+/// Where a rotation ends whose first hop is `unit`, the row that left the private name: the
+/// `seq` of the row that went onto it. Without one on record, `unit` is a rotation of its own,
+/// which goes back where it was. `None` for every other row.
+pub(super) fn last_hop_of(conn: &Connection, kind: OpKind, unit: &RollbackUnit, op_id: &OperationId) -> Option<i64> {
+    if kind != OpKind::Rename || !is_temporary(&unit.source_path) {
+        return None;
+    }
+    let private = unit.source_path.file_name()?.wire().into_owned();
+    let row = row_leading_to(conn, op_id.as_str(), &private).unwrap_or_else(|e| {
+        log::warn!(target: "operation_log", "rollback: reading a rotation's rows failed: {e}");
+        None
+    });
+    Some(row.unwrap_or(unit.seq))
+}
+
+/// Makes a rotation of `op_id` that version 0.65 or older left half undone wait again as a
+/// whole. It undid each hop on its own, so one end can be done without the other: an item
+/// stuck on the private name, or a last hop called done because another item was at its old name.
+pub(super) fn rejoin_halves(conn: &Connection, writer: &OperationLogWriter, op_id: &OperationId) {
+    let waiting = |seq| ItemOutcomeUpdate {
+        seq,
+        outcome: ItemOutcome::Done,
+        skip_reason: None,
+    };
+    let rejoined = half_undone_pairs(conn, op_id.as_str(), BULK_RENAME_TEMP_PREFIX).and_then(|pairs| {
+        if pairs.is_empty() {
+            return Ok(());
         }
+        writer.set_item_outcomes(op_id, pairs.into_iter().flatten().map(waiting).collect())
+    });
+    if let Err(e) = rejoined {
+        log::warn!(target: "operation_log", "rollback: a half undone rotation stays so: {e}");
     }
 }
 
@@ -366,15 +364,6 @@ fn first_hop_awaits(conn: &Connection, op_id: &OperationId, private: &AppPath) -
         log::warn!(target: "operation_log", "rollback: reading a rotation's rows failed: {e}");
         true
     })
-}
-
-/// Whether something is at `path`. A volume that can't say says no: the item's own answer
-/// stands then.
-pub(super) async fn is_there(volumes: &dyn VolumeLookup, volume_id: &str, path: &AppPath) -> bool {
-    match volumes.get(volume_id) {
-        Some(volume) => volume.get_metadata(path).await.is_ok(),
-        None => false,
-    }
 }
 
 fn is_temporary(path: &AppPath) -> bool {
