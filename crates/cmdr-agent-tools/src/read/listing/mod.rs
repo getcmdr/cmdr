@@ -504,6 +504,7 @@ impl Tool for ListDir {
             &opts,
             LiveDeps {
                 cancel: &call.cancel,
+                walked: &call.walked,
                 cfg: LIVE_READ,
             },
         )

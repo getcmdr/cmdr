@@ -98,13 +98,7 @@ impl Rig {
         self.make("docs/a.txt", "from a");
         std::fs::create_dir_all(self.root.join("out")).expect("a folder");
         let params = json!({ "paths": [self.path("docs/a.txt")], "destination": self.path("out") });
-        let ctx = ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = ToolCtx::for_test(caller, CancellationToken::new());
         let answer = copy_items(&self.host, &call_ctx(&ctx), &params)
             .await
             .expect("it starts");
@@ -210,13 +204,8 @@ async fn the_question_names_the_operation_and_who_started_it_and_a_yes_takes_it_
     assert!(cautions.is_empty() && agreed.is_empty());
 
     // The call that arrives after the yes carries it as THIS operation's, and runs.
-    let call = call_ctx(&ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: facts,
-        agent: None,
-    });
+    let call =
+        call_ctx(&ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new()).having_asked(facts));
     assert!(matches!(&call.consent, Consent::AgreedRollback { operation_id, .. } if *operation_id == id));
     let answer = cmdr_agent_tools::jobs::operations_rollback(&rig.host, &call, &rollback_params(&id))
         .await
@@ -255,13 +244,8 @@ async fn what_can_not_run_is_refused_before_anyone_is_asked() {
 
     // Rolled back once already: the second ask is refused, typed, and raises nothing.
     let facts = asked(&app, &rig, &rollback_params(&id)).await.expect("a yes");
-    let call = call_ctx(&ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: facts,
-        agent: None,
-    });
+    let call =
+        call_ctx(&ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new()).having_asked(facts));
     cmdr_agent_tools::jobs::operations_rollback(&rig.host, &call, &rollback_params(&id))
         .await
         .expect("it rolls back");
@@ -277,13 +261,7 @@ async fn a_dry_run_asks_nobody() {
     let id = rig.copied(Caller::External { direct: true }).await;
     let app = app_with_window();
     let saw = person_answering(&app, ToolAskResponse::Allowed);
-    let ctx = ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked: None,
-        agent: None,
-    };
+    let ctx = ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new());
     let params = json!({ "operationId": id, "dryRun": true });
 
     // The table's plan for a dry run is `NoAsk`; the host answers the plan itself.
@@ -336,21 +314,13 @@ fn the_wire_carries_the_facts_a_dialog_words_and_nothing_to_run_from() {
 
 #[test]
 fn only_a_rollbacks_yes_becomes_a_rollback_consent() {
-    let ctx = |asked| ToolCtx {
-        caller: Caller::External { direct: false },
-        cancel: CancellationToken::new(),
-        conversation_id: None,
-        asked,
-        agent: None,
-    };
+    let ctx =
+        |asked| ToolCtx::for_test(Caller::External { direct: false }, CancellationToken::new()).having_asked(asked);
     assert!(matches!(call_ctx(&ctx(None)).consent, Consent::NotAsked));
     assert!(matches!(
         call_ctx(&ctx(Some(AskFacts::Quit))).consent,
         Consent::NotAsked
     ));
-    let direct = ToolCtx {
-        caller: Caller::External { direct: true },
-        ..ctx(None)
-    };
+    let direct = ToolCtx::for_test(Caller::External { direct: true }, CancellationToken::new());
     assert!(matches!(call_ctx(&direct).consent, Consent::NobodyToAsk));
 }

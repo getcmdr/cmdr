@@ -70,7 +70,7 @@ pub async fn execute_dialog_command<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCt
 
     match action {
         "open" if dialog_type == "onboarding" => {
-            refuse_onboarding_for_guarded_caller(ctx.caller)?;
+            refuse_onboarding_for_guarded_caller(ctx.caller())?;
             execute_dialog_open(app, dialog_type, section, path).await
         }
         "open" => execute_dialog_open(app, dialog_type, section, path).await,
@@ -446,7 +446,7 @@ pub async fn execute_open_search_dialog<R: Runtime>(app: &AppHandle<R>, ctx: &To
         )));
     }
 
-    let filename_only = pin_search_mode_for_guarded_caller(ctx.caller, &mut payload);
+    let filename_only = pin_search_mode_for_guarded_caller(ctx.caller(), &mut payload);
     app.emit("mcp-open-search-dialog", Value::Object(payload))?;
     wait_for_ack(app, AckSignal::SoftDialogAppeared("search"), DEFAULT_ACK_TIMEOUT).await?;
     Ok(json!(if filename_only {

@@ -1,7 +1,8 @@
 //! `reach`: what a tool can reveal, and the hand-written lists that pin it. Every table entry declares one
 //! (the macro refuses an entry without `reach:`, so a new tool can't forget); these lists make the choice
 //! deliberate, because a new name fails `every_tool_has_a_pinned_reach` until someone writes it into one.
-//! Nothing reads `reach` yet (`policy::admit` is G4a2's), so these pin the column, not behavior.
+//! `policy::admit` and the scoped dispatch (`../../granted.rs`) read `reach` for a caller with a grant, and for
+//! nobody else.
 
 use std::collections::BTreeSet;
 
@@ -38,8 +39,6 @@ const EXPECTED_NOTHING_REACH_TOOL_NAMES: &[&str] = &[
 const EXPECTED_INPUTS_REACH_TOOL_NAMES: &[&str] = &[
     "nav_to_path",
     "dialog",
-    "unlock",
-    "compare_folders",
     "propose_sync",
     "list_dir",
     "folder_sizes",
@@ -47,7 +46,6 @@ const EXPECTED_INPUTS_REACH_TOOL_NAMES: &[&str] = &[
     "image_facts",
     "folder_importance",
     "propose_rename_plan",
-    "propose_suggestions",
     "create_folder",
     "create_file",
     "tag_items",
@@ -133,6 +131,18 @@ const EXPECTED_UNSCOPED_TOOLS: &[(&str, &str)] = &[
         "names the Library data, repo root, and copy source around its path, unfiltered",
     ),
     ("ai_search", "runs a search anywhere, unfiltered"),
+    (
+        "compare_folders",
+        "walks both trees whole, past the folders a grant leaves out",
+    ),
+    (
+        "propose_suggestions",
+        "a selector matches a whole tree, past the folders a grant leaves out",
+    ),
+    (
+        "unlock",
+        "its refusal names the archive that's asking, wherever that is",
+    ),
 ];
 
 fn set(names: &[&str]) -> BTreeSet<String> {

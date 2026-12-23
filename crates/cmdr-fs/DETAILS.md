@@ -1253,7 +1253,8 @@ through a local helper, a fully-qualified call inline in an expression, a `use` 
   a check about each place BEFORE `lstat` touches it. The agent tools' live-listing gate and the local reader's link
   following (`crates/cmdr-local/DETAILS.md` § "Following a link") share it, so a link to a link, through a folder link,
   or after a `..` is refused by the same walk everywhere. `..` pops the RESOLVED place, so a caller starts from a
-  canonical path.
+  canonical path. A stop (`WalkStop`) carries the place it stopped at and the steps left, so a caller can answer for a
+  place nobody looked at.
 - **`FileEntry`.** 11 of the ~70 `crate::file_system` references from the index are this type; it isn't skippable. Its
   constructor brings three more predicates with it (below).
 - **`InMemoryVolume`.** The one `Volume` impl that needs no host. It rides with the trait so a test in any crate can

@@ -81,7 +81,7 @@ fn record_proposal(
         filter: params.get("filter").is_some(),
     };
     let proposal = Proposal::new(
-        ctx.caller.initiator(),
+        ctx.caller().initiator(),
         root(left)?,
         root(right)?,
         sync_mode,

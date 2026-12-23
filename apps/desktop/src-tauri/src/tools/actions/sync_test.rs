@@ -48,13 +48,7 @@ impl Webview {
     }
 
     async fn call(&self, params: Value, caller: Caller) -> ToolResult {
-        let ctx = ToolCtx {
-            caller,
-            cancel: CancellationToken::new(),
-            conversation_id: None,
-            asked: None,
-            agent: None,
-        };
+        let ctx = ToolCtx::for_test(caller, CancellationToken::new());
         execute_propose_sync(self.app.handle(), &ctx, &params).await
     }
 }

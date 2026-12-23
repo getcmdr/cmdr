@@ -140,6 +140,22 @@ location contract.
   host's snapshot, `None` when a host supplies none. The app answers it in
   `apps/desktop/src-tauri/src/tools/hosted/volume_facts.rs` over `facts::now`.
 
+## The one walk (`crates/cmdr-agent-tools/src/place/walk.rs`)
+
+`physical_place` crosses a request's path to where it physically is: `request_steps` reads the text, then
+`cmdr_fs::physical_walk` goes one name at a time. For each place, the caller's check comes first, then the host's
+`DiskAccess::before_touch`, then the look. `list_dir`'s gate calls it with a check that lets everything by; the app's
+path door calls it with an agent's scope as the check, so a name past the scope's edge is never touched
+(`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes). ❌ Never a second walk over a request's path.
+
+- **A stop carries where it stopped and the names left** (`PlaceStop`), so a caller can say what a place it never looked
+  at would have been.
+- **`CallCtx.walked` holds the places the door already walked.** `list_dir`'s gate skips its own walk for one of those,
+  or for a place below one. The Full Disk Access question was asked on the way, and `after_denial` still answers a
+  refusal.
+- **`CallCtx.scope`** is the agent's scope, `None` for every caller without a grant. The tools that must filter by it
+  read it here (#1994's G4b).
+
 **Decision: a `ShareIdentity` is built from proven facts, ❌ not stored text.** The crate compares a `ServerGuidFact`
 (the GUID's canonical text, whether the server minted it, whether a signed-in session recorded it) and an account the
 host already folded. Parsing a stored GUID, telling a Samba (name-derived) one by its bytes, and the guest rule stay in
@@ -589,8 +605,8 @@ Moved from the app, then typed (a `Tool`, `ListDir`): its words are unchanged, b
   (the privacy and scanner gate), `live_miss.rs` (the misses a read answers instead of rows), `source.rs` (the
   `coverage` block), and `rows.rs` (a child row and the claim its size carries). The rules: the app's `tools/DETAILS.md`
   § The location contract.
-- **The privacy gate asks the host's `DiskAccess`**: `before_touch` for every place the link walk visits, BEFORE `lstat`
-  touches it; `after_denial` once the OS refuses one. ❌ Never `canonicalize` first.
+- **The privacy gate asks the host's `DiskAccess`** through the one walk (§ The one walk): `before_touch` for every
+  place it visits, BEFORE `lstat` touches it; `after_denial` once the OS refuses one. ❌ Never `canonicalize` first.
 - **One read per volume, abandoned at the deadline**: `live::run_bounded` claims a slot per volume (`IN_FLIGHT`), runs
   the read on the host's runtime (`Host::runtime`: a turn's runtime ends with the turn, and an abandoned read must still
   finish to free its slot), asks it to stop at the cooperative deadline, and abandons it after the grace. The gate's
@@ -701,7 +717,7 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
 ## The public surface
 
 Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/checks/index-crate-isolation-ceilings.go`):
-57 root promises, five public modules, 71 items in them. Item by item:
+58 root promises, five public modules, 77 items in them. Item by item:
 
 - **Shared shapers (8)**: `is_false`, `holds_escape`, `shown`, `shown_opt`, `shown_location` (the `location` serializer
   the app's pane tools share), `string_list_param`, `status_token`, `freshness_token`. The app's tools and the crate's
@@ -716,12 +732,13 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
   one spoken-size formatter (`≥` and `~` inside the string) the app's about card shares with `list_dir`; and the four
   fns `ai_search` (which stays in the app because it calls the model) reaches the run and the shaping through:
   `run_search`, `shape_ai_search`, `row_limit`, and `wait_budget`.
-- **`pub mod write` (17 items)**: the nine write tools' handlers, `plan_trash`, `plan_rename`, `plan_compress`, and
-  `plan_extract` (the ask's plan for a tool that doesn't ride `plan_transfer`'s request), and the transfer layer's
-  `TransferKind`, `plan_transfer`, and `start_transfer`.
+- **`pub mod write` (19 items)**: the nine write tools' handlers, `LightWrite` and `plan_light_write` (what a create or
+  a tag would do and whether undo can reverse it, for a host that decides whether to ask), `plan_trash`, `plan_rename`,
+  `plan_compress`, and `plan_extract` (the ask's plan for a tool that doesn't ride `plan_transfer`'s request), and the
+  transfer layer's `TransferKind`, `plan_transfer`, and `start_transfer`.
 
-- **Call types (6)**: `CallCtx`, `Consent`, `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature, and
-  `Caution`, a `WriteIntent` field the host's question words.
+- **Call types (7)**: `CallCtx`, `Consent`, `WriteIntent`, `ToolFailure`, `ToolAnswer`, every handler's signature,
+  `Caution`, a `WriteIntent` field the host's question words, and `WalkedPlaces`, which the host's path door fills.
 - **The host (2)**: `Host`, `HostBuilder`. No `HandleType`: `Host` is a struct of values and seams, not a handle with
   behavior.
 - **Seams (15)**: `VolumeFactsSource`; `DiskAccess` and its `DiskAccessFact`; `OperationLogReads`, `SettledOps`, and the
@@ -743,11 +760,12 @@ Capped by `index-crate-isolation` at exactly what's exposed (`scripts/check/chec
 - **The typed tools' token list (1)**: `refusal_tokens()`, the refusal tokens the crate's typed tools can answer, which
   the app's `tools/refusal_tokens.rs` checks itself against (one token, one meaning, across every door). The unit and
   the adapter (`Tool`, `json::run`) stay crate-private: the surface is still one handler fn and one schema fn per tool.
-- **`pub mod place` (19 items)**: `Location`, `LocationInput`, `ResolvedLocation`, `LocationMiss`, `NearbyVolume`,
-  `resolve`, `volume_root`, `RootSources`, `VolumeFact`, `VolumeFacts`, `IndexSources`, `LocationMissResult`,
-  `MissToken`, `volume_not_connected`, `ShareIdentity`, `ServerGuidFact`, `Via`, `VolumeKind`, `connection_state_token`.
-  The resolver's whole contract: dozens of app callers and every later path tool speak it, so it's one module rather
-  than a facade. `nearby` stays crate-private (only the miss builder calls it).
+- **`pub mod place` (23 items)**: the one walk (`request_steps`, `RequestSteps`, `physical_place`, `PlaceStop`), and
+  `Location`, `LocationInput`, `ResolvedLocation`, `LocationMiss`, `NearbyVolume`, `resolve`, `volume_root`,
+  `RootSources`, `VolumeFact`, `VolumeFacts`, `IndexSources`, `LocationMissResult`, `MissToken`, `volume_not_connected`,
+  `ShareIdentity`, `ServerGuidFact`, `Via`, `VolumeKind`, `connection_state_token`. The resolver's whole contract:
+  dozens of app callers and every later path tool speak it, so it's one module rather than a facade. `nearby` stays
+  crate-private (only the miss builder calls it).
 
 Each later tool adds one fn to `schemas` and one to its family's module (and a family's first tool one public module);
 its request type, refusal, and `Tool` impl stay private: raise the ceiling in the same commit, adding the item here.

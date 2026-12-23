@@ -13,7 +13,7 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - `propose/`, `suggestions/`: staged plans. `propose/CLAUDE.md`, `suggestions/CLAUDE.md`.
 - `hosted/`: hosts `cmdr-agent-tools` (path-addressed handlers; `host_params`).
 - `memory.rs`: the agent's notes (rules: `../agent/memory/`). `quiet.rs`: `nothing_to_suggest`, a
-  pure signal. `connect.rs`: `connect_volume`. `meta.rs`: the tool-search pair. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`, and
+  pure signal. `connect.rs`: `connect_volume`. `meta.rs`: the tool-search pair. `sensitive.rs`: the content gate. `policy.rs`: `admit`, `Caller`, `ToolCtx`,
   direct mode. `ask.rs` + `ask_plans.rs`: the one way a tool waits for a person. `mod.rs`:
   `agent_tool_declarations()`.
 
@@ -25,27 +25,27 @@ transport for outside clients; `../agent/` is the in-process runtime, with the g
 - **Every class but `Read` and `AppState` is hand-allowlisted** (`EXPECTED_*_TOOL_NAMES`): nothing proves what a handler does.
 - **Every entry declares `reach`** (hand-listed in `tests/tool_registry_tests/reach.rs`).
 - **`dialog_confirm` is the only way past a person** (`DevOnly`), and `dialog` has no `confirm`.
-- **A handler needing the caller takes `ctx_params`**: `ToolCtx { caller, cancel, conversation_id, asked }`. A dialog opener's
-  payload goes through `ctx.stamp`, so what a person confirms records who started it and a guarded caller's dialog must
-  arm (`DETAILS.md` § Who's calling).
+- **A handler needing the caller takes `ctx_params`** (a sealed `ToolCtx`). A dialog opener's payload goes through
+  `ctx.stamp`: it records who started it, and a guarded caller's dialog must arm. `DETAILS.md` § Who's calling.
+- **Under a grant, nothing outside it is looked at, and a refusal says the same whether it exists** (`granted.rs`,
+  `agent_path/scoped.rs`). ❌ No second walk or never-grantable list. `DETAILS.md` § Scopes.
 - **A `Sensitive` tool names an `ask:` plan**, which reads and runs twice, ❌ never a question in a handler. `DETAILS.md`
   § The human gate.
 - **`DevOnly`, `ReadContents`, and `Memory` refuse an outside client off direct mode** (`admit`). Direct mode is
   environment-only, debug and `playwright-e2e` builds; ❌ never in release. `DETAILS.md` § Direct mode.
-- **A call is checked against its declared schema before a handler sees it** (`params.rs`). Every schema closes itself
-  with `additionalProperties: false`, nested objects too. Params are camelCase, tool
-  names snake_case.
-- **Whatever a user can reach, an agent must reach, answer, and OBSERVE.** ❌ No modal state it can't see or answer.
+- **A call is checked against its declared schema before a handler sees it** (`params.rs`). Every schema, nested
+  ones too, sets `additionalProperties: false`. Params are camelCase, tool names snake_case.
+- **Whatever a user can reach, an agent must reach, answer, and OBSERVE**, modals too.
 - **A handler calls a deterministic core** and only SHAPES the result.
 - **A place is `path` + optional `volumeId` in, `location` out, via `crate::location`'s resolver**, a miss a typed `Ok`.
-  Path inputs first pass `agent_path.rs`. `DETAILS.md` § An agent's path.
+  Inputs first pass `agent_path.rs`. `DETAILS.md` § An agent's path.
 - **A list must fit ONE tool result**: `fit_to_result_budget`, reporting `total` / `returned` / `truncated`. ⚠️ `search`'s `matchCount` counts PAST the cap.
 - **A core schema and a deferred `brief` are PREFIX**, so a new tool is `Load::Deferred` unless a flow needs it. ⚠️ Every
   declared property needs a `type`, or llama-server refuses the request. `DETAILS.md` § Lazy loading.
-- **Every result voices its coverage**: a typed field, never a wrong zero.
+- **Every result voices its coverage**, never a wrong zero.
 - **A proposal claiming file CONTENTS proves it** via `ImageFactsLedger` (`propose/DETAILS.md`).
 - **Only `inspect_file`, `list_dir`'s live read, `about_item`, and `find_copies` read files**, bounded. Contents pass `sensitive.rs`. A new content KIND is a copy change plus a `CLOUD_AI_CONSENT_VERSION` bump.
 - **New tool** = table entry + handler and schema + its class's `EXPECTED_*_TOOL_NAMES` + a rail label + the wire fixture.
   `DETAILS.md` § Adding a tool.
 
-Depth: `DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.
+Depth: `DETAILS.md`. Read it before any non-trivial work here.
