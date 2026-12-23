@@ -3261,6 +3261,8 @@ export type MessageKey =
   | 'fileExplorer.reveal.notShown'
   | 'fileExplorer.searchResults.unavailableBody'
   | 'fileExplorer.searchResults.unavailableTitle'
+  | 'fileExplorer.selection.neverReadyToast'
+  | 'fileExplorer.selection.stillUpdatingToast'
   | 'fileExplorer.selectionInfo.dir'
   | 'fileExplorer.selectionInfo.indexUpdatingTooltip'
   | 'fileExplorer.selectionInfo.noSelection'

@@ -2487,6 +2487,14 @@
     "description": "Last sentence of the hover tooltip (and screen-reader label) of the small branch pill in a pane’s path bar, when files in the repository changed since the last commit. “Working tree” is git’s term for the checked-out files on disk.",
     "visibility": "tooltip"
   },
+  "fileExplorer.selection.stillUpdatingToast": "The list here is still updating, so your selection didn’t change. Try again in a moment.",
+  "@fileExplorer.selection.stillUpdatingToast": {
+    "description": "Quiet toast in the main window, shown when the user presses Select all, Invert selection, or Select all of the same kind while the file list they're looking at keeps changing (it's reloading or re-sorting, or files keep appearing and disappearing in the folder). The app waited a few seconds for the list to hold still, then gave up, so the same files are selected as before the press: neutral news, not a warning. \"The list here\" is the file list the user is looking at. \"Your selection\" is the set of files marked in it. \"Try again\" means press the same command again shortly. The version for copying, moving, and deleting is fileOperations.transferProgress.rowsStillSettlingToast, which says nothing started; translate the shared parts the same way."
+  },
+  "fileExplorer.selection.neverReadyToast": "This folder’s list didn’t get ready in time, so your selection didn’t change. Open the folder again and retry.",
+  "@fileExplorer.selection.neverReadyToast": {
+    "description": "Warning toast in the main window, shown when the user presses Select all, Invert selection, or Select all of the same kind and the app waited a few seconds for the file list to be ready, but nothing was changing in the list: it got stuck in a not-ready state. The same files are selected as before the press. \"Open the folder again\" means leave the folder and come back to it (for example, go to the parent folder and back), which clears the stuck state. \"Retry\" means press the same command again. Sits beside stillUpdatingToast, which is for a list that really is still changing; this one must not say the list is updating. The version for copying, moving, and deleting is fileOperations.transferProgress.rowsNeverReadyToast; translate the shared parts the same way."
+  },
   "fileExplorer.selectionTooltip.selected": "Selected",
   "@fileExplorer.selectionTooltip.selected": {
     "description": "Label in the selection-summary size tooltip for the size of the selected items. Pairs with \"Of total\".",
