@@ -456,9 +456,7 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
                 ExecutionStatus::Done
             },
         );
-        cmdr_fs::testing::wait_until(Duration::from_secs(5), "no staging folder", || {
-            try_tree(&rig.drive).is_ok_and(|now| !now.keys().any(|name| name.starts_with(".cmdr-")))
-        });
+        no_staging_folder_stays(&rig.drive, &format!("stop {stop_at} (stopped: {stopped})"));
 
         let (stayed, arrived) = (tree(&rig.src), tree(&rig.drive));
         for (name, holds) in &before {
@@ -503,6 +501,27 @@ async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
         std::fs::create_dir_all(rig.src.join("proj/empty")).expect("the folder an undo leaves out");
     }
     assert!(stopped_after_landing > 0, "a stop met the clearing of the originals");
+}
+
+/// Waits for the background cleanup of a stopped move's staging folder. A timeout says what is
+/// left, and what one more removal answers.
+#[track_caller]
+fn no_staging_folder_stays(drive: &Path, when: &str) {
+    let patience = Duration::from_secs(5);
+    let gone = cmdr_fs::testing::holds_within(patience, || {
+        try_tree(drive).is_ok_and(|now| !now.keys().any(|name| name.starts_with(".cmdr-")))
+    });
+    if gone {
+        return;
+    }
+    let left = try_tree(drive);
+    let removals: Vec<_> = cmdr_fs::dir_read::read_dir(drive)
+        .expect("the drive")
+        .flatten()
+        .filter(|top| top.file_name().to_string_lossy().starts_with(".cmdr-"))
+        .map(|top| cmdr_fs::metadata::remove_tree_clearing_blockers(&top.path()))
+        .collect();
+    panic!("{when}: a staging folder stayed for {patience:?}: {left:?}; removed once more: {removals:?}");
 }
 
 /// Stops the operation at its `stop_at`th report of progress or of a settled source.
