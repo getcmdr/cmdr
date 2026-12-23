@@ -10,6 +10,30 @@ use super::*;
 use crate::tools::grant_rig::{Given, Rig, rig, rig_with};
 use crate::tools::hosted;
 
+/// Windows keeps a short name beside a long one, and either opens the folder: `DOCUME~1` is Documents.
+#[test]
+fn only_windows_reads_a_name_with_a_tilde_as_maybe_short() {
+    let name = std::ffi::OsStr::new("DOCUME~1");
+    assert!(could_be_a_short_name(PathFlavor::Windows, name));
+    assert!(!could_be_a_short_name(PathFlavor::Posix, name));
+    assert!(!could_be_a_short_name(
+        PathFlavor::Windows,
+        std::ffi::OsStr::new("Documents")
+    ));
+}
+
+/// Such an item is judged by its own name, a link is never followed to find it, and a missing one is itself.
+#[test]
+fn an_item_is_found_by_its_own_name_without_following_it() {
+    let dir = crate::test_support::TestDir::new("own-name");
+    let root = dir.canonicalize().expect("a real path");
+    std::fs::create_dir(root.join("real")).expect("a folder");
+    symlink(root.join("real"), root.join("link")).expect("a link");
+    assert_eq!(item_by_its_own_name(&root.join("real")), Some(root.join("real")));
+    assert_eq!(item_by_its_own_name(&root.join("link")), None);
+    assert_eq!(item_by_its_own_name(&root.join("gone")), Some(root.join("gone")));
+}
+
 async fn find(rig: &Rig, text: &str, using: Use) -> Found {
     let host = hosted::host(rig.app.handle());
     let door = ScopedDoor::open(rig.scope(), &host).await.expect("a door");
@@ -319,7 +343,7 @@ async fn a_volume_id_has_to_name_the_volume_the_place_is_on() {
     let rig = rig("volume-id", Given::home(&[]));
     let work = rig.text("Work");
     let mut volumes = rig.volumes().clone();
-    volumes.volumes.push(cmdr_agent_tools::place::VolumeFact {
+    volumes.volumes.push(VolumeFact {
         earlier_roots: vec![rig.text("")],
         ..crate::tools::grant_rig::volume("moved", "/elsewhere", VolumeKind::Local)
     });
