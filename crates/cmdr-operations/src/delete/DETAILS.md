@@ -576,17 +576,18 @@ is one rename, so a folder costs one call.
     a volume GUID for (a `subst` letter has none), its bin not turned off (`NukeOnDelete`, the `NoRecycleFiles` policy).
     Read live, so a setting changed in Explorer counts at the next question. The limit is Explorer's per-drive
     `MaxCapacity` in MiB under `HKCU\…\Explorer\BitBucket\Volume\{GUID}`, or the `RecycleBinSize` policy's percentage,
-    the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. ❗ The sink can't
-    catch that file: the Shell announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good, and reports
-    `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it trims old ones
-    later), so only the limit matters. An item that can't be read is refused too (`Other`), ❌ never taken for a folder,
-    which isn't weighed.
+    the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. Each policy is read
+    for the user and the machine, and the strictest wins: Windows goes by the machine's where they differ. ❗ The
+    Shell's flags don't give that file away: it announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good,
+    and reports `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it
+    trims old ones later), so only the limit matters. An item that can't be read is refused too (`Other`), ❌ never
+    taken for a folder, which isn't weighed.
   - **The sink's `PreDeleteItem`**: a delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`, which cancels it before
     anything is touched (Microsoft's documented contract for an error from it).
   - **The sink weighs the item again** (`bin.rs`) as the Shell announces the recycle: a file still being written may
-    have outgrown the bin since the first weighing, or someone lowered the limit in Explorer, and a call takes 60 ms and
-    more (the probe below). What's left is a change between that answer and the Shell's own look, which nothing here can
-    close: such a delete comes back with no bin item, and logs the error below.
+    have outgrown the bin since the first weighing, or someone lowered the limit in Explorer, and a call can take a
+    while (61 to 224 ms on a bin just made, in the probe below). What's left is a change between that answer and the
+    Shell's own look, which nothing here can close: such a delete comes back with no bin item, and logs the error below.
   - **The sink again: any announcement past the first.** One item recycles as one move, so a second means the Shell fell
     back to a folder's children: it does for a folder that can't move whole (past the limit in total, even when each
     file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good. A vetoed
