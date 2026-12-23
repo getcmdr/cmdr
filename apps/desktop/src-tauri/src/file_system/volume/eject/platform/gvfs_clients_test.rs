@@ -46,6 +46,22 @@ fn a_socket_that_isnt_a_unix_one_is_no_open_file() {
     assert!(far_ends_of_unnamed_pairs(std::process::id()).is_ok());
 }
 
+/// ❗ Whoever holds the far end, or nobody: a process that hides from `/proc` has its file open too.
+#[test]
+fn a_pair_is_open_until_either_end_closes() {
+    let (kept, handed_out) = UnixStream::pair().unwrap();
+    let far_end = inode_of(&handed_out);
+    assert_eq!(still_open([far_end]), 1);
+    drop(kept);
+    assert_eq!(still_open([far_end]), 0);
+}
+
+/// ❗ In another PID namespace the bus's number for the share's process can be anyone's.
+#[test]
+fn only_gvfss_own_processes_pass_for_it() {
+    assert!(!is_gvfs_itself(std::process::id()));
+}
+
 /// The answer is about the one socket asked for, among however many.
 #[test]
 fn one_pair_among_hundreds_is_told_apart() {
@@ -79,6 +95,48 @@ fn a_reply_cut_short_or_about_no_socket_names_nobody() {
     let attribute = HEADER_LEN + MESSAGE_LEN;
     reply[attribute..attribute + 2].copy_from_slice(&0_u16.to_ne_bytes());
     assert_eq!(unnamed_peer_in(&reply), None);
+}
+
+fn attribute(kind: u16, value: &[u8]) -> Vec<u8> {
+    let mut attribute = Vec::from(((ATTRIBUTE_LEN + value.len()) as u16).to_ne_bytes());
+    attribute.extend(kind.to_ne_bytes());
+    attribute.extend(value);
+    attribute.resize(attribute.len().next_multiple_of(4), 0);
+    attribute
+}
+
+proptest::proptest! {
+    /// Kernels differ in what they send along, asked for or not, and a newer one may add more.
+    #[test]
+    fn a_peer_is_found_among_attributes_of_any_kind_and_length(
+        others in proptest::collection::vec((3_u16.., proptest::collection::vec(proptest::num::u8::ANY, 0..40)), 0..6),
+        at in 0_usize..6,
+        peer in 1_u32..,
+        cut in 0_usize..400,
+    ) {
+        let mut attributes: Vec<_> = others.iter().map(|(kind, value)| attribute(*kind, value)).collect();
+        let at = at.min(attributes.len());
+        attributes.insert(at, attribute(UNIX_DIAG_PEER, &peer.to_ne_bytes()));
+        let reply = |attributes: &[Vec<u8>]| {
+            let mut reply = vec![0_u8; HEADER_LEN + MESSAGE_LEN];
+            reply[4..6].copy_from_slice(&SOCK_DIAG_BY_FAMILY.to_ne_bytes());
+            reply.extend(attributes.concat());
+            reply
+        };
+        let whole = reply(&attributes);
+        proptest::prop_assert_eq!(unnamed_peer_in(&whole), Some(peer));
+        let short = unnamed_peer_in(&whole[..cut.min(whole.len())]);
+        proptest::prop_assert!(short.is_none_or(|found| found == peer));
+
+        attributes.insert(at, attribute(UNIX_DIAG_NAME, b"/run/user/1000/bus"));
+        proptest::prop_assert_eq!(unnamed_peer_in(&reply(&attributes)), None);
+    }
+
+    #[test]
+    fn a_reply_that_makes_no_sense_is_read_to_its_end(mut reply in proptest::collection::vec(proptest::num::u8::ANY, 6..200)) {
+        reply[4..6].copy_from_slice(&SOCK_DIAG_BY_FAMILY.to_ne_bytes());
+        proptest::prop_assert_ne!(unnamed_peer_in(&reply), Some(0));
+    }
 }
 
 /// `gio save`, given the start of a file and then nothing more: an app between two writes that

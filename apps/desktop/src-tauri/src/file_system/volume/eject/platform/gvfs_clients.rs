@@ -8,8 +8,9 @@
 //! an address. So ❗ **a pair with no address at either end is an open file**, and nothing else is
 //! (gvfs 1.54.4: the evidence is in `volume/DETAILS.md` § "Eject").
 //!
-//! The kernel says which socket is the other end (`sock_diag(7)`), to any account. Whatever can't
-//! be found out leaves the set empty: ❌ never a share that can't be unmounted over a guess.
+//! The kernel says which socket is the other end (`sock_diag(7)`), to any account, also when nobody
+//! this account may look into holds it. Whatever can't be asked is `None`, ❌ never "no file is open",
+//! and ❌ never a reason to keep a share mounted.
 
 use std::collections::HashSet;
 use std::fs;
@@ -18,38 +19,57 @@ use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// How long the session bus gets to say which process serves the share. It answers from memory, so
-/// only a frozen `gvfsd` reaches this.
-const BUS_LIMIT: Duration = Duration::from_secs(1);
-
-/// The inodes of the sockets apps have files of the share at `share_root` open through, their own
-/// ends. Blocks, for up to [`BUS_LIMIT`]; ❌ never on the share's server.
-pub(super) fn open_file_sockets(share_root: &Path) -> HashSet<u32> {
+/// The inodes of the far ends of the socket pairs the share at `share_root` has files open through,
+/// or `None` when that can't be asked. Blocks, for up to `bus_limit` while the session bus says
+/// which process serves the share; ❌ never on the share's server.
+pub(super) fn open_file_sockets(share_root: &Path, bus_limit: Duration) -> Option<HashSet<u32>> {
     if !share_root.to_str().is_some_and(crate::volumes::is_gvfs_share) {
-        return HashSet::new();
+        return Some(HashSet::new());
     }
     let asked = tauri::async_runtime::block_on(async {
-        tokio::time::timeout(BUS_LIMIT, crate::volumes::gvfs_tracker::serving_process(share_root)).await
+        tokio::time::timeout(bus_limit, crate::volumes::gvfs_tracker::serving_process(share_root)).await
     });
     let found = match asked {
-        Ok(Ok(Some(daemon))) => far_ends_of_unnamed_pairs(daemon),
+        // ❗ Its number means nothing in another PID namespace, where it can be anyone's.
+        Ok(Ok(Some(daemon))) if is_gvfs_itself(daemon) => far_ends_of_unnamed_pairs(daemon),
+        Ok(Ok(Some(daemon))) => Err(io::Error::other(format!("process {daemon} isn't GVFS's"))),
         Ok(Ok(None)) => Ok(HashSet::new()),
         Ok(Err(e)) => Err(io::Error::other(e)),
         Err(elapsed) => Err(elapsed.into()),
     };
-    found.unwrap_or_else(|e| {
-        log::debug!("Can't tell which apps use the share through GVFS itself: {e}");
-        HashSet::new()
-    })
+    found
+        .inspect_err(|e| log::debug!("Can't tell which files GVFS itself has open on the share: {e}"))
+        .ok()
 }
 
-/// Whether `pid` is one of GVFS's own processes. `gvfsd-fuse` opens a file here for each one an app
-/// opens under the FUSE mount, where the app itself is already seen, and keeps none of its own.
+/// How many of `far_ends` still stand for an open file. One that can't be asked about doesn't.
+pub(super) fn still_open(far_ends: impl IntoIterator<Item = u32>) -> usize {
+    let Ok(kernel) = SocketDiagnostics::open() else {
+        return 0;
+    };
+    far_ends
+        .into_iter()
+        .filter(|&far_end| matches!(kernel.other_end_of_pair(far_end), Ok(Some(_))))
+        .count()
+}
+
+/// Whether `pid` is one of GVFS's own processes.
 pub(super) fn is_gvfs_itself(pid: u32) -> bool {
+    runs(pid, "gvfsd")
+}
+
+/// Whether `pid` is `gvfsd-fuse`, which opens a file here for each one that's open under the FUSE
+/// mount, once however often it's open there, and none for itself.
+pub(super) fn is_the_fuse_mount(pid: u32) -> bool {
+    runs(pid, "gvfsd-fuse")
+}
+
+/// Whether the name of `pid`'s program starts with `name`.
+fn runs(pid: u32, name: &str) -> bool {
     fs::read_link(format!("/proc/{pid}/exe")).is_ok_and(|exe| {
-        exe.file_name().is_some_and(|name| {
+        exe.file_name().is_some_and(|program| {
             // NixOS runs `.gvfsd-fuse-wrapped`.
-            name.to_string_lossy().trim_start_matches('.').starts_with("gvfsd")
+            program.to_string_lossy().trim_start_matches('.').starts_with(name)
         })
     })
 }
@@ -68,6 +88,7 @@ pub(super) fn socket_inode(target: &Path) -> Option<u32> {
 fn far_ends_of_unnamed_pairs(pid: u32) -> io::Result<HashSet<u32>> {
     let kernel = SocketDiagnostics::open()?;
     let mut far_ends = HashSet::new();
+    let mut unanswered = None;
     for entry in cmdr_fs::dir_read::read_dir(PathBuf::from(format!("/proc/{pid}/fd")))?.flatten() {
         // Its stdio is whatever started the session's, which can be a socket pair too.
         if matches!(entry.file_name().to_str(), Some("0" | "1" | "2")) {
@@ -76,16 +97,16 @@ fn far_ends_of_unnamed_pairs(pid: u32) -> io::Result<HashSet<u32>> {
         let Some(inode) = fs::read_link(entry.path()).ok().and_then(|link| socket_inode(&link)) else {
             continue;
         };
-        let far_end = kernel.unnamed_peer(inode)?;
-        // ❗ The far end too: this process's own connection to the session bus has no address
-        // either, and the bus's end of it does.
-        if let Some(far_end) = far_end
-            && kernel.unnamed_peer(far_end)? == Some(inode)
-        {
-            far_ends.insert(far_end);
+        match kernel.other_end_of_pair(inode) {
+            Ok(far_end) => far_ends.extend(far_end),
+            Err(e) => unanswered = Some(e),
         }
     }
-    Ok(far_ends)
+    match unanswered {
+        // One socket without an answer mustn't hide the file another one stands for.
+        Some(e) if far_ends.is_empty() => Err(e),
+        _ => Ok(far_ends),
+    }
 }
 
 /// The kernel's `sock_diag(7)`, asked about one unix socket at a time: its answer doesn't grow with
@@ -119,6 +140,17 @@ impl SocketDiagnostics {
         }
         // SAFETY: `fd` is a descriptor `socket` just made, and nobody else has it.
         Ok(Self(unsafe { OwnedFd::from_raw_fd(fd) }))
+    }
+
+    /// The other end of the socket pair `inode` is one end of. `None` for any other socket, and
+    /// once the other end is closed.
+    fn other_end_of_pair(&self, inode: u32) -> io::Result<Option<u32>> {
+        let Some(other_end) = self.unnamed_peer(inode)? else {
+            return Ok(None);
+        };
+        // ❗ The other end too: a process's own connection to the session bus has no address
+        // either, and the bus's end of it does.
+        Ok((self.unnamed_peer(other_end)? == Some(inode)).then_some(other_end))
     }
 
     /// The other end of the unix socket `inode`, when the socket has no address. `None` for one

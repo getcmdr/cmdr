@@ -1041,11 +1041,26 @@ unmounting, by path, since a share mounted as a guest and with an account is two
     list.
   - Readers count too, as they do under FUSE: the kernel can't tell which way a file is open, and an unmount cuts both
     off. Cmdr's own pairs never count, since it writes to a share through FUSE alone.
-  - `gvfsd-*` processes don't count: `gvfsd-fuse` has a pair for each file an app has open under FUSE.
-  - Whatever can't be asked (no session bus, no `sock_diag`, a `gvfsd` silent for a second) finds nobody, and the
-    unmount goes on as the desktop's own would. ❌ Never a refusal over a guess.
-- What the walk still can't see: a process that opens a file after the walk and before the unmount, and one that hides
-  from `/proc` (`PR_SET_DUMPABLE`) or holds a file by a memory mapping alone.
+  - **A file open for nobody in sight counts too** (`Unseen::Somebody`), and the refusal then names no app: GVFS and the
+    kernel say the file is open, whoever has it. The app hides from `/proc` (`PR_SET_DUMPABLE`), hasn't picked its
+    socket up yet, or has the file memory-mapped alone. Each was cut off without a word before (a `Gio` and a FUSE
+    writer that hid, a socket in an unread message, a mapped file; gvfs 1.54.4, Samba 4.19, 2026-12-23).
+    - It's asked again after the walk, so a file closed meanwhile is none.
+    - `gvfsd-fuse` has a pair for each file that's open under FUSE, one per path. With no app seen there, only Cmdr's own
+      descriptors explain them, so it's somebody unseen when there are more pairs than those. It lets go of each
+      when it's closed: none was left after 4,800 random opens, writes, renames, and deletes from four threads. Cmdr
+      reading in a loop from four threads looked like somebody else in up to 4% of the looks, which the retries outlast.
+    - On a server that stopped answering it keeps the pair for another 40 to 60 s after the file is closed. That refuses
+      no more than before: `gio` calls the share busy for exactly as long (`smbd` stopped with `SIGSTOP`, same setup).
+  - A sandboxed app is seen as any other: bubblewrap with a PID, user, network, and mount namespace of its own was named,
+    and so was a child that inherited the socket after its parent ended (same setup).
+  - GVFS's other processes don't count: `gvfsd-archive` reads its file for as long as the archive is mounted.
+  - Whatever can't be asked (no session bus, no `sock_diag`, a silent `gvfsd`) is `Unseen::CouldntTell`: the unmount goes
+    on as the desktop's own would, ❌ never a refusal over a guess, and a refusal from `gio` then doesn't claim that
+    nobody was there. The bus gets 5 s before an unmount, since a busy machine is slow too and a frozen `gvfsd` can't
+    unmount anything anyway (stopped with `SIGSTOP`, `gio` alone ran into `TOOL_TIMEOUT`).
+- What the look still can't see: a process that opens a file after it and before the unmount, and one that hides from
+  `/proc` with only a folder of the share open.
 - ❗ **`gio`'s exit 0 counts only once the folder is gone** from the list, and a list that can't be read (a frozen
   `gvfsd-fuse`) leaves `gio`'s word, which is `gvfsd`'s.
 - **A dead server costs 20 s**: GVFS waits that long for it, then unmounts anyway (same setup, `smbd` stopped). With a
