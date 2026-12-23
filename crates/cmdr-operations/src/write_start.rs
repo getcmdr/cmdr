@@ -12,6 +12,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::Initiator;
 
 use super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::share_links::way_into;
 use super::source_binding::ExpectedSources;
 use super::twin_names::refuse_shared_source_names;
 use super::types::{
@@ -86,6 +87,13 @@ impl Operations {
         // Never the other of two files one name shows (`twin_names.rs`).
         refuse_shared_source_names(self.host(), &volume_id_str, &typed_sources).await?;
 
+        // Never through a link a share hides: over its direct connection, or refused
+        // (`share_links.rs`). The run asks again once it has its lanes.
+        let keyed: Vec<_> = typed_sources.iter().map(|source| start_key(source)).collect();
+        let volume_id_str = way_into(self.host(), &volume_id_str, &keyed, config.accept_hidden_links)
+            .await?
+            .volume_id_or(volume_id_str);
+
         // A compress's originals always take the volume route, a local disk's too: the
         // sweep that vouches for each file runs there (`delete/packed_sweep.rs`).
         #[cfg(not(target_family = "wasm"))]
@@ -100,7 +108,6 @@ impl Operations {
         // Volume-aware delete: its body is async (the `Volume` trait's I/O is), so
         // it owns its own deferred start rather than riding `start_write_operation`.
         // `delete/volume_start.rs`.
-        let keyed = typed_sources.iter().map(|source| start_key(source)).collect();
         Ok(self.start_volume_delete(events, keyed, config, volume_id_str, initiator, expected_sources))
     }
 

@@ -507,6 +507,7 @@ async fn a_sync_leaves_the_pair_and_does_the_rest() {
         steps: vec![delete(ROW), delete("plain.txt"), copy],
         progress_interval_ms: 50,
         space_shortfall: SpaceShortfall::Refuse,
+        accept_hidden_links: false,
     };
     let events = Arc::new(CollectorEventSink::new());
     (engine.start_sync(Arc::clone(&events) as _, run, Initiator::User).await).expect("it starts");

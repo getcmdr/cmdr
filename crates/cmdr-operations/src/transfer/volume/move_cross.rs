@@ -25,6 +25,7 @@ use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::locked_sources::plan_locked_on_volume;
 use super::super::super::refused_destination::hold_to_the_name_rules;
+use super::super::super::share_links::{WayIn, way_into};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::TreeLanding;
 use super::super::super::types::{
@@ -94,6 +95,22 @@ pub async fn move_volumes_with_progress(
     super::super::super::mount_boundary::refuse_moving_a_volume_mount(&*source_volume, source_paths, state)
         .await
         .map_err(WriteFailure::synthetic)?;
+
+    // Asked again now that the move has its lanes: off a mounted share, never through a link
+    // the mount hides (`share_links.rs`).
+    let source_volume = match (state.source_volume_id(), source_volume.local_path()) {
+        (Some(volume_id), Some(_)) => {
+            let host = state.scope().host();
+            match way_into(host, volume_id, source_paths, state.accepts_hidden_links())
+                .await
+                .map_err(WriteFailure::synthetic)?
+            {
+                WayIn::Direct { volume, .. } => volume,
+                WayIn::AsAsked => source_volume,
+            }
+        }
+        _ => source_volume,
+    };
 
     // Phase 0: Ensure the destination directory exists, creating it and any
     // missing ancestors on the dest volume (local, SMB, MTP, in-memory), so a

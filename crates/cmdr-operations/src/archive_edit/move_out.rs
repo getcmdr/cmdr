@@ -116,6 +116,7 @@ impl crate::Operations {
         let operation_id = cmdr_operation_log::new_operation_id();
         let progress_interval_ms = config.progress_interval_ms;
         let state = Arc::new(self.new_operation_state(Duration::from_millis(progress_interval_ms)));
+        state.note_hidden_links_accepted(config.accept_hidden_links);
 
         // The op holds BOTH lanes (the archive's parent drive AND the destination),
         // so it serializes against other work on either device. The archive delete

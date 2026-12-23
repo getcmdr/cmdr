@@ -32,7 +32,7 @@ Shared state, cancel, ETA, and settle contracts: `../../CLAUDE.md`. Copy + move:
   `take_cached_delete_scan` (sources AND a delete-purpose walk); ❌ never skip it.
 - **A symlink is a LEAF to the volume walker**: descend only an `EntryKind::Directory` (`EntryKind::of`,
   `Volume::entry_kind`), ❌ never `is_directory` or a preview's word (both follow links); ❌ nor a listing that hides
-  links (`listings_mark_links`). DETAILS § "A link is a leaf".
+  links (`../share_links.rs`). DETAILS § "A link is a leaf".
 - **A delete reaching a mount point refuses WHOLE, up front** (`MountedVolumeInside`), in both walkers and the delete
   preview, and again right before deleting. DETAILS § "A mount is a wall".
 - **Never the person's home folder or a folder holding it**: delete, trash, and the delete preview refuse up front

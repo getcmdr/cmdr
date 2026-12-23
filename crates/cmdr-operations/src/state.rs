@@ -260,6 +260,9 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// The person chose to go on where nobody can tell links from folders on a share
+    /// (`WriteOperationConfig::accept_hidden_links`, `../share_links.rs`).
+    accepts_hidden_links: AtomicBool,
     /// Whether this is a compress that will move its sources, so its plan looks at each
     /// one closely ([`super::packed_originals`]).
     pub(crate) remembers_originals: bool,
@@ -428,6 +431,7 @@ impl WriteOperationState {
             expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            accepts_hidden_links: AtomicBool::new(false),
             remembers_originals: false,
             answers: None,
             budget: None,
@@ -629,6 +633,16 @@ impl WriteOperationState {
         self
     }
 
+    /// The person's answer about a share nobody can tell links from folders on.
+    pub(crate) fn note_hidden_links_accepted(&self, accepted: bool) {
+        self.accepts_hidden_links.store(accepted, Ordering::Relaxed);
+    }
+
+    /// Whether the person chose to go on where nobody can tell links from folders.
+    pub(crate) fn accepts_hidden_links(&self) -> bool {
+        self.accepts_hidden_links.load(Ordering::Relaxed)
+    }
+
     /// Look closely at what this compress packs, for the delete of its originals.
     /// Chained before wrapping the state in an `Arc`.
     pub(crate) fn remembering_originals(mut self, remembers: bool) -> Self {
@@ -723,6 +737,12 @@ impl WriteOperationState {
     /// the tests that build a bare state.
     pub(super) fn dest_volume_id(&self) -> Option<&str> {
         self.journal_volumes.as_ref().map(|(_, dest)| dest.as_str())
+    }
+
+    /// The volume a transfer reads from, `None` for an operation that never named one, as
+    /// [`dest_volume_id`](Self::dest_volume_id) says.
+    pub(super) fn source_volume_id(&self) -> Option<&str> {
+        self.journal_volumes.as_ref().map(|(source, _)| source.as_str())
     }
 
     /// Records that `files` files worth `bytes` were credited to the progress

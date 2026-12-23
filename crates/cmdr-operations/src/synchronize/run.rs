@@ -205,6 +205,7 @@ pub(super) async fn drive(op: Admitted) {
         rebase: Arc::new(Mutex::new(Rebase::planned(plan.items(), plan.bytes()))),
         tally: Tally::default(),
         left_out_folders: Vec::new(),
+        real_folders: RealFolders::default(),
     };
     let ending = runner.run(&plan).await;
     let Runner { parts, mut tally, .. } = runner;
@@ -267,6 +268,8 @@ struct Runner {
     /// The folders a person left out because the destination can't store their name, each
     /// with the side it would have landed on (`run_refused_folder.rs`).
     left_out_folders: Vec<(SyncSide, AppPathBuf)>,
+    /// The folders the server called folders a moment ago (`run_real_folders.rs`).
+    real_folders: RealFolders,
 }
 
 impl Runner {
@@ -403,6 +406,18 @@ impl Runner {
         let volume = Arc::clone(self.volume(item.side));
         if item.shares_its_name {
             self.leave_unreached(&item.path, item.size, phase);
+            return None;
+        }
+        // A folder on the way that's a link by now leads to files nobody reviewed.
+        if let Some(reason) = self.real_folders.link_on_the_way(&volume, item).await {
+            self.settle_unrun(
+                &item.path,
+                SourceItemOutcome::Skipped,
+                false,
+                Some(reason),
+                item.size,
+                phase,
+            );
             return None;
         }
         match TargetExpectation::read(&*volume, &item.path).await {
@@ -776,11 +791,14 @@ impl Runner {
 
 #[path = "run_out_of_reach.rs"]
 mod out_of_reach;
+#[path = "run_real_folders.rs"]
+mod real_folders;
 #[path = "run_refused_folder.rs"]
 mod refused_folder;
 #[path = "run_removal.rs"]
 mod removal;
 
+use real_folders::RealFolders;
 use refused_folder::{refused_folder, refuses_the_name_of};
 use removal::{no_longer_held, trash_one};
 

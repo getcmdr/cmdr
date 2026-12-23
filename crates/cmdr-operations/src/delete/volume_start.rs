@@ -202,6 +202,18 @@ async fn run_volume_delete(
     expected_sources: Option<&ExpectedSources>,
     originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
+    state.note_hidden_links_accepted(config.accept_hidden_links);
+    // Asked again now: the delete may have waited behind others, and the share's direct
+    // connection may have gone since its start (`share_links.rs`).
+    let host = state.scope().host();
+    if let Err(refusal) = crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
+        events.emit_error(WriteErrorEvent::new(
+            op_id.to_string(),
+            WriteOperationType::Delete,
+            refusal,
+        ));
+        return ExecutionStatus::Failed;
+    }
     // By id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
     let Some(volume) = state.volume(volume_id) else {
         let first_source = sources

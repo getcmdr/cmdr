@@ -215,6 +215,7 @@ impl Rig {
             steps,
             progress_interval_ms: 0,
             space_shortfall: SpaceShortfall::Refuse,
+            accept_hidden_links: false,
         }
     }
 

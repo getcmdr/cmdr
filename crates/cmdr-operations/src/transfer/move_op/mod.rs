@@ -26,6 +26,7 @@ use super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::out_of_reach::note_unreached_paths;
 use super::super::overwrite::{rename_no_replace, safe_overwrite_dir};
 use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason, try_held_once_more};
+use super::super::share_links::FolderRemoval;
 use super::super::state::{WindDown, WriteOperationState};
 use super::super::types::{WriteOperationConfig, WriteOperationError};
 // The suites below `use super::*` for these.
@@ -488,6 +489,9 @@ fn merge_move_directory(
         skipped_paths,
         staged: staged_from.map(|original| (source_dir, original)),
         locked,
+        // Settled before the first rename. The start asked already; a folder that appeared at
+        // the destination since makes a merge out of a plain rename.
+        shows_folders: FolderRemoval::of(state, source_dir)?,
     };
     // The levels the merge is inside, outermost first: ❌ never a call per level,
     // which overflowed the 2 MiB blocking-pool thread a move runs on in a debug
@@ -528,6 +532,8 @@ struct LocalMerge<'m, 's> {
     /// The staged root and the original it copies, for a staged tree.
     staged: Option<(&'m Path, &'m Path)>,
     locked: &'m LockedPlan,
+    /// Who says whether a folder the disk shows is one (`crate::share_links`).
+    shows_folders: FolderRemoval,
 }
 
 /// One source folder the merge is inside, and what is left of its listing.
@@ -637,12 +643,16 @@ impl LocalMerge<'_, '_> {
                 Err(_) => None,
             };
 
-            if is_real_directory(&source_child) && is_real_directory(&dest_child) {
+            if is_real_directory(&source_child)
+                && is_real_directory(&dest_child)
+                && self.shows_folders.is_folder(&source_child).with_path(&source_child)?
+                && self.shows_folders.is_folder(&dest_child).with_path(&dest_child)?
+            {
                 // Both are real directories: merge into it next. A symlink on
                 // either side is a leaf, so it falls through to the conflict
                 // branch below as a type mismatch — walking through one would
                 // rename entries out of (or into) a folder that isn't part of
-                // this move.
+                // this move. A share's own word counts where the disk hides links.
                 return Ok(Some((source_child, dest_child)));
             } else if path_exists_or_is_symlink(&dest_child) {
                 // File conflict (or type mismatch)
@@ -782,6 +792,11 @@ mod safety_matrix_tests;
 #[cfg(unix)]
 #[path = "move_symlink_tests.rs"]
 mod move_symlink_tests;
+
+/// A mounted share's link is never removed through as the folder it's listed as.
+#[cfg(test)]
+#[path = "move_hidden_link_tests.rs"]
+mod move_hidden_link_tests;
 
 /// What a landing does with a destination that appeared after the check.
 #[cfg(test)]
