@@ -25,7 +25,7 @@ calendar and the home folder.
   `keep_run_id`), Escape, or quit — ❌ never the arena idle-drop, `RunOrigin::Dialog` only.
 - **Non-root indices (and Windows' `root`, at `C:/`) are root-relative**: PREFIX the mount root onto read paths, STRIP
   it from scopes, ❌ never a bare `format!` join (a drive root ends in `/`). Mount root is
-  `location::resolve::volume_root`'s (live registry first, else the `volume_path` meta), ❌ never assume the meta is set.
+  `cmdr_agent_tools::place::volume_root`'s (live registry first, else the `volume_path` meta), ❌ never assume the meta is set.
   ❌ Never `realpath` a NAS scope (smbfs makes it NFD): `Target::canonical_scope`.
 - **Honesty is TYPED, diagnostics are structural**: `uncovered_scopes`, `unresolved_scopes`, and `SearchRunCoverage`.
   `summarize_query_for_diagnostics` logs the pattern's shape only; `summarize_query` stays literal for MCP
