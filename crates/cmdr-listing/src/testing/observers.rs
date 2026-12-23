@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use crate::Inner;
 use crate::Listings;
@@ -116,7 +116,7 @@ impl ListingOverlay for StaticOverlay {
         volume.name() == self.volume_name
     }
 
-    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+    fn extra_entries(&self, _volume_id: &VolumeId, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
         let name = AppName::from_app_spelling(&self.row).expect("a plain row name");
         vec![FileEntry::new(
             name.to_owned(),

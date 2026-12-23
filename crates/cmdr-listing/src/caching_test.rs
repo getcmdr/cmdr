@@ -1,5 +1,6 @@
 //! Tests for listing cache helpers.
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::PathBuf;
 
 use super::Listings;
@@ -310,7 +311,7 @@ fn a_directory_change_patches_a_listing_in_a_process_with_no_app_handle() {
     );
 
     engine.inner.notify_directory_changed(
-        &volume_id,
+        &test_volume_id(&volume_id),
         cmdr_fs::app_path!("/test"),
         DirectoryChange::Added(make_entry("b.txt", false, Some(2))),
     );
@@ -447,7 +448,7 @@ fn notify_removed_drops_inner_mtp_entry_via_url_path() {
     let engine = TestEngine::new();
     let listing = insert_mtp_style_listing(&engine, "mtp_notify_removed");
     listing.engine().inner.notify_directory_changed(
-        "mtp-dev:65537",
+        &test_volume_id("mtp-dev:65537"),
         app("mtp://mtp-dev/65537/Documents"),
         DirectoryChange::Removed("notes.txt".to_string()),
     );
@@ -552,12 +553,16 @@ fn test_find_listings_for_path_on_volume_filters_by_volume() {
     );
 
     // Filter by "root": only the root listing.
-    let results = engine.inner.find_listings_for_path_on_volume(Some("root"), app(&path));
+    let results = engine
+        .inner
+        .find_listings_for_path_on_volume(Some(&test_volume_id("root")), app(&path));
     assert_eq!(results.len(), 1);
     assert_eq!(results, [listing1.id()]);
 
     // Filter by the SMB volume: only the SMB listing.
-    let results = engine.inner.find_listings_for_path_on_volume(Some(&smb), app(&path));
+    let results = engine
+        .inner
+        .find_listings_for_path_on_volume(Some(&test_volume_id(&smb)), app(&path));
     assert_eq!(results.len(), 1);
     assert_eq!(results, [listing2.id()]);
 
@@ -583,7 +588,7 @@ fn test_find_listings_for_path_on_volume_no_match() {
 
     let results = engine
         .inner
-        .find_listings_for_path_on_volume(Some("smb-nas"), app(&path));
+        .find_listings_for_path_on_volume(Some(&test_volume_id("smb-nas")), app(&path));
     assert!(results.is_empty());
 }
 
@@ -630,7 +635,7 @@ fn test_find_listings_on_volume_returns_all_volume_listings() {
         vec![],
     );
 
-    let results = engine.inner.find_listings_on_volume(&share);
+    let results = engine.inner.find_listings_on_volume(&test_volume_id(&share));
     assert_eq!(
         results.len(),
         2,
@@ -654,7 +659,9 @@ fn test_find_listings_on_volume_returns_all_volume_listings() {
 fn test_find_listings_on_volume_empty_for_unknown_volume() {
     let engine = TestEngine::new();
 
-    let results = engine.inner.find_listings_on_volume("nonexistent-volume-id");
+    let results = engine
+        .inner
+        .find_listings_on_volume(&test_volume_id("nonexistent-volume-id"));
     assert!(results.is_empty());
 }
 
@@ -804,7 +811,7 @@ fn spawn_full_refresh_survives_a_thread_with_no_tokio_runtime() {
     let inner = std::sync::Arc::clone(&engine.inner);
     let handle = std::thread::spawn(move || {
         inner.spawn_full_refresh(
-            "no-such-volume".to_string(),
+            test_volume_id("no-such-volume"),
             app_text("/test/spawn_full_refresh"),
             vec!["sfr_listing".to_string()],
         );
@@ -872,14 +879,14 @@ async fn a_slow_refresh_cannot_overwrite_the_listing_a_newer_one_already_wrote()
     // watcher events during one burst are.
     let a = engine
         .inner
-        .notify_full_refresh(volume_id.clone(), dir.clone(), listings.clone());
+        .notify_full_refresh(test_volume_id(&volume_id), dir.clone(), listings.clone());
     let b = async {
         // allowed-test-sleep: a deliberate head start, so A is provably the refresh that
         // started first. The ORDER is the subject; there is no condition to wait on.
         tokio::time::sleep(Duration::from_millis(20)).await;
         engine
             .inner
-            .notify_full_refresh(volume_id.clone(), dir.clone(), listings.clone())
+            .notify_full_refresh(test_volume_id(&volume_id), dir.clone(), listings.clone())
             .await;
     };
     tokio::join!(a, b);
@@ -940,7 +947,7 @@ async fn a_storm_of_refreshes_costs_two_reads_of_the_directory_not_one_per_event
 
     let first = engine
         .inner
-        .notify_full_refresh(volume_id.clone(), dir.clone(), listings.clone());
+        .notify_full_refresh(test_volume_id(&volume_id), dir.clone(), listings.clone());
     let rest = async {
         // allowed-test-sleep: the burst has to land while the first read is still in
         // flight, which is a head start, not a condition anything can signal.
@@ -951,7 +958,9 @@ async fn a_storm_of_refreshes_costs_two_reads_of_the_directory_not_one_per_event
         for _ in 0..5 {
             let (v, d, l) = (volume_id.clone(), dir.clone(), listings.clone());
             let inner = Arc::clone(&engine.inner);
-            handles.push(tokio::spawn(async move { inner.notify_full_refresh(v, d, l).await }));
+            handles.push(tokio::spawn(async move {
+                inner.notify_full_refresh(test_volume_id(&v), d, l).await
+            }));
         }
         for h in handles {
             let _ = h.await;
@@ -1007,7 +1016,7 @@ async fn a_refresh_that_joins_the_waiting_one_brings_its_own_listing_along() {
         let listings = vec![listing.id().to_string()];
         engine
             .inner
-            .notify_full_refresh(volume_id.clone(), dir.clone(), listings)
+            .notify_full_refresh(test_volume_id(&volume_id), dir.clone(), listings)
     };
     // `join!` polls in order: the first takes the turn, the second waits, the third joins it.
     tokio::join!(refresh(&left), refresh(&left), refresh(&right));

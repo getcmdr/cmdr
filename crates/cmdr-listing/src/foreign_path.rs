@@ -30,7 +30,7 @@ use crate::pipeline::ReadBy;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
+use cmdr_fs::volume::{ListingProgress, Volume, VolumeError, VolumeId};
 
 /// A directory listing, and the path it lists as its volume spells it.
 pub(crate) struct Listed {
@@ -196,11 +196,11 @@ impl Inner {
     ///
     /// Fire-and-forget, one task per listing, each holding its directory's refresh
     /// turn so it can't interleave with a watcher's re-read of the same directory.
-    pub(crate) fn respell_listings_on_volume(self: &std::sync::Arc<Self>, volume_id: &str) {
+    pub(crate) fn respell_listings_on_volume(self: &std::sync::Arc<Self>, volume_id: &VolumeId) {
         for (listing_id, path) in self.find_listings_on_volume(volume_id) {
             // A strong handle: the respell ends.
             let engine = std::sync::Arc::clone(self);
-            let volume_id = volume_id.to_string();
+            let volume_id = volume_id.clone();
             self.runtime
                 .spawn(async move { engine.respell_listing(volume_id, listing_id, path).await });
         }
@@ -217,7 +217,7 @@ impl Inner {
     /// Not for a routed listing (an archive), whose volume is never the registered one.
     pub(crate) fn respell_if_read_by_a_replaced_backend(
         self: &std::sync::Arc<Self>,
-        volume_id: &str,
+        volume_id: &VolumeId,
         listing_id: &str,
         path: &AppPath,
         read_by: &std::sync::Arc<dyn Volume>,
@@ -230,7 +230,7 @@ impl Inner {
             );
             // A strong handle: the respell ends.
             let engine = std::sync::Arc::clone(self);
-            let (volume_id, listing_id, path) = (volume_id.to_string(), listing_id.to_string(), path.to_owned());
+            let (volume_id, listing_id, path) = (volume_id.clone(), listing_id.to_string(), path.to_owned());
             self.runtime
                 .spawn(async move { engine.respell_listing(volume_id, listing_id, path).await });
         }
@@ -239,7 +239,7 @@ impl Inner {
     /// One listing's respell; `pub(super)` so a test can await it directly.
     pub(crate) async fn respell_listing(
         self: &std::sync::Arc<Self>,
-        volume_id: String,
+        volume_id: VolumeId,
         listing_id: String,
         path: AppPathBuf,
     ) {
@@ -286,7 +286,7 @@ impl Inner {
 
     /// Moves `listing_id` to `stored`, the same directory in its volume's spelling,
     /// and tells its pane. A no-op when the pane closed meanwhile.
-    fn rekey_listing(&self, listing_id: &str, volume_id: &str, stored: &AppPath) {
+    fn rekey_listing(&self, listing_id: &str, volume_id: &VolumeId, stored: &AppPath) {
         use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 
         // Built before taking the cache: it reads the volume registry.

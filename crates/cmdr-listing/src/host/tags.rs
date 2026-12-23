@@ -10,7 +10,7 @@ use std::future::Future;
 use std::pin::Pin;
 
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 /// What a chunk read answers: `(path, tags)` for every path the store answered.
 pub(crate) type TagAnswers<'a> = Pin<Box<dyn Future<Output = Vec<(String, Vec<TagRef>)>> + Send + 'a>>;
@@ -29,7 +29,7 @@ pub trait TagReader: Send + Sync {
     /// listing replaces unconditionally, so an empty answer would blank a row's real
     /// dots. One call is one chunk (the sweep sends 500 paths), and the implementation
     /// takes one read permit for it.
-    fn read_tags<'a>(&'a self, volume_id: &'a str, paths: Vec<String>) -> TagAnswers<'a>;
+    fn read_tags<'a>(&'a self, volume_id: &'a VolumeId, paths: Vec<String>) -> TagAnswers<'a>;
 }
 
 /// No tags anywhere: no volume reads them, so no sort or sweep ever asks.
@@ -40,7 +40,7 @@ impl TagReader for NoTags {
         false
     }
 
-    fn read_tags<'a>(&'a self, _volume_id: &'a str, _paths: Vec<String>) -> TagAnswers<'a> {
+    fn read_tags<'a>(&'a self, _volume_id: &'a VolumeId, _paths: Vec<String>) -> TagAnswers<'a> {
         Box::pin(async { Vec::new() })
     }
 }

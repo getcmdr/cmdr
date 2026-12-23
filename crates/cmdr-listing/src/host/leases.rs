@@ -4,10 +4,12 @@
 //! same volume (an index scan, a transfer) backs off while the user waits. The
 //! priority policy itself is the host's.
 
+use cmdr_fs::volume::VolumeId;
+
 /// Hands out foreground holds.
 pub trait ForegroundLeases: Send + Sync {
     /// Marks `volume_id` busy for the user until the returned hold drops.
-    fn hold(&self, volume_id: &str) -> ForegroundHold;
+    fn hold(&self, volume_id: &VolumeId) -> ForegroundHold;
 }
 
 /// One foreground hold. Released when it drops, on every exit: an error, a
@@ -35,7 +37,7 @@ impl ForegroundHold {
 pub struct NoLeases;
 
 impl ForegroundLeases for NoLeases {
-    fn hold(&self, _volume_id: &str) -> ForegroundHold {
+    fn hold(&self, _volume_id: &VolumeId) -> ForegroundHold {
         ForegroundHold::none()
     }
 }

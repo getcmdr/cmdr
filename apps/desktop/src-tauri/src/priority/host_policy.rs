@@ -43,7 +43,7 @@ impl HostPolicy for AppHostPolicy {
             .filter_map(|listing| {
                 Some(OpenListing {
                     path: listing.path.to_native().ok()?,
-                    volume_id: listing.volume_id,
+                    volume_id: listing.volume_id.into_unswept(),
                 })
             })
             .collect()

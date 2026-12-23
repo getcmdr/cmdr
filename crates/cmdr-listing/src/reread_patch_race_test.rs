@@ -8,6 +8,7 @@
 //! Each test holds a read open on a gate, patches the listing while it waits,
 //! then lets it land: no timing, so the race is the same on every OS.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
@@ -581,7 +582,7 @@ async fn a_respell_also_rechecks_what_was_patched_while_it_read() {
             listing.id().to_owned(),
             dir.clone(),
         );
-        tokio::spawn(async move { inner.respell_listing(volume_id, listing_id, dir).await })
+        tokio::spawn(async move { inner.respell_listing(test_volume_id(&volume_id), listing_id, dir).await })
     };
     wait_until_async(Duration::from_secs(5), "the respell to start reading", || {
         volume.started() == 1
@@ -697,7 +698,7 @@ async fn a_file_added_while_a_backend_read_the_directory_stays_after_its_replace
     let (engine, volume_id, dir, volume) = register("race-replaced", Vec::new());
     volume.put(entry(&dir, "alpha"));
     let listing = listing(&engine, &volume_id, &dir, vec![entry(&dir, "alpha")], "race-replaced");
-    let read = engine.begin_directory_read(&volume_id, &dir);
+    let read = engine.begin_directory_read(&test_volume_id(&volume_id), &dir);
     volume.put(entry(&dir, "bravo"));
     engine.observe_children(
         &listing.listing_id(),
@@ -707,7 +708,7 @@ async fn a_file_added_while_a_backend_read_the_directory_stays_after_its_replace
 
     // The backend read before bravo existed.
     engine.directory_changed(
-        &volume_id,
+        &test_volume_id(&volume_id),
         &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha")],
@@ -740,7 +741,7 @@ fn an_undated_replaced_lands_as_of_its_arrival() {
     );
 
     engine.directory_changed(
-        &volume_id,
+        &test_volume_id(&volume_id),
         &dir,
         DirectoryChange::Replaced {
             entries: vec![entry(&dir, "alpha"), entry(&dir, "bravo")],

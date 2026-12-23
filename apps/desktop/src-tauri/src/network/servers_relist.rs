@@ -80,7 +80,7 @@ impl AppServersList {
     /// as the listing host seam hands it back: what a change is reported under.
     fn shown_at(&self) -> Vec<AppPathBuf> {
         let mut paths: Vec<AppPathBuf> = crate::listing_host::listings()
-            .open_listing_paths(self.volume_id.as_str())
+            .open_listing_paths(&self.volume_id)
             .into_iter()
             .filter(|path| {
                 matches!(

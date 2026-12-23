@@ -5,6 +5,7 @@
 //! the mount table's is `listing_host/mounts.rs`. What the FSEvents watch, as the
 //! first observer, hears relative to the cache is `lifecycle_order_test.rs`'s.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -22,22 +23,27 @@ use cmdr_listing::host::{ListingIndex, ListingVolumes, Unregistered};
 async fn app_volumes_answer_from_the_volume_registry() {
     let volume_id = unique_test_id("adapter-volumes");
     get_volume_manager().register(
-        &cmdr_fs::testing::test_volume_id(&volume_id),
+        &test_volume_id(&volume_id),
         Arc::new(InMemoryVolume::new("Adapter")) as Arc<dyn Volume>,
     );
 
-    assert!(AppVolumes.get(&volume_id).is_some(), "a registered volume serves");
-    let resolved = AppVolumes.resolve_local_only(&volume_id, cmdr_fs::app_path!("/folder"));
+    assert!(
+        AppVolumes.get(&test_volume_id(&volume_id)).is_some(),
+        "a registered volume serves"
+    );
+    let resolved = AppVolumes.resolve_local_only(&test_volume_id(&volume_id), cmdr_fs::app_path!("/folder"));
     assert!(resolved.volume.is_some() && !resolved.is_routed());
-    let resolved = AppVolumes.resolve(&volume_id, cmdr_fs::app_path!("/folder")).await;
+    let resolved = AppVolumes
+        .resolve(&test_volume_id(&volume_id), cmdr_fs::app_path!("/folder"))
+        .await;
     assert!(resolved.volume.is_some() && !resolved.is_routed());
 
     get_volume_manager().unregister(&volume_id);
-    assert!(AppVolumes.get(&volume_id).is_none());
+    assert!(AppVolumes.get(&test_volume_id(&volume_id)).is_none());
     assert!(
         matches!(
             AppVolumes
-                .unregistered(&volume_id, cmdr_fs::app_path!("/no/such/mount"))
+                .unregistered(&test_volume_id(&volume_id), cmdr_fs::app_path!("/no/such/mount"))
                 .await,
             Unregistered::Gone
         ),
@@ -55,8 +61,8 @@ fn the_app_index_leaves_a_volume_it_never_indexed_alone() {
         FileEntry::test_row("a.txt", "/a.txt", false, false),
     ];
 
-    AppListingIndex.enrich(&volume_id, &mut entries);
-    AppListingIndex.verify_directory(&volume_id, cmdr_fs::app_path!("/"));
+    AppListingIndex.enrich(&test_volume_id(&volume_id), &mut entries);
+    AppListingIndex.verify_directory(&test_volume_id(&volume_id), cmdr_fs::app_path!("/"));
 
     assert!(
         entries

@@ -9,6 +9,7 @@
 //! reader lists through `Volume`, which doesn't hold it.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -197,7 +198,10 @@ async fn the_listing_oracle_declines_a_decorated_repo_listing() {
 
     assert!(
         crate::listing_host::listings()
-            .authoritative_listing(crate::file_system::volume::DEFAULT_VOLUME_ID, &app(&repo))
+            .authoritative_listing(
+                &test_volume_id(crate::file_system::volume::DEFAULT_VOLUME_ID),
+                &app(&repo)
+            )
             .is_none()
     );
 }
@@ -232,7 +236,7 @@ async fn the_listing_oracle_declines_an_unrouted_path_under_the_row() {
 
     assert!(
         crate::listing_host::listings()
-            .authoritative_listing(volume_id, &app(&inside))
+            .authoritative_listing(&test_volume_id(volume_id), &app(&inside))
             .is_none(),
         "an unconfirmed view path is never answered from the cache"
     );

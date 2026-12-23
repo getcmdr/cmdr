@@ -22,7 +22,7 @@ in-memory test fixture. Callers never touch the filesystem directly; they call `
   `smb_volume_id`, `mtp_device_id`, `is_legacy_volume_id`). Which constructor a macOS mount goes through is
   `crate::volumes::ids`; the Linux twin is the Linux arm's `volume_id_for_mount`
 - **`manager.rs`** (+ `manager/roots.rs`): `VolumeManager`: thread-safe `RwLock<HashMap>` registry; supports a default
-  volume. Registering takes a `VolumeId` and every answer names a volume by one; lookups take text, since they can only
+  volume. Registering takes a `VolumeId` and every answer names a volume by one; lookups take an id or its text, since they can only
   find what was registered. Also holds the process-wide instance and its `get_volume_manager()` accessor. `roots.rs` holds the mount-root
   set each entry owns and the promotion rules over it
 - **`backends/`**: what a caller reaching a backend crate from the app still has to know, and no backend: every one is a crate, imported by crate name at its call sites. See `backends/CLAUDE.md`.

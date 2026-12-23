@@ -14,6 +14,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -30,10 +31,7 @@ async fn a_pane_entered_with_enter_is_found_at_the_url_changes_are_reported_unde
     let device = test_support::connect_virtual_device().await;
     let volume = Arc::new(test_support::volume_for(&device, None).await);
     let volume_id = format!("{}:{}", device.id, device.storage_id);
-    get_volume_manager().register(
-        &cmdr_fs::testing::test_volume_id(&volume_id),
-        Arc::clone(&volume) as Arc<dyn Volume>,
-    );
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&volume) as Arc<dyn Volume>);
 
     // What Enter on the `Documents` row navigates to: the row's own path.
     let root_rows = volume
@@ -69,7 +67,7 @@ async fn a_pane_entered_with_enter_is_found_at_the_url_changes_are_reported_unde
         .expect("a canonical MTP URL")
         .to_owned();
     let found: Vec<String> = listings()
-        .listings_for_path_on_volume(&volume_id, &reported)
+        .listings_for_path_on_volume(&test_volume_id(&volume_id), &reported)
         .iter()
         .map(|id| id.as_str().to_string())
         .collect();
@@ -92,10 +90,7 @@ async fn a_pane_opened_at_the_url_answers_the_oracle_at_the_inner_path() {
     let device = test_support::connect_virtual_device().await;
     let volume = Arc::new(test_support::volume_for(&device, None).await);
     let volume_id = format!("{}:{}", device.id, device.storage_id);
-    get_volume_manager().register(
-        &cmdr_fs::testing::test_volume_id(&volume_id),
-        Arc::clone(&volume) as Arc<dyn Volume>,
-    );
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(&volume) as Arc<dyn Volume>);
 
     let opened = format!("mtp://{}/{}/Documents", device.id, device.storage_id);
     let rows = volume
@@ -111,8 +106,10 @@ async fn a_pane_opened_at_the_url_answers_the_oracle_at_the_inner_path() {
         .entries(rows)
         .insert(listings(), "mtp-opened-at-url");
 
-    let answer =
-        listings().authoritative_listing(&volume_id, AppPath::from_normalized("/Documents").expect("canonical"));
+    let answer = listings().authoritative_listing(
+        &test_volume_id(&volume_id),
+        AppPath::from_normalized("/Documents").expect("canonical"),
+    );
     assert!(
         answer.is_some_and(|entries| entries.iter().any(|entry| entry.name == "report.txt")),
         "a walker asking at the inner path must be served the pane opened at the URL"

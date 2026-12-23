@@ -371,7 +371,7 @@ async fn a_saved_share_carries_its_place_on_the_share_list() {
         saved,
         vec![
             Some(SavedShareMeta {
-                volume_id: "smb-testnas-archive".to_string(),
+                volume_id: test_volume_id("smb-testnas-archive"),
                 status: ServerStatus::Connected,
                 account: Some(ShareListAccount::User {
                     username: "test_user_1".to_string()
@@ -379,7 +379,7 @@ async fn a_saved_share_carries_its_place_on_the_share_list() {
                 pinned: true,
             }),
             Some(SavedShareMeta {
-                volume_id: "smb-testnas-media".to_string(),
+                volume_id: test_volume_id("smb-testnas-media"),
                 status: ServerStatus::Saved,
                 account: Some(ShareListAccount::User {
                     username: "test_user_2".to_string()

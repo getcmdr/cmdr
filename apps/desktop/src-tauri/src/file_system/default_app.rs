@@ -176,7 +176,7 @@ pub(crate) fn listing_paths_reach_other_apps(listing_id: &str) -> bool {
     }
     crate::listing_host::listings()
         .location(&cmdr_listing::ListingId::new(listing_id.to_string()))
-        .is_none_or(|(volume_id, _)| paths_reach_other_apps(&volume_id))
+        .is_none_or(|(volume_id, _)| paths_reach_other_apps(volume_id.as_str()))
 }
 
 /// `open-with-not-on-this-mac`: an "Open with" click on a file whose volume hands

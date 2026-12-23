@@ -292,13 +292,16 @@ fn refresh_listing_tags(
     if updates.is_empty() {
         return;
     }
-    let volume_id = state.volume_id.as_deref().unwrap_or("root");
+    let volume_id = state
+        .volume_id
+        .as_deref()
+        .map_or_else(cmdr_fs::volume::root_volume_id, cmdr_fs::volume::VolumeId::from_wire);
     let listings = crate::listing_host::listings();
     // The youngest listing showing the pane's folder, as the pane's own.
     let Ok(folder) = crate::app_text::parse_on_volume(&state.path) else {
         return;
     };
-    let showing = listings.listings_for_path_on_volume(volume_id, &folder);
+    let showing = listings.listings_for_path_on_volume(&volume_id, &folder);
     let listing = listings
         .summaries()
         .into_iter()

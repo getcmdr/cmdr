@@ -196,14 +196,14 @@ pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, cha
 
     crate::file_system::restic::snapshot_watch::directory_changed(volume_id, parent_path, &change);
 
-    listings().directory_changed(volume_id.as_str(), parent_path, change);
+    listings().directory_changed(volume_id, parent_path, change);
 }
 
 /// Every cached listing whose path `which` accepts, as `(volume id, path)`: what a
 /// settings change that alters what a listing SHOWS asks before it re-reads them
 /// ([`refresh_listings_where`]). Asks the listing cache, ❌ never a watcher registry:
 /// a pane can show a folder nothing subscribed to.
-pub(crate) fn listings_where(which: impl Fn(&AppPath) -> bool) -> Vec<(String, AppPathBuf)> {
+pub(crate) fn listings_where(which: impl Fn(&AppPath) -> bool) -> Vec<(VolumeId, AppPathBuf)> {
     let listings = listings();
     listings
         .summaries()
@@ -223,7 +223,7 @@ pub(crate) fn listings_where(which: impl Fn(&AppPath) -> bool) -> Vec<(String, A
 /// the panes without a manual reload. Over-selecting costs a re-read and nothing more.
 pub(crate) fn refresh_listings_where(which: impl Fn(&AppPath) -> bool) {
     for (volume_id, path) in listings_where(which) {
-        directory_changed(&VolumeId::from_wire(volume_id), &path, DirectoryChange::FullRefresh);
+        directory_changed(&volume_id, &path, DirectoryChange::FullRefresh);
     }
 }
 

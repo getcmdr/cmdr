@@ -4,6 +4,7 @@
 //! async streaming is in streaming.rs.
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -595,15 +596,15 @@ impl Inner {
     /// What a device backend asks when its event names an object the protocol alone
     /// can't place: "which of my storages is a pane showing?" Ids only, so nothing
     /// clones an open directory's entries to answer it.
-    pub(crate) fn volume_ids_with_listings(&self, prefix: &str) -> Vec<String> {
+    pub(crate) fn volume_ids_with_listings(&self, prefix: &str) -> Vec<VolumeId> {
         // Recover rather than answer empty: an empty answer reads as "no pane is
         // showing anything", which sends a device backend down the blanket-refresh
         // path for as long as the process lives.
         let cache = self.cache.read_ignore_poison();
 
-        let mut ids: Vec<String> = cache
+        let mut ids: Vec<VolumeId> = cache
             .values()
-            .filter(|listing| listing.volume_id.starts_with(prefix))
+            .filter(|listing| listing.volume_id.as_str().starts_with(prefix))
             .map(|listing| listing.volume_id.clone())
             .collect();
         ids.sort_unstable();
@@ -617,14 +618,14 @@ impl Inner {
     /// What a backend with nothing to subscribe to polls: one question per
     /// directory a pane shows. Paths only, so nothing clones an open
     /// directory's entries to answer it.
-    pub(crate) fn listing_paths_on_volume(&self, volume_id: &str) -> Vec<AppPathBuf> {
+    pub(crate) fn listing_paths_on_volume(&self, volume_id: &VolumeId) -> Vec<AppPathBuf> {
         // Recover rather than answer empty, for the reason above: an empty
         // answer reads as "nothing is shown", which stops the poller.
         let cache = self.cache.read_ignore_poison();
 
         let mut paths: Vec<AppPathBuf> = cache
             .values()
-            .filter(|listing| listing.volume_id == volume_id)
+            .filter(|listing| listing.volume_id == *volume_id)
             .map(|listing| listing.path.as_path().to_owned())
             .collect();
         paths.sort_unstable();

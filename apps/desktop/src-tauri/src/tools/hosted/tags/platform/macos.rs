@@ -1,6 +1,7 @@
 //! macOS writes Finder tags: extended attributes through `Volume`, journaled, and the open panes' rows
 //! refreshed.
 
+use cmdr_fs::volume::VolumeId;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::pin::Pin;
@@ -119,8 +120,9 @@ fn refresh_open_panes<'a>(volume_id: &str, paths: impl Iterator<Item = &'a str>)
             folder.1.push(path);
         }
     }
+    let volume_id = VolumeId::from_wire(volume_id);
     for (_, (folder, rows)) in by_folder {
-        refresh_rows(volume_id, &folder, rows);
+        refresh_rows(&volume_id, &folder, rows);
     }
 }
 
