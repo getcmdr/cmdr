@@ -8,7 +8,6 @@
     "agent <-> tools",
     "ai <-> managed_policy",
     "app_lifecycle <-> background",
-    "app_text <-> file_system",
     "background <-> licensing",
     "background <-> reveal",
     "background <-> tools",
