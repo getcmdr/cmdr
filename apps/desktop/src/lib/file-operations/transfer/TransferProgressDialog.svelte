@@ -25,7 +25,7 @@
     import DirectionIndicator from './DirectionIndicator.svelte'
     import { conflictDialogWidthStyle, conflictTitle, deriveTransferLabel } from './transfer-dialog-utils'
     import ScanPhaseBody from './ScanPhaseBody.svelte'
-    import { scanFileTotal } from '../scan-progress'
+    import { checkingFilesText, scanFileTotal } from '../scan-progress'
     import TransferConflictDialog from './TransferConflictDialog.svelte'
     import { createTransferProgressState } from './transfer-progress-state.svelte'
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
@@ -829,7 +829,13 @@
                 {#if !isPaused}
                     <Spinner size="sm" />
                 {/if}
-                <span>{tString('fileOperations.transferProgress.stageScanning')}</span>
+                <span
+                    >{checkingFilesText({
+                        countedBefore: scan.countedBefore,
+                        filesFound: scan.filesFound,
+                        total: scan.expectedFilesTotal,
+                    }) ?? tString('fileOperations.transferProgress.stageScanning')}</span
+                >
             </div>
 
             <div class="scan-wait-section">

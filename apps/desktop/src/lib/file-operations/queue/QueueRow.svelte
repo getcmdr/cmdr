@@ -13,7 +13,7 @@
     import TransferProgressReadout from '../TransferProgressReadout.svelte'
     import RollbackConfirmDialog from '../RollbackConfirmDialog.svelte'
     import ScanPhaseBody from '../transfer/ScanPhaseBody.svelte'
-    import { scanFileTotal } from '../scan-progress'
+    import { checkingFilesText, scanFileTotal } from '../scan-progress'
     import { stallIncidentFor, stallNoticeFor, waitLineFor } from '../transfer/transfer-stall'
     import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
     import {
@@ -698,6 +698,11 @@
                 {waitLine}
                 fileTotal={scanFileTotal({ indexed: progress.expectedFilesTotal ?? null })}
                 countsItems={snapshot.operationType === 'attributes'}
+                checking={checkingFilesText({
+                    countedBefore: progress.countedBefore ?? false,
+                    filesFound: progress.filesDone,
+                    total: progress.expectedFilesTotal ?? null,
+                })}
             />
         </div>
     {/if}

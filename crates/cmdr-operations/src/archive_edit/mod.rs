@@ -53,16 +53,19 @@ mod edit_error;
 mod engine;
 mod fresh_7z;
 mod fresh_compress;
+mod fresh_listing;
 mod fresh_openable;
 mod fresh_pipeline;
 mod fresh_plan;
 mod fresh_publish;
 mod fresh_rows;
 mod fresh_sidecars;
+mod fresh_spool;
 mod fresh_validate;
 mod fresh_zip;
 mod left_out;
 mod move_out;
+mod off_thread;
 mod outage_wait;
 mod own_archive;
 mod remote;
@@ -82,8 +85,6 @@ mod test_support;
 
 #[cfg(test)]
 mod compress_7z_tests;
-#[cfg(test)]
-mod compress_check_tests;
 #[cfg(test)]
 mod compress_encrypted_tests;
 #[cfg(test)]

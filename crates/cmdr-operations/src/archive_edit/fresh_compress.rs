@@ -30,15 +30,18 @@ use super::super::types::{
 use super::super::unopenable_archive::may_ask;
 use super::edit_error::EditError;
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal};
-use super::fresh_openable::{Asker, off_thread, settle};
+use super::fresh_listing::PlanProgress;
+use super::fresh_openable::{Asker, settle};
 use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, pipeline_failure, volume_write_error};
-use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
+use super::fresh_plan::{FreshPlan, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
 use super::fresh_sidecars::SidecarWork;
+use super::fresh_spool::PausableSpoolStream;
 use super::fresh_validate::{refuse_unholdable_folder_of, validate_stage};
 use super::fresh_zip::HeldXattrs;
 use super::left_out::LeftOut;
+use super::off_thread::off_thread;
 use super::outage_wait::{Next, StepError, wait_out};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
@@ -46,45 +49,6 @@ use cmdr_fs::volume::{
     WriteMode,
 };
 use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
-
-struct PausableSpoolStream {
-    inner: Box<dyn VolumeReadStream>,
-    state: Arc<WriteOperationState>,
-}
-
-impl VolumeReadStream for PausableSpoolStream {
-    fn next_chunk(&mut self) -> Pin<Box<dyn Future<Output = Option<Result<Vec<u8>, VolumeError>>> + Send + '_>> {
-        Box::pin(async move {
-            if self.state.stop_or_park_async().await {
-                return Some(Err(VolumeError::Cancelled("fresh ZIP upload cancelled".into())));
-            }
-            self.inner.next_chunk().await
-        })
-    }
-
-    fn total_size(&self) -> StreamLength {
-        self.inner.total_size()
-    }
-
-    fn bytes_read(&self) -> u64 {
-        self.inner.bytes_read()
-    }
-
-    /// This operation's own Cancel and pause, for a destination that buffers
-    /// ahead of this stream (S3).
-    fn stop_signal(&self) -> cmdr_fs::volume::ScanStop {
-        cmdr_fs::volume::ScanStop::new(Arc::clone(&self.state) as Arc<dyn cmdr_fs::volume::ScanStopSignal>)
-    }
-
-    fn modified_at(&self) -> Option<std::time::SystemTime> {
-        self.inner.modified_at()
-    }
-
-    /// The source's own metadata, so a destination that stores it keeps it.
-    fn metadata(&self, wanted: cmdr_fs::metadata::MetadataClasses) -> cmdr_fs::metadata::CarriedMetadata {
-        self.inner.metadata(wanted)
-    }
-}
 
 #[allow(
     clippy::too_many_arguments,
@@ -210,6 +174,7 @@ pub(super) async fn start(
             // What the source keeps warm for this transfer, held until it settles
             // (`Volume::hold_for_transfer`).
             let _source_hold = source_volume.hold_for_transfer();
+            let preview = ops.manager().claimed_preview_of(&op_id);
 
             if super::super::scan_bridge::await_claimed_preview(
                 &ops,
@@ -226,6 +191,7 @@ pub(super) async fn start(
                 return;
             }
 
+            let counted_before = preview.and_then(|id| files_the_dialog_counted(&state, &id, &source_paths));
             super::super::journal::open_compress_op(
                 state.scope(),
                 &op_id,
@@ -241,6 +207,9 @@ pub(super) async fn start(
                 WriteOperationType::Compress,
                 Duration::from_millis(progress_interval_ms),
             ));
+            if let Some(files) = counted_before {
+                hooks.counted_before(files);
+            }
             let asker = Asker {
                 manager: Arc::clone(ops.manager()),
                 events: Arc::clone(&events),
@@ -482,6 +451,20 @@ async fn run(
         asked: runs.openable.asked(),
         made: (target.archive_path, !target.replace_existing),
     })
+}
+
+/// How many files the dialog's count found, when it finished, and lets go of the rest of what it
+/// found: the walk reads everything again (`DETAILS.md` § "Compress"), and a big selection's
+/// count takes a lot of memory.
+fn files_the_dialog_counted(state: &WriteOperationState, preview_id: &str, source_paths: &[AppPathBuf]) -> Option<u64> {
+    let stores = state.scope().stores();
+    let counted = stores
+        .previews()
+        .take_cached_transfer_scan_at(preview_id, source_paths, state.os_junk)?;
+    let files = counted.file_count as u64;
+    // Freeing millions of rows takes a while too.
+    drop(state.scope().host().runtime().spawn_blocking(move || drop(counted)));
+    Some(files)
 }
 
 /// How a compress that published its archive went.

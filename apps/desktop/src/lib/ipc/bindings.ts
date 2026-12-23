@@ -33215,6 +33215,12 @@ export type WriteProgressEvent = {
   // Pairs with `expected_files_total`. See its doc.
   expectedBytesTotal?: number | null
   /**
+   *  The operation reads again what the confirmation dialog counted, and
+   *  `expected_files_total` is that count, so the UI says it's checking the
+   *  files rather than finding them.
+   */
+  countedBefore?: boolean
+  /**
    *  Live in-flight count + stall classification, from the transfer probe —
    *  or, for an operation that keeps no in-flight table (local copy, delete,
    *  trash), just the wait on a person. `None` means the operation is moving

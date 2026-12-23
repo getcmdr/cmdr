@@ -78,6 +78,8 @@ export interface ScanReadout {
    *  index doesn't cover every source. A denominator for `scanFileTotal`, ❌
    *  never a `filesTotal`: those mean what the scan concluded. */
   expectedFilesTotal: number | null
+  /** The dialog counted these files before, and `expectedFilesTotal` is what it found. */
+  countedBefore: boolean
 }
 
 export interface OperationSession extends OperationSessionCommands {
@@ -153,6 +155,7 @@ export interface OperationSession extends OperationSessionCommands {
 export function createOperationSession(operationId: string, fanout: OperationEventFanout): OperationSession {
   let snapshot = $state.raw<OperationSnapshot | null>(null)
   let scanExpectedFilesTotal = $state.raw<number | null>(null)
+  let scanCountedBefore = $state.raw(false)
   let progress = $state.raw<WriteProgressEvent | null>(null)
   let readout = $state.raw<TransferReadout | null>(null)
   let etaSecondsDisplay = $state.raw<Seconds | null>(null)
@@ -221,6 +224,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       scanBytesFound = event.bytesDone
       scanCurrentDir = event.currentDir ?? null
       scanExpectedFilesTotal = event.expectedFilesTotal ?? null
+      scanCountedBefore = event.countedBefore ?? false
       const rates = scanThroughput.push({
         timestampMs: Date.now(),
         files: event.filesDone,
@@ -450,6 +454,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
         filesPerSecond: waiting ? null : scanFilesPerSecond,
         bytesPerSecond: waiting ? null : scanBytesPerSecond,
         expectedFilesTotal: scanExpectedFilesTotal,
+        countedBefore: scanCountedBefore,
       }
     },
     get awaitingAnswer(): boolean {

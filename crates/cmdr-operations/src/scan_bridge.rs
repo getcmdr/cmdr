@@ -466,6 +466,7 @@ pub(super) fn emit_scan_progress(manager: &OperationManager, operation_id: &Oper
         bottleneck: None,
         expected_files_total: counts.expected_files_total,
         expected_bytes_total: counts.expected_bytes_total,
+        counted_before: false,
         activity: None,
         step: None,
         outgrew_totals: false,

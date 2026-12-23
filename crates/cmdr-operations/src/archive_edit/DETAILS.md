@@ -338,11 +338,26 @@ The readers are a setting (`SidecarReaders`), so tests run on any system.
   local and ADB listings carry the full `st_mode`, SFTP carries the type bits alone (its permission bits stay unset, so
   copies keep carrying no SFTP mode), and SMB and MTP report none, which never reads as special. Opening a FIFO blocks,
   and on SFTP it blocks the one `sftp-server` every operation on the volume shares. The walk reports itself as the
-  indeterminate `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed),
-  throttled to the progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume
-  it applies the same lexical containment rule; unrelated remote volume objects are not rejected merely because they
-  expose no inode API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and
-  refused, and a new name uses the backend's preferred spelling.
+  `Scanning` phase (files, directories, and bytes found so far, plus the directory being listed), throttled to the
+  progress interval, with one final unthrottled tally before `Compressing` starts. On one remote volume it applies the
+  same lexical containment rule; unrelated remote volume objects are not rejected merely because they expose no inode
+  API. One matching remote spelling is replaced under its stored name, several matches are ambiguous and refused, and a
+  new name uses the backend's preferred spelling.
+
+  **The walk reads what the dialog already counted, and says so** (#2348). It reads again because the plan has to hold
+  what's there now, with dates, modes, and identities the count doesn't keep. A folder of 600,000 files on a slow share
+  takes minutes, so:
+  - **The count moves inside a folder** (`fresh_listing.rs`). `list_folder` shows a listing's progress as it comes.
+    What's shown never goes back (`FoundSoFar`), not even when a dropped share makes a listing start over.
+  - **A cancel ends it there.** The listing gets the cancel too (a server's or phone's stops between round trips), and
+    one that doesn't listen, like a local disk's, goes on as a task of its own and finishes for nobody. ❌ Never drop
+    the read: a phone's session can't lose one halfway. A big folder is sorted off the shared threads for the same
+    reason (`in_tree_order`).
+  - **The dialog's count is the total** (`MutatorHooks::counted_before`, `WriteProgressEvent::counted_before`), so the
+    UI reads "Checking the files: 120,000 of 600,000". Only a finished count, only while no more files turn up than it
+    found, and only once the walk has gone on for a second, so an ordinary compress shows nothing new. Links and special
+    files are in the dialog's count and not in the walk's, so it can end a little short.
+  - Everything else the dialog found is freed as soon as that number is read (`files_the_dialog_counted`).
 
   When the compress will move its sources (`remember_originals`), the walk also takes each file's exact look, onto the
   same `PlannedEntry` the undo's journal reads, for the permanent delete that may follow: `../delete/DETAILS.md` §

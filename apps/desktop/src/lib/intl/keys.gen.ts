@@ -3585,6 +3585,7 @@ export type MessageKey =
   | 'fileOperations.s3Cost.infoLabel'
   | 'fileOperations.s3Cost.infoText'
   | 'fileOperations.s3Cost.line'
+  | 'fileOperations.scanPhase.checkingFiles'
   | 'fileOperations.scanPhase.fromLabel'
   | 'fileOperations.scanPhase.scanDir'
   | 'fileOperations.scanPhase.scanFile'

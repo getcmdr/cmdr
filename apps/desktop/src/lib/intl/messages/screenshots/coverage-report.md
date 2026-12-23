@@ -19,8 +19,8 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4862 / 7396 keys have a screenshot (66%):** 2417 direct (33%), 2171 representative (29%), and 274 not shown
-(4%). 2295 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
+**Total: 4864 / 7410 keys have a screenshot (66%):** 2417 direct (33%), 2173 representative (29%), and 274 not shown
+(4%). 2307 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | --------: | -----: | ----: | ----: |
@@ -39,7 +39,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | errors          |    237 |            573 |         0 |         0 |      0 |   810 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
 | fileExplorer    |    189 |             70 |        12 |       434 |      0 |   705 |   38% |
-| fileOperations  |    182 |            135 |        10 |       183 |      0 |   510 |   64% |
+| fileOperations  |    182 |            135 |        10 |       195 |      0 |   522 |   63% |
 | goToPath        |      5 |              7 |         0 |         2 |      0 |    14 |   86% |
 | indexing        |     39 |             13 |         0 |        17 |      0 |    69 |   75% |
 | licensing       |     53 |             36 |         1 |        26 |      0 |   116 |   78% |
@@ -62,7 +62,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | stateRecovery   |      0 |              0 |         0 |        55 |      0 |    55 |    0% |
 | suggestedOps    |     72 |              0 |        17 |        36 |      0 |   125 |   71% |
 | sync            |      0 |              0 |         0 |       166 |      0 |   166 |    0% |
-| transfer        |      2 |             35 |         0 |         0 |      0 |    37 |  100% |
+| transfer        |      2 |             37 |         0 |         0 |      0 |    39 |  100% |
 | ui              |     62 |              0 |         4 |        60 |      0 |   126 |   52% |
 | updates         |      6 |             30 |         0 |         0 |      0 |    36 |  100% |
 | viewer          |     25 |            123 |         0 |         0 |      0 |   148 |  100% |

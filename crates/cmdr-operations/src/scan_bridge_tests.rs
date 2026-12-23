@@ -732,6 +732,87 @@ async fn a_compress_confirmed_mid_scan_awaits_its_preview() {
     .await;
 }
 
+/// A compress reads the selection again, so what its dialog counted is the total of that reading,
+/// for as long as it holds: once more files turn up, the progress is a plain count again (#2348).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_compress_counts_against_what_its_preview_found_until_it_finds_more() {
+    use cmdr_fs::volume::Volume;
+    use cmdr_local::LocalVolume;
+
+    for (there_later, of_files) in [(&[][..], &[(2, Some(2))][..]), (&["src/late.txt"], &[(3, None)])] {
+        let engine = TestOperations::new();
+        let dir = TestDir::new("scanwait-compress-total");
+        let src = dir.join("src");
+        std::fs::create_dir_all(&src).expect("mkdir src");
+        let counted = [src.join("a.txt"), src.join("b.txt")];
+        for file in &counted {
+            std::fs::write(file, b"notes").expect("a file");
+        }
+        let source_volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
+            "src",
+            dir.to_path_buf(),
+            crate::host::testing::pane_order_host(),
+        ));
+        let preview_id = unique("preview");
+        register_in_flight(&engine, &preview_id);
+        let sources = crate::testing::local_sources(&source_volume, &["src"]);
+        let events = Arc::new(CollectorEventSink::new());
+        engine
+            .compress_start(
+                Arc::clone(&events) as Arc<dyn OperationEventSink>,
+                source_volume,
+                sources,
+                dir.join("bundle.zip"),
+                unique("lane"),
+                super::types::ConflictResolution::Overwrite,
+                0,
+                None,
+                Some(preview_id.clone()),
+                Initiator::User,
+            )
+            .await
+            .expect("start compress");
+        let result = completed_result(vec![src.clone()], &counted, &dir);
+        for late in there_later {
+            std::fs::write(dir.join(late), b"notes").expect("a later file");
+        }
+        engine
+            .stores()
+            .previews()
+            .settle_preview(&preview_id, ScanOutcome::Complete, Some(result));
+        wait_until_async(WAIT, "the compress to complete", || {
+            !events.complete.lock().expect("collector mutex").is_empty()
+        })
+        .await;
+
+        let progress = events.progress.lock().expect("collector mutex");
+        let checked: Vec<_> = progress
+            .iter()
+            .filter(|event| event.phase == super::types::WriteOperationPhase::Scanning)
+            .map(|event| (event.files_done, event.expected_files_total))
+            .collect();
+        assert_eq!(checked.last(), of_files.last(), "{checked:?}");
+        assert!(
+            checked
+                .iter()
+                .all(|(done, total)| total.is_none_or(|total| *done as u64 <= total)),
+            "never past its end: {checked:?}"
+        );
+        assert!(
+            progress
+                .iter()
+                .all(|event| event.counted_before == event.expected_files_total.is_some())
+        );
+        assert!(
+            matches!(
+                engine.stores().previews().poll_claim(&preview_id),
+                Some(ScanOutcome::Cancelled)
+            ),
+            "the dialog's count is gone, not kept till it goes stale"
+        );
+    }
+}
+
 // ============================================================================
 // Leaks
 // ============================================================================

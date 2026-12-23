@@ -50,6 +50,7 @@ fn copying(id: &str, done: u64, total: u64) -> WriteProgressEvent {
         expected_bytes_total: None,
         activity: None,
         step: None,
+        counted_before: false,
         outgrew_totals: false,
         size_estimate: None,
     }

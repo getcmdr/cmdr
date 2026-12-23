@@ -84,6 +84,11 @@ pub struct WriteProgressEvent {
     /// Pairs with `expected_files_total`. See its doc.
     #[serde(default)]
     pub expected_bytes_total: Option<u64>,
+    /// The operation reads again what the confirmation dialog counted, and
+    /// `expected_files_total` is that count, so the UI says it's checking the
+    /// files rather than finding them.
+    #[serde(default)]
+    pub counted_before: bool,
     /// Live in-flight count + stall classification, from the transfer probe —
     /// or, for an operation that keeps no in-flight table (local copy, delete,
     /// trash), just the wait on a person. `None` means the operation is moving

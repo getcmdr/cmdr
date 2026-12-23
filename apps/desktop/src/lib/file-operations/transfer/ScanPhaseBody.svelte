@@ -40,6 +40,9 @@
          *  will change). The tally then says one number, "12 items", ❌ never "0 B / 12 files / 3
          *  folders", where the folders would count twice. */
         countsItems?: boolean
+        /** "Checking the files: 120,000 of 600,000" (`checkingFilesText`). The row says it in
+         *  place of its tallies; the dialog says it in its banner, above this. */
+        checking?: string | null
     }
 
     const {
@@ -56,6 +59,7 @@
         waitLine = null,
         fileTotal = null,
         countsItems = false,
+        checking = null,
     }: Props = $props()
 
     const isCompact = $derived(density === 'compact')
@@ -76,7 +80,9 @@
 
 <!-- Running tallies -->
 <div class="scan-wait-stats type-small" class:compact={isCompact}>
-    {#if countsItems}
+    {#if isCompact && checking !== null}
+        <span class="scan-checking">{checking}</span>
+    {:else if countsItems}
         <div class="scan-stat">
             <span class="scan-value">{formatNumber(scanFilesFound)}</span>
             <span class="scan-label">{t('fileOperations.scanPhase.scanItem', { count: scanFilesFound })}</span>
@@ -194,6 +200,10 @@
     .scan-value {
         font-variant-numeric: tabular-nums;
         font-weight: var(--font-weight-medium);
+    }
+
+    .scan-checking {
+        font-variant-numeric: tabular-nums;
     }
 
     .scan-label {
