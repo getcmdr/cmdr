@@ -273,6 +273,38 @@ fn a_first_index_whose_ground_was_held_carries_on_when_it_comes_free() {
     cmdr_fs::testing::wait_until(LANDS_WITHIN, "the first index to finish", || drive.has_completed());
 }
 
+/// The same for a rescan that rebuilds the drive from scratch: it drops the completion
+/// marker before it walks, so turned off and on under it the drive starts over as a first
+/// index, and what holds its ground is a whole-volume rewrite rather than a walk.
+#[test]
+fn a_drive_turned_off_and_on_during_a_rebuild_carries_on_when_the_rebuild_ends() {
+    let drive = an_indexed_drive("cover-off-on-rebuild-test");
+    let gate = hold_a_rescan_open(&drive);
+    let ended = crate::indexing::lifecycle::phases::exits::count(drive.volume_id);
+
+    turn_off(&drive);
+    // What the rebuild's truncating start leaves behind.
+    let conn = IndexStore::open_write_connection(&drive.db_path()).expect("write conn");
+    conn.execute("DELETE FROM meta WHERE key = 'scan_completed_at'", [])
+        .expect("drop the completion marker");
+    // A folder it hadn't listed yet, so the drive has ground left to cover.
+    conn.execute("UPDATE entries SET listed_epoch = 0 WHERE is_directory = 1", [])
+        .expect("unlist the folders");
+    drop(conn);
+    turn_on(&drive);
+    cmdr_fs::testing::wait_until(LANDS_WITHIN, "the machine to run out of free ground", || {
+        crate::indexing::lifecycle::phases::exits::count(drive.volume_id) > ended
+    });
+    assert!(
+        !drive.has_completed(),
+        "precondition: the rebuild still holds the drive"
+    );
+
+    gate.release();
+    cmdr_fs::testing::wait_until(LANDS_WITHIN, "the first index to finish", || drive.has_completed());
+    assert!(drive.is_indexed(&drive.path("scope/found.txt")));
+}
+
 /// A walk that comes due while the drive's manager is out for something else waits for it
 /// to come back, instead of finding nobody and being dropped.
 #[test]

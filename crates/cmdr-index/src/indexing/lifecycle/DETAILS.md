@@ -222,7 +222,8 @@ resume. Four things wire it, and each is one line:
   (`completion_retry::wait_for_the_ground`), and the walk's ending resumes the volume through
   `rescan_request::run_if_owed`. Turning a drive off and straight back on during its first index gets here: the walk the
   stop cancelled still holds the ground the new machine wants, which would otherwise wait out the first minute. Anchor:
-  `cover::cold_drive_tests::off_on::a_first_index_whose_ground_was_held_carries_on_when_it_comes_free`.
+  `cover::cold_drive_tests::off_on::a_first_index_whose_ground_was_held_carries_on_when_it_comes_free`; a rebuild from
+  scratch holds it as a rewrite, `a_drive_turned_off_and_on_during_a_rebuild_carries_on_when_the_rebuild_ends`.
 - **Nudged** by the volume's own 30 s maintenance tick in `state/startup.rs`, which already carries
   `ClearAbandonedIfDue` for the same reason: a per-volume timer that dies with the writer channel, so ❌ nothing here
   invents a second scheduling concept.
