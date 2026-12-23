@@ -647,3 +647,34 @@ async fn a_link_that_spells_the_place_in_another_case_or_form_is_still_told() {
         assert!(rig.read(Right, name).await.is_some(), "{name} through {spelled}");
     }
 }
+
+/// A root reached through a link is the folder the link leads to: one inside the other side is
+/// refused, or the mirror would remove the files it's copying.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_root_that_is_a_link_into_the_other_side_is_refused() {
+    for apart in [false, true] {
+        let mut rig = both_on_this_machine(apart).await;
+        rig.file(Right, "sub/a.txt", b"the only copy").await;
+        symlink(rig.native(Right, "sub"), rig.native(Left, "way-in")).expect("a link to the other side");
+        rig.left_root = rig.path(Left, "way-in");
+        let steps = vec![
+            rig.delete(Right, "sub/a.txt", SyncDeleteHow::Permanent).await,
+            rig.copy(Left, "a.txt", false).await,
+        ];
+        let events = std::sync::Arc::new(CollectorEventSink::new());
+
+        let started = rig
+            .engine
+            .start_sync(
+                std::sync::Arc::clone(&events) as _,
+                rig.plan(steps),
+                cmdr_operation_log::types::Initiator::User,
+            )
+            .await;
+
+        assert!(
+            matches!(started, Err(WriteOperationError::DestinationInsideSource { .. })),
+            "volumes apart: {apart}"
+        );
+    }
+}

@@ -3015,8 +3015,9 @@ clash inside such a folder counts as `TargetChanged` (`clashes_inside`), since t
 without a reason is in `files_skipped` alone (a link back up its own path). WHICH items is #261's.
 
 **The start's refusals are the engine's last line of defence** (the app's `cmdr-sync` guards run first): an unregistered
-volume; roots where one is or holds the other on the same storage (the same volume, or two with a `local_path()`),
-compared by root and folded names (`DestinationInsideSource`: a mirror would delete what it just copied); a root a route
+volume; roots where one is or holds the other on the same storage (the same volume, or two whose paths are both this
+machine's own), compared by root and folded names, as given and where they really are (`Volume::resolved_path`: a root
+can be reached through a link) (`DestinationInsideSource`: a mirror would delete what it just copied); a root a route
 serves (`ReadOnlyDevice`: a zip, a repo's `.git`, a restic snapshot); a side the run writes to that takes no writes
 (`DestinationNotWritable`); a step or set-aside path that isn't plain names under its root (`InvalidName`, so no delete
 reaches outside its root); a trash on a side with no trash (`TrashNotSupported`); and the home folder or a folder

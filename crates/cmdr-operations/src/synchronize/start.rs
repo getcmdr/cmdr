@@ -21,7 +21,7 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::super::target_binding::ExpectedTargets;
-use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
+use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
 use super::super::twin_names::refuse_shared_source_names;
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
 use super::parts::{PartKind, Parts};
@@ -70,7 +70,7 @@ impl crate::Operations {
     ) -> Result<SyncStarted, WriteOperationError> {
         let left = self.sync_volume(&run, SyncSide::Left).await?;
         let right = self.sync_volume(&run, SyncSide::Right).await?;
-        refuse_overlapping_roots(&run, &left, &right)?;
+        refuse_overlapping_roots(&run, &left, &right).await?;
         let plan = plan_of(&run, |side| match side {
             SyncSide::Left => left.namer(),
             SyncSide::Right => right.namer(),
@@ -297,21 +297,28 @@ fn unit_path(root: &AppPath, replacement: Option<&str>) -> Result<Option<AppPath
 }
 
 /// Refuses a run whose roots are one folder, or one inside the other, on the same
-/// storage: the same volume, or two volumes on this machine's own file system
-/// (both have a `local_path()`, so their paths share one namespace). Names
+/// storage: the same volume, or two whose paths are both this machine's own
+/// (`share_one_namespace`). Compared as given and as they really are
+/// (`Volume::resolved_path`), since a root may be reached through a link. Names
 /// compare folded (`fold_name`: Unicode form and case), so a case-insensitive
 /// volume can't slip `/L` past `/l/sub`; on a case-sensitive one that refuses a
 /// pair that differs only in case, the safe mistake. Typed as the copy's own
 /// `DestinationInsideSource`: a mirror would delete what it just copied.
-fn refuse_overlapping_roots(
+async fn refuse_overlapping_roots(
     run: &SyncRun,
     left: &Arc<dyn Volume>,
     right: &Arc<dyn Volume>,
 ) -> Result<(), WriteOperationError> {
-    let same_storage = run.left_volume_id == run.right_volume_id
-        || Arc::ptr_eq(left, right)
-        || (left.local_path().is_some() && right.local_path().is_some());
-    if same_storage && roots_overlap(&run.left_root, &run.right_root) {
+    if run.left_volume_id != run.right_volume_id && !share_one_namespace(left, right) {
+        return Ok(());
+    }
+    let real_left = left.resolved_path(&run.left_root).await;
+    let real_right = right.resolved_path(&run.right_root).await;
+    let (real_left, real_right) = (
+        real_left.as_deref().unwrap_or(&run.left_root),
+        real_right.as_deref().unwrap_or(&run.right_root),
+    );
+    if roots_overlap(&run.left_root, &run.right_root) || roots_overlap(real_left, real_right) {
         return Err(WriteOperationError::DestinationInsideSource {
             source: failed_path_text(&run.left_root),
             destination: failed_path_text(&run.right_root),
