@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use super::name::{MAX_ENTRY_PATH_BYTES, SanitizedName, sanitize_entry_name};
 use super::name_decode::UndecodedName;
 use super::raw::{RawEntry, XattrBudget};
-use super::tar::{TarMember, Unreadable};
+use super::tar::{Stored, TarMember, Unreadable};
 
 /// An entry that is another entry's file.
 pub(super) struct HardLink {
@@ -40,8 +40,10 @@ impl HardLink {
 
 /// The contents one or more names share, as an inode has them.
 struct Contents {
-    data_offset: Result<u64, Unreadable>,
+    data: Result<Stored, Unreadable>,
     size: Option<u64>,
+    /// What the archive holds of them, less than their size for a sparse file.
+    stored: u64,
     is_symlink: bool,
     /// The entry that brought them in, whose xattrs are theirs.
     entry: usize,
@@ -93,8 +95,9 @@ pub(super) fn resolve(
             continue;
         }
         let own = Contents {
-            data_offset: member.data_offset,
+            data: member.data.clone(),
             size: entry.size,
+            stored: entry.compressed_size,
             is_symlink: entry.is_symlink,
             entry: index,
         };
@@ -105,10 +108,11 @@ pub(super) fn resolve(
         let at = match target {
             // The file's own data again, or a size with none behind it that
             // passed for data: the file's stays, which is right either way.
-            Some(at) if contents[at].data_offset.is_ok() && contents[at].size == own.size => Some(at),
-            Some(at) if has_data && own.data_offset.is_ok() && !contents[at].is_symlink => {
-                contents[at].data_offset = own.data_offset;
+            Some(at) if contents[at].data.is_ok() && contents[at].size == own.size => Some(at),
+            Some(at) if has_data && own.data.is_ok() && !contents[at].is_symlink => {
+                contents[at].data = own.data;
                 contents[at].size = own.size;
+                contents[at].stored = own.stored;
                 Some(at)
             }
             _ if has_data => {
@@ -145,9 +149,9 @@ pub(super) fn resolve(
         let (entry, member) = &mut entries[index];
         entry.xattrs.extend(borrowed);
         entry.size = shared.and_then(|shared| shared.size);
-        entry.compressed_size = entry.size.unwrap_or(0);
+        entry.compressed_size = shared.map_or(0, |shared| shared.stored);
         entry.is_symlink = shared.is_some_and(|shared| shared.is_symlink);
-        member.data_offset = shared.map_or(Err(Unreadable::LeadsNowhere), |shared| shared.data_offset);
+        member.data = shared.map_or(Err(Unreadable::LeadsNowhere), |shared| shared.data.clone());
     }
 }
 

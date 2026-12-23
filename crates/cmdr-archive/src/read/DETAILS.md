@@ -717,6 +717,29 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
 GNU tar 1.35 and bsdtar 3.7.2 (Linux, 2026-12-23) were the oracle, on hand-made tars. They disagree on a global `size`:
 GNU tar and POSIX apply it, bsdtar passes over global headers.
 
+## Sparse files in a tar (`tar_sparse.rs`)
+
+`tar -S`, and bsdtar without being asked, store a sparse file (a disk image, a database) without its holes: the pieces
+between them end to end, and a map of where each goes. `Stored::sparse` holds the map (`SparseMap`), and `unpacked` puts
+the holes back on every route: the direct read of a plain tar, the prefix decode, and the one-pass extract. Read without
+it, every byte after the first hole is in the wrong place, with no word about it.
+
+- **Four spellings, all checked against what the tools wrote** (`test-fixtures/tar-sparse/`): GNU tar's own headers
+  (type `S`, four pieces in the header and 21 in each block after it), and `GNU.sparse.*` pax records in versions 0.0 (a
+  record for each number), 0.1 (one record), and 1.0 (at the start of the data, in decimal lines; what GNU tar's posix
+  format and bsdtar write). 0.1 and 1.0 put the file's name in `GNU.sparse.name` and a made-up one in `path`.
+- **`TarInput` turns a GNU sparse header into a regular one** whose data starts with the map's other blocks, so all four
+  read alike, and the `tar` crate's own sparse reading (0.4.47) never runs: it drops each piece off the front of a list,
+  so listing a 5 MB `.tar.gz` with 1.9 million empty ones in a sidecar took over a minute (2026-12-23).
+- **A map has to add up, or its file is unreadable** (`Unreadable::DamagedMap`), ❌ never a guess: pieces in order and
+  apart, each but the last a whole number of blocks, the last ending where the file does, and their sum what's stored.
+  Every writer ends the map at the file's end, with an empty piece if it has to, so a map that lost its tail shows.
+- **Sizes**: the listing, the space check, and every limit take the whole size, holes included, since a copy writes the
+  zeros. `compressed_size` is what's stored, which is how `extract_archive` tells a bomb by its ratio.
+- **`tar_sparse::MAX_SEGMENTS`** (4,000,000 pieces, 64 MB) caps the maps of one archive, `TooLarge` past it.
+- Not known: star's and Solaris's spellings (`SCHILY.realsize`, `SUN.holesdata`). Type `S` without GNU's magic is
+  unreadable. A sidecar (`._x`) stored sparse stays an ordinary file.
+
 ## Hard links in a tar (`tar_links.rs`, `tar_input.rs`)
 
 A tar stores a file's data once, under the first of its names; each further name is an entry of type `1` that holds a
@@ -747,7 +770,7 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
 - **Xattrs** come from the target when the link has none (GNU tar records them once; bsdtar repeats them), within the
   same `XattrBudget`. Mode and date are the link entry's own, which both tools copy from the file.
 - **Limits.** Each name counts at the full size, in the scan, the space check, and `extract_archive`'s byte limit, since
-  each lands as its own file. `compressed_size` is the size too, as for every tar entry: 0 would make one link to a big
+  each lands as its own file. `compressed_size` is what the archive holds of the target: 0 would make one link to a big
   file look like a bomb by its ratio. Sums saturate.
 
 **In a one-pass extract** the target's bytes pass once, for however many wanted names. `tar_links::passes` plans it
@@ -918,6 +941,9 @@ sidecar pairing, a traversal still quarantined, and two names that decode alike 
 the one-pass extract's order, passes, and released names.
 
 `tar_pax_test.rs` pins § "What a tar's headers say", all on hand-made tars (`tar_fixtures.rs`).
+
+`tar_sparse_test.rs` pins § "Sparse files in a tar" on tars GNU tar and bsdtar wrote (`test-fixtures/tar-sparse/`,
+provenance on `written_by_tools`), and damaged and hostile maps on hand-made ones.
 
 `tar_encodings_test.rs` pins the recognized encodings on tars GNU tar wrote (`test-fixtures/tar-names/`, listing, reads,
 and the one-pass extract), and that no name in `name_lists.rs` that reads right without the detector reads wrong with

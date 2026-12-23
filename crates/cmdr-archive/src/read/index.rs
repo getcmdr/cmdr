@@ -197,7 +197,7 @@ impl EntryStore {
     /// [declared length](Self::declared_length).
     fn unsized_member_error(&self, inner: &str) -> ArchiveError {
         if let EntryStore::Tar(store) = self
-            && let Err(why) = store.data_offset(inner)
+            && let Err(why) = store.data(inner)
         {
             return why;
         }
