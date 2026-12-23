@@ -98,8 +98,9 @@ async fn serve_connection<R, S>(
     log::debug!(target: "mcp::socket", "MCP socket: an agent disconnected");
 }
 
-// The test client speaks to a Unix socket; the pipe's listener has no client here.
+// The create lands at a real path under `/`.
 #[cfg(all(test, unix))]
 mod credit_tests;
+// The test client speaks to a Unix socket; the pipe's listener has no client here.
 #[cfg(all(test, unix))]
 mod tests;
