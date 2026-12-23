@@ -76,6 +76,7 @@ pub(in crate::indexing) use subtree::{ReconcileSummary, reconcile_subtree};
 use dir_read::read_fs_children_via_read_dir;
 use events::origin_dir;
 
+use rescan::due::StillOwed;
 /// The shallow-anchor sweep window, re-exported for its out-of-module users:
 /// `manager::resume_or_scan` reseeds it from `meta` at index start,
 /// `scan_completion` restarts it whenever a full walk finishes, and `queries`
@@ -155,6 +156,9 @@ pub struct EventReconciler {
     /// an empty set and drop nothing while a rescan is in flight. Also the seam
     /// the held-hourglass tier reads. `None` when no rescan runs.
     active_rescan_path: Arc<Mutex<Option<PathBuf>>>,
+    /// Ground in neither of the two above that still isn't caught up. Only a reader
+    /// outside the loop asks (`rescan/due.rs`). Shared with spawned rescan tasks.
+    still_owed: Arc<Mutex<StillOwed>>,
     /// Per-subtree rescan throttle (leading + trailing, cost-proportional window).
     /// Caps a hard-churning subtree to at most one reconcile per window, so a
     /// folder's size stays bounded-fresh without re-walking continuously. Shared with
@@ -230,6 +234,8 @@ struct RescanDrain {
     active: Arc<AtomicBool>,
     /// The path of the in-flight walk, for the removal-storm drop rule.
     active_path: Arc<Mutex<Option<PathBuf>>>,
+    /// What a finished or failed walk still owes a reader outside the loop.
+    still_owed: Arc<Mutex<StillOwed>>,
     /// The per-subtree throttle consulted at pick time and recorded on completion.
     throttle: Arc<Mutex<RescanThrottle>>,
     /// The volume's path space, so the walk resolves in the right one.
@@ -287,6 +293,7 @@ impl EventReconciler {
             pending_rescans: Arc::new(Mutex::new(HashSet::new())),
             rescan_active: Arc::new(AtomicBool::new(false)),
             active_rescan_path: Arc::new(Mutex::new(None)),
+            still_owed: Arc::default(),
             rescan_throttle: Arc::new(Mutex::new(RescanThrottle::new())),
             throttle,
             space,
@@ -318,7 +325,12 @@ impl EventReconciler {
     /// volume's reconciler: its queue is the one `rescan::due` answers from.
     pub(crate) fn within(&mut self, scope: crate::indexing::watch::branches::WatchScope) -> &mut Self {
         self.scope = Some(scope);
-        rescan::due::publish(&self.volume_id, &self.pending_rescans, &self.active_rescan_path);
+        rescan::due::publish(
+            &self.volume_id,
+            &self.pending_rescans,
+            &self.active_rescan_path,
+            &self.still_owed,
+        );
         self
     }
 

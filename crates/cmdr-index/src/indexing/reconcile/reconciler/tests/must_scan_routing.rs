@@ -834,3 +834,106 @@ async fn a_deep_must_scan_buffered_during_a_scan_walks_on_the_drain() {
 
     writer.shutdown();
 }
+
+// ── What a reader outside the loop hears is still owed (`rescan/due.rs`) ─
+
+/// A reconciler behind a live loop, so `rescans_due` answers from its queue.
+fn live_reconciler(volume_id: &str) -> EventReconciler {
+    let mut reconciler = EventReconciler::new_for(
+        volume_id.to_string(),
+        IndexPathSpace::root(),
+        VolumeWork::for_test("reconciler-test"),
+    );
+    reconciler.within(crate::indexing::watch::branches::WatchScope::WholeVolume(
+        crate::indexing::watch::branches::live_for(volume_id),
+    ));
+    reconciler.switch_to_live();
+    reconciler
+}
+
+/// A walk only QUEUES its writes, and a busy writer takes a while to reach them, so the anchor
+/// stays owed until they're in the database: a read before that still sees the old rows.
+#[tokio::test]
+async fn a_finished_walk_is_owed_until_its_writes_have_landed() {
+    let volume_id = "smb://reconciler-test-owed-until-landed";
+    let (writer, dir, conn, _instance) = setup_private_writer(volume_id);
+    let anchor = dir.path().join("anchor");
+    std::fs::create_dir(&anchor).expect("the folder");
+    let anchor_text = IndexPathSpace::root().absolute(&native_text(&anchor));
+    // The index still lists a folder that's gone from the disk.
+    let gone = format!("{anchor_text}/gone");
+    ensure_path_in_db(&dir.path().join("test-reconciler.db"), &gone, &writer);
+    let still_listed = || {
+        IndexPathSpace::root()
+            .resolve_abs(&conn, &gone)
+            .expect("a read")
+            .is_some()
+    };
+    let mut reconciler = live_reconciler(volume_id);
+    reconciler.disable_rescan_throttle_for_test();
+
+    // Another connection holds the write lock, so the writer can commit nothing.
+    writer.flush().await.expect("the setup's writes land");
+    conn.execute_batch("BEGIN IMMEDIATE").expect("the write lock");
+    reconciler.queue_must_scan_sub_dirs(PathBuf::from(&anchor_text), &writer);
+    cmdr_fs::testing::wait_until_async(Duration::from_secs(4), "the walk to finish", || {
+        !reconciler.is_rescan_active_for_test()
+    })
+    .await;
+    assert!(still_listed(), "the delete hasn't landed");
+    assert_eq!(
+        rescans_due(volume_id),
+        std::slice::from_ref(&anchor_text),
+        "so the folder is still owed"
+    );
+
+    conn.execute_batch("ROLLBACK").expect("the write lock goes back");
+    writer.flush().await.expect("the walk's writes land");
+    assert!(!still_listed(), "the rescan caught up");
+    assert!(rescans_due(volume_id).is_empty(), "and nothing is owed");
+    writer.shutdown();
+}
+
+/// A walk that couldn't read the index re-read nothing, so its ground is as doubtful as before.
+#[tokio::test]
+async fn a_walk_that_failed_leaves_its_ground_owed() {
+    let volume_id = "smb://reconciler-test-owed-after-failure";
+    let (writer, dir, conn, _instance) = setup_private_writer(volume_id);
+    let anchor = IndexPathSpace::root().absolute(&native_text(&dir.path().join("anchor")));
+    let mut reconciler = live_reconciler(volume_id);
+    reconciler.disable_rescan_throttle_for_test();
+    conn.execute_batch("ALTER TABLE entries RENAME TO entries_away")
+        .expect("no entries to read");
+
+    reconciler.queue_must_scan_sub_dirs(PathBuf::from(&anchor), &writer);
+    cmdr_fs::testing::wait_until_async(Duration::from_secs(5), "the walk to fail", || {
+        !reconciler.is_rescan_active_for_test()
+    })
+    .await;
+    writer.flush().await.expect("whatever it sent lands");
+    assert_eq!(rescans_due(volume_id), [anchor]);
+    writer.shutdown();
+}
+
+/// The signal that starts the daily sweep isn't counted, and the sweep takes a moment to start (or
+/// never does), so the signal's own ground is owed until the scan hands over to its new loop.
+#[tokio::test]
+async fn the_signal_that_starts_a_sweep_is_owed_until_the_scan_hands_over() {
+    let volume_id = "smb://reconciler-test-owed-sweep";
+    let (writer, _dir, _conn, _instance) = setup_private_writer(volume_id);
+    let mut reconciler = live_reconciler(volume_id);
+    let sink = Arc::new(Mutex::new(Vec::<String>::new()));
+    reconciler.set_recording_scan_trigger(Arc::clone(&sink));
+
+    reconciler.route_must_scan_sub_dirs(PathBuf::from("/"), &writer);
+    assert_eq!(sink.lock().unwrap().len(), 1, "the sweep is asked for");
+    assert_eq!(sweep_record(volume_id).coalesced_since_sweep, 0, "and not counted");
+    assert_eq!(rescans_due(volume_id), ["/"]);
+
+    // The scan retires the loop, and starts a new one when it's done.
+    drop(reconciler);
+    assert_eq!(rescans_due(volume_id), ["/"], "the scan hasn't read anything yet");
+    let _next = live_reconciler(volume_id);
+    assert!(rescans_due(volume_id).is_empty(), "the scan re-read it all");
+    writer.shutdown();
+}
