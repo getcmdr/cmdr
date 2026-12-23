@@ -394,6 +394,9 @@ impl StatusView {
         match (&self.state, journal_ended) {
             (State::Settled(_), Some(row)) => {
                 out.insert("rollbackState".into(), json!(row.rollback_state));
+                if row.nothing_rolled_back {
+                    out.insert("nothingRolledBack".into(), json!(true));
+                }
                 if let Some(reason) = row.not_rollbackable_reason {
                     out.insert("notRollbackableReason".into(), json!(reason));
                 }

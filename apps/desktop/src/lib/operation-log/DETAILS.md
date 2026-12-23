@@ -240,6 +240,13 @@ phrase covers both an item someone left unchecked and one a cancelled pass never
 same way (a `done` row still awaiting reversal), so one honest phrase beats a guess. ❌ Don't reword either into a
 promise that the rest will come back.
 
+**When nothing came back, the dialog says that instead.** A pass that skipped every item also lands on
+`partiallyRolledBack`, which keeps the explanation on screen and admits another try, but nothing was "partly" rolled
+back. The row's `nothingRolledBack` (journal truth, `crates/cmdr-operation-log/src/store/mod.rs`) makes the badge
+"Nothing rolled back" and the press a fresh "Roll back" rather than "the rest"; the counted notice says what was
+skipped, as ever. ❌ Never word the state without it: the label functions take both (`RollbackStanding`). The badge
+avoids "Couldn't roll back", one word away from the permanent "Can't roll back".
+
 ### Decision: the confirmation is worded by the inverse, not by the operation
 
 `RollbackConfirmDialog` takes a `RollbackConfirmVariant` (`#lib/file-operations/reversal-wording.ts`), and

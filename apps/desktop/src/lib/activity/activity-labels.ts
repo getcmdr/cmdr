@@ -233,7 +233,7 @@ function fileChangeWords(detail: FileChangeDetail): Omit<ActivityRowView, 'sourc
     tags.push({ text: executionStatusLabel(detail.executionStatus), tone: 'waiting' })
   }
   if (detail.rollbackState !== 'notRollbackable' && detail.rollbackState !== 'rollbackable') {
-    tags.push({ text: rollbackStateLabel(detail.rollbackState), tone: 'neutral' })
+    tags.push({ text: rollbackStateLabel(detail), tone: 'neutral' })
   }
   return {
     icon: 'file',

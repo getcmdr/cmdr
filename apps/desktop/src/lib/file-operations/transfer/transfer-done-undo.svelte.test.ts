@@ -32,6 +32,7 @@ function row(over: Partial<OperationRow> = {}): OperationRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: null,
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: 'root',
     startedAt: 1,

@@ -4851,6 +4851,8 @@ export type MessageKey =
   | 'operationLog.initiator.user'
   | 'operationLog.rollback.interruptedNotice'
   | 'operationLog.rollback.notRollbackable'
+  | 'operationLog.rollback.nothingRolledBack'
+  | 'operationLog.rollback.nothingRolledBackNotice'
   | 'operationLog.rollback.partialHeldBack'
   | 'operationLog.rollback.partialRolledBack'
   | 'operationLog.rollback.partialWaiting'

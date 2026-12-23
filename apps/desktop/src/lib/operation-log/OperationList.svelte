@@ -77,7 +77,7 @@
                 <span>{formatDateTime(row.endedAt ?? row.startedAt)}</span>
             </span>
             {#if glyph !== null}<StatusGlyph name={glyph} label={executionStatusLabel(row.executionStatus)} />{/if}
-            <span class="op-state" data-state={row.rollbackState}>{rollbackStateLabel(row.rollbackState)}</span>
+            <span class="op-state" data-state={row.rollbackState}>{rollbackStateLabel(row)}</span>
         </span>
     </span>
 {/snippet}

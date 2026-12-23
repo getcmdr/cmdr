@@ -45,6 +45,7 @@
         rollbackAction,
         rollbackActionLabel,
         rollbackRefusalNotice,
+        rowRollbackAction,
         rowStandingNotice,
         selectedCountText,
         type RollbackAction,
@@ -95,9 +96,9 @@
      */
     const bar = $derived.by(() => {
         if (op === undefined) return null
-        if (!narrowed || tally !== null) return rollbackAction(op.rollbackState, tally, narrowed)
+        if (!narrowed || tally !== null) return rollbackAction(op, tally, narrowed)
         const lastTally = tree.view !== null && !tree.view.readOnly ? tree.view.tally : null
-        const stale = rollbackAction(op.rollbackState, lastTally, true)
+        const stale = rollbackAction(op, lastTally, true)
         return stale === null ? null : { ...stale, disabled: true }
     })
     /**
@@ -107,7 +108,7 @@
     const reasonShown = $derived(
         op !== undefined &&
             !refusals.has(op.opId) &&
-            rowStandingNotice(op.rollbackState, op.notRollbackableReason, op.kind) !== null,
+            rowStandingNotice(op) !== null,
     )
 
     /**
@@ -121,7 +122,7 @@
         if (asked === null) return null
         const question = asked
         const row = entries.find((entry) => entry.opId === question.opId)
-        if (row === undefined || rollbackAction(row.rollbackState, null, false) === null) return null
+        if (row === undefined || rollbackAction(row, null, false) === null) return null
         return { ...question, op: row }
     })
 
@@ -377,7 +378,7 @@
     {@const question = rollbackAsked}
     <RollbackConfirmDialog
         variant={rollbackConfirmVariant(question.op.kind)}
-        rest={question.op.rollbackState === 'partiallyRolledBack'}
+        rest={rowRollbackAction(question.op) === 'rest'}
         subset={question.action.kind === 'selected' && question.action.subset}
         onConfirm={() => confirmRollback(question.opId, question.selection)}
         onCancel={() => (asked = null)}

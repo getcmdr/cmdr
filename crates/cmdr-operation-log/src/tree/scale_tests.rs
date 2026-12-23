@@ -505,6 +505,46 @@ fn interactive_reads_stay_flat_as_the_journal_grows() {
     }
 }
 
+/// Every partly rolled back row of a history page asks whether anything came back. The
+/// answer "nothing" must not read the operation's items, nor its inverse's: an undo of a
+/// million files that skipped them all would freeze the list.
+#[test]
+fn whether_anything_came_back_stays_flat_as_the_operation_grows() {
+    let steps_for = |files: u64| {
+        let seeded = seed(Shape::gate(files));
+        let conn = cmdr_fs::sqlite_util::open(&seeded.path).expect("write connection");
+        conn.execute_batch(
+            "UPDATE operations SET rollback_state = 'partially_rolled_back' WHERE op_id = 'copy';
+             INSERT INTO operations (op_id, kind, initiator, execution_status, rollback_state, started_at, ended_at, \
+                 rolls_back_op_id, items_done) \
+                 VALUES ('undo', 'delete', 'user', 'done', 'not_rollbackable', 3, 4, 'copy', 0);
+             INSERT INTO operation_items (op_id, seq, entry_type, row_role, source_dir_id, source_name, \
+                 source_name_folded, outcome) \
+                 SELECT 'undo', seq, entry_type, row_role, source_dir_id, source_name, source_name_folded, 'skipped' \
+                 FROM operation_items WHERE op_id = 'copy';",
+        )
+        .expect("an undo that skipped every file");
+        drop(conn);
+        let mut conn = open_read_connection(&seeded.path).expect("read");
+        let read = Read {
+            name: "the operation's header",
+            run: Box::new(|conn| {
+                let row = crate::store::read_operation(conn, "copy").expect("read").expect("row");
+                u64::from(row.nothing_rolled_back)
+            }),
+        };
+        vm_steps(&mut conn, &read)
+    };
+    let (small, large) = (steps_for(1_500), steps_for(9_000));
+    assert_eq!((small.1, large.1), (1, 1), "every file was skipped");
+    assert!(
+        large.0 <= small.0 * 2 + 100,
+        "{} VM steps at 1,500 files, {} at 9,000",
+        small.0,
+        large.0
+    );
+}
+
 /// A selective run reads each distinct folder's summary row once, not once per page:
 /// the copy's 20,000 rows span 40 pages, and every page shares folders with its
 /// neighbours and its ancestors with all of them. Regression: each page built a fresh

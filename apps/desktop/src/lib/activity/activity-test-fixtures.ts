@@ -72,6 +72,7 @@ export const FILE_CHANGE: ActivityDetail = {
   archiveSubkind: null,
   executionStatus: 'done',
   rollbackState: 'rollbackable',
+  nothingRolledBack: false,
   itemCount: 1200,
   itemsDone: 1200,
 }

@@ -343,7 +343,8 @@ fn rollback_reply(mut answer: Value) -> Value {
         "It's stopping and undoing what it wrote. await operation_complete on its operationId.".into()
     } else {
         "Reversal runs asynchronously as a managed operation. Poll operations_get on this operationId until \
-         rollbackState leaves 'rollingBack' (settling to 'rolledBack' or 'partiallyRolledBack')."
+         rollbackState leaves 'rollingBack' (settling to 'rolledBack' or 'partiallyRolledBack', where \
+         nothingRolledBack says whether every item was skipped)."
             .into()
     };
     answer

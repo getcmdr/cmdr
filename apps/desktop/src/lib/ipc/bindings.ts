@@ -8395,6 +8395,7 @@ export type ActivityDetail =
       archiveSubkind: ArchiveSubkind | null
       executionStatus: ExecutionStatus
       rollbackState: RollbackState
+      nothingRolledBack: boolean
       itemCount: number
       itemsDone: number
     }
@@ -20302,11 +20303,18 @@ export type OperationRow = {
    *
    *  Not a stored column: every reader resolves it through the partial
    *  `operations_rolls_back` index right after mapping (see
-   *  [`fill_inverse_op_ids`]), so no reader can hand out a `None` that means
+   *  [`fill_from_inverses`]), so no reader can hand out a `None` that means
    *  "I didn't look". While the row reads `rolling_back` this is the id of the
    *  live reversal, which is how the history dialog offers it Pause and Cancel.
    */
   inverseOpId: string | null
+  /**
+   *  The row reads `partially_rolled_back`, yet no rollback of it has brought a
+   *  single item back: every one was skipped or left out. The state stays, since it
+   *  admits another try, but calling it "partly rolled back" would be untrue. `false`
+   *  in every other state. Resolved like [`Self::inverse_op_id`], not a column.
+   */
+  nothingRolledBack: boolean
   sourceVolumeId: string | null
   destVolumeId: string | null
   startedAt: number

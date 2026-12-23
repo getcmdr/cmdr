@@ -210,7 +210,7 @@ export async function loadMoreOperations(): Promise<void> {
  */
 export function markOperationRollingBack(opId: string, inverseOpId: string): void {
   operationLogState.entries = operationLogState.entries.map((entry) =>
-    entry.opId === opId ? { ...entry, rollbackState: 'rollingBack', inverseOpId } : entry,
+    entry.opId === opId ? { ...entry, rollbackState: 'rollingBack', nothingRolledBack: false, inverseOpId } : entry,
   )
   // A quick reversal can be over before its dispatch answers, and nothing says so twice.
   void catchUp.call(null)

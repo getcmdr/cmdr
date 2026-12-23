@@ -39,6 +39,14 @@ function summaryOf(kind: OpKind, archiveSubkind: ArchiveSubkind | null, itemCoun
   return operationSummary({ kind, archiveSubkind, itemCount, itemsDone: itemCount, executionStatus: 'done' })
 }
 
+/** An operation in `rollbackState`, with something back if it's a partial one. */
+const standing = (rollbackState: RollbackState) => ({ rollbackState, nothingRolledBack: false })
+const notable = (rollbackState: RollbackState, notRollbackableReason: NotRollbackableReason | null, kind: OpKind) => ({
+  ...standing(rollbackState),
+  notRollbackableReason,
+  kind,
+})
+
 describe('operationSummary', () => {
   it('reports what a canceled copy actually copied, and that it was canceled', () => {
     // Regression: a copy canceled about 30 items in read "Copied 1,200 items", the planned count.
@@ -157,7 +165,7 @@ describe('enum labels', () => {
       partiallyRolledBack: 'Partly rolled back',
     }
     for (const [value, label] of Object.entries(cases)) {
-      expect(rollbackStateLabel(value as RollbackState)).toBe(label)
+      expect(rollbackStateLabel(standing(value as RollbackState))).toBe(label)
     }
   })
 })
@@ -252,6 +260,34 @@ describe('rollbackRefusalNotice', () => {
   })
 })
 
+describe('an operation whose rollback skipped everything', () => {
+  const nothingBack = { rollbackState: 'partiallyRolledBack', nothingRolledBack: true } as const
+
+  it('says nothing came back, never that part of it did, and never that it can’t', () => {
+    expect(rollbackStateLabel(nothingBack)).toBe('Nothing rolled back')
+    expect(
+      tString(rowStandingNotice({ ...nothingBack, notRollbackableReason: null, kind: 'copy' }) as MessageKey),
+    ).toBe(
+      'Cmdr skipped everything it wasn’t sure about, so nothing was rolled back. Rolling back again takes another pass and skips anything Cmdr still isn’t sure about.',
+    )
+  })
+
+  it('offers a whole new try, since there’s no “rest” yet', () => {
+    expect(rowRollbackAction(nothingBack)).toBe('start')
+    expect(rollbackAction(nothingBack, null, false)).toEqual({ action: { kind: 'all' }, disabled: false })
+    expect(rollbackAction(nothingBack, { selected: 4, selectable: 4, housekeepingWaiting: 0 }, false)).toEqual({
+      action: { kind: 'selected', count: 4, rest: false, subset: false },
+      disabled: false,
+    })
+  })
+
+  it('still counts what was skipped', () => {
+    expect(partiallyRolledBackSummary({ rolledBack: 0, heldBack: 2, selectable: 2 })).toBe(
+      'Cmdr skipped 2 items it wasn’t sure about.',
+    )
+  })
+})
+
 describe('rowRollbackAction', () => {
   it('offers a press on exactly the states the backend gate admits', () => {
     // Mirrors `check_rollbackable` (`crates/cmdr-operation-log/src/rollback.rs`) arm for arm. Offering
@@ -264,7 +300,7 @@ describe('rowRollbackAction', () => {
       rolledBack: null,
     }
     for (const [state, action] of Object.entries(cases)) {
-      expect(rowRollbackAction(state as RollbackState)).toBe(action)
+      expect(rowRollbackAction(standing(state as RollbackState))).toBe(action)
     }
   })
 
@@ -283,50 +319,56 @@ describe('rollbackAction', () => {
 
   it('offers nothing where the backend gate offers nothing, whatever the tree says', () => {
     for (const state of ['notRollbackable', 'rollingBack', 'rolledBack'] as const) {
-      expect(rollbackAction(state, tally(3, 3), true)).toBeNull()
+      expect(rollbackAction(standing(state), tally(3, 3), true)).toBeNull()
     }
   })
 
   it('counts the checked items on a fresh rollback, untouched or narrowed', () => {
-    expect(rollbackAction('rollbackable', tally(12, 12), false)).toEqual({
+    expect(rollbackAction(standing('rollbackable'), tally(12, 12), false)).toEqual({
       action: { kind: 'selected', count: 12, rest: false, subset: false },
       disabled: false,
     })
-    expect(rollbackAction('rollbackable', tally(3, 12), true)).toEqual({
+    expect(rollbackAction(standing('rollbackable'), tally(3, 12), true)).toEqual({
       action: { kind: 'selected', count: 3, rest: false, subset: true },
       disabled: false,
     })
   })
 
   it('rolls back "the rest" of a partly reversed operation until the person narrows it', () => {
-    expect(rollbackAction('partiallyRolledBack', tally(4, 4), false)).toEqual({
+    expect(rollbackAction(standing('partiallyRolledBack'), tally(4, 4), false)).toEqual({
       action: { kind: 'rest' },
       disabled: false,
     })
-    expect(rollbackAction('partiallyRolledBack', tally(1, 4), true)).toEqual({
+    expect(rollbackAction(standing('partiallyRolledBack'), tally(1, 4), true)).toEqual({
       action: { kind: 'selected', count: 1, rest: true, subset: true },
       disabled: false,
     })
   })
 
   it('disables the press at 0 of M, the one state it can’t help', () => {
-    expect(rollbackAction('rollbackable', tally(0, 5), true)?.disabled).toBe(true)
-    expect(rollbackAction('partiallyRolledBack', tally(0, 5), true)?.disabled).toBe(true)
+    expect(rollbackAction(standing('rollbackable'), tally(0, 5), true)?.disabled).toBe(true)
+    expect(rollbackAction(standing('partiallyRolledBack'), tally(0, 5), true)?.disabled).toBe(true)
   })
 
   it('never strands an operation at 0 of 0: the whole-operation press sweeps what’s left', () => {
     // A copied folder held back while a file sat in it, now empty: nothing to check, but a
     // pass with no selection removes it.
-    expect(rollbackAction('rollbackable', tally(0, 0, 1), false)).toEqual({ action: { kind: 'all' }, disabled: false })
-    expect(rollbackAction('partiallyRolledBack', tally(0, 0, 1), true)).toEqual({
+    expect(rollbackAction(standing('rollbackable'), tally(0, 0, 1), false)).toEqual({
+      action: { kind: 'all' },
+      disabled: false,
+    })
+    expect(rollbackAction(standing('partiallyRolledBack'), tally(0, 0, 1), true)).toEqual({
       action: { kind: 'rest' },
       disabled: false,
     })
   })
 
   it('works as it always did while the tree can’t be read', () => {
-    expect(rollbackAction('rollbackable', null, false)).toEqual({ action: { kind: 'all' }, disabled: false })
-    expect(rollbackAction('partiallyRolledBack', null, false)).toEqual({ action: { kind: 'rest' }, disabled: false })
+    expect(rollbackAction(standing('rollbackable'), null, false)).toEqual({ action: { kind: 'all' }, disabled: false })
+    expect(rollbackAction(standing('partiallyRolledBack'), null, false)).toEqual({
+      action: { kind: 'rest' },
+      disabled: false,
+    })
   })
 })
 
@@ -349,17 +391,17 @@ describe('rowStandingNotice', () => {
   it('explains the states whose badge leaves a person guessing, and stays quiet on the rest', () => {
     // A partly-reversed operation is the one someone lands on after cancelling a reversal:
     // some files came back, some didn't, and the badge alone says neither.
-    expect(tString(rowStandingNotice('partiallyRolledBack', null, 'copy') as MessageKey)).toBe(
+    expect(tString(rowStandingNotice(notable('partiallyRolledBack', null, 'copy')) as MessageKey)).toBe(
       'Cmdr rolled back what it could and left the rest as it was. Rolling back the rest takes another pass and skips anything Cmdr still isn’t sure about.',
     )
-    expect(tString(rowStandingNotice('notRollbackable', 'permanentDelete', 'delete') as MessageKey)).toBe(
+    expect(tString(rowStandingNotice(notable('notRollbackable', 'permanentDelete', 'delete')) as MessageKey)).toBe(
       'A permanent delete leaves nothing to put back.',
     )
     // A not-rollbackable operation with no recorded reason is one still running; a
     // dangling label would be worse than silence.
-    expect(rowStandingNotice('notRollbackable', null, 'copy')).toBeNull()
-    expect(rowStandingNotice('rollingBack', null, 'copy')).toBeNull()
-    expect(rowStandingNotice('rolledBack', null, 'copy')).toBeNull()
+    expect(rowStandingNotice(notable('notRollbackable', null, 'copy'))).toBeNull()
+    expect(rowStandingNotice(notable('rollingBack', null, 'copy'))).toBeNull()
+    expect(rowStandingNotice(notable('rolledBack', null, 'copy'))).toBeNull()
   })
 
   it('says what rolling back does to the selected items, by what the reversal does', () => {
@@ -373,17 +415,19 @@ describe('rowStandingNotice', () => {
       ['attributes', 'Rolling back gives the selected items the attributes they had before.'],
     ]
     for (const [kind, sentence] of cases) {
-      expect(tString(rowStandingNotice('rollbackable', null, kind) as MessageKey)).toBe(sentence)
+      expect(tString(rowStandingNotice(notable('rollbackable', null, kind)) as MessageKey)).toBe(sentence)
     }
     // Undoing a move takes nothing away, so its sentence must not say it does.
-    expect(tString(rowStandingNotice('rollbackable', null, 'move') as MessageKey)).not.toContain('delete')
+    expect(tString(rowStandingNotice(notable('rollbackable', null, 'move')) as MessageKey)).not.toContain('delete')
   })
 
   it('promises no more than the engine delivers: another pass may skip again', () => {
     // A reversal lands partial for two reasons the UI can't tell apart: a cancel
     // midway, and items the engine couldn't verify (which a second pass skips
     // again). Copy that promised completion would be wrong half the time.
-    const sentence = tString(rowStandingNotice('partiallyRolledBack', null, 'move') as MessageKey).toLowerCase()
+    const sentence = tString(
+      rowStandingNotice(notable('partiallyRolledBack', null, 'move')) as MessageKey,
+    ).toLowerCase()
     expect(sentence).toContain('skips')
     for (const banned of ['error', 'failed', 'will finish', 'completely']) {
       expect(sentence).not.toContain(banned)
