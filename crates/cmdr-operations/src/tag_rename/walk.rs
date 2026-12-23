@@ -15,7 +15,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::dir_read::hidden_loops::{Entering, Place};
 use cmdr_fs::entry::{FileEntry, TagsChange};
 use cmdr_fs::finder_tags::{FINDER_TAGS_XATTR, TagRename, carries, decode, decode_strict, encode, renamed, tag_key};
-use cmdr_fs::volume::{EntryKind, Volume, VolumeError, XattrReadMode};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError, VolumeId, XattrReadMode};
 
 use super::TagRenameReach;
 use crate::event_sinks::OperationEventSink;
@@ -313,7 +313,7 @@ impl<'a> Walker<'a> {
             .scope()
             .host()
             .listings()
-            .authoritative_listing(self.volume_id, path)
+            .authoritative_listing(&VolumeId::from_wire(self.volume_id), path)
         {
             return Ok(cached);
         }
@@ -384,7 +384,7 @@ impl<'a> Walker<'a> {
         // it: ask the panes showing the file to read its tags again.
         if let Some(parent) = path.parent() {
             self.state.scope().host().listings().row_xattrs_may_have_changed(
-                self.volume_id,
+                &VolumeId::from_wire(self.volume_id),
                 parent,
                 vec![path.to_owned()],
             );

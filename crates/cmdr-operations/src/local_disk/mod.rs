@@ -288,7 +288,8 @@ pub(crate) fn holds_out_of_reach(dir: &Path, name: &str) -> std::io::Result<bool
 pub(crate) fn patch_listings_after(listings: &dyn ListingHost, volume_id: &str, parent: &Path, event: MutationEvent) {
     #[cfg(not(target_family = "wasm"))]
     {
-        cmdr_local::mutation::patch_listing_after_local_mutation(listings, volume_id, parent, event);
+        let volume_id = cmdr_fs::volume::VolumeId::from_wire(volume_id);
+        cmdr_local::mutation::patch_listing_after_local_mutation(listings, &volume_id, parent, event);
     }
     #[cfg(target_family = "wasm")]
     {

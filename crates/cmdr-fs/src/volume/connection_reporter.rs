@@ -17,7 +17,7 @@ use std::sync::Arc;
 
 use super::host::VolumeHost;
 use super::host::events::{VolumeConnection, VolumeEventSink};
-use super::{CellState, ConnectionCell, Retirement};
+use super::{CellState, ConnectionCell, Retirement, VolumeId};
 
 /// One volume's connection state and generation, the retirement flag that
 /// silences it, and where its transitions are reported.
@@ -29,7 +29,7 @@ use super::{CellState, ConnectionCell, Retirement};
 pub struct ConnectionReporter<S> {
     cell: ConnectionCell<S>,
     retirement: Retirement,
-    volume_id: String,
+    volume_id: VolumeId,
     events: Arc<dyn VolumeEventSink>,
 }
 
@@ -47,17 +47,17 @@ pub trait ReportedState: CellState {
 impl<S: ReportedState> ConnectionReporter<S> {
     /// A reporter for `volume_id`, in `state`, on the session the volume was
     /// built with, telling `host`'s event sink.
-    pub fn new(volume_id: &str, host: &VolumeHost, state: S) -> Self {
+    pub fn new(volume_id: &VolumeId, host: &VolumeHost, state: S) -> Self {
         Self {
             cell: ConnectionCell::new(state),
             retirement: Retirement::new(),
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             events: host.event_sink(),
         }
     }
 
     /// The id this reporter's news is filed under.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.volume_id
     }
 

@@ -6,9 +6,9 @@
 use super::test_support::*;
 use super::*;
 use cmdr_fs::app_path::AppPath;
-use cmdr_fs::volume::DirectoryChange;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
+use cmdr_fs::volume::{DirectoryChange, VolumeId};
 use std::future::Future;
 use std::pin::Pin;
 
@@ -155,19 +155,19 @@ async fn moving_a_folder_into_a_backslash_zip_replaces_the_file_it_meets() {
 struct CountsArchiveRefreshes(Mutex<usize>);
 
 impl ListingHost for CountsArchiveRefreshes {
-    fn directory_changed(&self, _volume_id: &str, _parent_path: &AppPath, _change: DirectoryChange) {}
+    fn directory_changed(&self, _volume_id: &VolumeId, _parent_path: &AppPath, _change: DirectoryChange) {}
 
-    fn authoritative_listing(&self, _volume_id: &str, _path: &AppPath) -> Option<Vec<cmdr_fs::entry::FileEntry>> {
+    fn authoritative_listing(&self, _volume_id: &VolumeId, _path: &AppPath) -> Option<Vec<cmdr_fs::entry::FileEntry>> {
         None
     }
 
-    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<String> {
+    fn volumes_with_open_listings(&self, _volume_id_prefix: &str) -> Vec<VolumeId> {
         Vec::new()
     }
 
     fn refresh_archive_listings<'a>(
         &'a self,
-        _volume_id: &'a str,
+        _volume_id: &'a VolumeId,
         _archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
         *self.0.lock_ignore_poison() += 1;

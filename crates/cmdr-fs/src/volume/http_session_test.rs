@@ -2,6 +2,7 @@
 //! dials unattended with nothing to offer, and never rests in
 //! `NeedsCredentials`.
 
+use crate::testing::test_volume_id;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -95,7 +96,7 @@ impl CredentialStore for CountingStore {
 fn backend(store: Arc<CountingStore>) -> Arc<NoSecretBackend> {
     let host = VolumeHost::builder().credentials(store).build();
     Arc::new_cyclic(|me| NoSecretBackend {
-        session: HttpSession::new(me, "test-volume", &host, None, true),
+        session: HttpSession::new(me, &test_volume_id("test-volume"), &host, None, true),
         host,
         dialed_with: Mutex::new(Vec::new()),
     })
@@ -158,7 +159,7 @@ fn a_session_takes_the_backends_own_silence_ladder() {
         unanswered_limit: 2,
     };
     let backend: Arc<NoSecretBackend> = Arc::new_cyclic(|me| NoSecretBackend {
-        session: HttpSession::new(me, "test-volume", &host, None, true).with_silence_timings(quick),
+        session: HttpSession::new(me, &test_volume_id("test-volume"), &host, None, true).with_silence_timings(quick),
         host: host.clone(),
         dialed_with: Mutex::new(Vec::new()),
     });

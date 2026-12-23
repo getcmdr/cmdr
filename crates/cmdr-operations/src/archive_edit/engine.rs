@@ -32,7 +32,7 @@ use cmdr_archive::mutator::{
     AddSource, AttributesPrint, Changeset, MutationError, MutationHooks, MutationProgress, TailRewrite, sidecar_holds,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{ConnectionState, Volume};
+use cmdr_fs::volume::{ConnectionState, Volume, VolumeId};
 
 /// Runs a plan+apply closure against an archive, transparently LOCAL or REMOTE.
 ///
@@ -87,7 +87,7 @@ where
 async fn show_the_edit(host: &EngineHost, parent_volume_id: &str, archive: &AppPath) {
     host.volumes().forget_archive_index(archive);
     host.listings()
-        .refresh_archive_listings(parent_volume_id, archive)
+        .refresh_archive_listings(&VolumeId::from_wire(parent_volume_id), archive)
         .await;
 }
 

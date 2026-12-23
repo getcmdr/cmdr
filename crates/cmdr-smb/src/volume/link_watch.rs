@@ -237,9 +237,9 @@ impl WatchedLink {
             return;
         };
         let listings = self.host.listings();
-        for path in listings.open_listing_paths(self.volume_id.as_str()) {
+        for path in listings.open_listing_paths(&self.volume_id) {
             if path.starts_with(&root) {
-                listings.directory_changed(self.volume_id.as_str(), &path, DirectoryChange::FullRefresh);
+                listings.directory_changed(&self.volume_id, &path, DirectoryChange::FullRefresh);
             }
         }
     }

@@ -9,6 +9,7 @@
 //! adding a seam over there means adding a line here, not hunting for the right
 //! spot in a 300-line closure.
 
+use cmdr_fs::volume::VolumeId;
 use std::sync::{Arc, OnceLock};
 
 use tauri::AppHandle;
@@ -189,15 +190,15 @@ fn index_gap(gap: cmdr_fs::volume::host::indexing::WatchGap) -> cmdr_index::Watc
 }
 
 impl cmdr_fs::volume::host::indexing::IndexNotifier for VolumeIndexNotifier {
-    fn watch_gap(&self, volume_id: &str, gap: cmdr_fs::volume::host::indexing::WatchGap) {
-        index().on_watch_gap(cmdr_index::WatchScope::Volume(volume_id), index_gap(gap));
+    fn watch_gap(&self, volume_id: &VolumeId, gap: cmdr_fs::volume::host::indexing::WatchGap) {
+        index().on_watch_gap(cmdr_index::WatchScope::Volume(volume_id.as_str()), index_gap(gap));
     }
 
     fn device_watch_gap(&self, device_id: &str, gap: cmdr_fs::volume::host::indexing::WatchGap) {
         index().on_watch_gap(cmdr_index::WatchScope::Device(device_id), index_gap(gap));
     }
 
-    fn resume_after_reconnect(&self, volume_id: &str) {
+    fn resume_after_reconnect(&self, volume_id: &VolumeId) {
         index().resume_after_reconnect(volume_id.to_string());
     }
 
@@ -212,6 +213,7 @@ impl cmdr_fs::volume::host::indexing::IndexNotifier for VolumeIndexNotifier {
 
 #[cfg(test)]
 mod tests {
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::host::indexing::{IndexNotifier, WatchGap};
 
     use super::VolumeIndexNotifier;
@@ -225,10 +227,10 @@ mod tests {
     fn reporting_a_gap_for_an_unindexed_volume_costs_nothing() {
         let volume_id = "test://index-notifier/never-indexed";
 
-        VolumeIndexNotifier.watch_gap(volume_id, WatchGap::WatcherStopped);
-        VolumeIndexNotifier.watch_gap(volume_id, WatchGap::EventsOverflowed);
-        VolumeIndexNotifier.watch_gap(volume_id, WatchGap::ConnectionReset);
-        VolumeIndexNotifier.resume_after_reconnect(volume_id);
+        VolumeIndexNotifier.watch_gap(&test_volume_id(volume_id), WatchGap::WatcherStopped);
+        VolumeIndexNotifier.watch_gap(&test_volume_id(volume_id), WatchGap::EventsOverflowed);
+        VolumeIndexNotifier.watch_gap(&test_volume_id(volume_id), WatchGap::ConnectionReset);
+        VolumeIndexNotifier.resume_after_reconnect(&test_volume_id(volume_id));
     }
 
     /// A dead device session takes every storage on the device stale at once,

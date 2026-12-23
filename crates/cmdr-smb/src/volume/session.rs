@@ -454,5 +454,5 @@ pub(super) fn report_security_refusal(host: &VolumeHost, volume_id: &VolumeId, e
         smb2::ErrorKind::NegotiateValidationFailed => SecurityRefusal::NegotiationInvalid,
         _ => return,
     };
-    host.events().security_refusal(volume_id.as_str(), refusal);
+    host.events().security_refusal(volume_id, refusal);
 }

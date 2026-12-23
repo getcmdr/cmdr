@@ -39,7 +39,9 @@ use super::host::VolumeHost;
 use super::host::events::VolumeConnection;
 use super::liveness::{Liveness, Timings};
 use super::secret_store::{SignIn, SignedIn};
-use super::{CellState, ConnectionReporter, ConnectionState, ReportedState, Retires, SelfHandle, VolumeError};
+use super::{
+    CellState, ConnectionReporter, ConnectionState, ReportedState, Retires, SelfHandle, VolumeError, VolumeId,
+};
 use crate::metadata::{AttributeRefusal, AttributeState, AttributeWriteError};
 
 mod reconnect;
@@ -434,7 +436,7 @@ impl<B: HttpBackend> HttpSession<B> {
     /// `Arc::new_cyclic`.
     pub fn new(
         me: &Weak<B>,
-        volume_id: &str,
+        volume_id: &VolumeId,
         host: &VolumeHost,
         client: Option<B::Client>,
         auto_reconnect: bool,

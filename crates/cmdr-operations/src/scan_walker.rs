@@ -27,8 +27,8 @@ use super::validation::is_symlink_loop;
 use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::{DeviceId, NodeStat, device_of, first_sighting};
-use cmdr_fs::volume::CopyScanResult;
 use cmdr_fs::volume::host::listings::ListingHost;
+use cmdr_fs::volume::{CopyScanResult, VolumeId};
 /// Per-regular-file hook fired by the walk, receiving the file path and size (the `WalkContext::on_file` field).
 type OnFileHook<'a> = &'a dyn Fn(&Path, u64);
 
@@ -274,7 +274,7 @@ pub(super) fn walk_dir_recursive<E>(
         last_progress_time,
         visited,
         seen_inodes,
-        volume_id,
+        volume_id: volume_id.map(VolumeId::from_wire),
         ctx,
         guard: LoopGuard::default(),
     };
@@ -308,7 +308,7 @@ struct Walk<'w, 'c, E> {
     last_progress_time: &'w mut Instant,
     visited: &'w mut HashSet<PathBuf>,
     seen_inodes: &'w mut HashSet<u64>,
-    volume_id: Option<&'w str>,
+    volume_id: Option<VolumeId>,
     ctx: &'w WalkContext<'c, E>,
     guard: LoopGuard,
 }
@@ -451,7 +451,7 @@ impl<E> Walk<'_, '_, E> {
             // key on (`from_native`, a name that isn't Unicode text with its escape).
             // A path it refuses has no pane listing, so it reads the disk: its native
             // path walks on, nothing is dropped.
-            let children = match self.volume_id.and_then(|vid| {
+            let children = match self.volume_id.as_ref().and_then(|vid| {
                 let app = AppPathBuf::from_native(path).ok()?;
                 ctx.listings.authoritative_listing(vid, &app)
             }) {

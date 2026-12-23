@@ -1005,7 +1005,7 @@ async fn the_engine_lists_the_servers_list_and_a_host_found_relists_it() {
     let volume_id = cmdr_fs::testing::unique_test_id("servers-engine");
     get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let list = AppServersList {
-        volume_id: volume_id.clone(),
+        volume_id: test_volume_id(&volume_id),
     };
     let listing_id = uuid::Uuid::new_v4().to_string();
     assert!(!list.is_shown(), "no pane shows it yet");

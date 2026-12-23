@@ -131,9 +131,9 @@ impl VolumeLookup for SuiteVolumes {
 struct ArrivalOnReconnect;
 
 impl VolumeEventSink for ArrivalOnReconnect {
-    fn connection_changed(&self, volume_id: &str, connection: VolumeConnection) {
+    fn connection_changed(&self, volume_id: &VolumeId, connection: VolumeConnection) {
         if connection == VolumeConnection::Connected {
-            VOLUMES.0.reconnected(volume_id);
+            VOLUMES.0.reconnected(volume_id.as_str());
         }
     }
 }

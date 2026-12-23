@@ -23,7 +23,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, LogError, write_plain};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::listings::ListingHost;
-use cmdr_fs::volume::{ScanConflict, Volume, VolumeError};
+use cmdr_fs::volume::{ScanConflict, Volume, VolumeError, VolumeId};
 
 use super::host::{EngineHost, UnregisteredVolume};
 use super::routing::{landings_on_a_source, resolve_dest_path};
@@ -532,9 +532,10 @@ fn stats_from_watched_panes(
         }
     }
 
+    let source_volume_id = VolumeId::from_wire(source_volume_id);
     let mut answered = Vec::new();
     for (parent, children) in by_parent {
-        let listing = listings.authoritative_listing(source_volume_id, parent);
+        let listing = listings.authoritative_listing(&source_volume_id, parent);
         let by_name: HashMap<std::borrow::Cow<'_, str>, &FileEntry> = listing
             .iter()
             .flatten()

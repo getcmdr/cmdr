@@ -341,12 +341,8 @@ impl SmbVolume {
         if let Some((parent, name)) = super::paths::parent_and_row_name(dest)
             && let Some(parent_display) = self.display_path_for(parent)
         {
-            self.notify_mutation(
-                self.inner.volume_id.as_str(),
-                &parent_display,
-                MutationEvent::Created(name),
-            )
-            .await;
+            self.notify_mutation(&self.inner.volume_id, &parent_display, MutationEvent::Created(name))
+                .await;
         }
         stamped(
             closed.confirmed,

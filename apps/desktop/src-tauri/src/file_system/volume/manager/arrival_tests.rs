@@ -69,9 +69,9 @@ fn a_registered_volume_that_reconnects_in_place_announces_itself() {
     let frontend = Arc::new(RecordingVolumeEvents::new());
     let sink = super::ArrivalOnReconnect::new(Arc::clone(&frontend) as Arc<dyn VolumeEventSink>);
 
-    sink.connection_changed(REGISTERED, VolumeConnection::Disconnected);
-    sink.connection_changed(REGISTERED, VolumeConnection::Connected);
-    sink.connection_changed(NOBODY, VolumeConnection::Connected);
+    sink.connection_changed(&test_volume_id(REGISTERED), VolumeConnection::Disconnected);
+    sink.connection_changed(&test_volume_id(REGISTERED), VolumeConnection::Connected);
+    sink.connection_changed(&test_volume_id(NOBODY), VolumeConnection::Connected);
     get_volume_manager().unregister(REGISTERED);
 
     assert_eq!(
