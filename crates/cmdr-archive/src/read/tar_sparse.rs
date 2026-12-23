@@ -166,6 +166,7 @@ impl SparseHeaders {
         let (Some(pairs), Some(size)) = (pairs, self.size) else {
             return Ok(None);
         };
+        budget.check(pairs.len())?;
         let map = SparseMap::new(&pairs, size, preamble, stored);
         if let Some(map) = &map {
             budget.take(map.segments.len())?;
@@ -249,6 +250,10 @@ fn pax_pairs(records: &PaxRecords) -> Option<Vec<(u64, u64)>> {
         let mut numbers = map.split(|byte| *byte == b',').map(number);
         while let Some(at) = numbers.next() {
             pairs.push((at?, numbers.next()??));
+            if pairs.len() > MAX_SEGMENTS {
+                // Too many for `read_map`, whatever comes after.
+                return Some(pairs);
+            }
         }
     } else {
         let mut offset = None;

@@ -9,7 +9,7 @@ use cmdr_fs::rt::Runtime;
 
 use super::super::tar_fixtures::{CODECS, Member, Opened, file, link, open, pax_records, tar_of};
 use super::super::{ArchiveError, TarCodec};
-use super::{MAX_SEGMENTS, SegmentBudget, SparseHeaders, SparseMap, unpacked};
+use super::{MAX_SEGMENTS, SegmentBudget, SparseHeaders, SparseMap, pax_pairs, unpacked};
 use crate::read::tar_pax::PaxRecords;
 
 const BLOCK: usize = 4096;
@@ -274,6 +274,19 @@ fn a_claimed_number_of_pieces_costs_no_memory() {
     ]));
     let headers = SparseHeaders::in_pax(&records, 512).expect("sparse");
     let map = headers.read_map(512, &mut data.as_slice(), &mut SegmentBudget::for_archive());
+    assert!(matches!(map, Err(ArchiveError::TooLarge(_))));
+}
+
+/// A map that lists more pieces than that, empty ones included, is refused before they
+/// pile up: a `.tar.gz` of 50 KB held 10 million, and over a gigabyte of memory.
+#[test]
+fn a_listed_number_of_pieces_stops_at_the_limit() {
+    let map = [b"0,0,".repeat(MAX_SEGMENTS + 100), b"0,0".to_vec()].concat();
+    let records = PaxRecords::new(pax_records(&[("GNU.sparse.size", b"0"), ("GNU.sparse.map", &map)]));
+    let pairs = pax_pairs(&records).expect("numbers");
+    assert_eq!(pairs.len(), MAX_SEGMENTS + 1);
+    let headers = SparseHeaders::in_pax(&records, 0).expect("sparse");
+    let map = headers.read_map(0, &mut std::io::empty(), &mut SegmentBudget::for_archive());
     assert!(matches!(map, Err(ArchiveError::TooLarge(_))));
 }
 

@@ -739,7 +739,8 @@ it, every byte after the first hole is in the wrong place, with no word about it
   Every writer ends the map at the file's end, with an empty piece if it has to, so a map that lost its tail shows.
 - **Sizes**: the listing, the space check, and every limit take the whole size, holes included, since a copy writes the
   zeros. `compressed_size` is what's stored, which is how `extract_archive` tells a bomb by its ratio.
-- **`tar_sparse::MAX_SEGMENTS`** (4,000,000 pieces, 64 MB) caps the maps of one archive, `TooLarge` past it.
+- **`tar_sparse::MAX_SEGMENTS`** (4,000,000 pieces, 64 MB) caps the maps of one archive, `TooLarge` past it. A map with
+  more is refused by its count or while it's read, empty pieces included, so it never fills the memory first.
 - **star's and Solaris's spellings aren't read, only known** (`SCHILY.realsize`, `SUN.holesdata`, and type `S` without
   GNU's magic): such a file is unreadable. A sidecar (`._x`) stored sparse stays an ordinary file.
 
