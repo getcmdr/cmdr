@@ -75,7 +75,10 @@ oracle pins them.
 - **Pairing is ⇧F2's**: the exact spelling first, then a folded match (`fold_name`: NFC and case) only when the key is
   unique on BOTH sides, so the two directions always agree and `Report` + `report` against `REPORT` pair nothing (a
   case-sensitive volume holds both; folding can't say which one `REPORT` is). Two passes, exact then folded, so the
-  answer doesn't depend on listing order; a name a broken listing repeats pairs once.
+  answer doesn't depend on listing order; a name a broken listing repeats pairs once. Both passes read the names in one
+  escape alphabet, since a share and a Linux disk spell the same rare character their own way
+  (`crates/cmdr-fs/DETAILS.md` § "App paths"): unpaired, a mirror would copy that file over its twin and then delete the
+  twin. The run respells each landing for the side it lands on (`crates/cmdr-operations/src/synchronize/start.rs`).
 - **Sibling order is the listings'**: the left's, then the right-only ones in the right's. The walk sorts a listing
   before `add_children` if the grid wants a display order.
 - **Date and size**: the right time plus `time_offset_secs`; within `tolerance_secs` (or an hour ± it with

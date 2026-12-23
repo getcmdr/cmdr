@@ -804,3 +804,81 @@ async fn a_copy_lands_under_the_targets_spelling_and_nowhere_else() {
         "{refused:?}"
     );
 }
+
+/// `text` as `side`'s volume spells it.
+fn spelled(rig: &Rig, side: SyncSide, text: &str) -> String {
+    let namer = rig.volume(side).namer();
+    let name = cmdr_fs::app_path::AppNameBuf::from_native_text(text, namer).expect("a plain name");
+    name.wire().into_owned()
+}
+
+async fn server_and_share() -> Rig {
+    use cmdr_fs::volume::BackendKind;
+    let left = in_memory("Left")
+        .with_backend_kind(BackendKind::Sftp)
+        .with_own_alphabet_only();
+    let right = in_memory("Right")
+        .with_backend_kind(BackendKind::Smb)
+        .with_own_alphabet_only();
+    Rig::with(left, right).await
+}
+
+/// A name each side spells in its own alphabet (#1244) copies both ways, under a folder of
+/// such a name the target doesn't have yet too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_each_side_spells_its_own_way_copies_both_ways() {
+    let rig = server_and_share().await;
+    for (from, text) in [(Left, "l\u{10FEFF}.txt"), (Right, "r\u{10E800}.txt")] {
+        let folder = "d\u{10FE80}\u{10EFFF}";
+        let source = |side| format!("{}/{}", spelled(&rig, side, folder), spelled(&rig, side, text));
+        rig.file(from, &source(from), text.as_bytes()).await;
+        let step = rig.copy(from, &source(from), false).await;
+
+        let (events, _) = rig.run(vec![step]).await;
+
+        completed_once(&events);
+        done(&events, &rig.path(from, &source(from)));
+        let to = from.other();
+        assert_eq!(
+            rig.read(to, &source(to)).await.as_deref(),
+            Some(text.as_bytes()),
+            "{text:?}"
+        );
+    }
+}
+
+/// The target spells the landing its own way, and an overwrite is held to the entry the plan
+/// saw there: one that changed since is left alone.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_overwrite_across_alphabets_replaces_the_one_entry_the_plan_saw() {
+    let rig = server_and_share().await;
+    for changed in [false, true] {
+        let text = format!("x{changed}\u{10FEFF}.txt");
+        let (left, right) = (spelled(&rig, Left, &text), spelled(&rig, Right, &text));
+        rig.file(Left, &left, b"left").await;
+        rig.file(Right, &right, b"right, older").await;
+        let mut step = rig.copy(Left, &left, true).await;
+        if let SyncStep::Copy {
+            landing_rel_path,
+            target,
+            ..
+        } = &mut step
+        {
+            *landing_rel_path = Some(right.clone());
+            *target = rig.expect(Right, &right).await;
+        }
+        if changed {
+            rig.file(Right, &right, b"changed since the review").await;
+        }
+
+        let (events, _) = rig.run(vec![step]).await;
+
+        completed_once(&events);
+        let expected: &[u8] = if changed { b"changed since the review" } else { b"left" };
+        assert_eq!(
+            rig.read(Right, &right).await.as_deref(),
+            Some(expected),
+            "changed: {changed}"
+        );
+    }
+}

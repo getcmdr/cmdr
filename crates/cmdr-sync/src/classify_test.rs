@@ -67,6 +67,38 @@ fn a_name_listed_twice_pairs_once() {
     assert_eq!(pair_names(&[], &["x"]), [(None, Some(0))]);
 }
 
+/// A share and a Linux disk spell a name holding a plane-16 code point as text each their own
+/// way (#1244). It's one name, so it pairs: unpaired, a mirror would copy the left's over the
+/// right's and then delete it as an extra. A raw byte (`x\u{10FEFF}`) is no text, so it's alone.
+#[test]
+fn a_name_each_side_spells_in_its_own_alphabet_pairs() {
+    use cmdr_fs::app_path::{AppNameBuf, Namer};
+    let spelled = |text: &str, namer| {
+        let name = AppNameBuf::from_native_text(text, namer).expect("a plain name");
+        name.wire().into_owned()
+    };
+    let (bytes, units) = (
+        spelled("Caf\u{e9}\u{10FEFF}", Namer::Bytes),
+        spelled("Caf\u{e9}\u{10FEFF}", Namer::Units),
+    );
+    assert_ne!(bytes, units);
+    assert_eq!(
+        pair_names(&["a", &bytes], &[&units]),
+        [(Some(0), None), (Some(1), Some(0))]
+    );
+    assert_eq!(
+        pair_names(&[&units], &["a", &bytes]),
+        [(Some(0), Some(1)), (None, Some(0))]
+    );
+    // And through the fold, as any other name: decomposed on one side.
+    let decomposed = spelled("cafe\u{301}\u{10FEFF}", Namer::Units);
+    assert_eq!(pair_names(&[&bytes], &[&decomposed]), [(Some(0), Some(0))]);
+    assert_eq!(
+        pair_names(&["x\u{10FEFF}"], &[&units]),
+        [(Some(0), None), (None, Some(0))]
+    );
+}
+
 // ── One pair ─────────────────────────────────────────────────────────
 
 #[test]

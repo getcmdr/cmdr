@@ -31,6 +31,7 @@ use std::borrow::Cow;
 use std::cmp::Ordering;
 use std::collections::HashMap;
 
+use cmdr_fs::app_path::{Namer, respelled_text};
 use cmdr_fs::entry::is_hidden_by_name;
 use cmdr_fs::name_fold::fold_name;
 
@@ -54,7 +55,26 @@ const HOUR_SECS: i128 = 3_600;
 /// when its key is unique on BOTH sides, so with `Report` and `report` on one side
 /// and `REPORT` on the other, none of the three pairs. A name listed twice on one
 /// side (a broken listing) pairs once; the other stays one-sided.
+///
+/// Names compare in one escape alphabet (`cmdr_fs::app_path::respelled_text`): a share and a
+/// Linux disk each spell a name holding a plane-16 code point their own way. ❗ Unpaired, a
+/// mirror would copy the left's over the right's, then delete it as an extra.
 pub fn pair_names(left: &[&str], right: &[&str]) -> Vec<(Option<usize>, Option<usize>)> {
+    let (left, right) = (in_one_alphabet(left), in_one_alphabet(right));
+    let (left, right) = (borrowed(&left), borrowed(&right));
+    pair_spelled(&left, &right)
+}
+
+fn in_one_alphabet<'a>(names: &[&'a str]) -> Vec<Cow<'a, str>> {
+    names.iter().map(|name| respelled_text(name, Namer::Bytes)).collect()
+}
+
+fn borrowed<'a>(names: &'a [Cow<'_, str>]) -> Vec<&'a str> {
+    names.iter().map(|name| &**name).collect()
+}
+
+/// [`pair_names`] over names already in one alphabet.
+fn pair_spelled(left: &[&str], right: &[&str]) -> Vec<(Option<usize>, Option<usize>)> {
     let mut right_exact: HashMap<&str, usize> = HashMap::with_capacity(right.len());
     for (at, name) in right.iter().enumerate() {
         right_exact.entry(name).or_insert(at);
