@@ -149,7 +149,7 @@ fn remove_dir(dir: &Path) -> bool {
 // --- The process-wide registry ---
 
 static FOLDERS: LazyLock<Mutex<DropFolders>> =
-    LazyLock::new(|| Mutex::new(DropFolders::new(std::env::temp_dir().join("cmdr-drops"))));
+    LazyLock::new(|| Mutex::new(DropFolders::new(crate::config::temp_root().join("cmdr-drops"))));
 
 /// Points drop folders at `root` (per instance, under the app data dir) and sweeps
 /// what an earlier run left there, on a background thread.

@@ -45,7 +45,7 @@ pub struct DemoOperations {
     )]
     volumes: Arc<volumes::DemoVolumes>,
     sink: Arc<dyn EventSink>,
-    log_db: PathBuf,
+    log_db: Arc<LogDb>,
     /// The visitor's home folder, which a sent `~` names (the desktop's `expand_tilde`).
     home: Option<String>,
 }
@@ -74,10 +74,14 @@ impl DemoOperations {
             sink: Arc::clone(&sink),
         });
         let log = OperationLog::detached();
-        let log_db = log_db_path();
+        let log_db = Arc::new(LogDb {
+            path: log_db_path(),
+            #[cfg(not(target_family = "wasm"))]
+            log: log.clone(),
+        });
         // A log that can't open leaves the demo without undo, never without its
         // file operations (the app makes the same call).
-        if let Err(e) = log.open(&log_db, &|_| None) {
+        if let Err(e) = log.open(&log_db.path, &|_| None) {
             log::warn!(target: "operation_log", "the demo's operation log didn't open: {e}");
         }
         // As the app's `operation_log_host::start`. The inline writer builds a fresh
@@ -129,7 +133,7 @@ impl DemoOperations {
     /// The operation log's database.
     #[cfg(test)]
     pub(crate) fn log_db(&self) -> &std::path::Path {
-        &self.log_db
+        &self.log_db.path
     }
 
     /// Files another volume beside the page's.
@@ -168,13 +172,45 @@ impl NameOrder for PaneNameOrder {
     }
 }
 
+/// The operation log's database. Natively it's a scratch file, removed (with its
+/// WAL and shared-memory files) once the last clone of its host is gone; the
+/// browser's is in memory and needs nothing.
+struct LogDb {
+    path: PathBuf,
+    #[cfg(not(target_family = "wasm"))]
+    log: OperationLog,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl Drop for LogDb {
+    fn drop(&mut self) {
+        // The writer first: until its thread closes the database, SQLite can write
+        // the files back, and Windows refuses to delete an open one.
+        if let Some(writer) = self.log.writer() {
+            writer.shutdown();
+        }
+        remove_log_files(&self.path);
+    }
+}
+
+/// Removes the database at `path` with the two files SQLite keeps beside it.
+#[cfg(not(target_family = "wasm"))]
+fn remove_log_files(path: &std::path::Path) {
+    for suffix in ["", "-wal", "-shm"] {
+        let mut file = path.as_os_str().to_owned();
+        file.push(suffix);
+        // Absent is the usual case; anything else surfaces when an engine opens it.
+        let _ = std::fs::remove_file(file);
+    }
+}
+
 /// Where the demo's operation log lives: a path on SQLite's in-memory VFS in the
 /// browser (gone on reload, like the volume), a scratch file natively (tests).
 /// Numbered per engine, so two in one module (the golden replay's wasm tests)
 /// never share a journal.
 ///
 /// Natively the name carries the process id, and the OS reuses those: a scratch
-/// file a test run days ago left under the same id would open as this engine's
+/// file a killed test run left days ago under the same id would open as this engine's
 /// journal, history and all. So a stale one (with its WAL and shared-memory
 /// files) goes before the engine opens it, and every engine starts empty, as it
 /// does in the browser.
@@ -195,12 +231,7 @@ fn log_db_path() -> PathBuf {
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        for suffix in ["", "-wal", "-shm"] {
-            let mut stale = path.clone().into_os_string();
-            stale.push(suffix);
-            // Absent is the usual case; anything else surfaces when the engine opens it.
-            let _ = std::fs::remove_file(stale);
-        }
+        remove_log_files(&path);
         path
     }
 }

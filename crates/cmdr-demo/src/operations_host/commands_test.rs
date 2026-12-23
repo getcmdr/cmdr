@@ -770,3 +770,27 @@ async fn an_old_op_backfills_its_tree_summary_and_says_so() {
         .await;
     assert!(strict.is_err(), "an unknown field refuses loudly");
 }
+
+/// The journal goes with the last clone of its demo. Every test here opens one, so a
+/// kept file adds up to hundreds per run.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_demo_leaves_no_journal_behind() {
+    let (demo, events) = demo();
+    let db = demo.operations().log_db().to_path_buf();
+    let clone = demo.clone();
+    let op = copy(&demo, &["/Users/you/a.txt"], "/Users/you/Documents", "stop").await;
+    assert_eq!(events.settled(&op).await, "write-complete");
+    drop(demo);
+    assert!(db.exists(), "a clone still journals into it");
+
+    drop(clone);
+    let dir = db.parent().expect("a folder");
+    let name = db.file_name().expect("a name").to_string_lossy().into_owned();
+    let left: Vec<String> = cmdr_fs::dir_read::read_dir(dir)
+        .expect("the temp folder")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|entry| entry.starts_with(&name))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}

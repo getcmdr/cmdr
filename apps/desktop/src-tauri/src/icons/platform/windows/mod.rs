@@ -147,7 +147,7 @@ pub(crate) fn icon_for_id(icon_id: &str, _use_app_icons_for_documents: bool) -> 
 /// An empty, extensionless `<temp>/cmdr-icon-samples/sample-file`, beside the per-extension
 /// samples: the Shell draws it as a file of no known type.
 fn generic_file_sample() -> Option<PathBuf> {
-    let dir = std::env::temp_dir().join("cmdr-icon-samples");
+    let dir = crate::config::temp_root().join("cmdr-icon-samples");
     std::fs::create_dir_all(&dir).ok()?;
     let path = dir.join("sample-file");
     if !path.exists() {

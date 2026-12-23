@@ -146,7 +146,7 @@ pub(crate) fn materialize_dir() -> PathBuf {
     MATERIALIZE_DIR
         .read_ignore_poison()
         .clone()
-        .unwrap_or_else(|| std::env::temp_dir().join(DEFAULT_EXTRACT_DIRNAME))
+        .unwrap_or_else(|| crate::config::temp_root().join(DEFAULT_EXTRACT_DIRNAME))
 }
 
 /// Removes every `.cmdr-viewer-*` subdir in `dir` (orphaned extractions from a crash).

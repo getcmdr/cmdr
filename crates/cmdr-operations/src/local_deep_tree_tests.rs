@@ -45,8 +45,10 @@ pub(crate) fn deep_tree(dir: &Path) -> PathBuf {
 const OPEN_FILES: libc::rlim_t = 128;
 
 /// Runs `walk` on a thread of `stack` bytes, with this test process's soft
-/// open-file limit cut to [`OPEN_FILES`] first. nextest runs each test in a
-/// process of its own, so the cut reaches no other test.
+/// open-file limit cut to [`OPEN_FILES`] while it runs. nextest runs each test in
+/// a process of its own, so the cut reaches no other test. It ends with the walk:
+/// the test's temp folder is removed with a handle per level, which the cut
+/// refuses, and a `TempDir` that can't be removed says nothing.
 pub(crate) fn on_a_thread<T: Send + 'static>(stack: usize, walk: impl FnOnce() -> T + Send + 'static) -> T {
     let mut limit = libc::rlimit {
         rlim_cur: 0,
@@ -54,15 +56,30 @@ pub(crate) fn on_a_thread<T: Send + 'static>(stack: usize, walk: impl FnOnce() -
     };
     // SAFETY: `limit` is a valid `rlimit` the call fills in.
     assert_eq!(unsafe { libc::getrlimit(libc::RLIMIT_NOFILE, &mut limit) }, 0);
-    limit.rlim_cur = limit.rlim_cur.min(OPEN_FILES);
-    // SAFETY: `limit` is a valid `rlimit`, and a soft limit at or under the hard one is always allowed.
-    assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
-    std::thread::Builder::new()
+    let cut = libc::rlimit {
+        rlim_cur: limit.rlim_cur.min(OPEN_FILES),
+        ..limit
+    };
+    // SAFETY: `cut` is a valid `rlimit`, and a soft limit at or under the hard one is always allowed.
+    assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &cut) }, 0);
+    let walked = std::thread::Builder::new()
         .stack_size(stack)
         .spawn(walk)
         .unwrap()
-        .join()
-        .expect("the walk ends without overflowing its stack")
+        .join();
+    // SAFETY: `limit` is the soft and hard limit this process started with.
+    assert_eq!(unsafe { libc::setrlimit(libc::RLIMIT_NOFILE, &limit) }, 0);
+    walked.expect("the walk ends without overflowing its stack")
+}
+
+/// A temp folder holding the deepest tree has to be removable once the walk is over: with the
+/// cut still on, `TempDir`'s drop gave up on it silently and every run left the tree behind.
+#[test]
+fn the_temp_folder_goes_after_the_walk() {
+    let dir = tempfile::tempdir().unwrap();
+    deep_tree(dir.path());
+    on_a_thread(WALK_STACK, || ());
+    dir.close().expect("the folder can be removed");
 }
 
 /// The local copy's and move's scan (`scan_walker.rs::walk_dir_recursive`).

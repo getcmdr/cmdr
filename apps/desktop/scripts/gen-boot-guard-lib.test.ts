@@ -7,8 +7,8 @@
  * resolves all three keys" is the property that breaks when someone adds a locale
  * and forgets the guard exists.
  */
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs'
+import { afterEach, describe, it, expect } from 'vitest'
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
@@ -21,9 +21,17 @@ import {
 import { listLocales } from './i18n-catalog-lib.ts'
 import { BOOT_GUARD_KEYS } from '../src/lib/utils/boot-guard-keys.ts'
 
-/** Writes a throwaway `messages/` tree and returns its root. */
+/** The trees this file made, for `afterEach` to remove. */
+const roots: string[] = []
+
+afterEach(() => {
+  for (const root of roots.splice(0)) rmSync(root, { recursive: true, force: true })
+})
+
+/** Writes a throwaway `messages/` tree, removed after the test, and returns its root. */
 function fixtureRoot(locales: Record<string, Record<string, string>>): string {
   const root = mkdtempSync(join(tmpdir(), 'cmdr-boot-guard-'))
+  roots.push(root)
   for (const [locale, messages] of Object.entries(locales)) {
     mkdirSync(join(root, locale), { recursive: true })
     writeFileSync(join(root, locale, 'main.json'), JSON.stringify(messages))

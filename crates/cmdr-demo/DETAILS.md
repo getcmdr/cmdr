@@ -239,7 +239,8 @@ transfer's summary reads `~/Documents` as the desktop's does. `Demo` routes a co
 - **The journal** is the real `cmdr-operation-log` on `/demo/operation-log-<n>.db`, numbered per engine so the golden
   replay's engines in one module never share one (SQLite's in-memory VFS, gone on reload like the volume; the writer
   applies inline, `cmdr-operation-log`'s browser build). The ledger is claimed unpersisted; its `LedgerUnpersisted`
-  report stays quiet. Natively (tests) the log is a scratch file in the temp dir.
+  report stays quiet. Natively (tests) the log is a scratch file in the temp dir, removed when the engine's last clone
+  drops.
 
 ## Folder sizes
 

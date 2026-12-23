@@ -114,20 +114,24 @@ fn os_default_data_dir() -> Option<PathBuf> {
 }
 
 /// Under test, the OS default is a scratch dir of this process's own: a test that didn't
-/// isolate a store must never read or write the developer's real one. Process-unique because
-/// nextest runs tests in parallel processes; left behind on exit (a static never drops), and
-/// only created by a store that writes.
+/// isolate a store must never read or write the developer's real one. Only created by a store
+/// that writes.
 #[cfg(test)]
 fn os_default_data_dir() -> Option<PathBuf> {
-    use std::sync::LazyLock;
-    static DIR: LazyLock<PathBuf> = LazyLock::new(|| {
-        std::env::temp_dir().join("cmdr-unit-test-data").join(format!(
-            "{}-{:016x}",
-            std::process::id(),
-            rand::random::<u64>()
-        ))
-    });
-    Some(DIR.clone())
+    Some(temp_root().join("app-data"))
+}
+
+/// The OS temp folder, for a folder of Cmdr's own that lives there: a fallback for one startup
+/// normally points at the app data dir, or the icon samples.
+///
+/// Under test it's a folder this process alone uses and removes on exit, so code under test
+/// that keeps something until quit (a static never drops) leaves nothing behind. It may not
+/// exist yet.
+pub(crate) fn temp_root() -> PathBuf {
+    #[cfg(not(test))]
+    return std::env::temp_dir();
+    #[cfg(test)]
+    crate::test_support::process_scratch_dir().to_path_buf()
 }
 
 /// The drive index's folder inside the cache dir. Its own folder because the cache dir is
@@ -389,6 +393,32 @@ mod tests {
         // allowed-fixed-temp-dir: asserts the scratch dir sits under the temp root, writes nothing
         assert!(resolved.starts_with(std::env::temp_dir()), "{}", resolved.display());
         assert_eq!(standalone_dir_from(None), Some(resolved), "stable within one process");
+    }
+
+    /// Names the file the child process of the cell below writes its [`temp_root`] into.
+    const REPORT_TEMP_ROOT_TO: &str = "CMDR_TEST_REPORT_TEMP_ROOT_TO";
+
+    /// Runs this same test in a child process, which writes into its temp root and exits: the
+    /// folder has to go with it. Nothing else removes it, and a run makes dozens.
+    #[test]
+    fn a_test_process_takes_its_temp_root_with_it() {
+        if let Some(report) = std::env::var_os(REPORT_TEMP_ROOT_TO) {
+            std::fs::create_dir_all(temp_root().join("kept/until/quit")).expect("write into the temp root");
+            std::fs::write(report, temp_root().to_str().expect("a Unicode temp root")).expect("report it");
+            return;
+        }
+        let dir = crate::test_support::TestDir::new("temp_root_report");
+        let report = dir.join("temp-root.txt");
+        let name = "config::tests::a_test_process_takes_its_temp_root_with_it";
+        let child = std::process::Command::new(std::env::current_exe().expect("this test binary"))
+            .args([name, "--exact"])
+            .env(REPORT_TEMP_ROOT_TO, &report)
+            .output()
+            .expect("run the child");
+        assert!(child.status.success(), "{child:?}");
+        let left = PathBuf::from(std::fs::read_to_string(&report).expect("the child reported its temp root"));
+        assert_ne!(left, temp_root(), "each process has its own");
+        assert!(!left.exists(), "{} outlived its process", left.display());
     }
 
     #[test]

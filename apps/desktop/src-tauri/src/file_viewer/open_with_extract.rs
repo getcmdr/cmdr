@@ -117,7 +117,7 @@ fn open_with_dir() -> PathBuf {
     OPEN_WITH_DIR
         .read_ignore_poison()
         .clone()
-        .unwrap_or_else(|| std::env::temp_dir().join(DEFAULT_DIRNAME))
+        .unwrap_or_else(|| crate::config::temp_root().join(DEFAULT_DIRNAME))
 }
 
 /// Clears what an earlier run (one that ended before `started`) left in `dir`: the

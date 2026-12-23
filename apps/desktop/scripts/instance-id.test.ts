@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest'
-import { mkdtempSync, readFileSync, existsSync, writeFileSync, readdirSync, statSync } from 'fs'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
+import { mkdtempSync, readFileSync, existsSync, writeFileSync, readdirSync, rmSync, statSync } from 'fs'
 import { tmpdir } from 'os'
 import { join, resolve } from 'path'
 import {
@@ -315,42 +315,47 @@ describe('pickEphemeralPort', () => {
 })
 
 describe('writePortFile + removePortFile', () => {
+  let dir: string
+
+  beforeEach(() => {
+    dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
+  })
+
+  afterEach(() => {
+    rmSync(dir, { recursive: true, force: true })
+  })
+
   it('writes the port + newline atomically and reads back', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     writePortFile(dir, 'tauri-mcp.port', 54321)
     const content = readFileSync(join(dir, 'tauri-mcp.port'), 'utf8')
     expect(content).toBe('54321\n')
   })
 
   it('creates the parent directory if missing', () => {
-    const dir = join(mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-')), 'nested', 'subdir')
-    writePortFile(dir, 'tauri-mcp.port', 1234)
-    expect(existsSync(join(dir, 'tauri-mcp.port'))).toBe(true)
+    const nested = join(dir, 'nested', 'subdir')
+    writePortFile(nested, 'tauri-mcp.port', 1234)
+    expect(existsSync(join(nested, 'tauri-mcp.port'))).toBe(true)
   })
 
   it('overwrites an existing file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     writePortFile(dir, 'tauri-mcp.port', 1111)
     writePortFile(dir, 'tauri-mcp.port', 2222)
     expect(readFileSync(join(dir, 'tauri-mcp.port'), 'utf8')).toBe('2222\n')
   })
 
   it('does not leave a tempfile behind on success', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     writePortFile(dir, 'tauri-mcp.port', 9999)
     const stragglers = readdirSync(dir).filter((name) => name.startsWith('tauri-mcp.port.tmp.'))
     expect(stragglers).toEqual([])
   })
 
   it.skipIf(process.platform === 'win32')('writes the port file owner-only (0o600)', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     writePortFile(dir, 'tauri-mcp.port', 54321)
     const mode = statSync(join(dir, 'tauri-mcp.port')).mode & 0o777
     expect(mode).toBe(0o600)
   })
 
   it('rejects out-of-range port values', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     expect(() => {
       writePortFile(dir, 'tauri-mcp.port', -1)
     }).toThrow(/u16/)
@@ -363,14 +368,12 @@ describe('writePortFile + removePortFile', () => {
   })
 
   it('removePortFile is a no-op when the file is missing', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     expect(() => {
       removePortFile(dir, 'tauri-mcp.port')
     }).not.toThrow()
   })
 
   it('removePortFile deletes an existing port file', () => {
-    const dir = mkdtempSync(join(tmpdir(), 'cmdr-port-file-test-'))
     writeFileSync(join(dir, 'tauri-mcp.port'), '12345\n')
     removePortFile(dir, 'tauri-mcp.port')
     expect(existsSync(join(dir, 'tauri-mcp.port'))).toBe(false)

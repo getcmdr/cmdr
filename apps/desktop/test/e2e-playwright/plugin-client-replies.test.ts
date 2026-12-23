@@ -9,18 +9,16 @@
  * environment off from the network, and this test needs the REAL client over a REAL socket.
  */
 import { execFileSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test } from 'vitest'
 
 const SCENARIO = `
 import net from 'node:net'
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
 const { PluginClient } = await import(process.env.PKG_URL)
-const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-plugin-client-'))
-const sock = path.join(dir, 'p.sock')
+const sock = process.env.SOCKET_PATH
 // Echo each command's \`n\` back, the first one only after a delay (a slow eval).
 const server = net.createServer((socket) => {
   let buf = ''
@@ -46,14 +44,24 @@ const got = await Promise.race([
 console.log(JSON.stringify(got))
 client.disconnect()
 server.close()
-fs.rmSync(dir, { recursive: true, force: true })
 process.exit(0)
 `
+
+// Made and removed here, ❌ not in the child: a child that dies on its way never reaches its own cleanup.
+let dir: string
+
+beforeEach(() => {
+  dir = mkdtempSync(path.join(tmpdir(), 'cmdr-plugin-client-'))
+})
+
+afterEach(() => {
+  rmSync(dir, { recursive: true, force: true })
+})
 
 test('two commands in flight each get their own reply, in send order', () => {
   const pkgUrl = pathToFileURL(path.join(process.cwd(), 'node_modules/@srsholmes/tauri-playwright/dist/index.js')).href
   const out = execFileSync(process.execPath, ['--input-type=module', '-e', SCENARIO], {
-    env: { ...process.env, PKG_URL: pkgUrl },
+    env: { ...process.env, PKG_URL: pkgUrl, SOCKET_PATH: path.join(dir, 'p.sock') },
     encoding: 'utf8',
   })
   expect(JSON.parse(out.trim())).toEqual([1, 2])
