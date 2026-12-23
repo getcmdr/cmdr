@@ -325,7 +325,7 @@ pub(super) struct ScanResult<K = PathBuf> {
     pub loops_left_out: Vec<PathBuf>,
     /// What the walk left out because no path reaches it, a path per row
     /// (`WalkContext::on_out_of_reach`). Whoever acts on this result owes
-    /// [`Self::note_out_of_reach`].
+    /// `out_of_reach::note_unreached_paths`, so the completion names it.
     pub out_of_reach: Vec<PathBuf>,
 }
 
@@ -338,11 +338,6 @@ impl ScanResult {
             skips.record(crate::wire_paths::engine_text(link), super::types::SkipCause::Link);
         }
         self.loops_left_out.len()
-    }
-
-    /// Tells the operation what the walk couldn't reach, so its completion names it.
-    pub(super) fn note_out_of_reach(&self, state: &super::state::WriteOperationState) {
-        super::out_of_reach::note_unreached_paths(state, &self.out_of_reach);
     }
 
     /// The transfer's live tree for what this local walk found, with `files`

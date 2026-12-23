@@ -156,7 +156,7 @@ pub(super) fn move_with_staging(
     };
 
     // What no path reaches stays, with its folder: Phase 4 removes only what landed.
-    scan_result.note_out_of_reach(state);
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
 
     // Where the copy phase stages everything before Phase 3 renames it out.
     // allowed-std-join: the local move's native paths

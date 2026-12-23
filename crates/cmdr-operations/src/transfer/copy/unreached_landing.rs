@@ -5,8 +5,8 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use super::dest_chain::incoming_folder_for;
 use super::settle::{PerFileCtx, record_file_done};
-use super::single_item::incoming_folder_for;
 use crate::error_classification::IoResultExt;
 use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;

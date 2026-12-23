@@ -263,7 +263,7 @@ pub(crate) fn copy_files_with_progress_inner(
     let loops_left_out = scan_result.note_loops_left_out(&state.skips);
 
     // What no path reaches stays out of the copy, and the completion names it.
-    scan_result.note_out_of_reach(state);
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
 
     // Pre-flight free-space check, before anything is written.
     log::debug!(

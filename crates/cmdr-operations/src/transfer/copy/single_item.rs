@@ -19,7 +19,7 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::LandedMetadata;
 
 use super::super::copy_strategy::copy_file_with_strategy;
-use super::dest_chain::leaf_in_the_way;
+use super::dest_chain::{incoming_folder_for, leaf_in_the_way};
 use super::folder_metadata::{
     DirMapping, create_dir_like_its_source, create_dirs_like_their_sources, narrow_like_its_source,
 };
@@ -42,29 +42,6 @@ use crate::types::{
 };
 use crate::validation::{file_sameness, path_exists_or_is_symlink, validate_path_length};
 use cmdr_fs::file_identity::Sameness;
-
-/// The source folder that lands at `blocking`, the file standing where a
-/// folder→file clash needs a directory.
-///
-/// `blocking` is an ancestor of `dest_path`, and everything below it mirrors the
-/// source tree (a `dir_remap` redirect only ever swaps a prefix ABOVE it, since
-/// the redirected root is a directory the walk stops at). So the folder is
-/// `source` with as many trailing components dropped as `dest_path` has below
-/// `blocking`. Counting components rather than comparing names keeps it right
-/// for a copy that lands under a different top-level name.
-pub(super) fn incoming_folder_for(source: &Path, dest_path: &Path, blocking: &Path) -> PathBuf {
-    dest_path
-        .strip_prefix(blocking)
-        .ok()
-        .and_then(|below| source.ancestors().nth(below.components().count()))
-        .map_or_else(
-            // Can't happen (the walk that found `blocking` started under it).
-            // The blocking path still names the clash, and the prompt keeps
-            // calling the incoming side a folder: that comes from the caller.
-            || blocking.to_path_buf(),
-            Path::to_path_buf,
-        )
-}
 
 /// Refuses `dest_path` when a segment of it below `dest_root` is a name the
 /// destination refuses: the file's own name asks as a file

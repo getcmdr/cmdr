@@ -136,7 +136,7 @@ pub(crate) fn delete_files_with_progress_inner(
     }
 
     // What no path reaches stays, and every folder above it (`out_of_reach.rs`).
-    scan_result.note_out_of_reach(state);
+    crate::out_of_reach::note_unreached_paths(state, &scan_result.out_of_reach);
 
     // The scan's per-directory mount test may have run in a preview, before a
     // drive was mounted inside the selection; the list would then name the
