@@ -327,9 +327,10 @@ All under `apps/desktop/src-tauri/src/`.
 - `shell_progress/`: the write queue as one progress bar the OS shell draws (the Dock tile, the Windows taskbar button,
   the Linux launcher entry), fed by `operations_host`, throttled, mapped per OS behind a `platform/` seam. See
   `apps/desktop/src-tauri/src/shell_progress/CLAUDE.md`
-- `shell_open/`: Windows-only. "Open in Cmdr" in Explorer (the NSIS installer's verbs), the taskbar button's jump list,
-  and a second launch handing its request to the running Cmdr over a per-data-dir named pipe; paths land through
-  `reveal/`'s delivery. See `apps/desktop/src-tauri/src/shell_open/CLAUDE.md`
+- `shell_open/`: Windows-only. "Open in Cmdr" in Explorer (the NSIS installer's verbs, and the Store build's handler in
+  `crates/cmdr-explorer-command/`), the taskbar button's jump list, and a second launch handing its request to the
+  running Cmdr over a per-data-dir named pipe; paths land through `reveal/`'s delivery. See
+  `apps/desktop/src-tauri/src/shell_open/CLAUDE.md`
 - `security_log/`: The local security event log (`security-events.jsonl`): typed `SecurityEvent`s from consent, MCP,
   managed-policy, and updater hooks, one emitter that also feeds subscribers, a background writer, and the opt-out. See
   its `apps/desktop/src-tauri/src/security_log/CLAUDE.md`
@@ -495,19 +496,22 @@ All under `crates/`, alongside the four apps. `cmdr-fs`, `cmdr-index`, `cmdr-arc
 `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-media-meta`, `cmdr-menu`,
 `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-viewer`,
 `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`,
-`cmdr-cli`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no reach into the app, and
-neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the `cargo metadata` graph,
-and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`, `cmdr-webdav`, `cmdr-s3`,
-`cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`, `cmdr-sort`, `cmdr-image-formats`,
-`cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`, `cmdr-recents`, `cmdr-presets`,
-`cmdr-search`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`, `cmdr-theme`, `cmdr-agent-tools`,
-`cmdr-grants`, `cmdr-cli`, and `cmdr-update-manifest` at the numbers their audits landed on. The vendored fork is an
-ordinary member.
+`cmdr-cli`, `cmdr-explorer-command`, `cmdr-update-trust`, and `cmdr-update-manifest` carry no `tauri` dependency and no
+reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crate-isolation` enforces that against the
+`cargo metadata` graph, and caps the public surface of `cmdr-index`, `cmdr-archive`, `cmdr-smb`, `cmdr-sftp`,
+`cmdr-webdav`, `cmdr-s3`, `cmdr-nfs`, `cmdr-mtp`, `cmdr-git`, `cmdr-restic`, `cmdr-listing`, `cmdr-collation`,
+`cmdr-sort`, `cmdr-image-formats`, `cmdr-brief-columns`, `cmdr-local`, `cmdr-operation-log`, `cmdr-operations`,
+`cmdr-recents`, `cmdr-presets`, `cmdr-search`, `cmdr-multi-rename`, `cmdr-sync`, `cmdr-platform-cfg`, `cmdr-about`,
+`cmdr-theme`, `cmdr-agent-tools`, `cmdr-grants`, `cmdr-cli`, `cmdr-explorer-command`, and `cmdr-update-manifest` at the
+numbers their audits landed on. The vendored fork is an ordinary member.
 
 - `crates/cmdr-cli/`: the `cmdr` command (shipped as `Cmdr.app/Contents/Helpers/cmdr`): `cmdr mcp` forwards an agent's
   stdio to the agent socket, starting Cmdr with no window when nothing listens; everything else goes to the bundled
   script. Its library half (the socket address, the no-window launch argument) is what the app links. See
   `crates/cmdr-cli/CLAUDE.md`
+- `crates/cmdr-explorer-command/`: "Open in Cmdr" in Explorer's right-click menu for the Store build, a COM
+  `IExplorerCommand` handler in a DLL of its own that starts `Cmdr.exe --open`. See
+  `crates/cmdr-explorer-command/CLAUDE.md`
 - `crates/cmdr-fs/`: the filesystem vocabulary and host primitives every layer speaks in — the `Volume` trait and its
   data types, `FileEntry`, typed error classification (`ListingError` / `ListingErrorReason` / `ErrorCategory`, errno →
   reason mapping, provider detection over 18 providers), `InMemoryVolume`, File Provider domain detection (the index

@@ -17,6 +17,8 @@ launch boundary and the llama-server fetch.
 - **`gen-native-strings.ts`** (+ `-lib.ts`): the catalog subset Rust draws itself (`menu.`, window title,
   already-running alert), plus the Finder menu item's titles. `pnpm intl:native-strings`, guarded by
   `native-strings-fresh`
+- **`gen-explorer-labels.ts`** (+ `-lib.ts`): the same item's text for Explorer's handler DLL.
+  `pnpm intl:explorer-labels`, guarded by `apps/desktop/src-tauri/src/intl/explorer_labels_test.rs`
 - **`gen-boot-guard-lib.ts`**: the old-WebKit block screen's strings, spliced in by `vite.config.js` (nothing
   committed). `src/lib/utils/DETAILS.md` § Old-WebKit boot guard
 - **`vite-webkit-floor.ts`**: fails a build Safari 15.4 can't run (regex, API, CSS: `vite-webkit-*-floor.ts`)

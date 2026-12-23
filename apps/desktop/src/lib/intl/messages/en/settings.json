@@ -3223,7 +3223,7 @@
   },
   "settings.finderExtension.card": "Open in Cmdr",
   "@settings.finderExtension.card": {
-    "description": "The name of a menu item in Finder's right-click menu, which opens the chosen files or folders in Cmdr. It appears there exactly as written here, and also as the heading of a settings card about that item. A short verb phrase, the way your locale's macOS names an \"Open in…\" menu item. \"Cmdr\" is the product name and stays verbatim.",
+    "description": "The name of a menu item in Finder's right-click menu on macOS and File Explorer's on Windows, which opens the chosen files or folders (on Windows, folders only) in Cmdr. It appears there exactly as written here, and also as the heading of a settings card about the Finder item. A short verb phrase, the way your locale's macOS and Windows name an \"Open in…\" menu item. \"Cmdr\" is the product name and stays verbatim.",
     "screenshot": "settings-behavior-navigation-and-file-ops-page-2.png"
   },
   "settings.finderExtension.label": "Show at the top of Finder’s right-click menu",

@@ -27,6 +27,8 @@ mod shipped_locales;
 
 use shipped_locales::SHIPPED_LOCALES;
 
+#[cfg(test)]
+mod explorer_labels_test;
 mod format_locale;
 mod live_locale;
 mod platform;

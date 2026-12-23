@@ -348,6 +348,9 @@ choosing it by KEY PREFIX (`NATIVE_KEY_PREFIXES`: `menu.`, `licensing.windowTitl
 native string is adding a catalog key under one of those prefixes and regenerating; nothing hand-maintains a second
 list. `pnpm intl:native-strings` regenerates, and `native-strings-fresh` diffs it the way `shipped-locales-fresh` does.
 
+"Open in Cmdr" in Explorer's menu is drawn by a DLL outside the app (`crates/cmdr-explorer-command/`), so its text is a
+table of its own: `pnpm intl:explorer-labels`, held to the catalogs and to `resolve_ui_locale` by `explorer_labels_test.rs`.
+
 ### Why `menu_t` is deliberately dumb
 
 `menu_t(key)` finds the locale's row, binary-searches its sorted `(key, value)` pairs (picking the running OS's text,

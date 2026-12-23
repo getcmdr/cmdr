@@ -1403,6 +1403,7 @@ dependencies = [
  "cmdr-brief-columns",
  "cmdr-cli",
  "cmdr-collation",
+ "cmdr-explorer-command",
  "cmdr-fs",
  "cmdr-fsevent-stream",
  "cmdr-git",
@@ -1697,6 +1698,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
+]
+
+[[package]]
+name = "cmdr-explorer-command"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]

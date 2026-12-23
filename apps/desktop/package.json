@@ -37,6 +37,7 @@
     "intl:keys": "node scripts/gen-message-keys.ts && pnpm exec oxfmt src/lib/intl/keys.gen.ts",
     "intl:shipped-locales": "node scripts/gen-shipped-locales.ts",
     "intl:native-strings": "node scripts/gen-native-strings.ts",
+    "intl:explorer-labels": "node scripts/gen-explorer-labels.ts",
     "i18n:pseudo": "node scripts/gen-pseudolocale.ts",
     "i18n:check-catalogs": "node scripts/i18n-check-catalogs.ts",
     "i18n:check-locale": "node scripts/i18n-check-locale.ts",

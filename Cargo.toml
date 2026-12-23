@@ -8,6 +8,7 @@ members = [
   "crates/cmdr-brief-columns",
   "crates/cmdr-cli",
   "crates/cmdr-collation",
+  "crates/cmdr-explorer-command",
   "crates/cmdr-fs",
   "crates/cmdr-git",
   "crates/cmdr-grants",

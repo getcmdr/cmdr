@@ -901,6 +901,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-23, at creation, and set to exactly what the crate exposes, with
+		// no headroom.
+		//
+		// Four root promises: `command_line` and `label_for`, public only so the pure half
+		// isn't dead code off Windows, and `OPEN_FLAG` and `MAX_PATHS`, which the app's tests
+		// hold to its own. The crate is a DLL Explorer loads, so nothing links it to use it: a
+		// new item is argued in `crates/cmdr-explorer-command/DETAILS.md` first.
+		Name: "cmdr-explorer-command",
+		Ceilings: surfaceCeilings{
+			RootPromises:   4,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-11-11, at creation, and set to exactly what the crate exposes,
 		// with no headroom.
 		//

@@ -106,3 +106,11 @@ fn task_command_ids_are_the_menus() {
         );
     }
 }
+
+/// The Store build's Explorer handler is a DLL of its own, so it spells the flag and the cap
+/// itself. A drift would open nothing, or fewer folders than it handed over.
+#[test]
+fn the_explorer_handler_speaks_this_command_line() {
+    assert_eq!(cmdr_explorer_command::OPEN_FLAG, OPEN_FLAG);
+    assert_eq!(cmdr_explorer_command::MAX_PATHS, MAX_PATHS);
+}
