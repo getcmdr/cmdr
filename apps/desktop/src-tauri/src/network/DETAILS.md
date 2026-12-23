@@ -1220,9 +1220,17 @@ lookup). ❗ **Any new auto trigger must reach the dial through `register_smb_vo
 switch do nothing. Both take a `FallbackNotice` (§ "Telling the user about a kernel-mount fallback"). A switched-off share returns before dialing, so it never fails and never raises the fallback
 notice.
 
-**Asking is consent.** All the `smb_connect_directly` doors (the commands, MCP, the indexer's `ensure_direct_smb`) go
-through `claim_mounted_share`, which turns the switch back on before dialing, so the switch can't strand someone in a
-state they can't click out of. The manual path is never gated.
+**Asking is consent, and only a person's click asks.** The three `upgrade_to_smb_volume*` commands go through
+`claim_mounted_share`, which turns the switch back on before dialing, so the switch can't strand someone in a state they
+can't click out of. Neither switch gates them.
+
+**Decision** (David, 2026-12-23): what a person switched off stays off, never behind their back. So an agent's
+`upgrade_smb_to_direct` and the indexer's `ensure_direct_smb` take `connect_directly_unless_switched_off`, which reads
+both switches, flips neither, and answers `DirectConnectionOff`. Both used the click's door before: turning drive
+indexing off and on again resumed every indexed share through it, which switched a share back to direct for good. The
+agent gets the `directConnectionOff` refusal, and "Turn on indexing" gets `DriveIndexRefusal::DirectConnectionOff`,
+which says where to connect. Pinned by
+`smb_connect_directly_test.rs::an_upgrade_nobody_clicked_for_leaves_what_a_person_switched_off`.
 
 **Off on a direct share hands it back now** (`smb_upgrade::return_to_os_mount`), under the same per-volume lock and
 through `register_replacing_predecessor`, so the session is superseded, never unmounted, and in-flight work finishes on
@@ -1232,7 +1240,19 @@ next mount because the switch sits beside the connection dot, and a dot that sta
 didn't work. On only saves; the frontend then runs "Connect directly" for an `os_mount` share, which owns sign-in and
 the toasts. Every off also withdraws the share's slow-connection notice (§ "Telling the user about a kernel-mount
 fallback"), so ❗ a new route that switches a share off goes through `set_direct_connection_for`, not
-`known_shares::set_direct_connection_enabled` directly.
+`known_shares::set_direct_connection_enabled` directly. The hand-back also reports a watch gap, so the share's index reads
+stale: the session's watcher stopped with it, and the OS mount reports only this machine's changes.
+
+**"Connect directly to SMB shares" going off does the same for every share**
+(`smb_direct_switch::set_direct_connections_enabled`): stored first, then every volume an upgrade was tried on this run
+(`smb_upgrade::tried_volume_ids`, the upgrade locks' keys, so a dial in flight counts) goes back. Without it, a share that
+was direct stayed so and redialed directly after every sleep. With it, a direct session under a switched-off setting is
+one a person clicked for since, so its reconnects need no gate of their own. ❗ Only the on-to-off flip hands back: a
+repeated "off" would take those clicked sessions down.
+- A copy running on a session finishes on it, redials included.
+- A session with no OS mount under it stays (`paths_are_os_visible`): in-app-only, or its mount went away. Nothing else
+  could serve the share, so it keeps reconnecting until it's disconnected.
+- Pinned by `smb_upgrade_test.rs::switching_the_setting_off_hands_every_direct_share_back`.
 
 ## Keeping an SMB share inside Cmdr only (no system mount)
 
@@ -1563,8 +1583,9 @@ pass: a pane only lands on a share the test navigated to, and a fixture share Cm
 ## Connect directly answers a gone volume
 
 `smb_connect_directly.rs` is the upgrade someone ASKED for: the three `upgrade_to_smb_volume*` commands (which kick
-mDNS and delegate), the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Nothing in it takes an
-`AppHandle`, which is what lets the generic MCP executor call it.
+mDNS and delegate). The MCP `upgrade_smb_to_direct` tool and the indexer's `ensure_direct_smb` share its dial behind the
+switches (§ "The per-share direct-connection switch"). Nothing in it takes an `AppHandle`, which is what lets the generic
+MCP executor call it.
 
 **Every answer is an `UpgradeResult` variant, ❌ never an `Err`.** `find_mounted_share` runs first on all three doors:
 no volume under the id, or nothing at its root, is `VolumeGone`; something mounted there that isn't SMB is

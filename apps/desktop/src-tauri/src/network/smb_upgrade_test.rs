@@ -193,6 +193,10 @@ mod tracking {
                 None => crate::file_system::volume::BackendKind::Local,
             }
         }
+        /// Like `SmbVolume`: a session at an in-app-only root has no OS mount under it.
+        fn paths_are_os_visible(&self) -> bool {
+            !crate::network::smb_in_app_only::is_in_app_root(&self.root.wire())
+        }
         fn on_unmount(&self) {
             self.on_unmount_called.store(true, Ordering::Relaxed);
         }
@@ -793,6 +797,67 @@ async fn no_mount_gets_a_direct_session_while_the_setting_is_off() {
 
     set_direct_smb_enabled(was_on);
     assert!(!dialed, "the setting is off, so nothing may reach the server");
+}
+
+/// Switched off, the setting only stopped NEW sessions: a share that was already direct stayed
+/// so, and reconnected directly after every sleep. The flip hands each one back to its OS mount,
+/// superseded so a copy on it finishes. An in-app-only share has no mount to go back to and stays.
+#[tokio::test]
+async fn switching_the_setting_off_hands_every_direct_share_back() {
+    use crate::file_system::set_direct_smb_enabled;
+    use crate::file_system::volume::{BackendKind, ConnectionState};
+    use crate::network::smb_direct_switch::set_direct_connections_enabled;
+    use std::sync::atomic::Ordering;
+
+    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let shares = [
+        (
+            "test-setting-off-up",
+            "/Volumes/setting-off-up",
+            ConnectionState::Direct,
+        ),
+        // Asleep: left alone, its own reconnect would open a direct session again.
+        (
+            "test-setting-off-asleep",
+            "/Volumes/setting-off-asleep",
+            ConnectionState::Disconnected,
+        ),
+    ];
+    let mut hooks = Vec::new();
+    for (id, root, state) in shares {
+        let (volume, hook) = tracking::TrackingVolume::create_at(root, Some(state));
+        manager.register(&test_volume_id(id), volume);
+        hooks.push(hook);
+        // Every real session was opened under this lock.
+        drop(lock_volume_upgrade(id).await);
+    }
+    let in_app = "test-setting-off-in-app";
+    let (volume, in_app_hooks) =
+        tracking::TrackingVolume::create_at("smb-in-app://nas:445/data", Some(ConnectionState::Direct));
+    manager.register(&test_volume_id(in_app), volume);
+    drop(lock_volume_upgrade(in_app).await);
+
+    set_direct_smb_enabled(true);
+    set_direct_connections_enabled(false);
+    let kind_of = |id: &str| manager.get(id).map(|v| v.backend_kind());
+    crate::test_support::wait_until_async(Duration::from_secs(5), "both shares go back to their OS mount", || {
+        shares.iter().all(|(id, ..)| kind_of(id) == Some(BackendKind::Local))
+    })
+    .await;
+    let in_app_kind = kind_of(in_app);
+    let in_app_returned = return_to_os_mount(in_app).await;
+
+    set_direct_smb_enabled(true);
+    for id in shares.iter().map(|(id, ..)| *id).chain([in_app]) {
+        manager.unregister(id);
+    }
+    for hook in &hooks {
+        assert!(hook.superseded.load(Ordering::Relaxed), "the session is superseded");
+        assert!(!hook.unmounted.load(Ordering::Relaxed), "and never cut");
+    }
+    assert_eq!(in_app_kind, Some(BackendKind::Smb));
+    assert!(!in_app_returned, "there's no OS mount to hand it back to");
+    assert!(!in_app_hooks.superseded.load(Ordering::Relaxed));
 }
 
 // ── The per-share "Use Cmdr's fast direct connection" switch ──────────────────

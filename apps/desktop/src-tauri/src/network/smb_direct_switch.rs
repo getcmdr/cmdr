@@ -1,16 +1,16 @@
-//! The per-share "Use Cmdr's fast direct connection" switch, as the volume switcher
-//! asks about it: by volume id.
+//! The two switches that keep shares off Cmdr's direct connection, and what flipping one
+//! does right now: "Connect directly to SMB shares", for every share
+//! ([`set_direct_connections_enabled`]), and the per-share "Use Cmdr's fast direct connection",
+//! as the volume switcher asks about it, by volume id.
 //!
-//! The choice itself lives in `known_shares` (keyed by server and share, so it
+//! The per-share choice itself lives in `known_shares` (keyed by server and share, so it
 //! outlives any one mount's volume id), and the auto upgrade reads it in
-//! `smb_upgrade::register_smb_volume`. This module answers the two questions the UI
-//! has, which both start from a volume: what the share behind it is set to, and what
-//! flipping it does right now.
+//! `smb_upgrade::register_smb_volume`.
 
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::known_shares;
 use crate::network::os_mount_notice::withdraw_os_mount_notice;
-use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, return_to_os_mount};
+use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, return_to_os_mount, tried_volume_ids};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use std::time::Duration;
@@ -121,6 +121,32 @@ async fn set_direct_connection_within(
         return DirectConnectionSwitch::ReturnedToOsMount;
     }
     DirectConnectionSwitch::Saved
+}
+
+/// Saves "Connect directly to SMB shares" for this run, and when it goes OFF, hands every
+/// share on a direct session back to its OS mount, as the per-share switch does for one.
+///
+/// Without the hand-back a share kept its session, and got a new one after every drop or
+/// sleep, for as long as the app ran. After it, a direct session under a switched-off
+/// setting is one a person clicked for ("Connect directly now"), so reconnecting it is
+/// theirs too. ❗ That's why only the flip hands back: the frontend may push "off" again.
+pub(crate) fn set_direct_connections_enabled(enabled: bool) {
+    // ❗ Stored BEFORE the hand-back collects the shares: an upgrade that takes its lock
+    // after that reads the setting off, and one that took it earlier is on the list.
+    let was_enabled = crate::file_system::replace_direct_smb_enabled(enabled);
+    if was_enabled && !enabled {
+        tauri::async_runtime::spawn(return_every_share_to_its_os_mount());
+    }
+}
+
+/// The hand-back of [`set_direct_connections_enabled`]. All at once, since each waits for a
+/// dial in flight on its share, and one slow server mustn't hold up the rest.
+async fn return_every_share_to_its_os_mount() {
+    let shares = tried_volume_ids().into_iter().map(|volume_id| async move {
+        withdraw_os_mount_notice(&volume_id);
+        return_to_os_mount(&volume_id).await;
+    });
+    futures_util::future::join_all(shares).await;
 }
 
 #[cfg(test)]

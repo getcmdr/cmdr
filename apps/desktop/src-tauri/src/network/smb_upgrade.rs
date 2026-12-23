@@ -164,6 +164,12 @@ pub(crate) async fn lock_volume_upgrade(volume_id: &str) -> tokio::sync::OwnedMu
     lock.lock_owned().await
 }
 
+/// Every volume an upgrade was tried on this run. Each direct session was opened under
+/// [`lock_volume_upgrade`], so this holds the id of every one, a dial still in flight included.
+pub(crate) fn tried_volume_ids() -> Vec<String> {
+    VOLUME_UPGRADE_LOCKS.lock_ignore_poison().keys().cloned().collect()
+}
+
 /// Whether an existing-mount upgrade pass is in flight.
 static UPGRADE_PASS_PENDING: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
@@ -605,6 +611,9 @@ pub(crate) async fn resolve_and_register_smb_volume(
 /// unmounted, and a copy running on it finishes on the session it started on. The
 /// OS mount never went anywhere (the direct session is a "sneaky mount" beside it),
 /// so a `LocalPosixVolume` at the same root serves the share from here on.
+///
+/// A share with no OS mount under its session keeps the session, since nothing else could
+/// serve it: one connected in-app-only, or one whose mount went away.
 pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
     use crate::file_system::volume::BackendKind;
 
@@ -613,7 +622,7 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
     let Some(current) = manager.get(volume_id) else {
         return false;
     };
-    if current.backend_kind() != BackendKind::Smb {
+    if current.backend_kind() != BackendKind::Smb || !current.paths_are_os_visible() {
         return false;
     }
     // Behind the encryption gate while "Always require SMB encryption" is on.
@@ -625,6 +634,12 @@ pub(crate) async fn return_to_os_mount(volume_id: &str) -> bool {
         return false;
     };
     register_replacing_predecessor(volume_id, os_mount).await;
+    // The session's watcher stopped with it, and nothing on the OS mount sees another
+    // machine's changes, so an index of this share can't go on reading as fresh.
+    crate::index_host::index().on_watch_gap(
+        cmdr_index::WatchScope::Volume(volume_id),
+        cmdr_index::WatchGap::WatcherStopped,
+    );
     log::info!(
         "Handed {volume_id} back to the macOS mount at {}",
         LogPrivate::dir_path(&mount_root)
