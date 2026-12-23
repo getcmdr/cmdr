@@ -37,7 +37,9 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_dir_clearing_blockers, remove_file_clearing_blockers};
 
 use cmdr_fs::os_error::OsErrorClass;
-use cmdr_operation_log::rollback::{InUseWaits, ItemResult, SkipTally, SnapshotVerdict, verify_snapshot};
+use cmdr_operation_log::rollback::{
+    InUseWaits, ItemResult, ItemsInUse, SkipTally, SnapshotVerdict, WaitPhase, verify_snapshot,
+};
 use cmdr_operation_log::types::SkipReason;
 
 #[cfg(test)]
@@ -239,77 +241,83 @@ impl Removals for OnDisk {
     }
 }
 
-/// The tries one phase of a local reversal gives what something else holds. Blocks between
-/// them, so it belongs on the blocking thread these reversals run on.
+/// The tries a local reversal gives what something else holds. Blocks between them, so it
+/// belongs on the blocking thread these reversals run on.
 pub(crate) struct LocalRetries<'a> {
-    waits: InUseWaits,
+    waits: InUseWaits<'a>,
     wind_down: &'a WindDown,
 }
 
 impl<'a> LocalRetries<'a> {
-    pub(crate) fn new(wind_down: &'a WindDown) -> Self {
+    /// `tell` hears what the reversal waits for, once that's worth saying
+    /// ([`WindDown::report_waiting`]).
+    pub(crate) fn telling(wind_down: &'a WindDown, tell: impl Fn(Option<ItemsInUse>) + Send + Sync + 'a) -> Self {
         Self {
-            waits: InUseWaits::default(),
+            waits: InUseWaits::telling(tell),
             wind_down,
         }
     }
 
-    /// Run `try_item` (the WHOLE item, its recheck included) until it's decided, its tries
-    /// are used up, or the person stops the reversal.
-    pub(crate) fn run(&mut self, mut try_item: impl FnMut() -> ItemResult) -> ItemResult {
+    /// Run `try_item` (the WHOLE item at `path`, its recheck included) until it's decided,
+    /// its tries are used up, or the person stops the reversal.
+    pub(crate) fn run(
+        &mut self,
+        phase: WaitPhase,
+        path: &Path,
+        mut try_item: impl FnMut() -> ItemResult,
+    ) -> ItemResult {
+        let stop = || self.wind_down.stop_requested();
         let mut retries = 0;
         loop {
             let result = try_item();
-            let Some(wait) = self.waits.before_retry(&result, retries) else {
-                return result;
-            };
-            retries += 1;
-            if !InUseWaits::block(wait, &|| self.wind_down.stop_requested()) {
+            let again = self
+                .waits
+                .block_again(phase, || shown_name(path), &result, &mut retries, &stop);
+            if !again {
                 return result;
             }
         }
     }
-}
 
-/// Whether a volume item that came to `result` gets another try on the spot, answered once
-/// the wait before it is over: [`LocalRetries::run`] for the reversal that awaits. ❗ The
-/// caller's next try is the WHOLE item, its recheck included. `retries` counts them.
-pub(crate) async fn waited_to_retry(
-    waits: &mut InUseWaits,
-    wind_down: &WindDown,
-    result: &ItemResult,
-    retries: &mut usize,
-) -> bool {
-    let Some(wait) = waits.before_retry(result, *retries) else {
-        return false;
-    };
-    *retries += 1;
-    InUseWaits::wait(wait, &|| wind_down.stop_requested()).await
-}
-
-/// Give everything `held` its last try through `try_item`, after one short wait, and hand
-/// each result to `decided`. Once the person stops the reversal, the rest is decided as
-/// still in use without a try. Whether it ran to the end without a stop.
-pub(crate) fn try_held_once_more<T>(
-    held: Vec<T>,
-    wind_down: &WindDown,
-    mut try_item: impl FnMut(&mut T) -> ItemResult,
-    mut decided: impl FnMut(ItemResult, &T),
-) -> bool {
-    if held.is_empty() {
-        return true;
+    /// Put an item that's still in use off until [`last_tries`](Self::last_tries).
+    pub(crate) fn set_aside(&mut self) {
+        self.waits.set_aside();
     }
-    let mut trying = InUseWaits::block_to_settle(&|| wind_down.stop_requested());
-    for mut item in held {
-        trying = trying && !wind_down.stop_requested();
-        let result = if trying {
-            try_item(&mut item)
-        } else {
-            ItemResult::Skipped(SkipReason::InUse)
+
+    /// Give everything `held` its last try through `try_item`, after one short wait, and hand
+    /// each result to `decided`. `path_of` is where an item sits. Once the person stops the
+    /// reversal, the rest is decided as still in use without a try. Whether it ran to the end
+    /// without a stop.
+    pub(crate) fn last_tries<T>(
+        &mut self,
+        held: Vec<T>,
+        path_of: impl Fn(&T) -> &Path,
+        mut try_item: impl FnMut(&mut T) -> ItemResult,
+        mut decided: impl FnMut(ItemResult, &T),
+    ) -> bool {
+        let stop = || self.wind_down.stop_requested();
+        let Some(first) = held.first().map(|item| shown_name(path_of(item))) else {
+            return true;
         };
-        decided(result, &item);
+        let mut trying = self.waits.block_to_settle(first, &stop);
+        for mut item in held {
+            trying = trying && !stop();
+            let result = if trying {
+                try_item(&mut item)
+            } else {
+                ItemResult::Skipped(SkipReason::InUse)
+            };
+            decided(result, &item);
+        }
+        trying
     }
-    trying
+}
+
+/// What a person knows the item at `path` by.
+fn shown_name(path: &Path) -> String {
+    path.file_name()
+        .map(|name| name.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 /// Remove one local file this operation wrote, if it's still that file, and still as an
@@ -440,11 +448,7 @@ impl ReversalTally {
     /// Count one item. `path` is where the reversal found it, so a report can
     /// name the file rather than only the reason.
     pub(crate) fn record(&mut self, result: ItemResult, path: &Path) {
-        self.record_named(result, || {
-            path.file_name()
-                .map(|name| name.to_string_lossy().into_owned())
-                .unwrap_or_default()
-        });
+        self.record_named(result, || shown_name(path));
     }
 
     /// [`Self::record`] for a caller holding the item at an app path (the volume reversal):

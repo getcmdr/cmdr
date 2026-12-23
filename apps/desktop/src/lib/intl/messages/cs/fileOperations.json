@@ -749,6 +749,14 @@
   "@fileOperations.transferProgress.waitingForVolume": {
     "sourceHash": "41d20d0"
   },
+  "fileOperations.transferProgress.waitingForItemInUse": "Čeká se: „{name}“ se právě používá…",
+  "@fileOperations.transferProgress.waitingForItemInUse": {
+    "sourceHash": "02e71db"
+  },
+  "fileOperations.transferProgress.waitingForItemsInUse": "{count, plural, one {Čeká se: {countText} položka se právě používá…} few {Čeká se: {countText} položky se právě používají…} many {Čeká se: {countText} položky se právě používá…} other {Čeká se: {countText} položek se právě používá…}}",
+  "@fileOperations.transferProgress.waitingForItemsInUse": {
+    "sourceHash": "a4fb2c6"
+  },
   "fileOperations.transferProgress.outgrewCount": "Nalezeno víc, než se původně napočítalo",
   "@fileOperations.transferProgress.outgrewCount": {
     "sourceHash": "e731adb"

@@ -24,7 +24,7 @@ use super::super::host::Announced;
 use super::super::ledger::{WrittenFile, WrittenIdentity};
 use super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::overwrite::{rename_no_replace, safe_overwrite_dir};
-use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason, try_held_once_more};
+use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason};
 use super::super::state::{WindDown, WriteOperationState};
 use super::super::types::{WriteOperationConfig, WriteOperationError};
 // The suites below `use super::*` for these.
@@ -32,7 +32,7 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_operation_log::rollback::ItemResult;
+use cmdr_operation_log::rollback::{ItemResult, ItemsInUse, WaitPhase};
 use cmdr_operation_log::types::SkipReason;
 
 mod cross_fs;
@@ -163,22 +163,32 @@ impl MoveTransaction {
     /// An item something else holds is tried again on the spot, then once more after the
     /// others, each time with both guards ([`restore_moved_item`]). A stop ends the waiting;
     /// the renames left are instant, so they still run.
-    fn rollback(&mut self, wind_down: &WindDown) -> ReversalTally {
-        self.rollback_through(wind_down, &rename_back)
+    ///
+    /// `tell` hears what it waits for meanwhile ([`LocalRetries::telling`]).
+    fn rollback(&mut self, wind_down: &WindDown, tell: impl Fn(Option<ItemsInUse>) + Send + Sync) -> ReversalTally {
+        self.rollback_through(wind_down, tell, &rename_back)
     }
 
     /// [`Self::rollback`] with its rename as a seam: no portable test can make the OS call a
     /// file busy.
-    fn rollback_through(&mut self, wind_down: &WindDown, rename: &RenameBack<'_>) -> ReversalTally {
+    fn rollback_through(
+        &mut self,
+        wind_down: &WindDown,
+        tell: impl Fn(Option<ItemsInUse>) + Send + Sync,
+        rename: &RenameBack<'_>,
+    ) -> ReversalTally {
         let mut tally = ReversalTally::default();
-        let mut retries = LocalRetries::new(wind_down);
+        let mut retries = LocalRetries::telling(wind_down, tell);
         let mut held = Vec::new();
         while let Some(step) = self.pop() {
             match step {
                 MoveStep::Renamed(item) => {
-                    let result = retries.run(|| restore_moved_item(&item, rename));
+                    let result = retries.run(WaitPhase::Files, &item.landed.path, || {
+                        restore_moved_item(&item, rename)
+                    });
                     if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
                         held.push(item);
+                        retries.set_aside();
                     } else {
                         tally.record(result, &item.landed.path);
                     }
@@ -186,9 +196,9 @@ impl MoveTransaction {
                 MoveStep::RemovedSourceDir(dir) => recreate_removed_source_dir(&dir),
             }
         }
-        try_held_once_more(
+        retries.last_tries(
             held,
-            wind_down,
+            |item| &item.landed.path,
             |item| restore_moved_item(item, rename),
             |result, item| tally.record(result, &item.landed.path),
         );

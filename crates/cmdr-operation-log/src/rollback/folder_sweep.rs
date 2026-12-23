@@ -94,8 +94,6 @@ pub(super) struct FolderSweep<'a> {
     pub(super) original: &'a OperationRow,
     pub(super) inverse_op_id: &'a OperationId,
     pub(super) runner: &'a dyn RollbackRunner,
-    /// The waiting the run's folders have left, apart from its files'.
-    pub(super) waits: InUseWaits,
 }
 
 impl FolderSweep<'_> {
@@ -109,11 +107,12 @@ impl FolderSweep<'_> {
     /// "nothing came back" and resets the op to rollbackable.
     #[must_use]
     pub(super) async fn run(
-        &mut self,
+        &self,
         folders: &[RollbackUnit],
         originals: &mut OriginalChecks<'_>,
         stand: &mut ProgressStand,
         acc: &mut RunAcc,
+        waits: &mut InUseWaits<'_>,
     ) -> bool {
         let kind = self.original.kind;
         for (swept, unit) in folders.iter().enumerate() {
@@ -132,16 +131,7 @@ impl FolderSweep<'_> {
                 stand.announce(self.runner, Some(unit));
             }
             let last_try = &mut LastTry::default();
-            let result = reverse_with_retries(
-                self.volumes,
-                self.runner,
-                kind,
-                unit,
-                originals,
-                last_try,
-                &mut self.waits,
-            )
-            .await;
+            let result = reverse_with_retries(self.volumes, self.runner, kind, unit, originals, last_try, waits).await;
             // As in the file loop: a skip that coincides with a stop IS the stop, so it
             // records nothing (no held-back folder with a stored reason).
             if matches!(result, ItemResult::Skipped(_)) && self.runner.should_stop() {

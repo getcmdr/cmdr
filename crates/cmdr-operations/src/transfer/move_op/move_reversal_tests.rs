@@ -6,8 +6,9 @@
 use super::test_support::{make_state, winding_down};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
+use crate::reversal_test_support::WaitWatcher;
 use crate::testing::TestOperations;
-use crate::types::CancelRollbackOutcome;
+use crate::types::{CancelRollbackOutcome, WriteOperationPhase, WriteProgressEvent};
 
 /// The item at the landed path isn't the one this move put there any more, so
 /// renaming it back would take somebody else's file away. Its unchanged
@@ -36,7 +37,7 @@ fn an_item_replaced_at_the_destination_is_not_renamed_back() {
     fs::write(&incoming, b"mine!").unwrap();
     fs::rename(&incoming, &theirs).unwrap();
 
-    let _ = move_tx.rollback(&winding_down());
+    let _ = move_tx.rollback(&winding_down(), |_| {});
 
     assert!(
         theirs.exists(),
@@ -74,7 +75,7 @@ fn a_move_back_never_overwrites_what_now_sits_at_the_original_source() {
     // The user makes a new file with the same name where the old one used to be.
     fs::write(&source, b"a new file the user just made").unwrap();
 
-    let _ = move_tx.rollback(&winding_down());
+    let _ = move_tx.rollback(&winding_down(), |_| {});
 
     assert_eq!(
         fs::read(&source).unwrap(),
@@ -102,7 +103,7 @@ fn a_case_only_rename_back_is_not_a_collision() {
 
     let mut move_tx = MoveTransaction::new();
     move_tx.record(source, WrittenFile::local_stat(landed, stat.as_ref()));
-    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down(), |_| {}).into_cancel_rollback();
 
     assert_eq!(
         report.outcome,
@@ -136,7 +137,7 @@ fn an_untouched_move_restores_every_item() {
         move_tx.record(source, WrittenFile::local_stat(landed, stat.as_ref()));
     }
 
-    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down(), |_| {}).into_cancel_rollback();
 
     assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack);
     assert_eq!(report.reversed, 2);
@@ -185,7 +186,7 @@ fn a_rollback_after_a_merge_recreates_the_source_folders_and_brings_the_children
     assert!(dst_dir.join("a.txt").exists() && dst_dir.join("sub").join("b.txt").exists());
     assert!(!src_dir.exists(), "the merge removes the source folder it emptied");
 
-    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down(), |_| {}).into_cancel_rollback();
 
     assert_eq!(
         report.outcome,
@@ -224,7 +225,7 @@ fn a_landed_item_someone_removed_counts_as_done() {
     move_tx.record(source, WrittenFile::local_stat(landed.clone(), stat.as_ref()));
 
     fs::remove_file(&landed).unwrap();
-    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down(), |_| {}).into_cancel_rollback();
 
     assert_eq!(report.reversed, 1);
     assert!(report.skips.is_empty());
@@ -317,7 +318,7 @@ fn an_item_in_use_once_still_goes_home() {
     let tries = std::cell::Cell::new(0);
 
     let report = move_tx
-        .rollback_through(&winding_down(), &|call| {
+        .rollback_through(&winding_down(), |_| {}, &|call| {
             tries.set(tries.get() + 1);
             if tries.get() == 1 {
                 Err(busy())
@@ -339,7 +340,7 @@ fn an_item_in_use_throughout_is_named_as_in_use() {
     let tries = std::cell::Cell::new(0);
 
     let report = move_tx
-        .rollback_through(&winding_down(), &|_| {
+        .rollback_through(&winding_down(), |_| {}, &|_| {
             tries.set(tries.get() + 1);
             Err(busy())
         })
@@ -353,6 +354,43 @@ fn an_item_in_use_throughout_is_named_as_in_use() {
     assert!(landed.exists() && !source.exists());
 }
 
+/// A move back reports nothing else, so the line brings its own frame along, and takes it
+/// away again.
+#[test]
+fn an_item_in_use_for_longer_is_named_until_the_wait_is_over() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut move_tx, _source, _landed) = one_moved_item(tmp.path());
+    let tries = std::cell::Cell::new(0);
+    let (wind_down, events) = (winding_down(), WaitWatcher::new(|| {}));
+    let stands = || {
+        WriteProgressEvent::new(
+            "move".into(),
+            WriteOperationType::Move,
+            WriteOperationPhase::RollingBack,
+            None,
+            1,
+            1,
+            0,
+            0,
+        )
+    };
+
+    let _ = move_tx.rollback_through(
+        &wind_down,
+        |in_use| wind_down.report_waiting(&events, in_use, Some(stands())),
+        &|call| {
+            tries.set(tries.get() + 1);
+            if tries.get() <= 4 {
+                Err(busy())
+            } else {
+                rename_back(call)
+            }
+        },
+    );
+
+    assert_eq!(events.lines(), ["notes.txt", "-"]);
+}
+
 /// Whoever held it saved over it: both guards run again before the next try, so the file
 /// that's there now stays there.
 #[test]
@@ -361,7 +399,7 @@ fn an_item_replaced_between_tries_is_not_renamed_back() {
     let (mut move_tx, source, landed) = one_moved_item(tmp.path());
 
     let report = move_tx
-        .rollback_through(&winding_down(), &|call| {
+        .rollback_through(&winding_down(), |_| {}, &|call| {
             let incoming = call.landed.with_extension("incoming");
             fs::write(&incoming, b"mine!").unwrap();
             fs::rename(&incoming, call.landed).unwrap();
@@ -381,7 +419,7 @@ fn a_spot_taken_between_tries_is_not_overwritten() {
     let (mut move_tx, source, landed) = one_moved_item(tmp.path());
 
     let report = move_tx
-        .rollback_through(&winding_down(), &|call| {
+        .rollback_through(&winding_down(), |_| {}, &|call| {
             fs::write(call.original_source, b"new").unwrap();
             Err(busy())
         })

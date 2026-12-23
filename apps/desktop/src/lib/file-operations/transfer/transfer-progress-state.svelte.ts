@@ -1084,7 +1084,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
       return session()?.etaSecondsDisplay ?? null
     },
     get activity(): TransferActivity | null {
-      return session()?.progress?.activity ?? null
+      return session()?.activityDisplay ?? null
     },
     /** The last progress tick, for a view that pulls on each (the transfer tree),
      *  and the settle after it: a transfer faster than the tree's throttled pull

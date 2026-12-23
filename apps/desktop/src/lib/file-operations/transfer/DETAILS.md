@@ -10,8 +10,9 @@ and gotchas live in `CLAUDE.md`.
 (`waitLineFor`). Everything else comes from the backend's `TransferActivity`, derived from the live in-flight probe (see
 `crates/cmdr-operations/src/transfer/DETAILS.md` § "The stall signal").
 
-**The wait line, before the first byte, while a response arrives, and while a volume comes back.** Three backend
-readings drive it, and the readout's time line shows at most one, below a stall and above an ETA:
+**The wait line, before the first byte, while a response arrives, while a volume comes back, and while an undo meets a
+file in use.** Four backend readings drive it, and the readout's time line shows at most one, below a stall and above an
+ETA:
 
 - `sourceInboundBytesPerSecond` set: "Receiving from the source at 19 kB/s". The backend sends it only while the byte
   counter stands still, so it's the rate of a response that hasn't finished arriving (one SMB compound read, or one 8 MB
@@ -28,8 +29,14 @@ readings drive it, and the readout's time line shows at most one, below a stall 
   news on the row. It's also the one line `ScanPhaseBody` renders: a Retry while the NAS is still down waits before its
   first step, while it's still counting.
 
-Both stay silent for `paused` and `conflict`. ERR-CNK7M is the case: a 377 kB file sat 20 s on a silent 0% bar. Pinned
-by `transfer-stall.test.ts` (`waitLineFor`), `TransferProgressReadout.svelte.test.ts`, and
+- `waitingOn: 'inUse'`: "Waiting for photo-005.bin, which is in use…", or how many items once there was more than one
+  (`itemsInUse`). An undo gives such a file a moment, seconds at most, and the bar stands still meanwhile. The backend
+  waits out the first half second before it says so. The line takes the readout's whole width (the "files left" side
+  included) and shortens a long name in the middle, so it never pushes the bars together. It stays up between two busy
+  files: `../operation-session/DETAILS.md` § "Read surface", `activityDisplay`.
+
+All stay silent for `paused` and `conflict`. ERR-CNK7M is the case: a 377 kB file sat 20 s on a silent 0% bar. Pinned by
+`transfer-stall.test.ts` (`waitLineFor`), `TransferProgressReadout.svelte.test.ts`, and
 `TransferProgressDialog.stall.test.ts`.
 
 **Why the threshold differs from the log's.** The log watchdog waits 20 s because a log line wants to stay rare across a

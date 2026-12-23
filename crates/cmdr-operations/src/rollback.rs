@@ -42,8 +42,8 @@ use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::volume::{DEFAULT_VOLUME_ID, Volume};
 use cmdr_operation_log::query::RollbackSelection;
 use cmdr_operation_log::rollback::{
-    ActRefusal, InverseAct, InversePlan, RollbackDispatch, RollbackProgress, RollbackRefusal, RollbackReport,
-    RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
+    ActRefusal, InverseAct, InversePlan, ItemsInUse, RollbackDispatch, RollbackProgress, RollbackRefusal,
+    RollbackReport, RollbackRunner, SkipBreakdown, check_rollbackable, execute_rollback_with_selection, inverse_kind,
     rollback_operation_with_selection,
 };
 use cmdr_operation_log::store::{OperationRow, open_read_connection, read_operation};
@@ -372,6 +372,11 @@ impl RollbackRunner for ReversalRunner {
             first || turned || complete
         };
         self.frame(0, must_send);
+    }
+
+    fn report_waiting(&self, in_use: Option<ItemsInUse>) {
+        self.state.set_items_in_use(in_use);
+        self.frame(0, true);
     }
 }
 

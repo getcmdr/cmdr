@@ -662,13 +662,19 @@ var surfaceGuardedCrates = []struct {
 		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
 		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
 		// points on the same file.
+		//
+		// Raised 99 -> 101 on 2026-12-23 for what a person reads during those waits (#2349):
+		// in `rollback`, `ItemsInUse` (one name, or a count), which rides the write engine's
+		// progress events to the window, and `WaitPhase`, which of a run's two allowances a
+		// wait comes off. One notice spans a whole run, so its files and folders share an
+		// `InUseWaits`, and the caller has to say which it's on.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 99,
+			SubsystemItems: 101,
 		},
 	},
 	{

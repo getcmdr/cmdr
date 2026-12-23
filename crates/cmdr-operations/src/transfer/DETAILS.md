@@ -217,10 +217,11 @@ and when it goes on".
 within a second, so all three reversals try such a file again on the spot, then once more after every other file and
 before the folders; a folder is tried again on the spot. Waits, bounds, and the why are the history engine's
 (`cmdr_operation_log::rollback::InUseWaits`; `crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
-❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run`, `waited_to_retry` for a volume, and
-`try_held_once_more`): a file replaced while it was held stays. A stop ends the waiting at once, and a file already
-found held is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`),
-because no portable test can make the OS call a file busy.
+❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run` and `last_tries` on a disk,
+`InUseWaits::again` for a volume): a file replaced while it was held stays. A wait that lasts names the file on the bar
+(`crates/cmdr-operations/DETAILS.md` § "Naming a wait"). A stop ends the waiting at once, and a file already found held
+is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`), because no
+portable test can make the OS call a file busy.
 
 **A retry also needs what the last try saw to hold still.** The ledger knows a file by its size (and its node, on a
 disk), so a save during the wait that keeps the size passes the recheck, and the one holding the file is who would save

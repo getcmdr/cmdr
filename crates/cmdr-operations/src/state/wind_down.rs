@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::rt::Runtime as Handle;
+use cmdr_operation_log::rollback::ItemsInUse;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::types::{WriteOperationPhase, WriteProgressEvent};
@@ -52,6 +53,21 @@ impl WindDown {
     /// The engine's runtime, whose blocking pool a removal's syscalls run on.
     pub(crate) fn runtime(&self) -> Handle {
         self.state.scope().host().runtime()
+    }
+
+    /// Says what the reversal is giving a moment because it's in use, or that it no longer
+    /// is. `stands` is where the bar stands, for a reversal that reports nothing else; one
+    /// that does repeats its newest frame.
+    pub(crate) fn report_waiting(
+        &self,
+        events: &dyn OperationEventSink,
+        in_use: Option<ItemsInUse>,
+        stands: Option<WriteProgressEvent>,
+    ) {
+        self.state.set_items_in_use(in_use);
+        if let Some(event) = stands.or_else(|| self.state.last_progress()) {
+            self.report(events, event);
+        }
     }
 
     /// Emits one reverse-progress frame and keeps the status cache in step with

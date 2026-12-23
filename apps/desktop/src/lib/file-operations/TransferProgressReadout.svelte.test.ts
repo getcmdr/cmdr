@@ -262,6 +262,20 @@ describe('TransferProgressReadout', () => {
     expect(target.querySelector('.time')?.classList.contains('stalled')).toBe(true)
   })
 
+  it('gives the whole line to the file an undo waits for, then to how many there are', () => {
+    render({ ...halfway, etaSeconds: seconds(8), waitLine: { kind: 'inUse', name: 'photo-005.bin', count: 1 } })
+    expect(texts('.in-use')).toEqual(['Waiting for photo-005.bin, which is in use…'])
+    expect(texts('.left, .time')).toEqual([])
+
+    document.body.innerHTML = ''
+    render({ ...halfway, waitLine: { kind: 'inUse', name: null, count: 1_200 } })
+    expect(texts('.in-use')).toEqual(['Waiting for 1,200 items that are in use…'])
+
+    document.body.innerHTML = ''
+    render(halfway)
+    expect(texts('.in-use')).toEqual([])
+  })
+
   // ERR-BGEKC: the work outgrew the scan's count. The backend raised the totals to
   // what's done, so nothing measures what's left: the bars hold at 99% (#2237), and the
   // line says why, where "0s left" was.
