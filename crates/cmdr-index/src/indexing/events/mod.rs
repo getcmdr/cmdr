@@ -238,6 +238,13 @@ pub struct VolumeIndexStatus {
     /// Deliberately NOT a lifetime total, which would only measure how long the
     /// app has been installed.
     pub coalesced_signals_since_sweep: u32,
+    /// The ground a rescan is queued or running for, as absolute app paths: the OS
+    /// lost track of changes there and nothing has re-read it yet, so an answer about
+    /// a folder at, under, or above one may be wrong. The deep-anchor half of what
+    /// `coalesced_signals_since_sweep` counts for the whole volume. Rust-only: no badge
+    /// says it, so it never crosses IPC.
+    #[serde(skip)]
+    pub rescans_due: Vec<String>,
     /// How many PLACES a COMPLETED index holds no rows for: directories a walk was
     /// refused, ones Cmdr declines to read at all, and ones that stopped
     /// answering, grouped by parent. `0` while a volume is still being indexed,

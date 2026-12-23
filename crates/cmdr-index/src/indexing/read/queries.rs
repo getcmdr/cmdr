@@ -93,6 +93,7 @@ pub fn get_volume_index_status(volume_id: &str) -> VolumeIndexStatus {
         scan_completed_at,
         scan_duration_ms,
         coalesced_signals_since_sweep: sweep.coalesced_since_sweep,
+        rescans_due: reconciler::rescans_due(volume_id),
         next_sweep_due_at,
         unreadable_locations: unreadable.locations,
         unreadable_retried: unreadable.retried,
