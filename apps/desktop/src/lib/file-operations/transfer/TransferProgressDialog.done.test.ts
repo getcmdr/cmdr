@@ -251,6 +251,26 @@ describe('TransferProgressDialog, done state', () => {
     void unmount(component)
   })
 
+  it('fills the bars, and no further, when a file grew while it copied', async () => {
+    // The last tick is past the totals the scan counted.
+    const { component, target } = await mountFinished('copy', {
+      filesDone: 6,
+      bytesDone: 700,
+      filesProcessed: 5,
+      filesSkipped: 0,
+      bytesProcessed: 500,
+    })
+
+    const bars = [...target.querySelectorAll('[role="progressbar"]')]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+    const sizes = target.querySelector('.progress-section')?.textContent ?? ''
+    expect(sizes).toContain('700')
+    expect(sizes).not.toContain('500')
+
+    void unmount(component)
+  })
+
   it('closes on Close', async () => {
     const { component, target, onDoneClosed } = await mountFinished()
 

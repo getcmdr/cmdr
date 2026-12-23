@@ -786,9 +786,11 @@
                  completion's own counts), no rate or time left, then what it
                  did. A folder skipped whole filled the bars with every file
                  in it, and the completion counts it as one item with no size,
-                 so each bar takes the last tick where that's higher. A
-                 transfer whose sizes were an estimate ran its bar on
-                 compressed bytes, so it ends on the bytes it wrote alone. -->
+                 so each bar takes the last tick where that's higher. Its
+                 end does too: a file that grew while it copied ran past what
+                 the scan counted, and "700 / 500" reads as broken. A transfer
+                 whose sizes were an estimate ran its bar on compressed bytes,
+                 so it ends on the bytes it wrote alone. -->
             <div class="progress-section">
                 <TransferProgressReadout
                     bytesDone={progress.sizeEstimate
@@ -796,9 +798,9 @@
                         : Math.max(bytesDone, done.event.bytesProcessed)}
                     bytesTotal={progress.sizeEstimate
                         ? done.event.bytesProcessed
-                        : Math.max(bytesTotal, done.event.bytesProcessed)}
+                        : Math.max(bytesTotal, bytesDone, done.event.bytesProcessed)}
                     filesDone={Math.max(filesDone, done.event.filesProcessed)}
-                    filesTotal={Math.max(filesTotal, done.event.filesProcessed)}
+                    filesTotal={Math.max(filesTotal, filesDone, done.event.filesProcessed)}
                     countKind={progressCountKind(opKind, phase)}
                     finished
                 />
