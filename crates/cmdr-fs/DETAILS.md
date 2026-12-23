@@ -1179,7 +1179,7 @@ about), or `Ok(None)`; `cmdr-operations`' `name_rules.rs` resolves a folder to i
 - **A name an item already HAS is another question** (Windows, #1842): the floor is for a name a person or a plan gives.
   NTFS holds `notes.` and `aux.txt`, so the local copy and move engines land one that's already on this computer as it
   is (`cmdr-operations`' `name_rules.rs::DestinationNames::resolve_local`), ❌ not on FAT, exFAT, or a disk the probe
-  can't name.
+  can't name, and ❌ not under a name typed for it in the copy dialog, which is a new one.
 - **An SMB share warns about both, on every host**: smb2 and smbfs carry the characters as stand-ins both ways
   (`crates/cmdr-smb/DETAILS.md`), and Samba stores a device name and lists it back mangled (`CON` → `CR23RR~9`). The SMB
   specs forbid no device name (MS-FSCC § 2.1.5.2, v20251121), so a bare `CON` warns too.

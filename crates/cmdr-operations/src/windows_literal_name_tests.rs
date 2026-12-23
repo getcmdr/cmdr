@@ -23,10 +23,11 @@ use crate::journal;
 use crate::mutation_error::MutationError;
 use crate::rollback::Reversal;
 use crate::testing::{TestOperationLog, TestOperations, app_path_of, rename_target};
+use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
 use crate::transfer::copy::copy_files_with_progress_inner;
 use crate::transfer::move_op::move_files_with_progress_inner;
 use crate::transfer::move_op::test_support::run_cross_fs_move;
-use crate::types::{ConflictResolution, TrashRefusalKind, WriteOperationConfig, WriteOperationError};
+use crate::types::{ConflictResolution, TransferLeaves, TrashRefusalKind, WriteOperationConfig, WriteOperationError};
 use crate::wire_paths::start_native;
 
 /// Names a plain Win32 path can't say, each with the name it reaches instead (`None`: a device).
@@ -173,6 +174,26 @@ fn a_walk_reads_a_trailing_period_as_part_of_the_name() {
     copy(std::slice::from_ref(&f.work), &f.dst, &overwriting()).expect("the copy");
 
     assert_eq!(tree(&f.dst.join("work")), tree(&f.work));
+}
+
+/// The copy dialog sends a single item's name along, so the source's own one is no new name; one
+/// typed over it is, and lands only once the person has said so.
+#[test]
+fn a_typed_name_win32_rewrites_is_asked_about_and_the_items_own_is_not() {
+    let f = Fixture::new();
+    for (source, leaf, asked) in [("notes.", "notes.", 0), ("notes", "typed.", 1), ("sub", "nul", 1)] {
+        let engine = TestOperations::new();
+        let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+        let events = ConflictResponderSink::new(&state, ConflictResolution::Skip, false);
+        let config = WriteOperationConfig {
+            leaves: TransferLeaves::single(leaf),
+            ..overwriting()
+        };
+        copy_files_with_progress_inner(&events, "op-literal", &state, &[f.source(source)], &f.dst, &config)
+            .expect("the copy");
+        assert_eq!(events.inner.conflicts.lock().unwrap().len(), asked, "{leaf:?}");
+    }
+    assert_eq!(tree(&f.dst), [("notes.".to_owned(), "the odd notes.".to_owned())]);
 }
 
 /// The same name at the destination clashes; its free name is made from it.

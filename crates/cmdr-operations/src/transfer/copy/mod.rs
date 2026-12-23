@@ -278,7 +278,9 @@ pub(crate) fn copy_files_with_progress_inner(
     validate_file_sizes_for_filesystem(destination, &scan_result.files)?;
     // Which names the destination refuses, asked once (one mount probe): every
     // item is held to them before its write (`copy_single_item`).
-    state.destination_names.resolve_local(destination);
+    state
+        .destination_names
+        .resolve_local(destination, sources, &config.leaves);
 
     // Phase 2: Copy files in sorted order with rollback support
     let mut transaction = CopyTransaction::new();

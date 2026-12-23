@@ -172,7 +172,9 @@ pub(super) fn move_with_staging(
     validate_file_sizes_for_filesystem(destination, &scan_result.files)?;
     // The staged copy lands under the destination's own filesystem, so its
     // rules hold every item before its write (`copy_single_item`).
-    state.destination_names.resolve_local(destination);
+    state
+        .destination_names
+        .resolve_local(destination, sources, &config.leaves);
 
     // Asked before the first byte is staged: Phase 4 has to delete every
     // original, and Locked ones refuse, so the person decides now whether to

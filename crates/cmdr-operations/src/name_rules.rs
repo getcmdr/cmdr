@@ -12,7 +12,7 @@
 //! phone and every other backend refuse only what no filesystem takes, and
 //! leave the rest, path length included, to the device or server.
 
-use std::ffi::OsStr;
+use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -25,6 +25,7 @@ use cmdr_fs::volume::{BackendKind, Volume};
 
 use super::host::EngineHost;
 use super::mutation_error::MutationError;
+use super::types::TransferLeaves;
 
 /// Where the answer for a folder comes from.
 enum Probe {
@@ -183,12 +184,14 @@ pub(crate) struct DestinationNames {
 }
 
 /// What a transfer's destination takes.
-#[derive(Clone, Copy)]
 struct HeldNames {
     rules: NameRules,
     /// The rules refuse a trailing space or period and a device name to a NEW name, but the disk
     /// keeps a copied item's as it is ([`DestinationNames::resolve_local`]).
     keeps_names_win32_rewrites: bool,
+    /// The names somebody chose for this transfer's own items: new ones, so held to the rules in
+    /// full.
+    new_names: Vec<OsString>,
 }
 
 impl DestinationNames {
@@ -197,6 +200,7 @@ impl DestinationNames {
         let _ = self.rules.get_or_init(|| HeldNames {
             rules: rules(),
             keeps_names_win32_rewrites: false,
+            new_names: Vec::new(),
         });
     }
 
@@ -207,13 +211,27 @@ impl DestinationNames {
     /// engines write them exactly (`cmdr_fs::disk`), so a copy or move that finds one on NTFS
     /// lands it as it is instead of asking about it (#1842). ❌ Not FAT or exFAT, nor a disk whose
     /// format the probe can't name (a mapped share): the rules' refusal stands there.
-    pub(crate) fn resolve_local(&self, dir: &Path) {
+    ///
+    /// ❗ That's for the name a source HAS. One `leaves` gives it (typed in the copy dialog's box, an
+    /// agent's) is a new name, asked about like anywhere else: nobody should make a `report.` by a
+    /// slip that Explorer then can't open. The dialog sends a single source's own name as its leaf
+    /// too, which is no new one.
+    pub(crate) fn resolve_local(&self, dir: &Path, sources: &[PathBuf], leaves: &TransferLeaves) {
         let _ = self.rules.get_or_init(|| {
             let (kind, rules) = probe_local(dir);
             HeldNames {
                 rules,
                 keeps_names_win32_rewrites: kind == FilesystemKind::Ntfs
                     && crate::local_disk::NTFS_KEEPS_NAMES_WIN32_REWRITES,
+                new_names: sources
+                    .iter()
+                    .filter_map(|source| {
+                        leaves
+                            .chosen_for(source)
+                            .filter(|leaf| source.file_name() != Some(leaf))
+                    })
+                    .map(OsStr::to_os_string)
+                    .collect(),
             }
         });
     }
@@ -235,27 +253,36 @@ impl DestinationNames {
         self.resolve(|| rules);
     }
 
-    /// Whether the destination refuses `name` (one path segment) by its rules.
+    /// Whether the destination refuses `name` (one path segment a source holds) by its rules.
     pub(crate) fn refuses(&self, name: &OsStr) -> bool {
-        let Some(held) = self.rules.get() else {
-            return false;
-        };
+        self.rules.get().is_some_and(|held| held.refuses(name, false))
+    }
+
+    /// The first segment of `relative` (below the folder the transfer writes under) the
+    /// destination refuses, if any.
+    pub(crate) fn first_refused<'p>(&self, relative: &'p Path) -> Option<&'p OsStr> {
+        let held = self.rules.get()?;
+        relative.iter().enumerate().find_map(|(depth, segment)| {
+            // Only a top-level item takes a chosen name; what's inside it keeps its own.
+            let is_new = depth == 0 && held.new_names.iter().any(|name| name == segment);
+            held.refuses(segment, is_new).then_some(segment)
+        })
+    }
+}
+
+impl HeldNames {
+    fn refuses(&self, name: &OsStr, is_new: bool) -> bool {
         // A name that isn't UTF-8 has no Windows class to check.
         let Some(name) = name.to_str() else {
             return false;
         };
-        match validate_filename(name, held.rules) {
+        match validate_filename(name, self.rules) {
             Err(ValidationError::DisallowedCharacter { .. }) => true,
             Err(ValidationError::ReservedName { .. } | ValidationError::EndsWithSpaceOrPeriod) => {
-                !held.keeps_names_win32_rewrites
+                is_new || !self.keeps_names_win32_rewrites
             }
             _ => false,
         }
-    }
-
-    /// The first segment of `relative` the destination refuses, if any.
-    pub(crate) fn first_refused<'p>(&self, relative: &'p Path) -> Option<&'p OsStr> {
-        relative.iter().find(|segment| self.refuses(segment))
     }
 }
 

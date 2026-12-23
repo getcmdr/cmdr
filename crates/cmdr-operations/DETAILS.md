@@ -3151,7 +3151,9 @@ the batch still has a good name. So the transfer parks on the person, per item: 
   `src/transfer/volume/refused_class_tests.rs`. **On Windows, NTFS takes a trailing period or space and a device name
   from the local engines** (`DestinationNames::resolve_local`): the source holds that name already, NTFS keeps it, and
   `cmdr_fs::disk` writes it exactly, so the item lands as it is, unasked (#1842). FAT, exFAT, and a disk the probe can't
-  name still ask, and so does the volume engine, whose sources come from elsewhere.
+  name still ask, and so does the volume engine, whose sources come from elsewhere. So does a copy under a name somebody
+  chose (`TransferLeaves`): that's a new name, and the dialog sending a single item's own name along isn't one. ❗ A
+  move on one drive checks no chosen name against the rules (`move_op/same_fs.rs`), so it lands what was typed.
 - **Not covered**: on the LOCAL engine, a folder the destination refuses at its `create_dir` (with no rule saying so)
   still ends the copy (a refused file asks).
 
