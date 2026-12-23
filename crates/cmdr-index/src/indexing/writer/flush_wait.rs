@@ -23,6 +23,7 @@ use tokio::sync::oneshot;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::pluralize::pluralize_grouped;
 
+use super::{IndexWriter, WriteMessage};
 use crate::indexing::store::IndexStoreError;
 
 /// How long a flush waits between "still waiting" lines.
@@ -51,6 +52,16 @@ impl FlushReply {
 impl From<oneshot::Sender<()>> for FlushReply {
     fn from(tx: oneshot::Sender<()>) -> Self {
         FlushReply::Async(tx)
+    }
+}
+
+impl IndexWriter {
+    /// A `Flush` nobody waits for: the receiver answers once everything sent so far is
+    /// committed, for a caller that polls it. `None` when the writer is gone.
+    pub(in crate::indexing) fn when_landed(&self) -> Option<mpsc::Receiver<()>> {
+        let (tx, rx) = mpsc::sync_channel(1);
+        self.send(WriteMessage::Flush(FlushReply::Blocking(tx))).ok()?;
+        Some(rx)
     }
 }
 

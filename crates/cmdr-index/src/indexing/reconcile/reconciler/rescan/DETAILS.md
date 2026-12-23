@@ -254,13 +254,22 @@ job, and that is exactly what the line is for.
 
 ## Which ground still owes a rescan (`due.rs`)
 
-`rescans_due(volume_id)` answers every anchor queued or walking, for a reader outside the live loop
-(`VolumeIndexStatus.rescans_due`, Rust-only). The queue belongs to the reconciler its live loop owns, so
-`EventReconciler::within` (the loop's own setup call) publishes a WEAK view of it, by volume id. ❌ Not a set kept
-beside the queue: five sites move an anchor, and one that forgot the copy would leave a folder doubted for good. A
-stopped loop's view reads empty. An anchor resting out its throttle or settle window counts, unlike the hourglass hold:
-no write is imminent, but the rows are still the old ones. The pick moves an anchor from `pending` to the active slot
-under the `pending` lock, so a reader never finds it in neither.
+`rescans_due(volume_id)` answers every anchor whose ground nothing has caught up on, for a reader outside the live loop
+(`VolumeIndexStatus.rescans_due`, Rust-only). An anchor resting out its throttle or settle window counts, unlike the
+hourglass hold: no write is imminent, but the rows are still the old ones. The queue belongs to the reconciler its live
+loop owns, so `EventReconciler::within` (the loop's own setup call) shares it here, by volume id. ❌ Not a set kept
+beside the queue: five sites move an anchor, and one that forgot the copy would leave a folder doubted for good.
+
+What's in neither the queue nor the active slot sits in `StillOwed`:
+
+- **A finished walk, until its writes have landed.** A walk only queues them, and a busy writer is seconds behind. The
+  walk ends with a `Flush` nobody waits for (`IndexWriter::when_landed`), and a reader polls its answer.
+- **A walk that failed**, since nothing re-read the ground. A later walk at or above it clears it.
+- **The signal that asked for a sweep.** It isn't counted, and the scan starts a moment later, or never does.
+
+An anchor is put in its next slot before it leaves the last one, and a reader takes the locks in that order, so it never
+finds an anchor in none. A stopped loop goes on owing what it left, because a scan start stops the loop before it reads
+anything. The next loop replaces the view, and it starts only once a scan or a journal replay has caught up.
 
 ## Depth-split `MustScanSubDirs` routing (`route.rs`)
 
