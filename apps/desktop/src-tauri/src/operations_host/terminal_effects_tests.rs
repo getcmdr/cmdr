@@ -103,6 +103,7 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         skip_reasons: Vec::new(),
         out_of_reach: None,
         asked_about_archive: None,
+        kept_aside: Vec::new(),
     }
 }
 

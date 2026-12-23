@@ -1,0 +1,620 @@
+//! One type replacement, as one step: a folder where the plan copies a file, or the reverse,
+//! whose old entry goes for good. ❗ However it ends, the old entry or its full replacement is
+//! there under its name.
+//!
+//! 1. The old entry is looked at again, whole. Anything the review didn't name in it, or that
+//!    changed since, holds the replacement back, and nothing is touched.
+//! 2. It goes aside, recorded in the in-flight ledger, so a crash from here on is the sweep's to
+//!    settle (`in_flight_sweep.rs`).
+//! 3. Its copies run, every batch of them.
+//! 4. A complete replacement lets the reviewed files go, each checked once more, and the folders
+//!    once they're empty: ❌ never the whole tree. What's left is kept beside it. Anything less
+//!    than complete brings the old entry back to its name, and what had landed is kept beside it.
+//!
+//! `crates/cmdr-operations/DETAILS.md` § "Synchronize" has the decisions.
+
+use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
+
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::volume::{EntryKind, RenameWork, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
+
+use super::super::super::carry::{Beside, Carried, carry, carry_back, holds_something, keep_beside};
+use super::super::super::delete::{delete_checked_file, first_locked_path};
+use super::super::super::in_flight_temps::ItemKind;
+use super::super::super::state::WriteOperationState;
+use super::super::super::target_binding::TargetExpectation;
+use super::super::super::transfer::recovered_name::take_kept_originals;
+use super::super::super::transfer::volume::{
+    DisplacedDestination, PathRole, PathedVolumeError, WriteFailure, displace_destination_as, failed_path_text,
+};
+use super::super::super::transfer::volume_outage::through_outages;
+use super::super::super::types::{
+    KeptAsideReason, RecoveredOriginal, SourceItemOutcome, WriteOperationError, WriteOperationPhase,
+};
+use super::super::parts::PartKind;
+use super::super::plan::Replacement;
+use super::super::tally::Tally;
+use super::{DeleteItem, Ending, Runner};
+
+/// A replacement reports as the copy it is to the person, its removals included.
+const PHASE: WriteOperationPhase = WriteOperationPhase::Copying;
+
+/// Why something in a replacement stayed behind that isn't there for good: the review no longer
+/// holds, so the replacement isn't the one the person agreed to. Every other reason (a broken
+/// link, a name the drive can't store) is as full as the replacement can get there.
+const NOT_AS_REVIEWED: [SkipReason; 3] = [
+    SkipReason::Drift,
+    SkipReason::TargetChanged,
+    SkipReason::UnverifiablePrecondition,
+];
+
+/// What a look at the old entry found.
+enum Look {
+    /// It's what the person reviewed.
+    AsReviewed { is_directory: bool },
+    /// Nothing is there any more.
+    Gone,
+    /// It isn't, with the reason for each item that says why.
+    Differs(HashMap<AppPathBuf, SkipReason>),
+}
+
+/// The old entry, out of the way.
+struct OldEntry {
+    held: DisplacedDestination,
+    is_directory: bool,
+    /// Moved file by file, on a store that renames no folder.
+    in_pieces: bool,
+}
+
+/// How a try to set the old entry aside ended.
+enum SetAside {
+    Done(OldEntry),
+    /// Nothing was there to set aside.
+    Gone,
+    /// It stays where it is, for this.
+    HeldBack(SkipReason),
+    Ended(Ending),
+}
+
+/// Whether the copies made a complete replacement.
+enum Landed {
+    Whole,
+    /// Not complete, and why when a step says so.
+    InPart(Option<SkipReason>),
+}
+
+impl Runner {
+    /// Runs `unit`, and answers what ends the run, if anything does. `held` names the replacements
+    /// that would land nothing, each with why.
+    pub(super) async fn replace(
+        &mut self,
+        unit: &Replacement,
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
+        if let Some(why) = held.get(&unit.place) {
+            return self.leave_old(unit, &HashMap::new(), *why, held).await;
+        }
+        let is_directory = match self.look_again(unit).await {
+            Ok(Look::AsReviewed { is_directory }) => Some(is_directory),
+            Ok(Look::Gone) => None,
+            Ok(Look::Differs(reasons)) => {
+                return self.leave_old(unit, &reasons, SkipReason::TargetChanged, held).await;
+            }
+            Err(ending) => return Some(ending),
+        };
+        // The record names the volume it's on, which a run's own state has two of.
+        let state = Arc::new(WriteOperationState::child_of(&self.state).with_journal_volumes(
+            self.volume_id(unit.side.other()).into(),
+            self.volume_id(unit.side).into(),
+        ));
+        let old = match is_directory {
+            None => None,
+            Some(is_directory) => match self.set_old_aside(unit, &state, is_directory).await {
+                SetAside::Done(old) => Some(old),
+                SetAside::Gone => None,
+                SetAside::HeldBack(why) => {
+                    self.kept_aside.extend(take_kept_originals(&state));
+                    return self.leave_old(unit, &HashMap::new(), why, held).await;
+                }
+                SetAside::Ended(ending) => {
+                    self.kept_aside.extend(take_kept_originals(&state));
+                    return Some(ending);
+                }
+            },
+        };
+
+        let cleared = self.cleared(unit).await;
+        let outer = std::mem::take(&mut self.tally);
+        self.withheld = Some(Vec::new());
+        let mut ended = None;
+        for batch in &unit.batches {
+            if self.state.stop_or_park_async().await {
+                ended = Some(Ending::Cancelled);
+                break;
+            }
+            ended = self.copy(batch, &cleared, held).await;
+            if ended.is_some() {
+                break;
+            }
+        }
+        let landed = self.landed(unit, ended.as_ref()).await;
+        let copies = std::mem::replace(&mut self.tally, outer);
+
+        let ended = match (landed, old) {
+            (Landed::Whole, old) => {
+                self.settle_copies(copies, None);
+                ended.or(self.let_old_go(unit, old).await)
+            }
+            // Nothing was out of the way, so nothing comes back.
+            (Landed::InPart(_), None) => {
+                self.settle_copies(copies, None);
+                if ended.is_none() {
+                    self.settle_gone(unit);
+                }
+                ended
+            }
+            (Landed::InPart(why), Some(old)) => {
+                self.bring_old_back(unit, old, !cleared.is_empty()).await;
+                self.settle_copies(copies, Some((why, ended.is_some())));
+                if ended.is_none() {
+                    for item in &unit.deletes {
+                        self.settle_unrun(&item.path, SourceItemOutcome::Skipped, false, why, item.size, PHASE);
+                    }
+                }
+                ended
+            }
+        };
+        self.kept_aside.extend(take_kept_originals(&state));
+        ended
+    }
+
+    /// Leaves the old entry as it is: every removal is skipped, for its own reason or `why`, and
+    /// so is every copy, held back by the place it would land in.
+    async fn leave_old(
+        &mut self,
+        unit: &Replacement,
+        reasons: &HashMap<AppPathBuf, SkipReason>,
+        why: SkipReason,
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
+        for item in &unit.deletes {
+            let reason = reasons.get(&item.path).copied().unwrap_or(why);
+            self.settle_unrun(
+                &item.path,
+                SourceItemOutcome::Skipped,
+                false,
+                Some(reason),
+                item.size,
+                PHASE,
+            );
+        }
+        for batch in &unit.batches {
+            if let Some(ending) = self.copy(batch, &HashSet::new(), held).await {
+                return Some(ending);
+            }
+        }
+        None
+    }
+
+    /// Whether the old entry holds what the person reviewed and nothing else, by listing it whole.
+    /// `Err` ends the run: a cancel, or a side that's out. Nothing was touched.
+    async fn look_again(&self, unit: &Replacement) -> Result<Look, Ending> {
+        let volume = Arc::clone(self.volume(unit.side));
+        let root = match TargetExpectation::read(&*volume, &unit.place).await {
+            Ok(TargetExpectation::Absent) => return Ok(Look::Gone),
+            Ok(root) => root,
+            Err(_) => return Ok(differs(&unit.place, SkipReason::UnverifiablePrecondition)),
+        };
+        let is_directory = root == TargetExpectation::Directory;
+        let mut found = HashMap::from([(unit.place.clone(), root)]);
+        let mut waiting = if is_directory {
+            vec![unit.place.clone()]
+        } else {
+            Vec::new()
+        };
+        while let Some(folder) = waiting.pop() {
+            if self.state.stop_or_park_async().await {
+                return Err(Ending::Cancelled);
+            }
+            let listed = through_outages(&self.state, &[&volume], || async {
+                let listed = volume.list_directory(&folder, None).await;
+                listed.map_err(|e| PathedVolumeError::new(PathRole::Destination, &folder, e))
+            })
+            .await;
+            let entries = match listed {
+                Ok(entries) => entries,
+                Err(failure) if failure.error.transport_fault().is_some() => return Err(ended_by(failure)),
+                Err(failure) if matches!(failure.error, VolumeError::Cancelled(_)) => return Err(Ending::Cancelled),
+                Err(_) => return Ok(differs(&folder, SkipReason::UnverifiablePrecondition)),
+            };
+            for entry in entries {
+                let live = TargetExpectation::of_entry(&entry);
+                let path = entry.path.as_app_path().to_owned();
+                if live == TargetExpectation::Directory {
+                    waiting.push(path.clone());
+                }
+                found.insert(path, live);
+            }
+        }
+        let entries = found.len();
+        let mut reasons = HashMap::new();
+        let mut reviewed = 0;
+        for item in &unit.deletes {
+            // A listing may spell a name its own way, so one it doesn't name is asked about.
+            let live = match found.remove(&item.path) {
+                Some(live) => live,
+                None => match TargetExpectation::read(&*volume, &item.path).await {
+                    Ok(live) => live,
+                    Err(_) => {
+                        reasons.insert(item.path.clone(), SkipReason::UnverifiablePrecondition);
+                        continue;
+                    }
+                },
+            };
+            if live == TargetExpectation::Absent {
+                continue;
+            }
+            reviewed += 1;
+            if !item.target.is_met_by(&live) {
+                reasons.insert(item.path.clone(), SkipReason::TargetChanged);
+            }
+        }
+        // More in there than the person reviewed: the folders holding it say so.
+        if reviewed < entries {
+            for unknown in found.keys() {
+                if let Some(folder) = unknown.parent() {
+                    reasons.entry(folder.to_owned()).or_insert(SkipReason::DirNotEmpty);
+                }
+            }
+        }
+        if !reasons.is_empty() || reviewed < entries {
+            return Ok(Look::Differs(reasons));
+        }
+        // A lock the delete would go straight through on Windows stops the run here, as it stops
+        // a plain delete there.
+        let files = unit.deletes.iter().filter(|d| !d.is_folder()).map(|d| d.path.clone());
+        if let Some(locked) = first_locked_path(&volume, &self.state, files).await {
+            return Err(Ending::Failed(WriteOperationError::FileLocked {
+                path: failed_path_text(&locked),
+            }));
+        }
+        Ok(Look::AsReviewed { is_directory })
+    }
+
+    /// Sets the old entry aside, recorded before it moves. What stops it leaves the entry under
+    /// its name, or, on a side that's out, recorded for the side's return.
+    async fn set_old_aside(
+        &self,
+        unit: &Replacement,
+        state: &Arc<WriteOperationState>,
+        is_directory: bool,
+    ) -> SetAside {
+        let volume = self.volume(unit.side);
+        // What a sweep does with it depends on what may be at its name by then: a folder lands
+        // over several copies, and a file whole or not at all.
+        let kind = |destination: AppPathBuf| match is_directory {
+            true => ItemKind::VolumeAside { destination },
+            false => ItemKind::HeldForFolder { destination },
+        };
+        let work = through_outages(state, &[volume], || async {
+            let work = volume.rename_work(&unit.place).await;
+            work.map_err(|e| PathedVolumeError::new(PathRole::Destination, &unit.place, e))
+        })
+        .await;
+        let failure = match work {
+            Ok(RenameWork::OneCall) => {
+                match displace_destination_as(state, volume, &unit.place, is_directory, kind).await {
+                    Ok(Some(held)) => {
+                        return SetAside::Done(OldEntry {
+                            held,
+                            is_directory,
+                            in_pieces: false,
+                        });
+                    }
+                    Ok(None) => return SetAside::Gone,
+                    Err(failure) => failure,
+                }
+            }
+            Ok(RenameWork::CopyThenDelete) => {
+                let held =
+                    DisplacedDestination::recorded(state, &unit.place, is_directory, kind(unit.place.clone())).await;
+                let old = OldEntry {
+                    held,
+                    is_directory,
+                    in_pieces: true,
+                };
+                let stop = || state.work_stopped();
+                match carry(&**volume, &unit.place, old.held.aside_app(), &stop).await {
+                    Ok(Carried::Whole) => return SetAside::Done(old),
+                    // Something turned up in it meanwhile, so it isn't what was reviewed.
+                    Ok(Carried::InPart) => {
+                        self.gather(unit, old, volume).await;
+                        return SetAside::HeldBack(SkipReason::TargetChanged);
+                    }
+                    Err(error) => {
+                        self.gather(unit, old, volume).await;
+                        PathedVolumeError::new(PathRole::Destination, &unit.place, error)
+                    }
+                }
+            }
+            Err(failure) => failure,
+        };
+        match failure.error {
+            // A drive that can't move it out of the way can't replace it safely.
+            VolumeError::NotSupported => SetAside::HeldBack(SkipReason::UnverifiablePrecondition),
+            _ => SetAside::Ended(ended_by(failure)),
+        }
+    }
+
+    /// The place `unit` replaces, as the copies ask for it: named once it's empty.
+    async fn cleared(&self, unit: &Replacement) -> HashSet<AppPathBuf> {
+        let volume = self.volume(unit.side);
+        match TargetExpectation::read(&**volume, &unit.place).await {
+            Ok(TargetExpectation::Absent) => HashSet::from([unit.place.clone()]),
+            _ => HashSet::new(),
+        }
+    }
+
+    /// Whether the copies that just ran are a complete replacement: every one of them settled,
+    /// none left out because the review no longer holds, and something is at the name. ❗ A run a
+    /// failure ended never is: what it says about the disk goes for what landed too.
+    async fn landed(&self, unit: &Replacement, ended: Option<&Ending>) -> Landed {
+        if matches!(ended, Some(Ending::Failed(_) | Ending::Completed)) {
+            return Landed::InPart(None);
+        }
+        let verdicts = self.withheld.as_deref().unwrap_or_default();
+        let short = verdicts
+            .iter()
+            .find_map(|verdict| match (verdict.outcome, verdict.skip_reason) {
+                (SourceItemOutcome::Failed, _) => Some(None),
+                (SourceItemOutcome::Skipped, Some(why)) if NOT_AS_REVIEWED.contains(&why) => Some(Some(why)),
+                _ => None,
+            });
+        if let Some(why) = short {
+            return Landed::InPart(why);
+        }
+        if let Some(why) = self.tally.left_out_for(&NOT_AS_REVIEWED) {
+            return Landed::InPart(Some(why));
+        }
+        let steps: usize = unit.batches.iter().map(|batch| batch.items.len()).sum();
+        if verdicts.len() < steps {
+            return Landed::InPart(None);
+        }
+        let volume = self.volume(unit.side);
+        // A stat that follows links finds nothing at a link that landed broken, as itself.
+        match volume.entry_kind(&unit.place).await {
+            Ok(_) => Landed::Whole,
+            Err(_) => Landed::InPart(verdicts.iter().find_map(|verdict| verdict.skip_reason)),
+        }
+    }
+
+    /// Reports the copies' withheld verdicts and counts them with the run's. `undone` says the old
+    /// entry came back, for this reason, and whether the run ended there: what had landed then
+    /// reads as skipped, or, in a run that ended, as never reached.
+    fn settle_copies(&mut self, copies: Tally, undone: Option<(Option<SkipReason>, bool)>) {
+        let verdicts = self.withheld.take().unwrap_or_default();
+        for mut verdict in verdicts {
+            if let (Some((why, ended)), SourceItemOutcome::Done) = (undone, verdict.outcome) {
+                if ended {
+                    continue;
+                }
+                verdict.outcome = SourceItemOutcome::Skipped;
+                verdict.skip_reason = why;
+            }
+            self.events.emit_source_item_done(verdict);
+        }
+        self.tally.add(match undone {
+            Some((why, _)) => copies.undone(why),
+            None => copies,
+        });
+        self.tick(PHASE);
+    }
+
+    /// Every removal of an entry that was gone already: what they wanted holds.
+    fn settle_gone(&mut self, unit: &Replacement) {
+        for item in &unit.deletes {
+            self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
+        }
+    }
+
+    /// The replacement is complete: the old entry's reviewed files go, each checked again where it
+    /// is now, then its folders, each only once it's empty. What stays is kept beside the
+    /// replacement: something that turned up in it, a file that won't go, or all that was left
+    /// when the person stopped the run.
+    async fn let_old_go(&mut self, unit: &Replacement, old: Option<OldEntry>) -> Option<Ending> {
+        let Some(mut old) = old else {
+            self.settle_gone(unit);
+            return None;
+        };
+        // ❗ Before anything goes: from here on a sweep must leave the replacement where it is.
+        if !old.is_directory {
+            let destination = unit.place.clone();
+            old.held.record_as(ItemKind::VolumeAside { destination }).await;
+        }
+        let volume = Arc::clone(self.volume(unit.side));
+        let mut ended = None;
+        for item in &unit.deletes {
+            if self.state.stop_or_park_async().await {
+                ended = Some(Ending::Cancelled);
+                break;
+            }
+            let Some(at) = item.path.rebase(&unit.place, old.held.aside_app()) else {
+                continue;
+            };
+            ended = if item.is_folder() {
+                self.remove_old_folder(&volume, item, &at).await;
+                None
+            } else {
+                self.remove_old_file(&volume, item, &at).await
+            };
+            if ended.is_some() {
+                break;
+            }
+        }
+        // Gone for sure, or it's kept: a side that can't say keeps the record.
+        if matches!(
+            volume.entry_kind(old.held.aside_app()).await,
+            Err(VolumeError::NotFound(_))
+        ) {
+            old.held.forget();
+            return ended;
+        }
+        let kept = keep_beside(&*volume, old.held.aside_app(), &unit.place, Beside::Recovered).await;
+        let kept_at = kept.clone().unwrap_or_else(|| old.held.aside_app().to_owned());
+        self.kept_aside.push(RecoveredOriginal::at(
+            &unit.place,
+            &kept_at,
+            KeptAsideReason::LeftOfReplaced,
+        ));
+        match kept {
+            Some(_) => old.held.forget(),
+            None => old.held.keep_record_for_arrival(),
+        }
+        ended
+    }
+
+    /// One reviewed file of the old entry, at `at` now. It goes only while it's still what the
+    /// person reviewed.
+    async fn remove_old_file(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem, at: &AppPath) -> Option<Ending> {
+        let entry = match volume.get_metadata(at).await {
+            Ok(entry) => entry,
+            Err(VolumeError::NotFound(_)) => {
+                self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
+                return None;
+            }
+            Err(_) => {
+                self.keep_old(item, SkipReason::UnverifiablePrecondition);
+                return None;
+            }
+        };
+        if !still_reviewed(&**volume, &item.target, &TargetExpectation::of_entry(&entry)) {
+            self.keep_old(item, SkipReason::TargetChanged);
+            return None;
+        }
+        let kind = PartKind::Delete(item.side);
+        let part = self.open_part(kind, None);
+        let volume_id = self.volume_id(item.side).to_string();
+        match delete_checked_file(volume, &volume_id, &part, at, &item.path, &entry).await {
+            Ok(()) => {
+                self.parts.note_done(kind, 1);
+                self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
+                None
+            }
+            Err(WriteOperationError::Cancelled { .. }) => Some(Ending::Cancelled),
+            Err(error) => {
+                self.settle_unrun(&item.path, SourceItemOutcome::Failed, false, None, item.size, PHASE);
+                Some(Ending::Failed(error))
+            }
+        }
+    }
+
+    async fn remove_old_folder(&mut self, volume: &Arc<dyn Volume>, item: &DeleteItem, at: &AppPath) {
+        match volume.delete_directory(at, None).await {
+            Ok(()) | Err(VolumeError::NotFound(_)) => {
+                self.settle_unrun(&item.path, SourceItemOutcome::Done, true, None, item.size, PHASE);
+            }
+            Err(error) if holds_something(&**volume, at, &error).await => {
+                self.keep_old(item, SkipReason::DirNotEmpty);
+            }
+            Err(error) => {
+                log::warn!(
+                    target: "sync",
+                    "sync {}: an empty folder of a replaced entry wouldn't go: {}",
+                    self.id,
+                    cmdr_fs::log_error::LogError(&error)
+                );
+                self.settle_unrun(&item.path, SourceItemOutcome::Failed, false, None, item.size, PHASE);
+            }
+        }
+    }
+
+    fn keep_old(&mut self, item: &DeleteItem, why: SkipReason) {
+        self.settle_unrun(
+            &item.path,
+            SourceItemOutcome::Skipped,
+            false,
+            Some(why),
+            item.size,
+            PHASE,
+        );
+    }
+
+    /// Brings the old entry back to its name. `ours` says the copies ran, so what holds the name is
+    /// what they landed: a folder only in part, which moves beside it, ❌ never removed (a cancel
+    /// keeps what it copied). When that won't move, the old entry is what's kept beside its name.
+    async fn bring_old_back(&mut self, unit: &Replacement, old: OldEntry, ours: bool) {
+        let volume = Arc::clone(self.volume(unit.side));
+        let mut unfinished = None;
+        if ours && let Ok(landed) = volume.entry_kind(&unit.place).await {
+            // An empty folder holds nothing worth keeping. ❗ This refuses one that holds anything.
+            let empty = landed == EntryKind::Directory && volume.delete_directory(&unit.place, None).await.is_ok();
+            if !empty {
+                unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished).await;
+            }
+        }
+        let back = if old.in_pieces {
+            self.gather(unit, old, &volume).await
+        } else {
+            match old.held.restore(&volume).await {
+                None => true,
+                Some(kept) => {
+                    self.kept_aside.push(kept.of(&unit.place));
+                    false
+                }
+            }
+        };
+        if let (true, Some(at)) = (back, unfinished) {
+            let reason = KeptAsideReason::ReplacementUnfinished;
+            self.kept_aside.push(RecoveredOriginal::at(&unit.place, &at, reason));
+        }
+    }
+
+    /// Brings an entry that moves file by file back together at its name, and says whether all of
+    /// it is there. What isn't stays recorded, for a sweep to try again.
+    async fn gather(&self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>) -> bool {
+        match carry_back(&**volume, old.held.aside_app(), &unit.place).await {
+            // Nothing had moved yet.
+            Ok(Carried::Whole) | Err(VolumeError::NotFound(_)) => {
+                old.held.forget();
+                true
+            }
+            other => {
+                log::warn!(
+                    target: "sync",
+                    "sync {}: a replaced entry isn't all back under its name yet: {:?}",
+                    self.id,
+                    other.map_err(|error| cmdr_fs::log_error::LogError(&error).to_string())
+                );
+                old.held.keep_for_arrival();
+                false
+            }
+        }
+    }
+}
+
+/// Whether the file set aside is still the one that was reviewed. Its size and date went along
+/// with a rename. A store that copies to rename may have given the copy a new date, and the entry
+/// was held to its own right before it moved, so there the size answers.
+fn still_reviewed(volume: &dyn Volume, reviewed: &TargetExpectation, live: &TargetExpectation) -> bool {
+    match (reviewed, live) {
+        (TargetExpectation::File { size, .. }, TargetExpectation::File { size: now, .. })
+            if volume.renames_can_copy() =>
+        {
+            size.is_none() || size == now
+        }
+        _ => reviewed.is_met_by(live),
+    }
+}
+
+fn differs(at: &AppPath, why: SkipReason) -> Look {
+    Look::Differs(HashMap::from([(at.to_owned(), why)]))
+}
+
+fn ended_by(failure: PathedVolumeError) -> Ending {
+    match WriteFailure::from(failure).error {
+        WriteOperationError::Cancelled { .. } => Ending::Cancelled,
+        error => Ending::Failed(error),
+    }
+}

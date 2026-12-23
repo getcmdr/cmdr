@@ -11,7 +11,8 @@
 //! `types/known_size.rs`, `types/transfer_leaves.rs`, `types/scan_preview.rs` (what a
 //! scan preview walks for, and its start answers), `types/archive_password.rs`
 //! (a compress's level and redacted password), `types/kept_aside.rs` (an
-//! original left off its name, and why), `types/conflict_compare.rs` (comparing a
+//! original left off its name, and why), `types/kept_leftovers.rs` (what the
+//! leftover sweep says it kept), `types/conflict_compare.rs` (comparing a
 //! clash's two files), `types/leftovers.rs` (a leaf both events and errors carry, so
 //! neither imports the other), and `types/start_answers.rs` (what an agent's operation
 //! answers by itself, and the skip list it settles with), and are re-exported here, so
@@ -28,6 +29,7 @@ mod conflict_compare;
 mod errors;
 mod events;
 mod kept_aside;
+mod kept_leftovers;
 mod known_size;
 mod left_out;
 mod leftovers;
@@ -48,6 +50,7 @@ pub use conflict_compare::*;
 pub use errors::*;
 pub use events::*;
 pub(crate) use kept_aside::*;
+pub use kept_leftovers::*;
 pub use known_size::KnownSize;
 pub(crate) use left_out::{LeftOutOfArchive, LeftOutReason};
 pub(crate) use leftovers::*;

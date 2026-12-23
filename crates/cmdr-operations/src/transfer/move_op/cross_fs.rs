@@ -840,6 +840,7 @@ pub(in crate::transfer) fn move_with_staging(
         skip_reasons: state.skip_counts.take_reasons(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
         asked_about_archive: None,
+        kept_aside: Vec::new(),
     });
 
     Ok(())

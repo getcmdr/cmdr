@@ -73,11 +73,12 @@ mod unreached_rows;
 // `volume/`; add a re-export rather than widening a submodule's visibility.
 // The cross-volume starters are `Operations` methods.
 pub use copy::copy_volumes_with_progress;
+pub(crate) use copy::room_at;
 // An instant rename settles a cut-off rename by the move's own look (`../../instant_outage.rs`).
 #[cfg(not(target_family = "wasm"))]
 pub(crate) use cleanup::remove_replaced_tree;
 pub(crate) use cut_off_rename::rename_settled;
-pub(crate) use displaced_destination::{DisplacedDestination, displace_destination};
+pub(crate) use displaced_destination::{DisplacedDestination, displace_destination, displace_destination_as};
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
@@ -103,7 +104,8 @@ pub(crate) use transfer_error::unregistered_volume_error;
 /// The one place a `VolumeError` becomes a typed `WriteOperationError`; the
 /// delete walker maps its own volume failures through it too.
 pub(crate) use transfer_error::{
-    PathRole, failed_path_text, map_failure_after_wait, map_finalize_failure, map_volume_error, source_not_removed,
+    PathRole, PathedVolumeError, WriteFailure, failed_path_text, map_failure_after_wait, map_finalize_failure,
+    map_volume_error, source_not_removed,
 };
 /// The rows of a folder's listing that no path reaches, for the volume delete's own walk.
 pub(crate) use unreached_rows::take_out_unreached;

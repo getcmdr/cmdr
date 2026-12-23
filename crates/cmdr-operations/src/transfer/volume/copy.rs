@@ -548,6 +548,20 @@ fn room_to_check(dest_space: Option<SpaceInfo>) -> Option<u64> {
     dest_space.and_then(|space| space.available_bytes())
 }
 
+/// The room at `dest_path` for a caller that plans several copies there and asks before the first
+/// ([`dest_space_if_known`] and [`room_to_check`], a drop waited out). `None` is no answer, ❌ never
+/// "no room".
+pub(crate) async fn room_at(
+    state: &Arc<WriteOperationState>,
+    dest_volume: &Arc<dyn Volume>,
+    dest_path: &AppPath,
+) -> Result<Option<u64>, WriteOperationError> {
+    let space = through_outages(state, &[dest_volume], || dest_space_if_known(&**dest_volume, dest_path))
+        .await
+        .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e).error)?;
+    Ok(room_to_check(space))
+}
+
 /// The refusal for a destination folder that takes no writes, or `None` when it
 /// takes them or its backend can't tell.
 ///
@@ -1219,6 +1233,7 @@ pub async fn copy_volumes_with_progress(
             out_of_reach: state.out_of_reach([]),
             top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
             skip_reasons: state.skip_counts.take_reasons(),
+            kept_aside: Vec::new(),
             ..WriteCompleteEvent::counted(
                 operation_id,
                 WriteOperationType::Copy,

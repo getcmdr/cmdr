@@ -2,13 +2,15 @@
 //! acts.
 //!
 //! **Order.** Every file delete runs first, then every folder delete, deepest
-//! first, each folder only once it's empty (❌ never recursive), then the copies.
-//! So a type replacement (a folder where the plan copies a file, or the reverse)
-//! is the removal of the old entry and then a copy into the empty place: the copy
-//! never meets a cross-type clash, which no configured policy may resolve
-//! (`conflict::resolution_for_clash`). A replacement is ONE unit: its removal
-//! goes only when one of its copies still has its reviewed source, and its copies
-//! only once the place is empty (else they're skipped as held back).
+//! first, each folder only once it's empty (❌ never recursive), then the copies,
+//! then each type replacement (a folder where the plan copies a file, or the
+//! reverse) as ONE step: the old entry goes aside, its copies land in the empty
+//! place, and only a complete replacement lets the old entry go
+//! (`run_replacement.rs`). So a copy never meets a cross-type clash, which no
+//! configured policy may resolve (`conflict::resolution_for_clash`). A replacement
+//! starts only when one of its copies still has its reviewed source, and its copies
+//! run only once the place is empty (else they're skipped as held back). One whose
+//! old entry goes to the trash or into the dated folder runs among the plain steps.
 //! Copies then run batched per (direction, destination folder, overwrite), each
 //! batch ONE call into the cross-volume copy engine, so streaming, conflict
 //! handling, and the temp+rename overwrite are the engine's own.
@@ -40,11 +42,12 @@ use super::super::event_sinks::OperationEventSink;
 use super::super::manager::ManagedTaskGuard;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::target_binding::TargetExpectation;
+use super::super::transfer::recovered_name::with_originals_kept;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    CancelRollback, SourceItemOutcome, TransferLeaves, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteSourceItemDoneEvent,
+    CancelRollback, RecoveredOriginal, SourceItemOutcome, TransferLeaves, TrashRefusedItems, VolumeCopyConfig,
+    WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError,
+    WriteOperationPhase, WriteOperationType, WriteSourceItemDoneEvent,
 };
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase, report_of, verdict_of};
@@ -106,6 +109,8 @@ pub(super) async fn drive(op: Admitted) {
         state: Arc::clone(&state),
         left,
         right,
+        left_root: run.left_root.clone(),
+        right_root: run.right_root.clone(),
         progress_interval_ms: run.progress_interval_ms,
         space_shortfall: run.space_shortfall,
         left_id: run.left_volume_id.clone(),
@@ -116,9 +121,16 @@ pub(super) async fn drive(op: Admitted) {
         tally: Tally::default(),
         left_out_folders: Vec::new(),
         real_folders: RealFolders::default(),
+        withheld: None,
+        kept_aside: Vec::new(),
     };
     let ending = runner.run(&plan).await;
-    let Runner { parts, mut tally, .. } = runner;
+    let Runner {
+        parts,
+        mut tally,
+        kept_aside,
+        ..
+    } = runner;
     parts.finalize(match &ending {
         Ending::Completed => ExecutionStatus::Done,
         Ending::Cancelled => ExecutionStatus::Canceled,
@@ -146,6 +158,7 @@ pub(super) async fn drive(op: Admitted) {
             skip_reasons: tally.take_reasons(),
             out_of_reach: state.out_of_reach([]),
             asked_about_archive: None,
+            kept_aside,
         }),
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
@@ -153,10 +166,11 @@ pub(super) async fn drive(op: Admitted) {
             files_processed: tally.done,
             // What a run did stays: its parts are undone from History.
             rollback: CancelRollback::none()
-                .with_recovered(std::mem::take(&mut tally.recovered))
+                .with_recovered(tally.recovered.drain(..).chain(kept_aside).collect())
                 .with_may_be_deleted(tally.may_be_deleted.take()),
         }),
         Ending::Failed(error) => {
+            let error = with_originals_kept(error, kept_aside);
             log::warn!(target: "sync", "sync {operation_id} stopped: detail={:?}", error.log_detail());
             events.emit_error(
                 WriteErrorEvent::new(id, WriteOperationType::Sync, error)
@@ -174,6 +188,8 @@ struct Runner {
     state: Arc<WriteOperationState>,
     left: Arc<dyn Volume>,
     right: Arc<dyn Volume>,
+    left_root: AppPathBuf,
+    right_root: AppPathBuf,
     progress_interval_ms: u64,
     space_shortfall: super::super::types::SpaceShortfall,
     left_id: String,
@@ -187,6 +203,11 @@ struct Runner {
     left_out_folders: Vec<(SyncSide, AppPathBuf)>,
     /// The folders the server called folders a moment ago (`run_real_folders.rs`).
     real_folders: RealFolders,
+    /// The verdicts on a replacement's copies, held until it's settled: one whose old entry came
+    /// back didn't land after all (`run_replacement.rs`). `None` outside a replacement.
+    withheld: Option<Vec<WriteSourceItemDoneEvent>>,
+    /// What a replacement left under another name, for the terminal event to say.
+    kept_aside: Vec<RecoveredOriginal>,
 }
 
 impl Runner {
@@ -205,6 +226,10 @@ impl Runner {
             Ok(held) => held,
             Err(ending) => return ending,
         };
+        // Found out before the first delete: a copy's own check comes after them all.
+        if let Some(ending) = self.refuse_without_room(plan).await {
+            return ending;
+        }
         for item in &plan.deletes {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
@@ -235,6 +260,15 @@ impl Runner {
                 return ending;
             }
         }
+        // Last, so whatever ends the run before them leaves their old entries untouched.
+        for replacement in &plan.replacements {
+            if self.state.stop_or_park_async().await {
+                return Ending::Cancelled;
+            }
+            if let Some(ending) = self.replace(replacement, &held).await {
+                return ending;
+            }
+        }
         Ending::Completed
     }
 
@@ -242,6 +276,13 @@ impl Runner {
         match side {
             SyncSide::Left => &self.left,
             SyncSide::Right => &self.right,
+        }
+    }
+
+    fn root(&self, side: SyncSide) -> &AppPath {
+        match side {
+            SyncSide::Left => &self.left_root,
+            SyncSide::Right => &self.right_root,
         }
     }
 
@@ -270,13 +311,17 @@ impl Runner {
     /// Reports one step's verdict on `source_item_done`.
     fn report(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
         self.tally.note(outcome, reason);
-        self.events.emit_source_item_done(WriteSourceItemDoneEvent {
+        let verdict = WriteSourceItemDoneEvent {
             operation_id: self.id.clone(),
             source_path: failed_path_text(path),
             source_removed,
             outcome,
             skip_reason: reason,
-        });
+        };
+        match &mut self.withheld {
+            Some(withheld) => withheld.push(verdict),
+            None => self.events.emit_source_item_done(verdict),
+        }
     }
 
     /// A step that settled before any part ran it.
@@ -702,6 +747,10 @@ mod real_folders;
 mod refused_folder;
 #[path = "run_removal.rs"]
 mod removal;
+#[path = "run_replacement.rs"]
+mod replacement;
+#[path = "run_space.rs"]
+mod space;
 
 use real_folders::RealFolders;
 use refused_folder::{refused_folder, refuses_the_name_of};

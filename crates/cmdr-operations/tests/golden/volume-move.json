@@ -21,6 +21,7 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 0,
+            "keptAside": [],
             "leftOut": null,
             "lockedKept": null,
             "mayBeDeleted": null,
