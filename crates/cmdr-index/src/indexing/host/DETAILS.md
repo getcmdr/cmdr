@@ -171,7 +171,7 @@ moves a slider, so a stored copy of `enabled` or `scope` here would go stale the
 configured to do" would have two answers. The gate atomics stay the one place those values live; the data dir has no
 other home, so it lives here.
 
-`commands/media_index::index_config_from` is where settings become policy — every default, every migration fallback (the
+`index_host::index_config_from` is where settings become policy — every default, every migration fallback (the
 pre-setting scope inference), every clamp. Nothing inside the index reads a settings file.
 
 ## The event seam
