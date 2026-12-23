@@ -1155,9 +1155,9 @@
   "@errors.listing.smbDirectConnectionOff.explanation": {
     "sourceHash": "55cd517"
   },
-  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que el cambio no se hizo. Inténtalo de nuevo para hacerlo sin conexión directa.",
+  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que Cmdr no sabe si el cambio se hizo. Compruébalo en la carpeta y, si no, inténtalo de nuevo.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "10a1f98"
+    "sourceHash": "b35602b"
   },
   "errors.write.smbEncryptionRequired.suggestion": "{platform, select, windows {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.} linuxGnome {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Preferencias.} linuxKde {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configurar Cmdr.} other {Inicia sesión con una cuenta en vez de como invitado, o activa el cifrado SMB en el servidor. También puedes desactivar “Requerir siempre cifrado SMB” en Configuración.}}",
   "@errors.write.smbEncryptionRequired.suggestion": {

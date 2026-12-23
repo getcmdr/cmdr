@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Direkte Verbindungen wurden gerade ausgeschaltet, deshalb ist das nicht passiert. Versuche es noch einmal, dann läuft es ohne direkte Verbindung.",
+  "errors.volume.directConnectionOff": "Direkte Verbindungen wurden gerade ausgeschaltet, deshalb weiß Cmdr nicht, ob das noch geklappt hat. Sieh im Ordner nach und versuche es sonst noch einmal.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Der Server hat die Sicherheitseinstellungen, die mit Cmdr vereinbart waren, nicht bestätigt, deshalb hat Cmdr die Verbindung getrennt.",
   "@errors.volume.negotiationInvalid": {

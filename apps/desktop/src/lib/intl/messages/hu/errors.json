@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "A közvetlen kapcsolatok épp most lettek kikapcsolva, ezért ez nem történt meg. Próbáld újra, ezúttal közvetlen kapcsolat nélkül.",
+  "errors.volume.directConnectionOff": "A közvetlen kapcsolatok épp most lettek kikapcsolva, ezért a Cmdr nem tudja, hogy ez megtörtént-e. Nézd meg a mappában, és ha nem, próbáld újra.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "A szerver nem erősítette meg a Cmdrrel egyeztetett biztonsági beállításokat, ezért a Cmdr lezárta a kapcsolatot.",
   "@errors.volume.negotiationInvalid": {

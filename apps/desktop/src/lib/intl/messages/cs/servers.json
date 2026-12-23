@@ -163,11 +163,11 @@
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
   },
-  "servers.refusal.directConnectionOffForAll": "Přímá připojení ke sdíleným složkám SMB jsou vypnutá a Cmdr si sdílenou složku „{share}“ nechává jen pro sebe, takže ji jinak otevřít nejde.",
+  "servers.refusal.directConnectionOffForAll": "Přímá připojení ke sdíleným složkám SMB jsou vypnutá a sdílená složka „{share}“ zůstává jen v Cmdru, takže ji jinak otevřít nejde.",
   "@servers.refusal.directConnectionOffForAll": {
     "sourceHash": "1337985"
   },
-  "servers.refusal.directConnectionOffForShare": "Přímé připojení ke sdílené složce „{share}“ je vypnuté a Cmdr si tuto složku nechává jen pro sebe, takže ji jinak otevřít nejde.",
+  "servers.refusal.directConnectionOffForShare": "Přímé připojení ke sdílené složce „{share}“ je vypnuté a tato složka zůstává jen v Cmdru, takže ji jinak otevřít nejde.",
   "@servers.refusal.directConnectionOffForShare": {
     "sourceHash": "8497a77"
   },

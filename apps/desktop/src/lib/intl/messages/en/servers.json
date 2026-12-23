@@ -246,8 +246,8 @@
     "placeholders": {
       "share": "the share’s name, like \"media\""
     },
-    "screenshot": "servers-hub.png",
-    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
+    "screenshot": "server-sign-in-refused-local-network.png",
+    "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
   },
   "servers.refusal.directConnectionOffForShare": "The direct connection is switched off for “{share}”, and Cmdr keeps this share to itself, so there’s no other way to open it.",
   "@servers.refusal.directConnectionOffForShare": {
@@ -255,8 +255,8 @@
     "placeholders": {
       "share": "the share’s name, like \"media\""
     },
-    "screenshot": "servers-hub.png",
-    "screenshotNote": "Shown inside a file pane while it connects to a server: \"Connecting…\", \"Signed out\", a changed host key, or a \"Reconnecting…\" state with a countdown and Retry/Cancel controls. This shows the servers list those connections start from; your string appears in the pane, in the same network context."
+    "screenshot": "server-sign-in-refused-local-network.png",
+    "screenshotNote": "The server sheet, pictured here turning down a connection with a different message. Your string is a line like that one, under a field or above the sheet’s buttons."
   },
   "servers.refusal.localNetworkHint": "If the server is on, check that Cmdr is allowed under {localNetwork}.",
   "@servers.refusal.localNetworkHint": {

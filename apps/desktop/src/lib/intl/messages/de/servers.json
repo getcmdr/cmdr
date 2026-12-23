@@ -163,11 +163,11 @@
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
   },
-  "servers.refusal.directConnectionOffForAll": "Direkte Verbindungen zu SMB-Freigaben sind ausgeschaltet, und Cmdr behält „{share}“ für sich, es gibt also keinen anderen Weg, die Freigabe zu öffnen.",
+  "servers.refusal.directConnectionOffForAll": "Direkte Verbindungen zu SMB-Freigaben sind ausgeschaltet, und „{share}“ wird nur innerhalb von Cmdr genutzt, es gibt also keinen anderen Weg, die Freigabe zu öffnen.",
   "@servers.refusal.directConnectionOffForAll": {
     "sourceHash": "1337985"
   },
-  "servers.refusal.directConnectionOffForShare": "Die direkte Verbindung ist für „{share}“ ausgeschaltet, und Cmdr behält diese Freigabe für sich, es gibt also keinen anderen Weg, sie zu öffnen.",
+  "servers.refusal.directConnectionOffForShare": "Die direkte Verbindung ist für „{share}“ ausgeschaltet, und diese Freigabe wird nur innerhalb von Cmdr genutzt, es gibt also keinen anderen Weg, sie zu öffnen.",
   "@servers.refusal.directConnectionOffForShare": {
     "sourceHash": "8497a77"
   },

@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que el cambio no se ha hecho. Inténtalo de nuevo para hacerlo sin conexión directa.",
+  "errors.volume.directConnectionOff": "Se acaban de desactivar las conexiones directas, así que Cmdr no sabe si el cambio se ha hecho. Compruébalo en la carpeta y, si no, inténtalo de nuevo.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "El servidor no ha confirmado los ajustes de seguridad que acordó con Cmdr, así que Cmdr ha cerrado la conexión.",
   "@errors.volume.negotiationInvalid": {

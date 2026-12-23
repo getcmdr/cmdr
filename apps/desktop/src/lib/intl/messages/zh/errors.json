@@ -3164,9 +3164,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "直接连接刚刚关闭了，所以这项操作没有进行。再试一次，Cmdr 就会不通过直接连接来完成它。",
+  "errors.volume.directConnectionOff": "直接连接刚刚关闭了，所以 Cmdr 不确定这项操作是否已经完成。请到文件夹里看一下，如果没有完成，就再试一次。",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "服务器没有确认和 Cmdr 商定好的安全设置，所以 Cmdr 关闭了连接。",
   "@errors.volume.negotiationInvalid": {

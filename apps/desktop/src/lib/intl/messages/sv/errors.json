@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Direktanslutningar stängdes just av, så det här blev inte gjort. Försök igen för att göra det utan direktanslutning.",
+  "errors.volume.directConnectionOff": "Direktanslutningar stängdes just av, så Cmdr vet inte om det här blev gjort. Titta i mappen och försök igen om det inte blev det.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Servern bekräftade inte de säkerhetsinställningar som hade avtalats med Cmdr, så Cmdr stängde anslutningen.",
   "@errors.volume.negotiationInvalid": {

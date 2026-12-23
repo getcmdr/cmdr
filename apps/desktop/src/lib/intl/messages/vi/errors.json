@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Kết nối trực tiếp vừa được tắt, nên thao tác này chưa được thực hiện. Hãy thử lại để thực hiện mà không dùng kết nối trực tiếp.",
+  "errors.volume.directConnectionOff": "Kết nối trực tiếp vừa được tắt, nên Cmdr không biết thao tác này đã được thực hiện hay chưa. Hãy xem trong thư mục, và thử lại nếu chưa.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Máy chủ không xác nhận các thiết lập bảo mật đã thống nhất với Cmdr, nên Cmdr đã đóng kết nối.",
   "@errors.volume.negotiationInvalid": {

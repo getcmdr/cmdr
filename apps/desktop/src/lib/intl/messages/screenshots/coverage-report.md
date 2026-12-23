@@ -19,8 +19,8 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4844 / 7379 keys have a screenshot (66%):** 2411 direct (33%), 2160 representative (29%), and 273 not shown
-(4%). 2296 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
+**Total: 4857 / 7393 keys have a screenshot (66%):** 2411 direct (33%), 2173 representative (29%), and 273 not shown
+(4%). 2297 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | --------: | -----: | ----: | ----: |
@@ -28,7 +28,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | activity        |      0 |              0 |         0 |        57 |      0 |    57 |    0% |
 | adb             |      3 |              0 |         0 |        19 |      0 |    22 |   14% |
 | ai              |      1 |            177 |         0 |         0 |      0 |   178 |  100% |
-| askCmdr         |    176 |            363 |         7 |        53 |      0 |   599 |   91% |
+| askCmdr         |    176 |            364 |         7 |        53 |      0 |   600 |   91% |
 | commandPalette  |      3 |              2 |         0 |         2 |      0 |     7 |   71% |
 | commands        |    269 |              5 |        32 |       104 |      0 |   410 |   75% |
 | common          |      7 |              1 |         1 |        10 |      0 |    19 |   47% |
@@ -36,9 +36,9 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | crashReporter   |     12 |             12 |         0 |         0 |      0 |    24 |  100% |
 | downloads       |      7 |              6 |         2 |        21 |      0 |    36 |   42% |
 | errorReporter   |     12 |              0 |         4 |        43 |      0 |    59 |   27% |
-| errors          |    234 |            570 |         0 |         0 |      0 |   804 |  100% |
+| errors          |    234 |            578 |         0 |         0 |      0 |   812 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
-| fileExplorer    |    188 |             71 |        11 |       435 |      0 |   705 |   38% |
+| fileExplorer    |    188 |             71 |        11 |       436 |      0 |   706 |   38% |
 | fileOperations  |    182 |            135 |        10 |       182 |      0 |   509 |   64% |
 | goToPath        |      5 |              7 |         0 |         2 |      0 |    14 |   86% |
 | indexing        |     39 |             13 |         0 |        17 |      0 |    69 |   75% |
@@ -56,7 +56,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | search          |      8 |             56 |         0 |         0 |      0 |    64 |  100% |
 | securityNotices |      0 |              0 |         0 |        20 |      0 |    20 |    0% |
 | selection       |     12 |              0 |         2 |         1 |      0 |    15 |   93% |
-| servers         |     63 |             90 |        14 |        55 |      0 |   222 |   75% |
+| servers         |     63 |             93 |        14 |        55 |      0 |   225 |   76% |
 | settings        |    466 |             67 |       131 |       444 |      0 |  1108 |   60% |
 | shortcuts       |     38 |             46 |         0 |         0 |      0 |    84 |  100% |
 | stateRecovery   |      0 |              0 |         0 |        55 |      0 |    55 |    0% |
@@ -65,7 +65,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | transfer        |      2 |             28 |         0 |         0 |      0 |    30 |  100% |
 | ui              |     62 |              0 |         4 |        60 |      0 |   126 |   52% |
 | updates         |      6 |             30 |         0 |         0 |      0 |    36 |  100% |
-| viewer          |     25 |            123 |         0 |         0 |      0 |   148 |  100% |
+| viewer          |     25 |            124 |         0 |         0 |      0 |   149 |  100% |
 | whatsNew        |      7 |              1 |         1 |         2 |      0 |    11 |   82% |
 
 ## Surfaces to review

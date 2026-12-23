@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Прямые подключения только что были выключены, поэтому операция не выполнена. Попробуйте еще раз, уже без прямого подключения.",
+  "errors.volume.directConnectionOff": "Прямые подключения только что были выключены, поэтому Cmdr не знает, выполнена ли операция. Проверьте папку и, если нет, попробуйте еще раз.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Сервер не подтвердил параметры безопасности, согласованные с Cmdr, поэтому Cmdr закрыл соединение.",
   "@errors.volume.negotiationInvalid": {

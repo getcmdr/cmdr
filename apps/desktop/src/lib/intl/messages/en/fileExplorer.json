@@ -3406,7 +3406,7 @@
   },
   "fileExplorer.navigation.connectionTooltipSwitchedOff": "Direct connection switched off",
   "@fileExplorer.navigation.connectionTooltipSwitchedOff": {
-    "description": "Tooltip on the small status dot of a network share’s row, for the moment after the person switched its direct connection off and before the share carries on over the system’s own connection. Short.",
+    "description": "Tooltip on the small status dot of a network share’s row, for the moment after the person switched its direct connection off and before the share carries on over the system’s own connection. Also a brief toast when the person clicked “Connect directly” and switched direct connections off before that connection was up. Short.",
     "visibility": "tooltip"
   },
   "fileExplorer.navigation.disconnectPlaceAriaLabel": "Disconnect {name}",

@@ -163,11 +163,11 @@
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
   },
-  "servers.refusal.directConnectionOffForAll": "Direktanslutningar till delade SMB-mappar är avstängda och Cmdr håller ”{share}” för sig själv, så det finns inget annat sätt att öppna den delade mappen.",
+  "servers.refusal.directConnectionOffForAll": "Direktanslutningar till delade SMB-mappar är avstängda och ”{share}” finns bara inuti Cmdr, så det finns inget annat sätt att öppna den delade mappen.",
   "@servers.refusal.directConnectionOffForAll": {
     "sourceHash": "1337985"
   },
-  "servers.refusal.directConnectionOffForShare": "Direktanslutningen är avstängd för ”{share}” och Cmdr håller den här delade mappen för sig själv, så det finns inget annat sätt att öppna den.",
+  "servers.refusal.directConnectionOffForShare": "Direktanslutningen är avstängd för ”{share}” och den här delade mappen finns bara inuti Cmdr, så det finns inget annat sätt att öppna den.",
   "@servers.refusal.directConnectionOffForShare": {
     "sourceHash": "8497a77"
   },

@@ -164,11 +164,11 @@
   "@servers.refusal.unreachable": {
     "sourceHash": "6fcba90"
   },
-  "servers.refusal.directConnectionOffForAll": "Directe verbindingen met SMB-shares staan uit en Cmdr houdt ‘{share}’ voor zichzelf, dus de gedeelde map is niet op een andere manier te openen.",
+  "servers.refusal.directConnectionOffForAll": "Directe verbindingen met SMB-shares staan uit en ‘{share}’ blijft alleen binnen Cmdr, dus de gedeelde map is niet op een andere manier te openen.",
   "@servers.refusal.directConnectionOffForAll": {
     "sourceHash": "1337985"
   },
-  "servers.refusal.directConnectionOffForShare": "De directe verbinding staat uit voor ‘{share}’ en Cmdr houdt deze gedeelde map voor zichzelf, dus hij is niet op een andere manier te openen.",
+  "servers.refusal.directConnectionOffForShare": "De directe verbinding staat uit voor ‘{share}’ en deze gedeelde map blijft alleen binnen Cmdr, dus hij is niet op een andere manier te openen.",
   "@servers.refusal.directConnectionOffForShare": {
     "sourceHash": "8497a77"
   },

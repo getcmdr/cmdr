@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Прямі підʼєднання щойно було вимкнено, тому операцію не виконано. Спробуйте ще раз, уже без прямого підʼєднання.",
+  "errors.volume.directConnectionOff": "Прямі підʼєднання щойно було вимкнено, тому Cmdr не знає, чи виконано операцію. Перевірте папку й, якщо ні, спробуйте ще раз.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Сервер не підтвердив параметри безпеки, узгоджені з Cmdr, тож Cmdr закрив підʼєднання.",
   "@errors.volume.negotiationInvalid": {

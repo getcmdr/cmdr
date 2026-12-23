@@ -3912,7 +3912,8 @@
   "errors.write.sourceNotRemoved.directConnectionOff": "Cmdr’s direct connection to {volumeName} was switched off before the move was done.",
   "@errors.write.sourceNotRemoved.directConnectionOff": {
     "description": "First sentence of the recovery suggestion when everything a move copied arrived, but the person switched Cmdr's direct connection to the network share (SMB) off before Cmdr had removed the originals. At runtime errors.write.sourceNotRemoved.suggestion (\"To finish the move, delete the original yourself.\") follows as a separate sentence. The literal {volumeName} is a do-not-translate placeholder replaced at runtime with the share's name. Plain text. Raw errors.* string (no ICU).",
-    "screenshot": "transfer-error-source_not_removed.png"
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.newFilesKept.landing.one": "{name} is complete on {volumeName} under a temporary name, and gets its own name the next time Cmdr connects to {volumeName}.",
   "errors.write.newFilesKept.landing.many": "{count, plural, one {# complete file waits on {volumeName} under a temporary name. It gets its own name the next time Cmdr connects to {volumeName}.} other {# complete files wait on {volumeName} under temporary names. Each gets its own name the next time Cmdr connects to {volumeName}.}}",
@@ -5071,9 +5072,9 @@
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
-  "errors.volume.directConnectionOff": "Direct connections were just switched off, so this didn’t happen. Try again to do it without one.",
+  "errors.volume.directConnectionOff": "Direct connections were just switched off, so Cmdr can’t tell whether this went through. Check the folder, and try again if it didn’t.",
   "@errors.volume.directConnectionOff": {
-    "description": "Shown when the person switched Cmdr's own direct connection to a network share (SMB) off right while a rename, new folder, or new file was on its way there, so it didn't happen. \"Without one\" = without a direct connection. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when the person switched Cmdr's own direct connection to a network share (SMB) off right while a rename, new folder, or new file was on its way there, so the server may or may not have carried it out. \"This\" is that rename or new item; the folder shows whether it's there. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },

@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Přímá připojení byla právě vypnuta, takže se to neprovedlo. Zkuste to znovu a proběhne to bez přímého připojení.",
+  "errors.volume.directConnectionOff": "Přímá připojení byla právě vypnuta, takže Cmdr neví, jestli se to provedlo. Zkontrolujte to ve složce, a pokud ne, zkuste to znovu.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "Server nepotvrdil nastavení zabezpečení, na kterém se s Cmdrem dohodl, takže Cmdr připojení ukončil.",
   "@errors.volume.negotiationInvalid": {

@@ -3165,9 +3165,9 @@
   "@errors.volume.encryptionRequired": {
     "sourceHash": "9db2055"
   },
-  "errors.volume.directConnectionOff": "Directe verbindingen zijn net uitgezet, dus dit is niet gebeurd. Probeer het opnieuw om het zonder directe verbinding te doen.",
+  "errors.volume.directConnectionOff": "Directe verbindingen zijn net uitgezet, dus Cmdr weet niet of dit is gelukt. Kijk in de map en probeer het anders opnieuw.",
   "@errors.volume.directConnectionOff": {
-    "sourceHash": "db42da3"
+    "sourceHash": "0a6165d"
   },
   "errors.volume.negotiationInvalid": "De server bevestigde de beveiligingsinstellingen die met Cmdr waren afgesproken niet, dus Cmdr verbrak de verbinding.",
   "@errors.volume.negotiationInvalid": {
