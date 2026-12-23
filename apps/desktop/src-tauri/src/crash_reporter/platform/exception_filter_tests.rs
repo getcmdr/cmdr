@@ -60,6 +60,13 @@ fn native_crash_child() {
             let byte = unsafe { std::ptr::read_volatile(std::ptr::without_provenance::<u8>(0x10)) };
             std::hint::black_box(byte);
         }
+        "write_to_a_recoverable_view" => {
+            let file = std::fs::File::open(std::env::current_exe().expect("this test binary")).expect("open it");
+            // SAFETY: nothing writes to a running program's file.
+            let map = unsafe { memmap2::MmapOptions::new().map(&file) }.expect("map it");
+            // SAFETY: none: writing to a read-only view is the crash under test.
+            unsafe { std::ptr::write_volatile(map.as_ptr().cast_mut(), 1) };
+        }
         "stack_overflow" => {
             std::hint::black_box(recurse(0));
         }
@@ -268,6 +275,16 @@ fn an_access_violation_leaves_a_record_the_next_launch_offers() {
     );
     assert_eq!(report.os_frames, frames, "the frames ship as the record named them");
     assert!(report.image_base.is_some());
+}
+
+/// The mapped-file recovery sees every exception first, and answers only a read whose drive went
+/// away. Even inside one of its own views, anything else is recorded.
+#[test]
+fn a_write_to_a_view_the_recovery_made_is_recorded_as_the_crash_it_is() {
+    let dir = crash_in_child("write_to_a_recoverable_view");
+    let record = read_record(dir.path());
+    assert_eq!(record.signal(), "EXCEPTION_ACCESS_VIOLATION");
+    assert_eq!(record.header.params[0], 1, "a write");
 }
 
 #[test]

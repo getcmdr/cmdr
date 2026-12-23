@@ -1457,6 +1457,7 @@ dependencies = [
  "log",
  "mdns-sd",
  "memchr",
+ "memmap2",
  "mime_guess",
  "minisign-verify",
  "muda",

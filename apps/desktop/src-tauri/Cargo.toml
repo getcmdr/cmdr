@@ -645,6 +645,11 @@ dispatch2 = { version = "0.3.1", default-features = false, features = ["std"] }
 objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std", "libc", "hidsystem"] }
 
 
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+# The crash cell that writes to a mapped view the fault recovery made
+# (`crash_reporter/platform/exception_filter_tests.rs`). Already linked through `cmdr-fs`.
+memmap2 = "0.9.11"
+
 [dev-dependencies]
 # The Store build's Explorer handler, a DLL the app never links: only the test that holds its
 # command line to the one `shell_open/platform/windows/request.rs` reads.
