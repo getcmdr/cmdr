@@ -761,6 +761,7 @@ impl OperationManager {
             // A queued op never reserved lanes nor registered busy status, so
             // only its registry entry needs clearing.
             self.registry.forget(operation_id);
+            self.departures.notify_waiters();
             log::info!(target: "op_manager", "cancel queued op={operation_id}");
             self.emit_changed();
         }
