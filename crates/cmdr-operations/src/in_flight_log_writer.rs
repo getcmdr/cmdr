@@ -151,22 +151,20 @@ impl Drop for LogWriter {
 
 /// The writer thread's body: every op, in order, until the queue closes.
 fn write_all_queued(mut log: File, path: &Path, ops: &mpsc::Receiver<Op>) {
+    let mut cut_short = false;
     for op in ops {
         match op {
             Op::Append { line, written } => {
-                let reached = match log.write_all(&line) {
-                    Ok(()) => true,
-                    Err(e) => {
-                        log::debug!(target: "copy", "couldn't record an in-flight leftover: {e}");
-                        false
-                    }
-                };
+                let reached = append_line(&mut log, &line, &mut cut_short);
                 if let Some(written) = written {
                     written(reached);
                 }
             }
             Op::Rewrite(contents) => match swap_in(path, &contents) {
-                Ok(compacted) => log = compacted,
+                Ok(compacted) => {
+                    log = compacted;
+                    cut_short = false;
+                }
                 Err(e) => {
                     log::debug!(target: "copy", "couldn't compact the in-flight temp ledger, keeping it whole: {e}")
                 }
@@ -174,6 +172,25 @@ fn write_all_queued(mut log: File, path: &Path, ops: &mpsc::Receiver<Op>) {
             Op::Barrier(then) => then(),
         }
     }
+}
+
+/// Appends `line`, answering whether all of it reached the kernel.
+///
+/// ❗ A full disk can take the start of a line and refuse the rest (seen on HFS+, macOS 27.0,
+/// 2026-12-23). `cut_short` remembers that one was refused, and the next line then starts with a
+/// newline: glued to half a record it would read as neither, though its caller heard that it's
+/// written. The replay skips the half, and an empty line.
+fn append_line(log: &mut impl Write, line: &[u8], cut_short: &mut bool) -> bool {
+    let written = match *cut_short {
+        true => log.write_all(&[b"\n", line].concat()),
+        false => log.write_all(line),
+    };
+    *cut_short = written.is_err();
+    if let Err(e) = written {
+        log::debug!(target: "copy", "couldn't record an in-flight leftover: {e}");
+        return false;
+    }
+    true
 }
 
 /// Writes `contents` beside the log at `path` and renames it over the log,
@@ -196,4 +213,55 @@ fn swap_in(path: &Path, contents: &[u8]) -> std::io::Result<File> {
         let _ = cmdr_fs::disk::remove_file(&scratch);
     }
     swapped
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A disk with `room` bytes left, which takes what fits of a write and then refuses.
+    struct NearlyFull {
+        log: Vec<u8>,
+        room: usize,
+    }
+
+    impl Write for NearlyFull {
+        fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
+            let taken = bytes.len().min(self.room);
+            if taken == 0 {
+                return Err(std::io::ErrorKind::StorageFull.into());
+            }
+            self.log.extend_from_slice(&bytes[..taken]);
+            self.room -= taken;
+            Ok(taken)
+        }
+
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+
+    /// ❗ A full disk takes the start of a line and refuses the rest. The record after it, once
+    /// there's room, was called written, so it has to be readable: on a line of its own.
+    #[test]
+    fn a_record_after_one_a_full_disk_cut_short_is_on_a_line_of_its_own() {
+        let mut disk = NearlyFull {
+            log: Vec::new(),
+            room: 12,
+        };
+        let mut cut_short = false;
+
+        assert!(append_line(&mut disk, b"A{first}\n", &mut cut_short));
+        assert!(!append_line(&mut disk, b"A{second}\n", &mut cut_short));
+        assert!(!append_line(&mut disk, b"A{third}\n", &mut cut_short));
+        disk.room = 1_000;
+        assert!(append_line(&mut disk, b"A{fourth}\n", &mut cut_short));
+        assert!(append_line(&mut disk, b"a{fourth}\n", &mut cut_short));
+
+        let text = String::from_utf8(disk.log).expect("text");
+        assert_eq!(
+            text.lines().collect::<Vec<_>>(),
+            ["A{first}", "A{s", "A{fourth}", "a{fourth}"]
+        );
+    }
 }
