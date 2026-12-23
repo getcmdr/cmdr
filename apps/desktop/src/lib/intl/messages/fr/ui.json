@@ -469,9 +469,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Ceci modifie les tags du Finder de {countText} {count, plural, one {élément} many {éléments} other {éléments}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Ceci modifie les tags de {countText} {count, plural, one {élément} many {éléments} other {éléments}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr le vérifie une fois que vous l’autorisez.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {
