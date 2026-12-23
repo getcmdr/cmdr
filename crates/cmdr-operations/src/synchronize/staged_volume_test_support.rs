@@ -10,6 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::staging::STAGING_TEMP_MARKER;
 use cmdr_fs::volume::{
     SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume, VolumeError, VolumeReadStream, WriteMode,
 };
@@ -33,6 +34,9 @@ pub(super) struct StagedVolume {
     writes: AtomicUsize,
     /// The first delete of an item of this name, and what it does.
     delete: Mutex<Option<(String, Meets)>>,
+    /// The Nth delete (1-based) of an item under a scratch name, and what it does.
+    scratch: Option<(usize, Meets)>,
+    scratches: AtomicUsize,
     /// The first rename of an item of this name, and what it does.
     rename: Mutex<Option<(String, Meets)>>,
     /// What the first question about its room answers.
@@ -50,6 +54,8 @@ impl StagedVolume {
             write: None,
             writes: AtomicUsize::new(0),
             delete: Mutex::new(None),
+            scratch: None,
+            scratches: AtomicUsize::new(0),
             rename: Mutex::new(None),
             space: Mutex::new(None),
             reached: Semaphore::new(0),
@@ -84,6 +90,18 @@ impl StagedVolume {
     /// The first delete of an item named `name` waits until [`Self::release`].
     pub(super) fn holding_delete_of(self, name: &str) -> Self {
         *self.delete.lock_ignore_poison() = Some((name.to_string(), Meets::Hold));
+        self
+    }
+
+    /// The `nth` delete of an item under a scratch name answers `error`.
+    pub(super) fn failing_scratch_delete(mut self, nth: usize, error: VolumeError) -> Self {
+        self.scratch = Some((nth, Meets::Fail(error)));
+        self
+    }
+
+    /// The `nth` delete of an item under a scratch name waits until [`Self::release`].
+    pub(super) fn holding_scratch_delete(mut self, nth: usize) -> Self {
+        self.scratch = Some((nth, Meets::Hold));
         self
     }
 
@@ -127,6 +145,18 @@ impl StagedVolume {
             return Ok(());
         }
         self.meet(act).await
+    }
+
+    async fn meet_delete(&self, path: &AppPath) -> Result<(), VolumeError> {
+        if let Some((nth, act)) = &self.scratch
+            && path
+                .file_name()
+                .is_some_and(|name| name.wire().contains(STAGING_TEMP_MARKER))
+            && self.scratches.fetch_add(1, Ordering::SeqCst) + 1 == *nth
+        {
+            return self.meet(act).await;
+        }
+        self.meet_named(&self.delete, path).await
     }
 
     async fn meet_named(&self, armed: &Mutex<Option<(String, Meets)>>, path: &AppPath) -> Result<(), VolumeError> {
@@ -217,7 +247,7 @@ crate::forward_volume_methods!(impl Volume for StagedVolume, inner => every_othe
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a> {
         Box::pin(async move {
-            self.meet_named(&self.delete, path).await?;
+            self.meet_delete(path).await?;
             self.inner.delete(path).await
         })
     }
@@ -228,7 +258,7 @@ crate::forward_volume_methods!(impl Volume for StagedVolume, inner => every_othe
         cancel: Option<&'a tokio_util::sync::CancellationToken>,
     ) -> Answer<'a> {
         Box::pin(async move {
-            self.meet_named(&self.delete, path).await?;
+            self.meet_delete(path).await?;
             self.inner.delete_with_cancel(path, cancel).await
         })
     }

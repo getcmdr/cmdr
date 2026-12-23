@@ -3026,7 +3026,9 @@ What counts as leading nowhere, and the reason the end of the run gives:
   other folder, a full path of this Mac's on a server): `BrokenLink`, or `NoContent` when it would lead to the entry
   itself. Asked only at the replacement's own turn, since what it leads to may be something this run copies, and
   answered by the drive: a link holding that text is made beside the entry on a tracked temp, followed, and removed
-  (`leads_nowhere_from`). "Somewhere" is all it checks: a full path that names another file on the server replaces.
+  (`leads_nowhere_from`). That temp is recorded on a state of the question's own that names the volume, ❌ never on the
+  run's, which writes to two: nothing would clear a link the drive kept, or a crash left. "Somewhere" is all it checks:
+  a full path that names another file on the server replaces.
 - **Nobody can say**: `UnverifiablePrecondition`, for a target that won't open and whose place the volume can't name. A
   target nobody may read is there, so its link replaces.
 

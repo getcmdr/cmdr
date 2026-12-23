@@ -140,11 +140,7 @@ impl Runner {
             }
             Err(ending) => return Some(ending),
         };
-        // The record names the volume it's on, which a run's own state has two of.
-        let state = Arc::new(WriteOperationState::child_of(&self.state).with_journal_volumes(
-            self.volume_id(unit.side.other()).into(),
-            self.volume_id(unit.side).into(),
-        ));
+        let state = self.state_writing_to(unit.side);
         let old = match is_directory {
             None => None,
             Some(is_directory) => match self.set_old_aside(unit, &state, is_directory).await {
