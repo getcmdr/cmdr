@@ -25,4 +25,10 @@ describe('showRenameRefusal', () => {
     })
     expect(message.length * 60).toBeGreaterThan(10_000)
   })
+
+  it('gives a Chinese refusal its time too, since each character reads like a word', () => {
+    const chinese = '\u8fd9\u4e2a\u6587\u4ef6'.repeat(30)
+    showRenameRefusal('left', chinese)
+    expect(addToastForPane).toHaveBeenCalledWith('left', chinese, { level: 'error', timeoutMs: 120 * 180 })
+  })
 })
