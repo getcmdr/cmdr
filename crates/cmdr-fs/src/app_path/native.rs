@@ -216,7 +216,8 @@ impl AppPath {
     ///
     /// # Errors
     ///
-    /// Everything [`Self::to_native_windows`] refuses, plus `NotPlainSafe(TooLong)` past 259 units.
+    /// Everything [`Self::to_native_windows`] refuses. A path past 259 units is fine: `std` opens a
+    /// plain one, and only the Shell and a child process need [`Self::to_native_windows_plain`]'s limit.
     pub fn to_native_windows_reported(&self) -> Result<Vec<u16>, NativeRefusal> {
         self.windows_units(WindowsForm::Reported)
     }
@@ -286,7 +287,7 @@ impl AppPath {
         if out.len() > WIN32_MAX_UNITS {
             return Err(NativeRefusal::TooLong);
         }
-        if !verbatim && out.len() > PLAIN_MAX_UNITS {
+        if form == WindowsForm::Plain && out.len() > PLAIN_MAX_UNITS {
             return Err(NativeRefusal::NotPlainSafe(NotPlainSafe::TooLong));
         }
         Ok(out)

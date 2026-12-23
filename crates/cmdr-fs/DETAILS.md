@@ -356,8 +356,8 @@ the decisions it rests on, and how it's kept that way (§ "Keeping it that way")
     or without an extension (`nul.txt` writes nowhere), past 259 units. ❌ Never strip `\\?\` by hand instead.
   - `to_native_reported` (Windows: plain and literal, `C:\x\notes.`) is the spelling a listing under a plain folder, a
     watcher, and the mount table report: the one a native path is HELD, joined, and compared by. ❗ It opens through
-    `cmdr_fs::disk`, ❌ never `std::fs` (§ "Names Win32 rewrites"). Past 259 units it refuses, as `to_native_plain`
-    does.
+    `cmdr_fs::disk`, ❌ never `std::fs` (§ "Names Win32 rewrites"). No length limit but Win32's own: `std` opens a plain
+    path past `MAX_PATH`, and a start that refused one couldn't copy an item the pane lists.
   - `to_native_row` is `AppPathBuf::from_native_row`'s exact inverse: the OS path a row-door value was read from, its
     spelling kept (a trailing `/`, a POSIX fixture root on Windows), each escape decoded; it refuses only the other
     alphabet's escapes and a NUL. For a path the OS spelled and the app keys by (a registered mount root handed back to
