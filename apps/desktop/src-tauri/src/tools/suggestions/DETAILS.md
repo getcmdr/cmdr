@@ -131,10 +131,10 @@ renamed invoices are one approval, one queue row, and one undo, which puts every
   judge where the names really land: `cmdr_operations::TransferLeaves::check_landings`, the rules the transfer start enforces
   (`crates/cmdr-operations/src/transfer/DETAILS.md` § Named destinations). A plain leaf
   (`cmdr_fs::validation::validate_plain_leaf`, which a rename's names pass too) is `notABareName` with the rule broken;
-  two landings one under `fold_name` is `duplicateLeaf`; a landing on another source of the group is `chainOverwrite`;
-  any source already in the destination is `useRename` ("split the group"), because the same-volume move's identity
-  guard drops a case-only name there and the rename verb is the one that works. The engine adds `dev+ino` where it can
-  stat; the proposal can't, so the folded comparison is its check.
+  two landings one under `fold_name` is `duplicateLeaf` (so are two of a rename's names); a landing on another source
+  of the group is `chainOverwrite`; any source already in the destination is `useRename` ("split the group"), because
+  the same-volume move's identity guard drops a case-only name there and the rename verb is the one that works. The
+  engine adds `dev+ino` where it can stat; the proposal can't, so the folded comparison is its check.
 - **Two sources KEEPING one shared ORIGINAL name** (`paths`, or `renames` entries without a new name) are the route's
   question, asked after the plan by `input::check_own_names` through `cmdr_operations::TransferLeaves::check_own_names`
   on the live source and destination volumes (`names::own_names`): where both ends sit on a local path the native
