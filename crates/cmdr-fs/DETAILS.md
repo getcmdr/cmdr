@@ -1450,19 +1450,27 @@ than anchored: `src/volume/remote_paths.rs`'s module doc, which is canonical for
 
 `VolumeId` (`src/volume/ids/volume_id.rs`) has a constructor only `ids` can reach, so an ID is minted by a funnel
 function or adopted by name. Every ID the registry can hold has one, the ones that aren't derived from a disk included:
-`root_volume_id`, `network_volume_id`, `favorite_volume_id`, `cloud_provider_volume_id`, `mtp_volume_id`, and
-`routed_volume_id` (an archive, a `.git` portal, a restic view: good for one run, never persisted). An MTP _device_ id
-stays text: it names no volume, only half of one.
+`root_volume_id`, `network_volume_id`, `favorite_volume_id`, `cloud_provider_volume_id`, `mtp_volume_id`,
+`mtp_waiting_volume_id` (a connecting phone's row, before its storages are known), and `routed_volume_id` (an archive, a
+`.git` portal, a restic view: good for one run, never persisted). An MTP _device_ id stays text: it names no volume,
+only half of one.
 
 The doors in, each greppable:
 
 - **`VolumeId::from_wire`**: text that was serialized and is an ID already (an IPC argument, a store row, a setting).
-- **`stored_volume_id`**: `#[serde(with = "…")]` on a stored struct's field. `VolumeId` has no `Deserialize`, which
-  would be a second way in that no search for `from_wire` finds.
+- **`stored_volume_id`**: `#[serde(with = "…")]` on a stored struct's field, or on one an event payload reads back
+  (`LocationInfo`). `VolumeId` has no `Deserialize`, which would be a second way in that no search for `from_wire`
+  finds. A field that's also in `bindings.ts` needs `#[specta(type = String)]` beside it: specta refuses a serde codec
+  that doesn't name its wire type.
 - **`testing::test_volume_id`**: a test's own volume, so tests don't drown the two above.
-- **`from_unswept` / `into_unswept`**: the sweep's edges (#1871), where a declaration still says `String`. The
-  registry's registration and `cmdr-grants` take the type; most fields and parameters don't yet. Typing a declaration
-  deletes its calls, and the pair goes when the last one does.
+
+A caller holding only text that wants to register a successor asks the registry for its own key
+(`VolumeManager::registered`), ❌ never `from_wire`.
+
+One door leads out by value, `into_unswept`: the edge of the sweep (#1871), where a declaration still says `String`.
+What's typed: the mounts, the switcher's rows, the registry both ways, the backends, the server connect code, and
+`cmdr-grants`. What isn't yet: the `cmdr-fs` host seams, `cmdr-listing`, `cmdr-index`, `cmdr-operations`, and the IPC
+payloads. Typing a declaration deletes its calls, and the method goes when the last one does.
 
 Reading is `as_str`, `Display`, `Serialize` (a plain string, `string` in `bindings.ts`), and `Borrow<str>`, so a map
 keyed by ID answers a `&str`. ❌ No `Deref` or `AsRef<str>`: an ID would pass as any text, a path included, which is the
