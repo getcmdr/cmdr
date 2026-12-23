@@ -459,6 +459,14 @@ fn a_windows_scope_reads_as_app_paths() {
     assert_eq!(scope.exclude_patterns, ["D:/src/target", "node_modules", "*.tmp"]);
 }
 
+/// A `..` isn't the parser's to fold: past a link it names another folder, so whoever asks the
+/// disk (the MCP path door, `realpath`) has to see it.
+#[test]
+fn a_windows_scope_keeps_its_dot_dot() {
+    assert_eq!(windows_includes(r"C:\link\..\x"), ["C:/link/../x"]);
+    assert_eq!(windows_includes("C:/link/../x"), ["C:/link/../x"]);
+}
+
 /// Quotes are the escape on Windows, since `\` can't be one: a comma and either quote mark
 /// has a spelling, and a `\` inside quotes separates too.
 #[test]

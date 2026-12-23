@@ -3,7 +3,7 @@
 
 use std::borrow::Cow;
 
-use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+use cmdr_fs::app_path::{AppPathBuf, PathFlavor, is_scheme_url};
 use cmdr_fs::volume::path_grammar::from_user_input;
 
 use super::local_days::LocalDays;
@@ -240,7 +240,7 @@ pub fn parse_scope(input: &str, home: Option<&str>, flavor: PathFlavor) -> super
         } else {
             value.to_string()
         };
-        let expanded = from_user_input(&expanded, flavor);
+        let expanded = app_spelled(expanded, flavor);
 
         if is_exclude {
             exclude_patterns.push(expanded);
@@ -253,6 +253,19 @@ pub fn parse_scope(input: &str, home: Option<&str>, flavor: PathFlavor) -> super
         include_paths,
         exclude_patterns,
     }
+}
+
+/// One scope part in the app spelling: a Windows path's `\` turned, its drive letter uppercased,
+/// its trailing separator gone. ❌ Never a `..` folded: past a link it names another folder, so
+/// it stays for whoever asks the disk.
+fn app_spelled(part: String, flavor: PathFlavor) -> String {
+    if flavor == PathFlavor::Posix {
+        return part;
+    }
+    if part.split(['/', '\\']).any(|name| name == "..") && !is_scheme_url(&part) {
+        return part.replace('\\', "/");
+    }
+    from_user_input(&part, flavor)
 }
 
 /// `value` spelled so [`split_scope_segments`] reads it back as one segment, unchanged. For a
