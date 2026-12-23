@@ -247,7 +247,7 @@ describe('onboarding step 2 (AI) parity (en)', () => {
     // The local option's trade-off moved behind an info glyph, one sentence per line.
     // `<strong>` names the cloud option, so the two must stay in step.
     expect(renderRich('onboarding.stepAi.local.tooltip', ['strong', 'em'])).toBe(
-      'The local model is significantly dumber than cloud models, and it takes up about 2 GB of space and some RAM and CPU at every use.\nIn return, no data leaves your machine.\nCmdr tries to ship updates so you can use the best small model that’s available. But if you want privacy <em>and</em> a decent model, running your own ollama server and setting it up with option <strong>Yes, I want AI</strong> below is your best choice.',
+      'The local model is significantly dumber than cloud models, and it takes up about 2 GB of space, plus about 7 GB of RAM and some CPU while it’s in use.\nIn return, no data leaves your machine.\nCmdr tries to ship updates so you can use the best small model that’s available. But if you want privacy <em>and</em> a decent model, running your own ollama server and setting it up with option <strong>Yes, I want AI</strong> below is your best choice.',
     )
     expect(tString('onboarding.stepAi.local.note')).toBe(
       'Started downloading the local model in the background. You can finish onboarding now; the toast in the corner will keep you posted.',

@@ -293,9 +293,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "Het lokale model is een stuk dommer dan cloudmodellen, en het neemt ongeveer 2 GB ruimte in beslag plus wat RAM en CPU bij elk gebruik.\nDaar staat tegenover dat er geen gegevens je computer verlaten.\nCmdr probeert updates uit te brengen zodat je steeds het beste kleine model kunt gebruiken dat er is. Maar wil je privacy <em>én</em> een fatsoenlijk model, dan kun je het beste je eigen ollama-server draaien en die hieronder instellen met de optie <strong>Ja, ik wil AI</strong>.",
+  "onboarding.stepAi.local.tooltip": "Het lokale model is een stuk dommer dan cloudmodellen, en het neemt ongeveer 2 GB ruimte in beslag, plus ongeveer 7 GB RAM en wat CPU zolang het in gebruik is.\nDaar staat tegenover dat er geen gegevens je computer verlaten.\nCmdr probeert updates uit te brengen zodat je steeds het beste kleine model kunt gebruiken dat er is. Maar wil je privacy <em>én</em> een fatsoenlijk model, dan kun je het beste je eigen ollama-server draaien en die hieronder instellen met de optie <strong>Ja, ik wil AI</strong>.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Het lokale model wordt op de achtergrond gedownload. Je kunt de onboarding nu afronden; de melding in de hoek houdt je op de hoogte.",
   "@onboarding.stepAi.local.note": {

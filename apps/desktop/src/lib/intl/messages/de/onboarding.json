@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "Das lokale Modell ist deutlich dümmer als Cloud-Modelle, und es braucht rund 2 GB Platz sowie bei jeder Nutzung etwas RAM und CPU.\nDafür verlassen keine Daten deinen Mac.\nCmdr versucht, mit Updates immer das beste verfügbare kleine Modell mitzuliefern. Wenn du aber Privatsphäre <em>und</em> ein ordentliches Modell willst, fährst du mit einem eigenen ollama-Server am besten, den du unten über die Option <strong>Ja, ich will KI</strong> einrichtest.",
+  "onboarding.stepAi.local.tooltip": "Das lokale Modell ist deutlich dümmer als Cloud-Modelle, und es braucht rund 2 GB Platz sowie rund 7 GB RAM und etwas CPU, solange es in Verwendung ist.\nDafür verlassen keine Daten deinen Mac.\nCmdr versucht, mit Updates immer das beste verfügbare kleine Modell mitzuliefern. Wenn du aber Privatsphäre <em>und</em> ein ordentliches Modell willst, fährst du mit einem eigenen ollama-Server am besten, den du unten über die Option <strong>Ja, ich will KI</strong> einrichtest.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Das lokale Modell wird im Hintergrund geladen. Du kannst die Einführung jetzt abschließen; der Hinweis in der Ecke hält dich auf dem Laufenden.",
   "@onboarding.stepAi.local.note": {

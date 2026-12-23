@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "Mô hình cục bộ kém thông minh hơn hẳn so với các mô hình đám mây, và nó chiếm khoảng 2 GB dung lượng cùng một ít RAM và CPU mỗi lần dùng.\nĐổi lại, không có dữ liệu nào rời khỏi máy của bạn.\nCmdr cố gắng phát hành cập nhật để bạn luôn dùng được mô hình nhỏ tốt nhất hiện có. Nhưng nếu bạn muốn cả riêng tư <em>và</em> một mô hình khá, thì chạy máy chủ ollama của riêng bạn rồi thiết lập nó bằng tùy chọn <strong>Có, tôi muốn AI</strong> bên dưới là cách tốt nhất.",
+  "onboarding.stepAi.local.tooltip": "Mô hình cục bộ kém thông minh hơn hẳn so với các mô hình đám mây, và nó chiếm khoảng 2 GB dung lượng, cùng khoảng 7 GB RAM và một ít CPU trong lúc đang được dùng.\nĐổi lại, không có dữ liệu nào rời khỏi máy của bạn.\nCmdr cố gắng phát hành cập nhật để bạn luôn dùng được mô hình nhỏ tốt nhất hiện có. Nhưng nếu bạn muốn cả riêng tư <em>và</em> một mô hình khá, thì chạy máy chủ ollama của riêng bạn rồi thiết lập nó bằng tùy chọn <strong>Có, tôi muốn AI</strong> bên dưới là cách tốt nhất.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Đã bắt đầu tải về mô hình cục bộ ở chế độ nền. Bạn có thể hoàn tất thiết lập ngay bây giờ; thông báo nhỏ ở góc màn hình sẽ cập nhật tình hình cho bạn.",
   "@onboarding.stepAi.local.note": {

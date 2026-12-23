@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "本機模型比雲端模型笨很多，而且會佔掉大約 2 GB 空間，每次用還會吃掉一些 RAM 和 CPU。\n換來的是：沒有任何資料離開你的電腦。\nCmdr 會盡量透過更新，讓你用到當下最好的小模型。但如果你既想要隱私、<em>又</em>想要一個像樣的模型，那自己跑一台 ollama 伺服器，再用下面的 <strong>要，我想用 AI</strong> 選項把它設定好，會是最好的選擇。",
+  "onboarding.stepAi.local.tooltip": "本機模型比雲端模型笨很多，而且會佔掉大約 2 GB 空間，使用期間還會吃掉大約 7 GB RAM 和一些 CPU。\n換來的是：沒有任何資料離開你的電腦。\nCmdr 會盡量透過更新，讓你用到當下最好的小模型。但如果你既想要隱私、<em>又</em>想要一個像樣的模型，那自己跑一台 ollama 伺服器，再用下面的 <strong>要，我想用 AI</strong> 選項把它設定好，會是最好的選擇。",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "已經開始在背景下載本機模型了。你現在就可以把入門引導走完，角落的通知會告訴你進度。",
   "@onboarding.stepAi.local.note": {
