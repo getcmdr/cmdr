@@ -66,7 +66,7 @@ pub(crate) fn volume_id_for_local_path(path: &str) -> VolumeId {
     // identity its id is minted from, so a saved server nobody has connected
     // routes the same as a live one.
     if let Some(server) = cmdr_fs::volume::server_of_path(path) {
-        return server.volume_id;
+        return server.volume_id.into_unswept();
     }
     if let Some(mount_id) = boot_tree_mount_volume_id_for_path(path) {
         return mount_id;

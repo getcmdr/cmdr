@@ -52,7 +52,7 @@ const DEBOUNCE: Duration = Duration::from_millis(300);
 /// spelled.
 #[derive(Clone, PartialEq, Eq, Hash, Debug)]
 struct RepoKey {
-    volume_id: String,
+    volume_id: VolumeId,
     /// The repo folder's app path, as the listings key it.
     repo_root: AppPathBuf,
 }
@@ -130,13 +130,13 @@ impl ListingObserver for SnapshotWatch {
     }
 
     fn listing_opened(&self, opened: &OpenedListing<'_>) {
-        let Some(repo_root) = repo_a_listing_watches(opened.volume_id, opened.volume, opened.path) else {
+        let Some(repo_root) = repo_a_listing_watches(opened.volume_id.as_str(), opened.volume, opened.path) else {
             return;
         };
         hold(
             opened.id.as_str(),
             RepoKey {
-                volume_id: opened.volume_id.to_string(),
+                volume_id: opened.volume_id.clone(),
                 repo_root,
             },
         );
@@ -190,7 +190,7 @@ pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, cha
             .watches
             .keys()
             .find(|key| {
-                key.volume_id == volume_id.as_str()
+                key.volume_id == *volume_id
                     && key.snapshots_dir().is_some_and(|snapshots| {
                         if overflow {
                             snapshots.starts_with(parent_path)
@@ -465,7 +465,7 @@ pub(crate) fn is_relisting(volume_id: &str, repo_root: &AppPath) -> bool {
 #[cfg(test)]
 fn read_watch<T>(volume_id: &str, repo_root: &AppPath, read: impl FnOnce(&Watch) -> T) -> Option<T> {
     let key = RepoKey {
-        volume_id: volume_id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(volume_id),
         repo_root: repo_root.to_owned(),
     };
     STATE.lock_ignore_poison().watches.get(&key).map(read)
@@ -476,7 +476,7 @@ fn read_watch<T>(volume_id: &str, repo_root: &AppPath, read: impl FnOnce(&Watch)
 #[cfg(test)]
 pub(crate) fn fire(volume_id: &str, repo_root: &AppPath) -> bool {
     let key = RepoKey {
-        volume_id: volume_id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(volume_id),
         repo_root: repo_root.to_owned(),
     };
     let armed = STATE

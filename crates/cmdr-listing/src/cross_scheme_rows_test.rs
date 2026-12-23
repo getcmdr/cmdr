@@ -8,6 +8,7 @@
 
 use super::testing::{TestEngine, TestListing, TestListingGuard, pending_changes, publish_replacement};
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::DirectoryChange;
 
 const SERVERS: &str = "smb:///";
@@ -99,11 +100,11 @@ fn a_change_to_the_servers_root_reaches_the_listing_showing_it() {
         .insert(listing.engine(), "cross-scheme-other");
     // The Servers list as the host seam hands an open listing's path back, which is what a
     // backend reports a change under.
-    let root = listing.engine().open_listing_paths("network-intake");
+    let root = listing.engine().open_listing_paths(&test_volume_id("network-intake"));
     assert_eq!(root.len(), 1);
 
     listing.engine().directory_changed(
-        "network-intake",
+        &test_volume_id("network-intake"),
         &root[0],
         DirectoryChange::Replaced {
             entries: vec![

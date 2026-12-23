@@ -29,7 +29,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::friendly_error::{ErrorCategory, listing_error_at};
-use cmdr_fs::volume::{BackendKind, ListingPhase, ListingProgress, RoutedKind, Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, ListingPhase, ListingProgress, RoutedKind, Volume, VolumeError, VolumeId};
 
 /// When a listing counts as stalled, and how it retries once it has.
 #[derive(Debug, Clone, Copy)]
@@ -182,6 +182,7 @@ impl HungReads {
 /// the kernel lets go of the read, not when the listing that asked moves on.
 struct ReadSlot {
     reads: Arc<HungReads>,
+    /// A gate key ([`gate_key_for`]), so not always a volume's id: ❌ never a `VolumeId`.
     volume_id: String,
     read_id: u64,
 }
@@ -294,7 +295,7 @@ pub(crate) struct ListingRead<'a> {
     /// phase it shows before the first entry.
     pub on_progress: Arc<dyn Fn(ListingProgress) + Send + Sync>,
     pub listing_id: &'a str,
-    pub volume_id: &'a str,
+    pub volume_id: &'a VolumeId,
     /// What the hung-volume gate counts this read against: the volume that would hang
     /// with it. `volume_id` for an ordinary folder; the archive for a read inside one,
     /// which blocks on that one file, never on its drive ([`gate_key_for`]).
@@ -315,7 +316,7 @@ pub(crate) struct ListingRead<'a> {
 /// archive's: counted against the drive, a few tries into the zip held every other folder
 /// on the drive, the way back out included, until the download ended (getcmdr/cmdr#1934).
 /// Every other read is its volume's.
-pub(crate) fn gate_key_for(volume_id: &str, routed: Option<RoutedKind>, volume: &dyn Volume) -> String {
+pub(crate) fn gate_key_for(volume_id: &VolumeId, routed: Option<RoutedKind>, volume: &dyn Volume) -> String {
     match routed {
         Some(RoutedKind::Archive | RoutedKind::ArchiveInSnapshot | RoutedKind::NestedArchive) => {
             format!("{volume_id}\u{0}{}", volume.root().wire())

@@ -14,7 +14,7 @@ use std::sync::Arc;
 
 use crate::rt::Runtime;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{SupportedDates, UnicodeForms, Volume};
+use cmdr_fs::volume::{SupportedDates, UnicodeForms, Volume, VolumeId};
 
 use crate::Inner;
 use crate::host::ListingOverlay;
@@ -167,7 +167,7 @@ impl Inner {
     pub(crate) async fn prepare(
         &self,
         read_by: ReadBy<'_>,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         mut entries: Vec<FileEntry>,
     ) -> Prepared {
@@ -214,7 +214,7 @@ impl Inner {
     /// instead, dropping these entries rather than half-applying them.
     pub(crate) fn prepare_handed_over(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &AppPath,
         mut entries: Vec<FileEntry>,
     ) -> Option<Prepared> {
@@ -262,7 +262,7 @@ impl Inner {
     /// order.
     pub(super) async fn decorate(
         &self,
-        volume_id: &str,
+        volume_id: &VolumeId,
         volume: &Arc<dyn Volume>,
         path: &AppPath,
         entries: &mut Vec<FileEntry>,
@@ -275,7 +275,7 @@ impl Inner {
         let contributed = gather(
             &self.runtime,
             applicable,
-            volume_id.to_string(),
+            volume_id.clone(),
             Arc::clone(volume),
             path.to_owned(),
         )
@@ -303,7 +303,7 @@ impl Inner {
 async fn gather(
     runtime: &Runtime,
     overlays: Vec<Arc<dyn ListingOverlay>>,
-    volume_id: String,
+    volume_id: VolumeId,
     volume: Arc<dyn Volume>,
     path: AppPathBuf,
 ) -> Vec<FileEntry> {

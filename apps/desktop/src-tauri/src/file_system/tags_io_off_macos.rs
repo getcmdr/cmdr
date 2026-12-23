@@ -3,6 +3,7 @@
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::deadline::TimedOut;
+use cmdr_fs::volume::VolumeId;
 
 const NOTHING_TO_DO: TimedOut<()> = TimedOut {
     data: (),
@@ -25,7 +26,7 @@ pub async fn enrich_listing(_listing_id: String, _paths: Vec<String>) -> TimedOu
 }
 
 /// A watcher saw `paths` change. No tags to read again.
-pub fn refresh_rows(_volume_id: &str, _parent: &AppPath, _paths: Vec<AppPathBuf>) {}
+pub fn refresh_rows(_volume_id: &VolumeId, _parent: &AppPath, _paths: Vec<AppPathBuf>) {}
 
 /// The `toggle_tags` command. No tags to toggle.
 pub async fn toggle_for_command(

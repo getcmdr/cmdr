@@ -112,6 +112,7 @@ use std::sync::{Arc, RwLock, Weak};
 use crate::rt::Runtime;
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 use cached_listing::{CachedListing, ListingPath};
 use diff_emitter::DiffQueue;
@@ -164,7 +165,7 @@ pub(crate) struct Inner {
     /// Committed diff batches waiting for their coalesced flush.
     diffs: Arc<DiffQueue>,
     /// Per-directory refresh turnstiles (`refresh.rs`).
-    refresh_slots: RwLock<HashMap<(String, AppPathBuf), RefreshSlot>>,
+    refresh_slots: RwLock<HashMap<(VolumeId, AppPathBuf), RefreshSlot>>,
     /// The last read generation handed out (`reread.rs`).
     read_generations: AtomicU64,
     /// Every volume's listing reads, and which of them are hung (`stall.rs`).
@@ -192,7 +193,7 @@ impl Inner {
     /// `path` in the spelling `volume_id`'s volume keys listings under.
     ///
     /// ❗ Call it before taking the cache: it asks the host's volume seam.
-    pub(crate) fn listing_path(&self, volume_id: &str, path: &AppPath) -> ListingPath {
+    pub(crate) fn listing_path(&self, volume_id: &VolumeId, path: &AppPath) -> ListingPath {
         ListingPath::on_volume(self.volumes.as_ref(), volume_id, path)
     }
 

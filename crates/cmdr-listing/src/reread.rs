@@ -32,7 +32,7 @@ use std::time::Duration;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_error::LogError;
-use cmdr_fs::volume::{DirectoryRead, VolumeError};
+use cmdr_fs::volume::{DirectoryRead, VolumeError, VolumeId};
 
 use super::Inner;
 use super::listing_id::ListingId;
@@ -81,7 +81,7 @@ pub enum RefreshOutcome {
 #[derive(Debug)]
 pub struct ReadTicket {
     id: ListingId,
-    volume_id: String,
+    volume_id: VolumeId,
     path: AppPathBuf,
     read: ReadInFlight,
 }
@@ -226,7 +226,7 @@ impl Inner {
     /// A backend's own re-read of `parent_path` on `volume_id`, begun before it
     /// reads: a read in flight on every listing showing the directory now, for
     /// the `Replaced` it hands back to land with (`caching.rs`).
-    pub(crate) fn begin_directory_read(self: &Arc<Self>, volume_id: &str, parent_path: &AppPath) -> DirectoryRead {
+    pub(crate) fn begin_directory_read(self: &Arc<Self>, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         let listings = self.find_listings_for_path_on_volume(Some(volume_id), parent_path);
         DirectoryRead::new(self.start_read(listings.iter().map(String::as_str)))
     }

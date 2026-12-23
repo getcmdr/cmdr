@@ -20,7 +20,7 @@ use crate::listing_id::ListingId;
 use crate::pipeline::ReadBy;
 use crate::stall::{ListingRead, ReadOutcome, StallWatch, read_until_answered};
 use cmdr_fs::benchmark;
-use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError};
+use cmdr_fs::volume::{ListingPhase, ListingProgress, VolumeError, VolumeId};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 // ============================================================================
@@ -73,7 +73,7 @@ pub(crate) struct ReadSession {
 
 impl ReadSession {
     /// Takes `volume_id`'s foreground hold for a read answering to `state`.
-    fn begin(leases: &dyn ForegroundLeases, volume_id: &str, state: &Arc<StreamingListingState>) -> Self {
+    fn begin(leases: &dyn ForegroundLeases, volume_id: &VolumeId, state: &Arc<StreamingListingState>) -> Self {
         Self {
             _hold: leases.hold(volume_id),
             state: Arc::clone(state),
@@ -101,7 +101,7 @@ pub struct ListingRequest {
     /// The listing's id, minted by the pane per navigation.
     pub id: ListingId,
     /// The volume to read through.
-    pub volume_id: String,
+    pub volume_id: VolumeId,
     /// The directory, as the pane spelled it.
     pub path: AppPathBuf,
     /// Whether the pane shows hidden files.
@@ -155,7 +155,7 @@ impl Inner {
 pub(crate) fn report_failure(
     events: &dyn ListingEvents,
     listing_id: &str,
-    volume_id: &str,
+    volume_id: &VolumeId,
     path: &AppPath,
     result: Result<(), VolumeError>,
 ) {
@@ -163,7 +163,7 @@ pub(crate) fn report_failure(
         events.finished(
             &ListingId::new(listing_id),
             ListingEnd::Failed {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 path: path.to_owned(),
                 error,
             },
@@ -211,7 +211,7 @@ impl Inner {
             dir_sort_mode,
             wants,
         } = request;
-        let (listing_id, volume_id, path) = (listing_id.as_str(), volume_id.as_str(), &**path);
+        let (listing_id, volume_id, path) = (listing_id.as_str(), volume_id, &**path);
         let (include_hidden, sort_by, sort_order, dir_sort_mode) =
             (*include_hidden, *sort_by, *sort_order, *dir_sort_mode);
 
@@ -231,7 +231,7 @@ impl Inner {
         let events = &self.events;
         let id = ListingId::new(listing_id);
         let cancelled = || ListingEnd::Cancelled {
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             path: path.to_owned(),
         };
 
@@ -357,7 +357,7 @@ impl Inner {
         let entries_count_for_log = entries.len();
         let mut listing = CachedListing::new(
             self,
-            volume_id.to_string(),
+            volume_id.clone(),
             path.to_owned(),
             entries,
             include_hidden,
@@ -451,7 +451,7 @@ impl Inner {
         events.finished(
             &id,
             ListingEnd::Complete {
-                volume_id: volume_id.to_string(),
+                volume_id: volume_id.clone(),
                 path: asked_path.to_owned(),
                 total_count,
                 hidden_count,
@@ -464,7 +464,7 @@ impl Inner {
         );
         let to_complete_emit_ms = crate::rt::since(emit_t).as_millis();
         if cmdr_fs::archive_format::archive_extensions_generation() != names_generation {
-            self.spawn_full_refresh(volume_id.to_string(), cached_path.clone(), vec![listing_id.to_string()]);
+            self.spawn_full_refresh(volume_id.clone(), cached_path.clone(), vec![listing_id.to_string()]);
         }
         let total_ms = crate::rt::since(total_start).as_millis();
 
@@ -503,7 +503,7 @@ impl Inner {
     async fn hold_first_load_for_tags(
         &self,
         id: &ListingId,
-        volume_id: &str,
+        volume_id: &VolumeId,
         listing: &mut CachedListing,
         cancel: &CancellationToken,
     ) -> ChunkEnd {

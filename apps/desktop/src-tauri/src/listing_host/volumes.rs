@@ -7,7 +7,7 @@ use cmdr_fs::app_path::AppPath;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use cmdr_fs::volume::{ResolvedVolume, Volume};
+use cmdr_fs::volume::{ResolvedVolume, Volume, VolumeId};
 
 use crate::file_system::volume::manager::get_volume_manager;
 use cmdr_listing::host::{ListingVolumes, Unregistered};
@@ -22,22 +22,22 @@ const ADOPT_MOUNT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(
 pub(crate) struct AppVolumes;
 
 impl ListingVolumes for AppVolumes {
-    fn get(&self, volume_id: &str) -> Option<Arc<dyn Volume>> {
+    fn get(&self, volume_id: &VolumeId) -> Option<Arc<dyn Volume>> {
         get_volume_manager().get(volume_id)
     }
 
     fn resolve<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ResolvedVolume> + Send + 'a>> {
         // Every resolve the engine makes is for a listing, which enters an archive's
         // root where a caller acting on the path would get the file.
-        Box::pin(async move { get_volume_manager().resolve_to_list(volume_id, path).await })
+        Box::pin(async move { get_volume_manager().resolve_to_list(volume_id.as_str(), path).await })
     }
 
-    fn resolve_local_only(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
-        get_volume_manager().resolve_local_only(volume_id, path)
+    fn resolve_local_only(&self, volume_id: &VolumeId, path: &AppPath) -> ResolvedVolume {
+        get_volume_manager().resolve_local_only(volume_id.as_str(), path)
     }
 
     /// Before calling an id gone, asks whether the mount under `path` IS this
@@ -50,14 +50,14 @@ impl ListingVolumes for AppVolumes {
     /// `crate::unregistered_volumes`.
     fn unregistered<'a>(
         &'a self,
-        volume_id: &'a str,
+        volume_id: &'a VolumeId,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Unregistered> + Send + 'a>> {
         Box::pin(async move {
-            if let Some(adopted) = adopt_mount(volume_id, path).await {
+            if let Some(adopted) = adopt_mount(volume_id.as_str(), path).await {
                 return Unregistered::Adopted(adopted);
             }
-            match crate::unregistered_volumes::why_unregistered(volume_id).await {
+            match crate::unregistered_volumes::why_unregistered(volume_id.as_str()).await {
                 crate::unregistered_volumes::Unregistered::NotConnected => Unregistered::NotConnected,
                 crate::unregistered_volumes::Unregistered::Gone => Unregistered::Gone,
             }

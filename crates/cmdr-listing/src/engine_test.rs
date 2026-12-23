@@ -2,6 +2,7 @@
 //! background work, and dropping one lets it go.
 
 use crate::RowSpan;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
@@ -24,7 +25,7 @@ fn insert_listing(engine: &Listings, listing_id: &str) {
     let inner = &engine.inner;
     let listing = CachedListing::new(
         inner,
-        "root".to_string(),
+        test_volume_id("root"),
         super::testing::app(DIR).to_owned(),
         Prepared::for_test(vec![entry("a.txt")], OverlayRows::Recounted(0)),
         true,

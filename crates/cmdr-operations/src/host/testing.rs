@@ -516,19 +516,15 @@ impl PaneListings {
 
 impl ListingHost for PaneListings {
     fn directory_changed(&self, volume_id: &VolumeId, parent_path: &AppPath, change: DirectoryChange) {
-        self.panes.directory_changed(volume_id.as_str(), parent_path, change);
+        self.panes.directory_changed(volume_id, parent_path, change);
     }
 
     fn authoritative_listing(&self, volume_id: &VolumeId, path: &AppPath) -> Option<Vec<FileEntry>> {
-        self.panes.authoritative_listing(volume_id.as_str(), path)
+        self.panes.authoritative_listing(volume_id, path)
     }
 
     fn volumes_with_open_listings(&self, volume_id_prefix: &str) -> Vec<VolumeId> {
-        self.panes
-            .volume_ids_with_listings(volume_id_prefix)
-            .into_iter()
-            .map(VolumeId::from_wire)
-            .collect()
+        self.panes.volume_ids_with_listings(volume_id_prefix)
     }
 
     fn refresh_archive_listings<'a>(
@@ -536,11 +532,7 @@ impl ListingHost for PaneListings {
         volume_id: &'a VolumeId,
         archive_path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
-        Box::pin(async move {
-            self.panes
-                .refresh_archive_listings(volume_id.as_str(), archive_path)
-                .await
-        })
+        Box::pin(async move { self.panes.refresh_archive_listings(volume_id, archive_path).await })
     }
 
     fn sort_listing(&self, entries: &mut [FileEntry]) {

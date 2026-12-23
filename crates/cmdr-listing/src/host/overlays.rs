@@ -19,7 +19,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 /// A source of extra rows for one kind of directory.
 pub trait ListingOverlay: Send + Sync + 'static {
@@ -44,5 +44,5 @@ pub trait ListingOverlay: Send + Sync + 'static {
     /// repository or hit the disk. `volume_id` is the id the listing was read
     /// under, the same one a later `resolve` of a path below sees, so a
     /// contributor can key what it learns here the way its route looks it up.
-    fn extra_entries(&self, volume_id: &str, volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry>;
+    fn extra_entries(&self, volume_id: &VolumeId, volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry>;
 }

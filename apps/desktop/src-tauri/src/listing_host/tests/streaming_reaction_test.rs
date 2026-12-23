@@ -32,7 +32,7 @@ use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::friendly_error::Provider;
 use cmdr_fs::volume::friendly_error::{ListingError, ListingErrorReason};
 use cmdr_fs::volume::{
-    InMemoryVolume, ListingPhase, ListingProgress, LockedContainer, RoutedKind, Volume, VolumeError,
+    InMemoryVolume, ListingPhase, ListingProgress, LockedContainer, RoutedKind, Volume, VolumeError, VolumeId,
 };
 use cmdr_listing::host::{ListingEnd, ListingEvents, ListingOverlay};
 use cmdr_listing::testing::{
@@ -76,7 +76,7 @@ impl ListingEndEffects for Arc<RecordingEffects> {
     fn record_recent_error(
         &self,
         _listing_id: &str,
-        _volume_id: &str,
+        _volume_id: &VolumeId,
         _path: &AppPath,
         _message: &str,
         error: &ListingError,
@@ -98,20 +98,20 @@ impl ListingEndEffects for Arc<RecordingEffects> {
             .push(Effect::ClearRestricted(path.to_owned()));
     }
 
-    fn note_root_failure(&self, volume_id: &str, _error: &VolumeError) {
+    fn note_root_failure(&self, volume_id: &VolumeId, _error: &VolumeError) {
         self.calls
             .lock_ignore_poison()
             .push(Effect::NoteRootFailure(volume_id.to_string()));
     }
 
-    fn share_parent(&self, volume_id: &str) -> Option<ShareParent> {
+    fn share_parent(&self, volume_id: &VolumeId) -> Option<ShareParent> {
         self.share_parent_asks.lock_ignore_poison().push(volume_id.to_string());
         self.share_parent.clone()
     }
 
     fn top_folder_parent(
         &self,
-        _volume_id: &str,
+        _volume_id: &VolumeId,
         path: &AppPath,
         at_volume_top: bool,
         _share: Option<&ShareParent>,
@@ -122,11 +122,11 @@ impl ListingEndEffects for Arc<RecordingEffects> {
         self.top_folder_parent.clone()
     }
 
-    fn volume_root(&self, _volume_id: &str) -> Option<AppPathBuf> {
+    fn volume_root(&self, _volume_id: &VolumeId) -> Option<AppPathBuf> {
         self.volume_root.clone()
     }
 
-    fn share_list_account(&self, volume_id: &str, path: &AppPath) -> Option<ShareListAccount> {
+    fn share_list_account(&self, volume_id: &VolumeId, path: &AppPath) -> Option<ShareListAccount> {
         self.share_list_account_asks
             .lock_ignore_poison()
             .push((volume_id.to_string(), path.to_owned()));
@@ -711,7 +711,7 @@ impl ListingOverlay for CancelAtDecorate {
         false
     }
 
-    fn extra_entries(&self, _volume_id: &str, _volume: &dyn Volume, _path: &AppPath) -> Vec<FileEntry> {
+    fn extra_entries(&self, _volume_id: &VolumeId, _volume: &dyn Volume, _path: &AppPath) -> Vec<FileEntry> {
         Vec::new()
     }
 }

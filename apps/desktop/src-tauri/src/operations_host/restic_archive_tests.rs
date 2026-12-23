@@ -8,6 +8,7 @@
 
 #![cfg(unix)] // Builds on `restic::test_repo`, which is POSIX (modes, symlinks, a FIFO)
 
+use cmdr_fs::testing::test_volume_id;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
@@ -55,7 +56,7 @@ fn dest_drive(tag: &str) -> (tempfile::TempDir, PathBuf, String, Arc<dyn Volume>
     let root = std::fs::canonicalize(dir.path()).expect("canonical tempdir");
     let volume: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder("Dest", &root, crate::volume_host::host()));
     let id = cmdr_fs::testing::unique_test_id(tag);
-    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(&volume));
+    get_volume_manager().register(&test_volume_id(&id), Arc::clone(&volume));
     (dir, root, id, volume)
 }
 
@@ -115,7 +116,9 @@ async fn a_pane_enters_the_zip_and_lists_its_insides() {
     let (drive, zip) = drive_with_a_zip("restic-archive-list").await;
 
     let seam = crate::listing_host::volumes::AppVolumes;
-    let entered = seam.resolve(&drive.volume_id, &native_app_path(&zip)).await;
+    let entered = seam
+        .resolve(&test_volume_id(&drive.volume_id), &native_app_path(&zip))
+        .await;
     assert_eq!(entered.routed, Some(RoutedKind::ArchiveInSnapshot));
     let archive = entered.volume.expect("the archive");
     let mut names: Vec<String> = archive
@@ -128,7 +131,9 @@ async fn a_pane_enters_the_zip_and_lists_its_insides() {
     names.sort();
     assert_eq!(names, ["docs", "readme.txt"]);
 
-    let inside = seam.resolve(&drive.volume_id, &native_app_path(zip.join("docs"))).await;
+    let inside = seam
+        .resolve(&test_volume_id(&drive.volume_id), &native_app_path(zip.join("docs")))
+        .await;
     let docs = inside
         .volume
         .expect("the archive")
@@ -157,7 +162,7 @@ async fn a_locked_7z_in_a_snapshot_asks_for_the_archive_password() {
     let sevenz = drive.backed_up.join("locked.7z");
 
     let entered = crate::listing_host::volumes::AppVolumes
-        .resolve(&drive.volume_id, &native_app_path(&sevenz))
+        .resolve(&test_volume_id(&drive.volume_id), &native_app_path(&sevenz))
         .await;
     assert_eq!(entered.routed, Some(RoutedKind::ArchiveInSnapshot));
     let listed = entered

@@ -1,6 +1,7 @@
 //! `list_as_stored` against a byte-exact volume that knows a foreign spelling.
 
 use crate::testing::{app, app_text};
+use cmdr_fs::testing::test_volume_id;
 
 use super::*;
 use crate::testing::SpelledVolume;
@@ -108,11 +109,11 @@ async fn a_backend_swap_respells_an_open_listing_and_its_entries() {
 
     engine
         .inner
-        .respell_listing(volume_id.clone(), listing.id().to_string(), app_text(FOREIGN))
+        .respell_listing(test_volume_id(&volume_id), listing.id().to_string(), app_text(FOREIGN))
         .await;
     let found_by_server_bytes = engine
         .inner
-        .find_listings_for_path_on_volume(Some(&volume_id), app(STORED));
+        .find_listings_for_path_on_volume(Some(&test_volume_id(&volume_id)), app(STORED));
 
     listing.with_listing(|cached| {
         assert_eq!(cached.path.as_path(), app(STORED));
@@ -312,7 +313,7 @@ async fn a_respell_never_takes_the_pane_read() {
 
     engine
         .inner
-        .respell_listing(volume_id.clone(), listing.id().to_string(), app_text(STORED))
+        .respell_listing(test_volume_id(&volume_id), listing.id().to_string(), app_text(STORED))
         .await;
 
     assert_eq!(volume.pane_reads(), 0);

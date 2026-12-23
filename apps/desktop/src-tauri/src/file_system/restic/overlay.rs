@@ -8,6 +8,7 @@
 //! `volume/DETAILS.md` § "Architecture".
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::volume::VolumeId;
 use std::sync::Arc;
 
 use crate::file_system::volume::Volume;
@@ -45,7 +46,10 @@ impl ListingOverlay for ResticOverlay {
     /// The one row. Building it also confirms the repo in the hub's memo, keyed
     /// by the same `(volume id, folder)` the route looks up, so entering the
     /// row costs no confirmation listing.
-    fn extra_entries(&self, volume_id: &str, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
-        wiring::repos().overlay_row(volume_id, path).into_iter().collect()
+    fn extra_entries(&self, volume_id: &VolumeId, _volume: &dyn Volume, path: &AppPath) -> Vec<FileEntry> {
+        wiring::repos()
+            .overlay_row(volume_id.as_str(), path)
+            .into_iter()
+            .collect()
     }
 }
