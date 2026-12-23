@@ -14,6 +14,7 @@ use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
 use crate::types::{SkipCause, WriteOperationConfig, WriteOperationType};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::{CarriedMetadata, StagedItem, StagedTimes, apply_staged};
 use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
 #[cfg(unix)]
 use cmdr_fs::volume::Volume;
@@ -94,6 +95,14 @@ fn a_copy_takes_real_folders_of_one_name_and_one_id_whole() {
     let deepest = Path::new("data").join("data").join("data");
     std::fs::create_dir_all(dir.join(&deepest)).expect("mkdir");
     std::fs::write(dir.join(&deepest).join("deep.txt"), b"deep").expect("write");
+    // Three folders made in one tick of a coarse clock share a date, and one folder has one.
+    for (level, folder) in ["data", "data/data", "data/data/data"].into_iter().enumerate() {
+        let times = StagedTimes {
+            modified: Some(std::time::UNIX_EPOCH + Duration::from_secs(1_700_000_000 + level as u64)),
+            accessed: None,
+        };
+        apply_staged(StagedItem::Path(&dir.join(folder)), &CarriedMetadata::default(), times);
+    }
     let _hidden = hide_links_under(&dir, FolderIds::Repeated);
     let dest = TestDir::new("nested-ids-copy-dest");
     let events = CollectorEventSink::new();
@@ -114,6 +123,34 @@ fn a_copy_takes_real_folders_of_one_name_and_one_id_whole() {
         b"deep"
     );
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 0);
+}
+
+/// The link itself selected: what it leads to isn't, so it's the same counted skip.
+#[test]
+fn a_copy_of_a_selected_link_back_up_takes_nothing_and_counts_it() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = share("hidden-loop-copy-itself");
+        let _hidden = hide_links_under(&dir, ids);
+        let dest = TestDir::new("hidden-loop-copy-itself-dest");
+        let events = CollectorEventSink::new();
+        let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(0)));
+
+        copy_files_with_progress_inner(
+            &events,
+            "op-hidden-loop-itself",
+            &state,
+            &[dir.join("album").join("up")],
+            &dest,
+            &WriteOperationConfig::default(),
+        )
+        .expect("the copy finishes");
+
+        assert!(!dest.join("up").exists(), "{ids:?}");
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+    }
 }
 
 #[test]

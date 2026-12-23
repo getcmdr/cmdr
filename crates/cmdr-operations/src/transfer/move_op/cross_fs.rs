@@ -475,8 +475,9 @@ pub(super) fn move_with_staging(
                 .map_or_else(|| staging_dir.join(leaf), Path::to_path_buf); // allowed-std-join: the local move's native paths
             let final_path = destination.join(leaf); // allowed-std-join: the local move's native paths
 
-            // Kept out of the copy on a Locked skip: nothing was staged to land.
-            if locked.skips(source) {
+            // Kept out of the copy, on a Locked skip or as a link back up its own path that a
+            // mounted share calls a folder: nothing was staged to land.
+            if locked.skips(source) || scan_result.loops_left_out.contains(source) {
                 skipped_source_paths.insert(source.clone());
                 continue;
             }

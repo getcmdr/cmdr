@@ -26,14 +26,11 @@ pub(crate) async fn at_the_root(
     root: &AppPath,
     runtime: &Runtime,
 ) -> Result<Option<Place>, VolumeError> {
-    let entering = ask(volume, root, runtime, Entering::Into(None), |on_disk| {
-        step(None, &on_disk)
-    });
-    Ok(match entering.await? {
-        Entering::Into(place) => place,
-        // Never said of a folder with nothing above it.
-        Entering::LoopsBack | Entering::TooDeep => None,
+    ask(volume, root, runtime, None, |on_disk| {
+        let stat = lstat_listed(&on_disk).map_err(|e| VolumeError::from_io_at(&e, &on_disk))?;
+        Ok(LoopGuard::default().start(&on_disk, device_of(stat.metadata())))
     })
+    .await
 }
 
 /// Whether to go into `folder`, an item the person selected, with nothing walked above it.
@@ -43,7 +40,7 @@ pub(crate) async fn enter_selected(
     runtime: &Runtime,
 ) -> Result<Entering, VolumeError> {
     ask(volume, folder, runtime, Entering::Into(None), |on_disk| {
-        hidden_loops::enter_selected(&on_disk).map_err(|e| VolumeError::from_io_at(&e, &on_disk))
+        step(None, &on_disk)
     })
     .await
 }

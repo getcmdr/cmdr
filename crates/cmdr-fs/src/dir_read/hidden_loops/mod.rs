@@ -137,6 +137,10 @@ impl LoopGuard {
     /// Whether the walk may go into `folder`, whose parent sits at `above` (`None` for the
     /// walk's root, and below a folder whose mount shows its links). `device` is the folder's,
     /// where the OS says.
+    ///
+    /// A root that is itself a link back up is left out like one further down: selected, its
+    /// contents sit above the selection. A walk of a folder somebody went INTO asks
+    /// [`start`](Self::start).
     pub fn enter(
         &mut self,
         above: Option<&Place>,
@@ -146,13 +150,19 @@ impl LoopGuard {
     ) -> Entering {
         match above {
             Some(above) => above.enter(folder, facts),
-            None => Entering::Into(self.start(folder, device)),
+            None => match self.start(folder, device) {
+                Some(_) if leads_back_to(folder).is_some() => {
+                    log_left_out(folder);
+                    Entering::LoopsBack
+                }
+                place => Entering::Into(place),
+            },
         }
     }
 
     /// Where a walk stands that opens `folder` with nothing known above it. `None` where
     /// listings show their links.
-    pub(crate) fn start(&mut self, folder: &Path, device: Option<DeviceId>) -> Option<Place> {
+    pub fn start(&mut self, folder: &Path, device: Option<DeviceId>) -> Option<Place> {
         let hides = match self.asked {
             // Windows names no device here, and needs none: its walks never cross into
             // another volume (a mount point is a link there), so the root's answer holds.
@@ -173,6 +183,14 @@ fn may_hide_links(folder: &Path) -> bool {
         return true;
     }
     platform::may_hide_links(folder)
+}
+
+fn log_left_out(folder: &Path) {
+    log::info!(
+        target: "cmdr_fs::dir_read::hidden_loops",
+        "leaving out {}, a link back to a folder the walk is already inside",
+        LogPrivate::dir_path(folder.as_os_str())
+    );
 }
 
 impl Place {
@@ -212,11 +230,7 @@ impl Place {
 
     fn enter(&self, folder: &Path, facts: &FolderFacts) -> Entering {
         if self.proven_above(folder, facts).is_some() {
-            log::info!(
-                target: "cmdr_fs::dir_read::hidden_loops",
-                "leaving out {}, a link back to a folder the walk is already inside",
-                LogPrivate::dir_path(folder.as_os_str())
-            );
+            log_left_out(folder);
             return Entering::LoopsBack;
         }
         // A repeat nothing proves says nothing: real folders share ids too.
@@ -256,19 +270,6 @@ pub fn leads_back_to(folder: &Path) -> Option<&Path> {
 /// be removed like any other.
 pub fn is_hidden_link_back_up(path: &Path) -> bool {
     lstat_listed(path).is_ok_and(|stat| stat.metadata().is_dir()) && leads_back_to(path).is_some()
-}
-
-/// Whether a walk may go into `folder`, an item somebody selected: [`LoopGuard::enter`] with
-/// nothing walked above it, so a selected link back up is left out itself.
-pub fn enter_selected(folder: &Path) -> io::Result<Entering> {
-    let stat = lstat_listed(folder)?;
-    if !may_hide_links(folder) {
-        return Ok(Entering::Into(None));
-    }
-    Ok(match folder.parent() {
-        Some(parent) => Place::at_the_top(parent).enter(folder, &FolderFacts::from(&stat)),
-        None => Entering::Into(Some(Place::at_the_top(folder))),
-    })
 }
 
 /// Whether `path` is a hidden link back up, or holds one anywhere below. Walks the tree, and
