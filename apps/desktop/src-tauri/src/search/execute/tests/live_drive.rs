@@ -74,13 +74,12 @@ pub(super) fn drive_entries(root: &str) -> Vec<FileEntry> {
 
 /// The same drive with ONE listing that blocks until the test lets it go.
 ///
-/// That's what holds a walk — and with it, its frontier claim — open for as long
-/// as a second search needs to meet it. A walk over an in-memory drive is
+/// That's what holds a read open for as long as a second search needs to meet it. A walk over an in-memory drive is
 /// otherwise over before anything else can observe it.
 pub(super) struct GatedDrive {
     inner: InMemoryVolume,
     gate: String,
-    reached: std::sync::atomic::AtomicBool,
+    reached: std::sync::atomic::AtomicUsize,
     released: tokio::sync::Notify,
 }
 
@@ -89,7 +88,7 @@ impl GatedDrive {
         Self {
             inner: InMemoryVolume::with_entries("Live search", drive_entries(root)).with_root(root),
             gate: gate.to_string(),
-            reached: std::sync::atomic::AtomicBool::new(false),
+            reached: std::sync::atomic::AtomicUsize::new(0),
             released: tokio::sync::Notify::new(),
         }
     }
@@ -97,8 +96,13 @@ impl GatedDrive {
     /// Block until the walk has parked on the gated listing.
     pub(super) fn wait_until_reached(&self) {
         cmdr_fs::testing::wait_until(std::time::Duration::from_secs(10), "the walk to reach the gate", || {
-            self.reached.load(std::sync::atomic::Ordering::SeqCst)
+            self.times_reached() > 0
         });
+    }
+
+    /// How often the gated listing was asked for.
+    pub(super) fn times_reached(&self) -> usize {
+        self.reached.load(std::sync::atomic::Ordering::SeqCst)
     }
 
     /// A permit stored before the walk reaches the gate is still honored, so the
@@ -128,7 +132,7 @@ impl Volume for GatedDrive {
     ) -> Fut<'a, Result<Vec<FileEntry>, cmdr_fs::volume::VolumeError>> {
         Box::pin(async move {
             if path.wire() == self.gate {
-                self.reached.store(true, std::sync::atomic::Ordering::SeqCst);
+                self.reached.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
                 self.released.notified().await;
             }
             self.inner.list_directory(path, on_progress).await
@@ -199,6 +203,17 @@ pub(super) fn search_for(run_id: &str, scope: &str, pattern: &str) -> Answer {
 /// The same, into a sink the caller keeps — so a test can watch the run's events
 /// arrive rather than only reading them once it's over.
 pub(super) fn search_watched(run_id: &str, scope: &str, pattern: &str, sink: &CollectorSearchEventSink) -> Answer {
+    search_watched_as(run_id, RunOrigin::Dialog { order: 1 }, scope, pattern, sink)
+}
+
+/// The same, for a chosen asker: a second dialog run would supersede the first.
+pub(super) fn search_watched_as(
+    run_id: &str,
+    origin: RunOrigin,
+    scope: &str,
+    pattern: &str,
+    sink: &CollectorSearchEventSink,
+) -> Answer {
     let query = pattern_query_for(scope, pattern);
     let target = Target {
         volume_id: VOLUME_ID.to_string(),
@@ -207,7 +222,7 @@ pub(super) fn search_watched(run_id: &str, scope: &str, pattern: &str, sink: &Co
         can_be_indexed: true,
         namespace: crate::search::index_source::path_namespace(VOLUME_ID),
     };
-    let run = live::register(run_id, VOLUME_ID, RunOrigin::Dialog { order: 1 });
+    let run = live::register(run_id, VOLUME_ID, origin);
     run_live_blocking(query, target, &run, sink);
     live::deregister(run_id);
 

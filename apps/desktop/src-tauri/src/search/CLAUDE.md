@@ -7,7 +7,8 @@ search can silently omit a drive. Scope routes the volume (or the caller placed 
 `on_volume`); unscoped means boot volume.
 
 `execute.rs` routes index/live search over `execute/coverage.rs`; `index_source.rs` answers the seam from SQL;
-`index/load.rs` reads arenas; `volumes.rs` caches them; `live.rs` holds the one run registry and pumps the walk into the crate's `ResultStream` (`live/CLAUDE.md`);
+`index/load.rs` reads arenas; `volumes.rs` caches them; `ground.rs` keeps what searches read off disk;
+`live.rs` holds the one run registry and feeds the reads into the crate's `ResultStream` (`live/CLAUDE.md`);
 `history.rs` owns recents; `zone.rs` is this machine's calendar (`SystemZone`) and the local date formatters every MCP
 date goes through; `ai.rs` hands the crate's NL translation (`crates/cmdr-search/src/translate/CLAUDE.md`) that
 calendar and the home folder.
@@ -16,12 +17,16 @@ calendar and the home folder.
 
 - **`search/` consumes `cmdr-index` ONE WAY** — ❌ no matcher, query, or search type inside `cmdr-index`, and ❌ no
   `cmdr-index` in `cmdr-search`.
+- **❌ A search never writes to the drive index.** What it reads where the index has nothing goes into `ground.rs`: per
+  volume, in memory, bounded, gone with the arenas. ❌ Never a query's results, and ❌ never answered from without the
+  coverage question first.
+- **The index and memory never both answer for a row**: `ground/answer.rs` decides which, `ground/tests.rs` pins it.
 - **The broad-query guard is per evaluator**: a refusing walk takes the whole RUN with it, ❌ never answering from the
   index alone.
 - **A stale root arena is SERVED**, refreshed in the background: ❌ never reload-on-mismatch. The ONE exception, an
   arena that can't honor its coverage answer, CATCHES UP (appends created rows), ❌ never reloads whole, or the NEXT
   query silently returns fewer. `LoadedVolume::honors`: equal tokens or rows READ after the answer, ❌ never token alone.
-- **Superseding a run ≠ cancelling it**: events stop, the walk runs on. Cancel is the dialog close (which SPARES
+- **Superseding a run ≠ cancelling it**: events stop, its reads run on, and stop with the last run on them. Cancel is the dialog close (which SPARES
   `keep_run_id`), Escape, or quit — ❌ never the arena idle-drop, `RunOrigin::Dialog` only.
 - **Non-root indices (and Windows' `root`, at `C:/`) are root-relative**: PREFIX the mount root onto read paths, STRIP
   it from scopes, ❌ never a bare `format!` join (a drive root ends in `/`). Mount root is

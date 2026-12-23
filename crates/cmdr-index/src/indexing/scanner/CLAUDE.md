@@ -4,8 +4,9 @@ The LOCAL fresh-scan directory walker (boot disk + `LocalExternal`), plus the ex
 
 `mod.rs` drives a scan (`ScanRoot` + `WalkPolicy`, `LOCAL_LIST_TIMEOUT`), `error.rs` says why one stopped short
 (`ScanError`); `insert_visitor.rs` turns each read's children into rows on worker threads, attributed via the carried
-`dir.id`; `walker/` is the hang-tolerant engine and its own guardrails (`walker/CLAUDE.md`); `exclusions.rs` is the
-single `should_exclude` gate for scanner, reconcile, watch verification, and the verifier.
+`dir.id`, and `ground_visitor.rs` into entries for a caller, with nothing written; `guarded.rs` is what both share;
+`walker/` is the hang-tolerant engine and its own guardrails (`walker/CLAUDE.md`); `exclusions.rs` is the single
+`should_exclude` gate for scanner, reconcile, watch verification, and the verifier.
 
 ## Must-knows
 
@@ -26,7 +27,7 @@ single `should_exclude` gate for scanner, reconcile, watch verification, and the
   shows up only as a short entry count (`marking_abandoned_ground_costs_no_coverage`).
 - **Marks ride WITH their rows, inside `Pending`'s lock** — an overtaking mark means `listed_epoch = 0` forever. ❌
   Don't split that mutex, send outside it, or stop `finish()` flushing marks on CANCEL.
-- **`ScanRoot::Virgin` (the search walk) DELETES NOTHING and refuses a root with children** (`ScanError::NotVirgin` →
+- **`ScanRoot::Virgin` (the cover walk) DELETES NOTHING and refuses a root with children** (`ScanError::NotVirgin` →
   serial reconcile repairs it). Add-only over existing rows is worse: `INSERT OR IGNORE` drops the collider and orphans
   its subtree. DETAILS § "Three scan roots".
 - **`should_exclude` derives scope from the volume KIND, ❌ never `is_volume_root`.** Tier (a) absolute prefixes apply

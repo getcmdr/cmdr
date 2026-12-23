@@ -823,20 +823,22 @@ mount/unmount would change the dialog's height every time the bar found somethin
 
 The bar also carries `data-live-phase` (`live?.phase ?? 'idle'`), the typed `QueryStreamPhase` from `query-stream.ts`.
 It is a diagnostic handle, not styling: a stalled run's phase is the difference between "the walk never started" and "it
-parked waiting for another walk", and `wait_for_the_other_walk` has no deadline, so a spec that only sees a disabled
-footer button reports a bare timeout and names nothing. `search-recent.spec.ts` reads it on failure. ❌ Don't read the
-localized status TEXT for this: `cmdr/no-error-string-match` forbids it, and the copy is free to change.
+is still loading", so a spec that only sees a disabled footer button reports a bare timeout and names nothing.
+`search-recent.spec.ts` reads it on failure. ❌ Don't read the localized status TEXT for this:
+`cmdr/no-error-string-match` forbids it, and the copy is free to change.
 
 ### The waiting phase is the one with nothing to show
+
+⚠️ The backend sends `waitingForAnotherWalk` for no run today: a search joins a read that's going on
+(`apps/desktop/src-tauri/src/search/live/DETAILS.md`). What follows is how the dialog shows it.
 
 `waitingForAnotherWalk` reports no match count and no folder of its own: the run has scanned nothing, because another
 walk holds the ground it needs. Everything else in the status bar is therefore blank, and a wait that is working looked
 exactly like one that is wedged.
 
-Two things fill it. The backend names the ground somebody else holds by riding the same `current_path` the walk uses
-(`search/execute/live_run.rs::wait_for_the_other_walk`), so the existing path row shows it; `dirs_found` deliberately
-stays 0, since borrowing the other walk's count would credit this run with work it has not done. And `LiveRunView`
-carries `phaseSince`, which `liveWaitElapsed` turns into the `m:ss` reading beside it.
+Two things fill it. The ground somebody else holds rides the same `current_path` the walk uses, so the existing path row
+shows it, and `dirs_found` stays 0: another walk's count isn't this run's work. And `LiveRunView` carries `phaseSince`,
+which `liveWaitElapsed` turns into the `m:ss` reading beside it.
 
 ❗ `phaseSince` is stamped on the phase TRANSITION and carried forward while the phase holds. The waiting phase
 re-announces every 200 ms, so stamping it per update pegs the reading at zero — which is exactly the "is it alive?"

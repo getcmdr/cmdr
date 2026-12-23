@@ -224,6 +224,11 @@ impl SearchIndex {
         self.children.subtree_rows(self, roots)
     }
 
+    /// The row positions of everything directly in the folder `id`, ascending.
+    pub fn children_of(&self, id: i64) -> Vec<usize> {
+        self.children.children(self, id)
+    }
+
     /// The bytes the child index holds (four per row of capacity), for a memory report.
     pub fn child_index_bytes(&self) -> usize {
         self.children.heap_bytes()
@@ -293,6 +298,32 @@ impl SearchIndex {
     #[cfg(any(test, feature = "testing"))]
     pub fn rows_address(&self) -> usize {
         self.entries.as_ptr() as usize
+    }
+}
+
+/// Some of one arena's rows, by position: a bit a row, so the whole of a big drive costs under a
+/// megabyte.
+#[derive(Debug, Clone, Default)]
+pub struct RowSet {
+    words: Vec<u64>,
+}
+
+impl RowSet {
+    /// Add the row at `idx`.
+    pub fn insert(&mut self, idx: usize) {
+        let word = idx / 64;
+        if word >= self.words.len() {
+            self.words.resize(word + 1, 0);
+        }
+        self.words[word] |= 1 << (idx % 64);
+    }
+
+    /// Whether the row at `idx` is in it.
+    #[inline]
+    pub fn contains(&self, idx: usize) -> bool {
+        self.words
+            .get(idx / 64)
+            .is_some_and(|word| word & (1 << (idx % 64)) != 0)
     }
 }
 
@@ -471,6 +502,48 @@ mod tests {
         let index = ArenaBuilder::merge(vec![segment(1, "alpha"), segment(2, "beta"), segment(3, "gamma")], 0);
         let read: Vec<&str> = (0..index.len()).map(|i| index.name(i)).collect();
         assert_eq!(read, vec!["alpha", "beta", "gamma"]);
+    }
+
+    // ── Reading a folder, and a set of rows ──────────────────────────
+
+    #[test]
+    fn a_folders_children_are_the_rows_that_name_it() {
+        let rows = [
+            (ROOT_ID, 0, "", true, None, None),
+            (2, ROOT_ID, "a", true, None, None),
+            (3, 2, "b", false, None, None),
+            (4, ROOT_ID, "c", true, None, None),
+            (5, 2, "d", true, None, None),
+            (6, 5, "e", false, None, None),
+        ];
+        let mut index = std::sync::Arc::new(arena_of(&rows, 0));
+        let names = |index: &SearchIndex, id| {
+            index
+                .children_of(id)
+                .iter()
+                .map(|&row| index.name(row).to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(&index, ROOT_ID), ["a", "c"]);
+        assert_eq!(names(&index, 2), ["b", "d"]);
+        assert!(names(&index, 6).is_empty() && names(&index, 99).is_empty());
+        assert!(names(&index, 0).is_empty(), "the root is in no folder");
+
+        let mut more = ArenaBuilder::new();
+        more.push(7, 2, "f", false, None, None);
+        SearchIndex::append_created(&mut index, more);
+        assert_eq!(names(&index, 2), ["b", "d", "f"], "rows that came later included");
+    }
+
+    #[test]
+    fn a_row_set_holds_what_went_in() {
+        let mut rows = RowSet::default();
+        assert!(!rows.contains(0));
+        for row in [0, 63, 64, 1_000] {
+            rows.insert(row);
+        }
+        let held: Vec<usize> = (0..2_000).filter(|&row| rows.contains(row)).collect();
+        assert_eq!(held, [0, 63, 64, 1_000]);
     }
 
     // ── The sentinel encoding ────────────────────────────────────────

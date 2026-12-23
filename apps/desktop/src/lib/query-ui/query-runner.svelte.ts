@@ -206,7 +206,7 @@ export function createQueryRunner<E>(deps: QueryRunnerDeps<E>): QueryRunner {
   /**
    * The total a page last came back empty-handed (or failed) at, so scrolling at the end
    * doesn't ask the same question in a loop. A live run's total climbs, and a climbed
-   * total is worth one more ask: the walk writes what it reads into the index.
+   * total is worth one more ask: a page answers from what the walk has read so far.
    */
   let pagingParkedAt: number | null = null
   /**

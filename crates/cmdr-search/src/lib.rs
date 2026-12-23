@@ -30,7 +30,7 @@ mod test_alloc;
 #[cfg(any(test, feature = "testing"))]
 pub mod testing;
 
-pub use arena::{ARENA_ROOT_ID, ArenaBuilder, OptU64, SearchEntry, SearchIndex};
+pub use arena::{ARENA_ROOT_ID, ArenaBuilder, OptU64, RowSet, SearchEntry, SearchIndex};
 pub use context::SearchContext;
 pub use engine::ResolvedScope;
 pub use memory::{MemoryRow, MemorySource, MemorySourceError};

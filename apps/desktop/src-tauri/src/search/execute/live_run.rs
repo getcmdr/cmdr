@@ -1,4 +1,4 @@
-//! A live search: the index half, then the walk.
+//! A live search: what the index and memory hold, then the reads.
 //!
 //! One run, three shapes of caller. [`start_live`] hands the dialog a run id and
 //! reports over events; [`run_live_collected`] folds the same run into one reply
@@ -6,33 +6,29 @@
 //! [`run_live_blocking`], which IS the run.
 //!
 //! The order inside it is the whole design. Ask the coverage question, load the
-//! arena the answer is honored against, run the covered half over it, ask for the
-//! walk, and only THEN emit — so a run that would have said nothing at all can
-//! wait for whoever holds its ground and work the answer out again, having said
-//! nothing twice. The coverage model itself is `coverage.rs`; the covered half is
-//! the parent module's `search_covered_half`, the same pass a plain
-//! `run_blocking` makes.
+//! arena the answer is honored against, find or start a read for each folder the
+//! index doesn't cover (`search/ground.rs`), answer from the index and from what
+//! those reads have found, and only then take their news. A read is joined before
+//! it's looked at, so nothing falls between the two. The coverage model itself is
+//! `coverage.rs`; the first half is the same answer a plain `run_blocking` gives.
 
-use crate::file_system::volume::drive_release::{self, Gated, StartKind};
-use crate::index_host::index;
-use cmdr_index::CoverageDimension;
+use std::collections::HashSet;
 
-use super::coverage::{
-    AfterAnotherWalk, CoverageQuestion, arena_for_coverage, coverage_kind, coverage_of, coverage_scopes,
-    every_frontier_root_is_another_walks,
-};
-use super::{CoveredHalf, ScopeError, Target, host_context, resolve_target, search_covered_half, target_on};
+use super::coverage::{CoverageQuestion, arena_for_coverage, coverage_kind, coverage_of, coverage_scopes};
+use super::{ScopeError, Target, host_context, resolve_target, target_on};
 use crate::search::NameRules;
-use crate::search::context::SearchContext;
 use crate::search::excludes::ExcludeRules;
+use crate::search::ground::{self, Plan};
+use crate::search::index_source::scope_pairs;
 use crate::search::live::{
-    self, CollectingSink, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, ResultStream, RunOrigin, RunSink,
+    self, CollectingSink, CoverageFacts, CoverageKind, LiveAnswer, LiveRun, Reading, ResultStream, RunOrigin, RunSink,
     SearchPhase, SearchRunError, UnresolvedScope, WalkEnding, WalkJudge,
 };
 use crate::search::matcher::{CompiledQuery, Evaluator};
-use crate::search::seam::SearchError;
+use crate::search::query::to_index_relative;
+use crate::search::seam::{CoveredHalf, SearchError};
 use crate::search::types::SearchQuery;
-use crate::search::volumes::{self, LoadedVolume, VolumeLoad};
+use crate::search::volumes::{self, VolumeLoad};
 
 /// What starting a live search hands back before any of it has happened.
 #[derive(Debug, Clone, serde::Serialize, specta::Type)]
@@ -53,7 +49,7 @@ pub struct LiveSearchStart {
 /// on the handler thread while it happens (`commands/CLAUDE.md`).
 ///
 /// Starting a run SUPERSEDES every other one: the dialog asks one question at a
-/// time. ❌ That is not a cancel — their walks keep going (Decision 11).
+/// time. ❌ That is not a cancel — their reads keep going (Decision 11).
 pub(crate) fn start_live(
     app: tauri::AppHandle,
     query: SearchQuery,
@@ -101,8 +97,8 @@ pub(crate) enum CollectedSearchError {
 /// survives the flattening).
 ///
 /// Blocks for up to `budget` — call it inside `spawn_blocking`. ❌ Returning
-/// does not stop the walk: its rows land in the index either way, so the same
-/// search run again continues from where this one left off.
+/// does not stop the read: what it finds is kept for a while (`search/ground.rs`),
+/// so the same search run again continues from where this one left off.
 ///
 /// `on_volume` is the index the caller already placed the query on, which
 /// skips the scope routing (`target_on`); `None` routes by the scope as the
@@ -148,10 +144,8 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
     let mut stream = ResultStream::new(run, sink, &query);
     stream.announce(SearchPhase::ResolvingCoverage);
 
-    // A volume no drive index can serve (a server) is neither read nor walked: a
-    // walk stands an index up for the volume it walks, which would be indexing
-    // the server by the back door. The scope comes back as not covered, the same
-    // gap the index-only answer reports for it.
+    // A volume no drive index can serve (a server) is neither asked nor walked. The
+    // scope comes back as not covered, the same gap the index-only answer reports.
     if !target.can_be_indexed {
         stream.finish(CoverageFacts {
             uncovered_scopes: target.include_paths.clone(),
@@ -160,141 +154,61 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
         return;
     }
 
-    // 1-3. What the index can't answer for, what it CAN, and where the volume
-    //      lives — the whole of what a run works out before it emits anything, so
-    //      a run that would have emitted nothing can do it again after waiting.
     let scopes = coverage_scopes(&target);
-    let mut ground = match groundwork(&query, &target, &scopes, run, AfterAnotherWalk::No) {
+    let Groundwork {
+        question,
+        mut plan,
+        half,
+        answered,
+        mount_root,
+    } = match groundwork(&query, &target, &scopes, run) {
         Ok(ground) => ground,
         Err((error, message)) => {
             stream.fail(error, message);
             return;
         }
     };
-    // 4. Ask for the walk — which is also the only trustworthy answer to "is this
-    //    ground somebody else's?", because a claim is taken inside `cover` and
-    //    nothing read earlier can see it. Two searches started a moment apart come
-    //    out of one arena load together and arrive here microseconds apart.
-    //
-    //    A run that gets none of the ground AND had nothing from the index would
-    //    answer with nothing at all, so instead it waits for the walk that holds
-    //    the ground and works the whole thing out again. Nothing has gone out yet,
-    //    so that costs the answer nothing and says nothing twice.
-    let mut started = None;
-    loop {
-        if ground.question.frontier.is_empty() || run.is_cancelled() {
-            break;
-        }
-        // A live walk refuses a query that narrows nothing, whatever the arena
-        // would have allowed: the arena's cost is knowable and a filesystem's
-        // isn't (`matcher.rs`). Refusing the RUN rather than answering from the
-        // index alone is the honest half — a confident-looking list that silently
-        // skipped the unindexed ground is what this effort exists to remove.
-        let compiled = match CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host()) {
-            Ok(compiled) => compiled,
-            Err(e) => {
-                stream.fail(SearchRunError::Query, e.to_string());
-                return;
-            }
-        };
-        // Through the drive-release gate: a cover call stands an index instance up on
-        // a cold drive, so it holds the volume's ticket for the call, and a drive an
-        // unmount is taking down is owed no walk.
-        let walk = drive_release::gate().start_blocking(&target.volume_id, StartKind::SearchCover, || {
-            index().cover(
-                &target.volume_id,
-                ground.question.frontier.clone(),
-                CoverageDimension::Listing,
-                run.cancel_token(),
-            )
-        });
-        match walk {
-            Gated::Ran(Ok(walk)) => {
-                let deferred = walk.covered_by_another_walk().to_vec();
-                if deferred.len() < ground.question.frontier.len() || !index_gave_nothing(&ground) {
-                    started = Some((walk, deferred, compiled));
-                    break;
-                }
-                // It took no ground at all, and there's nothing to show meanwhile.
-                // `finish` rather than a drop: it claimed nothing, so this only
-                // closes the session it opened and joins its thread.
-                let _ = walk.finish();
-                let waited = wait_for_the_other_walk(&target.volume_id, &scopes, run, &mut stream, &deferred);
-                if run.is_cancelled() || waited == OtherWalk::Stalled {
-                    // A walk that has stopped making progress is one nothing is
-                    // coming from, so this run stops waiting on it and answers
-                    // with what it has: `unwalkable` below reports the lower
-                    // bound, exactly as it does for a volume nobody can walk.
-                    break;
-                }
-                match groundwork(&query, &target, &scopes, run, AfterAnotherWalk::Yes) {
-                    Ok(next) => ground = next,
-                    Err((error, message)) => {
-                        stream.fail(error, message);
-                        return;
-                    }
-                }
-            }
-            Gated::Ran(Err(e)) => {
-                // Nothing to walk with: the drive isn't mounted, or it's mid-scan
-                // (in which case the scan is covering that ground anyway). Either
-                // way this run's answer is a lower bound and says so.
-                log::warn!("Live search: can't walk '{}': {e}", target.volume_id);
-                break;
-            }
-            // The drive is leaving, so the run answers without walking it, the same
-            // lower bound as an unmounted drive.
-            Gated::Skipped(reason) => {
-                log::info!("Live search: not walking '{}': {reason:?}", target.volume_id);
-                break;
-            }
-        }
-    }
-    let unwalkable = started.is_none() && !ground.question.frontier.is_empty() && !run.is_cancelled();
 
-    let Groundwork {
-        question,
-        half,
-        mount_root,
-    } = ground;
-
-    // 5. The covered half goes out now: it was computed against the arena the
-    //    coverage answer describes (Decision 12), and asking for the walk first is
-    //    what makes the wait above possible without ever emitting twice.
     let mut unresolved_scopes = Vec::new();
     if let Some(half) = half {
         unresolved_scopes = half.unresolved_scopes;
         stream.add_indexed(half.entries, half.total, half.hidden);
     }
 
-    // 6. The rest, walked live. What every ending reports is built by the crate's
-    //    one report from these facts (`cmdr_search::run::CoverageFacts`).
-    let unresolved_scopes = unresolved_with_walk(unresolved_scopes, &target, &scopes, &question.frontier);
+    // What every ending reports is built by the crate's one report from these facts
+    // (`cmdr_search::run::CoverageFacts`).
+    let unresolved_scopes = unresolved_with_walk(unresolved_scopes, &target, &scopes, &plan.unanswered);
+    let mut unreadable = question.unreadable;
+    ground::add_unread(&mut unreadable, plan.unread());
+    let kind = coverage_kind(&plan.unanswered, &scopes);
     let facts = |walk: WalkEnding| CoverageFacts {
         unresolved_scopes: unresolved_scopes.clone(),
-        ..CoverageFacts::new(
-            walk,
-            coverage_kind(&question.frontier, &scopes),
-            target.volume_id.clone(),
-        )
+        ..CoverageFacts::new(walk, kind, target.volume_id.clone())
     };
 
-    // Nothing left to walk, or nobody left waiting for it, or nothing to walk it
-    // with. The stopped case ends here rather than starting a walk that would be
-    // cancelled on its first check — and, on a drive with no index, would have
-    // stood one up on the way. `finish` relabels the ending when the run was
-    // stopped.
-    let Some((walk, still_covering, compiled)) = started else {
-        let walk = if unwalkable {
+    // Nothing left to read, or nobody left waiting for it, or a volume that wouldn't
+    // be read. `finish` relabels the ending when the run was stopped.
+    let news = plan.take_news().filter(|_| !plan.followed.is_empty());
+    let Some(news) = news else {
+        let walk = if plan.refused {
+            // The answer is a lower bound, and says so.
             WalkEnding::Interrupted
         } else {
             WalkEnding::NothingToWalk
         };
+        unreadable.settle();
         stream.finish(CoverageFacts {
-            unreadable: question.unreadable,
+            unreadable,
             ..facts(walk)
         });
         return;
+    };
+    let compiled = match CompiledQuery::compile(&query, Evaluator::LiveWalk, &NameRules::host()) {
+        Ok(compiled) => compiled,
+        Err(e) => {
+            stream.fail(SearchRunError::Query, e.to_string());
+            return;
+        }
     };
     let excludes = match ExcludeRules::from_query(&query, compiled.case_insensitive(), NameRules::host().fold) {
         Ok(excludes) => excludes,
@@ -303,38 +217,41 @@ pub(super) fn run_live_blocking(query: SearchQuery, target: Target, run: &LiveRu
             return;
         }
     };
-
-    // The arena behind this search is out of date from here on. Marked at the
-    // START, not on the first batch: a walk writes rows this run never sees — the
-    // ones it UPDATES rather than creates, and everything it writes after the
-    // consumer goes — and those would otherwise be pruned as covered by the next
-    // query and served from an arena that predates them.
-    volumes::mark_walked_behind(&target.volume_id);
-
-    let attempted_roots = question.frontier.len().saturating_sub(still_covering.len());
     let home_dir = crate::search::host_home_dir();
     let judge = WalkJudge {
         compiled: &compiled,
         excludes: &excludes,
         volume_root: mount_root.as_deref(),
         home_dir: home_dir.as_deref(),
+        answered: &answered,
+        passed_over: &plan.passed_over,
     };
-    let walked = live::drive_walk(walk, attempted_roots, &judge, &mut stream);
+    let reads: Vec<Reading> = plan
+        .followed
+        .iter()
+        .map(|followed| {
+            let (dirs_scanned, current_dir) = followed.ground.pulse();
+            Reading {
+                roots: followed.roots.clone(),
+                dirs_scanned,
+                current_dir,
+            }
+        })
+        .collect();
+    let read = live::follow(&news, &reads, &judge, &mut stream);
 
-    // What nothing is going to walk, re-read now the walk has stamped what it
-    // found: a folder it was refused (no Full Disk Access) carries its cause only
-    // once something has tried, so the answer from before the walk would be silent
-    // on exactly the case the user can act on.
-    let unreadable = match walked.ending {
-        WalkEnding::Cancelled => question.unreadable,
-        _ => coverage_of(&target.volume_id, &scopes).unreadable,
-    };
+    // What the reads were refused is known only now: a folder says no once somebody
+    // has tried, so an answer from before would be silent on exactly the case the
+    // user can act on (no Full Disk Access).
+    for followed in &plan.followed {
+        ground::add_unread(&mut unreadable, followed.ground.unread_under(&followed.roots));
+    }
+    unreadable.settle();
     stream.finish(CoverageFacts {
         unreadable,
-        still_covering,
-        walk_abandoned_ground: walked.abandoned_ground,
-        failed_roots: walked.failed_roots,
-        ..facts(walked.ending)
+        walk_abandoned_ground: read.abandoned_ground,
+        failed_roots: read.failed_roots,
+        ..facts(read.ending)
     });
 }
 
@@ -372,271 +289,132 @@ fn unresolved_with_walk(
 }
 
 /// Everything a live run works out before it emits anything.
-///
-/// Grouped because that is exactly the repeatable part: no row has gone out, so a
-/// run that finds it has nothing to say can do all of it again a moment later
-/// without saying anything twice (`another_walk_owns_the_whole_answer`).
 struct Groundwork {
     /// What the index can't answer for, and which state of it that describes.
     question: CoverageQuestion,
-    /// What the index CAN answer, ready to emit. `None` when the volume has no
-    /// index at all, or when the run was stopped before the arena landed.
+    /// Where each of those folders is answered from, reads under way included.
+    plan: Plan,
+    /// What the index and memory answer, ready to emit. `None` when neither has any
+    /// of the scope, or when the run was stopped before the arena landed.
     half: Option<CoveredHalf>,
-    /// Where the volume is mounted, for the walk's own path work.
+    /// What of it the reads will find again ([`ground::answer`]).
+    answered: HashSet<u64>,
+    /// Where the volume is mounted, for the judging of a found entry's path.
     mount_root: Option<String>,
 }
 
 /// Ask the coverage question, load the arena the answer is honored against
 /// (Decision 12: in that order, so the arena holds every row the answer calls
-/// covered), and run the covered half over it.
+/// covered), see to the rest, and answer with what there is.
 ///
-/// The covered half is skipped outright for a run somebody stopped while that
-/// arena was loading: the wait is seconds on a big drive, and a scan nobody will
-/// see is the cheapest work there is to not do.
+/// A run somebody stopped while that arena was loading does none of it: the wait is
+/// seconds on a big drive, and a scan nobody will see is the cheapest work there is
+/// to not do.
 fn groundwork(
     query: &SearchQuery,
     target: &Target,
     scopes: &[String],
     run: &LiveRun,
-    after: AfterAnotherWalk,
 ) -> Result<Groundwork, (SearchRunError, String)> {
-    let question = coverage_of(&target.volume_id, scopes);
+    let volume_id = &target.volume_id;
+    let question = coverage_of(volume_id, scopes);
 
-    let loaded = match arena_for_coverage(&target.volume_id, &question, after) {
+    let loaded = match arena_for_coverage(volume_id, &question) {
         VolumeLoad::Loaded(loaded) => Some(loaded),
-        // Not an error and not a gap any more: a volume with no index is exactly
-        // what the walk stands one up for. Nothing is covered, so the frontier
-        // (the scope itself) is the whole answer.
+        // Not an error and not a gap: nothing is covered, so the frontier (the
+        // scope itself) is the whole answer, and it gets read.
         VolumeLoad::NotIndexed => None,
         VolumeLoad::Failed(e) => {
-            log::warn!("Live search: volume '{}' isn't searchable: {e}", target.volume_id);
+            log::warn!("Live search: volume '{volume_id}' isn't searchable: {e}");
             return Err((SearchRunError::IndexUnreadable, INDEX_UNREADABLE.to_string()));
         }
     };
+    let mount_root = volumes::mount_root_of(volume_id, loaded.as_deref());
+    if run.is_cancelled() {
+        return Ok(Groundwork {
+            plan: Plan::default(),
+            half: None,
+            answered: HashSet::new(),
+            mount_root,
+            question,
+        });
+    }
 
-    let half = match loaded.as_deref().filter(|_| !run.is_cancelled()) {
-        Some(loaded) => {
-            let weights = volumes::weights_for(&target.volume_id);
-            let home_dir = crate::search::host_home_dir();
-            Some(covered_half_for_run(
-                query,
-                target,
-                loaded,
-                &host_context(&weights, home_dir.as_deref()),
-            )?)
-        }
-        None => None,
-    };
+    let plan = plan_for(query, volume_id, &question.frontier, mount_root.clone(), |path| {
+        loaded.as_deref().is_some_and(|loaded| {
+            to_index_relative(path, loaded.mount_root.as_deref())
+                .is_some_and(|path| ground::has_row(&loaded.index, &path))
+        })
+    })?;
+    let weights = volumes::weights_for(volume_id);
+    let home_dir = crate::search::host_home_dir();
+    let scope = scope_pairs(&target.include_paths, home_dir.as_deref(), target.namespace);
+    let answer = ground::answer(
+        query,
+        &scope,
+        loaded.as_deref(),
+        &plan,
+        &host_context(&weights, home_dir.as_deref()),
+    )
+    .map_err(|error| refused_by(error, volume_id))?;
+    if !question.frontier.is_empty() {
+        // The index can list these folders from here on, and the arena won't know.
+        volumes::mark_shown_beyond(volume_id);
+    }
 
     Ok(Groundwork {
-        mount_root: loaded
-            .as_deref()
-            .and_then(|loaded| loaded.mount_root.clone())
-            .or_else(|| volumes::registry_mount_root(&target.volume_id)),
         question,
-        half,
+        plan,
+        half: answer.half,
+        answered: answer.answered,
+        mount_root,
     })
+}
+
+/// Where the uncovered folders are answered from, with a read under way for each one
+/// memory doesn't hold.
+///
+/// A read refuses a query that narrows nothing, whatever the arena would have
+/// allowed: the arena's cost is knowable and a filesystem's isn't (`matcher.rs`).
+/// Refusing the RUN rather than answering from the index alone is the honest half —
+/// a confident-looking list that silently skipped the unindexed ground is what this
+/// effort exists to remove. So a query no read may take runs only where memory has
+/// everything.
+fn plan_for(
+    query: &SearchQuery,
+    volume_id: &str,
+    frontier: &[String],
+    mount_root: Option<String>,
+    is_known: impl Fn(&str) -> bool,
+) -> Result<Plan, (SearchRunError, String)> {
+    if frontier.is_empty() {
+        return Ok(Plan::default());
+    }
+    match CompiledQuery::compile(query, Evaluator::LiveWalk, &NameRules::host()) {
+        Ok(_) => Ok(ground::with_reads(volume_id, mount_root, frontier, is_known)),
+        Err(e) => {
+            let plan = ground::from_memory(volume_id, frontier);
+            if plan.unanswered.is_empty() {
+                Ok(plan)
+            } else {
+                Err((SearchRunError::Query, e.to_string()))
+            }
+        }
+    }
 }
 
 /// What a run says when the index won't open or a read from it fails.
 const INDEX_UNREADABLE: &str = "Cmdr can’t read this drive’s index. Re-indexing the drive fixes it.";
 
-/// The covered half as a live run takes it: the same pass `run_blocking` makes, its
-/// failure classified the way the run's error event reports it. A query the engine
-/// refuses is the user's to fix; a read the index couldn't make is the drive's, said
-/// in the words a person can act on, with the detail in the log.
-pub(super) fn covered_half_for_run(
-    query: &SearchQuery,
-    target: &Target,
-    loaded: &LoadedVolume,
-    ctx: &SearchContext<'_>,
-) -> Result<CoveredHalf, (SearchRunError, String)> {
-    search_covered_half(query, target, loaded, ctx).map_err(|error| match error {
+/// Why the first half has no answer, classified the way the run's error event reports
+/// it. A query the engine refuses is the user's to fix; a read the index couldn't make
+/// is the drive's, said in the words a person can act on, with the detail in the log.
+pub(super) fn refused_by(error: SearchError, volume_id: &str) -> (SearchRunError, String) {
+    match error {
         SearchError::Query(error) => (SearchRunError::Query, error.to_string()),
         SearchError::SourceUnreadable(error) => {
-            log::warn!("Live search: volume '{}': {error}", target.volume_id);
+            log::warn!("Live search: volume '{volume_id}': {error}");
             (SearchRunError::IndexUnreadable, INDEX_UNREADABLE.to_string())
         }
-    })
-}
-
-/// Whether the index gave this run nothing at all: no rows, and no count.
-///
-/// Half of the reason to wait for somebody else's walk (the other half is that
-/// the walk request came back holding no ground). ❌ A run the index DID answer
-/// for never waits: those rows are worth showing now, and holding them back for
-/// somebody else's frontier would break Decision 11's promise that a refined
-/// query keeps what its predecessor covered. That run reports `still_covering`
-/// and says the rest arrives later, which is true for it.
-fn index_gave_nothing(ground: &Groundwork) -> bool {
-    ground
-        .half
-        .as_ref()
-        .is_none_or(|half| half.entries.is_empty() && half.total == 0)
-}
-
-/// How often a run waiting on somebody else's walk asks whether it's done.
-///
-/// Short enough that a quick walk isn't followed by an idle pause, long enough
-/// that a walk of a whole NAS doesn't pay for a coverage query every frame. The
-/// query itself is a row lookup on a scope nothing has listed.
-const OTHER_WALK_POLL: std::time::Duration = std::time::Duration::from_millis(200);
-
-/// How long the walk a run is waiting on may start no new directory read before
-/// the run gives up on it.
-///
-/// ❌ Not a deadline on the WAIT: a walk of a whole NAS legitimately runs for
-/// minutes and is waited on for all of them. This is a deadline on SILENCE, and
-/// the two differ because a cover walk keeps up to 64 listings in flight
-/// (`network_scanner/scan_pace.rs`): a healthy walk keeps starting directory
-/// reads while a slow one is outstanding, so the pulse moves however slow the
-/// drive is.
-///
-/// One read can legitimately take the full 120 s `LIST_TIMEOUT`, and a share the
-/// user is browsing drops the walk to ONE listing in flight, so 30 s is the
-/// judgement call: past it, a walk whose concurrency has collapsed onto a mount
-/// that isn't answering has started nothing new for a quarter of a single read's
-/// worst case. The cost of being wrong is small and honest — the run answers with
-/// what it has and reports itself a lower bound, and the other walk keeps going —
-/// while the cost of not asking is a search parked for the ~64 minutes a dead
-/// share's 32 consecutive timeouts take at one listing at a time.
-const OTHER_WALK_STALL: std::time::Duration = std::time::Duration::from_secs(30);
-
-/// How a wait on somebody else's walk ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum OtherWalk {
-    /// The ground is this run's to walk now, or nobody is waiting for it any
-    /// more: the other walk finished, gave up, or this run was stopped.
-    Released,
-    /// They still hold the ground and have stopped moving through it. Waiting
-    /// longer would be waiting on nothing.
-    Stalled,
-}
-
-/// Whether the walk a run is waiting on is still working, judged only by whether
-/// it keeps STARTING directory reads (`cover::walk_pulse`).
-///
-/// Takes its clock as an argument so the threshold can be tested at its real
-/// size against a moved instant, rather than shrunk until a test can outlive it.
-pub(super) struct StallWatch {
-    /// The last pulse read, and when it last CHANGED. `None` until the first
-    /// reading, which can't tell us anything on its own.
-    pulse: Option<u64>,
-    moved_at: std::time::Instant,
-    stall_after: std::time::Duration,
-}
-
-impl StallWatch {
-    pub(super) fn new(stall_after: std::time::Duration, now: std::time::Instant) -> Self {
-        Self {
-            pulse: None,
-            moved_at: now,
-            stall_after,
-        }
     }
-
-    /// Fold one reading in, and say whether the walk has gone quiet for too long.
-    pub(super) fn observe(&mut self, pulse: u64, now: std::time::Instant) -> OtherWalk {
-        if self.pulse != Some(pulse) {
-            self.pulse = Some(pulse);
-            self.moved_at = now;
-        }
-        if now.duration_since(self.moved_at) >= self.stall_after {
-            return OtherWalk::Stalled;
-        }
-        OtherWalk::Released
-    }
-}
-
-/// Wait until the ground this run needs stops being another walk's.
-///
-/// ❌ The coverage question only, never the arena: rebuilding a multi-second
-/// snapshot of a big drive on every poll would cost more than the walk it's
-/// waiting for. The full groundwork runs ONCE, after this returns.
-///
-/// It ends when the ground is free — the other walk finished, or stopped and left
-/// a smaller frontier behind — when somebody stops this run, or when the walk it
-/// waits on stops making progress ([`OTHER_WALK_STALL`]). ❌ No deadline on a walk
-/// that IS working: the only alternative to waiting is the empty answer this
-/// exists to remove, and every caller can stop it. Escape and the dialog closing
-/// cancel; an agent's wait is its own transport budget, and past it the reply says
-/// the walk is still going.
-fn wait_for_the_other_walk(
-    volume_id: &str,
-    scopes: &[String],
-    run: &LiveRun,
-    stream: &mut ResultStream<'_>,
-    held_by_another: &[String],
-) -> OtherWalk {
-    log::debug!("Live search: '{volume_id}' is being walked by another search; waiting for it");
-    // Name the ground somebody else holds, once. It rides the same `current_path` the
-    // walk uses, so the dialog's existing path row shows it and a waiting run says WHAT
-    // it waits on instead of only that it waits. `dirs_found` stays 0: this run has
-    // scanned nothing, and borrowing the other walk's count would credit us with its
-    // work. ❌ Don't move this inside the loop — the value never changes, and rewriting
-    // it every 200 ms would restart the path row's shorten-middle animation.
-    if let Some(root) = held_by_another.first() {
-        stream.set_walk_progress(0, Some(root.clone()));
-    }
-    let mut stall = StallWatch::new(stall_after(), std::time::Instant::now());
-    loop {
-        // Say so every turn: the run is working, and this is the phase it's in.
-        // ❌ Not `ResolvingCoverage` — coverage is resolved, and the answer was
-        // "somebody else has this ground". What's left is their clock, not ours.
-        stream.announce(SearchPhase::WaitingForAnotherWalk);
-        std::thread::sleep(OTHER_WALK_POLL);
-        if run.is_cancelled() {
-            return OtherWalk::Released;
-        }
-        let question = coverage_of(volume_id, scopes);
-        if !every_frontier_root_is_another_walks(&question) {
-            return OtherWalk::Released;
-        }
-        if stall.observe(question.walk_pulse, std::time::Instant::now()) == OtherWalk::Stalled {
-            log::info!(
-                "Live search: the walk holding '{volume_id}' has started no directory read for {:?}; answering with what we have",
-                stall_after()
-            );
-            return OtherWalk::Stalled;
-        }
-    }
-}
-
-/// The stall threshold a run waits under.
-///
-/// Production is [`OTHER_WALK_STALL`] itself. A test may compress it
-/// (`compress_stall_for_test`, plain backticks because it is `cfg(test)` and rustdoc
-/// builds without it) because what it pins end to end is the give-up
-/// and what the run reports after it, and 30 s of the suite's wall clock buys
-/// neither; the NUMBER is pinned by `StallWatch`'s own tests, which move a clock
-/// instead of a threshold.
-fn stall_after() -> std::time::Duration {
-    #[cfg(test)]
-    {
-        let millis = STALL_FOR_TEST.load(std::sync::atomic::Ordering::Relaxed);
-        if millis > 0 {
-            return std::time::Duration::from_millis(millis);
-        }
-    }
-    OTHER_WALK_STALL
-}
-
-#[cfg(test)]
-static STALL_FOR_TEST: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-/// Compress the stall threshold for as long as the guard lives. ⚠️ Process-wide,
-/// so a test using it takes the same locks its siblings do.
-#[cfg(test)]
-pub(super) fn compress_stall_for_test(stall_after: std::time::Duration) -> impl Drop {
-    struct Restore;
-    impl Drop for Restore {
-        fn drop(&mut self) {
-            STALL_FOR_TEST.store(0, std::sync::atomic::Ordering::Relaxed);
-        }
-    }
-    STALL_FOR_TEST.store(
-        u64::try_from(stall_after.as_millis()).unwrap_or(u64::MAX),
-        std::sync::atomic::Ordering::Relaxed,
-    );
-    Restore
 }

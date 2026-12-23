@@ -801,11 +801,12 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
 Whole-drive file search powered by the index DB. The search index lazy-loads all entries into memory (~600 MB for 5M
 files), scans them with rayon in parallel, returns results by recency, and drops after an idle timeout. Backend: the
 Tauri-free core in `crates/cmdr-search/` (engine, matcher, ranking, arena, the seam, and a live run's reporting), hosted
-by `src-tauri/src/search/` (routing, the SQL-backed `IndexSource`, arena loading and lifecycle, the live walk, history),
-with AI query translation in `cmdr_search::translate` (hosted by `apps/desktop/src-tauri/src/search/ai.rs`). The browser
-demo runs the same core over its in-memory tree (`crates/cmdr-demo/DETAILS.md` § Search). The dialog is the first
-`query-ui` consumer; "Open in pane" hands off to a frontend-only virtual `search-results` volume (snapshot store,
-refcounted). Full detail: `src-tauri/src/search/CLAUDE.md` and `apps/desktop/src/lib/search/CLAUDE.md`.
+by `src-tauri/src/search/` (routing, the SQL-backed `IndexSource`, arena loading and lifecycle, the live walk and what
+it keeps in memory, history), with AI query translation in `cmdr_search::translate` (hosted by
+`apps/desktop/src-tauri/src/search/ai.rs`). The browser demo runs the same core over its in-memory tree
+(`crates/cmdr-demo/DETAILS.md` § Search). The dialog is the first `query-ui` consumer; "Open in pane" hands off to a
+frontend-only virtual `search-results` volume (snapshot store, refcounted). Full detail:
+`src-tauri/src/search/CLAUDE.md` and `apps/desktop/src/lib/search/CLAUDE.md`.
 
 ## Cross-cutting patterns
 

@@ -33,6 +33,7 @@ use serde_json::{Value, json};
 use super::*;
 use crate::search::NameRules;
 use crate::search::context::SearchContext;
+use crate::search::ground::{self, Plan};
 use crate::search::index::load_search_index;
 use crate::search::live::events::CollectorSearchEventSink;
 use crate::search::live::{
@@ -40,7 +41,7 @@ use crate::search::live::{
 };
 use crate::search::types::SearchSort;
 
-use super::super::live_run::covered_half_for_run;
+use super::super::live_run::refused_by;
 
 /// The mount-rooted volume's mount root.
 pub(super) const SHARE_ROOT: &str = "/Volumes/cmdr-golden-share";
@@ -302,9 +303,23 @@ pub(super) fn golden_run_under(
         home_dir,
         weights,
     };
-    search_covered_half(query, target, loaded, &ctx)
+    everything_known(query, target, loaded, &ctx)
         .map(|half| half_json(&half))
         .map_err(|e| e.to_string())
+}
+
+/// The answer a search has before it reads any folder, over an index that covers its whole scope: the one
+/// call typing, paging, and a live run all make.
+fn everything_known(
+    query: &SearchQuery,
+    target: &Target,
+    loaded: &LoadedVolume,
+    ctx: &SearchContext<'_>,
+) -> Result<CoveredHalf, SearchError> {
+    let scope = scope_pairs(&target.include_paths, ctx.home_dir, target.namespace);
+    let answer = ground::answer(query, &scope, Some(loaded), &Plan::default(), ctx)?;
+    assert!(answer.answered.is_empty(), "nothing is being read");
+    Ok(answer.half.expect("an index always has an answer"))
 }
 
 /// A covered half as a golden records it.
@@ -336,7 +351,7 @@ fn golden_live_trace(
     let sink = CollectorSearchEventSink::default();
     let mut stream = ResultStream::new(&run, &sink, query);
     stream.announce(SearchPhase::ResolvingCoverage);
-    match covered_half_for_run(query, target, loaded, &ctx) {
+    match everything_known(query, target, loaded, &ctx).map_err(|e| refused_by(e, &target.volume_id)) {
         Ok(half) => {
             stream.add_indexed(half.entries, half.total, half.hidden);
             // The same report a desktop run with nothing to walk ends on.

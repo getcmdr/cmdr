@@ -279,3 +279,116 @@ fn a_folder_size_filter_reads_the_range_before_ranking() {
     );
     assert_eq!(half.total, 1);
 }
+
+// ── Two sources, one answer ──────────────────────────────────────────
+
+/// Some of a volume's rows, as a source of its own: the rest is somebody else's to answer for.
+struct Part<'a> {
+    whole: &'a SearchIndex,
+    left_out: RowSet,
+}
+
+impl SearchRows for Part<'_> {
+    fn arena(&self) -> &SearchIndex {
+        self.whole
+    }
+    fn path_prefix(&self) -> &str {
+        MOUNT
+    }
+    fn resolve_scope(&self, index_paths: &[&str]) -> Result<Vec<Option<i64>>, SourceError> {
+        Ok(vec![None; index_paths.len()])
+    }
+    fn left_out(&self) -> Option<&RowSet> {
+        Some(&self.left_out)
+    }
+}
+
+impl DirSizeSource for Part<'_> {
+    fn in_range(&self, min: Option<u64>, max: Option<u64>) -> Result<HashMap<i64, u64>, SourceError> {
+        let folders = (0..self.whole.len()).filter(|&row| self.whole.is_directory(row));
+        Ok(folders
+            .map(|row| (self.whole.id(row), self.whole.id(row) as u64 * 100))
+            .filter(|(_, size)| min.is_none_or(|m| *size >= m) && max.is_none_or(|m| *size <= m))
+            .collect())
+    }
+    fn of(&self, ids: &[i64]) -> Result<Vec<Option<u64>>, SourceError> {
+        Ok(ids.iter().map(|id| Some(*id as u64 * 100)).collect())
+    }
+}
+
+#[test]
+fn two_halves_merged_answer_as_one_source_would() {
+    // Every row has a date and a size of its own, so there's one right order. 7 folders, each in the one
+    // before it, and 40 files to a folder.
+    let mut rows = vec![(ARENA_ROOT_ID, 0, String::new(), true, None, None)];
+    for id in 2..=288_i64 {
+        let is_folder = (id - 2) % 41 == 0;
+        let parent = if id == 2 {
+            ARENA_ROOT_ID
+        } else {
+            (id - if is_folder { 41 } else { (id - 2) % 41 }).max(2)
+        };
+        let stem = ["report", "my report", "notes.txt", "Report"][id as usize % 4];
+        let changed = 1_000 + (id as u64 * 7_919) % 100_003;
+        rows.push((
+            id,
+            parent,
+            format!("{stem} {id}"),
+            is_folder,
+            (!is_folder).then_some(id as u64 * 100 + 1),
+            Some(changed),
+        ));
+    }
+    let rows: Vec<_> = rows
+        .iter()
+        .map(|(id, parent, name, folder, size, at)| (*id, *parent, name.as_str(), *folder, *size, *at))
+        .collect();
+    let whole = arena_of(&rows, 1);
+    let folder_paths = (0..whole.len())
+        .filter(|&row| whole.is_directory(row))
+        .map(|row| crate::arena::reconstruct_path_from_index(&whole, whole.id(row)));
+    let weights = ImportanceWeights::from_map(folder_paths.zip([0.0, 0.9, 0.1, 0.5, 0.3, 1.0, 0.7, 0.2]).collect());
+    let ctx = SearchContext::for_test(&weights);
+    let part = |keeps: &dyn Fn(usize) -> bool| {
+        let mut left_out = RowSet::default();
+        (0..whole.len())
+            .filter(|&row| !keeps(row))
+            .for_each(|row| left_out.insert(row));
+        Part {
+            whole: &whole,
+            left_out,
+        }
+    };
+    let all = part(&|_| true);
+    let (one, other) = (part(&|row| row % 3 == 0), part(&|row| row % 3 != 0));
+
+    let mut queries = Vec::new();
+    for pattern in ["report", "*", "t"] {
+        for sort_by in [None, Some(SearchSort::Size), Some(SearchSort::Modified)] {
+            for limit in [7, 10_000] {
+                let mut query = query(pattern);
+                query.sort_by = sort_by;
+                query.limit = limit;
+                queries.push(query.clone());
+                query.min_size = Some(9_000);
+                queries.push(query.clone());
+                query.count_only = true;
+                queries.push(query);
+            }
+        }
+    }
+    for query in queries {
+        let ask = |part: &Part<'_>| search_covered(part, part, &query, &[], &ctx).expect("a search");
+        let expected = ask(&all);
+        let merged = ask(&one).merge(ask(&other), &query, MOUNT, &ctx);
+        assert_eq!(merged.total, expected.total, "{query:?}");
+        assert_eq!(merged.hidden, expected.hidden, "{query:?}");
+        let rows = |half: CoveredHalf| {
+            half.entries
+                .into_iter()
+                .map(|entry| (entry.path, entry.size))
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(rows(merged), rows(expected), "{query:?}");
+    }
+}

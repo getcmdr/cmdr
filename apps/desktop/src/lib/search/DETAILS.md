@@ -725,12 +725,13 @@ land in the store and never reach the screen.
 
 **The ending is what fills the pane, because a walk can't be widened mid-flight.** `ResultStream` takes its row cap from
 the query it STARTED with (the dialog's `limit: 30`) while `match_count` keeps climbing, so a handed-off walk streams 30
-rows under a toast counting thousands. Everything the walk reads lands in the index on the way, so `takeSettled` asks
-the index for the whole set and replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast
-disagree by however much the walk has found; both numbers are true, and the gap closes at the end.
+rows under a toast counting thousands. The backend keeps everything the walk reads for a while
+(`apps/desktop/src-tauri/src/search/DETAILS.md` § What a read finds), so `takeSettled` asks for the whole set and
+replaces the snapshot's rows (`snapshot-fill.ts`). Until it ends, the pane and the toast disagree by however much the
+walk has found; both numbers are true, and the gap closes at the end.
 
-❗ **The top-up only ever ADDS.** An index that hasn't caught up with the walk it just finished answers with fewer rows
-than the pane is showing, and applying that would take files off a screen the user is selecting from.
+❗ **The top-up only ever ADDS.** A walk too big to keep in memory, or one stopped by its drive leaving, can answer with
+fewer rows than the pane is showing, and applying that would take files off a screen the user is selecting from.
 `fillSnapshotFromIndex` drops any answer no bigger than what's there.
 
 ## Snapshot store

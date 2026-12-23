@@ -1,12 +1,13 @@
 # Network scanner (SMB/MTP)
 
 The `Volume`-trait BFS scanner for SMB and MTP shares, over the SAME `Volume::list_directory` the live pane uses.
-Everything downstream of `EntryRow` is reused unchanged; only discovery and stat'ing differ from the local guarded
-walker, and no walk here names a backend.
+Everything downstream of `EntryRow` is reused; only discovery and stat'ing differ from the local guarded walker, and no
+walk here names a backend.
 
 `mod.rs` holds `VolumeScanError` plus the round-trip disciplines all three walks share; `full_scan.rs` the fresh BFS,
-`reconcile_scan.rs` the same walk diffing against the DB, `cover_scan.rs` the SCOPED search-driven walk; `scan_pace.rs`
-the per-volume paced listing budget, `system_dirs.rs` the non-recursed NAS dirs and the exclusion-list stamp.
+`reconcile_scan.rs` the same walk diffing against the DB, `cover_scan.rs` the SCOPED cover walk, `ground_read.rs` the
+same, unwritten; `scan_pace.rs` the per-volume paced listing budget, `system_dirs.rs` the non-recursed NAS dirs and the
+exclusion-list stamp.
 
 ## Must-knows
 

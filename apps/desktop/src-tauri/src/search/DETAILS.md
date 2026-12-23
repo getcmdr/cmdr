@@ -410,22 +410,22 @@ to return partial results from.
 
 ## A live search (`execute/live_run.rs::run_live_blocking`, `live.rs`)
 
-The milestone the whole coverage concept was built for: on a folder the index doesn't cover, a search **walks it**
-rather than reporting a gap. `docs/specs/unindexed-search-plan.md` is the plan; this is what landed.
+On a folder the index doesn't cover, a search **reads it** rather than reporting a gap, and keeps what it found in
+memory (`ground.rs`, § What a read finds below). ❌ It never writes to the drive index: a folder the index leaves out
+has to stay out, and a search that wrote rows for it would put it back.
 
-Three files, split along what a run decides before it emits anything: `execute.rs` routes (`resolve_target`) and owns
-the covered half both paths share; `execute/coverage.rs` holds the coverage model (`CoverageQuestion`,
-`UnreadableGround`, `coverage_of`, `coverage_scopes`, `coverage_kind`, `arena_for_coverage`), which is decided against
-the index alone and says nothing about reporting; `execute/live_run.rs` is the run itself (`start_live`,
-`run_live_collected`, `run_live_blocking`, `groundwork`, `wait_for_the_other_walk`, `StallWatch`). `start_live`,
-and `run_live_collected` re-export through `execute` so callers keep one path. The folded `LiveAnswer` is `cmdr-search`'s (`run/answer.rs`), the wait budgets `cmdr-agent-tools`'; `apps/desktop/src-tauri/src/tools/hosted/live_search.rs` answers the agent tools' `LiveSearch` seam over `run_live_collected`.
+`execute.rs` routes (`resolve_target`) and answers without reading; `execute/coverage.rs` holds the coverage model
+(`CoverageQuestion`, `UnreadableGround`, `coverage_of`, `coverage_scopes`, `coverage_kind`, `arena_for_coverage`), which
+is decided against the index alone and says nothing about reporting; `execute/live_run.rs` is the run itself
+(`start_live`, `run_live_collected`, `run_live_blocking`, `groundwork`). `start_live` and `run_live_collected` re-export
+through `execute` so callers keep one path. The folded `LiveAnswer` is `cmdr-search`'s (`run/answer.rs`), the wait
+budgets `cmdr-agent-tools`'; `apps/desktop/src-tauri/src/tools/hosted/live_search.rs` answers the agent tools'
+`LiveSearch` seam over `run_live_collected`.
 
 ### The shape
 
 1. **Ask what's uncovered** — `Index::coverage(volume, scope, Listing)` per scope path, merged. Frontier roots plus the
-   directories nothing will walk, plus a `CoverageToken` naming the state of the index the answer describes, plus which
-   of those roots another walk is covering right now (`being_walked`), and how far those walks have got
-   (`walk_pulse`).
+   directories nothing will walk, plus a `CoverageToken` naming the state of the index the answer describes.
 
    `UnreadableGround` keeps the four "nothing will walk this" lists apart exactly as the index does
    (`crates/cmdr-index`'s `UnreadableCause`, canonically `indexing/store/DETAILS.md` § "What coverage needs"):
@@ -444,57 +444,75 @@ and `run_live_collected` re-export through `execute` so callers keep one path. T
    ground needs ("nothing for you to do, Cmdr comes back to it") is a footnote under the two lists, not a third one
    beside them.
 2. **Load the arena** — after step 1, deliberately (below).
-3. **The covered half** — `search_covered_half` (the seam's `seam::search_covered` over an `IndexSource`), the
-   identical engine pass `run_blocking` runs. The frontier is exactly
-   the ground the arena has nothing to say about, so an unfiltered pass over the scope IS the covered half; nothing
-   enumerates covered subtrees.
-4. **Walk the rest** — `Index::cover(volume, frontier, Listing, token)`, called through the drive-release gate
-   (`StartKind::SearchCover`: the call holds the volume's ticket, and a drive an unmount is taking down isn't walked, so
-   the run answers as for an unmounted drive; `file_system/volume/DETAILS.md` § "One release, one start"), batches
-   judged by the same `CompiledQuery` an
-   arena row gets plus the same `ExcludeRules` (`excludes.rs`), streamed out through `ResultStream`.
-5. **A terminal event**, with what the run could not answer for.
+3. **Plan the rest** (`ground::with_reads`): each frontier folder is in memory, or in a read that's going on, which this
+   run joins, or nobody's, and then a read starts (`Index::read_ground`, through the drive-release gate as
+   `StartKind::SearchCover`: the call holds the volume's ticket, and a drive an unmount is taking down isn't read, so the
+   run answers as for an unmounted drive; `file_system/volume/DETAILS.md` § "One release, one start").
+4. **Answer with what there is** (`ground::answer`): the index's rows and memory's, ranked as one list. The index half
+   is the identical engine pass `run_blocking` runs, and nothing enumerates covered subtrees: the frontier is exactly
+   the ground the arena has nothing to say about.
+5. **Follow the reads** (`live::follow`): what they find is judged by the same `CompiledQuery` an arena row gets plus the
+   same `ExcludeRules` (`excludes.rs`), and streamed out through `ResultStream`.
+6. **A terminal event**, with what the run could not answer for.
 
-Steps 1–3 are one repeatable unit (`groundwork`), because nothing has been emitted by the end of them. That is what
-lets a run which would answer with NOTHING AT ALL wait instead: no rows and no count from the index, and every frontier
-root already claimed by a walk in flight (`another_walk_owns_the_whole_answer`). Only one walk may have a patch of
-ground (`cover/live/mod.rs`), so such a run has nothing to show and nothing it may walk; it used to finish on the spot
-reading as "no files found", under a note promising the files would turn up in a moment. It now waits for that walk
-(`wait_for_the_other_walk`: the COVERAGE question only, 200 ms apart), then redoes the groundwork once and answers
-from what the walk wrote. That redo catches the arena up on a token mismatch without consulting the walk mark
-(`AfterAnotherWalk::Yes`): a run that watched a walk end knows rows landed, and the mark is a global one-shot somebody
-else may have taken.
+A read is joined BEFORE it's looked at, in one lock, so nothing falls between what step 4 shows and what step 5 hears.
 
-**The wait ends early on a walk that has STOPPED, never on a clock.** A walk is bounded, but the bound scales badly: a
-share that stopped answering fails one listing per 120 s `LIST_TIMEOUT`, and a share the user is browsing drops the walk
-to one listing in flight (`network_scanner/scan_pace.rs`), so 32 consecutive failures serialize into roughly an hour,
-times the number of frontier roots. So each poll reads `CoverageQuestion::walk_pulse` — the directory reads the walks
-holding this ground have STARTED (`lifecycle/cover/live/DETAILS.md` § "The pulse of a walk") — and `StallWatch` gives up
-after `OTHER_WALK_STALL` (30 s) without a single one.
+A search whose folders a read is already on shows what that read has found and gets the rest as it comes: ❌ it never
+waits for the read to end, and never reads the same folder beside it.
 
-Why 30 s is defensible: one read may legitimately take the full 120 s timeout, but a cover walk keeps up to 64 listings
-in flight, so a healthy walk keeps STARTING reads while a slow one is outstanding. A walk that starts none for 30 s is
-one whose concurrency has collapsed onto a mount that isn't answering. ⚠️ The give-up is deliberately not a new state:
-the run `break`s out with no walk, which sets the same `unwalkable` flag a volume nobody can walk sets, so it answers
-with what it has as `WalkEnding::Interrupted` — a lower bound, in the words the UI already has. It does NOT stop the
-other walk, whose rows still land in the index for the next search. `execute/tests/stalled_walk.rs` pins all of it;
-`StallWatch` takes its clock as an argument, so the 30 s is tested at full size.
+The folder a read starts from belongs to exactly one half. A read reports a folder's contents, so a root the index has
+no row for is reported by the read itself (`GroundRoot::known`), or it would be the one entry neither half emits: a
+scope root matches its own query as readily as anything under it. A root the index has a row for is the index's.
 
-❌ Not when the index answered with something: those rows are worth showing now, and holding them back for somebody
-else's frontier would break Decision 11's promise that a refined query keeps what its predecessor covered. That run
-reports `still_covering`, which is true for it.
+`run_blocking` (the index-only door) takes the same plan from `ground::from_memory`: it starts and joins nothing, and
+takes a read that's going on as far as it has come. That's what search-as-you-type answers from.
 
-The partition covers the frontier ROOT itself, not only what's inside it. A walk reports a directory's contents, so a
-frontier root the index had no row for would be the one entry neither half emits — and a scope root matches its own
-query as readily as anything under it (the arena's include filter passes an entry that IS an include root). So
-`lifecycle/cover/` emits a root it had to materialize, once, before its listing. A root the index already held belongs to the
-covered half instead, which is why it isn't emitted twice.
+### What a read finds (`ground.rs`)
+
+One `Ground` per read: its entries as an arena like the index's own, which folders it has listed, which it couldn't
+read, and the runs that follow it. Every search asks the coverage question first and comes here only for the frontier,
+so the index takes over the moment it has listed a folder.
+
+- **Decision: a store of what's on disk, per volume and process-wide**, ❌ never of a query's results or a window's.
+  Each query filters it for itself, so two windows or an agent and a person share a read and never see each other's
+  matches, and the next letter typed, "Show all", the next page, and going back to a result are searches like any other.
+  A store of results would answer none of those but the one query it came from.
+- **One read per folder.** Deciding what to read is one search at a time per volume (`plan::one_at_a_time`). Followers
+  hear a read over bounded channels, so a read keeps to the pace of its slowest follower, and it stops when the last one
+  leaves: nothing is written down, so nobody is left to read for.
+- **A stopped read isn't lost.** What it listed answers, and the next search reads only the folders it didn't get to
+  (`Piece::inside`). A search that comes right behind the stop waits for it, one second at most.
+- **A search of the parent of a folder that was read** shows that folder's rows at once and passes over them when its own
+  read comes by (`Plan::passed_over`).
+- **How big**: `MAX_KEPT_ROWS` over all volumes, about what one arena of a big boot disk takes (~60 bytes a row). The
+  oldest finished reads go first. A read that's bigger than all of it by itself still shows everything it finds, and
+  isn't kept, so the next search reads again.
+- **When it goes**: with the arenas, 30 s after the dialog closes or an agent has its answer
+  (`volumes::drop_when_idle`). A read still going on is spared then, since a pane or an agent waits on it, and its own
+  end arms the drop again. A volume that's unregistered, unmounted, or forgotten takes its reads along, and a read
+  remembers the volume it was made on (a `Weak`), so a stick that comes back under the same id starts fresh. ❌ A new
+  search doesn't drop anything: refining is the case the store exists for.
+
+**Which half answers for a row both have** (`ground/answer.rs`). The index can hold rows under an unlisted folder (a
+verification pass, an interrupted scan). Where a folder was read whole, the read is newer and the index's rows in it
+are left out, so a file that's gone goes with them. Where it was read in part, the index keeps its rows and the read's
+copies are left out. The folder's own row is the index's if it has one. `ground/tests.rs` holds random orders of
+searches, stops, and index writes to "each file exactly once".
+
+**Folder sizes** count what was read: a folder read whole has the sum of what's in it (a hardlinked file once), and so do
+the index's folders above it.
+
+**A file that went since** is dropped from the answer on the boot disk, where the index's own arena follows changes too:
+the rows about to be shown are looked up on disk (`leave_out_what_went`, 300 ms at most). Elsewhere a row stays until
+the read is done again, like the rows of any arena there, and acting on it answers "not found". A NEW file in a folder
+that was read is found by the next read, not before: nothing watches those folders.
 
 ### Decision 12: the arena and the coverage answer have to be in step
 
-A coverage answer that calls a subtree covered is a **promise the arena holds its rows**. A walk that wrote rows behind
-the arena breaks that promise, and the break is silent: the same query, run again, prunes the ground it just walked and
-returns FEWER results than the first time. `execute/tests/live_e2e.rs` pins it (and fails with an empty list if
+A coverage answer that calls a subtree covered is a **promise the arena holds its rows**. An index that listed a folder
+behind the arena breaks that promise, and after a search showed what's in that folder the break is silent: it isn't
+frontier any more, so memory isn't asked, the arena doesn't have it, and the same query returns FEWER results than the
+first time. `execute/tests/live_e2e.rs` pins it (and fails with an empty list if
 `arena_for_coverage` is reduced to a plain `ensure_volume`).
 
 Two mechanisms, both load-bearing:
@@ -502,16 +520,15 @@ Two mechanisms, both load-bearing:
 - **The order.** Coverage is asked BEFORE the arena is loaded, so an arena whose load STARTED after the answer was taken
   holds every row it calls covered, whatever else landed meanwhile. That is the actual invariant, and it is causal: the
   answer read rows committed before it returned, and the load reads rows after that.
-- **The walk mark plus the freshness test.** `volumes::mark_walked_behind` is set when a walk starts and again on every
-  batch (`live::drive_walk`), so a walk still running re-marks whatever a query consumed. The catch-up (below) runs only
-  when the mark is set AND the arena can't honor the answer. Without the freshness test, every query after any walk pays
-  one; without the mark, a boot disk — whose background indexer moves the token several times a second — would pay one
+- **The mark plus the freshness test.** `volumes::mark_shown_beyond` is set by every search that had a frontier: it showed
+  rows the index may take over at any moment (`volumes/shown_beyond.rs`). The catch-up (below) runs only when the mark is set AND the arena can't
+  honor the answer. Without the freshness test, every query after such a search pays one; without the mark, a boot disk — whose background indexer moves the token several times a second — would pay one
   in front of nearly every search. What's left uncovered is ordinary index lag, which search has always had.
 
 **Decision: catch the arena up, don't rebuild it.** `volumes::catch_up_volume` appends the rows CREATED since the arena
 was read (`index::catch_up_search_index`: the rows with an id past its highest) and restamps its token and read instant.
-It replaced a full reload, and the numbers are why: on a boot disk nearly every agent search walks a few frontier roots
-(three per search on David's machine, writing zero rows), so nearly every search after the first paid a 1.2–1.5 s read
+It replaced a full reload, and the numbers are why: on a boot disk nearly every agent search has a few frontier roots
+(three per search on David's machine), so nearly every search after the first paid a 1.2–1.5 s read
 of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400 rows in under a millisecond
 (`docs/notes/performance/search-arena-reload-2026-09-27.md`). Why it's enough:
 
@@ -519,7 +536,7 @@ of all 6.3 M rows and a peak ~450 MiB higher, where the catch-up reads 0–2,400
   climbs within a process; the coverage token rests on the same property, with the same restart edge (`cmdr-index`'s
   `read/DETAILS.md` § "The freshness token"). A process restart drops every arena, and an in-process destructive forget
   drops the affected one before any replacement database can be searched.
-- **Created rows are the half the promise needs.** A row a walk DELETED or UPDATED stays as the arena read it: a stale
+- **Created rows are the half the promise needs.** A row the index DELETED or UPDATED stays as the arena read it: a stale
   extra result or a stale size, never a missing one, which is the lag background indexing leaves in any warm arena
   (Accepted difference 6). The background refresh in `get_loaded` still rebuilds a stale arena whole, 30 s apart, while
   the dialog stays open.
@@ -555,7 +572,7 @@ an empty list if the catch-up appends nothing.
 another thread was ALREADY building when the answer was taken. The freshness test catches that and catches it up, which
 runs by this call under the load gate, so a warm arena can't slip through. What's left is an arena dropped between the
 two, whose replacing cold load can be donated the same way and is served unchecked. It takes an arena drop landing
-between one search's `ensure_volume` and its catch-up, on a volume a walk is writing to.
+between one search's `ensure_volume` and its catch-up, on a volume the index is writing to.
 
 ### Decision 11: superseding is not cancelling
 
@@ -565,38 +582,28 @@ registry's: every dialog start carries an `order` (`RunOrigin::Dialog { order }`
 smaller or equal one. Two starts can reach the registry in either order (each builds its query and installs listeners
 first, and commands run concurrently), so a run arriving after a later question starts out superseded. Deciding by
 arrival once silenced the run the dialog was watching, which then sat in `resolvingCoverage` for good. The old run stops
-emitting; its walk keeps running, and its driver keeps DRAINING — the walk's channel is bounded, so a run that stopped reading would park the
-walk it isn't allowed to stop, and the arena mark has to keep pace with rows it's still writing. The ground it already
-covered comes back to the next query from the index, not from a replay buffer.
-
-Ground a live walk already holds is reported as `still_covering` rather than walked twice (one walk per patch of
-ground, `lifecycle/cover/live/mod.rs`); those rows reach the same index, so it means "these arrive a bit later" — for a run
-that has other ground to show. A run whose WHOLE scope is somebody else's waits for it instead of saying that (step 1
-above): with nothing to show and nothing to walk, "a bit later" would have meant "not in this run".
+emitting and goes on following its reads, so the refined query joins them where they are instead of starting over
+(`ground::with_reads`). It lets go once they end or it's cancelled.
 
 Superseding is scoped by `RunOrigin`, because it only makes sense for an asker that RETYPES. The dialog is one such
 asker; an MCP call is not. So a `Dialog` run supersedes the dialog's previous run and nothing else, and closing the
 dialog (`cancel_dialog_runs_except`) stops only the dialog's. Without the split, an agent's search would have emptied a
-person's mid-type, and a person closing the dialog would have cancelled an agent's walk out from under its caller.
+person's mid-type, and a person closing the dialog would have cancelled an agent's search out from under its caller.
 Only `cancel_all_live_runs` (app quit) reaches every origin.
 
 The one-shot fold, the terminal events, and what a live row can't carry: `live/DETAILS.md`.
 
-### Why the walk handle never leaves its thread
-
-`CoverWalk` owns a `Receiver`, so it's `!Sync`. `drive_walk` gives it to a thread whose only job is blocking on it and
-forwarding, while the run's own loop waits on a channel with a deadline — which is what lets it flush on the interval
-and notice a cancel without polling. Cancelling goes through the `CancellationToken` the run handed `Index::cover`.
 ### Which ground the answer came from (`CoverageKind`)
 
-Beside the ending, the terminal answer says whether the run needed a walk at all: `Covered` (empty frontier), `Live`
-(every scope root was ITSELF a frontier root, so nothing was covered) or `Mixed`. Derived by the pure `coverage_kind`
-from the coverage question alone, so it describes the QUESTION rather than how far the run got — a cancelled run over
+Beside the ending, the terminal answer says whether the run needed a read at all: `Covered` (the index and memory had
+all of it), `Live` (every scope root was ITSELF a folder neither had) or `Mixed`. Derived by the pure `coverage_kind`
+from the plan alone, so it describes the QUESTION rather than how far the run got — a cancelled run over
 half-covered ground is still `Mixed`, and `WalkEnding` says the rest.
 
 It exists to be counted: "how often does a search still have to walk" is the measure of this whole effort, and the
 frontend ships it as the `coverage` prop on `search_used` (`analytics/DETAILS.md` § "The search events, in detail").
 Nothing branches on it, which is why it's a field on the coverage report rather than a second signal.
+
 ### There is no way to turn live walking off
 
 Search is a deliberate action and a walk is what it means, so ❌ don't add a setting, a per-drive opt-out, or a "search
@@ -622,46 +629,36 @@ found later belongs here. Each item names its canonical doc rather than restatin
    alone; results are capped, so at the boundary a different order is a different visible set, and the completion
    re-rank reorders what survived without recovering what the cap dropped: `src/lib/search/DETAILS.md`
    (`rankLiveResults`).
-5. **Directory size filters behave differently.** A walked directory has no `dir_stats` row yet, so a "folders over
-   100 MB" filter returns a different set than the indexed run: § Directory size filters and `sortBy` above.
+5. **Directory size filters behave differently while a folder is being read.** What it holds isn't known until the read
+   ends, so a "folders over 100 MB" filter shows none of its folders in that run. The same search afterwards does.
 6. **A covered-but-stale subtree is trusted, not re-walked.** A volume disconnected while its watcher was down can
-   return a deleted file until `reconcile/` catches up. It applies equally to indexed and walk-covered volumes, since
-   both are watched, so it is a property of the index rather than a gap between the two:
-   `crates/cmdr-index/src/indexing/read/DETAILS.md` § The descent rule, and
-   `crates/cmdr-index/src/indexing/watch/DETAILS.md` for why walk-written coverage carries no expiry.
-7. **The walk indexes what the user will never see in results.** `excludeSystemDirs` is a MATCH-time filter, so a live
-   search of `~/projects` walks and writes every `node_modules` and `.git` under it. That is the multiplier on "a
-   search of an unindexed drive can take minutes", and it is deliberate:
+   return a deleted file until `reconcile/` catches up: `crates/cmdr-index/src/indexing/read/DETAILS.md` § The descent
+   rule. A folder a search read is trusted until the store lets go of it: § What a read finds above.
+7. **A search reads folders the user will never see in results.** `excludeSystemDirs` is a MATCH-time filter, so a live
+   search of `~/projects` reads every `node_modules` and `.git` under it. That is the multiplier on "a search of an
+   unindexed drive can take minutes", and it is deliberate, since the next search may lift the filter:
    `crates/cmdr-index/src/indexing/scanner/DETAILS.md`.
-8. **Media, OCR, and semantic search stay empty.** The walk writes the drive index only, never `media_index`, so photo
-   and OCR search over walked-but-unindexed ground returns nothing. The existing `search.imageResults.notIndexed` copy
-   is what signals it.
+8. **Media, OCR, and semantic search stay empty** on ground only searches have read: `media_index` reads the drive index,
+   and a search doesn't write there. The existing `search.imageResults.notIndexed` copy is what signals it.
 9. **A walk that ran to completion can still be short.** Ground the walker abandoned rides alongside the ending rather
    than inside it: `live/DETAILS.md` § Terminal states.
 10. **A size filter treats hardlinks differently live than indexed.** A walk emits each entry's OWN size, before
     hardlink dedup, because that is what a listing shows; the index stores the deduplicated size, `NULL` for the 2nd+
-    link. So "files over 1 MB" keeps a hardlinked duplicate in a live result and drops it from an indexed one. Bounded
+    link. So "files over 1 MB" keeps a hardlinked duplicate on ground a search read and drops it from an indexed one. Bounded
     (multiply-linked files under a size bound only) and the live answer is the truthful one, so ❌ don't "fix" it by
     teaching the walk to dedupe.
-11. **The master-switch settings note is deliberately inaccurate** once a search has written coverage:
-    `src/lib/settings/sections/DETAILS.md`.
-12. **A live count-only search can count a file twice.** The row path dedupes a walked entry against the rows already
-    emitted, bounded by the result cap; a count has no such bound, so a file that is BOTH in the arena and inside a
-    frontier subtree is counted by each half. It takes rows under an unlisted directory to happen at all (a
-    verification pass, or an interrupted walk), and the row path is unaffected.
-13. **A non-virgin frontier root's newly found rows arrive one search late.** The local repair path
-    (`lifecycle/cover/mod.rs::repair_non_virgin`) writes through the serial reconcile, which takes no live consumer, so
-    rows it ADDS appear on the next query rather than this one. Rare (it takes an FSEvents verification pass writing
-    children under a directory nothing listed), and the arena mark is what makes "the next query" true.
-14. **Ground another walk holds answers narrower, and says so.** One walk per patch of ground, so a run with index rows
-    of its own answers with the covered half and reports `still_covering`; those rows reach the index and the next
-    search picks them up: § Decision 11 above.
-15. **A volume mid-full-scan is not walked at all.** The scan owns the writer and is covering that ground anyway, so
-    the search answers from what the index already holds and reports that it is waiting on another walk:
-    `lifecycle/cover/DETAILS.md`.
+11. Retired: the settings note that indexing off keeps no index is accurate, since a search writes none.
+12. **A count while a folder is being read can count a file twice** when the index has rows under a folder it never listed
+    (a verification pass, an interrupted scan) AND the index gains more of them mid-read. The rows it had when the search
+    began are passed over by path (`Answer::answered`), and the next count is exact.
+13. Retired: rows found under a folder the index half knew arrive in the run that finds them.
+14. Retired: a search joins a read that's going on instead of answering without it.
+15. **A volume mid-full-scan is not read at all.** The scan is covering that ground anyway, so the search answers from
+    what the index and memory hold and says it's a lower bound (`WalkEnding::Interrupted`):
+    `crates/cmdr-index/src/indexing/lifecycle/cover/DETAILS.md`.
 16. **A broad query answers on a fully indexed scope and fails the whole RUN on one with any frontier.** The arena
-    evaluator allows a query that narrows nothing below 100k rows; the live evaluator refuses outright, and refusing
-    takes the run with it, deliberately (answering from the index alone over uncovered ground is the
+    evaluator allows a query that narrows nothing below 100k rows; the live evaluator refuses outright where a folder
+    would have to be read, and refusing takes the run with it, deliberately (answering from the index alone over uncovered ground is the
     confident-looking half-answer this path exists to remove). The starkest item in this register, and the one a user
     is most likely to read as a bug: § The compiled query below.
 

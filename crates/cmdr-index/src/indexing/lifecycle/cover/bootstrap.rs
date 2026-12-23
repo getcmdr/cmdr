@@ -140,10 +140,10 @@ pub(crate) fn context_for_walk(
 }
 
 /// What the bootstrap needs to know about a volume before it can index it.
-pub(super) struct WalkableVolume {
-    root: AppPathBuf,
-    pub(super) kind: IndexVolumeKind,
-    inodes_trustworthy: bool,
+pub(in crate::indexing) struct WalkableVolume {
+    pub(in crate::indexing) root: AppPathBuf,
+    pub(in crate::indexing) kind: IndexVolumeKind,
+    pub(in crate::indexing) inodes_trustworthy: bool,
 }
 
 /// Classify a volume by how its ground gets read, or say why nothing can read it.
@@ -159,7 +159,7 @@ pub(super) struct WalkableVolume {
 /// classified that way walks correctly over the `Volume` trait; classifying it as
 /// local instead would point the guarded walker at syscalls that block for
 /// minutes, and refusing it outright would make a search of it silently wrong.
-pub(super) fn walkable_volume(volume_id: &str) -> Result<WalkableVolume, NoCoverContext> {
+pub(in crate::indexing) fn walkable_volume(volume_id: &str) -> Result<WalkableVolume, NoCoverContext> {
     if volume_id == ROOT_VOLUME_ID {
         // The boot disk is APFS (NTFS on Windows), so its inodes are trustworthy. Rooted
         // where `start_indexing` roots it: `/`, or the system drive on Windows.
