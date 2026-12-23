@@ -7,6 +7,7 @@
 //! operation that opened with nothing to journal to (or never opened), and never
 //! fails the operation.
 
+use std::collections::HashMap;
 use std::fs::Metadata;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
@@ -572,21 +573,36 @@ pub(super) fn note_not_rollbackable(scope: &OpScope, reason: NotRollbackableReas
     }
 }
 
-/// Take back the rows this op recorded for `source` and everything under it, for a staged move
-/// whose landing found `final_dest` taken and left `source` alone: those rows name destinations
-/// the move never reached. `staged_rows` says phase 2 staged something for it, so rows MUST have
-/// been recorded: a retraction that took none then matched nothing, and the rows are still
-/// there. `true` only when the rows are surely gone (also with no journal installed); `false`
-/// when the log couldn't say or took none it should have, and the caller then voids the op as it
-/// always did.
-pub(super) fn retract_source(scope: &OpScope, source: &Path, final_dest: &Path, staged_rows: bool) -> bool {
+/// A source whose rows [`retract_sources`] takes back.
+pub(super) struct Unlanded<'a> {
+    pub(super) source: &'a Path,
+    /// Phase 2 staged something for it, so rows MUST have been recorded.
+    pub(super) staged_rows: bool,
+}
+
+/// Take back the rows this op recorded for `unlanded` and everything under them, for a staged move
+/// that left them alone: those rows name destinations under `final_dest` the move never reached.
+/// A retraction that took none for a source with staged rows matched nothing, and the rows are
+/// still there. `true` only when every row is surely gone (also with no journal installed);
+/// `false` when the log couldn't say or took none it should have, and the caller then voids the op
+/// as it always did.
+pub(super) fn retract_sources(scope: &OpScope, unlanded: &[Unlanded<'_>], final_dest: &Path) -> bool {
     let Some(journal) = scope.journal() else { return true };
-    let (dir, name) = journal_split(source);
-    let (volume, _) = scope.local_ids_for(source, Some(final_dest));
-    match journal.retract_source(volume, &dir, &name) {
-        Some(taken) => taken > 0 || !staged_rows,
-        None => false,
+    // One call per volume: a move's sources share one, bar a drive mounted inside another's folder.
+    let mut by_volume: HashMap<&str, Vec<&Unlanded<'_>>> = HashMap::new();
+    for item in unlanded {
+        let (volume, _) = scope.local_ids_for(item.source, Some(final_dest));
+        by_volume.entry(volume).or_default().push(item);
     }
+    let mut all_gone = true;
+    for (volume, items) in by_volume {
+        let sources = items.iter().map(|item| journal_split(item.source)).collect();
+        all_gone &= journal.retract_sources(volume, sources).is_some_and(|taken| {
+            let mut taken = taken.iter().zip(items);
+            taken.all(|(&taken, item)| taken > 0 || !item.staged_rows)
+        });
+    }
+    all_gone
 }
 
 /// The op's terminal header aggregates — planned total, completed items, and

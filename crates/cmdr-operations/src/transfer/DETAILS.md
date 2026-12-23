@@ -26,7 +26,7 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   move renames a whole subtree per call, so on a small move the entire loop fits inside that window. The move's reversal
   is `MoveTransaction::rollback` (per-item recheck, non-clobbering restore) and the engine returns `Cancelled`, so the
   wrapper journals the op canceled rather than done. Pinned by
-  `move_op_tests.rs::a_rollback_clicked_as_the_last_item_lands_puts_the_move_back`. Pre-flight scan, dry-run,
+  `move_interruption_tests.rs::a_rollback_clicked_as_the_last_item_lands_puts_the_move_back`. Pre-flight scan, dry-run,
   disk-space, and bulk-skip filtering stay OUTSIDE the driver, in `copy/mod.rs`.
 - **`move_op/` splits the local move by engine**: `preflight.rs` reads each source once (`../preflight.rs`, plus the
   self-landing probe and the lock) and `dispatch.rs` picks between the engines on `shares_filesystem` (`move_gathered`:
@@ -366,7 +366,25 @@ own partial temp and never records it.
 cancel there left a stray `.cmdr-staging-<op>` folder in the user's destination for good (reproduced 3/3). The engine
 now keeps Phase 4's result, runs Phase 5, and only then propagates. Safe by construction: Phase 3 already renamed the
 staged tree into place, so the folder is an empty shell whichever way Phase 4 ended, and `remove_dir` refuses a
-non-empty directory. Pinned by `move_op_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
+non-empty directory. Pinned by `move_interruption_tests.rs::a_cancelled_cross_fs_move_takes_its_staging_folder_with_it`.
+
+**A staged move that stops before Phase 4 keeps in its history what arrived, and nothing else** (`cross_fs_stop.rs`).
+Phase 2 journals and counts everything while it sits in staging, so the stop works out what never got to the destination
+and takes those rows back in one batch (`journal::retract_sources`):
+
+- **While copying**: everything.
+- **Between two items**: each item it hadn't taken up yet, and what it skipped.
+- **Inside a folder that merges into an existing one**: that folder's files that hadn't been renamed yet. The folder's
+  rename map (`landings`) is filled as the merge goes, a stopped merge's included, so it says which. The op is then
+  noted `DirectoryMerge`, as a finished merge is.
+
+Pinned by
+`move_journal_tests.rs::{a_cross_fs_move_stopped_while_a_folder_merges_keeps_only_the_rows_of_what_landed, a_cross_fs_move_of_many_files_stopped_early_lists_the_few_that_landed}`.
+
+**One cleanup owns the staging tree.** The background removal takes it whole, so the transaction is committed first: two
+removals in one folder on a mounted NAS answer "Resource busy" to each other and leave it standing. The folder is named
+after the operation and made with `create_dir`, so no other move's can be in it. Pinned by
+`move_interruption_tests.rs::{a_stopped_cross_fs_move_leaves_its_staged_files_to_the_one_removal_of_the_folder, a_stopped_cross_fs_move_leaves_another_moves_staging_folder_alone}`.
 
 **The source sweep reports itself.** Phase 4 (`delete_sources_after_move`) emits `Deleting`-phase progress: an opening
 tick at zero before the loop, throttled ticks inside it, and a closing tick at full — the same shape `delete/walker.rs`

@@ -41,7 +41,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
 - **Op ids are UUIDv7 (`new_operation_id`)**, ❌ never v4: only v7 sorts by time.
 - **The journal records what SURVIVES**, whatever the terminal state, never the mid-write partial.
 - **Search spans every `row_role`; retention prunes whole ops only**, ❌ never a `rolling_back` op or its target.
-- **The tree summary moves in its rows' own transaction** (a retraction's too: `retract_source`), written only by the
+- **The tree summary moves in its rows' own transaction** (a retraction's too: `retract_sources`), written only by the
   writer (❌ never an outcome by raw SQL on a built op: the reconcile trusts the summary). A summary failure marks the
   op unbuilt, ❌ never drops a row. A backfill aggregates on its own read connection, ❌ never on the writer thread (it
   would stall a running copy).

@@ -231,13 +231,13 @@ impl OpJournal {
         }
     }
 
-    /// Take back the rows recorded for `source` and everything under it
-    /// ([`OperationJournal::retract_source`]): how many rows went, `None` when the log couldn't
-    /// say. An unjournaled operation has nothing recorded, so it took zero.
-    pub fn retract_source(&self, volume_id: &str, dir: &str, name: &str) -> Option<u64> {
+    /// Take back the rows recorded for `sources` and everything under them
+    /// ([`OperationJournal::retract_sources`]): how many rows went for each, `None` when the log
+    /// couldn't say. An unjournaled operation has nothing recorded, so it took zero.
+    pub fn retract_sources(&self, volume_id: &str, sources: Vec<(String, String)>) -> Option<Vec<u64>> {
         match &self.journal {
-            Some(journal) => journal.retract_source(&self.op_id, volume_id, dir, name),
-            None => Some(0),
+            Some(journal) => journal.retract_sources(&self.op_id, volume_id, sources),
+            None => Some(vec![0; sources.len()]),
         }
     }
 

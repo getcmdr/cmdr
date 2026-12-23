@@ -162,9 +162,9 @@ fn a_move_that_crashed_around_a_staged_retraction_still_ends_not_rollbackable() 
     crashed.left("staged", OpKind::Move, ExecutionStatus::Running, None, false);
     let gone = crashed
         .writer
-        .retract_source(
+        .retract_sources(
             &OperationId::from_wire("staged"),
-            crate::writer::SourceItem::new("v", "/src", "a.txt"),
+            crate::writer::SourceItem::on_volume("v", vec![("/src".into(), "a.txt".into())]),
         )
         .expect("the retraction ran");
     assert_eq!(

@@ -431,7 +431,7 @@ pub(crate) fn verdict_for(
             Reversibility::FullyRollbackable
         }
         // Staged, it also has to take back the rows phase 2 wrote for what it leaves out
-        // (`OpJournal::retract_source`), which an op that requires a rollbackable result does for
+        // (`OpJournal::retract_sources`), which an op that requires a rollbackable result does for
         // a Skip. A kept-both clash would land beside the existing name, which phase 2's rows
         // don't follow, so that one still voids the undo.
         TransferShape::MoveStaged if skips_folder_merges && policy == ConflictResolution::Skip => {

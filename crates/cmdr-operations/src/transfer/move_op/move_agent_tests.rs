@@ -316,8 +316,8 @@ impl OperationJournal for Unconfirmed {
     fn note_not_rollbackable(&self, op_id: &OperationId, reason: NotRollbackableReason) {
         self.0.note_not_rollbackable(op_id, reason);
     }
-    fn retract_source(&self, _: &OperationId, _: &str, _: &str, _: &str) -> Option<u64> {
-        self.1
+    fn retract_sources(&self, _: &OperationId, _: &str, sources: Vec<(String, String)>) -> Option<Vec<u64>> {
+        self.1.map(|taken| vec![taken; sources.len()])
     }
     fn finalize(&self, op_id: &OperationId, inputs: FinalizeInputs) -> FinalizeOutcome {
         self.0.finalize(op_id, inputs)

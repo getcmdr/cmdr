@@ -32,7 +32,9 @@ use super::types::{
     ArchiveSubkind, ExecutionStatus, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
     SearchCoverage, SearchCoverageReason,
 };
-use super::writer::{FinalizeOperation, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter, SourceItem};
+use super::writer::{
+    FinalizeOperation, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter, SourceItem, SourceItems,
+};
 
 /// The per-item observer that journals a managed operation. Sibling to
 /// `OperationEventSink` (UI events), which stays unextended: each operation
@@ -73,18 +75,21 @@ pub trait OperationJournal: Send + Sync {
     /// verdict), and a note always beats the computed eligibility.
     fn note_not_rollbackable(&self, op_id: &OperationId, reason: NotRollbackableReason);
 
-    /// Take back every row recorded for `source` and everything under it, the buffered ones and
+    /// Take back every row recorded for `sources` (each an item's folder and leaf name, spelled as
+    /// a row's source is, all on `volume_id`) and everything under them, the buffered ones and
     /// the durable ones, with their share of the issued counts and of the tree summary. A staged
     /// write records where a file will live, and a Skip met when it lands says it never will.
-    /// Answers how many rows it took back, or `None` when the writer couldn't say they're gone, so
-    /// the caller must treat the op as it would have without a retraction (not rollbackable). A
-    /// caller that knows phase 2 staged something for the source treats `Some(0)` as unconfirmed
-    /// too: a key that matched nothing leaves the rows in place.
+    /// Answers how many rows it took back for each, in the order given, or `None` when the writer
+    /// couldn't say they're gone, so the caller must treat the op as it would have without a
+    /// retraction (not rollbackable). A caller that knows phase 2 staged something for a source
+    /// treats a zero as unconfirmed too: a key that matched nothing leaves the rows in place. One
+    /// pass over the op's rows however many sources: ❌ never call it once per source.
     ///
     /// Safe from any thread: it holds the op's send-order lock, which `record_items` holds across
     /// taking a batch and sending it, so no batch can land after the retraction that should have
     /// covered it.
-    fn retract_source(&self, op_id: &OperationId, volume_id: &str, dir: &str, name: &str) -> Option<u64>;
+    fn retract_sources(&self, op_id: &OperationId, volume_id: &str, sources: Vec<(String, String)>)
+    -> Option<Vec<u64>>;
 
     /// Finalize the operation: compute eligibility from the accumulated
     /// overwrote flags plus `inputs`, apply the per-`row_role` completeness
@@ -452,35 +457,46 @@ impl OperationJournal for WriterJournal {
         accum.noted_not_rollbackable.get_or_insert(reason);
     }
 
-    fn retract_source(&self, op_id: &OperationId, volume_id: &str, dir: &str, name: &str) -> Option<u64> {
-        let source = SourceItem::new(volume_id, dir, name);
+    fn retract_sources(
+        &self,
+        op_id: &OperationId,
+        volume_id: &str,
+        sources: Vec<(String, String)>,
+    ) -> Option<Vec<u64>> {
+        let sources = SourceItem::on_volume(volume_id, sources);
         let order = self.send_order(op_id);
         let _sending = order.lock_ignore_poison();
         // The rows still buffered never reached the writer: drop them here, and their share
         // of what was issued.
-        let buffered = {
+        let mut taken_per_source = vec![0; sources.len()];
+        {
+            let keyed = SourceItems::new(&sources);
             let mut ops = self.ops.lock_ignore_poison();
             let accum = ops.entry(op_id.clone()).or_default();
-            let (gone, kept): (Vec<_>, Vec<_>) = std::mem::take(&mut accum.buffer)
-                .into_iter()
-                .partition(|item| source.covers(item));
-            accum.buffer = kept;
-            for item in &gone {
-                accum.issued.sub(item.row_role, 1);
+            for item in std::mem::take(&mut accum.buffer) {
+                match keyed.covering(&item) {
+                    Some(at) => {
+                        accum.issued.sub(item.row_role, 1);
+                        taken_per_source[at] += 1;
+                    }
+                    None => accum.buffer.push(item),
+                }
             }
-            gone.len() as u64
-        };
+        }
         // The rest are durable by now, or queued ahead of this message.
-        match self.writer.retract_source(op_id, source) {
+        match self.writer.retract_sources(op_id, sources) {
             Ok(taken) => {
                 let mut ops = self.ops.lock_ignore_poison();
                 let accum = ops.entry(op_id.clone()).or_default();
                 accum.issued.sub(RowRole::RollbackUnit, taken.rollback_unit);
                 accum.issued.sub(RowRole::SearchOnly, taken.search_only);
-                Some(buffered + taken.rollback_unit + taken.search_only)
+                for (total, durable) in taken_per_source.iter_mut().zip(taken.per_source) {
+                    *total += durable;
+                }
+                Some(taken_per_source)
             }
             Err(e) => {
-                log::warn!(target: "operation_log", "journal retract_source failed: {e}");
+                log::warn!(target: "operation_log", "journal retract_sources failed: {e}");
                 None
             }
         }
@@ -614,14 +630,29 @@ impl OperationJournal for CapturingJournal {
             .lock_ignore_poison()
             .push((op_id.to_string(), reason));
     }
-    fn retract_source(&self, op_id: &OperationId, volume_id: &str, dir: &str, name: &str) -> Option<u64> {
-        let source = SourceItem::new(volume_id, dir, name);
-        let before = self.items.lock_ignore_poison().len();
-        self.items.lock_ignore_poison().retain(|item| !source.covers(item));
-        let taken = (before - self.items.lock_ignore_poison().len()) as u64;
-        self.retractions
+    fn retract_sources(
+        &self,
+        op_id: &OperationId,
+        volume_id: &str,
+        sources: Vec<(String, String)>,
+    ) -> Option<Vec<u64>> {
+        let sources = SourceItem::on_volume(volume_id, sources);
+        let keyed = SourceItems::new(&sources);
+        let mut taken = vec![0; sources.len()];
+        self.items
             .lock_ignore_poison()
-            .push((op_id.to_string(), volume_id.to_string(), format!("{dir}/{name}")));
+            .retain(|item| match keyed.covering(item) {
+                Some(at) => {
+                    taken[at] += 1;
+                    false
+                }
+                None => true,
+            });
+        let named = sources.iter().map(|source| {
+            let path = format!("{}/{}", source.dir, source.name);
+            (op_id.to_string(), source.volume_id.clone(), path)
+        });
+        self.retractions.lock_ignore_poison().extend(named);
         Some(taken)
     }
     fn finalize(&self, op_id: &OperationId, inputs: FinalizeInputs) -> FinalizeOutcome {

@@ -582,21 +582,22 @@ path holding a STRANGER's file, and since a move's inverse is a restore-move, a 
 duplicate) would carry that stranger's file off to the source.
 
 **A retracted source is rollbackable.** A Skip (or, for an op that requires a rollbackable result, any clash met in
-phase 3) discards the staged copy of a source, and the engine then calls `OpJournal::retract_source` for it: the journal
-takes back every row recorded for that source and everything under it, so nothing names a destination the move never
-reached, and the op stays eligible. The retraction is the writer message `RetractSource` (`src/writer/retract.rs`),
-queued behind the rows already sent, plus a sweep of the journal's own unsent buffer. It runs in ONE transaction with
-its summary change: the rows go, the folders they left empty lose their `operation_tree_dirs` rows (and their parents'
-`child_dirs`), so the summary still equals a from-scratch aggregate. A retracted DIR row can't do that (its folder's
-`self_seq` can't be unset by a delta), so the op's summary goes unbuilt and the next open rebuilds it. The issued counts
-drop by what was taken back, so completeness never reads a retraction as a dropped row. `retract_source` answers `false`
-when the writer couldn't say the rows are gone, and the caller then notes `StagedConflictResolved` as it always did. It
-answers how many rows went, and a caller that staged something for the source treats zero as unconfirmed too (a key that
-matched nothing leaves the rows). Any thread may call it: a per-op send-order lock is held across `record_items`' taking
-a batch and sending it and across a retraction's sweep and send, so no batch lands after the retraction that should
-cover it. Without a retraction (an op that doesn't require a rollbackable result) those rows still name the naive final
-path, so history and name search for such an operation point at a location the file isn't at, and the not-rollbackable
-flag keeps that from doing harm.
+phase 3) discards the staged copy of a source, and a staged move that stops leaves behind whatever never arrived. The
+engine then calls `OpJournal::retract_sources` for them, in one batch: the journal takes back every row recorded for
+each source and everything under it, so nothing names a destination the move never reached, and the op stays eligible.
+The retraction is the writer message `RetractSources` (`src/writer/retract.rs`), one pass over the op's rows however
+many sources it names (a canceled selection can leave thousands), queued behind the rows already sent, plus a sweep of
+the journal's own unsent buffer. It runs in ONE transaction with its summary change: the rows go, the folders they left
+empty lose their `operation_tree_dirs` rows (and their parents' `child_dirs`), so the summary still equals a
+from-scratch aggregate. A retracted DIR row can't do that (its folder's `self_seq` can't be unset by a delta), so the
+op's summary goes unbuilt and the next open rebuilds it. The issued counts drop by what was taken back, so completeness
+never reads a retraction as a dropped row. `retract_sources` answers `None` when the writer couldn't say the rows are
+gone, and the caller then notes `StagedConflictResolved`. Otherwise it answers how many rows went per source, and a
+caller that staged something for the source treats zero as unconfirmed too (a key that matched nothing leaves the rows).
+Any thread may call it: a per-op send-order lock is held across `record_items`' taking a batch and sending it and across
+a retraction's sweep and send, so no batch lands after the retraction that should cover it. Without a retraction (an op
+that doesn't require a rollbackable result) those rows still name the naive final path, so history and name search for
+such an operation point at a location the file isn't at, and the not-rollbackable flag keeps that from doing harm.
 
 ### Provenance — initiator threads through every write-start command
 

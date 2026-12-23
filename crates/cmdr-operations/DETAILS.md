@@ -1925,9 +1925,9 @@ M8a.
 - **`requires_rollbackable`** makes every act that would end the undo a refusal BEFORE it's made (invariant 9 of
   `docs/specs/agent-access-tools-plan.md`). Phase 3 of a staged move (`cross_fs.rs`) meets a clash born after the check:
   it leaves the source out (`leave_staged_source`: the staged copy goes, Phase 4 keeps the original) and TAKES BACK the
-  rows phase 2 journaled for it (`journal::retract_source`, `cmdr-operation-log` DETAILS § "A staged write records where
-  the file will LIVE"), so a Skip stays rollbackable (a retraction that took zero rows for a source phase 2 staged a
-  file for matched nothing, so it counts as unconfirmed); a kept-both clash is skipped, not renamed aside (phase 2's
+  rows phase 2 journaled for it (`journal::retract_sources`, `cmdr-operation-log` DETAILS § "A staged write records
+  where the file will LIVE"), so a Skip stays rollbackable (a retraction that took zero rows for a source phase 2 staged
+  a file for matched nothing, so it counts as unconfirmed); a kept-both clash is skipped, not renamed aside (phase 2's
   rows can't follow the new name). If the log can't confirm the retraction, the op is noted `StagedConflictResolved` as
   ever. A swap over an original (`staged_write_landing::land`, `ReplacesOriginal`) and a remote zip edit
   (`archive_edit/remote.rs`, before the pull) stop with `DestinationExists`: no policy an answered start can carry

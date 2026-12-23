@@ -55,7 +55,7 @@ use cmdr_fs::staging::StagingTemp;
 
 #[path = "cross_fs_stop.rs"]
 mod stop;
-use stop::{Reached, StagedMove, discard_staging_tree};
+use stop::{Reached, StagedMove, StoppedLanding, discard_staging_tree};
 
 /// Phase 3 leaves `source` where it is: its staged copy goes (Phase 4 then keeps the original,
 /// which the caller arranges), and the rows phase 2 wrote for it come back out of the journal.
@@ -76,7 +76,8 @@ fn leave_staged_source(state: &WriteOperationState, source: &Path, staged_path: 
         // The staging sweep takes what stays behind.
         log::debug!(target: "copy", "move_with_staging: couldn't remove a skipped staged item: {e}");
     }
-    if state.requires_rollbackable() && journal::retract_source(state.scope(), source, final_path, staged_rows) {
+    let unlanded = [journal::Unlanded { source, staged_rows }];
+    if state.requires_rollbackable() && journal::retract_sources(state.scope(), &unlanded, final_path) {
         return;
     }
     journal::note_not_rollbackable(
@@ -227,7 +228,6 @@ pub(super) fn move_with_staging(
         state,
         sources,
         scan: &scan_result,
-        staging_dir: &staging_dir,
         staged_at: &staged_at,
         destination,
     };
@@ -390,7 +390,7 @@ pub(super) fn move_with_staging(
     })();
 
     if let Err(e) = copy_result {
-        let e = staged_move.end(e, &Reached::Staging);
+        let e = staged_move.end(e, &Reached::Staging { staged: &landed_files });
         discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
@@ -421,7 +421,7 @@ pub(super) fn move_with_staging(
         &mut created_dirs,
         &dir_remap,
     ) {
-        let e = staged_move.end(e, &Reached::Staging);
+        let e = staged_move.end(e, &Reached::Staging { staged: &landed_files });
         discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
@@ -514,7 +514,7 @@ pub(super) fn move_with_staging(
                 // preserves the originals that never landed.
                 let mut staged_skips: HashSet<PathBuf> = HashSet::new();
                 merged_staged.insert(staged_path.clone());
-                merge_move_directory(
+                let merged = merge_move_directory(
                     &staged_path,
                     &final_path,
                     config,
@@ -529,18 +529,20 @@ pub(super) fn move_with_staging(
                     Some(source),
                     // The staged tree is this move's own: nothing in it is Locked.
                     &LockedPlan::none(),
-                )?;
+                );
+                // What it got to, however it ended: a stop reads which children landed from these.
+                landings.extend(
+                    staging_move_tx
+                        .renamed_items()
+                        .map(|item| (item.original_source.clone(), item.landed.path.clone())),
+                );
+                merged?;
                 for staged_skip in &staged_skips {
                     if let Ok(rel) = staged_skip.strip_prefix(&staged_path) {
                         skipped_source_paths.insert(source.join(rel)); // allowed-std-join: the local move's native paths
                     }
                 }
                 discarded_staged.extend(staged_skips);
-                landings.extend(
-                    staging_move_tx
-                        .renamed_items()
-                        .map(|item| (item.original_source.clone(), item.landed.path.clone())),
-                );
                 // Same rule as the same-FS merge: the destination folder also
                 // holds files this operation never touched.
                 journal::note_not_rollbackable(
@@ -612,8 +614,14 @@ pub(super) fn move_with_staging(
     })();
 
     if let Err(e) = rename_result {
-        let unlanded = staged_move.unlanded(taken_up, &merged_staged, skipped_source_paths);
-        let e = staged_move.end(e, &Reached::Landing { unlanded: &unlanded });
+        let unlanded = staged_move.unlanded(StoppedLanding {
+            taken_up,
+            staged: &landed_files,
+            merged: &merged_staged,
+            landings: &landings,
+            skipped: skipped_source_paths,
+        });
+        let e = staged_move.end(e, &Reached::Landing(unlanded));
         discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }

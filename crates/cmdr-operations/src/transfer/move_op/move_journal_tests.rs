@@ -943,3 +943,104 @@ impl SinkDecorator for CancelsAtTheClash<'_> {
         self.engine.cancel_write_operation(&id, false);
     }
 }
+
+/// Stopped halfway through a folder that merges into one that's there: the history lists the files
+/// that got there and none of the others, counts them the same way, and an undo leaves every file
+/// where it is, the person's own above all.
+#[test]
+fn a_cross_fs_move_stopped_while_a_folder_merges_keeps_only_the_rows_of_what_landed() {
+    let fixture = MoveLoop::new("op-stop-merging");
+    let names: Vec<String> = (0..12).map(|n| format!("{n:02}.txt")).collect();
+    for name in &names {
+        fixture.write(&format!("src/album/{name}"), name.as_bytes());
+    }
+    let last = fixture.write("src/last.txt", b"last");
+    // The clash sits in the middle of whatever order the folder lists in.
+    let staged_like: Vec<String> = cmdr_fs::dir_read::read_dir(fixture.path("src/album"))
+        .expect("lists")
+        .map(|entry| entry.expect("entry").file_name().to_string_lossy().into_owned())
+        .collect();
+    let clash = &staged_like[6];
+    fixture.write(&format!("dst/album/{clash}"), b"the user's own");
+    let state = fixture.state();
+    let _registered = fixture.engine.register_state(&fixture.op_id, Arc::clone(&state));
+    let events = CancelsAtTheClash {
+        inner: CollectorEventSink::new(),
+        engine: &fixture.engine,
+    };
+
+    let result = fixture.move_cross_fs_on(
+        &state,
+        &events,
+        &[fixture.path("src/album"), last],
+        &fixture.path("dst"),
+    );
+
+    assert!(
+        matches!(result, Err(WriteOperationError::Cancelled { .. })),
+        "{result:?}"
+    );
+    let arrived: Vec<String> = fixture
+        .names_in("dst/album")
+        .into_iter()
+        .filter(|name| name != clash)
+        .collect();
+    let mut listed: Vec<String> = fixture
+        .items()
+        .iter()
+        .map(|item| dest_of(item).rsplit('/').next().expect("a name").to_string())
+        .collect();
+    listed.sort();
+    assert_eq!(listed, arrived, "the history lists what arrived");
+    let cancelled = events.inner.cancelled.lock_ignore_poison()[0].clone();
+    assert_eq!(cancelled.files_processed, arrived.len());
+    assert_eq!(fixture.op_row().items_done, arrived.len() as u64);
+
+    assert!(!arrived.is_empty() && arrived.len() < names.len(), "stopped halfway");
+    let undo = tokio::runtime::Runtime::new()
+        .expect("a runtime")
+        .block_on(fixture.attempt_rollback());
+    assert_eq!(
+        undo.expect_err("a merge has no undo, finished or not"),
+        RollbackRefusal::NotRollbackable(NotRollbackableReason::DirectoryMerge),
+    );
+    assert_eq!(fixture.read(&format!("dst/album/{clash}")), "the user's own");
+    for name in &names {
+        assert_eq!(
+            &fixture.read(&format!("src/album/{name}")),
+            name,
+            "every original stays"
+        );
+    }
+}
+
+/// Many files picked, and a cancel at a clash near the start: however many never arrived, the
+/// history lists the ones that did, and the undo stays on offer for them.
+#[test]
+fn a_cross_fs_move_of_many_files_stopped_early_lists_the_few_that_landed() {
+    let fixture = MoveLoop::new("op-stop-many");
+    let sources: Vec<PathBuf> = (0..450)
+        .map(|n| fixture.write(&format!("src/{n:03}.txt"), b"x"))
+        .collect();
+    fixture.write("dst/002.txt", b"the user's own");
+    let state = fixture.state();
+    let _registered = fixture.engine.register_state(&fixture.op_id, Arc::clone(&state));
+    let events = CancelsAtTheClash {
+        inner: CollectorEventSink::new(),
+        engine: &fixture.engine,
+    };
+
+    let result = fixture.move_cross_fs_on(&state, &events, &sources, &fixture.path("dst"));
+
+    assert!(
+        matches!(result, Err(WriteOperationError::Cancelled { .. })),
+        "{result:?}"
+    );
+    let items = fixture.items();
+    let mut listed: Vec<&str> = items.iter().map(dest_of).collect();
+    listed.sort_unstable();
+    let landed = ["000.txt", "001.txt"].map(|name| app_text(&fixture.path(&format!("dst/{name}"))));
+    assert_eq!(listed, landed);
+    let row = fixture.op_row();
+    assert_eq!((row.items_done, row.rollback_state), (2, RollbackState::Rollbackable));
+}

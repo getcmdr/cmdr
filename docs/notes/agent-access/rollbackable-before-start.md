@@ -69,7 +69,7 @@ The enum has EIGHT variants, not seven: `TrashLocationUnknown` was added after t
 - **`StagedConflictResolved`**: predictable, surprisingly. It only arises in a LOCAL cross-FS move's phase 3, and a
   top-level collision there voids rollback: Rename-aside notes it, because phase 2 already journaled the source's rows
   against the destination name. A Skip does too, unless the op requires a rollbackable result: then those rows are taken
-  back (`OpJournal::retract_source`) and it stays eligible. So for a cross-FS move the preflight rule is "any top-level
+  back (`OpJournal::retract_sources`) and it stays eligible. So for a cross-FS move the preflight rule is "any top-level
   collision under KeepBoth = not rollbackable". The top-level conflict check answers that; what it can't answer is a
   collision born after it (a race), which then lands mid-run.
 - **`JournalIncomplete`**: mid-run only, discovered at finalize. A `rollback_unit` row the writer dropped (DB error)
@@ -143,8 +143,8 @@ in a rare race and keeps the promise.
 ## What "skip and report" needs from the engine
 
 1. **A Skip that doesn't void a cross-FS move.** Built: a phase-3 Skip of an op that requires a rollbackable result
-   takes back the source's phase-2 rows (`OpJournal::retract_source`, `crates/cmdr-operation-log/DETAILS.md` § "A staged
-   write records where the file will LIVE").
+   takes back the source's phase-2 rows (`OpJournal::retract_sources`, `crates/cmdr-operation-log/DETAILS.md` § "A
+   staged write records where the file will LIVE").
 2. **A move policy for folder collisions.** Built: `StartAnswers::skips_folder_merges` skips a top-level folder that
    already exists, as the clash it is.
 3. **A per-item skip list with a reason.** `source_item_done` reports `Skipped` per TOP-LEVEL source, and its
