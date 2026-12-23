@@ -74,6 +74,55 @@ fn two_folder_trash() -> Journal {
     j
 }
 
+/// A move of `a.txt` and `b.txt` from `src` to `dst`, whose first folders are stored as the
+/// Windows roots `from_root` and `to_root` (`store/dirs.rs`: one name each, ending in `/`).
+/// Written under plain names and renamed, so the cell runs on every OS.
+fn windows_move(src: &'static str, dst: &'static str, from_root: &str, to_root: &str) -> Journal {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record(
+        "op",
+        vec![
+            file(0, ("v", src, "a.txt"), ("w", dst, "a.txt")),
+            file(1, ("v", src, "b.txt"), ("w", dst, "b.txt")),
+        ],
+    );
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    j.rename_dirs(&[("from", from_root), ("to", to_root)]);
+    j
+}
+
+/// The route line and every row's tooltip name Windows folders the way the rest of the app
+/// does: a move from `D:` read "From /D://un to /W://un".
+#[test]
+fn a_move_between_windows_drives_names_both_folders() {
+    for (src, dst, roots, folders) in [
+        ("/from/un", "/to/un", ("D:/", "W:/"), ("D:/un", "W:/un")),
+        ("/from/a/b", "/to", ("//srv/share/", "W:/"), ("//srv/share/a/b", "W:/")),
+        ("/from", "/to/un", ("D:/", "//srv/share/"), ("D:/", "//srv/share/un")),
+        ("/from", "/to", ("//srv/share/", "D:/"), ("//srv/share/", "D:/")),
+    ] {
+        let view = tree(&windows_move(src, dst, roots.0, roots.1), "op", &request());
+        assert_eq!(view.root_path.as_deref(), Some(folders.1));
+        assert_eq!(view.other_root.as_deref(), Some(folders.0));
+        let file = format!("{}/a.txt", folders.1.trim_end_matches('/'));
+        assert_eq!(view.rows[0].full_path, file);
+        assert_eq!(render(&view.rows), ["a.txt (x) Selectable", "b.txt (x) Selectable"]);
+    }
+}
+
+/// The same at the top of a macOS or Linux volume, where the other side read as nothing.
+#[test]
+fn a_move_out_of_the_root_folder_names_it() {
+    let j = journal();
+    j.open("op", OpKind::Move);
+    j.record("op", vec![file(0, ("v", "/", "a.txt"), ("w", "/dst", "a.txt"))]);
+    finish(&j, "op", RollbackState::Rollbackable, SearchCoverage::Full, None);
+    let view = tree(&j, "op", &request());
+    assert_eq!(view.root_path.as_deref(), Some("/dst"));
+    assert_eq!(view.other_root.as_deref(), Some("/"));
+}
+
 #[test]
 fn a_folder_copy_opens_on_the_folder_it_copied() {
     let j = folder_copy();

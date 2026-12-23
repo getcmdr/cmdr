@@ -417,13 +417,15 @@ impl<'c> OpReader<'c> {
 }
 
 /// `name` inside a folder at `parent_path`, as `reconstruct_dir_path` joins: the
-/// volume root renders `/`, and a `scheme://authority` root stands alone.
+/// volume root renders `/`, and a root that is one name (`scheme://authority`, and on
+/// Windows `C:/` and `//server/share/`, the only names ending in `/`) stands alone.
 pub(crate) fn join_path(parent_path: &str, name: &str) -> String {
-    if parent_path == "/" {
-        if name.contains("://") {
-            return name.to_string();
-        }
-        return format!("/{name}");
+    if parent_path == "/" && (name.contains("://") || name.ends_with('/')) {
+        return name.to_string();
+    }
+    // A scheme root with an empty authority (`x://`) ends in `/` too, and is joined like any folder.
+    if parent_path.ends_with('/') && !parent_path.ends_with("://") {
+        return format!("{parent_path}{name}");
     }
     format!("{parent_path}/{name}")
 }
@@ -459,5 +461,10 @@ mod tests {
         assert_eq!(join_path("/a", "b"), "/a/b");
         assert_eq!(join_path("/", "smb://nas"), "smb://nas");
         assert_eq!(join_path("smb://nas", "share"), "smb://nas/share");
+        assert_eq!(join_path("x://", "a"), "x:///a");
+        for root in ["C:/", "//srv/share/"] {
+            assert_eq!(join_path("/", root), root);
+            assert_eq!(join_path(root, "a"), format!("{root}a"));
+        }
     }
 }

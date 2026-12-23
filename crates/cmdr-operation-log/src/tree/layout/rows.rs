@@ -227,7 +227,7 @@ impl Layout {
             return Ok(None);
         }
         let expected = match (&self.other_root, self.relative(axis_path)) {
-            (Some(root), Some(rel)) => Some(format!("{root}{rel}")),
+            (Some(root), Some(rel)) => Some(format!("{}{rel}", without_end_slash(root))),
             _ => None,
         };
         Ok((expected.as_deref() != Some(other.as_str())).then_some(other))
@@ -239,25 +239,32 @@ impl Layout {
         reader: &mut OpReader<'_>,
         facts: &RowFacts,
     ) -> Result<Option<String>, OperationLogStoreError> {
-        let (dir, name) = match (self.axis, &facts.dest) {
-            (TreeAxis::Dest, Some(_)) => (facts.source_dir_id, facts.source_name.as_str()),
-            (TreeAxis::Source, Some((dir, name))) => (*dir, name.as_str()),
-            (_, None) => return Ok(None),
+        let Some((dir, name)) = self.other_side(facts) else {
+            return Ok(None);
         };
         Ok(Some(join_path(&reader.path(dir)?, name)))
+    }
+
+    /// The folder and name of a row's side off the axis, when it has one.
+    fn other_side<'f>(&self, facts: &'f RowFacts) -> Option<(i64, &'f str)> {
+        let (dest_dir, dest_name) = facts.dest.as_ref()?;
+        Some(match self.axis {
+            TreeAxis::Dest => (facts.source_dir_id, facts.source_name.as_str()),
+            TreeAxis::Source => (*dest_dir, dest_name.as_str()),
+        })
     }
 
     /// `path` relative to the root path, with its leading `/`.
     fn relative<'p>(&self, path: &'p str) -> Option<&'p str> {
         let root = self.root_path.as_deref()?;
-        if root == "/" {
-            return Some(path);
-        }
-        path.strip_prefix(root).filter(|rel| rel.starts_with('/'))
+        path.strip_prefix(without_end_slash(root))
+            .filter(|rel| rel.starts_with('/'))
     }
 
     /// Where the other side's rows sit: read off the first of the op's first rows that
-    /// has both sides and whose other path ends with its relative path.
+    /// has both sides and whose other path ends with its relative path. ❗ The folder is
+    /// found by walking up from the row's, ❌ not by cutting the path's text: what's left of
+    /// `C:/a.txt` or `/a.txt` without its `/a.txt` names no folder.
     pub(super) fn find_other_root(&self, reader: &mut OpReader<'_>) -> Result<Option<String>, OperationLogStoreError> {
         const PROBE: i64 = 64;
         if self.is_trash || self.root_path.is_none() {
@@ -265,19 +272,32 @@ impl Layout {
         }
         for row in reader.first_rows(PROBE)? {
             let facts = &row.facts;
-            if facts.dest.is_none() {
-                continue;
-            }
-            let (dir, name) = facts.axis_side(self.axis);
-            let axis_path = join_path(&reader.path(dir)?, name);
-            let Some(other) = self.other_path(reader, facts)? else {
+            let Some((mut other_dir, other_name)) = self.other_side(facts) else {
                 continue;
             };
+            let (dir, name) = facts.axis_side(self.axis);
+            let axis_path = join_path(&reader.path(dir)?, name);
             let Some(rel) = self.relative(&axis_path) else { continue };
-            return Ok(other.strip_suffix(rel).map(str::to_string));
+            if !join_path(&reader.path(other_dir)?, other_name).ends_with(rel) {
+                return Ok(None);
+            }
+            let folders_between = rel.matches('/').count().saturating_sub(1);
+            for _ in 0..folders_between {
+                let Some(parent) = reader.dir_name(other_dir)?.1 else {
+                    return Ok(None);
+                };
+                other_dir = parent;
+            }
+            return reader.path(other_dir).map(Some);
         }
         Ok(None)
     }
+}
+
+/// A volume's own root (`/`, `C:/`, `//server/share/`) without its `/`, which leads the path
+/// below it. Any other folder as it is.
+fn without_end_slash(folder: &str) -> &str {
+    folder.strip_suffix('/').unwrap_or(folder)
 }
 
 fn on_off(on: bool) -> TreeCheckbox {

@@ -213,8 +213,9 @@ and the fifth, `operation_originals`, § "A compress's originals must still be t
     Split on `/` like the rest, they came back as `/C:/x/y` and `/srv/share/x`, paths a rollback would hand a volume
     that never held them. Only under the Windows rules (`PathFlavor::HOST`): on macOS and Linux `C:/x` is relative text
     and a leading `//` is the `/` root, so every POSIX row keeps its bytes. No migration: no Windows install has rows.
-    The leaf joins by `join_leaf_text` (`Path::join`'s rule over `/` alone; `Path::join` wrote `C:/x\a` there). Pinned
-    by `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
+    The leaf joins by `join_leaf_text` (`Path::join`'s rule over `/` alone; `Path::join` wrote `C:/x\a` there), and the
+    item tree by `tree/read.rs`'s `join_path`, which answers as `reconstruct_dir_path` does. Pinned by
+    `a_drive_or_unc_path_is_one_root_name_on_windows` (on every OS, through `intern_dir_as`) and its POSIX twin.
 - **`operations` — one row per batch.** `op_id` (the pipeline UUID), typed `kind` + nullable `archive_subkind`,
   `initiator`, the two-axis status (`execution_status` + `rollback_state` + nullable `not_rollbackable_reason`),
   `rolls_back_op_id` (the rollback linkage), source/dest volume ids, timestamps, `item_count` (the **planned** total,
