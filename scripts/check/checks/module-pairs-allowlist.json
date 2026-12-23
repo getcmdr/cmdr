@@ -35,7 +35,6 @@
     "error_reporter <-> tools",
     "favorites <-> volume_listing",
     "file_system <-> file_viewer",
-    "file_system <-> icons",
     "file_system <-> index_host",
     "file_system <-> listing_host",
     "file_system <-> mtp",

@@ -157,7 +157,7 @@ pub fn custom_folder_icon(path: &Path) -> Option<CustomFolderIcon> {
     }
     let customization = extended_attribute(path, FOLDER_CUSTOMIZATION_XATTR);
     let tags = if customization.is_some() {
-        crate::file_system::tags::read_tags(path)
+        cmdr_fs::finder_tags::read_tags(path)
     } else {
         Vec::new()
     };

@@ -10,35 +10,16 @@
 //! consistent across files. Finder's tag registry only feeds the tag editor's
 //! suggestions (`tags_io::known_tags`), read-only.
 
-use cmdr_fs::entry::TagRef;
 #[cfg(target_os = "macos")]
-use std::path::Path;
+use cmdr_fs::entry::TagRef;
+/// What the tests here, and the agent's, read a file's tags back with.
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) use cmdr_fs::finder_tags::read_tags;
 
 /// The extended-attribute name Finder stores tags under. macOS-only: the only
 /// readers/writers are the macOS tag functions.
 #[cfg(target_os = "macos")]
 pub const TAGS_XATTR: &str = cmdr_fs::entry::FINDER_TAGS_XATTR;
-
-/// Reads and parses a LOCAL path's Finder tags through `getxattr`, for a caller that
-/// already works in OS paths (a custom folder's icon). Returns an empty vec when the
-/// xattr is absent, on any read error, or off macOS. ❌ A row in a pane goes through
-/// `tags_io` instead, which also works with no mount under it.
-#[cfg(target_os = "macos")]
-pub fn read_tags(path: &Path) -> Vec<TagRef> {
-    match xattr::get(path, TAGS_XATTR) {
-        Ok(Some(bytes)) => parse_tags_plist(&bytes),
-        // No xattr, or a read error: no tags. Purely additive — a file with
-        // unreadable tags simply shows none.
-        _ => Vec::new(),
-    }
-}
-
-/// Non-macOS: Finder tags don't exist, so always empty. Keeps `FileEntry.tags`
-/// cross-platform and the call sites `#[cfg]`-free.
-#[cfg(not(target_os = "macos"))]
-pub fn read_tags(_path: &std::path::Path) -> Vec<TagRef> {
-    Vec::new()
-}
 
 /// Decodes a raw `_kMDItemUserTags` value for display (`cmdr_fs::finder_tags::decode`):
 /// empty on any decode failure or a non-array root, never a panic.
