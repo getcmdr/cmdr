@@ -11,10 +11,32 @@ use super::walker::{DirTask, DirVisitor, RawDirEntry, WalkReadError, default_rea
 use super::{CoveredEntry, LOCAL_LIST_TIMEOUT, ScanRoot, WalkHeartbeat, WalkPolicy, guarded_config};
 use crate::indexing::IndexPathSpace;
 use crate::indexing::events::IndexEvent;
-use crate::indexing::ground_read::{GroundSink, RootRead};
 use crate::indexing::hold::{HoldKind, VolumeWork};
 use crate::indexing::paths::app_text::native_text;
 use crate::indexing::store::UnreadableCause;
+
+/// Where a ground read puts what it finds. The walkers' side of it, so that neither knows who reads.
+pub(in crate::indexing) trait GroundOutlet: Send + Sync {
+    /// The whole listing of folder `dir`: each entry, and whether it repeats a hardlink. Answers the
+    /// number of the first; the rest follow in order.
+    fn listing(&self, dir: i64, entries: Vec<(CoveredEntry, bool)>) -> i64;
+    /// Folders there's nothing from, by number and path, and why.
+    fn unread(&self, folders: Vec<(i64, String, UnreadableCause)>);
+    /// Time passes: hand over what has waited long enough.
+    fn tick(&self);
+}
+
+/// What one root's reading came to.
+pub(in crate::indexing) enum RootRead {
+    /// Read to its end. Folders in it may still have been refused.
+    Done,
+    /// Somebody stopped the read.
+    Stopped,
+    /// The volume was there, and this root wouldn't open.
+    Refused,
+    /// The volume went away, so nothing after this root is worth asking for.
+    VolumeGone,
+}
 
 /// Read `root`, which is `id` in `sink`, and everything in it. Blocks until the walk ends.
 ///
@@ -25,13 +47,13 @@ pub(in crate::indexing) fn read_ground(
     id: i64,
     space: &IndexPathSpace,
     work: &VolumeWork,
-    sink: &Arc<GroundSink>,
+    sink: Arc<dyn GroundOutlet>,
     heartbeat: &WalkHeartbeat,
 ) -> RootRead {
     let visitor = Arc::new(GroundVisitor {
         policy: WalkPolicy::for_walk(ScanRoot::Virgin, space, root),
         inodes_trustworthy: space.inodes_trustworthy(),
-        sink: Arc::clone(sink),
+        sink: Arc::clone(&sink),
         seen_inodes: Mutex::new(HashSet::new()),
         unread: Mutex::new(Vec::new()),
     });
@@ -70,7 +92,7 @@ pub(in crate::indexing) fn read_ground(
 struct GroundVisitor {
     policy: WalkPolicy,
     inodes_trustworthy: bool,
-    sink: Arc<GroundSink>,
+    sink: Arc<dyn GroundOutlet>,
     /// Inodes seen with more than one name, so a folder's size can count each once.
     seen_inodes: Mutex<HashSet<u64>>,
     /// Held to the end, since a drive that left takes its word back.

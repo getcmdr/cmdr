@@ -38,9 +38,15 @@ that one is in `failed_roots`, and the volume was there to say so. `abandoned_gr
 
 On an indexed volume the read is a child of the instance's work, like a cover walk, so stopping or ejecting that volume
 stops it. A volume nothing has indexed has no instance. The read takes a stake of its own in the volume (`VolumeWork`,
-so an eject waits for its last `readdir`) and registers its cancel in `UNINDEXED_READS`. What's registered is the token
-the read itself looks at, ❌ not its parent: cancelling the parent reaches the child one scheduler hop later, and the
-eject's wait would start before it.
+so an eject waits for its last `readdir`) and registers its cancel in `UNINDEXED_READS` (`../hold.rs`, a leaf, since the
+teardowns that ask it are below this module). What's registered is the token the read itself looks at, ❌ not its
+parent: cancelling the parent reaches the child one scheduler hop later, and the eject's wait would start before it.
+
+## Who knows whom
+
+This module drives the walkers, and they don't know it: they write into `GroundOutlet` (`../scanner/ground_visitor.rs`),
+which `GroundSink` is. ❌ Never import `ground_read` from a scanner or from `../lifecycle/`: that closes a circle
+through half the subsystem, and `module-cycles` fails.
 
 ## Tests
 
