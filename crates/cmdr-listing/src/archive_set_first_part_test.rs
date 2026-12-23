@@ -1,7 +1,6 @@
 //! Tests for `VisibleRows::archive_set_first_part`: which row Enter on a later RAR part
 //! opens the set from.
 
-use super::listing_id::ListingId;
 use super::testing::{TestEngine, TestListing, TestListingGuard};
 use cmdr_fs::entry::FileEntry;
 
@@ -24,7 +23,7 @@ fn files(tag: &str, names: &[&str]) -> TestListingGuard {
 fn first_part(guard: &TestListingGuard, name: &str, include_hidden: bool) -> Option<FileEntry> {
     guard
         .engine()
-        .with_rows(&ListingId::new(guard.id()), include_hidden, |rows| {
+        .with_rows(guard.id(), include_hidden, |rows| {
             rows.archive_set_first_part(name).cloned()
         })
         .unwrap()

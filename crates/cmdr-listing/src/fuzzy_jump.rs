@@ -32,6 +32,7 @@ use nucleo_matcher::{
 };
 
 use crate::Inner;
+use crate::listing_id::ListingId;
 use cmdr_fs::entry::FileEntry;
 
 /// Returns the row number of the highest-scoring fuzzy match for `query` among the
@@ -109,7 +110,7 @@ impl Inner {
     /// is a thin async pass-through over this.
     pub(crate) fn fuzzy_find_first_match_in_listing(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         query: &str,
         include_hidden: bool,
     ) -> Result<Option<usize>, FuzzyJumpError> {

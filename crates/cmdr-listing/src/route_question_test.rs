@@ -24,7 +24,7 @@ use tokio::time::Instant;
 use crate::Listings;
 use crate::stall::{HungReads, MAX_READS_ON_A_HUNG_VOLUME, StallPolicy, StallWatch};
 use crate::stalled_on::StalledOn;
-use crate::testing::{FakeMountTable, StreamingListingState, TestEngine, TestListingGuard, request};
+use crate::testing::{FakeMountTable, StreamingListingState, TestEngine, TestListingGuard, request, unique_listing_id};
 
 /// What a share the system mounts gives the question before the app's registry calls it
 /// undecided (`ROUTING_DISK_DEADLINE`).
@@ -224,13 +224,13 @@ impl Rig {
         Arc<StreamingListingState>,
         JoinHandle<Result<(), VolumeError>>,
     ) {
-        let guard = TestListingGuard::adopt(&self.engine, unique_test_id("route-question-listing"));
+        let guard = TestListingGuard::adopt(&self.engine, unique_listing_id("route-question-listing"));
         let state = Arc::new(StreamingListingState::with_stall_watch(StallWatch {
             policy: StallPolicy::PRODUCTION,
             reads: Arc::clone(&self.reads),
         }));
         let (engine, watched) = (Listings::clone(&self.engine), Arc::clone(&state));
-        let (id, volume_id) = (guard.id().to_string(), self.volume_id.clone());
+        let (id, volume_id) = (guard.id().clone(), self.volume_id.clone());
         let task = tokio::spawn(async move { engine.read_with(&watched, &request(&id, &volume_id, path)).await });
         (guard, state, task)
     }

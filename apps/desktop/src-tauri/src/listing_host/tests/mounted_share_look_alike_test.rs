@@ -25,7 +25,7 @@ use std::time::Duration;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{MutationEvent, UnicodeForms, Volume};
-use cmdr_listing::testing::{TestListingGuard, request};
+use cmdr_listing::testing::{TestListingGuard, request, unique_listing_id};
 use cmdr_local::LocalVolume;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -57,7 +57,7 @@ impl Pane {
             UnicodeForms::FoundByEither,
             "an SMB mount"
         );
-        let listing = TestListingGuard::adopt(listings(), unique_test_id("mounted-share"));
+        let listing = TestListingGuard::adopt(listings(), unique_listing_id("mounted-share"));
         listings()
             .read_with(
                 &listings().streaming_state(),
@@ -83,7 +83,7 @@ impl Pane {
 
     /// The ⌘R every copy, move, and delete ends with.
     async fn refresh(&self) {
-        listings().refresh(&self.listing.listing_id()).await;
+        listings().refresh(self.listing.id()).await;
     }
 
     /// The rows, without the `._` companions macOS writes beside a file on a share.

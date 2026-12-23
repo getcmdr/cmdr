@@ -1,6 +1,7 @@
 //! The fresh-listing oracle: a cached listing a walker may trust instead of
 //! reading the volume again.
 
+use crate::listing_id::ListingId;
 use crate::rt::Instant;
 use cmdr_fs::app_path::AppPath;
 use std::sync::atomic::Ordering;
@@ -54,7 +55,7 @@ impl Inner {
         let key = self.listing_path(volume_id, path);
         let entries: Vec<FileEntry> = {
             let cache = self.cache.read_ignore_poison();
-            let mut best: Option<(&String, &CachedListing, u64, Instant)> = None;
+            let mut best: Option<(&ListingId, &CachedListing, u64, Instant)> = None;
             for (id, listing) in cache.iter() {
                 if listing.volume_id != *volume_id || listing.path != key {
                     continue;

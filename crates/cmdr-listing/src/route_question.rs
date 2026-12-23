@@ -15,6 +15,7 @@ use futures_util::FutureExt;
 use tokio_util::sync::CancellationToken;
 
 use crate::host::{ListingVolumes, MountTable};
+use crate::listing_id::ListingId;
 use crate::rt::Runtime;
 use crate::stall::{Silence, StallPolicy, StallWatch, is_transient, question_key_for};
 use crate::stalled_on::{StalledOn, stalled_on};
@@ -34,7 +35,7 @@ pub(crate) struct RouteQuestion<'a> {
     pub(crate) mounts: &'a Arc<dyn MountTable>,
     /// The question went `stall_after` without an answer, with what it waits on.
     pub(crate) on_stalled: &'a (dyn Fn(StalledOn) + Sync),
-    pub(crate) listing_id: &'a str,
+    pub(crate) listing_id: &'a ListingId,
     pub(crate) volume_id: &'a VolumeId,
     pub(crate) path: &'a AppPath,
     pub(crate) cancel: &'a CancellationToken,

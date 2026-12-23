@@ -4,6 +4,7 @@
 //! tag sweep, compare, stats): any home with dependencies of its own welds its
 //! callers into a cycle with them.
 
+use crate::listing_id::ListingId;
 use serde::{Deserialize, Serialize};
 
 /// Why a listing accessor couldn't answer: gone, or a guarded row space changed.
@@ -36,19 +37,19 @@ pub enum ListingLookupError {
 }
 
 impl ListingLookupError {
-    pub(crate) fn changed(listing_id: &str) -> Self {
+    pub(crate) fn changed(listing_id: &ListingId) -> Self {
         Self::Changed {
             listing_id: listing_id.to_string(),
         }
     }
 
-    pub(crate) fn superseded(listing_id: &str) -> Self {
+    pub(crate) fn superseded(listing_id: &ListingId) -> Self {
         Self::Superseded {
             listing_id: listing_id.to_string(),
         }
     }
 
-    pub(crate) fn gone(listing_id: &str) -> Self {
+    pub(crate) fn gone(listing_id: &ListingId) -> Self {
         Self::Gone {
             listing_id: listing_id.to_string(),
         }

@@ -40,7 +40,7 @@ impl OpenedListing<'_> {
     /// race the open and reach every observer first, so an observer that keeps a
     /// record per open listing asks before keeping one.
     pub fn still_open(&self) -> bool {
-        self.engine.contains(self.id.as_str())
+        self.engine.contains(self.id)
     }
 }
 
@@ -81,7 +81,7 @@ impl Inner {
     /// arm reconciles against cache membership, so releasing while the entry is
     /// still there lets a racing arm re-take what the close just gave back.
     pub(crate) fn listing_closed(&self, id: &ListingId) {
-        let released = self.volume_watches.lock_ignore_poison().remove(id.as_str());
+        let released = self.volume_watches.lock_ignore_poison().remove(id);
         drop(released); // outside the lock: a backend's release may do work
         for observer in self.observers() {
             observer.listing_closed(id);
@@ -95,13 +95,10 @@ impl Inner {
         let Some(hold) = opened.volume.watch_listing(opened.path) else {
             return;
         };
-        let replaced = self
-            .volume_watches
-            .lock_ignore_poison()
-            .insert(opened.id.as_str().to_string(), hold);
+        let replaced = self.volume_watches.lock_ignore_poison().insert(opened.id.clone(), hold);
         drop(replaced);
         if !opened.still_open() {
-            let released = self.volume_watches.lock_ignore_poison().remove(opened.id.as_str());
+            let released = self.volume_watches.lock_ignore_poison().remove(opened.id);
             drop(released);
         }
     }

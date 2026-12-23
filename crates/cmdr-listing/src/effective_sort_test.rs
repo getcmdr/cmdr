@@ -5,11 +5,11 @@
 //! suite is the cache: the first read, resort, the hidden-files toggle, and a
 //! re-read whose volume now records the date.
 
+use crate::testing::unique_listing_id;
 use std::sync::Arc;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, SupportedDates, Volume};
 
 use super::operations::PaneMarks;
@@ -39,7 +39,7 @@ fn volume(dates: SupportedDates, entries: Vec<FileEntry>) -> Arc<dyn Volume> {
 /// Lists `/` on `volume_id`, asked to sort by `column` descending, and waits
 /// for it to land.
 async fn list_sorted_by(engine: &TestEngine, volume_id: &str, column: SortColumn) -> TestListingGuard {
-    let listing = TestListingGuard::adopt(engine, unique_test_id("effective-sort"));
+    let listing = TestListingGuard::adopt(engine, unique_listing_id("effective-sort"));
     let mut asked = request(listing.id(), volume_id, "/");
     asked.sort_by = column;
     asked.sort_order = SortOrder::Descending;
@@ -69,7 +69,7 @@ async fn a_volume_without_added_dates_sorts_an_added_request_by_modified() {
     );
     assert_eq!(
         engine.events.effective_sorts.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), SortColumn::Modified)],
+        [(listing.id().clone(), SortColumn::Modified)],
         "listing-complete says which column the rows are in"
     );
     listing.with_listing(|cached| assert_eq!(cached.requested_column(), SortColumn::Added));
@@ -89,7 +89,7 @@ async fn a_volume_with_added_dates_sorts_by_added() {
     );
     assert_eq!(
         engine.events.effective_sorts.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), SortColumn::Added)]
+        [(listing.id().clone(), SortColumn::Added)]
     );
 }
 
@@ -101,11 +101,11 @@ async fn resort_and_the_hidden_toggle_answer_the_effective_column() {
         .volume("resort-no-added", volume(SupportedDates::CREATED, downloads()))
         .build();
     let listing = list_sorted_by(&engine, "resort-no-added", SortColumn::Added).await;
-    let id = listing.listing_id();
+    let id = listing.id();
     let resort = |column| {
         engine
             .resort(
-                &id,
+                id,
                 (column, SortOrder::Descending, DirectorySortMode::LikeFiles),
                 true,
                 no_marks(),
@@ -125,7 +125,7 @@ async fn resort_and_the_hidden_toggle_answer_the_effective_column() {
     );
 
     let toggled = engine
-        .set_include_hidden(&id, false, None, no_marks())
+        .set_include_hidden(id, false, None, no_marks())
         .expect("the listing is open");
     assert_eq!(toggled.effective_sort_by, SortColumn::Modified);
 }

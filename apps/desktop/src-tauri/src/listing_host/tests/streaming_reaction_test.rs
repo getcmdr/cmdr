@@ -36,7 +36,7 @@ use cmdr_fs::volume::{
 };
 use cmdr_listing::host::{ListingEnd, ListingEvents, ListingOverlay};
 use cmdr_listing::testing::{
-    SpelledVolume, StreamingListingState, TestEngine, TestEngineBuilder, TestListingGuard, request,
+    SpelledVolume, StreamingListingState, TestEngine, TestEngineBuilder, TestListingGuard, request, unique_listing_id,
 };
 use cmdr_listing::{DirectoryDiffBatch, ListingId, StalledOn};
 
@@ -226,7 +226,7 @@ impl App {
     /// Runs one streaming listing of `path` on `volume_id` through the spawned
     /// task's two steps, given the read's state.
     async fn run(&self, volume_id: &str, path: &AppPath, state: Arc<StreamingListingState>) -> Ended {
-        let listing = TestListingGuard::adopt(&self.engine, unique_test_id("reaction"));
+        let listing = TestListingGuard::adopt(&self.engine, unique_listing_id("reaction"));
         self.engine
             .read_as_task(&state, &request(listing.id(), volume_id, &path.wire()))
             .await;

@@ -2,13 +2,13 @@
 //! spawned task on the host runtime, the read, and the one `finished` report
 //! per listing, whichever way it ends.
 
+use crate::testing::unique_listing_id;
 use std::sync::Arc;
 use std::time::Duration;
 
 use super::testing::{SpelledVolume, TestEngine, TestListingGuard, request};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
 
@@ -40,7 +40,7 @@ async fn a_landed_listing_reports_opening_then_its_read_then_complete() {
             vec![FileEntry::test_row("a.txt", "/a.txt", false, false)],
         )),
     );
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("events-ok"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("events-ok"));
 
     list_root(&engine, "events-ok", &listing).await;
 
@@ -48,7 +48,7 @@ async fn a_landed_listing_reports_opening_then_its_read_then_complete() {
     assert_eq!(recorded.sequence(), ["opening", "read_complete", "complete"]);
     assert_eq!(
         recorded.complete.lock_ignore_poison().as_slice(),
-        [(listing.id().to_string(), 1)]
+        [(listing.id().clone(), 1)]
     );
     assert!(listing.is_cached());
 }
@@ -61,7 +61,7 @@ async fn a_refused_listing_reports_opening_then_failed() {
         "events-refused",
         Arc::new(SpelledVolume::new(InMemoryVolume::new("Refusing")).listings_refused_with(VolumeError::NotSupported)),
     );
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("events-refused"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("events-refused"));
 
     list_root(&engine, "events-refused", &listing).await;
 

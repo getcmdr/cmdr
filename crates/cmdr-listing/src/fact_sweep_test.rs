@@ -1,11 +1,12 @@
 //! The tag sweep, the first-load hold, and the re-sort hold, driven through an engine whose
 //! `TagReader` is a scripted fake (`FakeTags`).
 
+use crate::testing::unique_listing_id;
 use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::entry::{FileEntry, TagRef};
-use cmdr_fs::testing::{unique_test_id, wait_until_async};
+use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{InMemoryVolume, ListingPhase};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
@@ -60,9 +61,7 @@ async fn a_pane_that_wants_tags_gets_every_row_swept_in_chunks_and_settled() {
     let listing = insert(&engine, rows(total), SortColumn::Name);
     assert_eq!(state(&listing), TagsState::NotWanted);
 
-    engine
-        .set_wants(&listing.listing_id(), WANT_TAGS)
-        .expect("listing is cached");
+    engine.set_wants(listing.id(), WANT_TAGS).expect("listing is cached");
     settled(&listing).await;
 
     assert_eq!(tags.chunk_sizes(), [TAG_CHUNK, TAG_CHUNK, 200]);
@@ -76,9 +75,7 @@ async fn no_tag_is_read_until_a_pane_wants_them() {
     let engine = engine_with(&tags);
     let listing = insert(&engine, rows(10), SortColumn::Name);
 
-    engine
-        .set_wants(&listing.listing_id(), ListingWants::default())
-        .expect("cached");
+    engine.set_wants(listing.id(), ListingWants::default()).expect("cached");
     // allowed-test-sleep: proving nothing happens needs a window to watch; there is no event to wait on
     tokio::time::sleep(Duration::from_millis(100)).await;
 
@@ -91,13 +88,13 @@ async fn a_volume_that_cannot_hold_tags_is_never_swept() {
     let tags = FakeTags::unreadable();
     let engine = engine_with(&tags);
     engine.volumes.register("vol", in_memory_with(&["a.txt", "b.txt"]));
-    let id = unique_test_id("sweep-unreadable");
+    let id = unique_listing_id("sweep-unreadable");
     let listing = TestListingGuard::adopt(&engine, id.clone());
     super::testing::read_to_end(&engine, &request(&id, "vol", "/"))
         .await
         .expect("read");
 
-    engine.set_wants(&listing.listing_id(), WANT_TAGS).expect("cached");
+    engine.set_wants(listing.id(), WANT_TAGS).expect("cached");
     // allowed-test-sleep: proving nothing happens needs a window to watch; there is no event to wait on
     tokio::time::sleep(Duration::from_millis(100)).await;
 
@@ -111,14 +108,14 @@ async fn closing_the_listing_stops_the_sweep() {
     let engine = engine_with(&tags);
     let listing = insert(&engine, rows(TAG_CHUNK * 4), SortColumn::Name);
 
-    engine.set_wants(&listing.listing_id(), WANT_TAGS).expect("cached");
+    engine.set_wants(listing.id(), WANT_TAGS).expect("cached");
     tags.release(1);
     wait_until_async(Duration::from_secs(5), "the first chunk is read", || {
         tags.chunk_sizes().len() == 1
     })
     .await;
 
-    engine.end(&listing.listing_id());
+    engine.end(listing.id());
     tags.release(10);
     // allowed-test-sleep: proving nothing happens needs a window to watch; there is no event to wait on
     tokio::time::sleep(Duration::from_millis(200)).await;
@@ -135,16 +132,16 @@ async fn wants_turning_off_mid_sweep_calls_it_off() {
     let tags = FakeTags::gated();
     let engine = engine_with(&tags);
     let listing = insert(&engine, rows(TAG_CHUNK * 4), SortColumn::Name);
-    let id = listing.listing_id();
+    let id = listing.id();
 
-    engine.set_wants(&id, WANT_TAGS).expect("cached");
+    engine.set_wants(id, WANT_TAGS).expect("cached");
     tags.release(1);
     wait_until_async(Duration::from_secs(5), "the first chunk is read", || {
         tags.chunk_sizes().len() == 1
     })
     .await;
 
-    engine.set_wants(&id, ListingWants::default()).expect("cached");
+    engine.set_wants(id, ListingWants::default()).expect("cached");
     assert_eq!(state(&listing), TagsState::NotWanted);
     tags.release(10);
     // allowed-test-sleep: proving nothing happens needs a window to watch; there is no event to wait on
@@ -163,15 +160,15 @@ async fn wanting_tags_again_after_calling_them_off_sweeps_again() {
     let tags = FakeTags::new();
     let engine = engine_with(&tags);
     let listing = insert(&engine, rows(5), SortColumn::Name);
-    let id = listing.listing_id();
+    let id = listing.id();
 
-    engine.set_wants(&id, WANT_TAGS).expect("cached");
+    engine.set_wants(id, WANT_TAGS).expect("cached");
     settled(&listing).await;
-    engine.set_wants(&id, ListingWants::default()).expect("cached");
+    engine.set_wants(id, ListingWants::default()).expect("cached");
     assert_eq!(state(&listing), TagsState::NotWanted);
 
     tags.tag("/test/file_00000.txt", &[("Blue", 4)]);
-    engine.set_wants(&id, WANT_TAGS).expect("cached");
+    engine.set_wants(id, WANT_TAGS).expect("cached");
     settled(&listing).await;
 
     assert_eq!(tags.chunk_sizes().len(), 2);
@@ -196,7 +193,7 @@ async fn a_first_load_sorted_by_tags_reports_progress_and_completes_sorted_and_s
     engine
         .volumes
         .register("vol", in_memory_with(&["zulu.txt", "yankee.txt", "plain.txt"]));
-    let id = unique_test_id("hold-first");
+    let id = unique_listing_id("hold-first");
     let listing = TestListingGuard::adopt(&engine, id.clone());
     let mut req = request(&id, "vol", "/");
     req.sort_by = SortColumn::Tags;
@@ -226,7 +223,7 @@ async fn a_first_load_sorted_by_tags_on_a_volume_without_tags_sorts_by_name_and_
     let tags = FakeTags::unreadable();
     let engine = engine_with(&tags);
     engine.volumes.register("vol", in_memory_with(&["b.txt", "a.txt"]));
-    let id = unique_test_id("hold-unreadable");
+    let id = unique_listing_id("hold-unreadable");
     let listing = TestListingGuard::adopt(&engine, id.clone());
     let mut req = request(&id, "vol", "/");
     req.sort_by = SortColumn::Tags;
@@ -246,7 +243,7 @@ async fn a_pane_that_wants_tags_on_open_starts_its_sweep_before_the_pane_hears_c
     let tags = FakeTags::new();
     let engine = engine_with(&tags);
     engine.volumes.register("vol", in_memory_with(&["a.txt", "b.txt"]));
-    let id = unique_test_id("initial-wants");
+    let id = unique_listing_id("initial-wants");
     let listing = TestListingGuard::adopt(&engine, id.clone());
     let mut req = request(&id, "vol", "/");
     req.wants = WANT_TAGS;
@@ -267,7 +264,7 @@ fn tagged_listing(tags: &Arc<FakeTags>, engine: &TestEngine) -> TestListingGuard
 async fn resort(engine: &TestEngine, listing: &TestListingGuard, by: SortColumn) -> Result<(), ListingLookupError> {
     engine
         .resort_settled(
-            &listing.listing_id(),
+            listing.id(),
             (by, SortOrder::Ascending, DirectorySortMode::LikeFiles),
             true,
             PaneMarks::default(),
@@ -282,7 +279,7 @@ async fn a_re_sort_to_tags_waits_for_the_tags_then_sorts() {
     let tags = FakeTags::gated();
     let engine = engine_with(&tags);
     let listing = tagged_listing(&tags, &engine);
-    let id = listing.listing_id();
+    let id = listing.id();
 
     let pending = tokio::spawn({
         let engine = Listings::clone(&engine);
@@ -327,7 +324,7 @@ async fn a_re_sort_to_tags_on_a_settled_listing_does_not_wait() {
     let tags = FakeTags::new();
     let engine = engine_with(&tags);
     let listing = tagged_listing(&tags, &engine);
-    engine.set_wants(&listing.listing_id(), WANT_TAGS).expect("cached");
+    engine.set_wants(listing.id(), WANT_TAGS).expect("cached");
     settled(&listing).await;
 
     resort(&engine, &listing, SortColumn::Tags).await.expect("sorted");
@@ -340,7 +337,7 @@ async fn a_newer_re_sort_supersedes_a_waiting_one_and_calls_off_the_sweep() {
     let tags = FakeTags::gated();
     let engine = engine_with(&tags);
     let listing = tagged_listing(&tags, &engine);
-    let id = listing.listing_id();
+    let id = listing.id();
 
     let waiting = tokio::spawn({
         let engine = Listings::clone(&engine);
@@ -379,7 +376,7 @@ async fn a_re_sort_on_a_listing_that_ended_says_gone() {
     let tags = FakeTags::gated();
     let engine = engine_with(&tags);
     let listing = tagged_listing(&tags, &engine);
-    let id = listing.listing_id();
+    let id = listing.id();
     let waiting = tokio::spawn({
         let engine = Listings::clone(&engine);
         let id = id.clone();
@@ -397,11 +394,11 @@ async fn a_re_sort_on_a_listing_that_ended_says_gone() {
     });
     // allowed-test-sleep: proving nothing happens needs a window to watch; there is no event to wait on
     tokio::time::sleep(Duration::from_millis(100)).await;
-    engine.end(&id);
+    engine.end(id);
     tags.release(1);
     let outcome = waiting.await.expect("joined");
     assert!(matches!(outcome, Err(ListingLookupError::Gone { .. })), "{outcome:?}");
-    let _: &ListingId = &id;
+    let _: &ListingId = id;
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -409,7 +406,7 @@ async fn a_tag_change_re_places_its_row_under_tags_only() {
     let tags = FakeTags::new();
     let engine = engine_with(&tags);
     let by_tags = tagged_listing(&tags, &engine);
-    engine.set_wants(&by_tags.listing_id(), WANT_TAGS).expect("cached");
+    engine.set_wants(by_tags.id(), WANT_TAGS).expect("cached");
     settled(&by_tags).await;
     resort(&engine, &by_tags, SortColumn::Tags).await.expect("sorted");
     assert_eq!(by_tags.entry_names(), ["b.txt", "c.txt", "a.txt"]);

@@ -94,7 +94,7 @@ pub struct ReadTicket {
 #[derive(Debug)]
 pub(crate) struct ReadInFlight {
     engine: Weak<Inner>,
-    listing_ids: Vec<String>,
+    listing_ids: Vec<ListingId>,
     generation: ReadGeneration,
 }
 
@@ -106,7 +106,7 @@ impl ReadInFlight {
 
     /// When this read started for `listing_id`, if it was in flight there:
     /// a listing opened after the read began isn't covered by it.
-    pub(crate) fn generation_for(&self, listing_id: &str) -> Option<ReadGeneration> {
+    pub(crate) fn generation_for(&self, listing_id: &ListingId) -> Option<ReadGeneration> {
         self.listing_ids
             .iter()
             .any(|id| id == listing_id)
@@ -142,14 +142,17 @@ impl Inner {
     /// meanwhile get noted for its landing (`patch_log.rs`). Under the cache
     /// write lock, the lock every patch stamps under, so a patch is either
     /// before this read or noted.
-    pub(crate) fn start_read<'a>(self: &Arc<Self>, listing_ids: impl IntoIterator<Item = &'a str>) -> ReadInFlight {
+    pub(crate) fn start_read<'a>(
+        self: &Arc<Self>,
+        listing_ids: impl IntoIterator<Item = &'a ListingId>,
+    ) -> ReadInFlight {
         let mut cache = self.write_cache();
         let generation = self.next_read_generation();
         let mut started = Vec::new();
         for listing_id in listing_ids {
             if let Some((listing, _)) = cache.get_mut(listing_id) {
                 listing.reads_in_flight += 1;
-                started.push(listing_id.to_owned());
+                started.push(listing_id.clone());
             }
         }
         ReadInFlight {
@@ -161,7 +164,7 @@ impl Inner {
 
     /// Ends a read [`Self::start_read`] started, landed or not. A listing with
     /// no read left in flight forgets its patches: nothing can undo them now.
-    fn end_read(&self, listing_ids: &[String]) {
+    fn end_read(&self, listing_ids: &[ListingId]) {
         let mut cache = self.write_cache();
         for listing_id in listing_ids {
             if let Some((listing, _)) = cache.get_mut(listing_id) {
@@ -180,7 +183,7 @@ impl Inner {
     }
 
     pub(crate) async fn refresh(self: &Arc<Self>, id: &ListingId) -> RefreshOutcome {
-        let Some((volume_id, path)) = self.get_listing_volume_id_and_path(id.as_str()) else {
+        let Some((volume_id, path)) = self.get_listing_volume_id_and_path(id) else {
             return RefreshOutcome::ListingGone;
         };
 
@@ -192,7 +195,7 @@ impl Inner {
             return RefreshOutcome::NoVolume;
         };
 
-        let read = self.start_read([id.as_str()]);
+        let read = self.start_read([id]);
         // A re-read comes because someone thinks the cache is stale, so it asks the
         // volume's refresh listing, which reads past a lag the plain one tolerates
         // (`Volume::list_directory_for_refresh`).
@@ -217,9 +220,9 @@ impl Inner {
             routed: is_routed,
         };
         let prepared = self.prepare(read_by, &volume_id, &path, entries).await;
-        let (outcome, recheck) = self.update_listing_entries(id.as_str(), prepared, read.generation());
+        let (outcome, recheck) = self.update_listing_entries(id, prepared, read.generation());
         // Awaited, so a ⌘R or E2E's watcher flush returns with the patches settled.
-        self.settle_patches(id.as_str(), recheck).await;
+        self.settle_patches(id, recheck).await;
         outcome
     }
 
@@ -228,18 +231,18 @@ impl Inner {
     /// the `Replaced` it hands back to land with (`caching.rs`).
     pub(crate) fn begin_directory_read(self: &Arc<Self>, volume_id: &VolumeId, parent_path: &AppPath) -> DirectoryRead {
         let listings = self.find_listings_for_path_on_volume(Some(volume_id), parent_path);
-        DirectoryRead::new(self.start_read(listings.iter().map(String::as_str)))
+        DirectoryRead::new(self.start_read(&listings))
     }
 
     pub(crate) fn begin_read(self: &Arc<Self>, id: &ListingId) -> Option<ReadTicket> {
-        let (volume_id, path) = self.get_listing_volume_id_and_path(id.as_str())?;
+        let (volume_id, path) = self.get_listing_volume_id_and_path(id)?;
         Some(ReadTicket {
             id: id.clone(),
             volume_id,
             path,
             // Taken here, before the host reads, so it dates the read rather
             // than the hand-over.
-            read: self.start_read([id.as_str()]),
+            read: self.start_read([id]),
         })
     }
 
@@ -255,8 +258,8 @@ impl Inner {
             read,
         } = ticket;
         let prepared = self.prepare(ReadBy::StdFs, &volume_id, &path, entries).await;
-        let (outcome, recheck) = self.update_listing_entries(id.as_str(), prepared, read.generation());
-        match self.settle_patches(id.as_str(), recheck).await {
+        let (outcome, recheck) = self.update_listing_entries(&id, prepared, read.generation());
+        match self.settle_patches(&id, recheck).await {
             Settled::Done => outcome,
             // Too much changed to check one by one, and nothing serves the
             // volume to re-read through: the host reads again.
@@ -276,7 +279,7 @@ impl Inner {
     /// into the new effective column here, and the batch says so.
     pub(crate) fn update_listing_entries(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         prepared: Prepared,
         generation: ReadGeneration,
     ) -> (RefreshOutcome, Recheck) {
@@ -323,7 +326,7 @@ impl Inner {
     }
 
     pub(crate) fn observe_children(self: &Arc<Self>, id: &ListingId, children: Vec<(PathBuf, Option<FileEntry>)>) {
-        let listing_id = id.as_str();
+        let listing_id = id;
         let Some((volume_id, _)) = self.get_listing_volume_id_and_path(listing_id) else {
             return;
         };
@@ -385,7 +388,7 @@ impl Inner {
     /// (`look_alike.rs`). Until it lands, the pane shows what it showed: no row merged and none
     /// doubled. A read that fails is tried again a few times, since the change it stands for
     /// isn't in the listing yet.
-    pub(crate) fn reread_for_look_alike(self: &Arc<Self>, listing_id: &str) {
+    pub(crate) fn reread_for_look_alike(self: &Arc<Self>, listing_id: &ListingId) {
         let claimed = {
             let mut cache = self.write_cache();
             cache
@@ -396,7 +399,7 @@ impl Inner {
             return;
         };
         // A strong handle: the re-read ends.
-        let (engine, id) = (Arc::clone(self), ListingId::new(listing_id));
+        let (engine, id) = (Arc::clone(self), listing_id.clone());
         self.runtime.spawn(async move {
             let mut wait = Some(wait);
             while let Some(rest) = wait {
@@ -420,12 +423,12 @@ impl Inner {
 
     fn pace_look_alikes<T>(&self, id: &ListingId, change: impl FnOnce(&mut RereadPace) -> T) -> Option<T> {
         let mut cache = self.write_cache();
-        let (listing, _) = cache.get_mut(id.as_str())?;
+        let (listing, _) = cache.get_mut(id)?;
         Some(change(&mut listing.look_alike_pace))
     }
 
     /// Whether a read of `listing_id` is in flight, so its patches get noted.
-    fn listing_tracks_patches(&self, listing_id: &str) -> bool {
+    fn listing_tracks_patches(&self, listing_id: &ListingId) -> bool {
         let cache = self.cache.read_ignore_poison();
         cache.get(listing_id).is_some_and(|listing| listing.tracks_patches())
     }

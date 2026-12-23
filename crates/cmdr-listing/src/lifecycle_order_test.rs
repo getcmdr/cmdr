@@ -8,6 +8,7 @@
 //! The app's change watch is the first observer it registers; that the watch
 //! arms and disarms on that order is `listing_host/tests/lifecycle_order_test.rs`.
 
+use crate::testing::unique_listing_id;
 use cmdr_fs::app_path::AppPath;
 use std::future::Future;
 use std::pin::Pin;
@@ -16,7 +17,6 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::testing::{Heard, RecordingObserver, TestEngine, TestListing, TestListingGuard, request};
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::testing::unique_test_id;
 use cmdr_fs::volume::{InMemoryVolume, ListingProgress, ListingWatch, Volume, VolumeError};
 
 /// An engine whose observer records every open and close, serving an empty
@@ -34,7 +34,7 @@ fn observed_engine(volume_id: &str) -> (TestEngine, Arc<RecordingObserver>) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn an_observer_hears_an_open_after_the_listing_is_cached() {
     let (engine, observer) = observed_engine("lifecycle-open-vol");
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("lifecycle-open"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("lifecycle-open"));
 
     engine
         .read_with(
@@ -47,7 +47,7 @@ async fn an_observer_hears_an_open_after_the_listing_is_cached() {
     assert_eq!(
         observer.heard(),
         [Heard::Opened {
-            id: listing.id().to_string(),
+            id: listing.id().clone(),
             cached: true
         }]
     );
@@ -65,7 +65,7 @@ fn an_observer_hears_a_close_after_the_listing_left_the_cache() {
     assert_eq!(
         observer.heard(),
         [Heard::Closed {
-            id: listing.id().to_string(),
+            id: listing.id().clone(),
             cached: false
         }]
     );
@@ -135,7 +135,7 @@ async fn a_volume_keeps_its_listing_watch_until_the_listing_closes() {
             }),
         )
         .build();
-    let listing = TestListingGuard::adopt(&engine, unique_test_id("holding"));
+    let listing = TestListingGuard::adopt(&engine, unique_listing_id("holding"));
 
     engine
         .read_with(&engine.streaming_state(), &request(listing.id(), "holding-vol", "/"))

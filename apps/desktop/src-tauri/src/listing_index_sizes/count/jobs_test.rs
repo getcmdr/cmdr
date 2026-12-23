@@ -29,12 +29,12 @@ async fn esc_during_resolution_finds_the_job_and_prevents_a_walk() {
         .entries(vec![folder("/data/a")])
         .insert(crate::listing_host::listings(), "jobs-startup");
     let id = listing.id().to_string();
-    let requested = plan(listing.id(), false, None, |_| false).expect("cached");
+    let requested = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
     let resolved = async move {
         assert!(jobs::cancel(&id), "Esc must find the job before resolving the volume");
         Some(Arc::new(cmdr_fs::volume::InMemoryVolume::new("startup")) as Arc<dyn crate::file_system::volume::Volume>)
     };
-    let outcome = super::count_resolving(listing.id(), requested, resolved, &|_| {
+    let outcome = super::count_resolving(listing.id().as_str(), requested, resolved, &|_| {
         panic!("no row should be published")
     })
     .await
@@ -68,14 +68,14 @@ fn restoring_a_manual_partial_preserves_its_ownership() {
         .path("/data")
         .entries(vec![folder("/data/a")])
         .insert(crate::listing_host::listings(), "jobs-manual-restore");
-    jobs::mark_manual(listing.id(), "/data/a");
-    let Joined::Owner(job) = jobs::enqueue(listing.id(), queued(&["/data/a"]), Instant::now()) else {
+    jobs::mark_manual(listing.id().as_str(), "/data/a");
+    let Joined::Owner(job) = jobs::enqueue(listing.id().as_str(), queued(&["/data/a"]), Instant::now()) else {
         panic!("owner");
     };
-    let row = jobs::next(listing.id(), &job).expect("queued");
-    super::publish::restore(listing.id(), &row.path, row.before, row.before_manual, &|_| {});
-    assert!(jobs::manual_paths(listing.id(), super::publish::listing_is_open).contains("/data/a"));
-    jobs::end(listing.id(), &job);
+    let row = jobs::next(listing.id().as_str(), &job).expect("queued");
+    super::publish::restore(listing.id().as_str(), &row.path, row.before, row.before_manual, &|_| {});
+    assert!(jobs::manual_paths(listing.id().as_str(), super::publish::listing_is_open).contains("/data/a"));
+    jobs::end(listing.id().as_str(), &job);
 }
 
 #[tokio::test(start_paused = true)]
@@ -91,8 +91,8 @@ async fn ui_cancellation_does_not_drop_an_in_flight_scan() {
     let sink = move |_| {
         jobs::cancel(&id);
     };
-    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
-    let outcome = count_with(listing.id(), plan, volume, &sink).await;
+    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let outcome = count_with(listing.id().as_str(), plan, volume, &sink).await;
     assert!(outcome.cancelled, "UI completion is responsive");
     assert!(
         weak.upgrade().is_some(),
@@ -148,7 +148,7 @@ async fn a_cancel_puts_lit_waiting_rows_back_and_stops() {
     let events: Arc<Mutex<Vec<ListingIndexSizesChanged>>> = Arc::default();
     let sink_events = Arc::clone(&events);
     let sink = move |e: ListingIndexSizesChanged| sink_events.lock().expect("test lock").push(e);
-    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
+    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
     // Esc before the walk starts: the job is already stopped when it runs.
     let id = listing.id().to_string();
     let volume: Arc<dyn crate::file_system::volume::Volume> = Arc::new(cmdr_fs::volume::InMemoryVolume::with_entries(
