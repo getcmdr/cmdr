@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Cette archive est trop volumineuse pour être ouverte ici",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Elle se trouve dans une autre archive : Cmdr l’extrait donc avant d’en afficher le contenu, et elle dépasse l’espace que Cmdr réserve à cet effet sur votre disque.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Cette archive est trop volumineuse pour être ouverte ici",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "L’archive {path} se trouve dans une autre archive : Cmdr l’extrait donc avant d’en lire le contenu, et elle dépasse l’espace que Cmdr réserve à cet effet sur votre disque.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Copiez-la dans un dossier, hors de l’archive qui la contient, puis copiez ce dont vous avez besoin depuis cette copie.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Un fichier de cette archive est endommagé",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "L’archive « {path} » est trop volumineuse pour être ouverte dans une autre archive. Copiez-la d’abord ailleurs, puis réessayez.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Un fichier se trouve à « {path} », là où il faut un dossier.",
   "@errors.volume.notADirectory": {

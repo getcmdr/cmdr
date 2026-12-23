@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Dit archief is te groot om hier te openen",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Het zit in een ander archief, dus Cmdr pakt het eerst uit voordat de inhoud wordt getoond, en het is groter dan de ruimte die Cmdr daarvoor op je schijf vrijhoudt.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Dit archief is te groot om hier te openen",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "Het archief {path} zit in een ander archief, dus Cmdr pakt het eerst uit voordat de inhoud wordt gelezen, en het is groter dan de ruimte die Cmdr daarvoor op je schijf vrijhoudt.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Kopieer het uit het archief eromheen naar een map en kopieer daarna uit die kopie wat je nodig hebt.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Een bestand in dit archief is beschadigd",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "Het archief ‘{path}’ is te groot om binnen een ander archief te openen. Kopieer het er eerst uit en probeer het daarna opnieuw.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Er staat een bestand op ‘{path}’, waar een map moet staan.",
   "@errors.volume.notADirectory": {

@@ -485,10 +485,10 @@ const cases: Case[] = [
     error: { type: 'nested_archive_too_large', path: '/tmp/outer.zip/a&b.zip' },
     op: 'copy',
     expected: {
-      title: 'This archive is too big to open here',
+      title: 'This archive is too large to open here',
       message:
         '/tmp/outer.zip/a&amp;b.zip is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.',
-      suggestion: 'Copy it out of the archive around it to a folder, then copy what you need from that copy.',
+      suggestion: 'Copy it out of the outer archive to a folder, then copy what you need from that copy.',
     },
   },
   {

@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Ez az archívum túl nagy ahhoz, hogy itt megnyíljon",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Egy másik archívumba van csomagolva, ezért a Cmdr kicsomagolja, mielőtt megmutatná a tartalmát, és nagyobb annál a helynél, amelyet a Cmdr erre a célra fenntart a lemezeden.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Ez az archívum túl nagy ahhoz, hogy itt megnyíljon",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "{path} egy másik archívumba van csomagolva, ezért a Cmdr kicsomagolja, mielőtt beolvasná a tartalmát, és nagyobb annál a helynél, amelyet a Cmdr erre a célra fenntart a lemezeden.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Másold ki a külső archívumból egy mappába, aztán másold ki a másolatból, amire szükséged van.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Sérült fájl van ebben az archívumban",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "„{path}” túl nagy ahhoz, hogy egy másik archívumon belül megnyíljon. Előbb másold ki, aztán próbáld újra.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Egy fájl van itt, ahol mappának kellene lennie: „{path}”.",
   "@errors.volume.notADirectory": {

@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Його запаковано в інший архів, тому Cmdr розпаковує його, перш ніж показати вміст, а він більший за місце, яке Cmdr відводить для цього на вашому диску.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "Архів «{path}» запаковано в інший архів, тому Cmdr розпаковує його, перш ніж прочитати вміст, а він більший за місце, яке Cmdr відводить для цього на вашому диску.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Скопіюйте його із зовнішнього архіву в папку, а тоді скопіюйте з цієї копії те, що вам потрібно.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Один із файлів у цьому архіві пошкоджено",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "Архів «{path}» завеликий, щоб відкрити його всередині іншого архіву. Спершу скопіюйте його звідти, а тоді спробуйте ще раз.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "За шляхом «{path}» є файл, а там має бути папка.",
   "@errors.volume.notADirectory": {

@@ -1199,7 +1199,7 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.listing.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.listing.nestedArchiveTooLarge.title": "This archive is too large to open here",
   "errors.listing.nestedArchiveTooLarge.explanation": "It’s packed inside another archive, so Cmdr unpacks it before showing what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
   "errors.listing.nestedArchiveTooLarge.suggestion": "Copy it out of this archive to a folder, then open the copy.",
   "@errors.listing.nestedArchiveTooLarge.title": {
@@ -3180,9 +3180,9 @@
   "@errors.write.archiveTooLarge.suggestion": {
     "description": "Recovery suggestion for that dialog: another app may be able to unpack (extract) the archive. Plain text. This is a raw errors.* string (no ICU)."
   },
-  "errors.write.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too large to open here",
   "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
-  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the archive around it to a folder, then copy what you need from that copy.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the outer archive to a folder, then copy what you need from that copy.",
   "@errors.write.nestedArchiveTooLarge.title": {
     "description": "Title of the copy/move error dialog when files are being copied out of an archive that is itself packed inside another archive, and it’s too large for Cmdr to unpack. The same words as errors.listing.nestedArchiveTooLarge.title. Plain text. This is a raw errors.* string (no ICU)."
   },
@@ -3195,7 +3195,7 @@
     }
   },
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "description": "Recovery suggestion for that dialog: first copy the inner archive itself out to an ordinary folder, then copy files out of that copy. “The archive around it” is the outer one. Plain text. This is a raw errors.* string (no ICU)."
+    "description": "Recovery suggestion for that dialog: first copy the inner archive itself out to an ordinary folder, then copy files out of that copy. Plain text. This is a raw errors.* string (no ICU)."
   },
   "errors.write.archiveEntryDamaged.title": "A file in this archive is damaged",
   "errors.write.archiveEntryDamaged.message": "Cmdr couldn’t unpack “{path}”, because its data inside the archive is damaged.",
@@ -4063,7 +4063,7 @@
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
-  "errors.volume.nestedArchiveTooLarge": "“{path}” is too big to open inside another archive. Copy it out first, then try again.",
+  "errors.volume.nestedArchiveTooLarge": "“{path}” is too large to open inside another archive. Copy it out first, then try again.",
   "@errors.volume.nestedArchiveTooLarge": {
     "description": "Shown when a file operation (copy, move, extract) has to read an archive packed inside another archive, and that archive is too large for Cmdr to unpack. It's the operation's short failure message, shown in its toast or error dialog. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "placeholders": {

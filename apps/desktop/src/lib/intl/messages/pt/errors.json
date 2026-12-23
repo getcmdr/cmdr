@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Este arquivo compactado é muito grande para abrir aqui",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Ele está dentro de outro arquivo compactado, então o Cmdr precisa extraí-lo antes de mostrar o que há dentro, e ele é maior que o espaço que o Cmdr reserva para isso no seu disco.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Este arquivo compactado é muito grande para abrir aqui",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "O arquivo compactado {path} está dentro de outro, então o Cmdr precisa extraí-lo antes de ler o que há dentro, e ele é maior que o espaço que o Cmdr reserva para isso no seu disco.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Copie-o do arquivo compactado em que ele está para uma pasta e depois copie dessa cópia o que você precisar.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Há um arquivo danificado neste arquivo compactado",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "O arquivo compactado “{path}” é muito grande para abrir dentro de outro. Copie-o para fora primeiro e depois tente de novo.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Há um arquivo em “{path}”, onde precisa haver uma pasta.",
   "@errors.volume.notADirectory": {

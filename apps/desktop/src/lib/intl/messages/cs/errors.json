@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Je zabalený uvnitř jiného archivu, takže ho Cmdr musí před zobrazením obsahu rozbalit, a je větší než místo, které si na to Cmdr na vašem disku vyhrazuje.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "Archiv {path} je zabalený uvnitř jiného archivu, takže ho Cmdr musí před čtením obsahu rozbalit, a je větší než místo, které si na to Cmdr na vašem disku vyhrazuje.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Zkopírujte ho z vnějšího archivu do složky a pak z této kopie zkopírujte, co potřebujete.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Jeden soubor v tomto archivu je poškozený",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "Archiv „{path}“ je příliš velký na to, aby se dal otevřít uvnitř jiného archivu. Nejdřív ho zkopírujte ven a pak to zkuste znovu.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Na cestě „{path}“ je soubor, ale má tam být složka.",
   "@errors.volume.notADirectory": {

@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Tệp nén này quá lớn để mở ở đây",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Tệp nén này nằm trong một tệp nén khác nên Cmdr giải nén nó trước khi hiển thị nội dung bên trong, và nó lớn hơn phần dung lượng mà Cmdr dành riêng cho việc này trên ổ đĩa của bạn.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Tệp nén này quá lớn để mở ở đây",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "{path} nằm trong một tệp nén khác nên Cmdr giải nén tệp này trước khi đọc nội dung bên trong, và tệp này lớn hơn phần dung lượng mà Cmdr dành riêng cho việc này trên ổ đĩa của bạn.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Hãy sao chép tệp nén đó ra khỏi tệp nén bên ngoài vào một thư mục, rồi sao chép những gì bạn cần từ bản sao đó.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Một tệp trong tệp nén này bị hỏng",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "“{path}” quá lớn để mở bên trong một tệp nén khác. Hãy sao chép nó ra ngoài trước, rồi thử lại.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Có một tệp ở “{path}”, nơi cần có một thư mục.",
   "@errors.volume.notADirectory": {

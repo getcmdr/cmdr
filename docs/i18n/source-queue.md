@@ -322,8 +322,6 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   `.showDifferences`) have no `screenshot`; couple them to `conflict-dialog.png` once it's reshot with two same-size
   files. `compareRunning`'s description could add "a status, so keep it distinct from the Compare by content command":
   in sv the two read the same (`Jämför innehåll…`), so the status took the definite `Jämför innehållet…`. (all, sv)
-- "Too big" and "too large" mix for the same archive limit: `errors.write.archiveTooLarge.title` beside
-  `errors.write.nestedArchiveTooLarge.title`, and the same pair in `errors.listing` and `errors.volume`. Pick one. (all)
 - `errors.write.archiveTooBigToOpen.message.items` puts a raw `{max}` before a counted noun, so a language whose noun
   form follows the number can only match it to today's 2,000,000. Safe until the limit moves. (cs, pt, ru, uk)
 

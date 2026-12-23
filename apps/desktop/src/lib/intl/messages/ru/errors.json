@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Этот архив слишком большой, чтобы открыть его здесь",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Он лежит внутри другого архива, поэтому Cmdr распаковывает его, прежде чем показать содержимое. Но он больше, чем место, которое Cmdr отводит для этого на вашем диске.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Этот архив слишком большой, чтобы открыть его здесь",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "Архив {path} лежит внутри другого архива, поэтому Cmdr распаковывает его, прежде чем прочитать содержимое. Но он больше, чем место, которое Cmdr отводит для этого на вашем диске.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Скопируйте его из внешнего архива в папку, а затем скопируйте из этой копии то, что вам нужно.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Файл в этом архиве поврежден",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "Архив «{path}» слишком большой, чтобы открыть его внутри другого архива. Сначала скопируйте его из внешнего архива, затем попробуйте еще раз.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "По пути «{path}», где нужна папка, находится файл.",
   "@errors.volume.notADirectory": {

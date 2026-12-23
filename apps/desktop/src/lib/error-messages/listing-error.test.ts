@@ -183,14 +183,14 @@ describe('an archive inside an archive', () => {
     expect(message.message).not.toContain('e.tar.gz')
   })
 
-  it('says one too large to unpack is too big, and how to open it anyway', () => {
+  it('says one too large to unpack is too large, and how to open it anyway', () => {
     const message = getListingErrorMessage({
       reason: 'nestedArchiveTooLarge',
       path: '/data/outer.zip/inner.tar.gz',
       size: 9_000_000_000,
       cap: 2_000_000_000,
     })
-    expect(message.title).toContain('too big')
+    expect(message.title).toContain('too large')
     expect(message.suggestion).toContain('Copy it out')
   })
 

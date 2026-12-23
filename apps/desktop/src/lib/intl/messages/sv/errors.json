@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Det här arkivet är för stort för att öppnas här",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Det ligger i ett annat arkiv, så Cmdr extraherar det innan innehållet visas, och det är större än det utrymme som Cmdr sätter av till det på din disk.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Det här arkivet är för stort för att öppnas här",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "Arkivet {path} ligger i ett annat arkiv, så Cmdr extraherar det innan innehållet läses, och det är större än det utrymme som Cmdr sätter av till det på din disk.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Kopiera ut det ur arkivet som det ligger i till en mapp och kopiera sedan det du behöver från den kopian.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "En fil i det här arkivet är skadad",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "Arkivet ”{path}” är för stort för att öppnas inuti ett annat arkiv. Kopiera ut det först och försök sedan igen.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Det ligger en fil på ”{path}”, där det behöver finnas en mapp.",
   "@errors.volume.notADirectory": {

@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Este archivo comprimido es demasiado grande para abrirlo aquí",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Está dentro de otro archivo comprimido, así que Cmdr lo extrae antes de mostrar lo que contiene, y es más grande que el espacio que Cmdr reserva para eso en tu disco.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "Este archivo comprimido es demasiado grande para abrirlo aquí",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "El archivo comprimido {path} está dentro de otro, así que Cmdr lo extrae antes de leer lo que contiene, y es más grande que el espacio que Cmdr reserva para eso en tu disco.",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "Cópialo del archivo comprimido que lo contiene a una carpeta y luego copia lo que necesites desde esa copia.",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "Hay un archivo dañado en este archivo comprimido",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "El archivo comprimido “{path}” es demasiado grande para abrirlo dentro de otro. Cópialo fuera primero y luego inténtalo de nuevo.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Hay un archivo en “{path}”, donde tiene que haber una carpeta.",
   "@errors.volume.notADirectory": {

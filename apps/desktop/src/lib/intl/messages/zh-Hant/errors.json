@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "它包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能顯示裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2111,7 +2111,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "{path} 包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能讀取裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2119,7 +2119,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "先把它從外層的封存檔複製到一個資料夾，再從這份副本裡複製你需要的內容。",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "這個封存檔裡有個檔案已損壞",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2599,7 +2599,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "「{path}」太大，無法在另一個封存檔裡開啟。請先把它複製出來，再試一次。",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "「{path}」是個檔案，但那裡需要一個資料夾。",
   "@errors.volume.notADirectory": {

@@ -793,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "这个压缩文件太大，无法在这里打开",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "它被打包在另一个压缩文件里，所以 Cmdr 要先把它解压出来才能显示里面的内容，可它比 Cmdr 在你的磁盘上为此预留的空间还大。",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -2110,7 +2110,7 @@
   },
   "errors.write.nestedArchiveTooLarge.title": "这个压缩文件太大，无法在这里打开",
   "@errors.write.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.write.nestedArchiveTooLarge.message": "{path} 被打包在另一个压缩文件里，所以 Cmdr 要先把它解压出来才能读取里面的内容，可它比 Cmdr 在你的磁盘上为此预留的空间还大。",
   "@errors.write.nestedArchiveTooLarge.message": {
@@ -2118,7 +2118,7 @@
   },
   "errors.write.nestedArchiveTooLarge.suggestion": "先把它从外层的压缩文件拷贝到一个文件夹，再从这份副本里拷贝你需要的内容。",
   "@errors.write.nestedArchiveTooLarge.suggestion": {
-    "sourceHash": "c67fcab"
+    "sourceHash": "dae1d74"
   },
   "errors.write.archiveEntryDamaged.title": "这个压缩文件里有一个文件已损坏",
   "@errors.write.archiveEntryDamaged.title": {
@@ -2598,7 +2598,7 @@
   },
   "errors.volume.nestedArchiveTooLarge": "“{path}”太大，无法在另一个压缩文件里打开。请先把它拷贝出来，再试一次。",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "“{path}”是个文件，但那里需要一个文件夹。",
   "@errors.volume.notADirectory": {
