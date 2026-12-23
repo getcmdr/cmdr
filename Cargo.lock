@@ -1723,6 +1723,7 @@ dependencies = [
  "libc",
  "libmimalloc-sys",
  "log",
+ "memmap2",
  "mimalloc",
  "plist",
  "proptest",

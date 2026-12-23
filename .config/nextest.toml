@@ -278,6 +278,15 @@ test-group = 'disk-image'
 slow-timeout = { period = "30s", terminate-after = 1 }
 
 [[profile.default.overrides]]
+# The same recovery on Windows (`mapped_file_faults::platform::windows`'s `on_a_pulled_drive`,
+# `cmdr-git`'s `fault_guard_pulled_drive`): `diskpart` makes, formats, and detaches a virtual disk
+# (`cmdr_fs::testing::detachable_disk`), and only one `diskpart` runs at a time.
+# allowed-unmatched-nextest-filter: windows-only, diskpart has no Linux counterpart
+filter = 'test(on_a_pulled_drive::) | test(fault_guard_pulled_drive::)'
+test-group = 'disk-image'
+slow-timeout = { period = "60s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # The local lister's real-image cells (`cmdr-local`'s `reading_parity_test::real_image`,
 # macOS-only, `#[ignore]`d): a listing of a mount point's parent on a real APFS image, and the
 # whole field fixture on a real HFS+ one, each equal to its single-path re-stats. Same group
