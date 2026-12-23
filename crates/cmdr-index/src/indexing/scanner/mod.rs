@@ -46,7 +46,7 @@ mod guarded;
 use guarded::{JudgedChild, guarded_config};
 
 mod ground_visitor;
-pub(in crate::indexing) use ground_visitor::read_ground;
+pub(in crate::indexing) use ground_visitor::{GroundOutlet, RootRead, read_ground};
 
 mod insert_visitor;
 use insert_visitor::{InsertVisitor, UnreadableIds};

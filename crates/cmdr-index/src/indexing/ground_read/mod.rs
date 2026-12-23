@@ -9,13 +9,11 @@
 //! (`scanner/ground_visitor.rs`), and the `Volume` listings under the same pacing and disconnect rules
 //! (`network_scanner/ground_read.rs`). What differs is where an entry goes, which is [`GroundSink`].
 
-use std::collections::HashMap;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::AtomicU64;
 use std::sync::mpsc::{Receiver, sync_channel};
-use std::sync::{Arc, LazyLock, Mutex};
+use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
 
-use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::pluralize::{pluralize, pluralize_with};
@@ -23,7 +21,7 @@ use cmdr_fs::volume::Volume;
 use tokio_util::sync::CancellationToken;
 
 use crate::indexing::IndexPathSpace;
-use crate::indexing::hold::{HoldKind, VolumeWork};
+use crate::indexing::hold::{HoldKind, UnindexedRead, VolumeWork};
 use crate::indexing::host::runtime;
 use crate::indexing::lifecycle::cover::{NoCoverContext, WalkableVolume, walkable_volume};
 use crate::indexing::lifecycle::state;
@@ -31,11 +29,11 @@ use crate::indexing::metadata::extract_metadata;
 use crate::indexing::network_scanner::scan_pace::ScanPacer;
 use crate::indexing::network_scanner::{self, stat_one_directory};
 use crate::indexing::paths::app_text;
-use crate::indexing::scanner::{self, CoveredEntry, WalkHeartbeat};
+use crate::indexing::scanner::{self, CoveredEntry, RootRead, WalkHeartbeat};
 use crate::indexing::store::UnreadableCause;
 
 mod sink;
-pub(in crate::indexing) use sink::GroundSink;
+use sink::GroundSink;
 
 /// How many batches may sit between the read and its consumer. Bounded, so a consumer that falls behind
 /// slows the read rather than growing a queue the size of the tree.
@@ -145,7 +143,7 @@ struct GroundContext {
     source: GroundSource,
     /// Stops the read, and holds the volume while it reads the drive.
     work: VolumeWork,
-    /// Takes the read off [`UNINDEXED_READS`] when it ends.
+    /// Takes the read off the list a teardown stops by name, when it ends.
     _listed: Option<UnindexedRead>,
 }
 
@@ -223,31 +221,6 @@ fn source_of(volume_id: &str, via_trait: bool) -> Result<GroundSource, NoCoverCo
 
 // ── Reads of a volume with no index ──────────────────────────────────
 
-/// The reads running on volumes with no index instance, whose stop signal nothing else holds. An
-/// indexed volume's read hangs off the instance instead.
-static UNINDEXED_READS: LazyLock<Mutex<HashMap<u64, (String, CancellationToken)>>> =
-    LazyLock::new(|| Mutex::new(HashMap::new()));
-static NEXT_READ: AtomicU64 = AtomicU64::new(0);
-
-/// One read's entry in [`UNINDEXED_READS`], for as long as it runs.
-struct UnindexedRead(u64);
-
-impl Drop for UnindexedRead {
-    fn drop(&mut self) {
-        UNINDEXED_READS.lock_ignore_poison().remove(&self.0);
-    }
-}
-
-/// Stop every read of `volume_id` that no index instance would stop. For a volume about to be unmounted;
-/// its hold is what says when they've let go.
-pub(in crate::indexing) fn stop_unindexed_reads(volume_id: &str) {
-    for (volume, cancel) in UNINDEXED_READS.lock_ignore_poison().values() {
-        if volume == volume_id {
-            cancel.cancel();
-        }
-    }
-}
-
 /// A stake in a volume nothing has indexed: a generation of its own, so an eject waits for the read's
 /// last `readdir` as it waits for an index's, and a drive that's gone never holds one up.
 fn unindexed_work(volume_id: &str, volume: &WalkableVolume, caller: &CancellationToken) -> (VolumeWork, UnindexedRead) {
@@ -260,26 +233,11 @@ fn unindexed_work(volume_id: &str, volume: &WalkableVolume, caller: &Cancellatio
     };
     let root = VolumeWork::take(volume_id, identity);
     let work = VolumeWork::linked(caller, &root, HoldKind::SearchCover);
-    let read = NEXT_READ.fetch_add(1, Ordering::Relaxed);
-    UNINDEXED_READS
-        .lock_ignore_poison()
-        .insert(read, (volume_id.to_string(), work.cancel.clone()));
-    (work, UnindexedRead(read))
+    let read = UnindexedRead::register(volume_id, &work);
+    (work, read)
 }
 
 // ── The read ─────────────────────────────────────────────────────────
-
-/// What one root's reading came to.
-pub(in crate::indexing) enum RootRead {
-    /// Read to its end. Folders in it may still have been refused.
-    Done,
-    /// Somebody stopped the read.
-    Stopped,
-    /// The volume was there, and this root wouldn't open.
-    Refused,
-    /// The volume went away, so nothing after this root is worth asking for.
-    VolumeGone,
-}
 
 fn read(
     context: &GroundContext,
@@ -359,7 +317,8 @@ fn read_root(
                 return RootRead::Refused;
             };
             let id = sink.root(&root.path, entry);
-            scanner::read_ground(&path, id, &context.space, &context.work, sink, heartbeat)
+            let outlet = Arc::<GroundSink>::clone(sink);
+            scanner::read_ground(&path, id, &context.space, &context.work, outlet, heartbeat)
         }
         GroundSource::ViaTrait { volume, pacer } => {
             let Some(path) = app_text::app_path_of(&root.path) else {
@@ -370,7 +329,7 @@ fn read_root(
                 Arc::clone(volume),
                 path.into_owned(),
                 id,
-                sink,
+                sink.as_ref(),
                 &context.work.cancel,
                 pacer,
                 heartbeat,

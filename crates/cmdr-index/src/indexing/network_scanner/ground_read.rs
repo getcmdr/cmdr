@@ -20,9 +20,8 @@ use super::{
     CONSECUTIVE_FAILURE_ABORT, VolumeScanError, WalkPath, descent_of, is_typed_disconnect, list_one_directory,
     volume_walks_into, walk_root,
 };
-use crate::indexing::ground_read::{GroundSink, RootRead};
 use crate::indexing::paths::app_text;
-use crate::indexing::scanner::{CoveredEntry, EMIT_INTERVAL, WalkHeartbeat};
+use crate::indexing::scanner::{CoveredEntry, EMIT_INTERVAL, GroundOutlet, RootRead, WalkHeartbeat};
 use crate::indexing::store::UnreadableCause;
 
 /// Read `root`, which is `id` in `sink`, and everything in it.
@@ -32,7 +31,7 @@ pub(in crate::indexing) async fn read_ground(
     volume: Arc<dyn Volume>,
     root: AppPathBuf,
     id: i64,
-    sink: &GroundSink,
+    sink: &dyn GroundOutlet,
     cancel: &CancellationToken,
     pacer: &ScanPacer,
     heartbeat: &WalkHeartbeat,
