@@ -378,8 +378,10 @@ destinations".
      `reason` (❌ never the cause's words): `folderTookName` says a folder took the name and to rename it back;
      `replaceInterrupted` (the share dropped mid-replace, the original at its `.cmdr-temp-*` aside) says Cmdr puts it
      back by itself the next time it reaches the share. A mixed list takes the folder set, whose advice is safe for
-     both. Why the auto-restore claim holds: `crates/cmdr-operations/src/transfer/DETAILS.md` (search
-     `KeptAsideReason`).
+     both. `replacementUnfinished` and `leftOfReplaced` (a synchronize run's type replacement) read the other way round:
+     the original, or its full replacement, has the name, so the cause keeps the title and the advice, and a sentence
+     per entry closes the message. Why the auto-restore claim holds: `crates/cmdr-operations/src/transfer/DETAILS.md`
+     (search `KeptAsideReason`).
    - Container colors and icon vary by category: error-bg + CircleAlert (`serious`), warning-bg + TriangleAlert
      (`transient`), neutral secondary-bg + Info (`needs_action`).
    - The failure's ONE frontend line (`reportOutcome`, and a refused start in `transfer-dispatch.ts`) logs the typed
@@ -1389,10 +1391,11 @@ at the toast. Why the backend spends a field on this instead of an outcome:
 `crates/cmdr-operations/src/transfer/DETAILS.md` § "A stop in the source sweep says where the files are".
 
 `recovered` breaks both silences too. It names each original that an Overwrite displaced and the exact ` (recovered)`
-path where Cmdr preserved it when its old name stayed occupied. This is data the user can find, not a reversal skip and
-not Cmdr scratch, so it gets its own bullet list, exact full paths, the longer timeout, and `info` level. A recovered
-entry also downgrades clean-completion wording and colour: `rolledBack` answers for the ledger, not whether every
-displaced original reclaimed its name.
+path where Cmdr preserved it when its old name stayed occupied, and what a synchronize run kept of a type replacement
+(`kept-aside-lines.ts` words each by its reason, for the completion toast's `keptAside` too). This is data the user can
+find, not a reversal skip and not Cmdr scratch, so it gets its own bullet list, exact full paths, the longer timeout,
+and `info` level. A recovered entry also downgrades clean-completion wording and colour: `rolledBack` answers for the
+ledger, not whether every displaced original reclaimed its name.
 
 **How a stopped reversal is told apart from a skipping one**, with no extra field on the wire: a full pass that skipped
 nothing lands `rolledBack`, so `partiallyRolledBack` with an EMPTY `skips` can only be a reversal the user stopped, and

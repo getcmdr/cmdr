@@ -130,6 +130,7 @@ function completed(over: Partial<TransferCompletePayload> = {}): TransferComplet
     attributeSkips: null,
     leftOut: null,
     skipReasons: [],
+    keptAside: [],
     ...over,
   }
 }

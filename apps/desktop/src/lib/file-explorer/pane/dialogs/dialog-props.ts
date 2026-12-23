@@ -19,6 +19,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  RecoveredOriginal,
   SkipReasonCount,
   TopLevelSkipped,
   TrashRefusedItems,
@@ -183,6 +184,9 @@ export interface TransferCompletePayload {
   /** Why a copy, move, or synchronize run left items out, counted per typed reason. Empty when no
    *  reason came up; the rest of `filesSkipped` were files that already existed. */
   skipReasons: SkipReasonCount[]
+  /** The entries a synchronize run kept under another name while it replaced one kind with the
+   *  other. Absent on every other ending. */
+  keptAside?: RecoveredOriginal[]
 }
 
 /**

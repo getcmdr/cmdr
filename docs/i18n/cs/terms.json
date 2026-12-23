@@ -1373,7 +1373,7 @@
   },
   "put-back": {
     "chosen": "vrátit zpět",
-    "accept": ["vrátit zpět", "vráceno zpět", "vrácen", "vrať", "vrátí", "vrací"],
+    "accept": ["vrátit zpět", "vráceno zpět", "vrácen", "vrať", "vrátil", "vrátí", "vrací"],
     "forms": "command → Vrátit zpět; result → Vráceno zpět; Nothing to put back → Není co vrátit",
     "confidence": "high",
     "sources": "macOS Finder (Put Back → Vrátit zpět)",

@@ -47,6 +47,7 @@ function completed(overrides: Partial<TransferCompletePayload> = {}): TransferCo
     alreadyGone: null,
     attributeSkips: null,
     skipReasons: [],
+    keptAside: [],
     ...overrides,
   }
 }

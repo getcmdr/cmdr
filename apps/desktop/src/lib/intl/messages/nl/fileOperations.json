@@ -1407,6 +1407,14 @@
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
   },
+  "fileOperations.replacement.unfinished": "{path} staat er weer, omdat de vervanging niet is voltooid. Het deel van de map dat al was aangekomen, staat nu op {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "sourceHash": "ce40176"
+  },
+  "fileOperations.replacement.leftOver": "{path} is vervangen. Wat er over was van het oude onderdeel, staat nu op {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "sourceHash": "bbc6909"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} ongemoeid gelaten: daar is iets aan gewijzigd nadat Cmdr er klaar mee was.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "e227f3b"
@@ -1498,6 +1506,10 @@
   "fileOperations.leftovers.unfinishedLandingKept": "Cmdr heeft op {volumeName} een onvolledig exemplaar van {fileName} gevonden dat niet de grootte heeft die het zou moeten hebben, dus heeft Cmdr het als {keptName} bewaard in plaats van het af te maken.",
   "@fileOperations.leftovers.unfinishedLandingKept": {
     "sourceHash": "92ebd0a"
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr heeft {name} teruggezet op {volumeName}, omdat de vervanging niet is voltooid. Het deel van de map dat al was aangekomen, heet nu {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "sourceHash": "f635ae0"
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr heeft op {volumeName} bestanden gevonden waarvan het verplaatsen niet is voltooid, en heeft ze allemaal laten staan, in een verborgen map met de naam {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {

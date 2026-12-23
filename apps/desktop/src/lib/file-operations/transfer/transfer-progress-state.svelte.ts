@@ -154,6 +154,7 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     attributeSkips: event.attributeSkips ?? null,
     leftOut: event.leftOut ?? null,
     skipReasons: event.skipReasons ?? [],
+    keptAside: event.keptAside ?? [],
   }
 }
 

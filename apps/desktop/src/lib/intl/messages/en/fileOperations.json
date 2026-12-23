@@ -2224,6 +2224,22 @@
       "keptAt": "the full path where Cmdr kept that original, e.g. /Volumes/Photos/Scans (recovered). Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it"
     }
   },
+  "fileOperations.replacement.unfinished": "{path} is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at {keptAt}.",
+  "@fileOperations.replacement.unfinished": {
+    "description": "One line in the toast after a synchronize run that ended or was cancelled partway. The run was replacing a FILE with a FOLDER of the same name, and not all of the folder arrived, so Cmdr put the old file back under its own name and moved the part of the folder that had arrived to a name ending in ‘ (unfinished)’. Two facts, in this order: the old item is there under its name, and where the rest is. Name both full paths. Calm and matter-of-fact: nothing was lost, and nothing is asked of the person. The ‘(unfinished)’ in the path is always English. Never use the words \"error\" or \"failed\". Sentence case.",
+    "placeholders": {
+      "path": "the old file’s full path, which it has again, e.g. /Volumes/Photos/Scans. Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it",
+      "keptAt": "the full path where that part of the folder is, e.g. /Volumes/Photos/Scans (unfinished). Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it"
+    }
+  },
+  "fileOperations.replacement.leftOver": "{path} is replaced. What stayed of the old one is now at {keptAt}.",
+  "@fileOperations.replacement.leftOver": {
+    "description": "One line in the toast after a synchronize run, finished or stopped, that replaced a file with a folder of the same name or a folder with a file. The new item is complete and has the name. Something of the old one wasn’t removed: usually a file that turned up in the old folder after the person had reviewed the plan, a file the drive wouldn’t let go of, or everything that was left when the person pressed Cancel. Cmdr keeps it under a name ending in ‘ (recovered)’. Name both full paths. Calm and matter-of-fact: nothing was lost. The ‘(recovered)’ in the path is always English. Never use the words \"error\" or \"failed\". Sentence case.",
+    "placeholders": {
+      "path": "the full path the old item had and the new one has now, e.g. /Volumes/Photos/Scans. Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it",
+      "keptAt": "the full path where the rest of the old item is, e.g. /Volumes/Photos/Scans (recovered). Uncontrolled text of any length, in any script, so keep the sentence readable whatever lands here, and never translate it"
+    }
+  },
   "fileOperations.cancelRollback.reason.drift.named": "Left {name} alone: it changed after Cmdr put it there.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "description": "One line in the bulleted list of what a cancelled copy or move’s undo left behind. This version is used when the reason applies to exactly ONE item, so the line names it. This reason: something edited or replaced that item after Cmdr wrote it, so removing it (or moving it away) would take away work the user has done since. Say it as a considered choice, not as something going wrong. Sentence case.",
@@ -2402,6 +2418,15 @@
       "fileName": "the name the file was on its way to, e.g. notes.txt. Uncontrolled text, never translate it.",
       "volumeName": "the drive or server as it names itself, e.g. Testnas. Uncontrolled text, never translate it.",
       "keptName": "the name Cmdr kept the file under, e.g. notes (recovered).txt. Uncontrolled text, never translate it."
+    }
+  },
+  "fileOperations.leftovers.replacementUndone": "Cmdr put {name} back on {volumeName}, because its replacement wasn’t finished. The part of the folder that had arrived is now {keptName}.",
+  "@fileOperations.leftovers.replacementUndone": {
+    "description": "Info toast shown when Cmdr starts up, or a drive or server is reconnected, and Cmdr finds a synchronize run that was cut off (by a quit, a crash, or a lost connection) while it was replacing a FILE with a FOLDER of the same name. Cmdr put the old file back under its own name and moved the part of the folder that had arrived to a name ending in ‘ (unfinished)’ beside it. Nothing is asked of the person and nothing was lost. Matter-of-fact and reassuring; never use the words \"error\" or \"failed\". Sentence case.",
+    "placeholders": {
+      "name": "the old file’s own name, e.g. Scans. Uncontrolled text, never translate it.",
+      "volumeName": "the drive or server as it names itself, e.g. Testnas. Uncontrolled text, never translate it.",
+      "keptName": "the name that part of the folder has now, e.g. Scans (unfinished). The ‘(unfinished)’ part is always English. Uncontrolled text, never translate it."
     }
   },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr found files from an unfinished move on {volumeName} and left them in place, in a hidden folder named {folderName}.",

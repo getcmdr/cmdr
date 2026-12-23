@@ -52,6 +52,22 @@ describe('readCancelRollback', () => {
     })
   })
 
+  describe('a synchronize run stopped while it replaced a file with a folder (#2350)', () => {
+    it('says the old entry is back and where the rest is, though no reversal ran', () => {
+      const recovered: CancelRollback['recovered'] = [
+        { path: '/nas/photos', keptAt: '/nas/photos (unfinished)', reason: 'replacementUnfinished' },
+        { path: '/nas/notes', keptAt: '/nas/notes (recovered)', reason: 'leftOfReplaced' },
+      ]
+      const readout = readCancelRollback(rollback({ recovered }), 'sync')
+      expect(readout?.headline).toBeNull()
+      expect(readout?.level).toBe('info')
+      expect(readout?.recovered).toEqual([
+        '/nas/photos is back, because its replacement wasn’t finished. The part of the folder that had arrived is now at /nas/photos (unfinished).',
+        '/nas/notes is replaced. What stayed of the old one is now at /nas/notes (recovered).',
+      ])
+    })
+  })
+
   describe('a reversal that finished with nothing left behind', () => {
     it('names the deletion for a copy', () => {
       const readout = readCancelRollback(rollback({ outcome: 'rolledBack', reversed: 1240 }), 'copy')
