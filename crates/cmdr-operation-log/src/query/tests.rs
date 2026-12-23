@@ -689,3 +689,47 @@ fn explain_plan(conn: &Connection, filters: &OperationSearchFilters) -> String {
         .expect("explain rows");
     rows.map(|r| r.expect("detail")).collect::<Vec<_>>().join("\n")
 }
+
+/// A row whose write may never have happened is in no answer: not the detail or its count, not a
+/// search by its name, and not "which operation put this here".
+#[test]
+fn a_row_waiting_for_its_write_is_in_no_answer() {
+    let (store, writer, _dir) = fresh();
+    let named = |seq, name: &str, outcome| JournalItem {
+        outcome,
+        ..leaf(seq, "/work", name, RowRole::RollbackUnit)
+    };
+    journal_op(
+        &writer,
+        "op-tag",
+        OpKind::Tag,
+        Initiator::User,
+        1,
+        2,
+        SearchCoverage::Full,
+        None,
+        vec![
+            named(0, "happened.txt", ItemOutcome::Done),
+            named(1, "in-doubt.txt", ItemOutcome::Pending),
+        ],
+    );
+
+    let detail = get_operation(store.conn(), "op-tag", 10, 0)
+        .expect("read")
+        .expect("the operation");
+    let paths: Vec<_> = detail.items.iter().map(|item| item.source_path.as_str()).collect();
+    assert_eq!((paths, detail.total_items), (vec!["/work/happened.txt"], 1));
+    let found = |text: &str, match_kind| {
+        let filters = OperationSearchFilters {
+            name: Some(NameFilter {
+                text: text.to_string(),
+                match_kind,
+            }),
+            ..OperationSearchFilters::default()
+        };
+        search_operations(store.conn(), &filters, 10, 0).expect("search").len()
+    };
+    assert_eq!(found("happened.txt", NameMatch::Exact), 1);
+    assert_eq!(found("in-doubt.txt", NameMatch::Exact), 0);
+    assert_eq!(found("in-", NameMatch::Prefix), 0);
+}

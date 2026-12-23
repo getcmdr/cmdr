@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use rusqlite::{Connection, OptionalExtension};
 
 use super::{TreeAxis, UnitRole, unit_role};
-use crate::store::{OperationItemRow, OperationLogStoreError};
+use crate::store::{IS_HISTORY_SQL, OperationItemRow, OperationLogStoreError};
 use crate::types::{EntryType, ItemOutcome, OpKind, RowRole, SkipReason, TreeSummaryState};
 
 /// The subtree totals of one folder: every row placed in it or anywhere below it.
@@ -161,6 +161,7 @@ impl RowFacts {
                 (ItemOutcome::RolledBack, _) => t.units_rolled_back = 1,
                 (ItemOutcome::Skipped, Some(_)) => t.units_held_back = 1,
                 (ItemOutcome::Failed, _) | (ItemOutcome::Skipped, None) => t.units_unfinished = 1,
+                // A pending row never gets here ([`TreeDelta::add_row`]).
                 (ItemOutcome::Done | ItemOutcome::Pending, _) => {}
             }
         }
@@ -289,8 +290,12 @@ struct Placed {
 }
 
 impl TreeDelta {
-    /// Add (`sign = 1`) or take away (`sign = -1`) one row.
+    /// Add (`sign = 1`) or take away (`sign = -1`) one row. A pending row isn't in the tree, so
+    /// it's neither.
     pub(crate) fn add_row(&mut self, kind: OpKind, axis: TreeAxis, facts: &RowFacts, sign: i64) {
+        if !facts.outcome.is_history() {
+            return;
+        }
         let entry = self.dirs.entry(facts.placement(axis)).or_default();
         entry.own.add(&facts.contribution(kind), sign);
         match facts.entry_type {
@@ -448,7 +453,7 @@ pub(crate) fn aggregate_op(conn: &Connection, op_id: &str) -> Result<Vec<TreeDir
     delta.into_rows(conn)
 }
 
-/// Up to `limit` of `op_id`'s rows with a `seq` past `after`, in `seq` order (served by
+/// Up to `limit` of `op_id`'s rows the tree shows with a `seq` past `after`, in `seq` order (served by
 /// the `(op_id, seq)` index). Capture hands out one `seq` per row, so `seq` alone
 /// pages without a gap.
 pub(crate) fn read_facts_after(
@@ -457,8 +462,10 @@ pub(crate) fn read_facts_after(
     after: i64,
     limit: i64,
 ) -> Result<Vec<RowFacts>, OperationLogStoreError> {
-    let sql =
-        format!("SELECT {FACT_COLUMNS} FROM operation_items WHERE op_id = ?1 AND seq > ?2 ORDER BY seq ASC LIMIT ?3");
+    let sql = format!(
+        "SELECT {FACT_COLUMNS} FROM operation_items \
+         WHERE op_id = ?1 AND seq > ?2 AND {IS_HISTORY_SQL} ORDER BY seq ASC LIMIT ?3"
+    );
     let mut stmt = conn.prepare_cached(&sql)?;
     let mut rows = stmt.query(rusqlite::params![op_id, after, limit])?;
     let mut chunk = Vec::new();

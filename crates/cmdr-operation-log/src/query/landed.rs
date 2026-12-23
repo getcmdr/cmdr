@@ -131,7 +131,7 @@ const LANDED_AT_SQL: &str = "SELECT i.dest_inode, i.dest_birth_ns, i.source_dir_
             o.kind, o.initiator, o.started_at, o.ended_at \
      FROM operation_items i JOIN operations o ON o.op_id = i.op_id \
      WHERE i.dest_name_folded = ?1 AND i.dest_dir_id = ?2 AND o.rolls_back_op_id IS NULL \
-       AND i.outcome != ?4 \
+       AND i.outcome NOT IN (?4, 'pending') \
      ORDER BY o.started_at DESC, o.op_id DESC, i.seq DESC LIMIT ?3";
 
 /// The matching row, before its source folder is resolved to a path.

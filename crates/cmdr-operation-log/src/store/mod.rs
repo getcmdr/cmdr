@@ -482,13 +482,18 @@ pub(crate) fn awaits_reversal(outcome: ItemOutcome, skip_reason: Option<SkipReas
     }
 }
 
+/// The rows that say what became of their item, as SQL over `operation_items`: what every read a
+/// person or an agent sees answers from ([`ItemOutcome::is_history`]).
+pub(crate) const IS_HISTORY_SQL: &str = "outcome <> 'pending'";
+
 /// The rows a reversal streams, as SQL over `operation_items` (binds `?3` = `done`,
-/// `?4` = `skipped`): see [`RollbackUnit::awaits_reversal`]. Retrying a held-back
+/// `?4` = `skipped`), a pending one among them: see [`RollbackUnit::awaits_reversal`]. Retrying a held-back
 /// row is what lets "Roll back the rest" pick a partial rollback back up; the per-item recheck
 /// keeps that idempotent. A held-back row recorded before the journal kept a reason
 /// (pre-v2) reads like the operation's own skip and isn't retried, which is why an
 /// empty pass over a partial op stays partial (`rollback.rs`, `resolve_final_state`).
-const AWAITS_REVERSAL_SQL: &str = "(outcome = ?3 OR (outcome = ?4 AND rollback_skip_reason IS NOT NULL))";
+const AWAITS_REVERSAL_SQL: &str =
+    "(outcome = ?3 OR outcome = 'pending' OR (outcome = ?4 AND rollback_skip_reason IS NOT NULL))";
 
 /// Resolve an interned `dir_id` to `(volume_id, full path)`. The path is
 /// [`reconstruct_dir_path`]; the volume id is read from the dir row itself (every

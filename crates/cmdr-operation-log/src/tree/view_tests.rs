@@ -532,3 +532,48 @@ fn raw(j: &Journal) -> rusqlite::Connection {
     j.writer.flush_blocking().expect("flush");
     cmdr_fs::sqlite_util::open(&j.path).expect("open")
 }
+
+/// A row whose write may never have happened isn't listed, and neither is a folder that holds only
+/// such rows: the files around it keep their places, their counts, and the window over them.
+#[test]
+fn a_row_waiting_for_its_write_is_not_in_the_tree() {
+    let j = journal();
+    j.open("op", OpKind::Tag);
+    let tagged = |seq, dir: &'static str, name: &'static str, outcome| JournalItem {
+        outcome,
+        ..item(
+            seq,
+            EntryType::File,
+            RowRole::RollbackUnit,
+            ("v", dir, name),
+            None,
+            None,
+        )
+    };
+    j.record(
+        "op",
+        vec![
+            tagged(0, "/work", "a", ItemOutcome::Done),
+            tagged(1, "/work", "b", ItemOutcome::Pending),
+            tagged(2, "/work", "c", ItemOutcome::Done),
+            tagged(3, "/work/in-doubt", "d", ItemOutcome::Pending),
+        ],
+    );
+    finish(
+        &j,
+        "op",
+        RollbackState::Rollbackable,
+        SearchCoverage::TopLevelOnly,
+        Some(SearchCoverageReason::Interrupted),
+    );
+
+    let shown = tree(&j, "op", &request());
+    assert_eq!(render(&shown.rows), ["a (x) Selectable", "c (x) Selectable"]);
+    assert_eq!((shown.total_rows, shown.tally.selectable, shown.tally.files), (2, 2, 2));
+    let last = tree(&j, "op", &request().window(1, 1));
+    assert_eq!(render(&last.rows), ["c (x) Selectable"], "counted from the end too");
+    let on_c = tree(&j, "op", &request().cursor(key(&shown.rows, "c")));
+    assert_eq!(on_c.cursor_index, Some(1));
+    let on_b = tree(&j, "op", &request().cursor(TreeRowKey::Item { seq: 1 }));
+    assert_eq!(on_b.cursor_index, None, "a key naming it finds nothing");
+}
