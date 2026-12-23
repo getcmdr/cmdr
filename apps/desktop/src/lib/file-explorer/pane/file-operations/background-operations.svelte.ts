@@ -146,7 +146,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       deps.onStartRefused(props, result.error)
       return
     }
-    if (!keepsSelection) createTransferPaneEffects(deps, () => props).clearSourcePaneAfterTransfer()
+    if (!keepsSelection) createTransferPaneEffects(deps, () => props).dropSelectionAtBackgroundStart()
     showQueueHandoffToast(tString('fileOperations.backgroundStart.startedToast'), result.operationId)
     watch(props, result.operationId)
   }

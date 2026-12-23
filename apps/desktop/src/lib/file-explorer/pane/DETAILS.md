@@ -2532,7 +2532,9 @@ is worded per mode and promises no more than that.
 - **A tool's `select` ends the running operation's hold on that pane's selection** (`operation-hold.svelte.ts`).
   Otherwise the next diff selects the operation's files again after the tool said OK. When the operation ends it finds
   `released` and neither clears nor restores the selection: clearing it left `delete`, `compress`, `change_attributes`,
-  and `multi_rename` with the cursor's file, which nobody named.
+  and `multi_rename` with the cursor's file, which nobody named. It finds the same once the pane left the folder and
+  came back, or a tab switch rebuilt it: what's selected by then was selected since. A background start never held the
+  selection, so it drops the one it was pressed on through its own `dropSelectionAtBackgroundStart`.
 - **A `changed` refusal waits, it doesn't refuse.** In a busy folder (a download running) the watcher fires every few
   hundred ms, and refusing outright turned about a quarter of presses into a toast. `readPressedRows` retries every
   `PRESS_RETRY_MS` (100 ms) within `ROW_SETTLE_BUDGET_MS` (3 s), and only the budget running out shows the
