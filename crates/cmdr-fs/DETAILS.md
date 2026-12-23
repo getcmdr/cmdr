@@ -178,8 +178,10 @@ the next section.
   which crosses typed; the app keeps its own twin for launch text; `app-path-std-bridge`'s ban doesn't match them),
   `tcc_paths`, `ignore_poison`, `pluralize`, `typed_path` (`resolve_typed_with`: text a person or an agent typed, turned
   into an app path with each `..` answered by the volume through `TypedPathHost`; a relative input's leading `..`s go up
-  by text; § "Typed `..`: the volume answers it"), `go_to_path` (the "Go to path" dialog's classification over a
-  `GoToHost`'s stat, shared by the desktop and the browser demo's engine), `volume::dot_dot`
+  by text; § "Typed `..`: the volume answers it"), `typed_destination` (`resolve_destination`: the transfer dialog's
+  destination box as the place on its volume a write lands on, one rule for the desktop and the browser demo; same
+  section), `go_to_path` (the "Go to path" dialog's classification over a `GoToHost`'s stat, shared by the desktop and
+  the browser demo's engine), `volume::dot_dot`
   (`Volume::parent_for_dot_dot`'s lexical default and `parent_across_links`, the link-following body the local POSIX
   disk and SFTP override it with), `tilde` (`expand_tilde`, for a path a person typed on THIS machine; on Windows it
   answers an app path through the path grammar and takes `~\` too, `expand_tilde_with` tests each flavor everywhere),
@@ -573,8 +575,15 @@ before the text becomes an `AppPathBuf` (`typed_path::resolve_typed_with`, behin
 - **What a person sees vs an agent**: a `..` above a volume's root clamps there for a person (go-to-path, the CLI) and
   refuses typed for an agent (`OffRoot`). A volume that times out answering (a hung mount) refuses with the two-layer
   timeout's answer, ❌ never a lexical guess. The UX half: `apps/desktop/src-tauri/src/go_to_path/DETAILS.md`.
-- Pinned by `typed_path_test.rs` (every OS), `cmdr-local`'s `local_posix_link_test.rs`, and `cmdr-sftp`'s
-  `dot_dot_test.rs`.
+- **The transfer dialog's destination box** has a rule on top, `typed_destination::resolve_destination`, over the same
+  `TypedPathHost`: the box is volume-relative, so the text before the first `..` anchors on the volume's root, the
+  resolver walks the rest, and a place off the volume is refused. The desktop (`commands/wire_path.rs`) and the browser
+  demo (`operations_host/commands/mod.rs`) both call it for every check and every start, so the dialog and the write
+  can't disagree. Each host keeps the volume pick, the deadline, `~`, and the refusal's wording.
+- **A host may spell the answer its own way** (`TypedPathHost::spelled_as_listed`, the typed place by default): the
+  desktop writes a Windows 8.3 short name long there, before the destination rule checks the volume.
+- Pinned by `typed_path_test.rs` and `typed_destination_test.rs` (every OS), `cmdr-local`'s `local_posix_link_test.rs`,
+  and `cmdr-sftp`'s `dot_dot_test.rs`.
 
 ### Design decisions the type rests on
 

@@ -16,8 +16,8 @@ about, menus) over `cmdr-fs`'s `InMemoryVolume`, compiled to WASM (#302). Their 
   § Multi-Rename). `about.rs`: "Tell me about this" (`cmdr-about` over the page's `Channel`). `search.rs`: ⌘F
   (`cmdr-search`, sized by the fold). `imports.rs`: files dropped in, staged under `/.drops/` (10 MB per visit).
   `go_to.rs`: ⌘G (`cmdr_fs::go_to_path`); `selection_recents.rs`; `folder_count.rs`: "Calculate folder sizes". DETAILS
-  has a section each. `invoke.rs`: the shared args/answer JSON helpers, a leaf. `bindings.rs` (wasm only): the
-  `wasm-bindgen` API.
+  has a section each. `invoke.rs`: the shared args/answer JSON helpers, a leaf; `typed_paths.rs`: what typed text asks
+  of the volume, one too. `bindings.rs` (wasm only): the `wasm-bindgen` API.
 - `operations_host/`: the write engine's host (seams, sinks, `wire.rs` event names, `commands/` by domain), on the same
   volume and `Listings` the listing engine uses. DETAILS § Writes.
 - `smoke.mjs` (+ `smoke-writes.mjs`, `smoke-multi-rename.mjs`, `smoke-viewer.mjs`): loads the built module in Node and
