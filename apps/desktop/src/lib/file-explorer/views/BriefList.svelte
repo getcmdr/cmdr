@@ -31,6 +31,7 @@
         getImageIndexBadge,
         getFolderCoverageBadge,
         createParentEntry,
+        createRowKeys,
         getEntryAt as getEntryAtUtil,
         indexOfEntry as indexOfEntryUtil,
         fetchVisibleRange as fetchVisibleRangeUtil,
@@ -541,14 +542,15 @@
 
         const columns: {
             columnIndex: number
-            files: { file: FileEntry; globalIndex: number }[]
+            files: { key: string; file: FileEntry; globalIndex: number }[]
             /** The trailing row's index when this column draws it, else `null`. */
             trailingAt: number | null
         }[] = []
         for (let col = virtualWindow.startIndex; col < virtualWindow.endIndex; col++) {
             const startFileIndex = col * itemsPerColumn
             const endFileIndex = Math.min(startFileIndex + itemsPerColumn, totalCount)
-            const columnFiles: { file: FileEntry; globalIndex: number }[] = []
+            const columnFiles: { key: string; file: FileEntry; globalIndex: number }[] = []
+            const keyOf = createRowKeys()
             for (let i = startFileIndex; i < endFileIndex; i++) {
                 // Inline getEntryAt logic to use local variables
                 let entry: FileEntry | undefined
@@ -561,7 +563,7 @@
                     }
                 }
                 if (entry) {
-                    columnFiles.push({ file: entry, globalIndex: i })
+                    columnFiles.push({ key: keyOf(entry.path), file: entry, globalIndex: i })
                 }
             }
             const trailingAt = trailingRowWithin(trailingIndex, startFileIndex, startFileIndex + itemsPerColumn)
@@ -1200,7 +1202,7 @@
                         class:no-transition={skipTransition}
                         style="width: {getColumnWidth(column.columnIndex)}px;"
                     >
-                        {#each column.files as { file, globalIndex } (file.path)}
+                        {#each column.files as { key, file, globalIndex } (key)}
                             {@const imageIndexBadge = file.isDirectory
                                 ? getFolderCoverageBadge(folderCoverageMap[file.path], tString)
                                 : getImageIndexBadge(indexStatusMap[file.path])}

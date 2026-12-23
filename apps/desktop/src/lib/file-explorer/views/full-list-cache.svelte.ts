@@ -28,6 +28,7 @@ import { getDirStatsBatch } from '#lib/tauri-commands/index.js'
 import { noteRenderedFolderSizes } from '#lib/indexing/first-size-timing.js'
 import {
   createParentEntry,
+  createRowKeys,
   getEntryAt as getEntryAtUtil,
   indexOfEntry as indexOfEntryUtil,
   fetchVisibleRange as fetchVisibleRangeUtil,
@@ -86,6 +87,8 @@ export interface RowsSort {
 
 /** A row ready to render: the entry plus its UI index (`..` included when `hasParent`). */
 export interface WindowRow {
+  /** Unique in the window, unlike the path (`createRowKeys`). */
+  key: string
   file: FileEntry
   globalIndex: number
 }
@@ -302,6 +305,7 @@ export function createFullListCache(deps: FullListCacheDeps): FullListCache {
       const rangeEnd = range.end
 
       const rows: WindowRow[] = []
+      const keyOf = createRowKeys()
       for (let i = startIndex; i < endIndex; i++) {
         let entry: FileEntry | undefined
         if (hasParent && i === 0) {
@@ -313,7 +317,7 @@ export function createFullListCache(deps: FullListCacheDeps): FullListCache {
           }
         }
         if (entry) {
-          rows.push({ file: entry, globalIndex: i })
+          rows.push({ key: keyOf(entry.path), file: entry, globalIndex: i })
         }
       }
       return rows

@@ -491,3 +491,18 @@ export function applyFolderSizes(cachedEntries: FileEntry[], folders: FolderSize
   }
   return touched
 }
+
+/**
+ * Hands out a `{#each}` key per row of one window: the path, plus a count for a path that repeats.
+ * A mounted share can list two files under one path (`crates/cmdr-operations/DETAILS.md` § "Two files
+ * under one listed name"), and a repeated key throws in release builds too, taking the pane down.
+ */
+export function createRowKeys(): (path: string) => string {
+  const seen = new Map<string, number>()
+  return (path) => {
+    const earlier = seen.get(path) ?? 0
+    seen.set(path, earlier + 1)
+    // No path holds a NUL, so a counted key can't equal another row's path.
+    return earlier === 0 ? path : `${path}\0${String(earlier)}`
+  }
+}

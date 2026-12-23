@@ -1096,7 +1096,7 @@
         <div class="virtual-spacer" style="height: {virtualWindow.totalSize}px;">
             <!-- Visible window positioned with translateY -->
             <div class="virtual-window" style="transform: translateY({virtualWindow.offset}px);">
-                {#each visibleFiles as { file, globalIndex } (file.path)}
+                {#each visibleFiles as { key, file, globalIndex } (key)}
                     {@const imageIndexBadge = file.isDirectory
                         ? getFolderCoverageBadge(folderCoverageMap[file.path], tString)
                         : getImageIndexBadge(indexStatusMap[file.path])}

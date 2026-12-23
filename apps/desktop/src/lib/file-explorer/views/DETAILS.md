@@ -814,6 +814,11 @@ have tracks. **Why hidden ones keep a place**: a column toggled back on returns 
 
 ## Gotchas
 
+**Gotcha**: Rows are keyed by `createRowKeys` (path plus a count for a repeat), ❌ never by path alone. A share the OS
+mounted can list two files under one path (`crates/cmdr-operations/DETAILS.md` § "Two files under one listed name"), and
+Svelte throws on a repeated key in release builds too, so opening such a folder replaced the pane with its reload panel.
+Anchor: `same-path-rows.views.test.ts`.
+
 **Gotcha**: The gutter that keeps the cursor and selection fills off the pane edges lives at a DIFFERENT level in each
 view, and can't be hoisted to `FilePane`'s `.content` (that insets the column header's background and leaves bare strips
 at both ends). In Brief view it sits on `.brief-list`, the scroll surface itself, which is why the column math subtracts
