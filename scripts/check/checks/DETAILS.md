@@ -2360,16 +2360,16 @@ coverage while nothing ever runs it.
 
 One table, `laneFixtures` (`fixture-lane-coverage.go`), drives both the lane's selection expression
 (`fixtureIntegrationFilter`, which `desktop-rust-integration-tests` calls) and this guard. Each entry names the
-infrastructure identifiers an `#[ignore]` reason uses, the test-name prefix the lane selects that fixture's app-crate
-cells by, and the backend crate whose whole ignored surface is Docker cells. SMB is `smb_integration_` +
-{`smb-servers/start.sh`, `smb-consumer`} + `cmdr-smb`; SFTP is `sftp_integration_` + {`sftp-servers/start.sh`,
-`sftp-fixture`} + `cmdr-sftp`.
+infrastructure identifiers an `#[ignore]` reason uses, the test-name prefix the lane selects that fixture's cells by in
+the write engine's crate and the app's, and the backend crate whose whole ignored surface is Docker cells. SMB is
+`smb_integration_` + {`smb-servers/start.sh`, `smb-consumer`} + `cmdr-smb`; SFTP is `sftp_integration_` +
+{`sftp-servers/start.sh`, `sftp-fixture`} + `cmdr-sftp`.
 
 The package half needs no guard: a new cell in the crate is selected whatever it's called, and an `#[ignore]`d test
 there that ISN'T a Docker cell would run in the lane and go red rather than go quiet. The name half is the exposed one.
-In the app crate the NAME is the only signal available, because `smb_soak_copy_loop` and the concurrency bench are
-`#[ignore]`d there too and neither belongs in a gating lane. So a cell named anything else compiles, reviews clean, and
-executes nowhere but by hand.
+In the write engine's crate and the app's the NAME is the only signal available, because `smb_soak_copy_loop` and the
+concurrency bench are `#[ignore]`d too and neither belongs in a gating lane. So a cell named anything else compiles,
+reviews clean, and executes nowhere but by hand.
 
 `smb_scan_uses_oracle_on_hit_skips_stat_pipeline` did exactly that for its whole life, and it was the sole caller of
 `SmbVolume::detach_session_for_test`, the one public-surface widening the `cmdr-smb` extraction sanctioned. A sanctioned
@@ -2477,9 +2477,16 @@ the break report: `docs/tooling/ci.md` § Windows lane.
 `ScannerMemberKinds`, and an undeclared check ID is an error rather than an empty list (an empty list reads as "scanned
 nothing" and passes). Anything narrower than every first-party member carries a `Why`. The narrowings today:
 
+A member's roots are its `src/` AND its `tests/` (`RustSrcRoots`; `cfg-gate` walks both too). The write engine's server
+suites are 17,000 lines in a `tests/` target, and rules written for tests (no sleeps, no shared temp folders, a reason
+on every OS gate) have to reach them there.
+
 - **`desktop-rust-log-error-macro`** is `AppTreeOnly`. `log_error!` is a crate-root `macro_rules!` no separate crate can
   invoke, so pointing it at `crates/` would make every diagnostic `log::error!` there a hard failure with no legal
   alternative. Crates raise errors as typed values the app re-raises.
+- **`desktop-fixture-lane-coverage`** declares `KindApp` and then narrows further, to the app and `cmdr-operations`
+  (`fixtureCellRoots`): only their Docker cells are selected by name. It fails when the engine's suites aren't where it
+  looks.
 - **`desktop-rust-mtp-dropping-timeout`** and **`desktop-rust-mtp-no-transport-reset`** declare `KindApp` and then
   narrow further, to the TWO trees the MTP subsystem spans: all of `crates/cmdr-mtp/src/` plus the app's `src/mtp/`.
   Both rules are about a PTP transaction on the wire, and both trees issue mtp-rs calls. The decision entries for the
@@ -2783,14 +2790,14 @@ Checks by app and tech:
   `managed_policy/policies.json`; locally it regenerates, in `--ci` drift fails; runs in the light lane), module-cycles
   (slow, fails, and in CI on the macOS job; strongly-connected module components per crate with parent-child hubs
   collapsed, on a per-home ratchet, behind a pinned `cargo-modules` that a mismatched box skips rather than mis-measures
-  — see § "Rust module cycles"), fixture-lane-coverage (a Docker-gated cell in the app crate whose name the integration
-  lane's filter won't select never runs anywhere, so it's a finding; one cell lived its whole life that way, and it was
-  the sole caller of the crate extraction's one sanctioned public-surface widening — see § "Fixture lane coverage"),
-  tests, integration-tests (Docker network fixtures), disk-images (slow, macOS only, not in CI; the real-image tests on
-  synthetic APFS and HFS+ disk images, see § "The disk-image lane"), clippy-linux (slow, not in CI; CI's clippy and
-  rustdoc commands against the Linux target, run from a Mac in Docker), tests-linux (slow), clippy-windows (slow, not in
-  CI; the Windows lane's clippy for the mingw target, run from a Mac in Docker; all three in § "The Linux Docker lanes
-  share an image and a build cache")
+  — see § "Rust module cycles"), fixture-lane-coverage (a Docker-gated cell in the app's crate or the write engine's
+  whose name the integration lane's filter won't select never runs anywhere, so it's a finding; one cell lived its whole
+  life that way, and it was the sole caller of the crate extraction's one sanctioned public-surface widening — see §
+  "Fixture lane coverage"), tests, integration-tests (Docker network fixtures), disk-images (slow, macOS only, not in
+  CI; the real-image tests on synthetic APFS and HFS+ disk images, see § "The disk-image lane"), clippy-linux (slow, not
+  in CI; CI's clippy and rustdoc commands against the Linux target, run from a Mac in Docker), tests-linux (slow),
+  clippy-windows (slow, not in CI; the Windows lane's clippy for the mingw target, run from a Mac in Docker; all three
+  in § "The Linux Docker lanes share an image and a build cache")
 
 Four of those scanners share one region tracker, `rustTestModState` / `advanceTestModRegion`
 (`desktop-rust-test-sleep.go`), in opposite polarities: test-sleep and fixed-temp-dir scan ONLY inside an inline test

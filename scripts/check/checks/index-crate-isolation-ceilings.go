@@ -801,8 +801,9 @@ var surfaceGuardedCrates = []struct {
 		// bench's door is `testing::bench`, gated. `HandleMethods` counts the verbs
 		// the app's IPC commands, MCP tools, quit gate, and drag-out call
 		// one-to-one, `host` among them (the MCP rollback takes its sink factory).
-		// The entry points only app-side TEST cells drive from outside (a routed
-		// start, the queue's raw pause gate) are `testing` functions instead. The
+		// The entry points only TEST cells drive from outside (the server suites in
+		// `tests/backend_suites/` and the app's: a routed start, the queue's raw pause
+		// gate) are `testing` functions instead. The
 		// `testing`-gated module and methods count apart. Item-by-item:
 		// `crates/cmdr-operations/DETAILS.md` § "The public surface is capped".
 		//

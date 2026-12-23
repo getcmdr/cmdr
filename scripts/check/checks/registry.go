@@ -937,13 +937,10 @@ var AllChecks = []CheckDefinition{
 		App:         AppDesktop,
 		Tech:        "🦀 Rust",
 		IsFast:      true,
-		// A source walk of the app crate: no cargo, no Docker, so it can stand in
-		// the fast lane in front of the integration lane it guards.
-		Inputs: inputs(
-			[]string{"apps/desktop/src-tauri/src/**"},
-			rustEmbeddedInputs,
-		),
-		Run: RunFixtureLaneCoverage,
+		// A source walk, narrowed to the app's crate and the write engine's: no cargo, no
+		// Docker, so it can stand in the fast lane in front of the integration lane it guards.
+		Inputs: rustScanInputs(KindApp),
+		Run:    RunFixtureLaneCoverage,
 	},
 	{
 		ID: "desktop-rust-clippy-linux",

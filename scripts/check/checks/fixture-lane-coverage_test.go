@@ -242,3 +242,32 @@ func TestBackendPackageClauseFollowsTheCrateOntoDisk(t *testing.T) {
 		}
 	}
 }
+
+// The engine's suites are where nearly every server cell lives, so a check that lost them
+// would stand over the app's handful and stay green.
+func TestFixtureLaneCoverageStandsOverTheEnginesSuites(t *testing.T) {
+	root := repoRootForTest(t)
+	roots, err := fixtureCellRoots(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	files, err := scanRustSources(root, roots)
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine, app := map[string]string{}, map[string]string{}
+	for path, contents := range files {
+		if strings.HasPrefix(path, engineSuitesDir) {
+			engine[path] = contents
+		} else if strings.HasPrefix(path, "apps/") {
+			app[path] = contents
+		}
+	}
+	if countGatedFixtureCells(engine) == 0 || countGatedFixtureCells(app) == 0 {
+		t.Errorf("engine cells = %d, app cells = %d; both crates hold some", countGatedFixtureCells(engine), countGatedFixtureCells(app))
+	}
+
+	if _, err := fixtureCellRoots(t.TempDir()); err == nil {
+		t.Error("a tree without the engine's suites has to fail, not scan around them")
+	}
+}

@@ -222,8 +222,11 @@ func MembersOfKind(rootDir string, kinds ...MemberKind) ([]WorkspaceMember, erro
 	return out, nil
 }
 
-// RustSrcRoots returns the `src/` tree of every member of the given kinds, dropping
-// any that isn't on disk (a fresh worktree, a member with no sources yet). Walking a
+// RustSrcRoots returns the `src/` and `tests/` trees of every member of the given kinds,
+// dropping any that isn't on disk (a fresh worktree, a member with no test target). The
+// test targets count as sources: `cmdr-operations`' backend suites live in one, and a
+// scanner that walked `src/` alone would let 17,000 lines of tests out of every rule
+// written for tests. Walking a
 // missing root is an error in `filepath.WalkDir`, so the filter has to happen here
 // rather than in each scanner.
 func RustSrcRoots(rootDir string, kinds ...MemberKind) ([]string, error) {
@@ -233,9 +236,7 @@ func RustSrcRoots(rootDir string, kinds ...MemberKind) ([]string, error) {
 	}
 	roots := make([]string, 0, len(members))
 	for _, m := range members {
-		if info, statErr := os.Stat(m.SrcDir); statErr == nil && info.IsDir() {
-			roots = append(roots, m.SrcDir)
-		}
+		roots = append(roots, existingDirs([]string{m.SrcDir, filepath.Join(m.Dir, "tests")})...)
 	}
 	return roots, nil
 }

@@ -278,6 +278,8 @@ var rustTestScopeRules = []rustScopeRule{
 		Why: "`cmdr-about`'s type-claim test parses the browsable-suffix table so its archive extensions can't drift from it (`sniff.rs`)"},
 	{Glob: "crates/cmdr-fs/src/volume/mod.rs", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "`cmdr-operations`' forwarding test parses the `Volume` trait so a method added without a forwarding arm fails (`transfer/volume/forward_volume_tests.rs`)"},
+	{Glob: "crates/cmdr-operations/tests/backend_suites/*_test_support.rs", Effect: scopeReaders, Readers: []string{"cmdr"},
+		Why: "the app compiles the transfer scenarios for its phone cells (`operations_host/backend_suites/mod.rs`)"},
 	{Glob: "fuzz/seeds/write_sequences/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
 		Why: "the generated-sequences replay reads each committed seed file, and a sync test holds them to the programs `fuzzing/seeds.rs` lists"},
 	{Glob: "crates/cmdr-archive/test-fixtures/rar/**", Effect: scopeReaders, Readers: []string{"cmdr-operations"},
