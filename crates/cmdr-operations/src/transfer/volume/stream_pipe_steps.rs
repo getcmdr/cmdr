@@ -480,8 +480,14 @@ impl FileRun<'_> {
         // through the stored bytes, as of the chunk just written.
         let stored_read = &source_reads;
         let budget = &self.budget;
+        // ❗ Only a count that grew says the server took something: a write that's
+        // carried on reports where it starts before the server answers, and SMB
+        // reports each chunk it queues with the count it had.
+        let reported = AtomicU64::new(at);
         let write_progress = |progress: cmdr_fs::volume::StreamWriteProgress| {
-            budget.moved(progress.bytes_written);
+            if progress.bytes_written > reported.fetch_max(progress.bytes_written, Ordering::Relaxed) {
+                budget.moved(progress.bytes_written);
+            }
             if let Some(confirmed) = &confirmed {
                 confirmed.store(progress.continues_from, Ordering::Release);
             }

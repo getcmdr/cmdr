@@ -397,6 +397,11 @@ crate::forward_volume_methods!(impl Volume for SilentServer, inner => every_othe
     ) -> Fut<'a, Result<StreamWritten, VolumeError>> {
         Box::pin(async move {
             self.writes.fetch_add(1, Ordering::SeqCst);
+            // As SMB does: the first chunk it queues is reported with the count it
+            // starts from, before the server has answered anything.
+            if on_progress(StreamWriteProgress::new(at, length)).is_break() {
+                return Err(VolumeError::Cancelled("stopped".into()));
+            }
             self.shared.ask().await?;
             let creep = *self.creep.lock_ignore_poison();
             let stream = match creep {

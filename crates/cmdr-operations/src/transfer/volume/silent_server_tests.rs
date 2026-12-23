@@ -422,6 +422,30 @@ async fn a_cancel_ends_the_wait_at_once_between_tries_and_inside_one() {
     }
 }
 
+/// The same for a write that's carried on: it reports where it starts before the
+/// server answers, which is no sign that the server moves again.
+#[tokio::test(start_paused = true)]
+async fn a_cancel_ends_a_carried_on_write_the_server_is_not_answering() {
+    let inner = InMemoryVolume::new("Testnas").with_continuable_writes();
+    let nas = SilentServer::new(BackendKind::Smb, "carried-on", inner);
+    nas.creep_forward(CHUNK, FOREVER);
+    let t = Transfer::new();
+    let cancel = async {
+        t.waits().await;
+        pass(10 * SECOND).await;
+        assert_eq!(nas.writes(), 2, "the carried-on write is out");
+        assert_eq!(t.state.outage.waiting_for().as_deref(), Some("Testnas"));
+        t.cancel();
+        Instant::now()
+    };
+
+    let (copied, cancelled_at) = tokio::join!(t.copy(holding(1).await, nas.clone(), 1), cancel);
+
+    copied.expect_err("cancelled");
+    let took = cancelled_at.elapsed();
+    assert!(took <= 6 * SECOND, "the cancel took {took:?}");
+}
+
 /// Pause holds the wait: an hour passes and the server isn't asked once. Resume
 /// asks it at once, with the whole budget ahead.
 #[tokio::test(start_paused = true)]
