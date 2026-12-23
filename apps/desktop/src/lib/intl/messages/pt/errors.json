@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Crie um zip, que não tem esse limite, ou selecione menos itens por vez.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Este zip tem dois itens com o mesmo nome",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

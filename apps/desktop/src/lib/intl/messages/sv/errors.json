@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Skapa en zip i stället, som inte har den här gränsen, eller markera färre objekt åt gången.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Den här zip-filen innehåller två objekt med samma namn",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

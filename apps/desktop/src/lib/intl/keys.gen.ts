@@ -2281,6 +2281,7 @@ export type MessageKey =
   | 'errors.write.archiveTooBigToOpen.message.listMemory'
   | 'errors.write.archiveTooBigToOpen.message.pathBytes'
   | 'errors.write.archiveTooBigToOpen.suggestion'
+  | 'errors.write.archiveTooBigToOpen.suggestionZip'
   | 'errors.write.archiveTooBigToOpen.title'
   | 'errors.write.archiveTooLarge.message'
   | 'errors.write.archiveTooLarge.suggestion'

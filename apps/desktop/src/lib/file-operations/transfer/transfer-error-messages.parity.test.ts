@@ -462,7 +462,7 @@ const cases: Case[] = [
     expected: {
       title: 'This is too much for one archive',
       message: `Listing what’s in this 7z would take more than ${sizeSpan(1_073_741_824)} of memory, the most Cmdr uses for that.`,
-      suggestion: 'Select fewer items at a time, and make more than one archive.',
+      suggestion: 'Make a zip instead, which doesn’t have this limit, or select fewer items at a time.',
     },
   },
   {

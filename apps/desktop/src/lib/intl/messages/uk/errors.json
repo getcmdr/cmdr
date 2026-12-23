@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Створіть натомість zip-архів, який не має цього обмеження, або вибирайте менше елементів за раз.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "У цьому zip-архіві є два елементи з однаковою назвою",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

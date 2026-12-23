@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Создайте вместо него zip-архив, у которого нет такого ограничения, или выделяйте меньше объектов за раз.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "В этом zip два объекта с одинаковым именем",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

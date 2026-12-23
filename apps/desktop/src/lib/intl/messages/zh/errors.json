@@ -1696,6 +1696,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "可以改为制作 zip，它没有这个上限；也可以每次少选择一些项目。",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "这个 zip 里有两个同名项目",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Készíts helyette zipet, amelyre ez a korlát nem vonatkozik, vagy jelölj ki egyszerre kevesebb elemet.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Ebben a zipben két azonos nevű elem van",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

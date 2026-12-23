@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Hãy tạo tệp zip thay vào đó, vì tệp zip không có giới hạn này, hoặc chọn ít mục hơn mỗi lần.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Tệp zip này có hai mục trùng tên",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

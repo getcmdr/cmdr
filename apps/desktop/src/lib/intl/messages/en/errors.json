@@ -2473,6 +2473,7 @@
   "errors.write.archiveTooBigToOpen.message.pathBytes": "The paths of the selected items (their folders and names) add up to more than {max}, the most Cmdr can open in one archive.",
   "errors.write.archiveTooBigToOpen.message.listMemory": "Listing what’s in this 7z would take more than {max} of memory, the most Cmdr uses for that.",
   "errors.write.archiveTooBigToOpen.suggestion": "Select fewer items at a time, and make more than one archive.",
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Make a zip instead, which doesn’t have this limit, or select fewer items at a time.",
   "@errors.write.archiveTooBigToOpen.title": {
     "description": "Title of the compress error dialog when the selected items are too many for one archive (a zip or a 7z): Cmdr could make it, but couldn’t open it afterwards. Cmdr refuses before compressing anything. “Archive” covers both formats. Plain text. This is a raw errors.* string (no ICU)."
   },
@@ -2501,7 +2502,10 @@
     }
   },
   "@errors.write.archiveTooBigToOpen.suggestion": {
-    "description": "Recovery suggestion for any of those three bodies: split the selection, and make several archives instead of one. Plain text. This is a raw errors.* string (no ICU)."
+    "description": "Recovery suggestion for the first two of those bodies (too many items, or too much path text): split the selection, and make several archives instead of one. Plain text. This is a raw errors.* string (no ICU)."
+  },
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "description": "Recovery suggestion for errors.write.archiveTooBigToOpen.message.listMemory alone, the limit only a 7z has: the same items fit in a zip. Or the person selects fewer of them, as in errors.write.archiveTooBigToOpen.suggestion. Plain text. This is a raw errors.* string (no ICU)."
   },
   "errors.write.archiveDuplicateEntryName.title": "This zip holds two items with the same name",
   "@errors.write.archiveDuplicateEntryName.title": {

@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Maak in plaats daarvan een zip, die deze limiet niet heeft, of selecteer minder onderdelen tegelijk.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Deze zip bevat twee onderdelen met dezelfde naam",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

@@ -1697,6 +1697,10 @@
   "@errors.write.archiveTooBigToOpen.suggestion": {
     "sourceHash": "2e1ea94"
   },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Vytvořte místo něj zip, který tento limit nemá, nebo vyberte najednou méně položek.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
+  },
   "errors.write.archiveDuplicateEntryName.title": "Tento zip obsahuje dvě položky se stejným názvem",
   "@errors.write.archiveDuplicateEntryName.title": {
     "sourceHash": "19c70ac"

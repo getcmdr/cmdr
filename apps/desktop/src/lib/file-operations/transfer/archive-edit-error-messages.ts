@@ -43,7 +43,10 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
         message: w(`archiveTooBigToOpen.message.${error.limit}`, {
           max: error.limit === 'items' ? formatInteger(error.max) : colorizeSize(formatByteSizeTiered(error.max)),
         }),
-        suggestion: w('archiveTooBigToOpen.suggestion'),
+        // Only a 7z's list has a memory limit, so the same items make a zip.
+        suggestion: w(
+          error.limit === 'listMemory' ? 'archiveTooBigToOpen.suggestionZip' : 'archiveTooBigToOpen.suggestion',
+        ),
       }
     // Both the zip and the shared name: the name alone doesn't say which zip,
     // and Cmdr's own listing shows only one of the two. The name is null when
