@@ -17,6 +17,8 @@
 //! - **A folder one side couldn't read ([`ChildState`] other than `Read`) is
 //!   `Unknown`, and so is every pair under it**, ❌ never `LeftOnly` / `RightOnly`:
 //!   that would plan a mirror's deletes against files nobody saw.
+//! - **An item no path reaches (`SyncTree::unreached`) is `Unknown` and pairs with nothing**: any
+//!   act on its row would meet the other file of its name.
 //! - Two folders pair as `Equal` (folder dates aren't compared); a file against a
 //!   folder or symlink is `TypeConflict`, and the subtree under the folder side is
 //!   one-sided. A type conflict whose folder side holds anything unread or left out
@@ -387,11 +389,19 @@ impl Classifier<'_> {
         };
         let left_ids = listed(self.left, l);
         let right_ids = listed(self.right, r);
+        // An item no path reaches pairs with nothing, ❌ not even in the folded pass: counted there,
+        // it would leave the file its name does open unpaired, for a mirror to delete.
+        let (left_ids, left_unreached): (Vec<_>, Vec<_>) =
+            left_ids.into_iter().partition(|&id| !self.left.unreached(id));
+        let (right_ids, right_unreached): (Vec<_>, Vec<_>) =
+            right_ids.into_iter().partition(|&id| !self.right.unreached(id));
         let left_names: Vec<&str> = left_ids.iter().map(|&id| self.left.node(id).name.as_str()).collect();
         let right_names: Vec<&str> = right_ids.iter().map(|&id| self.right.node(id).name.as_str()).collect();
         let pairs = pair_names(&left_names, &right_names)
             .into_iter()
             .map(|(li, ri)| (li.map(|i| left_ids[i]), ri.map(|i| right_ids[i])))
+            .chain(left_unreached.into_iter().map(|id| (Some(id), None)))
+            .chain(right_unreached.into_iter().map(|id| (None, Some(id))))
             .collect();
         // A folder holding entries the walk left out holds more than its rows: a
         // conflict over it can't be replaced as a whole.
@@ -446,7 +456,7 @@ impl Classifier<'_> {
     /// A pair's verdict when the folders above it were read on both sides.
     fn verdict(&self, l: Option<NodeId>, r: Option<NodeId>) -> Verdict {
         let read = |tree: &SyncTree, id: NodeId| {
-            tree.node(id).kind != NodeKind::Dir || tree.child_state(id) == ChildState::Read
+            !tree.unreached(id) && (tree.node(id).kind != NodeKind::Dir || tree.child_state(id) == ChildState::Read)
         };
         let verdict = match (l, r) {
             (Some(l), Some(r)) => compare_files(self.left.node(l), self.right.node(r), self.options),

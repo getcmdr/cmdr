@@ -270,7 +270,7 @@ async fn plan_sources_with_context(
                 // What no path reaches stays out of the archive, and the completion names it.
                 let unreached = take_out_unreached(source, &mut children).await;
                 unreached.note(state);
-                state.note_out_of_reach_skips(unreached.len());
+                state.note_unreached_skips(unreached.len());
                 skipped += unreached.len();
                 dirs += 1;
                 report(on_progress, files, dirs, source_bytes, &path);

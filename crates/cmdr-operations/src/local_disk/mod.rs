@@ -184,26 +184,29 @@ pub(crate) fn keeps_node_identity(path: &Path) -> bool {
 }
 
 /// Refuses the first of `sources` whose folder lists two files under its one name
-/// (`cmdr_local::TwinNames::first_ambiguous`, blocking). Nothing to refuse with no local disk.
+/// ([`shared_names`]).
 pub(crate) fn first_shared_name(sources: &[PathBuf]) -> Result<(), crate::types::WriteOperationError> {
+    match shared_names(sources)?.first() {
+        None => Ok(()),
+        Some(path) => Err(crate::types::WriteOperationError::SharesItsName {
+            path: crate::wire_paths::engine_text(path),
+        }),
+    }
+}
+
+/// Those of `paths` whose folder lists two files under their one name
+/// (`cmdr_local::TwinNames::ambiguous`, blocking). None with no local disk.
+pub(crate) fn shared_names(paths: &[PathBuf]) -> Result<Vec<&Path>, crate::types::WriteOperationError> {
     #[cfg(not(target_family = "wasm"))]
     {
-        use crate::types::WriteOperationError;
-        match cmdr_local::TwinNames::first_ambiguous(sources) {
-            Ok(None) => Ok(()),
-            Ok(Some(path)) => Err(WriteOperationError::SharesItsName {
-                path: crate::wire_paths::engine_text(path),
-            }),
-            Err((folder, error)) => Err(crate::error_classification::classify_io_error(
-                &error,
-                crate::wire_paths::engine_text(&folder),
-            )),
-        }
+        cmdr_local::TwinNames::ambiguous(paths).map_err(|(folder, error)| {
+            crate::error_classification::classify_io_error(&error, crate::wire_paths::engine_text(&folder))
+        })
     }
     #[cfg(target_family = "wasm")]
     {
-        let _ = sources;
-        Ok(())
+        let _ = paths;
+        Ok(Vec::new())
     }
 }
 

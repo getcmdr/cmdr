@@ -26,12 +26,15 @@
 //!   roots and leaves their folders `NotRead`. A folder that lost an entry to
 //!   either rule is marked (`SyncTree::left_out`): it holds more than its rows, so
 //!   a run never removes it and a type conflict against it is `Unknown`.
+//! - An item no path reaches (a mounted share lists two files under one name) is marked
+//!   (`SyncTree::unreached`) and never entered: its row is `Unknown`, so no run acts on it.
 //! - Reads only entries' names, kinds, sizes, and modification times: a
 //!   `SyncNode`, ❌ never a `FileEntry` per node.
 //!
 //! Why each choice: `DETAILS.md` § "The walk".
 
 use std::collections::VecDeque;
+use std::ffi::OsStr;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
@@ -39,6 +42,7 @@ use std::time::Duration;
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::FileId;
+use cmdr_fs::listed_once::ListedOnce;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
@@ -264,16 +268,25 @@ impl<'a> SideWalk<'a> {
         // (position among `nodes`, the folder's path, its node as listed)
         let mut subfolders = Vec::new();
         let mut left_out = false;
+        let on_disk = self.volume.local_path().is_some();
+        let mut listed = ListedOnce::default();
+        let mut unreached = Vec::new();
         for entry in entries {
             let Some(name) = self.kept_name(&entry) else {
                 left_out = true;
                 continue;
             };
+            // A mounted share can list two items under one name, or one its own lookup misses: no
+            // act on that row would meet the item (`cmdr_fs::listed_once`).
+            let no_path = on_disk && (listed.repeats(OsStr::new(&*entry.name.wire())) || is_unstatted(&entry));
             let (node, listed_node) = sync_node(entry);
+            if no_path {
+                unreached.push(nodes.len());
+            }
             match node.kind {
                 NodeKind::Dir => {
                     self.totals.folders += 1;
-                    if self.options.subfolders {
+                    if self.options.subfolders && !no_path {
                         subfolders.push((nodes.len(), name, listed_node));
                     }
                 }
@@ -299,6 +312,9 @@ impl<'a> SideWalk<'a> {
                 return Ok(());
             }
         };
+        for (_, id) in (ids.clone().enumerate()).filter(|(position, _)| unreached.binary_search(position).is_ok()) {
+            self.builder.mark_unreached(id);
+        }
         let mut subfolders = subfolders.into_iter().peekable();
         for (position, id) in ids.enumerate() {
             let Some((_, name, listed_node)) = subfolders.next_if(|(at, ..)| *at == position) else {
@@ -377,6 +393,12 @@ fn listing_slots(volume: &dyn Volume) -> usize {
         .min(volume.max_concurrent_scan_listings())
         .min(volume.max_concurrent_ops())
         .max(1)
+}
+
+/// Whether a listing of the disk couldn't look its own row up: a non-ASCII name with nothing known
+/// about it (`cmdr-local`'s `minimal_row`).
+fn is_unstatted(entry: &FileEntry) -> bool {
+    !entry.name.wire().is_ascii() && !entry.is_directory && entry.size.is_none() && entry.modified_at.is_none()
 }
 
 /// What the walk keeps of one entry, plus the node a folder row names (the loop

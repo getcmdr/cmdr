@@ -9,8 +9,9 @@
 //! part takes a fresh state. What it SHARES with the run is everything a person
 //! or the engine reaches the run through by id: its intent, its pause gate, its
 //! conflict slot, a "Skip all" about refused names, its outage wait, the human-wait
-//! clock, its target binding, and a cancel that reaches the part's backends. So a click
-//! on the run stops or parks whichever part is running, at the part's own boundaries.
+//! clock, its target binding, a cancel that reaches the part's backends, and the items no path
+//! reaches, which the run's one completion names. So a click on the run stops or parks whichever
+//! part is running, at the part's own boundaries.
 
 use std::sync::Arc;
 
@@ -49,6 +50,7 @@ impl WriteOperationState {
         child.backend_cancel = parent.backend_cancel.child_token();
         child.stop_work = child.backend_cancel.child_token();
         child.backend_abort = parent.backend_abort.child_token();
+        child.out_of_reach = Arc::clone(&parent.out_of_reach);
         child.expected_targets = parent.expected_targets.clone();
         child
     }

@@ -32,6 +32,9 @@ pub(crate) struct UnreachedItems {
     names_taken: Mutex<Met>,
     /// How many of the operation's skipped files these are ([`OutOfReach::skipped_files`]).
     skipped_files: AtomicUsize,
+    /// How many of `unreached` are among them already: a synchronize run's steps complete one by
+    /// one over one of these.
+    unreached_skipped: AtomicUsize,
     /// Per destination folder the operation landed a non-ASCII name in, what it listed when first
     /// asked: `None` where a listing can't mislead.
     listed: Mutex<HashMap<PathBuf, Option<Arc<ListedNames>>>>,
@@ -188,11 +191,19 @@ impl super::state::WriteOperationState {
         }
     }
 
-    /// [`Self::unreached_count`] for a completion that adds these items to its skipped files.
+    /// [`Self::note_out_of_reach_skips`] for `items` met as unreached.
+    pub(crate) fn note_unreached_skips(&self, items: usize) {
+        self.out_of_reach.unreached_skipped.fetch_add(items, Ordering::Relaxed);
+        self.note_out_of_reach_skips(items);
+    }
+
+    /// The items met as unreached that no completion has counted yet, for one that adds them to its
+    /// skipped files.
     pub(crate) fn unreached_as_skipped(&self) -> usize {
-        let unreached = self.unreached_count();
-        self.note_out_of_reach_skips(unreached);
-        unreached
+        let counted = self.out_of_reach.unreached_skipped.load(Ordering::Relaxed);
+        let uncounted = self.unreached_count().saturating_sub(counted);
+        self.note_unreached_skips(uncounted);
+        uncounted
     }
 
     /// How many items the operation has met so far that no path reaches.

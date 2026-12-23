@@ -21,8 +21,18 @@ use cmdr_fs::name_fold::{composed, differ_only_in_form};
 pub struct TwinNames;
 
 impl TwinNames {
-    /// The first of `paths` whose folder lists two files under its one spelling, so which of them the
-    /// path reaches is the driver's pick and ❌ never the row's. `None` when each path is one file's.
+    /// The first of `paths` whose folder lists two files under its one spelling: [`Self::ambiguous`]
+    /// for a caller that stops at one.
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::ambiguous`].
+    pub fn first_ambiguous(paths: &[PathBuf]) -> Result<Option<&Path>, (PathBuf, io::Error)> {
+        Self::ambiguous(paths).map(|shared| shared.into_iter().next())
+    }
+
+    /// Those of `paths` whose folder lists two files under their one spelling, so which of the two
+    /// the path reaches is the driver's pick and ❌ never the row's.
     ///
     /// A folder that isn't there, or that may not be listed, answers nothing: the operation meets it
     /// with its own words. Blocking (a `statfs` and a listing per folder that needs one).
@@ -31,7 +41,7 @@ impl TwinNames {
     ///
     /// The folder that couldn't be read, and why. ❗ The caller refuses on it: nothing then says which
     /// file a path means.
-    pub fn first_ambiguous(paths: &[PathBuf]) -> Result<Option<&Path>, (PathBuf, io::Error)> {
+    pub fn ambiguous(paths: &[PathBuf]) -> Result<Vec<&Path>, (PathBuf, io::Error)> {
         let mut by_folder: HashMap<&Path, Vec<(&Path, &str)>> = HashMap::new();
         for path in paths {
             if let (Some(folder), Some(name)) = (path.parent(), path.file_name().and_then(|name| name.to_str()))
@@ -40,22 +50,26 @@ impl TwinNames {
                 by_folder.entry(folder).or_default().push((path, name));
             }
         }
+        let mut shared = Vec::new();
         for (folder, asked) in by_folder {
             let Some(listed) = names_listed_in(folder).map_err(|error| (folder.to_path_buf(), error))? else {
                 continue;
             };
-            if let Some((path, _)) = asked.into_iter().find(|(_, name)| listed.is_ambiguous(name)) {
-                return Ok(Some(path));
-            }
+            shared.extend(
+                asked
+                    .into_iter()
+                    .filter(|(_, name)| listed.is_ambiguous(name))
+                    .map(|(path, _)| path),
+            );
         }
-        Ok(None)
+        Ok(shared)
     }
 
     /// The first of `names` that `dir` holds a look-alike of while a lookup of the name finds nothing:
     /// writing it adds a second, identical-looking entry, and no overwrite can reach the first.
     /// `leaving` is what a rename moves away, which is no look-alike of its own new name.
     ///
-    /// Blocking, and answers nothing for a missing or unlistable `dir`, as [`Self::first_ambiguous`].
+    /// Blocking, and answers nothing for a missing or unlistable `dir`, as [`Self::ambiguous`].
     ///
     /// # Errors
     ///
@@ -88,7 +102,7 @@ impl TwinNames {
 
 impl TwinNames {
     /// The names `dir` lists, for a caller with many names to ask about; `None` where a listing
-    /// can't mislead, or there's nothing to read. Blocking, as [`Self::first_ambiguous`].
+    /// can't mislead, or there's nothing to read. Blocking, as [`Self::ambiguous`].
     ///
     /// # Errors
     ///

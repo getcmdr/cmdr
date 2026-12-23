@@ -339,7 +339,7 @@ pub struct WriteOperationState {
     /// for the note on its completion: [`super::metadata_losses`].
     pub(crate) metadata_losses: super::metadata_losses::MetadataLosses,
     /// What it met that no path reaches, for its completion to name: [`super::out_of_reach`].
-    pub(crate) out_of_reach: super::out_of_reach::UnreachedItems,
+    pub(crate) out_of_reach: Arc<super::out_of_reach::UnreachedItems>,
     /// The device barriers the files this operation's local engine handed to
     /// their drive still owe: run on an interval while it copies and by the
     /// closing flush (`durability.rs`), never one per file.
@@ -426,7 +426,7 @@ impl WriteOperationState {
             claimed_names: super::unique_name::ClaimedNames::default(),
             placed: super::placed_entries::PlacedEntries::default(),
             metadata_losses: super::metadata_losses::MetadataLosses::default(),
-            out_of_reach: super::out_of_reach::UnreachedItems::default(),
+            out_of_reach: Arc::default(),
             barriers,
             extract_quarantine: std::sync::OnceLock::new(),
             transfer_tree: super::transfer_tree::TransferTreeSlot::new(tree_events),

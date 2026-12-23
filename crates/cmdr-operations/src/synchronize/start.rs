@@ -8,6 +8,7 @@
 //! and the person's home folder. Each refuses the WHOLE run with the typed error
 //! the single-verb starts already use, so nothing half-starts.
 
+use std::collections::HashSet;
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -22,7 +23,7 @@ use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
-use super::super::twin_names::refuse_shared_source_names;
+use super::super::twin_names::shared_names;
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
 use super::parts::{PartKind, Parts};
 use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
@@ -71,11 +72,16 @@ impl crate::Operations {
         let left = self.sync_volume(&run, SyncSide::Left).await?;
         let right = self.sync_volume(&run, SyncSide::Right).await?;
         refuse_overlapping_roots(&run, &left, &right)?;
-        let plan = plan_of(&run, |side| match side {
+        let mut plan = plan_of(&run, |side| match side {
             SyncSide::Left => left.namer(),
             SyncSide::Right => right.namer(),
         })?;
         self.refuse_unsafe_sides(&run, &plan, [&left, &right]).await?;
+        for (side, volume) in [(SyncSide::Left, &left), (SyncSide::Right, &right)] {
+            let touched = plan.removed_on(side).chain(plan.copied_from(side));
+            let shared = shared_names(self.host(), volume.as_ref(), touched).await?;
+            plan.mark_shared_names(side, &shared);
+        }
 
         let operation_id = cmdr_operation_log::new_operation_id();
         let parts = Parts::minted(plan.part_order());
@@ -167,10 +173,6 @@ impl crate::Operations {
             if let Some((routed, _)) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
                 return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
             }
-            // Never the other of two files one name shows (`twin_names.rs`): the compare pairs one
-            // of the rows, and a delete of the row left over would take the paired file.
-            let touched: Vec<AppPathBuf> = (plan.removed_on(side).chain(plan.copied_from(side))).cloned().collect();
-            refuse_shared_source_names(self.host(), volume_id, &touched).await?;
             if !plan.writes_on(side) {
                 continue;
             }
@@ -237,6 +239,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
                     size: step.size_hint(),
                     replacement: unit_path(root, replacement.as_deref())?,
                     depth: rel.names().count(),
+                    shares_its_name: false,
                 });
             }
             SyncStep::Copy {
@@ -263,6 +266,7 @@ fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, 
                     target: target.clone(),
                     size: step.size_hint(),
                     replacement: unit_path(root_of(run, to), replacement.as_deref())?,
+                    shares_its_name: false,
                 };
                 match batches
                     .iter_mut()
@@ -416,6 +420,26 @@ impl Plan {
         self.deletes
             .iter()
             .any(|d| d.side == side && matches!(d.via, DeleteVia::Trash))
+    }
+
+    /// Marks the steps on `side` whose path is one of `shared`, the names two files share. Two
+    /// steps for one such path are one: a path reaches one file.
+    fn mark_shared_names(&mut self, side: SyncSide, shared: &HashSet<AppPathBuf>) {
+        if shared.is_empty() {
+            return;
+        }
+        let mut met = HashSet::new();
+        self.deletes.retain_mut(|item| {
+            item.shares_its_name |= item.side == side && shared.contains(&item.path);
+            item.side != side || !item.shares_its_name || met.insert(item.path.clone())
+        });
+        let mut met = HashSet::new();
+        for batch in self.batches.iter_mut().filter(|batch| batch.from == side) {
+            batch.items.retain_mut(|item| {
+                item.shares_its_name = shared.contains(&item.source);
+                !item.shares_its_name || met.insert(item.source.clone())
+            });
+        }
     }
 
     /// The paths the run copies off `side`.
