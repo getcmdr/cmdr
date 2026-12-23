@@ -70,5 +70,5 @@ pub(crate) fn host_home_dir() -> Option<String> {
 /// Parse a scope string (`~/projects, !node_modules`) with `~` expanded against
 /// this machine's home folder.
 pub(crate) fn parse_scope(input: &str) -> ParsedScope {
-    query::parse_scope(input, host_home_dir().as_deref())
+    query::parse_scope(input, host_home_dir().as_deref(), cmdr_fs::app_path::PathFlavor::HOST)
 }

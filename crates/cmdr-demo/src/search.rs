@@ -148,7 +148,7 @@ impl DemoSearch {
             }
             "parse_search_scope" => {
                 let a: ScopeArgs = parse(command, args)?;
-                ok(query::parse_scope(&a.scope, self.home.as_deref()))
+                ok(query::parse_scope(&a.scope, self.home.as_deref(), PathFlavor::Posix))
             }
             "get_system_dir_excludes" => ok(query::SYSTEM_DIR_EXCLUDES),
             "sort_search_results" => {
