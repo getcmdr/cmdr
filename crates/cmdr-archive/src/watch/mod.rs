@@ -30,8 +30,8 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use notify_debouncer_full::{
-    DebounceEventResult, Debouncer, NoCache, new_debouncer_opt,
-    notify::{RecommendedWatcher, RecursiveMode},
+    Config, DebounceEventResult, Debouncer, NoCache, new_debouncer_opt,
+    notify::{self, Event, EventKindMask, RecommendedWatcher, RecursiveMode},
 };
 
 use super::ArchiveIndexCache;
@@ -171,60 +171,85 @@ fn arm_notify_stream(
     host: VolumeHost,
 ) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     let watch_dir = archive_path.parent()?.to_path_buf();
+    debouncer_on(&watch_dir, move |result: DebounceEventResult| {
+        // The watched directory reports events for ALL its children; act only
+        // when the batch touches our archive file. An `Err` typically means
+        // the watched directory itself went away — nothing to refresh.
+        let Ok(events) = result else { return };
+        // A multi-volume set's later parts sit beside the first, in the
+        // watched directory: the parse that read them named them.
+        let parts = cache.later_part_names();
+        if !events
+            .iter()
+            .any(|event| event_targets_set(event, &archive_path, &parts))
+        {
+            return;
+        }
 
+        // Drop the stale parsed index so the re-read re-parses the new bytes
+        // (the `(path, size, mtime)` key would miss anyway, but clearing also
+        // releases the old `Arc` instead of leaking one index per edit).
+        cache.clear();
+
+        // The debouncer callback runs on notify-rs's own thread, which has no
+        // Tokio runtime — `tokio::spawn` would panic there. `host.runtime()`
+        // RESOLVES the app's runtime instead of inheriting an ambient one, so it
+        // works from any thread (same rule as `file_system::watcher`).
+        let volume_id = parent_volume_id.clone();
+        let shown_at = shown_at.clone();
+        let host = host.clone();
+        host.runtime().spawn(async move {
+            host.listings().refresh_archive_listings(&volume_id, &shown_at).await;
+        });
+    })
+}
+
+/// The OS stream on `watch_dir`, handing `on_batch` everything that happens to its children.
+fn debouncer_on(
+    watch_dir: &Path,
+    on_batch: impl FnMut(DebounceEventResult) + Send + 'static,
+) -> Option<Debouncer<RecommendedWatcher, NoCache>> {
     // `NoCache`: the default `FileIdMap` stats every sibling (through links) at arm
     // time and on each create, to pair renames this filter never reads (#1538).
     let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-        ARCHIVE_WATCH_DEBOUNCE,
-        None,
-        move |result: DebounceEventResult| {
-            // The watched directory reports events for ALL its children; act only
-            // when the batch touches our archive file. An `Err` typically means
-            // the watched directory itself went away — nothing to refresh.
-            let Ok(events) = result else { return };
-            // A multi-volume set's later parts sit beside the first, in the
-            // watched directory: the parse that read them named them.
-            let parts = cache.later_part_names();
-            let touched = events
-                .iter()
-                .flat_map(|event| event.paths.iter())
-                .any(|path| event_path_targets_set(path, &archive_path, &parts));
-            if !touched {
-                return;
-            }
-
-            // Drop the stale parsed index so the re-read re-parses the new bytes
-            // (the `(path, size, mtime)` key would miss anyway, but clearing also
-            // releases the old `Arc` instead of leaking one index per edit).
-            cache.clear();
-
-            // The debouncer callback runs on notify-rs's own thread, which has no
-            // Tokio runtime — `tokio::spawn` would panic there. `host.runtime()`
-            // RESOLVES the app's runtime instead of inheriting an ambient one, so it
-            // works from any thread (same rule as `file_system::watcher`).
-            let volume_id = parent_volume_id.clone();
-            let shown_at = shown_at.clone();
-            let host = host.clone();
-            host.runtime().spawn(async move {
-                host.listings().refresh_archive_listings(&volume_id, &shown_at).await;
-            });
-        },
+        // ❌ Never `Open`: the refresh reads the archive, so each one would ask for the next.
+        // A write's close stays in, because it's all a program writing through a memory map gives.
+        Config::default()
+            .with_timeout(ARCHIVE_WATCH_DEBOUNCE)
+            .with_notify_config(
+                notify::Config::default().with_event_kinds(EventKindMask::CORE | EventKindMask::ACCESS_CLOSE),
+            ),
+        on_batch,
         NoCache,
-        notify_debouncer_full::notify::Config::default(),
     )
     .map_err(|e| log::warn!("archive watch: failed to create debouncer: {e}"))
     .ok()?;
 
     debouncer
-        .watch(&watch_dir, RecursiveMode::NonRecursive)
+        .watch(watch_dir, RecursiveMode::NonRecursive)
         .map_err(|e| {
             log::warn!(
                 "archive watch: failed to watch {}: {e}",
-                LogPrivate::dir_path(&watch_dir)
+                LogPrivate::dir_path(watch_dir)
             )
         })
         .ok()?;
     Some(debouncer)
+}
+
+/// Whether an event may have changed the archive: it names the file or one of its later parts,
+/// it says events were lost (which names no child, and often no path at all), or it says the
+/// folder around them went. The debouncer drops what it still held for a folder's children when
+/// the folder goes, even one that's back by now, so that one event is all there is.
+fn event_targets_set(event: &Event, archive_path: &Path, later_parts: &[String]) -> bool {
+    event.need_rescan()
+        || event.paths.iter().any(|path| {
+            event_path_targets_set(path, archive_path, later_parts)
+                || (event.kind.is_remove()
+                    && archive_path
+                        .parent()
+                        .is_some_and(|folder| event_path_targets_archive(path, folder)))
+        })
 }
 
 /// Whether a directory-watch event path refers to the archive file.
@@ -255,6 +280,8 @@ fn event_path_targets_set(event_path: &Path, archive_path: &Path, later_parts: &
 
 #[cfg(test)]
 mod host_seam_test;
+#[cfg(test)]
+mod watch_answers;
 
 #[cfg(test)]
 mod tests {
@@ -313,6 +340,38 @@ mod tests {
             first,
             &parts
         ));
+    }
+
+    #[test]
+    fn lost_events_and_the_folder_going_count_as_the_archive() {
+        use notify::event::{CreateKind, EventKind, Flag, RemoveKind};
+
+        let archive = Path::new("/Users/test_user_12/docs/bundle.zip");
+        let about = |kind: EventKind, path: &str| Event::new(kind).add_path(PathBuf::from(path));
+
+        // The OS lost events, so the archive's own may be among them. It names no path, or on
+        // macOS a folder above the watched one.
+        assert!(event_targets_set(
+            &Event::new(EventKind::Other).set_flag(Flag::Rescan),
+            archive,
+            &[]
+        ));
+        assert!(event_targets_set(
+            &about(EventKind::Other, "/Users").set_flag(Flag::Rescan),
+            archive,
+            &[]
+        ));
+        assert!(event_targets_set(
+            &about(EventKind::Remove(RemoveKind::Any), "/Users/test_user_12/docs"),
+            archive,
+            &[]
+        ));
+        for other in [
+            about(EventKind::Create(CreateKind::Folder), "/Users/test_user_12/docs"),
+            about(EventKind::Remove(RemoveKind::Any), "/Users/test_user_12/docs/other.zip"),
+        ] {
+            assert!(!event_targets_set(&other, archive, &[]), "{other:?}");
+        }
     }
 
     #[test]

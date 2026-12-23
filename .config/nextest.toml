@@ -636,6 +636,16 @@ slow-timeout = { period = "20s", terminate-after = 1 }
 retries = 2
 
 [[profile.default.overrides]]
+# What each `notify` watch really answers, one `watch_answers` module per watcher
+# (`cmdr_fs::testing::watch_answers`): several real deliveries per cell, each read up to a
+# marker file, so nothing sleeps. About a second each on Linux. They're `#[ignore]`d on macOS,
+# ❌ never moved into its default lane: the notes above say why. 20 s sits over the 15 s a
+# starved wait takes to name what it heard.
+filter = 'test(watch_answers::)'
+test-group = 'real-notify'
+slow-timeout = { period = "20s", terminate-after = 1 }
+
+[[profile.default.overrides]]
 # Every S3 fixture cell, the write engine's and the app's (`s3_integration_`) and `cmdr-s3`'s own
 # (named `…_on_versitygw` / `…_on_garage`, plus the connection-drop and reconnect
 # cells): queued four at a time on the `s3-fixture` group (see its note above),

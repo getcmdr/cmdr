@@ -134,7 +134,8 @@ Dropping `Any` means a browser download produces no toast at all.
 
 ## Decision: no file-ID cache, no link following (#1538)
 
-`arm_debouncer` builds the debouncer with `NoCache` and `Config::with_follow_symlinks(false)`.
+`arm_debouncer` builds the debouncer with `NoCache` and `Config::with_follow_symlinks(false)`, and asks for no opens or
+closes (`EventKindMask::CORE`).
 
 **Why**: `notify-debouncer-full`'s default `FileIdMap` fills itself with a `walkdir` walk that follows links, run on
 `watch()`, on every `Create` (the whole subtree of a new folder), every rename-to, and every rescan. A reporter's 35 GB
@@ -144,6 +145,16 @@ rename pairing, which the previous section shows we neither get nor need. The li
 ran `NoCache` for the same reason. `follow_symlinks(false)` is the Linux half: inotify walks the tree itself to arm a
 watch per directory. Guarded by `links_test::arming_never_walks_the_tree` (a fixture with `z: -> /`, a link to an
 ancestor, and 2,000 files; `NullWatcher` stands in for the OS, so it times the debouncer alone).
+
+## What the debouncer says that isn't a download
+
+- **A file that lands and goes inside one window** is a `Remove` (`notify-debouncer-full` 0.8; 0.7 said nothing). It drops
+  like any removal, and an arrival reported first drops on eligibility, since the file is gone by then.
+- **Lost events** (a rescan) name no file, so a download among them isn't announced. "Go to latest download" still finds
+  it when no other download was seen this session.
+- **Downloads itself going** drops too.
+
+`watch_answers.rs` pins these against the real stream on Linux and Windows, and by hand on macOS.
 
 ## Browser-style rename scope
 
@@ -188,7 +199,7 @@ FSEvents, to pin the OS half: that delivery happens at all, and that FSEvents na
 
 Why: arming a real stream is a round trip to the host-wide `fseventsd`, and delivery can lag seconds or vanish under
 load. With five real cells serialized in `real-notify`, they logged ~370 timeouts and starvation failures across
-2026-08/10 whenever the suite ran at load 20+, while passing alone. ❌ Don't add a second real cell; a behavior that
+2026-08/10 whenever the suite ran at load 20+, while passing alone. ❌ Don't add a second real cell to the macOS lane; a behavior that
 needs testing goes through `deliver`. (The same split as the git portal's `with_scripted_watcher`.)
 
 **The real cell self-heals rather than waits.** FSEvents has two under-load failure modes: a mutation landing in the

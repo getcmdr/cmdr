@@ -184,6 +184,20 @@ fn an_overflow_with_no_paths_restats() {
     assert_eq!(next(&changes), Change::Changed);
 }
 
+/// A themes folder that's replaced whole can say so only about itself: the debouncer drops
+/// what it held for the files in a folder that went.
+#[test]
+fn a_replaced_folder_restats() {
+    let (dir, host) = selected("theme-watch-replaced-folder");
+    let (watch, changes) = scripted(&host);
+    std::fs::write(file(&dir, "blue.toml"), EDITED).expect("write in place");
+    watch.deliver(&batch(
+        EventKind::Remove(notify::event::RemoveKind::Any),
+        &[dir.join(FOLDER_NAME)],
+    ));
+    assert_eq!(next(&changes), Change::Changed);
+}
+
 #[test]
 fn an_event_naming_the_file_in_another_case_counts_and_another_file_doesnt() {
     let (dir, host) = selected("theme-watch-case");

@@ -156,15 +156,14 @@ fn subscription_drop_unregisters_path() {
 
 /// Idle debouncers cost no wake-ups (#1345). `notify-debouncer-full` 0.7.0 slept one tick
 /// (a quarter of the window) in a loop forever, so every idle debounced watch (this tail
-/// mode, a pane listing off macOS, Downloads, `.git`) woke 20 times a second; the vendored
-/// copy (`vendor/notify-debouncer-full/CMDR-PATCH.md`) waits with no timeout while nothing
-/// is pending. Counted as the whole process's context switches over an idle second with
-/// eight watches armed: unpatched, the debouncers alone make ~160. The tail of the cell
+/// mode, a pane listing off macOS, Downloads, `.git`) woke 20 times a second; 0.8.0 waits
+/// with no timeout while nothing is pending. Counted as the whole process's context switches over an idle second with
+/// eight watches armed: on 0.7.0 the debouncers alone make ~160. The tail of the cell
 /// proves an idle debouncer still wakes for an event.
 #[test]
 fn idle_debounced_watches_do_not_wake_and_still_deliver() {
     use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
-    use notify_debouncer_full::{DebounceEventResult, NoCache, new_debouncer_opt};
+    use notify_debouncer_full::{Config, DebounceEventResult, NoCache, new_debouncer_opt};
 
     const WATCHES: u64 = 8;
     let tmp = tempfile::tempdir().expect("tempdir");
@@ -175,15 +174,13 @@ fn idle_debounced_watches_do_not_wake_and_still_deliver() {
             fs::create_dir(&dir).expect("mkdir");
             let tx = tx.clone();
             let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-                Duration::from_millis(200),
-                None,
+                Config::default().with_timeout(Duration::from_millis(200)),
                 move |result: DebounceEventResult| {
                     if result.is_ok() {
                         let _ = tx.send(());
                     }
                 },
                 NoCache,
-                notify_debouncer_full::notify::Config::default(),
             )
             .expect("debouncer");
             debouncer.watch(&dir, RecursiveMode::NonRecursive).expect("watch");
@@ -224,16 +221,14 @@ fn idle_debounced_watches_do_not_wake_and_still_deliver() {
 #[test]
 fn an_idle_debouncer_stops_and_drops_at_once() {
     use notify_debouncer_full::notify::{RecommendedWatcher, RecursiveMode};
-    use notify_debouncer_full::{DebounceEventResult, NoCache, new_debouncer_opt};
+    use notify_debouncer_full::{Config, DebounceEventResult, NoCache, new_debouncer_opt};
 
     let tmp = tempfile::tempdir().expect("tempdir");
     let arm = || {
         let mut debouncer = new_debouncer_opt::<_, RecommendedWatcher, NoCache>(
-            Duration::from_millis(200),
-            None,
+            Config::default().with_timeout(Duration::from_millis(200)),
             |_: DebounceEventResult| {},
             NoCache,
-            notify_debouncer_full::notify::Config::default(),
         )
         .expect("debouncer");
         debouncer.watch(tmp.path(), RecursiveMode::NonRecursive).expect("watch");

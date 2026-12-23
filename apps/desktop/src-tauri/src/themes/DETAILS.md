@@ -139,7 +139,9 @@ appears. Quit stops it (`app_lifecycle::stop_background_services`).
   file), with `notify-debouncer-full` at 150 ms (`DEBOUNCE`, also the read retry's wait). A symlinked selection adds its
   canonical target's folder. Events count when they name the selected file or the symlink's target, by file name
   ignoring case on every OS (FSEvents may spell the folder `/private/tmp` for `/tmp`; an extra re-stat costs a stat).
-  Access events never count (the read opens the file, and inotify reports opens).
+  Access events never count (the read opens the file, and inotify reports opens to whoever asks; this watch doesn't).
+  The watched folders' own names count too: when a folder is replaced whole, the debouncer drops what it held for the
+  files in it, and the folder's own event is all there is.
 - **Overflow**: an event with no paths or the rescan flag (FSEvents `MustScanSubDirs`, inotify `IN_Q_OVERFLOW`, a
   `ReadDirectoryChangesW` overflow), or a watcher error, means "re-stat".
 - **The worker**: the debouncer's callback only classifies and forwards to the watch's own thread (`theme-watch`),

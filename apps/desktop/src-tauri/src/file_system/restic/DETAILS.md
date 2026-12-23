@@ -38,7 +38,7 @@ index files, so by the time the folder shows, everything it names is on the pare
   the same watch (its `epoch`) is still there, so a pane leaving mid-arm leaks nothing.
 - **Which parents update live** (verified in code, 2026-10-21):
   - The local disk, and an OS-mounted share, through a `notify` stream of ours on `<repo>/snapshots` (non-recursive,
-    300 ms debounce, `Access` events ignored so our own read of the new file can't loop on Linux). On an OS-mounted
+    300 ms debounce, reads neither asked for nor counted, so our own read of the new file can't loop on Linux). On an OS-mounted
     share FSEvents sees only this Mac's writes: a backup another machine makes shows on the next refresh.
   - A direct SMB share, through its own share-wide CHANGE_NOTIFY watcher, which reports every change to the composer
     (`listing_host::directory_changed`); the composer hands it here with the change. Only a change whose folder IS a
