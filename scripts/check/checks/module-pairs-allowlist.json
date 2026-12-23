@@ -20,7 +20,6 @@
     "clipboard <-> commands",
     "clipboard <-> operations_host",
     "commands <-> file_system",
-    "commands <-> index_host",
     "commands <-> menu",
     "commands <-> network",
     "commands <-> platform",

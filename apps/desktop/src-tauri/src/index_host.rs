@@ -14,6 +14,8 @@ use std::sync::{Arc, OnceLock};
 use tauri::AppHandle;
 
 use cmdr_index::Index;
+use cmdr_index::host::config::{IndexConfig, MediaConfig};
+use cmdr_index::media_index::network::config::NetworkEnrichConfig;
 
 /// The handle [`install`] built. Everything app-side reaches the index through
 /// [`index`], never by calling into `indexing::` internals.
@@ -61,11 +63,7 @@ pub fn install(app: &AppHandle) {
     match crate::config::resolved_app_data_dir(app) {
         Ok(data_dir) => {
             let drive_index_dir = drive_index_dir(&data_dir);
-            builder = builder.config(crate::commands::media_index::index_config_from(
-                data_dir,
-                drive_index_dir,
-                &settings,
-            ));
+            builder = builder.config(index_config_from(data_dir, drive_index_dir, &settings));
         }
         Err(e) => log::warn!(target: "indexing", "index not configured (no data dir): {e}"),
     }
@@ -80,6 +78,51 @@ pub fn install(app: &AppHandle) {
             }
         }
         Err(e) => crate::log_error!(target: "indexing", "the index was built before install(): {e}"),
+    }
+}
+
+/// Turn the app's stored settings into the index's [`IndexConfig`].
+///
+/// The one place settings become index policy. Every default and every migration
+/// fallback lives here rather than inside the index, which is what "the crate never
+/// reads settings" means in practice. [`install`] calls it at startup; when the user
+/// changes one of these, the setters in `commands/media_index/policy.rs` apply that field live.
+fn index_config_from(
+    data_dir: std::path::PathBuf,
+    drive_index_dir: std::path::PathBuf,
+    settings: &crate::settings::loader::Settings,
+) -> IndexConfig {
+    use cmdr_index::media_index::gate;
+    IndexConfig {
+        data_dir,
+        drive_index_dir,
+        // Not a settings key: the escape hatch for the phased first index is a user
+        // default, read once per launch (`phased_first_index`).
+        phased_first_index: phased_first_index(),
+        media: MediaConfig {
+            enabled: settings.image_index_enabled == Some(true),
+            // The scope, with the pre-setting fallback applied: an install that already
+            // had image indexing on keeps the automatic behavior even on the launch
+            // before the frontend migration writes the key.
+            scope: gate::scope_from_settings(settings.media_index_scope.as_deref(), settings.image_index_enabled),
+            importance_threshold: settings
+                .media_index_importance_threshold
+                .unwrap_or(gate::DEFAULT_IMPORTANCE_THRESHOLD),
+            // Absent means the default 1; the index clamps to `1..=CPU count`, so a
+            // persisted or hand-edited value can't over-provision.
+            parallelism: settings
+                .media_index_parallelism
+                .map_or(gate::DEFAULT_PARALLELISM, usize::from),
+            // ON unless explicitly turned off (absent means on — inert with no model
+            // installed anyway). Gates both the CLIP write path and `search_semantic`.
+            semantic_search_enabled: settings.media_index_semantic_search_enabled.unwrap_or(true),
+            network: NetworkEnrichConfig {
+                opted_in_volumes: settings.media_index_network_volumes.iter().cloned().collect(),
+                always_index_volumes: settings.media_index_always_index_volumes.iter().cloned().collect(),
+                always_index_folders: settings.media_index_always_index_folders.iter().cloned().collect(),
+                excluded_folders: settings.media_index_excluded_folders.iter().cloned().collect(),
+            },
+        },
     }
 }
 

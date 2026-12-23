@@ -24,9 +24,6 @@
 //! This file keeps only what more than one of them needs: the hit-limit clamp, the ONE
 //! enabled-volume rule, and the [`OVERLAY_QUERIES`] blocking budget.
 
-use cmdr_index::host::config::{IndexConfig, MediaConfig};
-use cmdr_index::media_index::network::config::NetworkEnrichConfig;
-
 use cmdr_fs::deadline::BlockingBudget;
 
 /// The shared blocking-pool budget for the queries the FRONTEND re-issues on its own
@@ -78,51 +75,6 @@ pub(crate) fn kick_all_ready_passes_for(app: &tauri::AppHandle) {
     use tauri::Manager;
     if let Some(scheduler) = app.try_state::<std::sync::Arc<cmdr_index::media_index::scheduler::MediaScheduler>>() {
         scheduler.inner().kick_all_ready_passes();
-    }
-}
-
-/// Turn the app's stored settings into the index's [`IndexConfig`].
-///
-/// The one place settings become index policy. Every default and every migration
-/// fallback lives here rather than inside the index, which is what "the crate never
-/// reads settings" means in practice. Called at startup and again by the policy
-/// setters below whenever the user changes one of these.
-pub(crate) fn index_config_from(
-    data_dir: std::path::PathBuf,
-    drive_index_dir: std::path::PathBuf,
-    settings: &crate::settings::loader::Settings,
-) -> IndexConfig {
-    use cmdr_index::media_index::gate;
-    IndexConfig {
-        data_dir,
-        drive_index_dir,
-        // Not a settings key: the escape hatch for the phased first index is a user
-        // default, read once per launch (`crate::index_host::phased_first_index`).
-        phased_first_index: crate::index_host::phased_first_index(),
-        media: MediaConfig {
-            enabled: settings.image_index_enabled == Some(true),
-            // The scope, with the pre-setting fallback applied: an install that already
-            // had image indexing on keeps the automatic behavior even on the launch
-            // before the frontend migration writes the key.
-            scope: gate::scope_from_settings(settings.media_index_scope.as_deref(), settings.image_index_enabled),
-            importance_threshold: settings
-                .media_index_importance_threshold
-                .unwrap_or(gate::DEFAULT_IMPORTANCE_THRESHOLD),
-            // Absent means the default 1; the index clamps to `1..=CPU count`, so a
-            // persisted or hand-edited value can't over-provision.
-            parallelism: settings
-                .media_index_parallelism
-                .map_or(gate::DEFAULT_PARALLELISM, usize::from),
-            // ON unless explicitly turned off (absent means on — inert with no model
-            // installed anyway). Gates both the CLIP write path and `search_semantic`.
-            semantic_search_enabled: settings.media_index_semantic_search_enabled.unwrap_or(true),
-            network: NetworkEnrichConfig {
-                opted_in_volumes: settings.media_index_network_volumes.iter().cloned().collect(),
-                always_index_volumes: settings.media_index_always_index_volumes.iter().cloned().collect(),
-                always_index_folders: settings.media_index_always_index_folders.iter().cloned().collect(),
-                excluded_folders: settings.media_index_excluded_folders.iter().cloned().collect(),
-            },
-        },
     }
 }
 
