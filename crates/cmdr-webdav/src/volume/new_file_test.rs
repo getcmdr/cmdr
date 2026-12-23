@@ -6,7 +6,7 @@ use std::ops::ControlFlow;
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPathBuf;
-use cmdr_fs::volume::{InMemoryVolume, StreamLength, Volume, VolumeError, WriteMode};
+use cmdr_fs::volume::{DirectoryCreation, InMemoryVolume, StreamLength, Volume, VolumeError, WriteMode};
 
 use super::WebdavVolume;
 use super::fake_dav::FakeDav;
@@ -241,6 +241,26 @@ async fn the_second_new_file_in_a_folder_costs_one_look_one_put_and_one_move() {
         2,
         "which may be another server behind the same address"
     );
+}
+
+/// rclone says "created" about a folder that was there all along. A copy would then
+/// skip its conflict checks inside, and an undo could take the folder away.
+#[tokio::test]
+async fn a_folder_that_is_there_is_never_reported_as_new() {
+    let (server, volume) = like_nginx().await;
+    server.make_folders_twice();
+    server.put_node("album", true);
+    let album = in_tree(&volume, "album");
+
+    let made = volume.create_directory(&album).await;
+    assert!(matches!(made, Err(VolumeError::AlreadyExists(_))), "got {made:?}");
+    let deep = volume.create_directory_all(&album).await.expect("it's there");
+    assert_eq!(deep, DirectoryCreation::AlreadyExisted);
+    let deeper = volume
+        .create_directory_all(&in_tree(&volume, "album/a/b"))
+        .await
+        .expect("made");
+    assert_eq!(deeper, DirectoryCreation::Created);
 }
 
 /// A Nextcloud keeps the one conditional `PUT`: a share may let this account add

@@ -288,6 +288,9 @@ that file, answer differently per server, and neither answer says "file":
   2.4.71, 404 on 2.4.72, `curl` against both fixture images, 2026-12-15), which reads as `NotFound` on a name that IS
   taken, so the walk looks at the failed level itself too.
 
+**A MKCOL's 201 doesn't mean the folder is new** (rclone 1.76.1 answers it for one that's there, `curl` and the
+conformance cell, 2026-12-23), so `mkcol` looks at the name first, except on a Nextcloud, whose 405 is known.
+
 So `create_directory_all` asks: `MakesDirectories::leads_to` is one `Depth: 0` PROPFIND, sent only after a MKCOL was
 refused, and the shared walk turns a non-collection at or above the failed level into `NotADirectory(path)`. The walk
 reads an unclassified answer to that PROPFIND as "look one level up", which is what gets past Apache's 400. Both servers

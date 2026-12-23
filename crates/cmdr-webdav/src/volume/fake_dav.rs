@@ -143,6 +143,11 @@ impl FakeDav {
         self.tree().ignores_overwrite = true;
     }
 
+    /// A `MKCOL` on a folder that's there answers 201 from now on, as rclone's does.
+    pub(super) fn make_folders_twice(&self) {
+        self.tree().makes_folders_twice = true;
+    }
+
     /// Another client's doing: right before the server answers the next `MOVE`
     /// onto `rel`, a file holding `bytes` lands there. Once.
     pub(super) fn before_a_move_onto(&self, rel: &str, bytes: &[u8]) {

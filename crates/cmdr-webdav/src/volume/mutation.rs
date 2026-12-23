@@ -77,7 +77,14 @@ impl WebdavVolume {
         Ok(applied)
     }
 
+    /// ❗ After a look at the name: rclone answers 201 to a MKCOL on a folder that's
+    /// there, and "created" is a promise callers spend (a copy skips its conflict
+    /// checks inside, an undo may take the folder away). A look that can't tell leaves
+    /// it to the MKCOL, which never replaces anything. A Nextcloud's 405 is known.
     async fn mkcol(&self, client: &WebdavClient, remote: &str) -> Result<(), VolumeError> {
+        if !self.keeps_dates() && self.stat(client, remote).await.is_ok() {
+            return Err(VolumeError::AlreadyExists(remote.to_string()));
+        }
         let request = client
             .request(method("MKCOL"), client.url_for(remote, true))
             .timeout(MUTATION_BUDGET);

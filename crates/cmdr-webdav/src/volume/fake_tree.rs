@@ -73,6 +73,7 @@ pub(super) struct Tree {
     /// `status` instead.
     pub(super) refuse_moves: Option<(&'static str, &'static str)>,
     pub(super) ignores_overwrite: bool,
+    pub(super) makes_folders_twice: bool,
     /// `(onto, bytes)`: a file that lands right before the next MOVE onto it.
     pub(super) before_move: Option<(String, Vec<u8>)>,
     pub(super) lengthless_puts: LengthlessPuts,
@@ -107,6 +108,7 @@ impl Default for Tree {
             after: Vec::new(),
             refuse_moves: None,
             ignores_overwrite: false,
+            makes_folders_twice: false,
             before_move: None,
             lengthless_puts: LengthlessPuts::Stores,
             refuse_known_lengths: None,
@@ -130,6 +132,9 @@ impl Tree {
         let answered = match request.method.as_str() {
             "PROPFIND" if self.listings == Listings::Dropped => return None,
             "PROPFIND" => self.propfind(&at, request.depth.as_deref() == Some("1")),
+            "MKCOL" if self.makes_folders_twice && self.nodes.get(&at).is_some_and(Node::is_collection) => {
+                ("201 Created", String::new())
+            }
             "MKCOL" if self.nodes.contains_key(&at) => ("405 Method Not Allowed", String::new()),
             "MKCOL" | "PUT" if !self.nodes.contains_key(parent(&at)) => ("409 Conflict", String::new()),
             "MKCOL" if at.starts_with(NEXTCLOUD_UPLOADS) && self.refuse_uploads_collections.is_some() => {

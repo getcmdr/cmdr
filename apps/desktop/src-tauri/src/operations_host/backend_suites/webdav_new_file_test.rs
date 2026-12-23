@@ -1,5 +1,5 @@
-//! New file against a live WebDAV server, through the engine calls the app and an
-//! agent make, plus the copy that can't land with a `MOVE`. A new
+//! New file and New folder against a live WebDAV server, through the engine calls
+//! the app and an agent make, plus the copy that can't land with a `MOVE`. A new
 //! file must never replace one (`cmdr-webdav` `new_file.rs`, whose own cells have the
 //! two pastes).
 //!
@@ -66,6 +66,34 @@ async fn webdav_integration_a_new_file_lands_and_a_taken_name_keeps_its_file() {
     assert_eq!(
         names_in(remote.as_ref(), &dir).await,
         ["by-agent.txt", "by-hand.txt", "notes.txt"]
+    );
+    clean_deep(remote.as_ref(), &dir).await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
+async fn webdav_integration_a_new_folder_on_a_taken_name_changes_nothing() {
+    let (id, remote, dir) = registered("webdav-new-folder").await;
+    seed(remote.as_ref(), &dir, &[("notes.txt", b"the user's notes")]).await;
+    seed(remote.as_ref(), &dir.join("album"), &[("a.jpg", b"theirs")]).await;
+
+    for name in ["notes.txt", "album"] {
+        let taken = app_engine()
+            .create_directory_managed(Some(id.clone()), app_path_of(&dir), name.to_string(), Initiator::User)
+            .await;
+        assert!(
+            matches!(taken, Err(MutationError::AlreadyExists { .. })),
+            "{name}: got {taken:?}"
+        );
+    }
+
+    assert_eq!(
+        try_read(remote.as_ref(), &dir.join("notes.txt")).await.as_deref(),
+        Some(b"the user's notes".as_slice())
+    );
+    assert_eq!(
+        try_read(remote.as_ref(), &dir.join("album/a.jpg")).await.as_deref(),
+        Some(b"theirs".as_slice())
     );
     clean_deep(remote.as_ref(), &dir).await;
 }
