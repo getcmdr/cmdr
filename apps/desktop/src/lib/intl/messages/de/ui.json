@@ -436,6 +436,34 @@
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "Diesen Ordner erstellen?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Damit wird ein neuer Ordner, {name}, in {folder} erstellt.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Diese Datei erstellen?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Damit wird eine neue, leere Datei, {name}, in {folder} erstellt.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Tags dieses Objekts ändern?} other {Tags dieser Objekte ändern?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "{count, plural, one {Damit werden die Finder-Tags von {countText} Objekt geändert.} other {Damit werden die Finder-Tags von {countText} Objekten geändert.}}",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "7f4b933"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr prüft das, wenn du es erlaubst.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
   "ui.toolAsk.rollback.title": "Einen Vorgang rückgängig machen?",
   "@ui.toolAsk.rollback.title": {
     "sourceHash": "40593b0"

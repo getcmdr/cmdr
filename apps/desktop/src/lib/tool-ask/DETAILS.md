@@ -24,6 +24,10 @@ gate.
   otherwise a taken folder stays where it is, as an agent's move does on most routes); and whether undo can reverse all
   of it (with a caution showing, that undo can't take back what a synced or shared folder already sent, or code that
   ran). Every path goes through `pathParam`, so Windows shows its own spelling.
+- **A create or a tag by an agent working under a grant** (`AskFacts::LightWrite`) says the name and folder as the agent
+  wrote them. `leadsTo` adds where the folder really is when links lead elsewhere. `undo: null` means the place is
+  outside what the agent was allowed: Cmdr hasn't looked there, so the line says it checks after a yes, and nothing
+  hints whether the place exists.
 - **No reflex yes from the keyboard** (`ToolAskDialog.keys.svelte.test.ts`): no default button, focus parked on the
   scrim (no button has it, so Return presses nothing), and the first Tab lands on Decline on every desktop, even where
   the row shows Allow first (`ModalDialog` passes `entersInDomOrder` to the focus trap for a dialog an agent started; a

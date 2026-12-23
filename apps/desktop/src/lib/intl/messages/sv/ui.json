@@ -436,6 +436,34 @@
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "Skapa den här mappen?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Det här skapar en ny mapp, {name}, i {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "Skapa den här filen?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Det här skapar en ny, tom fil, {name}, i {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {Ändra taggarna på det här objektet?} other {Ändra taggarna på de här objekten?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Det här ändrar Finder-taggarna på {countText} {count, plural, one {objekt} other {objekt}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "7f4b933"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr kontrollerar det här när du tillåter det.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
   "ui.toolAsk.rollback.title": "Ångra en åtgärd?",
   "@ui.toolAsk.rollback.title": {
     "sourceHash": "40593b0"

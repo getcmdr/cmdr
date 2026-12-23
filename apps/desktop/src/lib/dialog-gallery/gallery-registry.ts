@@ -253,6 +253,9 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'pathWriteTrash', label: 'Trash many items, not undoable' },
       { id: 'pathWriteCompress', label: 'Compress into a long path' },
       { id: 'pathWriteRename', label: 'Rename items' },
+      { id: 'createFolderOutside', label: 'Create a folder outside what the agent was allowed' },
+      { id: 'createFileThroughLink', label: 'Create a file where a link leads outside' },
+      { id: 'tagOutside', label: 'Tag items outside what the agent was allowed' },
     ],
   },
   {

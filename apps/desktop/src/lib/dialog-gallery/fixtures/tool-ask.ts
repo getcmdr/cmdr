@@ -224,4 +224,41 @@ export const toolAskFixtures: Record<string, ToolAskFixture | undefined> = {
       foldersMerge: true,
     },
   },
+  createFolderOutside: {
+    startedBy: 'aiClient',
+    facts: {
+      kind: 'lightWrite',
+      action: 'createFolder',
+      itemCount: 1,
+      items: [{ name: 'Invoices', folder: '/Users/you/Documents', newName: null }],
+      leadsTo: null,
+      undo: null,
+    },
+  },
+  createFileThroughLink: {
+    startedBy: 'aiClient',
+    facts: {
+      kind: 'lightWrite',
+      action: 'createFile',
+      itemCount: 1,
+      items: [{ name: 'notes.txt', folder: '/Users/you/Work/shared', newName: null }],
+      leadsTo: '/Users/you/Documents/shared',
+      undo: null,
+    },
+  },
+  tagOutside: {
+    startedBy: 'aiClient',
+    facts: {
+      kind: 'lightWrite',
+      action: 'tag',
+      itemCount: 5,
+      items: [
+        { name: 'report.pdf', folder: '/Users/you/Documents', newName: null },
+        { name: 'budget.xlsx', folder: '/Users/you/Documents', newName: null },
+        { name: 'plan.md', folder: '/Users/you/Documents', newName: null },
+      ],
+      leadsTo: null,
+      undo: null,
+    },
+  },
 }

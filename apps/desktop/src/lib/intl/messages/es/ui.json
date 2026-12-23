@@ -436,6 +436,34 @@
   "@ui.toolAsk.pathWrite.undoUnknown": {
     "sourceHash": "dcf00f7"
   },
+  "ui.toolAsk.lightWrite.createFolder.title": "¿Crear esta carpeta?",
+  "@ui.toolAsk.lightWrite.createFolder.title": {
+    "sourceHash": "34ece49"
+  },
+  "ui.toolAsk.lightWrite.createFolder.body": "Esto crea una carpeta nueva, {name}, en {folder}.",
+  "@ui.toolAsk.lightWrite.createFolder.body": {
+    "sourceHash": "30752bb"
+  },
+  "ui.toolAsk.lightWrite.createFile.title": "¿Crear este archivo?",
+  "@ui.toolAsk.lightWrite.createFile.title": {
+    "sourceHash": "98b7fda"
+  },
+  "ui.toolAsk.lightWrite.createFile.body": "Esto crea un archivo nuevo y vacío, {name}, en {folder}.",
+  "@ui.toolAsk.lightWrite.createFile.body": {
+    "sourceHash": "7fc27fe"
+  },
+  "ui.toolAsk.lightWrite.tag.title": "{count, plural, one {¿Cambiar las etiquetas de este elemento?} many {¿Cambiar las etiquetas de estos elementos?} other {¿Cambiar las etiquetas de estos elementos?}}",
+  "@ui.toolAsk.lightWrite.tag.title": {
+    "sourceHash": "23f877d"
+  },
+  "ui.toolAsk.lightWrite.tag.body": "Esto cambia las etiquetas del Finder de {countText} {count, plural, one {elemento} many {elementos} other {elementos}}.",
+  "@ui.toolAsk.lightWrite.tag.body": {
+    "sourceHash": "7f4b933"
+  },
+  "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr lo comprueba cuando lo permites.",
+  "@ui.toolAsk.lightWrite.checkedAfterYes": {
+    "sourceHash": "69c72f9"
+  },
   "ui.toolAsk.rollback.title": "¿Revertir una operación?",
   "@ui.toolAsk.rollback.title": {
     "sourceHash": "40593b0"
