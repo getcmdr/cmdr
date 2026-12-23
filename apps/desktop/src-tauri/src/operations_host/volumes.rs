@@ -9,12 +9,13 @@ use std::sync::{Arc, Mutex};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
 use crate::file_system::volume::manager::{app_path_routes_over_its_parent, get_volume_manager};
 use crate::unregistered_volumes::{Unregistered, why_unregistered};
+use cmdr_operations::LinkDoubt;
 use cmdr_operations::host::{OperationVolumes, UnregisteredVolume, VolumeAnswer};
 
 /// The app's `VolumeManager`, plus `unregistered_volumes` for an id it doesn't
@@ -105,6 +106,24 @@ impl OperationVolumes for AppOperationVolumes {
                 Unregistered::Gone => UnregisteredVolume::Gone,
             }
         })
+    }
+
+    /// A share by its own id, or by the registered share whose root holds the path (a mount
+    /// addressed through the local disk).
+    fn share_at(&self, volume_id: &str, path: &AppPath) -> Option<String> {
+        use cmdr_fs::volume::VolumeScheme;
+        if VolumeScheme::of(volume_id) == VolumeScheme::Smb {
+            return Some(volume_id.to_string());
+        }
+        get_volume_manager()
+            .list_volumes_with_handles()
+            .into_iter()
+            .find(|(id, volume)| VolumeScheme::of(id.as_str()) == VolumeScheme::Smb && path.starts_with(volume.root()))
+            .map(|(id, _)| id.into_unswept())
+    }
+
+    fn connect_share<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
+        Box::pin(crate::network::smb_link_doubt::connect_to_see_links(volume_id))
     }
 
     /// Cmdr's own eject in flight (the ejecting set, every adopted sibling and a timeout's hold

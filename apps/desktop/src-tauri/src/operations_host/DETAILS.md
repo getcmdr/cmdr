@@ -146,6 +146,9 @@ maps `unregistered_volumes::why_unregistered`'s answer onto the engine's `Unregi
 `routes_over_its_parent` is `path_routes_over_its_parent`, which reads the git portal's switch, so it stays app-side
 even though it's pure string work. Pinned by `volumes::tests::the_adapter_answers_from_the_live_registry`.
 
+`share_at` reads the registry and the paths alone, no disk; `connect_share` is `../network/smb_link_doubt.rs`
+(`../network/DETAILS.md` § "A delete or a move asks for the direct connection").
+
 `on_folder_listed` keeps its listeners in a static (`FOLDER_LISTENERS`) the listing command fires through
 `announce_folder_listed` as a pane starts a listing (`commands/file_system/listing.rs`), before the listing itself
 starts: the engine's ledger installs one only once it holds a record, and settles an original set aside or an edit's landing waiting in a folder when

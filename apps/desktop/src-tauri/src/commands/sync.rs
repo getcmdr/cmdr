@@ -178,6 +178,7 @@ pub async fn sync_start(
     app: tauri::AppHandle,
     session_id: String,
     progress_interval_ms: u64,
+    accept_hidden_links: bool,
 ) -> Result<SyncStartedAnswer, SyncError> {
     let engine = operations().map_err(|e| SyncError::CouldntStart {
         error: refuse_not_installed(e),
@@ -190,6 +191,7 @@ pub async fn sync_start(
             engine,
             events,
             progress_interval_ms,
+            accept_hidden_links,
         )
         .await
 }

@@ -32,6 +32,7 @@ async fn run(
             crate::operations_host::app_engine(),
             Arc::clone(&events) as Arc<dyn cmdr_operations::OperationEventSink>,
             100,
+            false,
         )
         .await;
     if started.is_ok() {

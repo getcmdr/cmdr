@@ -367,6 +367,7 @@ async fn a_mirror_from_an_empty_folder_is_refused_and_won_t_start() {
             crate::operations_host::app_engine(),
             events,
             500,
+            false,
         )
         .await;
     assert!(matches!(started, Err(SyncError::GuardRefused { .. })));
@@ -587,6 +588,7 @@ async fn a_start_after_the_delete_route_changed_answers_the_new_review_instead()
             crate::operations_host::app_engine(),
             Arc::clone(&events),
             100,
+            false,
         )
     };
     match start().await {

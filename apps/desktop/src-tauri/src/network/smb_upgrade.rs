@@ -674,6 +674,36 @@ pub(crate) async fn try_smb_upgrade(
     password: Option<&str>,
     volume_id: &VolumeId,
 ) -> Result<(), UpgradeError> {
+    upgrade_asked_by(WhoAsked::APerson, info, mount_path, username, password, volume_id).await
+}
+
+/// [`try_smb_upgrade`] for an operation that needs the direct connection, ❌ never past a switch
+/// the person turned off: read again under the upgrade lock, right before the dial.
+pub(crate) async fn upgrade_unless_switched_off(
+    info: &SmbMountInfo,
+    mount_path: &str,
+    username: Option<&str>,
+    password: Option<&str>,
+    volume_id: &VolumeId,
+) -> Result<(), UpgradeError> {
+    upgrade_asked_by(WhoAsked::AnOperation, info, mount_path, username, password, volume_id).await
+}
+
+/// Whose wish an upgrade is: a press on "Connect directly" is consent, an operation's need isn't.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum WhoAsked {
+    APerson,
+    AnOperation,
+}
+
+async fn upgrade_asked_by(
+    who: WhoAsked,
+    info: &SmbMountInfo,
+    mount_path: &str,
+    username: Option<&str>,
+    password: Option<&str>,
+    volume_id: &VolumeId,
+) -> Result<(), UpgradeError> {
     use cmdr_smb::volume::connect_smb_volume;
     use std::sync::Arc;
 
@@ -705,6 +735,16 @@ pub(crate) async fn try_smb_upgrade(
     if is_already_direct(volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; nothing to upgrade");
         return Ok(());
+    }
+    if who == WhoAsked::AnOperation
+        && !(crate::file_system::is_direct_smb_enabled()
+            && crate::network::known_shares::direct_connection_enabled(&[server, &resolved_server], share))
+    {
+        log::info!("{volume_id} was switched to stay on the OS mount; not dialing");
+        return Err(UpgradeError::Network {
+            reason: UpgradeFailure::Unexpected,
+            display_name: display,
+        });
     }
     // Unreachable, like an undiscovered service name above (`NameNotFound` says why).
     let Ok(resolved_server) = dialable_name(&resolved_server).await else {

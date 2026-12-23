@@ -113,6 +113,8 @@ pub(crate) mod smb_connect_directly;
 // The per-share "Use Cmdr's fast direct connection" switch, and the pane-open upgrade.
 pub(crate) mod smb_direct_switch;
 pub(crate) mod smb_pane_upgrade;
+// The same dial for a delete or move that has to tell a share's links from its folders.
+pub(crate) mod smb_link_doubt;
 // "Always require SMB encryption": the setting OR the policy, pushed into every SMB session.
 pub mod smb_encryption;
 // The same requirement on the kernel mount: an SMB share macOS mounted is browsed only once it proves encrypted.
