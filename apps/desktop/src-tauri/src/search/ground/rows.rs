@@ -187,6 +187,11 @@ impl GroundRows {
             .collect()
     }
 
+    /// Whether the row `id` is only here to spell a path: a folder above the roots.
+    pub(super) fn is_above_the_roots(&self, id: i64) -> bool {
+        id != ARENA_ROOT_ID && id <= self.shift
+    }
+
     pub(super) fn repeats(&self) -> Arc<[i64]> {
         self.repeats.as_slice().into()
     }
