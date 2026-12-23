@@ -406,10 +406,10 @@ destinations".
      `replaceInterrupted` (the share dropped mid-replace, the original at its `.cmdr-temp-*` aside) says Cmdr puts it
      back by itself the next time it reaches the share; `inUse` (something held it through every try) says that, and
      that Cmdr puts it back by itself. A mixed list says one sentence per reason, each with its own count.
-     `replacementUnfinished` and `leftOfReplaced` (a synchronize run's type replacement) read the other way round: the
-     original, or its full replacement, has the name, so the cause keeps the title and the advice, and a sentence per
-     entry closes the message. Why the auto-restore claim holds: `crates/cmdr-operations/src/transfer/DETAILS.md`
-     (search `KeptAsideReason`).
+     `replacementUnfinished`, `leftOfReplaced`, and `nameTaken` (a synchronize run's type replacement) read the other
+     way round: the original has the name, or its full replacement, or something else, so the cause keeps the title and
+     the advice, and a sentence per entry closes the message. Why the auto-restore claim holds:
+     `crates/cmdr-operations/src/transfer/DETAILS.md` (search `KeptAsideReason`).
    - Container colors and icon vary by category: error-bg + CircleAlert (`serious`), warning-bg + TriangleAlert
      (`transient`), neutral secondary-bg + Info (`needs_action`).
    - The failure's ONE frontend line (`reportOutcome`, and a refused start in `transfer-dispatch.ts`) logs the typed

@@ -3045,16 +3045,21 @@ there (the copy engine would fail the part on the file in its way).
 **Why**: the removal used to run with the other deletes, so a cancel, a full disk, or an unreadable later file left
 neither.
 
-1. **The old entry is listed again, whole.** Anything the review didn't name in it, or that changed since, holds the
-   unit back, and none of it goes (`TargetChanged`; the folder holding something unknown reads `DirNotEmpty`).
-2. **It goes aside** (`DisplacedDestination`, recorded on disk first). A volume that can't rename it at all holds the
+1. **Whether it would land anything is asked again** (`why_it_lands_nothing`): the run may have copied for hours since
+   the start, and a link may lead into the old entry by now.
+2. **The old entry is listed again, whole.** Anything the review didn't name in it, or that changed since, holds the
+   unit back, and none of it goes (`TargetChanged`; the folder holding something unknown reads `DirNotEmpty`). So does
+   an item no path reaches (`UnverifiablePrecondition`, § "Two files under one listed name").
+3. **It goes aside** (`DisplacedDestination`, recorded on disk first). A volume that can't rename it at all holds the
    unit back (`UnverifiablePrecondition`).
-3. **Its copies run**, however many batches. The run holds the old entry itself, ❌ never in a copy call's
-   `DisplacedLedger`, which settles at the end of that one call. Their verdicts wait until step 4 (`withheld`).
-4. **Complete**: each reviewed file goes where it is now, checked once more and journaled under its own path, then each
+4. **Its copies run**, however many batches. The run holds the old entry itself, ❌ never in a copy call's
+   `DisplacedLedger`, which settles at the end of that one call. Their verdicts wait until step 5 (`withheld`).
+5. **Complete**: each reviewed file goes where it is now, checked once more and journaled under its own path, then each
    folder once it's empty, ❌ never the tree. What's left is kept as ` (recovered)` (`KeptAsideReason::LeftOfReplaced`).
    **Not complete**: the old entry goes back, and the part of a folder that had landed moves beside it as
-   ` (unfinished)` (`ReplacementUnfinished`), ❌ never removed: Cancel isn't Rollback.
+   ` (unfinished)` (`ReplacementUnfinished`), ❌ never removed: Cancel isn't Rollback. A FILE at the name never moves:
+   one of the run's own lands whole or not at all, so it's the full replacement or somebody else's, and the old entry is
+   kept as ` (recovered)` (`NameTaken`).
 
 - **Complete means as full as it can get there.** A step left out for good (a broken link, a link or a name the drive
   can't store, no contents) doesn't count against it; one left out because the review no longer holds
@@ -3068,19 +3073,27 @@ neither.
   deletes). Why: both journal the path each file left, which History needs to put it back, and a set-aside entry would
   arrive there under its scratch name. It's never lost, but after a stop it's in the trash or the folder, not in place.
 - **An object store renames no folder, and no object past 64 MiB** (`Volume::rename_work`), so there the entry moves
-  file by file with server-side copies (`src/carry.rs`), each original going only once its copy is there. A move that
-  stops halfway is gathered back the same way, by the run or by a sweep. The cost is one copy and one delete per object.
+  file by file with server-side copies (`src/carry.rs`), each original going only once its copy is there, and only while
+  it's still what the person reviewed. A move that stops halfway is gathered back the same way, by the run or by a
+  sweep. **The cost**: one object at a time, a copy and a delete each on the way aside, then a look and a delete each
+  (or the way back). The person sees each file (`run_replacement_moves.rs`): named under the run's own numbers on the
+  way aside, counted under `RollingBack` on the way back, which can't be stopped.
 - **A copy's row in History names the path it landed at**, also when its folder then became ` (unfinished)`. An undo
   finds nothing of the run's there and leaves the old entry alone.
 
-Pinned by `src/synchronize/replacement_tests.rs` (every ending, both ways round, on the local disk, a server, and an
-object store) and `replacement_review_tests.rs`.
+Pinned by `src/synchronize/replacement_moment_tests.rs` (the run stopped after every single call to the drive), and
+beside it `replacement_tests.rs` (every ending, both ways round, on the local disk, a server, and an object store),
+`replacement_review_tests.rs`, `replacement_guard_tests.rs`, `replacement_sweep_tests.rs`, and
+`replacement_progress_tests.rs`. On live servers: `tests/backend_suites/network_mirror_test_support.rs`.
 
 **The room is checked before the first delete** (`src/synchronize/run_space.rs`), since the copy engine's own check
 comes with each copy, after the deletes. The run walks its steps by the plan's sizes and finds the moment it needs the
 most: a permanent delete frees its bytes, an overwrite needs its new file beside the old one, and a replacement needs
-all of the new entry beside all of the old. The trash and the dated folder free nothing. A side that can't say how much
-room it has isn't checked, and `SpaceShortfall::Proceed` skips it, as for a copy.
+all of the new entry beside all of the old. The trash and the dated folder free nothing. ❗ A sync has no "anyway"
+button, so the check never guesses against the person: a unit that's held back needs nothing, a side that can't or won't
+say how much room it has isn't checked, and two sides that report the same size and free space are one pool, so what a
+delete frees on one counts on the other. A folder copied as one step carries its files' sizes
+(`apps/desktop/src-tauri/src/sync/steps.rs`). `SpaceShortfall::Proceed` skips it all, as for a copy.
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
 `source_removed: true`, as `delete/already_gone.rs` answers, unless its folder still lists it, § "Two files under one
@@ -4200,19 +4213,25 @@ plugged in at launch.
   folder a synchronize run copies in several calls. While that's its kind, the folder isn't complete: the run records it
   as a `VolumeAside` once it is, before it removes anything, and a crash between the two lines leaves both, of which the
   `VolumeAside` decides (`without_superseded`). So the sweep moves a FOLDER it finds at the name to ` (unfinished)`,
-  puts the file back, and raises `leftovers-kept` (`KeptLeftover::ReplacementUndone`). Anything else at the name is
-  someone else's, and the aside's rule below holds.
+  puts the file back, and raises `leftovers-kept` (`KeptLeftover::ReplacementUndone`). ❗ Unless the folder's files come
+  to the complete folder's `expected_size` by now (what a file manager or a cut-off transfer leaves there doesn't
+  count): somebody finished it since, so it keeps its name. That, and anything else at the name, is the aside's rule
+  below. **Known limit**: a folder somebody made anew at the name, with less in it, reads as the unfinished one. Nothing
+  in it is lost, and the notice names it.
 - **An aside** (`.cmdr-temp-*`) holds bytes that were ALREADY the user's, renamed out of the way so a replacement could
   take their name. It goes back to its own name when that name is free; it is removed ONLY when the replacement is
   provably complete, which for `FileAside` means a regular file of exactly the recorded size; in every other case its
   bytes keep a ` (recovered)` name beside where they belong (the same convention
-  `DisplacedEntry::keep_as_recovered_sibling` and the volume engine's rescue use). A cross-volume swap's aside
+  `DisplacedEntry::keep_as_recovered_sibling` and the volume engine's rescue use), and the sweep says so
+  (`KeptLeftover::OriginalKept`, silent on a Mac-internal path). A cross-volume swap's aside
   (`transfer/staged_write_landing_aside.rs`) is a `FileAside` too, and ❗ a volume's records settle in `ItemKind`'s
   variant order, so a landing that same swap left (its new bytes rescued onto a `Landing`) finishes first and the aside
   then sees the replacement whole. The aside is read FIRST, as a landing's temp is: one that isn't there retires
   (`AlreadyGone`). A record can name an aside that never happened (a rename aside the transport cut off is recorded
   because it MAY have, `transfer/volume/displaced_destination.rs`), and without the read its restore would refuse and
-  defer at every arrival.
+  defer at every arrival. ❗ On a drive, "isn't there" counts only where its folder is there: a drive with no ID of its
+  own goes by its mount point, so another one can answer for it, and the record waits instead. So does a record whose
+  path isn't under the drive's root any more (`/Volumes/Backup 1`), in `locate`.
 - **A staging directory** (`.cmdr-staging-<op>`) is a cross-filesystem move's half-built tree. ❌ Only ever
   `remove_dir`, never recursively: a destination that left the mount table returns before Phase 5, and if it left before
   Phase 3 that folder holds the whole staged tree on a drive that comes back later, with the originals possibly already
