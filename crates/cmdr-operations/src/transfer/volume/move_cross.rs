@@ -568,7 +568,7 @@ pub async fn move_volumes_with_progress(
                     let stamp_before = if source_is_dir || dest_name_refused {
                         None
                     } else {
-                        super::source_sweep::stamp_file(&source_volume, &source_path).await
+                        super::source_ledger::stamp_file(&source_volume, &source_path).await
                     };
                     let copied = if dest_name_refused {
                         Err(name_refused_at(&dest_item_path))
@@ -668,9 +668,9 @@ pub async fn move_volumes_with_progress(
                     // kept, ❌ never what's on disk now (`source_sweep.rs`).
                     held_sweeps.hold(super::held_sweeps::HeldSource {
                         carried: if source_is_dir {
-                            super::source_sweep::CarriedSource::Folder(created.take_source_ledger())
+                            super::source_ledger::CarriedSource::Folder(created.take_source_ledger())
                         } else {
-                            super::source_sweep::CarriedSource::File(stamp_before)
+                            super::source_ledger::CarriedSource::File(stamp_before)
                         },
                         source: source_path.clone(),
                         is_dir: source_is_dir,

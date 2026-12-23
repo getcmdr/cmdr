@@ -67,9 +67,10 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `move_cross::move_volumes_with_progress` when a rename copies (§ "A same-volume move whose renames copy"), and
   `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
   (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
-  it proves, `source_sweep.rs`; what went, `removals.rs`), whose rule lives in `../DETAILS.md` § Durability,
-  "Cross-volume move". Inside one volume it first sets aside `folders_that_stay.rs`, unlisted, and refuses an agent's
-  rename that would split a folder (`rename_carries.rs`, which a one-call move asks for what it would carry).
+  it proves, `source_sweep.rs`, off what the copy carried, `source_ledger.rs`; what went, `removals.rs`), whose rule
+  lives in `../DETAILS.md` § Durability, "Cross-volume move". Inside one volume it first sets aside
+  `folders_that_stay.rs`, unlisted, and refuses an agent's rename that would split a folder (`rename_carries.rs`, which
+  a one-call move asks for what it would carry).
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
@@ -1132,7 +1133,7 @@ breaks: the second item goes for the name the first just took.
 ### A source is listed as a source
 
 Every walk that reads a SOURCE folder lists it through `Volume::list_directory_as_source`, never `list_directory`: the
-merge walk, `source_sweep.rs::stamp_source`, and the move sweep's `sweep_level`. It drops entries the filesystem keeps
+merge walk, `source_ledger.rs::stamp_source`, and the move sweep's `sweep_level`. It drops entries the filesystem keeps
 for a sibling, which today means the AppleDouble `._name` sidecars of a local FAT or exFAT folder on macOS
 (`crates/cmdr-fs/src/apple_double.rs`). The kernel serves those as the sibling's xattrs, so the metadata copy carries
 them, and it removes them with the owner, so the sweep has nothing to delete. `LocalPosixVolume::scan_subtree` filters

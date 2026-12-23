@@ -24,7 +24,7 @@ use cmdr_operation_log::types::SkipReason;
 use super::super::super::ledger::{WrittenFile, WrittenIdentity};
 use super::super::super::reversal::{PresentRecheck, recheck_volume, recheck_volume_link};
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
-use super::source_sweep::SourceStamp;
+use super::source_ledger::SourceStamp;
 use crate::rt::Instant;
 
 /// How long a look at one folder answers for the files under it, once many held files get

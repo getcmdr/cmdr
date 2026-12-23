@@ -340,7 +340,7 @@ different calls or ended differently until the named fix.
   names equal but for case by map order (now by bytes); `move_same.rs`' orphaned displaced destinations went home in map
   order (now a `BTreeMap`, reachable only once a move stops between its resolver and its rename). The double's
   `record_subtree` also walks in path order now (the same map shape, fixed alongside). Read and safe (lookups only):
-  `source_sweep.rs` `files` / `walked_dirs` (the sweep's doomed list is a `Vec` in walk order), `held_sweeps.rs`
+  `source_ledger.rs` `files` / `walked_dirs` (the sweep's doomed list is a `Vec` in walk order), `held_sweeps.rs`
   `skipped`, `source_hints` and `pre_skip_paths` in the copy and move drivers, `merge.rs`' `seen`, `already_gone.rs`'
   `probed`. Not reached yet: `sequential_extract.rs`' `writes` (compressed tar sources; the zip world builds zips only).
 - **Real-clock cadences**: the held-source sweep runs on the barrier interval, which the program draws (`ZERO` or
