@@ -55,7 +55,7 @@ impl AgentScope {
     /// What the scope says about `place`, a native path with no `..` left. By name: it looks at
     /// nothing.
     pub(crate) fn judge(&self, place: &Path) -> OnGround {
-        match self.ground.on(place) {
+        match self.ground.volume_at(place) {
             Some((facts, walkable)) => OnGround {
                 containment: self.resolved.contains(&facts),
                 walkable,
@@ -70,7 +70,7 @@ impl AgentScope {
     /// Whether a walk may pass through `place` on its way inside: a folder above something allowed, on its
     /// own volume or on one mounted below it (`/Volumes` holds every drive, and is on the boot disk).
     pub(crate) fn leads_inside(&self, place: &Path) -> bool {
-        let Some((facts, _)) = self.ground.on(place) else {
+        let Some((facts, _)) = self.ground.volume_at(place) else {
             return false;
         };
         self.resolved.leads_inside(&facts)
@@ -121,7 +121,7 @@ pub(crate) struct Ground {
 impl Ground {
     /// The volume `place` is on, its path there, and whether links there are ours to follow. The
     /// deepest mount holding it decides; with none, it's on the volume home is on.
-    fn on(&self, place: &Path) -> Option<(PlaceFacts, bool)> {
+    fn volume_at(&self, place: &Path) -> Option<(PlaceFacts, bool)> {
         let place = without_data_volume(&plain(place)?);
         let path = PhysicalPath::new(&place).ok()?;
         let depth = |root: &Path| {
@@ -245,7 +245,7 @@ pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<
         folding: boot_folding(),
     };
     let home = plain(&cmdr_fs::disk::canonicalize(&facts.home).ok()?)?;
-    // In the one spelling `Ground::on` compares places in: macOS can name a mount through its Data volume.
+    // In the one spelling `Ground::volume_at` compares places in: macOS can name a mount through its Data volume.
     let as_compared = |path: &Path| Some(without_data_volume(&plain(path)?));
     let mounts: Vec<PathBuf> = facts.mounts?.iter().filter_map(|mount| as_compared(mount)).collect();
     // A mount above home (`/`, `/home`) is the volume home is on.

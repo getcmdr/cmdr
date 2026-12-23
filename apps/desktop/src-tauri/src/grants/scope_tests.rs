@@ -62,7 +62,13 @@ impl Machine {
     }
 
     fn volume_of(&self, place: &Path) -> VolumeId {
-        self.read().expect("a ground").1.on(place).expect("a place").0.volume
+        self.read()
+            .expect("a ground")
+            .1
+            .volume_at(place)
+            .expect("a place")
+            .0
+            .volume
     }
 }
 
@@ -212,5 +218,8 @@ fn this_computer_has_a_ground_of_its_own() {
     let home = dirs::home_dir()
         .and_then(|home| home.canonicalize().ok())
         .expect("a home");
-    assert_eq!(ground.on(&home.join("x")).expect("a place").0.volume, root_volume_id());
+    assert_eq!(
+        ground.volume_at(&home.join("x")).expect("a place").0.volume,
+        root_volume_id()
+    );
 }
