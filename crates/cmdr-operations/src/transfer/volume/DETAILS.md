@@ -2705,11 +2705,11 @@ none):
 | A folder, one-pass extract (compressed tar, 7z, RAR) | the plan pass notes it, the decode never sees it | the pass                                                    |
 | Several selected files of a sequential archive       | a link is never batched                          | the pass                                                    |
 | Move out of a zip                                    | the same copy                                    | the pass; the zip loses a source only once its links landed |
-| "Extract here"                                       | the same copy, into the folder it makes          | the pass                                                    |
-| Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself     | its own last step, into the folder it just made             |
+| Synchronize from an archive                          | one copy per destination folder                  | each copy's own pass                                        |
+| Drag out to another app, macOS                       | `native_drag/fulfillment.rs` walks by itself     | its own last step, for each dragged item                    |
 | Drag out to another app, Windows                     | left out of the offer, named in the toast        | none: a file descriptor carries files and folders only      |
 | Copy from an archive into another zip                | a counted skip: our zips hold no links           | none                                                        |
-| An agent's copy                                      | left out, counted `link`, as before              | none                                                        |
+| An agent's copy, or its move out of a zip            | left out, counted `link`; a move keeps it        | none (`WriteOperationState::is_an_agents`)                  |
 
 **What keeps anything from being written, dated, marked, or deleted through one:**
 
@@ -2721,14 +2721,17 @@ none):
 3. **A link lands like a file**: made on a `.cmdr-tmp-*` name, then renamed. A free name is taken without replacing, so
    a disk that calls `X` and `x` (or two spellings of `é`) one name refuses; an entry this operation placed is never
    replaced (`placed_entries.rs`).
-4. **A folder on the way is asked again.** Before a link is made in a folder, and before a folder gets its dates, every
-   folder below the destination is a real one (`Volume::entry_kind`, which never follows).
-5. **A folder that "already exists" is entered only as a real folder.** A create that meets an entry the listing didn't
-   show (another extract's link, a look-alike) asks what it is.
+4. **A folder on the way is asked again.** Before a link is made in a folder, once more when a person was asked about
+   its name, and before a folder gets its dates, every folder below the destination is a real one (`Volume::entry_kind`,
+   which never follows).
+5. **A folder that "already exists" is entered only as a real folder**, asked right before the walk goes in, listed as
+   one or not. An operation of several copies (a synchronize run, several dragged items) asks before each one, since the
+   order in rule 1 holds inside one copy alone.
 6. **A link carries nothing.** No date, mode, flag, xattr, or quarantine is ever set on it.
 7. **What stood there from an earlier extract** is a leaf to the walk, whatever it points at (`../DETAILS.md` §
    "Symlinks are opaque to a move"): a folder meeting it is a type clash, a file replaces the link itself.
-8. **Undo and a stop take links first** (they landed last), each as the link, checked by its target.
+8. **Undo and a stop take links first** (they landed last), each as the link, checked by its target. Files and folders
+   go only from the folders the extract made.
 
 **Each rule's test**, which fails without it (`links_last_attack_tests.rs` unless named):
 
@@ -2736,16 +2739,21 @@ none):
    in every format, on a plain disk and one that folds case and accents, under four answers to a clash.
 2. `a_link_never_takes_a_folders_place`.
 3. `a_link_never_replaces_what_this_extract_just_wrote`.
-4. `a_folder_that_became_a_link_gets_no_link_and_no_date`.
+4. `a_folder_that_became_a_link_gets_no_link_and_no_date`, `what_changed_while_a_person_was_asked_is_looked_at_again`.
 5. `a_link_that_turns_up_where_a_folder_goes_is_not_entered`,
-   `two_extracts_at_once_never_write_through_each_others_links` (`links_last_undo_tests.rs`).
+   `two_extracts_at_once_never_write_through_each_others_links` (`links_last_undo_tests.rs`),
+   `links_last_routes_tests.rs`, and for a drag `native_drag/fulfillment_links_test.rs`.
 6. `nothing_is_ever_set_on_a_link`.
-7. `a_folder_never_goes_through_a_link_that_was_there`.
-8. `a_stop_or_an_undo_at_any_point_touches_nothing_outside`, `a_stop_or_an_undo_between_two_links_ends_there`, and from
-   the history `links_last_undo_tests.rs`: `undoing_an_extract_takes_its_links_and_nothing_behind_them`,
-   `an_undo_spares_what_took_a_links_place_and_never_goes_through_a_newer_link`.
+7. `a_folder_never_goes_through_a_link_that_was_there`, `nothing_picked_by_itself_goes_through_a_link_that_was_there`.
+8. `a_stop_or_an_undo_at_any_point_touches_nothing_outside`, `a_stop_or_an_undo_between_two_links_ends_there`,
+   `an_undo_takes_only_what_the_copy_made_where_it_made_it`, and from the history `links_last_undo_tests.rs`:
+   `undoing_an_extract_takes_its_links_and_nothing_behind_them`,
+   `an_undo_spares_what_took_a_links_place_and_never_goes_through_a_newer_link`,
+   `an_undo_takes_only_the_folders_the_extract_made`.
 
-Agents: `an_agents_copy_makes_no_links`. A move: `../../archive_edit/move_out_links_tests.rs`.
+Agents: `an_agents_copy_makes_no_links`. A move, a person's and an agent's:
+`../../archive_edit/move_out_links_tests.rs`. Windows, on a disk that folds case by itself:
+`links_last_windows_tests.rs`.
 
 **When it can't be made** the link is left out, counted, and named by its reason at the end, and a move keeps the whole
 source in the zip: the destination holds no links, the target can't be read (`cmdr-archive` `read/DETAILS.md` §
