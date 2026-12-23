@@ -132,6 +132,12 @@ risk.
     the token to the HTTP door), work the app, read Cmdr's own views and what it shows, and open dialogs a person
     confirms. It can't read file contents or confirm a dialog itself. Direct mode, which can, exists only in debug and
     `playwright-e2e` builds (`docs/security.md` § MCP direct mode).
+  - Agent grants (getcmdr/cmdr#1994) will narrow that per agent. The part that judges a call against a grant is in
+    (`apps/desktop/src-tauri/src/tools/DETAILS.md` § Scopes), and no build can make a grant yet. What it will leave
+    open: a same-user program that swaps a folder for a link between Cmdr's check and the read can make one listing show
+    names from elsewhere, and can move a create the same way; a pane action is judged by where the window last said it
+    was, so a person navigating at that moment can put it in another folder; and how long a refusal takes isn't hidden
+    beyond never looking outside. Any of these needs code already running as the person, or the person's own hand.
   - `llama-server` has no API key, so any local process or user can run inference on it. It holds no user data beyond
     the current request. Low.
   - Keychain items use the default access control, so the user's other processes are trusted the way macOS trusts them.
