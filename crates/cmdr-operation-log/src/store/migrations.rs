@@ -93,6 +93,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_items.source_mtime: the original's own date, for a copy's undo to check",
         up: migrate_v9_source_mtime,
     },
+    Migration {
+        version: 10,
+        description: "operation_items.came_home: a move back whose file is home while its moved copy stayed",
+        up: migrate_v10_came_home,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -422,4 +427,16 @@ fn migrate_v8_packed_originals(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// row, never filtered on. Constant-time on any journal.
 fn migrate_v9_source_mtime(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch("ALTER TABLE operation_items ADD COLUMN source_mtime INTEGER;")
+}
+
+/// Version 10: remember a move back that got halfway, its file home and its moved copy still
+/// there, as JSON text (`store/came_home.rs`, the one place that spells it) (#2299).
+///
+/// The next undo deletes the moved copy only when this proves both files are the two it left.
+/// Only the rollback engine writes it, on the original op's rows. Nullable, no default, and
+/// **no backfill**: an older half-done row can't say what came home, so its undo finds the
+/// place taken and keeps both files, as it always did. No index: read per item alongside the
+/// row, never filtered on. Constant-time on any journal.
+fn migrate_v10_came_home(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch("ALTER TABLE operation_items ADD COLUMN came_home TEXT;")
 }

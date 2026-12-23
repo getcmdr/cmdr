@@ -16,6 +16,7 @@
 
 pub(crate) mod attributes_codec;
 mod brought_back;
+pub(crate) mod came_home;
 mod connection;
 mod dirs;
 mod escape_mark;
@@ -33,6 +34,7 @@ use cmdr_fs::volume::NodeIdentity;
 use rusqlite::{Connection, ErrorCode, OptionalExtension};
 use unicode_normalization::UnicodeNormalization;
 
+pub use came_home::{CameHome, FileLook};
 pub use connection::open_read_connection;
 pub(crate) use connection::open_write_connection;
 pub use dirs::reconstruct_dir_path;
@@ -208,6 +210,10 @@ pub struct OperationItemRow {
     /// on). `None` on a row of another kind, and on a damaged row whose columns don't
     /// decode (`attributes_codec.rs`), which the undo then never acts on.
     pub attributes: Option<AttributesChange>,
+    /// What an undo left when it brought the file home and couldn't remove the moved copy
+    /// (schema v10 on). `None` too for text that doesn't decode (`came_home.rs`), which
+    /// proves nothing.
+    pub came_home: Option<CameHome>,
     /// A DIR row's own folder on the operation's tree axis (schema v6 on), interned
     /// by the writer. `None` on a FILE row and on a DIR row written before v6.
     pub self_dir_id: Option<i64>,
@@ -408,7 +414,7 @@ pub fn recent_operations(conn: &Connection, limit: u32) -> Result<Vec<OperationR
 
 pub(super) const ITEM_COLUMNS: &str = "item_id, op_id, seq, entry_type, row_role, source_dir_id, source_name, dest_dir_id, \
      dest_name, size, mtime, outcome, overwrote, rollback_skip_reason, dest_inode, dest_birth_ns, \
-     tags_before, tags_after, self_dir_id, attrs_before, attrs_after, source_mtime";
+     tags_before, tags_after, self_dir_id, attrs_before, attrs_after, source_mtime, came_home";
 
 pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, OperationLogStoreError> {
     Ok(OperationItemRow {
@@ -440,6 +446,7 @@ pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, 
         },
         self_dir_id: row.get(18)?,
         attributes: attributes_codec::change_of_columns(row.get(2)?, row.get(19)?, row.get(20)?),
+        came_home: row.get::<_, Option<String>>(22)?.as_deref().and_then(came_home::decode),
     })
 }
 

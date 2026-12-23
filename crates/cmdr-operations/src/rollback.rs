@@ -53,7 +53,7 @@ use cmdr_operation_log::writer::OperationLogWriter;
 use super::event_sinks::OperationEventSink;
 use super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
 use super::state::{StopMeans, WriteOperationState};
-use super::transfer::volume::move_file_across_volumes;
+use super::transfer::volume::{MoveFileRefusal, move_file_across_volumes};
 use super::types::{DEFAULT_PROGRESS_INTERVAL_MS, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use super::unblocked_removal::{NodeKind, RemovalRefused};
 
@@ -253,7 +253,11 @@ impl RollbackRunner for ReversalRunner {
                     // (`Volume::rename_work`), and `rename` refuses it: that one
                     // goes back the way a cross-volume one does, copied (on the
                     // server, where it can) and then deleted.
+                    //
+                    // ❗ Nor does an object store's one call do for a small file: a copy and a
+                    // delete inside, whose refusal doesn't say that the file is home already.
                     let renames_in_one_call = same_volume
+                        && (force || !from.renames_can_copy())
                         && matches!(
                             from.rename_work(from_path).await,
                             Ok(cmdr_fs::volume::RenameWork::OneCall)
@@ -297,13 +301,16 @@ impl RollbackRunner for ReversalRunner {
                             self.frame(progress.written, false);
                             ControlFlow::Continue(())
                         };
-                        Ok(
-                            move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
-                                .await
-                                .map(|_bytes| ())?,
-                        )
+                        move_file_across_volumes(from, from_path, to, to_path, &self.state, &on_progress)
+                            .await
+                            .map_err(|refused| match refused {
+                                MoveFileRefusal::NotMoved(e) => ActRefusal::Volume(e),
+                                MoveFileRefusal::SourceStays(half) => ActRefusal::MovedCopyStays(half),
+                            })
                     }
                 }
+                // ❗ A plain delete, which clears no lock: the person may have set it since.
+                InverseAct::RemoveMovedCopy { volume, path } => Ok(volume.delete(path).await?),
                 // The two acts that change an item in place (`rollback/in_place_acts.rs`).
                 InverseAct::WriteXattr {
                     volume_id,

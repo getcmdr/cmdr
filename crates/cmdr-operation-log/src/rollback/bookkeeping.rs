@@ -78,6 +78,7 @@ impl RunAcc {
             seq: unit.seq,
             outcome: original_outcome,
             skip_reason,
+            came_home: skip_reason.and(unit.came_home),
         });
         // Journal what the inverse op did to this item: reversed ⇒ Done, skipped ⇒
         // Skipped, so reconcile can read "did anything durably reverse" off the

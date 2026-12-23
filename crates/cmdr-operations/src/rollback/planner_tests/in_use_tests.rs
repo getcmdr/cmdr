@@ -253,10 +253,10 @@ async fn a_stop_ends_the_tries_and_keeps_what_was_found() {
     assert!(exists(&disk, "/photos/a.jpg").await);
 }
 
-/// A moved item goes home once it's let go; one on another drive isn't run again, because
-/// the try that met the holder may have copied the file home already.
+/// A moved item goes home once it's let go. (A move that copies has its own rules:
+/// `came_home_tests.rs`.)
 #[tokio::test(start_paused = true)]
-async fn a_move_back_is_tried_again_on_one_drive_and_not_across_two() {
+async fn a_move_back_is_tried_again() {
     let rig = Rig::new();
     let disk = Arc::new(InMemoryVolume::new("Disk"));
     put(&disk, "/landed.txt", b"photo").await;
@@ -272,23 +272,6 @@ async fn a_move_back_is_tried_again_on_one_drive_and_not_across_two() {
     );
     assert_eq!(rig.rollback("one").await.final_state, RollbackState::RolledBack);
     assert!(exists(&disk, "/home.txt").await);
-
-    let nas = Arc::new(InMemoryVolume::new("Nas"));
-    put(&nas, "/landed.txt", b"photo").await;
-    let held = Arc::new(HeldVolume::over(&nas).holding_for_good("/landed.txt"));
-    rig.vm.register("nas", Arc::clone(&held) as Arc<dyn Volume>);
-    rig.seed(
-        "two",
-        OpKind::Move,
-        "disk",
-        Some("nas"),
-        RollbackState::Rollbackable,
-        vec![file_unit(0, "disk", "/back.txt", "nas", "/landed.txt", 5)],
-    );
-    let report = rig.rollback_as("two", "inv-2").await;
-    assert_eq!(report.skips[0].reason, SkipReason::InUse, "{report:?}");
-    assert_eq!(held.tries_at("/landed.txt"), 1);
-    assert!(exists(&nas, "/landed.txt").await);
 }
 
 /// Undoing a compress checks every original before each try, which can take minutes, so a

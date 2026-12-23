@@ -454,11 +454,13 @@ fn set_rollback_state_and_item_outcomes_persist() {
                     seq: 0,
                     outcome: ItemOutcome::RolledBack,
                     skip_reason: None,
+                    came_home: None,
                 },
                 ItemOutcomeUpdate {
                     seq: 1,
                     outcome: ItemOutcome::Skipped,
                     skip_reason: Some(SkipReason::RestoreTargetOccupied),
+                    came_home: None,
                 },
             ],
         )
@@ -485,6 +487,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
                 seq: 1,
                 outcome: ItemOutcome::RolledBack,
                 skip_reason: None,
+                came_home: None,
             }],
         )
         .expect("set outcomes on retry");

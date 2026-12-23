@@ -76,6 +76,7 @@ impl Journal {
                 seq,
                 outcome,
                 skip_reason,
+                came_home: None,
             })
             .collect();
         self.writer

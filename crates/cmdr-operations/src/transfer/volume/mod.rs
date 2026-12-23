@@ -82,7 +82,7 @@ pub(crate) use link_carry::copy_would_land_nothing;
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
 /// driver above it (the operation-log rollback's cross-volume restore).
-pub(crate) use move_file::move_file_across_volumes;
+pub(crate) use move_file::{MoveFileRefusal, move_file_across_volumes};
 /// A move's source sweep, for an into-zip move: stamp what it carries before
 /// reading it, then remove exactly that once the archive commits.
 pub(crate) use source_sweep::{CarriedSource, leftover_folder_name, stamp_source, sweep_carried_source};

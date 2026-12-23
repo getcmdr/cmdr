@@ -9,11 +9,11 @@ disposable cache. Tauri-free; the app hosts it in `apps/desktop/src-tauri/src/op
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
 reconcile, then `interrupted.rs` ends every op a crash left running), `store/` (the DB, the migration ladder),
 `writer.rs` (+ `writer/prune.rs`), `capture.rs`, `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+
-`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `in_use.rs`, `last_try.rs`, `originals.rs`, `copy_links.rs`, `order.rs`,
-`skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves `action_table.rs` and
-`target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item
+`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `in_use.rs`, `came_home.rs`, `last_try.rs`, `originals.rs`, `copy_links.rs`,
+`order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves `action_table.rs`
+and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item
 tree's axis, roles, per-folder summary, windowed view, THE selection resolver), `tree_backfill.rs` (the summary
-backfill, outside `tree/`: it drives the writer); writer halves in `src/writer/tree_summary.rs`, `backfill.rs`.
+backfill, outside `tree/`: it drives the writer); writer halves in `src/writer/`.
 
 ## Must-knows
 
@@ -35,15 +35,15 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   attributes change: exactly what it left); drift, unverifiable, an occupied target, a gone original, or a stored path
   the typed reading refuses (`UnreadablePath`) ⇒ SKIP, never operate. `verify_snapshot` + `SkipReason` + `SkipTally` are
   SHARED with the in-flight reversals: ❌ don't fork them. `rolling_back` guards double-rollback and the retention race.
-- **The planner PLANS; an injected `RollbackRunner` acts.** Pause parks BEFORE the item is verified, and a reversal's
-  "should I stop?" is `StopMeans`, ❌ NOT `is_cancelled`. A retry reruns the whole item.
+- **The planner PLANS; an injected `RollbackRunner` acts.** Pause parks BEFORE the item is verified; a reversal's stop
+  is `StopMeans`, ❌ NOT `is_cancelled`. A retry reruns the whole item. A half-done move back finishes only on its
+  `came_home` record.
 - **Op ids are UUIDv7 (`new_operation_id`)**, ❌ never v4: only v7 sorts by time.
 - **The journal records what SURVIVES**, whatever the terminal state, never the mid-write partial.
 - **Search spans every `row_role`; retention prunes whole ops only**, ❌ never a `rolling_back` op or its target.
 - **The tree summary moves in its rows' own transaction** (a retraction's too: `retract_source`), written only by the
   writer (❌ never an outcome by raw SQL on a built op: the reconcile trusts the summary). A summary failure marks the
-  op unbuilt, ❌ never drops a row. A backfill aggregates on its own read connection, ❌ never on the writer thread (it
-  would stall a running copy).
+  op unbuilt, ❌ never drops a row. A backfill aggregates on its own read connection, ❌ never on the writer thread.
 - **❌ No interactive tree read scans an op**: O(expansion + window + toggles), gated by VM-step counts in
   `src/tree/scale_tests.rs`. One selection resolver (`src/tree/selection.rs`) for the view AND the engine.
 

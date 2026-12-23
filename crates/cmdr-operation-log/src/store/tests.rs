@@ -579,6 +579,36 @@ fn v9_migration_survives_a_crash_halfway_and_an_older_app() {
     assert_eq!((units[0].mtime, units[0].source_mtime), (Some(7), Some(6)));
 }
 
+/// The v10 step records nothing for a row an older build held back, so its undo is what it
+/// always was; and an older app refuses the newer file.
+#[test]
+fn v10_migration_leaves_older_rows_with_no_word_of_a_file_that_came_home() {
+    let conn = cmdr_fs::sqlite_util::open_in_memory().expect("in-memory db");
+    seed_a_v8_copy(&conn);
+    run_migrations(&conn, &MIGRATIONS[..9]).expect("migrate to v9");
+    conn.execute_batch("UPDATE operation_items SET outcome = 'skipped', rollback_skip_reason = 'in_use';")
+        .expect("an older build's undo met a holder");
+
+    run_migrations(&conn, &MIGRATIONS[..10]).expect("migrate to v10");
+
+    assert_eq!(read_schema_version(&conn).expect("version"), 10);
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units.len(), 1, "it still awaits its undo");
+    assert_eq!(
+        (units[0].rollback_skip_reason, units[0].came_home),
+        (Some(SkipReason::InUse), None)
+    );
+    // Text nothing here writes proves nothing either.
+    conn.execute_batch("UPDATE operation_items SET came_home = '{\"home\":true}';")
+        .expect("damage");
+    let units = read_typed_rollback_units(&conn, "op", i64::MAX, 10).expect("units");
+    assert_eq!(units[0].came_home, None);
+    assert!(matches!(
+        run_migrations(&conn, &MIGRATIONS[..9]),
+        Err(OperationLogStoreError::SchemaDowngrade { expected: 9, .. })
+    ));
+}
+
 /// The startup reconcile's two reads never scan a table: the original's rows come off
 /// `operation_items_op_seq` (by `op_id`), and its inverses off `operations_rolls_back`
 /// then each inverse's rows off the same item index. A bare `SCAN operation_items`

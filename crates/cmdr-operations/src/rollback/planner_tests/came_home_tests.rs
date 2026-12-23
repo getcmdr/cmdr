@@ -1,0 +1,379 @@
+//! ❗ An undo of a move that copies its file home and then can't remove the moved copy
+//! (`crates/cmdr-operation-log/DETAILS.md` § "A move back that's half done"). The row remembers
+//! what came home, and only that lets a later try delete the copy. In every other case both
+//! files stay.
+
+use std::sync::Arc;
+
+use super::test_support::*;
+use crate::transfer::volume::held_volume::{HeldVolume, busy_error};
+use cmdr_fs::app_path;
+use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_operation_log::rollback::RollbackReport;
+use cmdr_operation_log::types::{ItemOutcome, OpKind, RollbackState, SkipReason};
+use cmdr_operation_log::writer::JournalItem;
+
+/// Where the two ends of a move back sit, for every way one copies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Between {
+    TwoDrives,
+    /// An object store's big file: its rename is a copy the engine runs.
+    OneStoreByCopy,
+    /// An object store's small file: its rename is one call that copies and deletes inside.
+    OneStoreInOneCall,
+}
+
+const EVERYWHERE: [Between; 3] = [Between::TwoDrives, Between::OneStoreByCopy, Between::OneStoreInOneCall];
+
+/// Every try one undo makes on a held item: four on the spot, one at the end. A batch rename's
+/// has no last one.
+fn all_tries(kind: OpKind) -> usize {
+    if kind == OpKind::Rename { 4 } else { 5 }
+}
+
+fn denied() -> VolumeError {
+    VolumeError::PermissionDenied {
+        path: "/moved/a.jpg".into(),
+        raw_os_error: None,
+    }
+}
+
+/// A file moved from `/home/a.jpg` to `/moved/a.jpg`, whose undo meets `held` there.
+struct Moved {
+    rig: Rig,
+    home: Arc<InMemoryVolume>,
+    there: Arc<InMemoryVolume>,
+    held: Arc<HeldVolume>,
+}
+
+impl Moved {
+    async fn new(between: Between, kind: OpKind, hold: impl FnOnce(HeldVolume) -> HeldVolume) -> Self {
+        Self::with_row(between, kind, |row| row, hold).await
+    }
+
+    async fn with_row(
+        between: Between,
+        kind: OpKind,
+        shape: impl FnOnce(JournalItem) -> JournalItem,
+        hold: impl FnOnce(HeldVolume) -> HeldVolume,
+    ) -> Self {
+        let rig = Rig::new();
+        let there = InMemoryVolume::new("There").with_space_info(1_000_000, 1_000_000);
+        let there = Arc::new(match between {
+            Between::TwoDrives => there,
+            Between::OneStoreByCopy => there.with_whole_publish().with_renames_by_copy(),
+            Between::OneStoreInOneCall => there.with_whole_publish().with_object_store_renames(),
+        });
+        mkdir(&there, "/moved").await;
+        put(&there, "/moved/a.jpg", b"photo").await;
+        let held = Arc::new(hold(HeldVolume::over(&there)));
+        rig.vm.register("there", Arc::clone(&held) as Arc<dyn Volume>);
+        let (home, home_id) = if between == Between::TwoDrives {
+            let home = Arc::new(InMemoryVolume::new("Home").with_space_info(1_000_000, 1_000_000));
+            rig.register("home", Arc::clone(&home));
+            (home, "home")
+        } else {
+            (Arc::clone(&there), "there")
+        };
+        mkdir(&home, "/home").await;
+        rig.seed(
+            "op",
+            kind,
+            home_id,
+            Some("there"),
+            RollbackState::Rollbackable,
+            vec![shape(file_unit(0, home_id, "/home/a.jpg", "there", "/moved/a.jpg", 5))],
+        );
+        Self { rig, home, there, held }
+    }
+
+    /// One whose first undo brought the file home and was refused the delete with `refusal`,
+    /// every time; the second undo is free to act.
+    async fn half_done(between: Between, refusal: VolumeError) -> Self {
+        let tries = if refusal.is_in_use() { 5 } else { 1 };
+        let moved = Self::new(between, OpKind::Move, |v| v.holding("/moved/a.jpg", tries, refusal)).await;
+        let report = moved.rig.rollback("op").await;
+        assert_eq!(report.final_state, RollbackState::PartiallyRolledBack, "{report:?}");
+        moved.assert_both().await;
+        moved
+    }
+
+    async fn again(&self) -> RollbackReport {
+        self.rig.rollback_as("op", "inv-2").await
+    }
+
+    /// The next undo keeps both files, never tried a removal, and says why.
+    async fn assert_kept_by_the_next_undo(&self, what: &str) {
+        let tries = self.held.tries_at("/moved/a.jpg");
+        let report = self.again().await;
+        assert_eq!(reasons(&report), [SkipReason::BothKept], "{what}: {report:?}");
+        assert_eq!(report.final_state, RollbackState::PartiallyRolledBack, "{what}");
+        assert!(exists(&self.home, "/home/a.jpg").await, "{what}");
+        assert!(exists(&self.there, "/moved/a.jpg").await, "{what}");
+        assert_eq!(self.held.tries_at("/moved/a.jpg"), tries, "{what}: no removal tried");
+    }
+
+    async fn assert_both(&self) {
+        assert_eq!(read(&self.home, "/home/a.jpg").await, b"photo");
+        assert_eq!(read(&self.there, "/moved/a.jpg").await, b"photo");
+    }
+
+    async fn assert_only_home(&self) {
+        assert_eq!(read(&self.home, "/home/a.jpg").await, b"photo");
+        assert!(!exists(&self.there, "/moved/a.jpg").await);
+    }
+}
+
+fn reasons(report: &RollbackReport) -> Vec<SkipReason> {
+    report.skips.iter().map(|skip| skip.reason).collect()
+}
+
+/// Held for a moment: the same undo finishes it, and copies the bytes once.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_held_for_a_moment_goes_in_the_same_undo() {
+    for between in EVERYWHERE {
+        for kind in [OpKind::Move, OpKind::Rename] {
+            for tries in [1, all_tries(kind) - 1] {
+                let moved = Moved::new(between, kind, |v| v.holding("/moved/a.jpg", tries, busy_error())).await;
+                let report = moved.rig.rollback("op").await;
+                let what = format!("{between:?} {kind:?} {tries}: {report:?}");
+                assert_eq!(report.final_state, RollbackState::RolledBack, "{what}");
+                moved.assert_only_home().await;
+                assert_eq!(moved.held.tries_at("/moved/a.jpg"), tries + 1, "{what}");
+            }
+        }
+    }
+}
+
+/// Held throughout, the row says the file is back; the next undo removes only the copy.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_held_throughout_goes_in_the_next_undo() {
+    for between in EVERYWHERE {
+        for kind in [OpKind::Move, OpKind::Rename] {
+            let moved = Moved::new(between, kind, |v| {
+                v.holding("/moved/a.jpg", all_tries(kind), busy_error())
+            })
+            .await;
+            let report = moved.rig.rollback("op").await;
+            let what = format!("{between:?} {kind:?}: {report:?}");
+            assert_eq!(reasons(&report), [SkipReason::MovedCopyInUse], "{what}");
+            moved.assert_both().await;
+            let row = &moved.rig.read_items("op")[0];
+            assert_eq!(row.outcome, ItemOutcome::Skipped, "{what}");
+            assert!(row.came_home.is_some(), "{what}");
+
+            let report = moved.again().await;
+            assert_eq!(report.final_state, RollbackState::RolledBack, "{what}: {report:?}");
+            moved.assert_only_home().await;
+            let row = &moved.rig.read_items("op")[0];
+            assert_eq!((row.outcome, row.came_home), (ItemOutcome::RolledBack, None));
+        }
+    }
+}
+
+/// Missing rights are remembered the same way, and not tried again at once.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_the_server_wont_delete_is_remembered_too() {
+    for between in EVERYWHERE {
+        let moved = Moved::new(between, OpKind::Rename, |v| v.holding("/moved/a.jpg", 1, denied())).await;
+        let report = moved.rig.rollback("op").await;
+        assert_eq!(reasons(&report), [SkipReason::MovedCopyStays], "{between:?}");
+        assert_eq!(moved.held.tries_at("/moved/a.jpg"), 1);
+        moved.assert_both().await;
+
+        assert_eq!(
+            moved.again().await.final_state,
+            RollbackState::RolledBack,
+            "{between:?}"
+        );
+        moved.assert_only_home().await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn an_app_restart_between_the_two_undos_changes_nothing() {
+    let moved = Moved::half_done(Between::TwoDrives, busy_error()).await;
+    let moved = Moved {
+        rig: moved.rig.relaunched(),
+        ..moved
+    };
+    assert_eq!(moved.again().await.final_state, RollbackState::RolledBack);
+    moved.assert_only_home().await;
+}
+
+/// ❗ The file at home was edited or replaced, at any size, or only touched: both stay.
+#[tokio::test(start_paused = true)]
+async fn a_home_copy_that_changed_since_keeps_both() {
+    for between in EVERYWHERE {
+        for (what, bytes, date) in [
+            ("edited at the same size", &b"mine!"[..], MT + 60),
+            ("edited at the same date", b"longer than it was", MT),
+            ("only saved again", b"photo", MT + 60),
+        ] {
+            let moved = Moved::half_done(between, busy_error()).await;
+            moved
+                .home
+                .replace_file_from_outside(app_path!("/home/a.jpg"), bytes.to_vec(), date);
+            moved
+                .assert_kept_by_the_next_undo(&format!("{between:?}, {what}"))
+                .await;
+            assert_eq!(read(&moved.home, "/home/a.jpg").await, bytes);
+        }
+        // Another file under its name, the same size and date: only its node differs.
+        let moved = Moved::half_done(between, busy_error()).await;
+        moved.home.delete(app_path!("/home/a.jpg")).await.unwrap();
+        put(&moved.home, "/home/a.jpg", b"mine!").await;
+        moved
+            .assert_kept_by_the_next_undo(&format!("{between:?}, another file"))
+            .await;
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_that_changed_since_keeps_both() {
+    for between in EVERYWHERE {
+        for (bytes, date) in [(&b"mine!"[..], MT + 60), (b"longer than it was", MT)] {
+            let moved = Moved::half_done(between, busy_error()).await;
+            moved
+                .there
+                .replace_file_from_outside(app_path!("/moved/a.jpg"), bytes.to_vec(), date);
+            moved.assert_kept_by_the_next_undo(&format!("{between:?}")).await;
+            assert_eq!(read(&moved.there, "/moved/a.jpg").await, bytes);
+        }
+    }
+}
+
+/// Saved over between two tries of one undo, by whoever held it.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_saved_over_between_two_tries_keeps_both() {
+    // A row without a date goes by its size alone, so only what the undo saw shows the save.
+    for undated in [false, true] {
+        for saved_at in [1, 4] {
+            let moved = Moved::with_row(
+                Between::TwoDrives,
+                OpKind::Move,
+                |row| JournalItem {
+                    mtime: row.mtime.filter(|_| !undated),
+                    ..row
+                },
+                |v| {
+                    v.holding("/moved/a.jpg", saved_at, busy_error())
+                        .on_refusal(move |there, refused| {
+                            if refused == saved_at {
+                                there.replace_file_from_outside(app_path!("/moved/a.jpg"), b"mine!".to_vec(), MT + 60);
+                            }
+                        })
+                },
+            )
+            .await;
+            let report = moved.rig.rollback("op").await;
+            assert_eq!(reasons(&report), [SkipReason::BothKept], "{undated} {saved_at}");
+            assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"mine!");
+            assert_eq!(read(&moved.home, "/home/a.jpg").await, b"photo");
+            assert_eq!(moved.held.tries_at("/moved/a.jpg"), saved_at);
+        }
+    }
+}
+
+/// A place that dates no file can't show an edit, so the check can't be made.
+#[tokio::test(start_paused = true)]
+async fn a_file_without_a_date_keeps_both() {
+    for home_side in [true, false] {
+        let moved = Moved::with_row(
+            Between::TwoDrives,
+            OpKind::Move,
+            |row| JournalItem { mtime: None, ..row },
+            |v| v.holding("/moved/a.jpg", 5, busy_error()),
+        )
+        .await;
+        moved.rig.rollback("op").await;
+        // Undated from the start would read the same: the record needs a date to hold at all.
+        let (volume, path) = if home_side {
+            (&moved.home, app_path!("/home/a.jpg"))
+        } else {
+            (&moved.there, app_path!("/moved/a.jpg"))
+        };
+        volume.set_modified_at(path, None);
+        moved.assert_kept_by_the_next_undo(&format!("home: {home_side}")).await;
+    }
+}
+
+/// ❗ The home folder was replaced by a link to the moved copy's: "the file at home" is then
+/// the moved copy itself, and deleting it would leave nothing.
+#[tokio::test(start_paused = true)]
+async fn a_link_that_shows_one_file_at_both_places_keeps_it() {
+    let far_later = 4_000_000_000;
+    let moved = Moved::half_done(Between::OneStoreByCopy, busy_error()).await;
+    moved.home.delete(app_path!("/home/a.jpg")).await.unwrap();
+    moved.home.plant_symlink(
+        std::path::Path::new("/home/a.jpg"),
+        std::path::Path::new("/moved/a.jpg"),
+    );
+    moved.home.set_modified_at(app_path!("/home/a.jpg"), Some(far_later));
+    let report = moved.again().await;
+    assert_eq!(reasons(&report), [SkipReason::BothKept], "{report:?}");
+    assert_eq!(read(&moved.there, "/moved/a.jpg").await, b"photo");
+}
+
+/// The file at home is gone again: the moved copy is the only one, so it's brought home whole.
+#[tokio::test(start_paused = true)]
+async fn a_home_copy_deleted_since_is_brought_back_again() {
+    for between in EVERYWHERE {
+        let moved = Moved::half_done(between, busy_error()).await;
+        moved.home.delete(app_path!("/home/a.jpg")).await.unwrap();
+        assert_eq!(
+            moved.again().await.final_state,
+            RollbackState::RolledBack,
+            "{between:?}"
+        );
+        moved.assert_only_home().await;
+    }
+}
+
+/// The person removed the moved copy by hand: nothing is left to do.
+#[tokio::test(start_paused = true)]
+async fn a_moved_copy_deleted_by_hand_finishes_the_undo() {
+    let moved = Moved::half_done(Between::TwoDrives, busy_error()).await;
+    moved.there.delete(app_path!("/moved/a.jpg")).await.unwrap();
+    assert_eq!(moved.again().await.final_state, RollbackState::RolledBack);
+    moved.assert_only_home().await;
+}
+
+/// ❗ The same two files with no record (a row an older version held back, or the person's own
+/// file at home): the place is taken, as ever.
+#[tokio::test(start_paused = true)]
+async fn a_row_without_the_record_finds_the_place_taken() {
+    for between in EVERYWHERE {
+        let moved = Moved::new(between, OpKind::Move, |v| v).await;
+        put(&moved.home, "/home/a.jpg", b"photo").await;
+        let report = moved.rig.rollback("op").await;
+        assert_eq!(reasons(&report), [SkipReason::RestoreTargetOccupied], "{between:?}");
+        moved.assert_both().await;
+        assert!(moved.held.tried().is_empty());
+    }
+}
+
+/// A stop between two tries still writes down that the file is home, so the next undo can
+/// finish.
+#[tokio::test(start_paused = true)]
+async fn a_stop_while_waiting_for_the_moved_copy_keeps_the_record() {
+    let refusals = Arc::new(tokio::sync::Semaphore::new(0));
+    let counted = Arc::clone(&refusals);
+    let moved = Moved::new(Between::TwoDrives, OpKind::Move, |v| {
+        v.holding("/moved/a.jpg", 1, busy_error())
+            .on_refusal(move |_, _| counted.add_permits(1))
+    })
+    .await;
+    let reversal = moved.rig.reversal("stopped-half-done");
+    let stopper = async {
+        let _one = refusals.acquire().await.unwrap();
+        reversal.stop();
+    };
+    let (report, ()) = tokio::join!(moved.rig.rollback_driven_by("op", "inv-1", &reversal), stopper);
+    assert!(report.canceled);
+    assert_eq!(reasons(&report), [SkipReason::MovedCopyInUse]);
+    moved.assert_both().await;
+
+    assert_eq!(moved.again().await.final_state, RollbackState::RolledBack);
+    moved.assert_only_home().await;
+}
