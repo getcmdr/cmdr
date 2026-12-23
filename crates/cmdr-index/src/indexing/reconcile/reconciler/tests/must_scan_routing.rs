@@ -313,31 +313,34 @@ fn escalation_anchor_stops_at_a_file_parent() {
 /// drains `pending_rescans`, so a path queued behind an active walk runs without
 /// waiting for another `must_scan_sub_dirs` event to happen along.
 ///
-/// Poll to quiescence, never sleep a fixed span: the completion handler clears
-/// `rescan_active` BEFORE it drains, and a walk of a missing root escalates to
-/// its ancestor, so the drain is several thread-spawn + open-connection rounds.
-/// A loaded machine takes far longer over those than any fixed sleep would guess.
+/// The throttle is off because both walks escalate to the ancestor their missing
+/// roots share: when the first got through it before the second asked, that ancestor
+/// rested for a minute, and here no sweep tick comes to pick it up (#2273).
 #[tokio::test]
 async fn queued_rescans_start_after_active_completes() {
     let mut reconciler = EventReconciler::new();
+    reconciler.disable_rescan_throttle_for_test();
     reconciler.switch_to_live();
 
     let (writer, _dir, _conn) = setup_test_writer();
 
-    // Two rescans for nonexistent paths (each completes almost immediately
-    // because reconcile_subtree returns early when root isn't in DB). The second
-    // queues behind the first, or is picked up straight away if the first
-    // already finished; either way the queue has to drain to empty.
-    reconciler.queue_must_scan_sub_dirs(PathBuf::from("/nonexistent_cmdr_test/first"), &writer);
-    reconciler.queue_must_scan_sub_dirs(PathBuf::from("/nonexistent_cmdr_test/second"), &writer);
+    // Held at its start, so the second one is sure to queue behind it.
+    let first = PathBuf::from("/nonexistent_cmdr_test/first");
+    let second = PathBuf::from("/nonexistent_cmdr_test/second");
+    let gate = rescan::gate::GateHandle::arm(&first);
+    reconciler.queue_must_scan_sub_dirs(first, &writer);
+    assert!(
+        gate.wait_until_held(Duration::from_secs(5)),
+        "the first rescan reaches its walk"
+    );
+    reconciler.queue_must_scan_sub_dirs(second.clone(), &writer);
+    assert_eq!(reconciler.pending_rescans_snapshot(), [second]);
+    gate.open();
 
-    // Without the drain, the second path stays queued forever.
-    // 30 s is a backstop, not a guess: the drain runs on detached OS threads that
-    // each open a SQLite connection and ride the writer, and under a saturated CI
-    // runner (thousands of tests in parallel) those threads can wait seconds just
-    // to be scheduled. A 5 s ceiling sat too close to that worst case and tripped.
+    // Poll to quiescence, never sleep a fixed span: the completion handler clears
+    // `rescan_active` BEFORE it drains, and each escalation is a walk of its own.
     cmdr_fs::testing::wait_until_async(
-        Duration::from_secs(30),
+        Duration::from_secs(5),
         "the rescan queue to drain after each active rescan completes",
         || !reconciler.is_rescan_active_for_test() && reconciler.pending_rescans_snapshot().is_empty(),
     )
