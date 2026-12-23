@@ -1458,7 +1458,9 @@ Where each operation asks (files under `src/`):
   `archive_edit/copy_into.rs`.
 - **A compress that moves its originals** ("Move into the archive", a new one): `start_volume_compress`, before it
   packs. Its delete takes only what was read over the same connection (`src/delete/DETAILS.md` § "Originals a compress
-  packed"), so connecting only at the delete would leave every original behind.
+  packed"), so connecting only at the delete would leave every original behind. A server that's too old doesn't hold the
+  packing up: it removes nothing, no connection would tell more, and the delete asks. Asked before as well, a protected
+  archive had no way on, since its password isn't kept for a second start.
 - **Move on the share, or a rename that runs as a move**: `src/routing/move_links.rs`, only for a folder that meets a
   folder, since anything else is one rename that carries the link along. A merge that only shows up mid-way asks again
   (`FolderRemoval::for_a_merge`, `rename_merge.rs::direct_way_through`). A move ONTO a share asks nobody: its staged

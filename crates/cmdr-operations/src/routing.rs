@@ -34,8 +34,8 @@ use super::transfer::volume::{
 };
 use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer, refuse_unreachable_look_alikes};
 use super::types::{
-    CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
-    WriteOperationStartResult,
+    CompressEncryption, CompressSettings, HomeFolderAction, LinkDoubt, ReadOnlySide, VolumeCopyConfig,
+    WriteOperationError, WriteOperationStartResult,
 };
 use super::wire_paths::{
     distinct_sources, start_key, start_native, start_native_on, start_natives, text_without_trailing_separators,
@@ -756,9 +756,16 @@ impl crate::Operations {
         // delete takes only what this read over the same connection.
         if config.remember_originals && source_route.is_none() {
             let keyed: Vec<_> = source_paths.iter().map(|path| start_key(path)).collect();
-            let way = way_into(self.host(), &source_volume_id, &keyed, config.accept_hidden_links).await?;
-            if let WayIn::Direct { volume_id, .. } = way {
-                source_volume_id = volume_id;
+            match way_into(self.host(), &source_volume_id, &keyed, config.accept_hidden_links).await {
+                Ok(WayIn::Direct { volume_id, .. }) => source_volume_id = volume_id,
+                Ok(WayIn::AsAsked) => {}
+                // No connection gets more out of this server, and packing removes nothing: only
+                // the delete asks.
+                Err(WriteOperationError::FoldersMayBeLinks {
+                    why: LinkDoubt::ServerTooOld,
+                    ..
+                }) => {}
+                Err(refusal) => return Err(refusal),
             }
             // Asking may have put another connection behind the id, whatever it answered.
             (source_volume, _) = self.one_source_volume(&source_volume_id, &source_paths).await?;
