@@ -75,13 +75,13 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. Az archívum nem tartalmazza más appok kiegészítő adatait (alternatív adatfolyamok) vagy az egyéb attribútumokat.} other {{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. Az archívum nem tartalmazza {count, plural, one {az elem címkéit vagy egyéb attribútumait} other {az elemek címkéit vagy egyéb attribútumait}}.}}",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {elem} other {elem}} az eredeti helyén marad, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. Az archívum nem tartalmazza más appok kiegészítő adatait (alternatív adatfolyamok) vagy az egyéb attribútumokat.} other {{countText} {count, plural, one {elem} other {elem}} az eredeti helyén marad, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. Az archívum nem tartalmazza {count, plural, one {az elem címkéit vagy egyéb attribútumait} other {az elemek címkéit vagy egyéb attribútumait}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "3aaca35"
+    "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. A célmeghajtó nem tudja tárolni más appok kiegészítő adatait (alternatív adatfolyamok).",
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {elem} other {elem}} az eredeti helyén marad, itt: {scope, select, manyFolders {„{folderName}” és további forrásmappák} other {„{folderName}”}}. A célmeghajtó nem tudja tárolni más appok kiegészítő adatait (alternatív adatfolyamok).",
   "@transfer.notHeldByDrive": {
-    "sourceHash": "fd045de"
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "A Cmdr nem tudta ellenőrizni, hogy a másolatok teljesen kiíródtak-e ide: {volumeName}. Ha a meghajtó leválasztódott vagy meghibásodóban van, ellenőrizd a másolatokat, mielőtt számítanál rájuk.",
   "@transfer.durabilityUnconfirmed": {

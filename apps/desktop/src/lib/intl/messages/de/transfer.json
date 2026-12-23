@@ -75,13 +75,13 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute des Objekts} other {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute der Objekte}} nicht.} other {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.}}",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Archiv enthält {count, plural, one {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute des Objekts} other {die Zusatzdaten anderer Apps (alternative Datenströme) oder andere Attribute der Objekte}} nicht.} other {{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Archiv enthält {count, plural, one {die Tags oder andere Attribute des Objekts} other {die Tags oder andere Attribute der Objekte}} nicht.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "3aaca35"
+    "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt} other {bleiben}} in {scope, select, manyFolders {{folderName} und weiteren Quellordnern} other {{folderName}}}: Das Ziellaufwerk kann die Zusatzdaten anderer Apps (alternative Datenströme) nicht speichern.",
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {Objekt} other {Objekte}} {count, plural, one {bleibt an seinem} other {bleiben an ihrem}} ursprünglichen Ort, in {scope, select, manyFolders {„{folderName}“ und weiteren Quellordnern} other {„{folderName}“}}: Das Ziellaufwerk kann die Zusatzdaten anderer Apps (alternative Datenströme) nicht speichern.",
   "@transfer.notHeldByDrive": {
-    "sourceHash": "fd045de"
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr konnte nicht bestätigen, dass die Kopien vollständig auf {volumeName} geschrieben sind. Falls das Laufwerk abgezogen wurde oder Probleme macht, prüfe die Kopien, bevor du dich darauf verlässt.",
   "@transfer.durabilityUnconfirmed": {

@@ -75,13 +75,13 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van het onderdeel} other {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van de onderdelen}} niet.} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.}}",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: het archief bevat {count, plural, one {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van het onderdeel} other {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van de onderdelen}} niet.} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "3aaca35"
+    "sourceHash": "cb6a7dd"
   },
-  "transfer.notHeldByDrive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: de doelschijf kan de extra gegevens van andere apps (alternatieve gegevensstromen) niet opslaan.",
+  "transfer.notHeldByDrive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft staan waar het staat} other {blijven staan waar ze staan}}, in {scope, select, manyFolders {‘{folderName}’ en andere bronmappen} other {‘{folderName}’}}: de doelschijf kan de extra gegevens van andere apps (alternatieve gegevensstromen) niet opslaan.",
   "@transfer.notHeldByDrive": {
-    "sourceHash": "fd045de"
+    "sourceHash": "ac369ea"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {

@@ -677,9 +677,11 @@ describe('composeTransferCompleteToast', () => {
           },
         })
       expect(moved(1)).toBe(
-        'Moved 3 files. 1 item stays in Work: the destination drive can’t store its extra data from other apps (alternate data streams).',
+        'Moved 3 files. 1 item stays where it is, in “Work”: the destination drive can’t store its extra data from other apps (alternate data streams).',
       )
-      expect(moved(2)).toContain('2 items stay in Work: the destination drive can’t store their extra data')
+      expect(moved(2)).toContain(
+        '2 items stay where they are, in “Work”: the destination drive can’t store their extra data',
+      )
     })
 
     it('says after a move into a zip which originals the archive has no place for', () => {
@@ -699,7 +701,7 @@ describe('composeTransferCompleteToast', () => {
             folderCount: 1,
           },
         }),
-      ).toContain('2 items stay in Work: the archive doesn’t hold their tags or other attributes.')
+      ).toContain('2 items stay where they are, in “Work”: the archive doesn’t hold their tags or other attributes.')
     })
 
     it('says nothing when the move took everything', () => {
@@ -1107,15 +1109,15 @@ describe('a "Move into the archive" delete that kept originals', () => {
         quiet,
       ).kept
     expect(keptWith({ notHeldCount: 1 })).toBe(
-      '1 item stays in Work: the archive doesn’t hold its tags or other attributes.',
+      '1 item stays where it is, in “Work”: the archive doesn’t hold its tags or other attributes.',
     )
     const back = withPlatform('windows')
     expect(keptWith({ notHeldCount: 1 })).toBe(
-      '1 item stays in Work: the archive doesn’t hold its extra data from other apps (alternate data streams) or other attributes.',
+      '1 item stays where it is, in “Work”: the archive doesn’t hold its extra data from other apps (alternate data streams) or other attributes.',
     )
     back()
     expect(keptWith({ changedCount: 1, notHeldCount: 2, folderCount: 2 })).toBe(
-      '1 item changed during the move and stays in Work and other source folders. 2 items stay in Work and other source folders: the archive doesn’t hold their tags or other attributes.',
+      '1 item changed during the move and stays in Work and other source folders. 2 items stay where they are, in “Work” and other source folders: the archive doesn’t hold their tags or other attributes.',
     )
   })
 
