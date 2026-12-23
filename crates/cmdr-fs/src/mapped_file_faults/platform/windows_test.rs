@@ -6,11 +6,12 @@ use std::fs::File;
 use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::Path;
 use std::process::{Child, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Barrier;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use memmap2::{Mmap, MmapOptions};
 use windows_sys::Win32::Foundation::{
-    EXCEPTION_ACCESS_VIOLATION, EXCEPTION_IN_PAGE_ERROR, GetLastError, NTSTATUS, SetLastError,
+    EXCEPTION_ACCESS_VIOLATION, EXCEPTION_IN_PAGE_ERROR, GetLastError, HANDLE, NTSTATUS, SetLastError,
 };
 use windows_sys::Win32::System::Diagnostics::Debug::{SEM_FAILCRITICALERRORS, SEM_NOGPFAULTERRORBOX, SetErrorMode};
 use windows_sys::Win32::System::Memory::{
@@ -19,7 +20,7 @@ use windows_sys::Win32::System::Memory::{
 
 use super::super::super::{generation, prepare};
 use super::super::view_table::{ReadFault, ZEROS_PER_FAULT};
-use super::{MEM_COMMIT, MEM_RELEASE, PLACEHOLDER_CALLS, ProcessMemory, VIEWS};
+use super::{MEM_COMMIT, MEM_RELEASE, PLACEHOLDER_CALLS, PlaceholderCalls, ProcessMemory, VIEWS};
 use crate::testing::TestDir;
 use crate::testing::detachable_disk::DetachableDisk;
 
@@ -136,52 +137,217 @@ fn a_view_that_lost_its_file_reads_as_zeros_to_its_end_and_moves_the_generation(
     assert_eq!(state_of(start), MEM_FREE);
 }
 
-/// The reason for placeholders: with a plain unmap, `strangers` lands in the hole and the readers
-/// see its bytes.
+/// The reason for placeholders: with a plain unmap, a stranger's allocation lands in the hole and the
+/// readers see its bytes. Every thread's work is counted: with strangers running until told to stop,
+/// this timed out beside other busy cells on CI's four cores (run 51400422375, 2026-12-23).
 #[test]
 fn readers_of_a_view_losing_its_file_never_see_another_threads_memory() {
     const STRANGER_BYTE: u8 = 0xEE;
     prepare();
     let dir = TestDir::new("mapped_view_race");
     let file = file_of(&dir, 16 * ZEROS_PER_FAULT);
-    let done = AtomicBool::new(false);
-    std::thread::scope(|scope| {
-        for _ in 0..2 {
-            scope.spawn(|| {
-                while !done.load(Ordering::SeqCst) {
-                    // SAFETY: a fresh allocation, written within its length and freed once.
-                    unsafe {
-                        let taken = VirtualAlloc(
-                            std::ptr::null(),
-                            ZEROS_PER_FAULT,
-                            MEM_RESERVE | MEM_COMMIT,
-                            PAGE_READWRITE,
-                        );
-                        assert!(!taken.is_null());
-                        std::ptr::write_bytes(taken.cast::<u8>(), STRANGER_BYTE, ZEROS_PER_FAULT);
-                        VirtualFree(taken, 0, MEM_RELEASE);
-                    }
-                }
-            });
-        }
-        for _ in 0..200 {
-            let map = map(&file);
-            std::thread::scope(|readers| {
-                for _ in 0..3 {
-                    readers.spawn(|| {
-                        for offset in (0..map.len()).step_by(1_024) {
-                            // SAFETY: inside the map.
-                            let byte = unsafe { std::ptr::read_volatile(map.as_ptr().add(offset)) };
-                            assert!(byte == FILE_BYTE || byte == 0, "someone else's byte: {byte:#x}");
+    for _ in 0..100 {
+        let map = map(&file);
+        std::thread::scope(|scope| {
+            for _ in 0..2 {
+                scope.spawn(|| {
+                    for _ in 0..20 {
+                        // SAFETY: a fresh allocation, written within its length and freed once.
+                        unsafe {
+                            let taken = VirtualAlloc(
+                                std::ptr::null(),
+                                ZEROS_PER_FAULT,
+                                MEM_RESERVE | MEM_COMMIT,
+                                PAGE_READWRITE,
+                            );
+                            assert!(!taken.is_null());
+                            std::ptr::write_bytes(taken.cast::<u8>(), STRANGER_BYTE, ZEROS_PER_FAULT);
+                            VirtualFree(taken, 0, MEM_RELEASE);
                         }
-                    });
+                    }
+                });
+            }
+            for _ in 0..3 {
+                scope.spawn(|| {
+                    for offset in (0..map.len()).step_by(1_024) {
+                        // SAFETY: inside the map.
+                        let byte = unsafe { std::ptr::read_volatile(map.as_ptr().add(offset)) };
+                        assert!(byte == FILE_BYTE || byte == 0, "someone else's byte: {byte:#x}");
+                    }
+                });
+            }
+            scope.spawn(|| assert!(lose_the_file_at(map.as_ptr() as usize + ZEROS_PER_FAULT)));
+        });
+        assert!(map.iter().all(|byte| *byte == 0));
+    }
+}
+
+/// `gix` maps whole files, but the views are anyone's who maps through `memmap2`.
+#[test]
+fn a_map_of_part_of_a_file_shows_that_part() {
+    prepare();
+    let dir = TestDir::new("mapped_view_part");
+    let path = dir.join("part.bin");
+    let bytes: Vec<u8> = (0..3 * ZEROS_PER_FAULT).map(|at| (at / 1_000) as u8).collect();
+    std::fs::write(&path, &bytes).expect("write the file");
+    let file = File::open(&path).expect("open it");
+
+    // SAFETY: as in `map`.
+    let head = unsafe { MmapOptions::new().len(5_000).map(&file) }.expect("map its head");
+    assert!(is_ours(&head));
+    assert_eq!(head[..], bytes[..5_000]);
+    assert!(lose_the_file_at(head.as_ptr() as usize + 4_999));
+    assert!(head.iter().all(|byte| *byte == 0));
+
+    for offset in [ZEROS_PER_FAULT, ZEROS_PER_FAULT + 7] {
+        // SAFETY: as in `map`.
+        let tail = unsafe { MmapOptions::new().offset(offset as u64).map(&file) }.expect("map its tail");
+        assert!(!is_ours(&tail), "a view from the middle of a file is `memmap2`'s own");
+        assert_eq!(tail[..], bytes[offset..]);
+    }
+}
+
+/// 5 GiB, past what 32 bits count, and more than anyone would want zeroed at once.
+#[test]
+fn a_huge_view_that_lost_its_file_takes_memory_only_where_its_read() {
+    const LEN: u64 = 5 << 30;
+    prepare();
+    let dir = TestDir::new("mapped_view_huge");
+    let path = dir.join("huge.bin");
+    let file = File::create(&path).expect("make the file");
+    // Sparse, so it takes no room on the disk.
+    let sparse = Command::new("fsutil")
+        .args(["sparse", "setflag"])
+        .arg(&path)
+        .output()
+        .expect("run fsutil");
+    assert!(sparse.status.success(), "{}", String::from_utf8_lossy(&sparse.stdout));
+    file.set_len(LEN).expect("grow it");
+    drop(file);
+
+    let map = map(&File::open(&path).expect("open it"));
+    assert!(is_ours(&map));
+    let last = map.as_ptr() as usize + map.len() - 1;
+    assert!(lose_the_file_at(last));
+    // SAFETY: the map's last byte.
+    assert_eq!(unsafe { std::ptr::read_volatile(last as *const u8) }, 0);
+    assert_eq!(state_of(last), MEM_COMMIT);
+    for untouched in [map.as_ptr() as usize, last - 2 * ZEROS_PER_FAULT] {
+        assert_eq!(state_of(untouched), MEM_RESERVE);
+    }
+}
+
+#[test]
+fn a_view_past_the_last_slot_still_maps_and_a_freed_slot_serves_again() {
+    prepare();
+    let dir = TestDir::new("mapped_view_slots");
+    let file = file_of(&dir, 1);
+    let mut maps: Vec<Mmap> = (0..4_096).map(|_| map(&file)).collect();
+    assert!(maps.iter().all(is_ours));
+    let extra = map(&file);
+    assert!(!is_ours(&extra), "no slot was left");
+    assert_eq!(extra[..], [FILE_BYTE]);
+    maps.pop();
+    assert!(is_ours(&map(&file)));
+}
+
+// ── A swap that stops half-way ───────────────────────────────────────
+
+unsafe extern "system" fn no_unmap(_process: HANDLE, _view: *mut c_void, _flags: u32) -> i32 {
+    0
+}
+
+unsafe extern "system" fn no_reservation(
+    _process: HANDLE,
+    _start: *const c_void,
+    _len: usize,
+    _kind: u32,
+    _protection: u32,
+    _parameters: *mut c_void,
+    _parameter_count: u32,
+) -> *mut c_void {
+    std::ptr::null_mut()
+}
+
+#[test]
+fn a_view_windows_keeps_or_cant_replace_is_a_crash_and_still_gives_its_addresses_back() {
+    prepare();
+    let real = PLACEHOLDER_CALLS.get().expect("Windows 10 1803 or later");
+    let dir = TestDir::new("mapped_view_half_swapped");
+    let file = file_of(&dir, 2 * ZEROS_PER_FAULT + 1);
+    let stuck = PlaceholderCalls {
+        unmap_view_of_file2: no_unmap,
+        ..*real
+    };
+    let no_room = PlaceholderCalls {
+        virtual_alloc2: no_reservation,
+        ..*real
+    };
+
+    let map_kept = map(&file);
+    let start = map_kept.as_ptr() as usize;
+    assert!(!VIEWS.recover(start, ReadFault::PageIn, &ProcessMemory(&stuck)));
+    assert!(
+        map_kept.iter().all(|byte| *byte == FILE_BYTE),
+        "it's the file's view still"
+    );
+    drop(map_kept);
+    assert_eq!(state_of(start), MEM_FREE);
+
+    let map_gone = map(&file);
+    let start = map_gone.as_ptr() as usize;
+    assert!(!VIEWS.recover(start, ReadFault::PageIn, &ProcessMemory(&no_room)));
+    assert_eq!(state_of(start), MEM_RESERVE, "nobody else can take the addresses");
+    assert!(!lose_the_file_at(start), "and no later fault there is answered");
+    drop(map_gone);
+    assert_eq!(state_of(start), MEM_FREE);
+}
+
+/// A view going away under a handler that's working on it: whichever wins, the addresses come back,
+/// freed the way that fits what's there.
+#[test]
+fn a_view_unmapped_while_other_threads_lose_its_file_leaves_nothing_behind() {
+    const ROUNDS: usize = 200;
+    const HANDLERS: usize = 3;
+    prepare();
+    let dir = TestDir::new("mapped_view_unmap_race");
+    let file = file_of(&dir, ZEROS_PER_FAULT);
+    let target = AtomicUsize::new(0);
+    let round_edge = Barrier::new(HANDLERS + 1);
+    let lost = AtomicUsize::new(0);
+    std::thread::scope(|scope| {
+        for _ in 0..HANDLERS {
+            scope.spawn(|| {
+                for _ in 0..ROUNDS {
+                    round_edge.wait();
+                    for _ in 0..20 {
+                        if lose_the_file_at(target.load(Ordering::SeqCst)) {
+                            lost.fetch_add(1, Ordering::SeqCst);
+                        }
+                    }
+                    round_edge.wait();
                 }
-                readers.spawn(|| assert!(lose_the_file_at(map.as_ptr() as usize + ZEROS_PER_FAULT)));
             });
-            assert!(map.iter().all(|byte| *byte == 0));
         }
-        done.store(true, Ordering::SeqCst);
+        for _ in 0..ROUNDS {
+            let map = map(&file);
+            let start = map.as_ptr() as usize;
+            target.store(start, Ordering::SeqCst);
+            round_edge.wait();
+            std::thread::yield_now();
+            drop(map);
+            // The handlers go on asking about the address, which is this thread's own memory now.
+            // SAFETY: a fresh reservation where the view was, freed once below.
+            let taken = unsafe { VirtualAlloc(start as *const c_void, ZEROS_PER_FAULT, MEM_RESERVE, PAGE_READWRITE) };
+            round_edge.wait();
+            let state = state_of(start);
+            // SAFETY: the reservation above, or null, which it refuses.
+            unsafe { VirtualFree(taken, 0, MEM_RELEASE) };
+            assert!(!taken.is_null(), "the view left something at its address");
+            assert_eq!(state, MEM_RESERVE, "a handler put memory in someone else's range");
+        }
     });
+    assert!(lost.load(Ordering::SeqCst) > 0, "the handlers met a live view");
 }
 
 // ── What stays a crash ───────────────────────────────────────────────
@@ -308,9 +474,36 @@ mod on_a_pulled_drive {
             nonzero, 0,
             "nothing had read the file yet, so all of it was on the disk"
         );
+        // Why a watch goes back to before the map was made (`cmdr-git`'s `fault_guard.rs`).
+        let zeroed = generation();
+        assert!(map.iter().all(|byte| *byte == 0));
+        assert_eq!(generation(), zeroed, "reading the same zeros again moves nothing");
         let start = map.as_ptr() as usize;
         drop(map);
         assert_eq!(state_of(start), MEM_FREE);
+    }
+
+    /// `gix` reads a pack from many threads, and they all meet the dead page at once.
+    #[test]
+    fn many_threads_on_one_page_all_read_zeros() {
+        const THREADS: usize = 32;
+        let Some(mut disk) = DetachableDisk::attach_or_skip() else {
+            return;
+        };
+        prepare();
+        let map = map(&File::open(mapped_file_on(&disk)).expect("open it"));
+        disk.pull();
+
+        let together = Barrier::new(THREADS);
+        std::thread::scope(|scope| {
+            for _ in 0..THREADS {
+                scope.spawn(|| {
+                    together.wait();
+                    assert!(map.iter().all(|byte| *byte == 0));
+                    assert!(generation() > 0, "no thread finishes before the zeros were announced");
+                });
+            }
+        });
     }
 
     #[test]
