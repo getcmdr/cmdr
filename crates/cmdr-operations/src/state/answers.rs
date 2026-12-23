@@ -73,6 +73,13 @@ impl WriteOperationState {
 }
 
 impl WriteOperationState {
+    /// Whether an agent started this operation: it brought its answers, or the check on what an
+    /// agent's transfer leaves out. ❗ Asked where an agent gets less than a person (no link out of
+    /// an archive), so either one alone says yes: a host may have no protected-entries check.
+    pub(crate) fn is_an_agents(&self) -> bool {
+        self.answers.is_some() || self.protected.is_some()
+    }
+
     /// Whether a folder meeting a same-named folder on a move is skipped as a clash instead of
     /// merged: what the start's answers say (`StartAnswers::skips_folder_merges`), ❌ never
     /// inferred from their being there, or a batch rename's own rule

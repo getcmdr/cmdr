@@ -715,7 +715,7 @@ impl<'a> Walk<'a, '_> {
             if entry.is_symlink && source_volume.links_land_last() {
                 let child_row = tree_level.child(&name_text, false, entry.size.unwrap_or(0));
                 let listed_size = entry.size.unwrap_or(0);
-                if state.protected.is_some() {
+                if state.is_an_agents() {
                     leave_out(
                         state,
                         created,

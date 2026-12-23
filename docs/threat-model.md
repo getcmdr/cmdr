@@ -159,10 +159,11 @@ risk.
     something goes through it. So Cmdr makes an archive's links after every file and folder of the operation, never in
     place of a folder and never in place of anything the same extract wrote, asks again that every folder on the way is
     a real one before a link is made in it or its date is set, sets no date, mode, or quarantine mark on a link, treats
-    one already at the destination as a leaf, and takes links away by themselves on a stop or an undo. One that can't be
-    made is left out and named, never replaced by a stand-in file. A tar's hard link lands as a file of its own, never
-    as a second name. The rules, each route, and their tests: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` §
-    "An archive's links land last". An agent's copy or extract makes no links at all.
+    one already at the destination as a leaf, looks at the folders again before each further part of a synchronize run
+    or a drag, and takes links away by themselves on a stop or an undo. One that can't be made is left out and named,
+    never replaced by a stand-in file. A tar's hard link lands as a file of its own, never as a second name. The rules,
+    each route, and their tests: `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "An archive's links land
+    last". An agent's copy, extract, or move makes no links at all.
   - **PDF parsing** in `inspect_file` runs under panic containment with size and time caps (`docs/security.md` § Cloud
     AI egress, the `inspect_file` item).
   - **Copy and delete** don't descend into symlinks, copy a link as a link, and write through temp+rename

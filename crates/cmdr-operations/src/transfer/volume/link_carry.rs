@@ -74,7 +74,7 @@ impl LinkCarry {
             // one either, so the person would get a door nobody agreed to.
             possible: !Arc::ptr_eq(source_volume, dest_volume)
                 && dest_volume.can_hold_links()
-                && !(state.protected.is_some() && source_volume.links_land_last()),
+                && !(state.is_an_agents() && source_volume.links_land_last()),
             dest_root: Some(dest_root.to_owned()),
             ..Self::default()
         };

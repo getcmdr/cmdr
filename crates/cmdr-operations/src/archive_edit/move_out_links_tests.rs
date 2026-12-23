@@ -49,6 +49,16 @@ impl Zip {
 
     /// Moves `picked` out to the root of `dest`, and answers what the completion said.
     async fn move_out(&self, picked: &[&str], dest: Arc<dyn Volume>) -> WriteCompleteEvent {
+        self.move_out_answering(picked, dest, None).await
+    }
+
+    /// [`Self::move_out`] with the answers an agent's start brings.
+    async fn move_out_answering(
+        &self,
+        picked: &[&str],
+        dest: Arc<dyn Volume>,
+        answers: Option<crate::types::StartAnswers>,
+    ) -> WriteCompleteEvent {
         let engine = TestOperations::new();
         let parent: Arc<dyn Volume> = Arc::new(
             InMemoryVolume::new("parent")
@@ -73,6 +83,7 @@ impl Zip {
                 crate::testing::app_path_of(Path::new("/")),
                 crate::VolumeCopyConfig {
                     progress_interval_ms: 0,
+                    answers,
                     ..Default::default()
                 },
                 cmdr_operation_log::types::Initiator::User,
@@ -170,6 +181,29 @@ async fn a_link_whose_name_a_folder_has_stays_in_the_zip() {
     assert_eq!(complete.files_skipped, 1);
     assert!(zip.out("alone").is_dir());
     assert_eq!(zip.target("alone").await, points_at("../somewhere"));
+}
+
+/// An agent's move makes no links, as its copy doesn't: what holds one stays in the zip, whole.
+#[tokio::test]
+async fn an_agents_move_makes_no_links_and_leaves_them_in_the_zip() {
+    let zip = Zip::of(APP);
+    let answers = crate::types::StartAnswers::skipping_clashes();
+
+    let complete = zip
+        .move_out_answering(&["App", "alone", "rest.txt"], zip.on_disk(), Some(answers))
+        .await;
+
+    assert_eq!(complete.files_skipped, 3);
+    for link in ["App/Kit", "App/Versions/Current", "alone"] {
+        assert!(zip.out(link).symlink_metadata().is_err(), "{link}");
+    }
+    assert_eq!(zip.target("alone").await, points_at("../somewhere"));
+    assert_eq!(zip.target("App/Kit").await, points_at("Versions/A/Kit"));
+    assert!(
+        read_entry(&zip.path, "App/Versions/A/Kit").is_some(),
+        "its folder stays whole"
+    );
+    assert!(read_entry(&zip.path, "rest.txt").is_none(), "the rest moved");
 }
 
 /// Into another archive no link is made: each stays out and is counted, and a move then keeps
