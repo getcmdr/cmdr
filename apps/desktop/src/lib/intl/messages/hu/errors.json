@@ -2461,6 +2461,38 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Ez a számítógép nem tudja megnyitni az elemet",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} a helyén van, de ez a számítógép nem tudja a neve alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik. Semmi sem változott.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Ha egy hálózati megosztás minden elemét el szeretnéd érni, kapcsolódj hozzá közvetlenül a Cmdrben, vagy nevezd át az elemet a szerveren.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Egy mappa a helyén maradt",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} a helyén maradt, mert nem üres. Lehet, hogy törlés közben került bele valami.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} a helyén maradt.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "A Cmdr minden mást törölt, amit tudott.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Először nézz bele a mappába. Ha nincs szükséged a tartalmára, töröld újra a mappát.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
   "errors.write.newDataKeptAt.title": "Az új fájlod más néven van meg",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

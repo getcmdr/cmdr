@@ -963,6 +963,34 @@ const cases: Case[] = [
     },
   },
   {
+    // Says the item is there, why it can't be taken, and how to reach it.
+    name: 'item_out_of_reach',
+    error: { type: 'item_out_of_reach', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    expected: {
+      title: 'This computer can’t open that item',
+      message:
+        '/Volumes/archive/letters/caf\u00e9.txt is there, but this computer can’t open it by its name: often, another item there has a name that looks the same. Nothing changed.',
+      suggestion:
+        'To reach every item on a network share, connect to it directly in Cmdr, or rename the item on the server.',
+    },
+  },
+  {
+    // Says why the folder stayed, and that the rest of the delete went through.
+    name: 'folder_stayed (something in it)',
+    error: {
+      type: 'folder_stayed',
+      path: '/Volumes/archive/letters',
+      holdsItems: true,
+      cause: { type: 'io_error', path: '/Volumes/archive/letters', message: 'Directory not empty (os error 66)' },
+    },
+    expected: {
+      title: 'A folder is still there',
+      message:
+        '/Volumes/archive/letters is still there because it isn’t empty. Something may have arrived in it during the delete. Cmdr deleted everything else it could.',
+      suggestion: 'See what’s in the folder first. If you don’t need it, delete the folder again.',
+    },
+  },
+  {
     // Says the file at the destination stays: an Overwrite put it at stake.
     name: 'links_not_supported',
     error: { type: 'links_not_supported', path: '/Volumes/USB/notes.txt' },

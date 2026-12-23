@@ -2461,6 +2461,38 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Tento počítač tuto položku nedokáže otevřít",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "Položka {path} tam je, ale tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně. Nic se nezměnilo.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Pokud se chcete dostat ke všem položkám ve sdílené složce v síti, připojte se k ní v Cmdr přímo, nebo položku přejmenujte na serveru.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Jedna složka zůstala na místě",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Složka {path} zůstala na místě, protože není prázdná. Něco do ní mohlo během mazání přibýt.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Složka {path} zůstala na místě.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Všechno ostatní, co šlo, Cmdr smazal.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Nejdřív se do složky podívejte. Pokud její obsah nepotřebujete, smažte ji znovu.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
   "errors.write.newDataKeptAt.title": "Váš nový soubor má jiný název",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

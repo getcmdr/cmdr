@@ -11,6 +11,7 @@
 pub(crate) mod already_gone;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod cloud_trash;
+mod folder_stayed;
 mod outage;
 mod packed_sweep;
 #[cfg(not(target_family = "wasm"))]

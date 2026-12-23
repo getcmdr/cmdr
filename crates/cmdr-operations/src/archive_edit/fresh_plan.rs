@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::time::{Duration, UNIX_EPOCH};
 
 use super::super::OperationEventSink;
+use super::super::out_of_reach::or_picked_out_of_reach;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume_outage::OutageAnnounce;
 use super::super::transfer_tree::TreeOrder;
@@ -219,7 +220,14 @@ async fn plan_sources_with_context(
     let mut entries: Vec<PlannedEntry> = Vec::new();
     let mut source_bytes = 0u64;
     let announce = conflict_context.map(PlanConflictContext::announce);
-    let (tops, mut left_out) = settle_tops(source, source_paths, conflict, state, conflict_context).await?;
+    let (tops, mut left_out) = match settle_tops(source, source_paths, conflict, state, conflict_context).await {
+        Ok(settled) => settled,
+        Err(EditError::Op(failure)) => {
+            let failure = or_picked_out_of_reach(state, source.as_ref(), source_paths, failure).await;
+            return Err(EditError::Op(failure));
+        }
+        Err(stop) => return Err(stop),
+    };
     // Found-so-far tallies for the scan readout only.
     let (mut files, mut dirs) = (0usize, 0usize);
     // A local source's entries are read through `std::fs`, each at its native spelling under

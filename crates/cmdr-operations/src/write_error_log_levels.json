@@ -325,6 +325,39 @@
     {
       "level": "warn",
       "error": {
+        "type": "item_out_of_reach",
+        "path": "/Volumes/archive/café.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "folder_stayed",
+        "path": "/Volumes/archive/letters",
+        "holdsItems": true,
+        "cause": {
+          "type": "io_error",
+          "path": "/Volumes/archive/letters",
+          "message": "Directory not empty (os error 66)"
+        }
+      }
+    },
+    {
+      "level": "error",
+      "error": {
+        "type": "folder_stayed",
+        "path": "/Volumes/archive/letters",
+        "holdsItems": false,
+        "cause": {
+          "type": "io_error",
+          "path": "/Volumes/archive/letters",
+          "message": "Input/output error (os error 5)"
+        }
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "landing_not_recorded",
         "path": "/Volumes/archive/documents/reports/2026-annual-report.pdf"
       }

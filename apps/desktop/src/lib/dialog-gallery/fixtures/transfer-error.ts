@@ -254,6 +254,21 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
     operationType: 'delete',
     error: { type: 'shares_its_name', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
   },
+  // A file the folder lists and that no lookup finds, picked for a copy.
+  item_out_of_reach: {
+    operationType: 'copy',
+    error: { type: 'item_out_of_reach', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
+  },
+  // A file arrived in the folder while the delete ran.
+  folder_stayed: {
+    operationType: 'delete',
+    error: {
+      type: 'folder_stayed',
+      path: '/Volumes/testshare/letters',
+      holdsItems: true,
+      cause: { type: 'io_error', path: '/Volumes/testshare/letters', message: 'Directory not empty (os error 66)' },
+    },
+  },
   cancelled: {
     operationType: 'copy',
     error: { type: 'cancelled', message: 'Cancelled after 1,284 of 12,900 files' },

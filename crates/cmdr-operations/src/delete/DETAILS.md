@@ -339,10 +339,13 @@ Both walkers remove folders last, deepest first, and go on past one that won't g
   listed name"): the delete completes, `out_of_reach` names the item, and every folder above it reports
   `source_removed: false`.
 - **Anything else** (a file that arrived meanwhile, a folder without write permission): the pass finishes the other
-  folders, then the delete ends with the first such folder's own typed error. **Why**: it used to complete, so a person
-  read "deleted" over a folder that was still there. Everything that could go is gone and journaled by then.
+  folders, then the delete ends as `FolderStayed` (`folder_stayed.rs`): the first such folder, whether something is in
+  it, and what refused. **Why**: it used to complete, so a person read "deleted" over a folder that was still there. And
+  the refusal alone read as if nothing had gone, though everything that could go is gone and journaled by then, which is
+  what the message adds. ❗ It says "everything else it could": an item no path reaches may have stayed too. A drive or
+  a server that left keeps its own error.
 
-Cells: `deep_twins_tests.rs` (`a_delete_*`).
+Cells: `deep_twins_tests.rs` (`a_delete_*`) and `folder_stayed.rs`.
 
 ## An item that's already gone is done (`already_gone.rs`)
 

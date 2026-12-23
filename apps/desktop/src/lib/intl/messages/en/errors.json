@@ -3771,6 +3771,69 @@
     "description": "Recovery suggestion for the same dialog. \"Connect to it directly\" is Cmdr's own feature that talks to a network share without macOS in between: use the wording of the “Connect directly to SMB shares” setting (settings.network.directSmbConnection.label). Over that connection both items can be reached. \"On the server\" means with the server's own tools, for example a NAS's web page. Plain text.",
     "screenshot": "transfer-error-shares_its_name.png"
   },
+  "errors.write.itemOutOfReach.title": "This computer can’t open that item",
+  "errors.write.itemOutOfReach.message": "{path} is there, but this computer can’t open it by its name: often, another item there has a name that looks the same. Nothing changed.",
+  "errors.write.itemOutOfReach.suggestion": "To reach every item on a network share, connect to it directly in Cmdr, or rename the item on the server.",
+  "@errors.write.itemOutOfReach.title": {
+    "description": "Title of the dialog shown when Cmdr stops a copy, move, or compress before it starts, because this computer can’t open the picked item (a file or a folder). Background: a network share or USB stick can list a file whose name stores an accent in a way the computer can’t look up. The item is fine and still there. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.itemOutOfReach.message": {
+    "description": "Body of the same dialog. The item is still in its folder and nothing was copied, moved, or changed. Use the words of transfer.outOfReach.leftOut, which says the same about items deeper in a folder. Calm and clear, and it must not sound as if anything was lost. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The item, as its path (a name or a full path), shown as a path. It can be a file or a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.itemOutOfReach.suggestion": {
+    "description": "Recovery suggestion for the same dialog: how to get to an item this computer can’t open by its name. The same sentence as transfer.outOfReach.tip, so reuse its translation. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.folderStayed.title": "A folder is still there",
+  "errors.write.folderStayed.notEmpty": "{path} is still there because it isn’t empty. Something may have arrived in it during the delete.",
+  "errors.write.folderStayed.stillThere": "{path} is still there.",
+  "errors.write.folderStayed.rest": "Cmdr deleted everything else it could.",
+  "errors.write.folderStayed.suggestion": "See what’s in the folder first. If you don’t need it, delete the folder again.",
+  "@errors.write.folderStayed.title": {
+    "description": "Title of the dialog shown when a permanent delete ran to its end and one folder wouldn’t go, because it isn’t empty: another app or person may have put something in it meanwhile. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.notEmpty": {
+    "description": "Body of the same dialog: which folder is still there and why. errors.write.folderStayed.rest follows it as a sentence of its own. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The folder that stayed, as its path. Always a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.stillThere": {
+    "description": "First sentence of the message when a permanent delete ran to its end and one folder wouldn’t go for a reason the next sentence gives, for example missing permission. That sentence is another message’s, and errors.write.folderStayed.rest closes the paragraph. Plain text.",
+    "placeholders": {
+      "path": {
+        "description": "The folder that stayed, as its path. Always a folder."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.rest": {
+    "description": "Last sentence of the message that says one folder is still there after a permanent delete: the delete didn’t stop at that folder, and everything else that could be deleted is gone for good. “It could”: in rare cases another item stayed too, so don’t write that everything else is gone. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.folderStayed.suggestion": {
+    "description": "What to do about the folder that’s still there. What’s in it may be new and may matter, so looking comes first. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.newDataKeptAt.title": "Your new file is under a different name",
   "errors.write.newDataKeptAt.message": "The new {path} is written and complete, but the destination wouldn’t let it take that name, and the file it was replacing is already gone. The new one is at {keptAt}.",
   "errors.write.newDataKeptAt.suggestion": "Open {keptAt} to check it, then rename it. If the destination is a network share or a phone, reconnect it first and the rename will go through.",

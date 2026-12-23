@@ -2460,6 +2460,38 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "这台电脑打不开这个项目",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "{path} 还在，但这台电脑无法按名称打开它：通常是因为那里还有另一个名称看起来一样的项目。什么都没有更改。",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "要访问网络共享上的所有项目，请在 Cmdr 中直接连接到它，或者在服务器上给这个项目改名。",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "有一个文件夹还在",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "{path} 还在，因为这个文件夹不是空的。删除期间可能有新的项目放了进去。",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "{path} 还在。",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "其他能删除的项目，Cmdr 都已删除。",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "请先看看文件夹里有什么。如果不需要里面的内容，请再删除一次文件夹。",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
   "errors.write.newDataKeptAt.title": "你的新文件换了个名字",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

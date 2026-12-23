@@ -21,6 +21,7 @@ const pathOnlyTypes = new Set<WriteOperationError['type']>([
   'holds_protected',
   'lands_protected',
   'shares_its_name',
+  'item_out_of_reach',
   'file_locked',
   'trash_not_supported',
   'connection_interrupted',
@@ -121,6 +122,7 @@ const variantDetailFormatters: VariantDetailFormatters = {
     `Copy landed at: ${error.landedAt}`,
     ...causeLines(error.cause),
   ],
+  folder_stayed: (error) => [`Folder still there: ${error.path}`, ...causeLines(error.cause)],
   cancelled: (error) => (error.message ? [`Details: ${error.message}`] : []),
   // A volume that went away: the drive's identity is the thing worth having here.
   // The volume list has already dropped it, so this block is the only place its

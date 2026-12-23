@@ -155,6 +155,9 @@ facts that none of those carry live here:
   synchronize say they were left out. The completion drops to `warn`, never says a kept folder moved (`foldersKept`),
   and leaves these items out of its "already there" count (`skippedFiles`). Backend: `crates/cmdr-operations/DETAILS.md`
   § "Two files under one listed name".
+- **A delete that ran to its end over a folder that wouldn't go** ends in the error dialog as `folder_stayed`: which
+  folder, why (something is in it, or the cause's own words and advice), and that Cmdr deleted everything else it could
+  (`folderStayedMessage`). ❌ Never the cause alone: "Couldn’t delete the file" read as if nothing had gone.
 - **A copy whose closing flush couldn't confirm its files are on the disk raises a second, persistent `warn` toast**
   (`composeDurabilityUnconfirmedToast`, off `WriteCompleteEvent.durabilityUnconfirmed`, which names only the destination
   volume), and the completion drops to `warn` too, the way a partly refused trash does. Every file landed, so the

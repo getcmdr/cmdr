@@ -2461,6 +2461,38 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Este computador não consegue abrir esse item",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "O item {path} está lá, mas este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual. Nada foi alterado.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Para acessar todos os itens de um compartilhamento de rede, conecte-se diretamente a ele no Cmdr ou renomeie o item no servidor.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Uma pasta continua lá",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "A pasta {path} continua lá porque não está vazia. Talvez algo tenha chegado nela enquanto o resto era apagado.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "A pasta {path} continua lá.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "O Cmdr apagou todo o resto que conseguiu.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Primeiro, olhe dentro da pasta. Se não precisar do que está nela, apague a pasta de novo.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
   "errors.write.newDataKeptAt.title": "Seu arquivo novo ficou com outro nome",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

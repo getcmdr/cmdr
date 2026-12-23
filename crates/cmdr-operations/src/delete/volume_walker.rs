@@ -14,6 +14,7 @@ use super::super::types::{
     CancelRollback, DryRunResult, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
     WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
+use super::folder_stayed::{folder_stayed, still_holds_items};
 use super::outage::{EntryStop, Listed, Removed, delete_entry};
 use super::volume_scan::{VolumeDeleteEntry, VolumeScanTracker, listed_in_parent_listing, scan_volume_recursive};
 use cmdr_fs::log_private::LogPrivate;
@@ -700,8 +701,10 @@ pub(super) async fn delete_volume_files_with_progress_probed(
             Err(EntryStop::Failed { error, lost: None }) if error.transport_fault().is_none() => {
                 countdown.entry_done(events, operation_id, &entry.path, false);
                 if first_kept.is_none() && !state.stays_unreached_under(&failed_path_text(&entry.path)) {
+                    let holds_items = still_holds_items(volume.as_ref(), &entry.path, &error).await;
                     let stop = EntryStop::Failed { error, lost: None };
-                    first_kept = Some(stop.into_error(&entry.path, volume.as_ref()));
+                    let cause = stop.into_error(&entry.path, volume.as_ref());
+                    first_kept = Some(folder_stayed(failed_path_text(&entry.path), holds_items, cause));
                 }
             }
             // An outage that ended it, or a folder someone else swapped for

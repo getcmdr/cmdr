@@ -2461,6 +2461,38 @@
   "@errors.write.sharesItsName.suggestion": {
     "sourceHash": "38bbad5"
   },
+  "errors.write.itemOutOfReach.title": "Цей компʼютер не може відкрити цей елемент",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "ba4fe53"
+  },
+  "errors.write.itemOutOfReach.message": "Елемент {path} на місці, але цей компʼютер не може відкрити його за назвою: часто поруч є інший елемент, назва якого виглядає так само. Нічого не змінилося.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "37c9538"
+  },
+  "errors.write.itemOutOfReach.suggestion": "Щоб мати доступ до всіх елементів спільної папки в мережі, підʼєднайтеся до неї в Cmdr напряму або перейменуйте елемент на сервері.",
+  "@errors.write.itemOutOfReach.suggestion": {
+    "sourceHash": "a03895d"
+  },
+  "errors.write.folderStayed.title": "Одна папка залишилася на місці",
+  "@errors.write.folderStayed.title": {
+    "sourceHash": "80735fb"
+  },
+  "errors.write.folderStayed.notEmpty": "Папка {path} залишилася на місці, бо вона не порожня. Можливо, під час видалення в ній щось зʼявилося.",
+  "@errors.write.folderStayed.notEmpty": {
+    "sourceHash": "d6a5cd4"
+  },
+  "errors.write.folderStayed.stillThere": "Папка {path} залишилася на місці.",
+  "@errors.write.folderStayed.stillThere": {
+    "sourceHash": "bad4967"
+  },
+  "errors.write.folderStayed.rest": "Усе інше, що було можливо, Cmdr видалив.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "d8291c9"
+  },
+  "errors.write.folderStayed.suggestion": "Спершу подивіться, що в папці. Якщо її вміст вам не потрібен, видаліть папку ще раз.",
+  "@errors.write.folderStayed.suggestion": {
+    "sourceHash": "51601bc"
+  },
   "errors.write.newDataKeptAt.title": "Ваш новий файл має іншу назву",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "06bc297"

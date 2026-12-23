@@ -50,14 +50,21 @@ impl SourceEntry {
     }
 }
 
-/// Refuses the first source that isn't there (`SourceNotFound`), off the pass.
+/// Refuses the first source that isn't there (`SourceNotFound`), off the pass, or that no lookup
+/// finds though its folder lists it (`ItemOutOfReach`).
 pub(crate) fn refuse_missing<'e>(
     entries: impl IntoIterator<Item = &'e SourceEntry>,
 ) -> Result<(), WriteOperationError> {
     match entries.into_iter().find(|entry| entry.lstat().is_none()) {
-        Some(missing) => Err(WriteOperationError::SourceNotFound {
-            path: crate::wire_paths::engine_text(&missing.path),
-        }),
+        Some(missing) => {
+            let path = crate::wire_paths::engine_text(&missing.path);
+            Err(
+                match missing.is_gone() && matches!(cmdr_fs::listed_once::out_of_reach(&missing.path), Ok(true)) {
+                    true => WriteOperationError::ItemOutOfReach { path },
+                    false => WriteOperationError::SourceNotFound { path },
+                },
+            )
+        }
         None => Ok(()),
     }
 }

@@ -15,6 +15,8 @@ use super::super::types::{
     WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 
+use super::folder_stayed::{folder_stayed, is_not_empty};
+
 // ============================================================================
 // Delete implementation
 // ============================================================================
@@ -310,7 +312,10 @@ pub(crate) fn delete_files_with_progress_inner(
             bytes_done,
             scan_result.dedup_bytes,
         );
-        return Err::<(), _>(error).with_path(dir);
+        let holds_items = is_not_empty(&error);
+        return Err::<(), _>(error)
+            .with_path(dir)
+            .map_err(|cause| folder_stayed(crate::wire_paths::engine_text(dir), holds_items, cause));
     }
 
     // No fsync after a delete: a non-durable delete fails annoyance-class (a

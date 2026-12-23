@@ -317,6 +317,10 @@
       "lines": 800,
       "reason": "TODO: at the limit after the typed app path crossings and 36d's same-file refusal met in one merge; move the post-move source sweep (the carried-link removal and its helpers) into a `cross_fs/sweep.rs` child next time this file grows"
     },
+    "crates/cmdr-operations/src/transfer/move_op/mod.rs": {
+      "lines": 817,
+      "reason": "TODO: the folder merge both local moves share crossed 800 when it learned to leave items no path reaches (#2283). Move `merge_move_directory`, `LocalMerge`, and `MergingDir` (about 270 lines) into a `move_op/local_merge.rs` sibling, leaving the transaction and the landing helpers here."
+    },
     "crates/cmdr-operations/src/transfer/transfer_driver_async_tests.rs": {
       "lines": 1289,
       "reason": "TODO: the pause-gate band is a separate suite wearing the same filename. Its tail (`async_driver_parks_while_paused_then_resumes_to_completion` and `async_driver_cancel_while_paused_unblocks_and_cancels`, plus the 15-line comment explaining their per-file `Semaphore` harness) cover the pause gate rather than the driver's transfer loop, run on a four-worker runtime where every other test runs on two, and account for about 230 lines. Move them to `transfer_driver_async_pause_tests.rs`, which follows the split this directory already uses (`transfer_driver_sync_tests.rs`, `transfer_driver_concurrent_tests.rs`, `transfer_driver_pre_skip_tests.rs`), and lift the three closure-shape aliases (`FetchFut`, `ResolveFut`, `TransferFut`) into `transfer_driver_test_support.rs` so both files share them. That leaves about 990 lines covering data safety, conflict resolution, progress accounting, dest derivation, ordering, and the `Send` guard, with the module doc's coverage map trimmed to match."
@@ -350,7 +354,7 @@
       "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
     },
     "crates/cmdr-operations/src/types/errors.rs": {
-      "lines": 802,
+      "lines": 890,
       "reason": "TODO: `WriteOperationError` is one wire enum (every variant reaches `bindings.ts`), crossing 800 by the `LandsOnItsOwnArchive` variant. Move its accessors (`item_path_of!`, `item_path`, `on_item_instead`, `with_new_files_kept`, and the other `impl WriteOperationError` helpers below the enum, about 150 lines) into `types/errors/accessors.rs` beside `payloads.rs`, leaving the enum and its docs here."
     },
     "crates/cmdr-operations/src/types/events.rs": {

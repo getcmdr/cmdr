@@ -239,8 +239,11 @@ impl WriteOperationError {
             Self::ReadError { .. } | Self::WriteError { .. } | Self::IoError { .. } | Self::SymlinkLoop { .. } => false,
             Self::OriginalsKeptAside { cause, .. }
             | Self::SourceNotRemoved { cause, .. }
+            | Self::FolderStayed {
+                holds_items: false, cause, ..
+            }
             | Self::NewFilesKept { cause, .. } => cause.is_expected_refusal(),
-            Self::SourceNotFound { .. }
+            Self::FolderStayed { holds_items: true, .. } | Self::SourceNotFound { .. }
             | Self::SourceAlreadyAtDestination { .. }
             | Self::DestinationNotFound { .. }
             | Self::DestinationNotAFolder { .. }
@@ -255,6 +258,7 @@ impl WriteOperationError {
             | Self::LandsOnItsOwnArchive { .. }
             | Self::DuplicateSourceNames { .. }
             | Self::SharesItsName { .. }
+            | Self::ItemOutOfReach { .. }
             | Self::NamedLeavesRefused { .. }
             | Self::SourcesSpanVolumes { .. }
             | Self::MountedVolumeInside { .. }

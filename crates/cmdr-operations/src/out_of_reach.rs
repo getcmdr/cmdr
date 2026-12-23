@@ -12,13 +12,13 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::local_disk::ListedNames;
-use super::types::{OutOfReach, OutOfReachItem, OutOfReachItems, SkipCause};
+use super::types::{OutOfReach, OutOfReachItem, OutOfReachItems, SkipCause, WriteOperationError};
 
 /// How many items the completion names per reason; the rest are counted.
 const NAMED: usize = 3;
@@ -280,7 +280,47 @@ pub(crate) async fn out_of_reach_on(
     };
     let runtime = state.scope().host().runtime();
     let asked = runtime.spawn_blocking(move || cmdr_fs::listed_once::out_of_reach(&native));
-    asked.await.unwrap_or_else(|error| Err(std::io::Error::other(error)))
+    asked
+        .await
+        .unwrap_or_else(|error| Err(std::io::Error::other(error.to_string())))
+}
+
+/// What a start that couldn't read its picked `sources` on `volume` reports: the first of them that's
+/// out of reach, by name, else `failure`. For a stop before anything was touched, which is what the
+/// person reads.
+pub(crate) async fn or_picked_out_of_reach(
+    state: &super::state::WriteOperationState,
+    volume: &dyn Volume,
+    sources: &[AppPathBuf],
+    failure: WriteOperationError,
+) -> WriteOperationError {
+    for source in sources.iter().filter(|source| !source.wire().is_ascii()) {
+        if volume.local_path().is_some()
+            && matches!(volume.entry_kind(source).await, Err(VolumeError::NotFound(_)))
+            && matches!(out_of_reach_on(state, volume, source).await, Ok(true))
+        {
+            return WriteOperationError::ItemOutOfReach {
+                path: super::transfer::volume::failed_path_text(source),
+            };
+        }
+    }
+    failure
+}
+
+/// The same for a preview's `failure`, which names the picked item its walk didn't find.
+pub(crate) async fn or_missing_out_of_reach(
+    host: &super::host::EngineHost,
+    failure: WriteOperationError,
+) -> WriteOperationError {
+    let WriteOperationError::SourceNotFound { path } = failure else {
+        return failure;
+    };
+    let missing = cmdr_fs::native_text::os_path(&path).to_path_buf();
+    let asked = (host.runtime()).spawn_blocking(move || cmdr_fs::listed_once::out_of_reach(&missing));
+    match asked.await {
+        Ok(Ok(true)) => WriteOperationError::ItemOutOfReach { path },
+        _ => WriteOperationError::SourceNotFound { path },
+    }
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]

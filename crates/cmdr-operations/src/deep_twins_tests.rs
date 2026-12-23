@@ -409,7 +409,7 @@ async fn a_row_that_vanished_since_its_listing_is_no_look_alike() {
     let row = |name: &str| {
         let path = app_path_of(&share.old().join(name));
         let name = path.file_name().expect("a name").to_owned();
-        cmdr_fs::entry::FileEntry::new(name.into(), path.clone().into(), false, false)
+        cmdr_fs::entry::FileEntry::new(name, path.clone(), false, false)
     };
     let mut rows = vec![row(ROW), row("gone-\u{e9}.txt")];
     let state = share.engine.new_state();
@@ -417,6 +417,43 @@ async fn a_row_that_vanished_since_its_listing_is_no_look_alike() {
     assert_eq!(unreached.len(), 1);
     let left: Vec<_> = rows.iter().map(|row| row.name.wire().into_owned()).collect();
     assert_eq!(left, ["gone-\u{e9}.txt"]);
+}
+
+/// A share that also hides a link back up its own path (#2224): both stay out, each counted once,
+/// and only the pair is among what no path reaches.
+#[test]
+fn a_link_back_up_and_a_pair_each_count_as_one_skip() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under, skip_without_symlinks};
+    if skip_without_symlinks() {
+        return;
+    }
+    for copies in [true, false] {
+        let dir = crate::hidden_loop_tests::share("deep-twins-and-a-loop");
+        let sub = dir.join("album/sub");
+        std::fs::write(sub.join(ROW), b"composed").expect("the reachable one");
+        std::fs::write(sub.join(HIDDEN), b"decomposed").expect("the other one");
+        let _twin = PlayedTwin::of(&sub, HIDDEN, ROW);
+        let _links = hide_links_under(&dir, FolderIds::Kept);
+        let out = TestDir::new("deep-twins-and-a-loop-out");
+        let engine = TestOperations::new();
+        let picked = [dir.join("album")];
+        let events = if copies {
+            let events = Arc::new(CollectorEventSink::new());
+            let (state, config) = (engine.new_state(), WriteOperationConfig::default());
+            crate::transfer::copy::copy_files_with_progress_inner(&*events, "both", &state, &picked, &out, &config)
+                .expect("the copy completes");
+            events
+        } else {
+            run_cross_fs_move(&engine, &picked, &out, ConflictResolution::Stop, "both").expect("the move completes")
+        };
+        let complete = completed(&events);
+        // `a.txt`, `b.txt`, the linked folder's file, and the reachable twin; then the two skips.
+        assert_eq!((complete.files_processed, complete.files_skipped), (6, 2), "{copies}");
+        let said = complete.out_of_reach.expect("it says what stayed");
+        assert_eq!((said.skipped_files, said.folders_kept), (1, u32::from(!copies)));
+        assert_eq!(really_in(&out.join("album/sub")), ["b.txt", ROW]);
+        assert_eq!(std::fs::read(sub.join(HIDDEN)).expect("it stayed"), b"decomposed");
+    }
 }
 
 // Copy and merge.
@@ -809,18 +846,30 @@ async fn a_delete_off_its_dialogs_scan_says_so_too() {
     }
 }
 
-/// Any folder that stays is said, whatever keeps it: here a file that arrived after the scan.
+/// Any folder that stays is said, whatever keeps it: here a file that arrived after the scan. The
+/// refusal names the folder and why, and by then everything else is gone. The volume walker's own:
+/// `delete/folder_stayed.rs`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_delete_never_says_done_over_a_folder_that_stayed() {
     let share = Share::new("deep-twins-delete-newcomer");
+    let sibling = share.picked().join("new");
+    std::fs::create_dir(&sibling).expect("a folder beside it");
+    std::fs::write(sibling.join("gone.txt"), b"x").expect("a file in it");
     let preview = share.previewed("root", ScanPreviewPurpose::Delete).await;
     std::fs::write(share.old().join("arrived.txt"), b"new").expect("a newcomer");
     let events = share.delete_picked("root", Some(preview)).await;
-    assert_eq!(really_in(&share.old()), ["arrived.txt"]);
     assert!(events.complete.lock_ignore_poison().is_empty(), "not done");
     let errors = events.errors.lock_ignore_poison();
-    let error = format!("{:?}", errors.first().expect("it says which folder").error);
-    assert!(error.contains("old"), "{error}");
+    let error = &errors.first().expect("it says which folder").error;
+    assert!(
+        matches!(
+            error,
+            WriteOperationError::FolderStayed { path, holds_items: true, .. } if path.ends_with("letters/old")
+        ),
+        "{error:?}"
+    );
+    assert_eq!(really_in(&share.old()), ["arrived.txt"]);
+    assert!(!sibling.exists(), "the rest went");
 }
 
 /// Picked itself, a file no lookup finds is there all the same, ❌ never "already gone".
@@ -854,12 +903,97 @@ async fn no_delete_or_trash_calls_a_file_no_lookup_finds_already_gone() {
     }
 }
 
+/// Picked itself for a copy, a move, or a compress, it's there all the same, so the refusal says why
+/// it can't be taken, ❌ never that it isn't there.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn no_transfer_says_a_picked_file_no_lookup_finds_is_missing() {
+    let ways = ["copy", "move", "copy to a server", "move to a server", "compress"];
+    for (way, previews) in ways.into_iter().flat_map(|way| [(way, false), (way, true)]) {
+        let share = Share::unreachable("deep-twins-picked-transfer");
+        let server = share.server();
+        let picked = app_path_of(&share.old().join(ROW));
+        let events = Arc::new(CollectorEventSink::new());
+        let sink = Arc::clone(&events) as _;
+        let out = app_path_of(&share.out()).wire().into_owned();
+        let (to, into) = if way.ends_with("server") {
+            ("server", "/".to_string())
+        } else {
+            ("root", out)
+        };
+        let config = VolumeCopyConfig {
+            preview_id: if previews {
+                Some(share.previewing(vec![picked.clone()]).await)
+            } else {
+                None
+            },
+            ..VolumeCopyConfig::default()
+        };
+        let (from, to, sources) = ("root".into(), to.into(), vec![picked]);
+        let engine = &share.engine;
+        let started = if way.starts_with("copy") {
+            engine
+                .start_volume_copy(sink, from, sources, to, into, config, Initiator::User, None)
+                .await
+        } else if way.starts_with("move") {
+            engine
+                .start_volume_move(sink, from, sources, to, into, config, Initiator::User, None)
+                .await
+        } else {
+            let zip = app_path_of(&share.out().join("new.zip")).wire().into_owned();
+            (engine.start_volume_compress(sink, from, sources, to, zip, config, None, Initiator::User)).await
+        };
+        let error = match started {
+            Err(error) => error,
+            Ok(_) => {
+                settled(&events).await;
+                let errors = events.errors.lock_ignore_poison();
+                errors
+                    .first()
+                    .unwrap_or_else(|| panic!("{way}: it stops"))
+                    .error
+                    .clone()
+            }
+        };
+        assert!(
+            matches!(&error, WriteOperationError::ItemOutOfReach { path } if path.ends_with(ROW)),
+            "{way}, previewed {previews}: {error:?}"
+        );
+        share.assert_the_other_one_stayed();
+        assert!(really_in(&share.out()).is_empty(), "{way}");
+        assert!(on_server(&server, "/").await.is_empty(), "{way}");
+    }
+}
+
 impl Share {
     fn assert_not_reported_gone(&self, events: &CollectorEventSink) {
         let picked = app_path_of(&self.picked()).wire().into_owned();
         let reported = events.source_items_done.lock_ignore_poison();
         let last = reported.iter().rfind(|item| item.source_path == picked);
         assert!(last.is_some_and(|item| !item.source_removed), "{last:?}");
+    }
+
+    /// A transfer dialog's scan of `sources`, which finds one missing.
+    async fn previewing(&self, sources: Vec<AppPathBuf>) -> String {
+        let events = Arc::new(CollectorScanPreviewSink::new());
+        let (sink, preview) = (Arc::clone(&events) as _, "preview-missing".to_string());
+        let purpose = ScanPreviewPurpose::Transfer;
+        (self.engine)
+            .start_scan_preview(
+                sink,
+                preview.clone(),
+                sources,
+                "root".into(),
+                50,
+                purpose,
+                OsJunkFiles::Include,
+            )
+            .await
+            .expect("it starts");
+        wait_until_async(PATIENCE, "the preview's scan", move || {
+            !events.errors.lock_ignore_poison().is_empty()
+        })
+        .await;
+        preview
     }
 
     async fn previewed(&self, volume: &str, purpose: ScanPreviewPurpose) -> String {

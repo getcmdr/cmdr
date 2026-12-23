@@ -266,6 +266,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: the same name reaches the same file. The way out is a direct connection, or a
   // rename on the server.
   shares_its_name: { category: 'needs_action', retryHint: false },
+  // No Retry, for the same reason: no lookup finds it the next time either.
+  item_out_of_reach: { category: 'needs_action', retryHint: false },
   source_not_found: { category: 'needs_action', retryHint: false },
   // No Retry: there's nothing left to move, and the identical request meets the same.
   source_already_at_destination: { category: 'needs_action', retryHint: false },
@@ -352,6 +354,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // straight into a conflict with it. Nothing is broken; the one move left is
   // the user's (free the original and delete it), which the suggestion says.
   source_not_removed: { category: 'needs_action', retryHint: false },
+  // No Retry when something is in the folder: it may be new, so the person looks first
+  // (`getErrorDisplayMeta` answers with the CAUSE's for any other reason).
+  folder_stayed: { category: 'needs_action', retryHint: false },
   // Never read: `getErrorDisplayMeta` answers with the CAUSE's, since what
   // stopped the transfer decides whether running it again helps. Here so the
   // map stays complete.
@@ -375,6 +380,7 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
 export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMeta {
   // The kept files don't change why it stopped, so the cause decides.
   if (error.type === 'new_files_kept') return getErrorDisplayMeta(error.cause)
+  if (error.type === 'folder_stayed' && !error.holdsItems) return getErrorDisplayMeta(error.cause)
   // Another app holds the items open (Windows): closing them there lets the same trash
   // through, the same way out as `file_in_use`.
   if (error.type === 'trash_refused' && error.reason === 'inUse') return errorDisplayMetaMap.file_in_use
@@ -714,6 +720,9 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   holds_protected: 'holdsProtected',
   // An agent's move would land something where programs start or private data sits.
   lands_protected: 'landsProtected',
+  // An item picked for a copy, a move, or a compress that its folder lists and no lookup finds.
+  // It says the item is there: "isn't there any more" sent people looking for a file they could see.
+  item_out_of_reach: 'itemOutOfReach',
 }
 
 /** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
@@ -864,6 +873,37 @@ function newFilesKeptMessage(
   }
 }
 
+/**
+ * Builds the message for a permanent delete that ran to its end and left a folder standing.
+ *
+ * It says that the rest is gone, since a delete can't be undone and "Couldn’t delete" alone reads
+ * as if nothing had happened. Why the folder stayed comes first: something is in it, or whatever
+ * refused, whose title and advice then stand.
+ */
+function folderStayedMessage(
+  error: Extract<WriteOperationError, { type: 'folder_stayed' }>,
+  operationType: TransferOperationType,
+  progressAtStop: ProgressAtStop | null,
+): FriendlyErrorMessage {
+  const path = pathHtml(error.path)
+  const rest = w('folderStayed.rest')
+  if (error.holdsItems) {
+    return {
+      title: w('folderStayed.title'),
+      message: joinSentences([w('folderStayed.notEmpty', { path }), rest]),
+      suggestion: w('folderStayed.suggestion'),
+    }
+  }
+  const cause = getUserFriendlyMessage(error.cause, operationType, progressAtStop)
+  // The catch-all's own sentence ("Couldn’t delete the file.") adds nothing to the folder's.
+  const why = error.cause.type === 'io_error' ? [] : [cause.message]
+  return {
+    title: cause.title,
+    message: joinSentences([w('folderStayed.stillThere', { path }), ...why, rest]),
+    suggestion: cause.suggestion,
+  }
+}
+
 /** The line for one group of kept files, or none for a fate that holds no new data. */
 function keptFilesLine(group: StagedLeftovers): string[] {
   const fate = group.fate === 'landsWhenBack' ? 'landing' : group.fate === 'rescued' ? 'rescued' : null
@@ -893,6 +933,8 @@ function causeWrappingMessage(
       return sourceNotRemovedMessage(error, operationType)
     case 'new_files_kept':
       return newFilesKeptMessage(error, operationType, progressAtStop)
+    case 'folder_stayed':
+      return folderStayedMessage(error, operationType, progressAtStop)
     default:
       return null
   }

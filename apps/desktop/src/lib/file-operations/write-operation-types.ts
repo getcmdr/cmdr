@@ -263,6 +263,9 @@ export type WriteOperationError =
   // The folder lists two items under this one name, and a lookup reaches one of
   // them whichever row was picked. Refused before anything is touched.
   | { type: 'shares_its_name'; path: string }
+  // The folder lists the picked item, and no lookup finds it: it's there, and this
+  // computer can't open it by its name. Nothing was touched.
+  | { type: 'item_out_of_reach'; path: string }
   // A transfer that named each item (an approved suggestion) can't honour those
   // names: `reason` says which rule, `path` the item, landing path, or destination
   // it's about. Refused before anything is admitted or written.
@@ -392,6 +395,9 @@ export type WriteOperationError =
   // original that stayed (for a folder, the item inside it that refused), `landedAt`
   // the complete copy, and `cause` what refused the delete, so its own advice survives.
   | { type: 'source_not_removed'; path: string; landedAt: string; cause: WriteOperationError }
+  // A delete took everything it could and the folder at `path` is still there:
+  // `holdsItems` when something is in it, else `cause` says why.
+  | { type: 'folder_stayed'; path: string; holdsItems: boolean; cause: WriteOperationError }
   // The transfer failed, and on its way to stopping it kept new files the person
   // has to know about: complete files waiting for their names until the server is
   // back (`landsWhenBack`), or saved under a ` (recovered)` name because they

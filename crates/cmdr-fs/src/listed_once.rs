@@ -57,7 +57,9 @@ pub fn out_of_reach(path: &Path) -> io::Result<bool> {
     for entry in entries {
         match entry {
             Ok(entry) if entry.file_name_ref() == name => {
-                return match std::fs::symlink_metadata(path) {
+                // As its row names it: on Windows a plain path drops a name's last dot or space, and
+                // such an item isn't out of reach, only out of the caller's.
+                return match crate::dir_read::as_listed(path).symlink_metadata() {
                     Ok(_) => Ok(false),
                     Err(error) if error.kind() == ErrorKind::NotFound => Ok(true),
                     Err(error) => Err(error),
@@ -115,6 +117,19 @@ mod tests {
         let dir = TestDir::new("listed-once-back");
         std::fs::write(dir.join(ROW), b"x").expect("a file");
         assert!(!is_out_of_reach(&dir.join(ROW), &ErrorKind::NotFound.into()));
+    }
+
+    /// Win32 drops a name's last dot off a plain path, so its lookup finds nothing, and the item is
+    /// one the caller has to stop at (#1842), ❌ not a look-alike.
+    #[cfg(windows)]
+    #[test]
+    fn a_name_ending_in_a_dot_is_in_reach() {
+        let dir = TestDir::new("listed-once-dot");
+        let verbatim = std::fs::canonicalize(&*dir).expect("the verbatim form");
+        std::fs::write(verbatim.join("caf\u{e9}."), b"x").expect("a file");
+        let refusal = std::fs::symlink_metadata(dir.join("caf\u{e9}.")).expect_err("the plain path misses it");
+        assert!(!is_out_of_reach(&dir.join("caf\u{e9}."), &refusal));
+        std::fs::remove_file(verbatim.join("caf\u{e9}.")).expect("clean up");
     }
 
     #[test]

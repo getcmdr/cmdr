@@ -36,6 +36,7 @@ use cmdr_operation_log::types::OperationId;
 use super::Operations;
 use super::event_sinks::OperationEventSink;
 use super::manager::OperationManager;
+use super::out_of_reach::or_missing_out_of_reach;
 use super::scan_cache::{ScanOutcome, ScanPreviewState, ScanPreviews};
 use super::scan_watchdog::ScanWatchdog;
 use super::state::WriteOperationState;
@@ -177,6 +178,7 @@ pub(super) async fn await_claimed_preview(
         ScanOutcome::Error(error) => {
             previews.abandon_claim(&preview_id);
             engine.manager().end_scan_wait(operation_id);
+            let error = or_missing_out_of_reach(engine.host(), error).await;
             events.emit_error(WriteErrorEvent::new(operation_id.to_string(), operation_type, error));
             ScanWait::Stopped
         }

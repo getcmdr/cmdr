@@ -1531,8 +1531,8 @@ with it, everything else is done, and the completion names the item and says why
   incoming item stays at its source (the local copy's half: `transfer/copy/unreached_landing.rs`). A folder of that name
   is left out whole and named once.
 - **A delete or move never says "done" over what's left.** The folder pass reports `source_removed: false` for the
-  folders above an unreached item. A folder that stays for no such reason ends a delete with that folder's own typed
-  error, after everything else went (`delete/DETAILS.md`).
+  folders above an unreached item. A folder that stays for no such reason ends a delete as `FolderStayed`, after
+  everything else went (`delete/DETAILS.md`).
 - **The counts**: each unreached or left-out item is one of `files_skipped`, and `OutOfReach::skipped_files` says how
   many of those are these, so no wording calls them "already there". `named` holds the first three per reason.
 - **A sync leaves the step out** (`synchronize/run_out_of_reach.rs`), since its paths come from an earlier comparison: a
@@ -1541,8 +1541,13 @@ with it, everything else is done, and the completion names the item and says why
   run's list (`state/child.rs`), so the one completion names them all.
 - **Compress** packs the reachable file once; into an existing archive too, and a move into one then keeps its
   originals.
-- **Still not covered**: picking a lone unreachable file for a copy or a move says it isn't there; the engine's own dry
-  run, which no dialog asks for, counts the reachable file of a pair twice.
+- **Picked itself for a copy, a move, or a compress, a lone unreachable item is refused as what it is**
+  (`ItemOutOfReach`), ❌ never as missing. Asked only once a start found it missing (`source_entry.rs::refuse_missing`,
+  `or_picked_out_of_reach`, `or_missing_out_of_reach` after a preview), so a pick that's there costs nothing.
+- **Still not covered**: the engine's own dry run, which no dialog asks for, counts the reachable file of a pair twice.
+  A rename or a copy into a zip of a lone unreachable item says it isn't there. A delete that ends on a folder that
+  stayed for another reason doesn't name the items out of reach (the error event has no field for them); its message
+  says only that Cmdr deleted what it could.
 - Cells: `twin_names_tests.rs` (each start, over a pretended listing), `deep_twins_tests.rs` and
   `synchronize/look_alike_tests.rs` (each engine, over `cmdr_fs::testing::PlayedTwin`, a folder that really lists it)
   and, hand-run over a real mount, `mounted_twins_test.rs`.

@@ -1600,6 +1600,12 @@ export const commands = {
        */
       | { type: 'shares_its_name'; path: string }
       /**
+       *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+       *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+       *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+       */
+      | { type: 'item_out_of_reach'; path: string }
+      /**
        *  The names a transfer gave its items one by one can't all be honoured,
        *  so it refused before anything was admitted or written. `reason` says
        *  which rule, and `path` is the item, landing path, or destination that
@@ -2048,6 +2054,21 @@ export const commands = {
           path: string
           // Where the complete copy is.
           landedAt: string
+          cause: WriteOperationError
+        }
+      /**
+       *  A delete took everything it could, and the folder at `path` is still there: the first one
+       *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+       *  this was reported, which is what the message has to say beside why the folder stayed.
+       */
+      | {
+          type: 'folder_stayed'
+          path: string
+          /**
+           *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+           *  `cause` says why, and keeps its own advice.
+           */
+          holdsItems: boolean
           cause: WriteOperationError
         }
       /**
@@ -32490,6 +32511,12 @@ export type WriteOperationError =
    */
   | { type: 'shares_its_name'; path: string }
   /**
+   *  An item picked for a copy, a move, or a compress whose folder lists it while no lookup finds
+   *  it (`out_of_reach.rs`): it's there, and this computer can't open it by its name. ❌ Never
+   *  [`SourceNotFound`](Self::SourceNotFound), which would call it gone. Nothing was touched.
+   */
+  | { type: 'item_out_of_reach'; path: string }
+  /**
    *  The names a transfer gave its items one by one can't all be honoured,
    *  so it refused before anything was admitted or written. `reason` says
    *  which rule, and `path` is the item, landing path, or destination that
@@ -32938,6 +32965,21 @@ export type WriteOperationError =
       path: string
       // Where the complete copy is.
       landedAt: string
+      cause: WriteOperationError
+    }
+  /**
+   *  A delete took everything it could, and the folder at `path` is still there: the first one
+   *  that wouldn't go, the deepest where several do. The rest of the delete ran to its end before
+   *  this was reported, which is what the message has to say beside why the folder stayed.
+   */
+  | {
+      type: 'folder_stayed'
+      path: string
+      /**
+       *  The folder isn't empty: something arrived in it after the delete looked. Otherwise
+       *  `cause` says why, and keeps its own advice.
+       */
+      holdsItems: boolean
       cause: WriteOperationError
     }
   /**

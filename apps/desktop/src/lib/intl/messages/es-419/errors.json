@@ -823,6 +823,18 @@
   "@errors.write.landsProtected.message": {
     "sourceHash": "11c9145"
   },
+  "errors.write.itemOutOfReach.title": "Esta computadora no puede abrir ese elemento",
+  "@errors.write.itemOutOfReach.title": {
+    "sourceHash": "a2d720b"
+  },
+  "errors.write.itemOutOfReach.message": "El elemento {path} está ahí, pero esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual. No se cambió nada.",
+  "@errors.write.itemOutOfReach.message": {
+    "sourceHash": "bfddcdb"
+  },
+  "errors.write.folderStayed.rest": "Cmdr eliminó todo lo demás que pudo.",
+  "@errors.write.folderStayed.rest": {
+    "sourceHash": "413ef7f"
+  },
   "errors.write.newDataKeptAt.title": "Tu archivo nuevo quedó con otro nombre",
   "@errors.write.newDataKeptAt.title": {
     "sourceHash": "1c51b7d"
