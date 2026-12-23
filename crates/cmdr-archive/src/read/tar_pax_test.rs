@@ -287,6 +287,27 @@ async fn records_count_without_the_ustar_magic() {
     assert_eq!(archive.read("by gnu").await.as_deref(), Ok(b"more".as_slice()));
 }
 
+/// Solaris tar's pax headers have a kind of their own, `X`, which `tar -x` reads as
+/// the standard's `x`.
+#[tokio::test]
+async fn a_solaris_pax_header_counts_like_any_other() {
+    let tar = tar_of(&[
+        member(
+            b'X',
+            "pax",
+            "",
+            super::super::tar_fixtures::pax_records(&[("path", b"by X"), ("size", b"8")]),
+        ),
+        file("short", "contents").claims(0),
+        file("next", "next"),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        assert_eq!(archive.read("by X").await.as_deref(), Ok(b"contents".as_slice()));
+        assert_eq!(archive.read("next").await.as_deref(), Ok(b"next".as_slice()));
+    }
+}
+
 /// An empty path record names nothing, so the header's name holds.
 #[tokio::test]
 async fn an_empty_path_record_leaves_the_headers_name() {

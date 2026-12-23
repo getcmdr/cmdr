@@ -204,6 +204,23 @@ async fn a_map_a_record_is_missing_from_or_a_version_nobody_knows_fails_the_file
     }
 }
 
+/// star's and Solaris's spellings, which nothing here reads: known for what they are,
+/// ❌ never read as they're stored.
+#[tokio::test]
+async fn a_sparse_file_in_a_spelling_nobody_reads_here_fails() {
+    let tar = tar_of(&[
+        file("sun", "contents").records(&[("SUN.holesdata", b" 0 512 4096 ")]),
+        file("star", "contents").records(&[("SCHILY.realsize", b"4096")]),
+        file("whole", "contents").records(&[("SCHILY.realsize", b"8")]),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        archive.assert_unreadable("sun");
+        archive.assert_unreadable("star");
+        assert_eq!(archive.read("whole").await.as_deref(), Ok(b"contents".as_slice()));
+    }
+}
+
 /// Version 1.0, whose map comes with the data.
 fn with_data(name: &str, size: &str, data: impl AsRef<[u8]>) -> Member {
     file(name, data).records(&[
@@ -255,7 +272,7 @@ fn a_claimed_number_of_pieces_costs_no_memory() {
         ("GNU.sparse.minor", b"0"),
         ("GNU.sparse.realsize", b"8"),
     ]));
-    let headers = SparseHeaders::in_pax(&records).expect("sparse");
+    let headers = SparseHeaders::in_pax(&records, 512).expect("sparse");
     let map = headers.read_map(512, &mut data.as_slice(), &mut SegmentBudget::for_archive());
     assert!(matches!(map, Err(ArchiveError::TooLarge(_))));
 }
@@ -265,7 +282,7 @@ fn the_pieces_of_all_an_archives_files_count_together() {
     let mut budget = SegmentBudget(3);
     let mut read = |map: &[u8]| {
         let records = PaxRecords::new(pax_records(&[("GNU.sparse.size", b"1024"), ("GNU.sparse.map", map)]));
-        let headers = SparseHeaders::in_pax(&records).expect("sparse");
+        let headers = SparseHeaders::in_pax(&records, 1024).expect("sparse");
         headers.read_map(1024, &mut std::io::empty(), &mut budget)
     };
     assert!(matches!(read(b"0,512,512,512"), Ok(Some(_))));
