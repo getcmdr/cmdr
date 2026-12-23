@@ -61,8 +61,8 @@ struct Contents {
 /// of its own (pax tars may) gives it to every name it shares, unless the file
 /// already has as much.
 ///
-/// Names compare as the archive spells them, cleaned like every entry's: ❗ in
-/// their own bytes, before they're decoded, since two files whose names decode
+/// Names compare as the archive spells them ([`path_key`]): ❗ in their own bytes,
+/// before they're decoded, since two files whose names decode
 /// alike are told apart only there, and one of them is numbered afterwards. So
 /// this runs BEFORE `decode_names`.
 pub(super) fn resolve(
@@ -155,29 +155,19 @@ pub(super) fn resolve(
     }
 }
 
-/// What `name` compares as: the path the tree cleans it to, or `None` when it
-/// takes no such name. One that isn't UTF-8 stays in its own bytes, without the
-/// parts that name no folder (`./photo.jpg` is `photo.jpg`). The two kinds never
-/// meet: cleaning leaves bytes that aren't UTF-8 as such.
+/// What `name` compares as: its own bytes, without the parts that name no folder
+/// (`./photo.jpg` is `photo.jpg`), or `None` when the tree takes no such name. ❗ Not
+/// the path the tree cleans it to: that reads a `\` as a `/`, which makes one name of
+/// two files a Unix tar keeps apart.
 fn path_key(name: &[u8]) -> Option<Vec<u8>> {
-    match std::str::from_utf8(name) {
-        Ok(text) => accepted(text).map(String::into_bytes),
-        Err(_) => {
-            accepted(&String::from_utf8_lossy(name))?;
-            let parts: Vec<&[u8]> = name
-                .split(|byte| *byte == b'/')
-                .filter(|part| !part.is_empty() && *part != b".")
-                .collect();
-            Some(parts.join(&b'/'))
-        }
-    }
-}
-
-fn accepted(name: &str) -> Option<String> {
-    match sanitize_entry_name(name) {
-        SanitizedName::Accepted(path) => Some(path),
-        SanitizedName::Quarantined(_) => None,
-    }
+    let SanitizedName::Accepted(_) = sanitize_entry_name(&String::from_utf8_lossy(name)) else {
+        return None;
+    };
+    let parts: Vec<&[u8]> = name
+        .split(|byte| *byte == b'/')
+        .filter(|part| !part.is_empty() && *part != b".")
+        .collect();
+    Some(parts.join(&b'/'))
 }
 
 /// The biggest file a one-pass extract holds in memory to hand out under more

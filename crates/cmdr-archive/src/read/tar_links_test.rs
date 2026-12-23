@@ -373,6 +373,37 @@ async fn a_link_finds_the_right_one_of_two_files_whose_names_decode_alike() {
     }
 }
 
+/// On Unix a `\` is a letter like any other, so these are two files, and the tree's
+/// reading of it as a `/` can't decide which one a link means (`tar -x`, GNU tar
+/// 1.35 and bsdtar 3.7.2 on Linux, run on 2026-12-23).
+#[tokio::test]
+async fn a_link_tells_a_backslash_in_a_name_from_a_folder() {
+    let tar = tar_of(&[
+        file("a\\b", "one"),
+        file("a/b", "two"),
+        link("to-one", "a\\b"),
+        link("to-two", "./a//b"),
+        link("to-none", "a\\c"),
+        file("a/c", "too late"),
+        link("to-c", "a\\c"),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        assert_eq!(
+            archive.read("to-one").await.as_deref(),
+            Ok(b"one".as_slice()),
+            "{codec:?}"
+        );
+        assert_eq!(
+            archive.read("to-two").await.as_deref(),
+            Ok(b"two".as_slice()),
+            "{codec:?}"
+        );
+        archive.assert_unreadable("to-none");
+        archive.assert_unreadable("to-c");
+    }
+}
+
 /// GNU tar leaves a link's xattrs out: they're on the file, which is one file.
 #[tokio::test]
 async fn a_link_wears_its_files_xattrs_when_the_tar_leaves_them_out() {

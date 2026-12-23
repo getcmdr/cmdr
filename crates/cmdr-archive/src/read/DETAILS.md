@@ -760,10 +760,11 @@ tar 1.35 and bsdtar 3.7.2 on Linux, run on hand-made tars, 2026-12-23):
   sanitizer refuses. Then it's `Unreadable::LeadsNowhere`: it lists with no size, and a read is `Corrupt`, which a copy
   words as a damaged entry and pins on the link's path. `None` also routes it to the per-file read in a folder copy,
   whose OPEN fails. ❌ Never size 0: a destination may write an empty file without reading a byte.
-- **Names compare in the archive's own bytes, before `decode_names`** (`path_key`): cleaned by the sanitizer when
-  they're UTF-8, else minus their empty and `.` parts. A tool writes a file's name and a link to it in the same bytes,
-  and two files whose names decode alike are told apart only there (one is numbered `é (1).txt` right after). The link
-  name isn't put to the encoding's vote: the target's own name already is.
+- **Names compare in the archive's own bytes, before `decode_names`** (`path_key`): minus their empty and `.` parts, and
+  ❌ not as the sanitizer cleans them, since it reads a `\` as a `/` and so makes one of `a\b` and `a/b`. A tool writes
+  a file's name and a link to it in the same bytes, and two files whose names decode alike are told apart only there
+  (one is numbered `é (1).txt` right after). The link name isn't put to the encoding's vote: the target's own name
+  already is.
 - **A link may carry data** (POSIX 2001 pax; cpio's habit of storing it with a later name). It becomes the contents of
   every name sharing the file, as bsdtar extracts it. GNU tar ignores such data.
 - **A size with no data behind it** is what POSIX 1988 asked writers for. The `tar` crate takes a size at its word and
