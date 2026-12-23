@@ -126,6 +126,8 @@ mod entry_names_tests;
 #[cfg(test)]
 mod move_into_stop_tests;
 #[cfg(test)]
+mod move_out_links_tests;
+#[cfg(test)]
 mod move_out_tests;
 #[cfg(test)]
 mod own_archive_tests;

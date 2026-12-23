@@ -28,7 +28,7 @@ use super::super::reader::{CHUNK_SIZE, ChunkTx};
 use super::checksum::Verifier;
 use super::crypto::{self, BLOCK, CipherKey, KeyRing};
 use super::decode::{self, Codec, Unpacker};
-use super::entry::{Encryption, Entry, Kind};
+use super::entry::{Encryption, Entry, Kind, Method};
 use super::packed::Packed;
 use super::v5::ENCRYPTION_TWEAKED;
 use super::vint::corrupt;
@@ -37,7 +37,7 @@ use super::volumes::Parts;
 /// What reading one entry streams.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum Plan {
-    /// A link that extracts to nothing: zero bytes.
+    /// A link, which has no bytes: the index refuses to open one before this.
     Nothing,
     /// The data of the LAST entry in `run` (the entry itself, or a hard link's
     /// target). `run` is what one decoder unpacks to get there, in archive
@@ -62,6 +62,23 @@ pub(super) fn plan(entries: &[Entry], index: usize, has_password: bool) -> Resul
         Kind::HardLink(Some(target)) => data_plan(entries, target, has_password),
         Kind::File => data_plan(entries, index, has_password),
     }
+}
+
+/// What reading the target of the RAR 4 link at `index` streams: its own stored
+/// data. A link is never part of a solid group, which holds regular files alone.
+pub(super) fn link_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
+    let entry = entries
+        .get(index)
+        .ok_or_else(|| corrupt("an entry index out of range"))?;
+    if entry.method != Method::Stored {
+        return Err(ArchiveError::Unsupported("a compressed RAR link".to_string()));
+    }
+    servable_size(entry, true, has_password)?;
+    stored_fits(entry)?;
+    Ok(Plan::Data {
+        run: vec![index],
+        codec: None,
+    })
 }
 
 fn data_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan, ArchiveError> {
@@ -106,21 +123,28 @@ fn data_plan(entries: &[Entry], index: usize, has_password: bool) -> Result<Plan
     // promised. Of unknown size, plain stored data is its packed bytes;
     // encrypted, the padding past the file can't be told apart.
     if codec.is_none() {
-        let fits = match (entry.size, &entry.encryption) {
-            (Some(size), None) => entry.packed_size == size,
-            (Some(size), Some(_)) => entry.packed_size >= size && entry.packed_size - size < BLOCK as u64,
-            (None, None) => true,
-            (None, Some(_)) => {
-                return Err(ArchiveError::Unsupported(
-                    "an encrypted stored RAR entry of unknown size".to_string(),
-                ));
-            }
-        };
-        if !fits {
-            return Err(corrupt("a stored entry whose packed and unpacked sizes differ"));
-        }
+        stored_fits(entry)?;
     }
     Ok(Plan::Data { run, codec })
+}
+
+/// Refuses a stored entry whose packed bytes can't be the file its size promises.
+fn stored_fits(entry: &Entry) -> Result<(), ArchiveError> {
+    let fits = match (entry.size, &entry.encryption) {
+        (Some(size), None) => entry.packed_size == size,
+        (Some(size), Some(_)) => entry.packed_size >= size && entry.packed_size - size < BLOCK as u64,
+        (None, None) => true,
+        (None, Some(_)) => {
+            return Err(ArchiveError::Unsupported(
+                "an encrypted stored RAR entry of unknown size".to_string(),
+            ));
+        }
+    };
+    if fits {
+        Ok(())
+    } else {
+        Err(corrupt("a stored entry whose packed and unpacked sizes differ"))
+    }
 }
 
 /// The unpacked size of a run member (`None` for the entry being read when its

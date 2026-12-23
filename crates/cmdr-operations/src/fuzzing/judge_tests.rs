@@ -399,8 +399,8 @@ fn a_move_into_a_zip_whose_source_stays_says_so() {
 /// lands, so this is the same shape on a share that refuses renames: SFTP A
 /// (renames refused, behind an outage) holds `/box.zip`, and its `/album` and
 /// `/a` move out to SMB B's `/inbox` under Stop answered Overwrite, with a
-/// session blip at call 31 (28 as found, before a remote archive's source asked its
-/// parent for a held handle), the stat that reads what the swap's refused move
+/// session blip at call 32 (28 as found, before a remote archive's source asked its
+/// parent for a held handle, and a copy asked which picks are links), the stat that reads what the swap's refused move
 /// aside left. That failed stat read as "can't tell", leaving the uploaded
 /// temp to whatever swept it (on S3, nothing did: clause 8). The swap now
 /// waits the blip out and asks the aside again, meets the same refusal with
@@ -410,7 +410,7 @@ fn a_move_into_a_zip_whose_source_stays_says_so() {
 #[test]
 fn a_zip_edit_whose_swap_is_refused_after_a_blip_takes_its_temp_away() {
     let program = Program::decode(&[
-        0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x1f,
+        0x02, 0x42, 0x02, 0x01, 0x00, 0x4a, 0x9f, 0x24, 0x35, 0x5a, 0x0e, 0x11, 0x06, 0x20,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -486,7 +486,7 @@ fn an_archive_moved_into_an_archive_keeps_its_entries_and_trips_clause_5_when_th
 
 /// The S3 move-out finding, as found: S3 A (behind an outage) holds
 /// `/box.zip`, and three of its entries move out to Local B's `/album/inner`
-/// under `OverwriteSmaller`, with the session gone at call 40 (36 as found), after the swap
+/// under `OverwriteSmaller`, with the session gone at call 41 (36 as found), after the swap
 /// set the original archive aside. The name stays empty, the original whole
 /// only at its aside for the share's return, and the failure said only "lost
 /// the connection": the person couldn't find their archive. It now names the
@@ -494,7 +494,7 @@ fn an_archive_moved_into_an_archive_keeps_its_entries_and_trips_clause_5_when_th
 #[test]
 fn a_move_out_of_a_zip_whose_session_goes_mid_swap_names_the_original_at_its_aside() {
     let program = Program::decode(&[
-        0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x28,
+        0x02, 0x44, 0x00, 0x00, 0x00, 0x5a, 0x38, 0xf6, 0x45, 0x0b, 0x46, 0x08, 0x07, 0x29,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);
@@ -526,7 +526,7 @@ fn a_move_out_of_a_zip_whose_session_goes_mid_swap_names_the_original_at_its_asi
 #[test]
 fn a_move_into_a_zip_whose_session_goes_mid_swap_keeps_its_dest_only_entries_at_the_named_aside() {
     let program = Program::decode(&[
-        0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x09, 0x04, 0x05, 0x0a, 0x12,
+        0x01, 0x42, 0x00, 0x00, 0x00, 0x53, 0x20, 0xbf, 0x44, 0x00, 0x0b, 0x03, 0x11, 0x0a, 0x04, 0x05, 0x0a, 0x12,
         0x00, 0x00, 0x25, 0x34, 0x46, 0x14, 0x00, 0x00, 0x40, 0x30, 0x5b, 0x02, 0x00, 0x00, 0xc2, 0x80, 0x1c, 0x00,
         0x00, 0x00, 0x43, 0x81, 0x31, 0x10, 0x07, 0x1e,
     ]);
@@ -589,7 +589,7 @@ fn a_cross_type_overwrite_whose_aside_cant_be_classified_keeps_it_for_the_next_s
 /// The nightly lane's clause-5 finding (#881), shrunk: SFTP A (behind an
 /// outage) holds `/box.zip`, and its `Notes.txt`, `café.txt` (NFD), and
 /// `notes.txt` move out to Local B's root under `OverwriteSmaller`, with the
-/// session gone at call 32 (30 as found), after the swap set the original aside. Only
+/// session gone at call 33 (30 as found), after the swap set the original aside. Only
 /// `Notes.txt` lands: B's same-named `café.txt` and `notes.txt` are bigger, so
 /// those two stay in the archive, which now sits whole only at the aside the
 /// failure names (#1697). Clause 5 finds a source that didn't land there, as
@@ -597,7 +597,7 @@ fn a_cross_type_overwrite_whose_aside_cant_be_classified_keeps_it_for_the_next_s
 #[test]
 fn a_move_out_of_a_zip_whose_session_goes_mid_swap_keeps_its_skipped_entries_at_the_named_aside() {
     let program = Program::decode(&[
-        0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x20,
+        0x01, 0x42, 0x00, 0x00, 0x00, 0x32, 0x35, 0x30, 0x35, 0x31, 0x04, 0x03, 0x07, 0x21,
     ]);
     let ran = run_program(&program);
     let transfer = transfer_of(&ran);

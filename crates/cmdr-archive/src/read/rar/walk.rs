@@ -14,6 +14,7 @@ use jiff::tz::TimeZone;
 use zeroize::Zeroizing;
 
 use super::super::error::ArchiveError;
+use super::super::links::LinkTarget;
 use super::super::name::{SanitizedName, sanitize_entry_name};
 use super::super::raw::{MAX_PATH_BYTES, PathBudget};
 use super::super::source::ArchiveByteSource;
@@ -698,11 +699,18 @@ fn v5_entry(
     found: &mut Collector,
 ) -> Entry {
     let kind = match &file.redirection {
-        Some(link) if link.kind == RedirectionKind::Symlink => Kind::Symlink,
-        Some(link) => Kind::HardLink(found.resolve_link(&link.target)),
+        Some(link) => match link.kind {
+            RedirectionKind::Symlink | RedirectionKind::WindowsLink => Kind::Symlink,
+            RedirectionKind::HardLink => Kind::HardLink(found.resolve_link(&link.target)),
+        },
         None if file.is_dir => Kind::Dir,
         None => Kind::File,
     };
+    let link_target = file.redirection.as_ref().and_then(|link| match link.kind {
+        RedirectionKind::Symlink => Some(LinkTarget::of_bytes(&link.target)),
+        RedirectionKind::WindowsLink => Some(windows_target(&link.target)),
+        RedirectionKind::HardLink => None,
+    });
     // Only a Unix host records POSIX permission bits; setuid, setgid, and
     // sticky never travel out of an untrusted archive.
     let mode = match file.host_os {
@@ -712,6 +720,7 @@ fn v5_entry(
     Entry {
         name: v5::decode_name(&file.name),
         kind,
+        link_target,
         size: file.unpacked_size,
         segments: vec![Segment::first(volume, data_start, data_size)],
         packed_size: data_size,
@@ -727,6 +736,22 @@ fn v5_entry(
         modified: file.mtime,
         mode,
     }
+}
+
+/// The target of a link made on Windows: a relative one with `/` for its `\`, as every
+/// system reads. One that starts at a root (`C:\x`, `\x`, a junction's `\??\C:\x`)
+/// names a place on that PC and nowhere else, so it's unreadable, ❌ never a link to
+/// a file called `C:\x`.
+fn windows_target(target: &[u8]) -> LinkTarget {
+    let from_a_root = target.first().is_some_and(|byte| matches!(byte, b'\\' | b'/')) || target.get(1) == Some(&b':');
+    if from_a_root {
+        return LinkTarget::Unreadable;
+    }
+    let slashed: Vec<u8> = target
+        .iter()
+        .map(|byte| if *byte == b'\\' { b'/' } else { *byte })
+        .collect();
+    LinkTarget::of_bytes(&slashed)
 }
 
 /// Turns a RAR 4 file header into a version-neutral entry, reading its DOS time
@@ -747,6 +772,12 @@ fn v4_entry(
     Entry {
         name: file.name,
         kind,
+        // Its data is the target, which `rar` never compresses.
+        link_target: (kind == Kind::Symlink).then_some(if file.stored {
+            LinkTarget::InData
+        } else {
+            LinkTarget::Unreadable
+        }),
         size: Some(file.unpacked_size),
         segments: vec![Segment::first(volume, data_start, data_size)],
         packed_size: data_size,

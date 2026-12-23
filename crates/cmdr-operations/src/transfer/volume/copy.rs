@@ -750,7 +750,9 @@ pub async fn copy_volumes_with_progress(
     // runs at all. Both are decided before Phase 0.6 because the destination
     // pre-check index below is only worth building for the concurrent path.
     let concurrency = transfer_concurrency(&*source_volume, &*dest_volume);
-    let use_concurrent_path = source_paths.len() >= 3 && concurrency > 1;
+    // ❗ A source whose links land last takes the serial driver whatever its width: that's
+    // the one that holds them back and makes them (`links_last.rs`).
+    let use_concurrent_path = source_paths.len() >= 3 && concurrency > 1 && !source_volume.links_land_last();
     // The operation's ONE file-copy window, shared by every merge walker under
     // either driver. It is what makes `network.smbConcurrency` mean something
     // for the commonest copy there is — one folder, selected in a pane, which

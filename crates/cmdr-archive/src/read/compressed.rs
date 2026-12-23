@@ -123,7 +123,7 @@ pub(super) fn parse(
     let entry = RawEntry {
         name,
         is_dir: false,
-        is_symlink: false,
+        link: None,
         size: header.size,
         compressed_size: source.size(),
         modified,

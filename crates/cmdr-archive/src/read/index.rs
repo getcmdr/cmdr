@@ -30,6 +30,7 @@ use super::compressed::OuterFile;
 use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
+use super::links::{LinkTarget, TargetsInData};
 use super::name::{QuarantineReason, SanitizedName, sanitize_entry_name};
 use super::raw::{PathBudget, RawEntry, TreeLimits, held_name};
 use super::reader::ArchiveEntryReader;
@@ -236,6 +237,22 @@ impl EntryStore {
         }
     }
 
+    /// Opens the data of the link at `inner`, which is its target: a zip's or a RAR 4's
+    /// ([`LinkTarget::InData`]). A 7z's are read together ([`super::links`]).
+    pub(super) fn open_link_data(
+        &self,
+        inner: &str,
+        length: Option<u64>,
+        source: Arc<dyn ArchiveByteSource>,
+        password: Option<&str>,
+        runtime: &Runtime,
+    ) -> Result<ArchiveEntryReader, ArchiveError> {
+        match self {
+            EntryStore::Rar(store) => store.open_link_data(inner, source, password, runtime),
+            _ => self.open_read(inner, length, source, password, runtime),
+        }
+    }
+
     /// Spawns the one-pass subtree producer for this store's format over
     /// `source`, emitting every file in `wanted` (inner path → the member the
     /// tree describes) in archive order (see [`super::extract`]).
@@ -245,7 +262,7 @@ impl EntryStore {
     /// [`Volume::extraction_is_sequential`](cmdr_fs::volume::Volume::extraction_is_sequential)),
     /// so an empty stream is the correct defensive fallback. The producer runs on
     /// `runtime`'s blocking pool, detached: it ends when the reader drops.
-    fn spawn_subtree_extract(
+    pub(super) fn spawn_subtree_extract(
         &self,
         source: Arc<dyn ArchiveByteSource>,
         wanted: HashMap<String, SubtreeMember>,
@@ -282,6 +299,7 @@ pub(super) struct BuiltIndex<H> {
     files: HashMap<Arc<str>, H>,
     held_xattrs: HashMap<String, Vec<Xattr>>,
     lazy_sidecars: HashMap<String, LazySidecar>,
+    link_targets: HashMap<Arc<str>, LinkTarget>,
 }
 
 impl<H> BuiltIndex<H> {
@@ -295,6 +313,8 @@ impl<H> BuiltIndex<H> {
             has_encrypted: self.has_encrypted,
             held_xattrs: self.held_xattrs,
             lazy_sidecars: self.lazy_sidecars,
+            link_targets: self.link_targets,
+            targets_in_data: TargetsInData::new(),
             store: wrap(self.files),
         }
     }
@@ -321,6 +341,10 @@ pub struct ArchiveIndex {
     /// A zip item's `__MACOSX` sidecar, by the item's inner path, read when the
     /// item is copied ([`Self::item_xattrs`]).
     lazy_sidecars: HashMap<String, LazySidecar>,
+    /// Where each link points, as far as the parse knows ([`Self::link_target`]).
+    link_targets: HashMap<Arc<str>, LinkTarget>,
+    /// The targets a 7z keeps as data, once they've been read.
+    targets_in_data: TargetsInData,
     /// The per-format read handles for readable (non-directory) entries, and
     /// for each lazy sidecar.
     store: EntryStore,
@@ -514,6 +538,9 @@ impl ArchiveIndex {
         if node.is_dir {
             return Err(ArchiveError::IsADirectory(key.to_string()));
         }
+        if node.is_symlink {
+            return Err(ArchiveError::IsALink(key.to_string()));
+        }
         // ❗ Only a node opens: a sidecar's handle sits in the store too, keyed
         // by its hidden path, and must stay as unreachable as it is unlisted.
         let length = self.store.declared_length(node.size);
@@ -581,6 +608,29 @@ impl ArchiveIndex {
                 }
             }
         })
+    }
+
+    /// What the parse knows of where the link node at `path` points.
+    pub(super) fn held_link_target(&self, path: &str) -> Option<&LinkTarget> {
+        self.link_targets.get(path)
+    }
+
+    /// The per-format read handles.
+    pub(super) fn store(&self) -> &EntryStore {
+        &self.store
+    }
+
+    /// What [`Self::link_target`] read from a 7z's data.
+    pub(super) fn targets_in_data(&self) -> &TargetsInData {
+        &self.targets_in_data
+    }
+
+    /// Every link whose target is its data, with that data's size.
+    pub(super) fn links_in_data(&self) -> impl Iterator<Item = (&str, u64)> {
+        self.link_targets
+            .iter()
+            .filter(|(_, target)| **target == LinkTarget::InData)
+            .filter_map(|(path, _)| Some((&**path, self.nodes.get(path)?.size?)))
     }
 
     /// Whether the item at `inner_path` carries xattrs from a sidecar or a pax
@@ -686,9 +736,9 @@ impl ArchiveIndex {
     /// files and folders; overlaps are served once), decoding the archive stream a
     /// single time (see [`super::extract`]): each solid group, folder, or stream
     /// decodes once, through its last wanted member, in ARCHIVE order, and the
-    /// decode stops after the last one. Yields each FILE member (files +
-    /// symlinks); the directory structure is NOT yielded, the caller creates it
-    /// from the tree.
+    /// decode stops after the last one. Yields each FILE member; the directory
+    /// structure and the links are NOT yielded, the caller creates them from the
+    /// tree ([`Self::link_target`]).
     ///
     /// The set of wanted files (with their tree sizes, so they match the copy
     /// scan totals, and their tree dates) is computed here from the parsed tree,
@@ -712,6 +762,10 @@ impl ArchiveIndex {
         let mut wanted: HashMap<String, SubtreeMember> = HashMap::new();
         for root in roots {
             for (path, node) in self.files_under(normalize_lookup(root)) {
+                // A link has no bytes to yield ([`Self::link_target`]).
+                if node.is_symlink {
+                    continue;
+                }
                 let Some(size) = self.store.declared_length(node.size) else {
                     return SubtreeExtractReader::failed(self.store.unsized_member_error(path));
                 };
@@ -797,6 +851,7 @@ pub(super) fn build_index_within<H>(
     let mut sidecar_handles: HashMap<Arc<str>, H> = HashMap::new();
     let mut lazy_sidecars: HashMap<String, LazySidecar> = HashMap::new();
     let mut held = HeldXattrs::default();
+    let mut link_targets: HashMap<Arc<str>, LinkTarget> = HashMap::new();
     for (path, role, raw, handle) in accepted {
         match role {
             EntryRole::MacosxSidecar(target) => {
@@ -826,7 +881,7 @@ pub(super) fn build_index_within<H>(
                     path: path.clone(),
                     facts: NodeFacts {
                         is_dir: raw.is_dir,
-                        is_symlink: raw.is_symlink,
+                        is_symlink: raw.link.is_some(),
                         size: if raw.is_dir { None } else { raw.size },
                         compressed_size: if raw.is_dir { None } else { Some(raw.compressed_size) },
                         modified: raw.modified,
@@ -835,7 +890,12 @@ pub(super) fn build_index_within<H>(
                     },
                 });
                 if !raw.is_dir {
-                    // Later duplicate wins (some archives carry repeat names).
+                    // Later duplicate wins (some archives carry repeat names), and a
+                    // file takes an earlier link's target with it.
+                    match raw.link {
+                        Some(target) => link_targets.insert(path.clone(), target),
+                        None => link_targets.remove(&path),
+                    };
                     files.insert(path, handle);
                 }
             }
@@ -847,6 +907,7 @@ pub(super) fn build_index_within<H>(
     // ancestor) must not stay readable via `open_read`: keep a handle only for
     // paths that ended up as real file nodes.
     files.retain(|path, _| nodes.get(path).is_some_and(|node| !node.is_dir));
+    link_targets.retain(|path, _| nodes.get(path).is_some_and(|node| node.is_symlink));
     // A sidecar matters only beside an item the tree holds.
     lazy_sidecars.retain(|target, _| nodes.contains_key(target.as_str()));
     for sidecar in lazy_sidecars.values() {
@@ -864,6 +925,7 @@ pub(super) fn build_index_within<H>(
         files,
         held_xattrs,
         lazy_sidecars,
+        link_targets,
     })
 }
 

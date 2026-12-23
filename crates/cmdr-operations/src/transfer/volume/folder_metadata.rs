@@ -83,6 +83,16 @@ impl FolderMetadata {
         self.folders.push(FilledFolder { dest, source, dates });
     }
 
+    /// Where the noted folders landed.
+    pub(super) fn destinations(&self) -> Vec<AppPathBuf> {
+        self.folders.iter().map(|folder| folder.dest.clone()).collect()
+    }
+
+    /// Leaves the folder at `dest` as it is.
+    pub(super) fn forget(&mut self, dest: &AppPath) {
+        self.folders.retain(|folder| *folder.dest != *dest);
+    }
+
     /// Puts every noted folder's metadata on `dest_volume`, deepest first: its
     /// dates, and what `source_volume` says the source folder carries. Counts
     /// what each folder arrives without, of what it had worth keeping.

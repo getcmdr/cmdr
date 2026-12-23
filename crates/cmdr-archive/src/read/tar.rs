@@ -31,6 +31,7 @@ use cmdr_fs::rt::Runtime;
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
 use super::format::TarCodec;
+use super::links::LinkTarget;
 use super::name::MAX_ENTRY_PATH_BYTES;
 use super::name_decode::{UndecodedName, decode_names};
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, XattrBudget};
@@ -231,10 +232,21 @@ pub(super) fn parse(
         paths.take(name.len())?;
         let is_symlink = entry_type.is_symlink();
         let is_link = entry_type.is_hard_link();
+        let named = |entry: &tar::Entry<'_, TarInput>| {
+            records
+                .get("linkpath")
+                .map(<[u8]>::to_vec)
+                .or_else(|| entry.link_name_bytes().map(Cow::into_owned))
+        };
+        // ❗ A damaged record may have been the target, so what the header's own field
+        // says then is a guess, and cut off at 100 bytes.
+        let link = is_symlink.then(|| match named(&entry) {
+            Some(target) if !records.is_damaged() => LinkTarget::of_bytes(&target),
+            _ => LinkTarget::Unreadable,
+        });
+        paths.take(link.as_ref().map_or(0, LinkTarget::held_bytes))?;
         if is_link {
-            let in_header = entry.link_name_bytes();
-            let target = records.get("linkpath").or(in_header.as_deref());
-            let link = HardLink::new(out.len(), target.map(until_nul));
+            let link = HardLink::new(out.len(), named(&entry).as_deref().map(until_nul));
             paths.take(link.target_len())?;
             links.push(link);
         }
@@ -281,7 +293,7 @@ pub(super) fn parse(
             RawEntry {
                 name,
                 is_dir,
-                is_symlink,
+                link,
                 size: data.is_ok().then_some(size),
                 // Tar stores no compressed per-entry size; report what it holds.
                 compressed_size: if is_dir { 0 } else { stored_size },

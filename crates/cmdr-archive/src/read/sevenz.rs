@@ -28,6 +28,7 @@ use sevenz_rust2::{ArchiveReader, EncoderMethod, EntryDecision, Password};
 
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
+use super::links::LinkTarget;
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceReader};
@@ -174,9 +175,7 @@ pub(super) fn parse_within(
             RawEntry {
                 name: name.to_string(),
                 is_dir,
-                // 7z symlinks are rare and not distinguished by this API surface;
-                // treat every non-dir as a regular file.
-                is_symlink: false,
+                link: (!is_dir && is_unix_link(entry)).then_some(LinkTarget::InData),
                 size: Some(if is_dir { 0 } else { entry.size() }),
                 compressed_size: if is_dir { 0 } else { entry.size() },
                 modified: unix_seconds(entry),
@@ -232,6 +231,17 @@ fn recorded_permission_bits(entry: &sevenz_rust2::ArchiveEntry) -> Option<u32> {
     }
     let bits = (attributes >> 16) & 0o777;
     (bits != 0).then_some(bits)
+}
+
+/// Whether the unix mode in the attributes says symlink, which is how p7zip and
+/// 7-Zip's `-snl` keep one, its target being the data (UTF-8). ❗ Not Windows'
+/// reparse-point attribute: a file kept online by a cloud drive wears it too, and
+/// its data is the file.
+fn is_unix_link(entry: &sevenz_rust2::ArchiveEntry) -> bool {
+    const S_IFMT: u32 = 0o170_000;
+    const S_IFLNK: u32 = 0o120_000;
+    let attributes = entry.windows_attributes();
+    attributes & UNIX_EXTENSION_ATTRIBUTE != 0 && (attributes >> 16) & S_IFMT == S_IFLNK
 }
 
 /// Best-effort last-modified time as Unix seconds, or `None` when the entry

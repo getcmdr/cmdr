@@ -164,9 +164,11 @@ pub(super) struct Redirection {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum RedirectionKind {
-    /// A Unix symlink, Windows symlink, or junction (types 1–3), or a type this
-    /// parser doesn't know: all of them extract to nothing.
+    /// A Unix symlink (type 1): its target is as `symlink(2)` takes it.
     Symlink,
+    /// A Windows symlink or junction (types 2 and 3), spelled Windows' way, or a
+    /// type this parser doesn't know, the safe reading of a link we can't place.
+    WindowsLink,
     /// A hard link or a file copy (types 4–5): reads its target's bytes.
     HardLink,
 }
@@ -422,9 +424,8 @@ fn time_record(record: &mut Fields<'_>) -> Result<Option<i64>, ArchiveError> {
 fn redirection_record(record: &mut Fields<'_>) -> Result<Redirection, ArchiveError> {
     let kind = match record.vint("redirection type")? {
         4 | 5 => RedirectionKind::HardLink,
-        // 1–3 are links that extract to nothing; an unknown type is treated
-        // the same, the safe reading of a link we can't place.
-        _ => RedirectionKind::Symlink,
+        1 => RedirectionKind::Symlink,
+        _ => RedirectionKind::WindowsLink,
     };
     record.vint("redirection flags")?;
     let len = record.len_vint("link target length")?;

@@ -7,6 +7,7 @@
 use cmdr_fs::metadata::Xattr;
 
 use super::error::ArchiveError;
+use super::links::LinkTarget;
 use super::name::MAX_ENTRY_PATH_BYTES;
 
 /// Maximum number of nodes (files plus synthesized directories) in one archive's
@@ -163,7 +164,8 @@ pub(super) struct RawEntry {
     /// every format — the Zip Slip defense is format-independent.
     pub name: String,
     pub is_dir: bool,
-    pub is_symlink: bool,
+    /// Where it points, for a symlink; `None` for everything else.
+    pub link: Option<LinkTarget>,
     /// Uncompressed size (0 for a dir/symlink is fine — dirs report `None`).
     /// `None` only where the format records no size at all (a single `.gz`), so
     /// the listing shows an unknown size rather than a made-up one.
@@ -188,13 +190,18 @@ pub(super) struct RawEntry {
 }
 
 impl RawEntry {
+    /// Whether the archive recorded it as a symlink.
+    pub(super) fn is_symlink(&self) -> bool {
+        self.link.is_some()
+    }
+
     /// An entry known by its name alone, for a count of what an archive holding it
     /// would take ([`super::ArchiveIndex::check_names`]).
     pub(super) fn named(name: &str, is_dir: bool) -> Self {
         Self {
             name: name.to_string(),
             is_dir,
-            is_symlink: false,
+            link: None,
             size: None,
             compressed_size: 0,
             modified: None,
