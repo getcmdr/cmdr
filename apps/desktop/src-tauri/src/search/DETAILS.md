@@ -253,7 +253,7 @@ The read-time half of that reconciliation exists: the server GUID is recorded on
 `ensure_volume(id)` is cache-aware. Root's pool is the live `get_read_pool()`; a NON-root volume opens a read-only
 `ReadPool` straight from `index-{id}.db` on disk — deliberately NOT via `INDEX_REGISTRY`, because the DB file is the
 source of truth and an ejected/unmounted drive's index is still searchable. The mount root is the one root function's
-answer (`location::resolve::volume_root`, the rule every agent tool reads): the LIVE volume registry's root while the
+answer (`cmdr_agent_tools::place::volume_root`, the rule every agent tool reads): the LIVE volume registry's root while the
 volume is mounted, else the DB's `volume_path` meta. Live first, because a remounted share (`/Volumes/testshare-1`) still
 carries its last scan's `/Volumes/testshare` in the meta, and stripping that off a live scope matched nothing
 (`a_live_volumes_root_beats_the_root_its_last_scan_recorded`). Historically SMB index DBs never wrote `volume_path`
