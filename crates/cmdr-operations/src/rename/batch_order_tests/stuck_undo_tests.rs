@@ -283,7 +283,7 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
         drive.dies_at(at_rename, made);
         let inverse = cmdr_operation_log::new_operation_id();
         let outlived = tokio::select! {
-            _ = execute_rollback(&**ran.engine.volumes(), &writer, &row, &inverse, Initiator::User, runner.runner()) => true,
+            _ = execute_rollback(&**ran.engine.volumes(), writer, &row, &inverse, Initiator::User, runner.runner()) => true,
             () = drive.died.notified() => false,
         };
         if outlived {
@@ -292,7 +292,7 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
         *drive.left.lock_ignore_poison() = None;
         // The next launch.
         writer.flush_blocking().expect("the journal drains");
-        reconcile_rolling_back_on_open(&writer);
+        reconcile_rolling_back_on_open(writer);
 
         let report = ran.undo_what_goes().await;
         assert_each_is_findable(batch, &holds(&volume).await, &what);
@@ -492,7 +492,7 @@ async fn any_part_of_a_rotation_rolled_back_strands_no_item() {
 
             let report = execute_rollback_with_selection(
                 &**ran.engine.volumes(),
-                &writer,
+                writer,
                 &row,
                 &cmdr_operation_log::new_operation_id(),
                 Initiator::User,
