@@ -14,6 +14,8 @@
 //! it, and may add conditions of its own (analytics also suppresses debug builds; the updater
 //! also requires a `.app` bundle).
 
+pub(crate) mod platform;
+
 /// Env vars whose mere presence proves this process is not a real user's production install.
 ///
 /// - `CI`: any CI runner.

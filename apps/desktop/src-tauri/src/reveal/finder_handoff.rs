@@ -14,7 +14,8 @@ use objc2::runtime::{AnyObject, ProtocolObject};
 use objc2_app_kit::NSWorkspace;
 use objc2_foundation::{NSArray, NSMutableCopying, NSString, NSURL, NSUserDefaults};
 
-use super::registration::{GlobalDomain, PRODUCTION_BUNDLE_ID, ViewerPreference};
+use super::registration::{GlobalDomain, ViewerPreference};
+use crate::prod_instance::platform::macos::PRODUCTION_BUNDLE_ID;
 
 /// Whether the key sends reveals to a Cmdr, this one or any other instance of it. A dev build's
 /// "Show in Finder" must not land in the installed copy either.
