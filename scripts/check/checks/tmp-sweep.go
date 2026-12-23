@@ -2,13 +2,16 @@ package checks
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"time"
 )
 
 // Housekeeping for the run-scoped artifacts the test lanes leave in /tmp: the E2E
-// lanes' reports, logs, and fixture trees, and the Vitest lanes' saved transcripts.
+// lanes' reports, logs, and fixture trees, and the Vitest lanes' saved transcripts. Plus,
+// as a backstop, the scratch files the tests themselves remove unless the run is killed.
 //
 // Reports, logs, and Playwright's recordings deliberately OUTLIVE their run: they're
 // what a post-mortem reads, and a lane that deleted them on the way out would be
@@ -60,6 +63,24 @@ var checkRunScopedArtifacts = []*regexp.Regexp{
 	regexp.MustCompile(`^tauri-playwright-[a-z0-9]+-\d+\.sock$`),
 	// The Linux lane's fixture root: cmdr-e2e-<ms timestamp>
 	regexp.MustCompile(`^cmdr-e2e-\d+$`),
+
+	// From here on: scratch a test removes itself, left only by a run that was killed. ❌ No
+	// pattern over every `TestDir` (`cmdr_<label>_<random>`): a hand-made `cmdr_photos_backup`
+	// has that shape. Name the label instead.
+
+	// `mkdtemp` folders: cmdr-<label>-<random>
+	regexp.MustCompile(`^cmdr-(?:boot-guard|port-file-test|plugin-client|e2e-askpass|viewer-(?:hscroll|tail|enc|regex))-[A-Za-z0-9]{6}$`),
+	// Viewer specs' single files: cmdr-viewer-<label>-<pid>.txt
+	regexp.MustCompile(`^cmdr-viewer-(?:selection|text-cursor)-\d+\.txt$`),
+	// The demo engine's journal: cmdr-demo-operation-log-<pid>-<n>.db, with SQLite's two companions
+	regexp.MustCompile(`^cmdr-demo-operation-log-\d+-\d+\.db(?:-wal|-shm)?$`),
+	// A Rust test process's scratch root: cmdr-unit-test-data-<pid>-<random>. The bare name is
+	// the folder older checkouts share; a run adds to it, so an old one has no run in it.
+	regexp.MustCompile(`^cmdr-unit-test-data(?:-\d+-[0-9a-f]{16})?$`),
+	// `TestDir`s seen to outlive killed runs: cmdr_<label>_<random>
+	regexp.MustCompile(`^cmdr_(?:extract-rollback|restic_[a-z_]+|[a-z]+_cancel_dst|trash_test_[a-z_]+)_[A-Za-z0-9]{6}$`),
+	// Git fixtures, which a failing test keeps on purpose: cmdr_git_<module>_<name>_<pid>_<n>_<nanos>
+	regexp.MustCompile(`^cmdr_git_.+_\d+_\d+_\d{19}$`),
 }
 
 // checkArtifactIsSweepable reports whether a bare /tmp entry name is a run-scoped test-lane
@@ -100,9 +121,23 @@ func sweepStaleCheckArtifactsIn(dir string, now time.Time) int {
 		if err != nil || !info.ModTime().Before(cutoff) {
 			continue
 		}
-		if os.RemoveAll(filepath.Join(dir, entry.Name())) == nil {
+		if removeCheckArtifact(filepath.Join(dir, entry.Name())) == nil {
 			removed++
 		}
 	}
 	return removed
+}
+
+// removeCheckArtifact removes one leftover. On macOS a killed Trash test leaves its file
+// Locked (`uchg`), which refuses the removal, so a refusal clears that flag inside the
+// leftover (never through a link: `chflags -R` doesn't follow them) and tries once more.
+func removeCheckArtifact(path string) error {
+	err := os.RemoveAll(path)
+	if err == nil || runtime.GOOS != "darwin" {
+		return err
+	}
+	if exec.Command("chflags", "-R", "-P", "nouchg", path).Run() != nil {
+		return err
+	}
+	return os.RemoveAll(path)
 }

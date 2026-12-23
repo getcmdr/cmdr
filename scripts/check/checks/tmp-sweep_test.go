@@ -33,6 +33,23 @@ func TestE2EArtifactIsSweepable(t *testing.T) {
 		"tauri-playwright-nonmtp1-4242.sock",
 		// The Linux fixture root: a bare millisecond timestamp.
 		"cmdr-e2e-1700000000000",
+		// Test scratch a killed run left behind.
+		"cmdr-boot-guard-a1B2c3",
+		"cmdr-port-file-test-a1B2c3",
+		"cmdr-plugin-client-a1B2c3",
+		"cmdr-e2e-askpass-a1B2c3",
+		"cmdr-viewer-hscroll-a1B2c3",
+		"cmdr-viewer-text-cursor-4242.txt",
+		"cmdr-demo-operation-log-4242-0.db",
+		"cmdr-demo-operation-log-4242-0.db-wal",
+		"cmdr-demo-operation-log-4242-0.db-shm",
+		"cmdr-unit-test-data",
+		"cmdr-unit-test-data-4242-0123456789abcdef",
+		"cmdr_extract-rollback_a1B2c3",
+		"cmdr_restic_reload_source_a1B2c3",
+		"cmdr_autoyield_cancel_dst_a1B2c3",
+		"cmdr_trash_test_trash_locked_item_a1B2c3",
+		"cmdr_git_repo_status_4242_0_1700000000000000000",
 	}
 	for _, name := range sweepable {
 		if !checkArtifactIsSweepable(name) {
@@ -60,6 +77,13 @@ func TestE2EArtifactIsSweepable(t *testing.T) {
 		// Somebody else's.
 		"com.apple.launchd.abc123",
 		"cmdr-xattr-bench",
+		// Shaped like a `TestDir`, and just as well a person's own folder.
+		"cmdr_photos_backup",
+		"cmdr_git_notes",
+		// Holds a mounted image while its test runs, and has a reaper of its own.
+		"cmdr_disk_image_a1B2c3",
+		// The app's own, shared by every run.
+		"cmdr-icon-samples",
 	}
 	for _, name := range keep {
 		if checkArtifactIsSweepable(name) {

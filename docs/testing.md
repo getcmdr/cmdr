@@ -258,6 +258,8 @@ let volume = LocalPosixVolume::new("Test", &dir);
   folder left unwritable), which says nothing.
 - **App code that writes to `config::temp_root()`** (a fallback folder no test pointed elsewhere) lands in the test
   process's own scratch root, which goes when the process exits. ❌ Don't reach for `std::env::temp_dir()` there.
+- **CI warns about every `cmdr-*` and `cmdr_*` a passing run left** in the temp folder
+  (`scripts/check/checks/temp-leftovers.go`), in `rust-tests` and `svelte-tests`.
 - **`label` is cosmetic**: it names the directory readably in `/tmp` while it lives. Don't add a PID, a UUID, or a
   thread id to it; the random suffix already covers uniqueness, and a hand-rolled one only makes the name longer.
 - It derefs to `Path` **and** implements `AsRef<Path>`, so `dir.join(…)`, `dir.to_string_lossy()`, and a generic

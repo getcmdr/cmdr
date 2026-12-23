@@ -222,6 +222,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 	// A red run saves its transcript to /tmp for the failure message to point at;
 	// this is what collects the old ones.
 	sweepStaleCheckArtifacts(time.Now())
+	tempBefore := listTempFolder(ctx)
 
 	split, err := vitestSplitFromEnv(os.Getenv)
 	if err != nil {
@@ -260,7 +261,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 	if split.shard != "" {
 		result := buildSvelteTestResult(ctx, testCount, nil, false, coverageStaleness{})
 		result.Message += fmt.Sprintf(" (shard %s; coverage is judged once the shards merge)", split.shard)
-		return result, nil
+		return tempBefore.warnAboutLeftovers(result), nil
 	}
 
 	// Parse coverage summary
@@ -297,7 +298,7 @@ func RunSvelteTests(ctx *CheckContext) (CheckResult, error) {
 		return CheckResult{}, err
 	}
 
-	return buildSvelteTestResult(ctx, testCount, staleNotes, madeChanges, stale), nil
+	return tempBefore.warnAboutLeftovers(buildSvelteTestResult(ctx, testCount, staleNotes, madeChanges, stale)), nil
 }
 
 // buildSvelteTestResult assembles the pass/warn CheckResult from the parsed

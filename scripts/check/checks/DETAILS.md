@@ -1332,11 +1332,17 @@ built by tmp-dir + atomic rename, so sharing is the point and a torn read is str
 copies would cost 170 MB each and buy nothing. Each `stacklease` lease dir is machine-wide for the same kind of reason.
 
 Reports, logs, and recordings deliberately OUTLIVE their run (they're what a post-mortem reads), so age collects them
-instead: `sweepStaleCheckArtifacts` runs at the start of both E2E lanes and of `svelte-tests`, and removes run-scoped
-leftovers older than a week. The patterns are narrow on purpose — `tmp-sweep.go` must never match
+instead: `sweepStaleCheckArtifacts` runs at the start of both E2E lanes, `svelte-tests`, and `rust-tests`, and removes
+run-scoped leftovers older than a week. The patterns are narrow on purpose — `tmp-sweep.go` must never match
 `cmdr-e2e-fixtures-cache` or a hand-made `cmdr-e2e-data-<name>`, and `TestE2EArtifactIsSweepable` pins both directions.
 It covers the Vitest lanes' saved transcripts (`cmdr-vitest-<pid>-<random>.log`) too, which is why the name says "check"
-rather than "E2E".
+rather than "E2E", and, as a backstop for killed runs, the scratch that tests normally remove themselves. ❌ No pattern
+over every `TestDir`: `cmdr_<label>_<random>` is also the shape of a person's `cmdr_photos_backup`.
+
+New leaks are `temp-leftovers.go`'s: in CI, `rust-tests` and `svelte-tests` list the temp folder before and after a
+passing run and warn about test scratch that appeared. CI only, because on a laptop another worktree's live fixtures
+look the same. ❌ Don't give a run a private `TMPDIR` instead: the longer path pushes Unix socket fixtures past the OS's
+limit (108 bytes on Linux, 104 on macOS; `app-death.test.ts` fails with `EINVAL`, 2026-12-23).
 
 `TestPlanShardsSharesNothingBetweenConcurrentRuns` pins the whole rule against two plans from different pids that share
 a timestamp.
