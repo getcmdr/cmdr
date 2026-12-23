@@ -10,7 +10,8 @@
 //!
 //! [`parse()`] reads the text (one rule a line, `!` excludes, the last match wins) into [`Rule`]s,
 //! [`Scope::compile`] readies them for one volume, and [`Scope::evaluate`] says whether a path is
-//! in, and which line decided it. Pure: no I/O, no platform, no home folder of its own; the caller
+//! in, and which line decided it. [`folder_line`] writes the line for a folder, and [`Scope::inside`]
+//! says whether an excluded one can be skipped whole. Pure: no I/O, no platform, no home folder of its own; the caller
 //! passes them in a [`ScopeContext`]. The grammar and the why: `DETAILS.md`.
 
 mod fold;
@@ -18,9 +19,11 @@ mod glob;
 mod parse;
 mod rule;
 mod scope;
+mod write;
 
 pub use fold::{NameComparison, NameFold};
 pub use glob::glob_to_regex;
 pub use parse::{InvalidLine, LineProblem, parse};
 pub use rule::{Action, Pattern, Rule, Target};
-pub use scope::{CompileError, NamedSet, Scope, ScopeContext, Verdict, VolumeLabel};
+pub use scope::{CompileError, Inside, NamedSet, Scope, ScopeContext, Verdict, VolumeLabel};
+pub use write::{UnwritableFolder, folder_line};
