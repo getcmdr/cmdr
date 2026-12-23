@@ -245,10 +245,12 @@ The folder-importance subsystem records a lightweight navigation-visit signal to
 
 - **Local-only, and no agent gets them.** Visits live in a per-volume `visits-{id}.db` in the app data dir on the user's
   disk, apart from the rebuildable importance weights, and go when the user forgets the volume or clears the index. The
-  user's own backups (Time Machine) include that file; nothing else copies it. Nothing about visits goes to the
-  maintainer, to PostHog analytics, or into error reports. It's not telemetry. An agent, whichever AI it runs on, gets a
+  user's own backups (Time Machine) include that file; nothing else copies it. Nothing from that file goes to the
+  maintainer, to PostHog analytics, or into error reports. It's not telemetry. (An error report's log lines do record
+  folders being opened, with names redacted as § Shared redactor says.) An agent, whichever AI it runs on, gets a
   folder's rank and the other reasons for it, never how often or how recently the folder was opened
-  (`apps/desktop/src-tauri/src/tools/tests/visits_stay_home_tests.rs` walks every read an agent can make).
+  (`apps/desktop/src-tauri/src/tools/tests/visits_stay_home_tests.rs` walks every read an agent can make). In the log
+  lines an agent reads, a path that ends at a folder shows that folder as `<dir>`, common names like `Documents` too.
 - **One feature sends a visit count, and says so.** The AI take on a folder's "Tell me about this" card sends how often
   the user opened that folder in Cmdr to the AI service they picked. Its line in the "Allow cloud AI" disclosure names
   it.
