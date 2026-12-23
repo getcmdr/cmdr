@@ -74,8 +74,9 @@ fn interrupted_eligibility(
             }
         },
         OpKind::Move | OpKind::ArchiveEdit => refused(NotRollbackableReason::JournalIncomplete),
-        // An attributes change journals each item right after its write, so a crash
-        // leaves exactly the items it changed, each undoable on its own.
+        // An attributes change records each item right after its write, so every row there
+        // is undoable on its own. The items of the last moment before the crash can lack
+        // one (`DETAILS.md` § "When a waiting row reaches the writer") and stay changed.
         OpKind::Trash
         | OpKind::Rename
         | OpKind::CreateFolder

@@ -757,6 +757,10 @@ fn apply_set_item_outcomes(
     Ok(())
 }
 
+/// The flush timer's send, which never waits.
+#[cfg(not(target_family = "wasm"))]
+pub(crate) mod offer;
+
 /// Retention: dropping old operations and reclaiming their space, bounded so it
 /// never stops a capture burst. `retention.rs` decides when to ask.
 mod prune;

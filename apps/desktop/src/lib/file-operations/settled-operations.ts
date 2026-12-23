@@ -3,11 +3,11 @@
  *
  * `write-settled` fires exactly once per operation, AFTER its terminal event and
  * after the journal's finalize barrier. That last part is the reason this module
- * exists: the journal batches item rows in memory and flushes the tail inside
- * `finalize` (`crates/cmdr-operation-log/src/capture.rs`, `RECORD_BATCH` is 512), and
- * `finalize_operation` blocks on the writer thread's reply. So an operation
- * smaller than the batch has NOTHING readable in the journal at `write-complete`
- * time, and everything readable by `write-settled`. Anyone reading an
+ * exists: an operation's newest item rows wait in memory (a fraction of a second at
+ * most, `crates/cmdr-operation-log/src/capture/open_ops.rs`) and `finalize` flushes
+ * the tail, blocking on the writer thread's reply. So at `write-complete` time the
+ * journal misses the last rows, all of them for a quick operation, and by
+ * `write-settled` everything is readable. Anyone reading an
  * operation's rows has to wait for the settle.
  *
  * **The settle routinely lands before anyone asks.** It follows its terminal
