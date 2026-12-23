@@ -21,7 +21,9 @@ use super::super::super::state::WriteOperationState;
 use super::super::super::types::VolumeCopyConfig;
 use super::super::transfer_probe::{OperationProbe, TaskRow};
 use super::displaced_destination::DisplacedLedger;
+use super::folder_metadata::FolderMetadata;
 use super::link_carry::LinkCarry;
+use super::links_last::WaitingLink;
 use super::piped_file::PipedFile;
 use super::preflight::SourceHint;
 use super::source_ledger::{SourceLedger, SourceStamp};
@@ -144,6 +146,10 @@ pub(super) struct MergeCtx<'a> {
     /// archive read from (`sequential_batch.rs`). Read only by a top-level FILE
     /// source; `None` wherever no batch formed.
     pub batch: Option<&'a super::sequential_batch::SequentialBatch>,
+    /// Whether the source's own destination was there when the driver looked, so the
+    /// resolver asked what it is. Otherwise a folder found there came since, and the walk
+    /// asks before it goes in.
+    pub root_was_there: bool,
 }
 
 /// The in-flight table as a merge walk sees it: the operation's probe, plus the
@@ -216,9 +222,58 @@ pub(super) struct CreatedPaths {
     // landed under another name in it (`journal::LandedFrom`).
     walk: Mutex<Option<(AppPathBuf, Namer, AppPathBuf)>>,
     landed_from: Mutex<LandedFrom>,
+    // The links the walk met in a stranger's archive, which the copy makes after its last
+    // file and folder (`links_last.rs`), and the folders it made, dated only then.
+    waiting_links: Mutex<Vec<WaitingLink>>,
+    held_folders: Mutex<FolderMetadata>,
+    // Whether files landed that `files` no longer lists: the driver took them when it held
+    // this source for its links.
+    landed_files_before: std::sync::atomic::AtomicBool,
 }
 
 impl CreatedPaths {
+    /// Notes a link the copy makes at the end.
+    pub(super) fn wait_with(&self, link: WaitingLink) {
+        self.waiting_links.lock_ignore_poison().push(link);
+    }
+
+    /// Whether this source has links to wait for, so it isn't done yet.
+    pub(super) fn has_waiting_links(&self) -> bool {
+        !self.waiting_links.lock_ignore_poison().is_empty()
+    }
+
+    /// The links it waits for, in the order the walk met them.
+    pub(super) fn take_waiting_links(&self) -> Vec<WaitingLink> {
+        std::mem::take(&mut *self.waiting_links.lock_ignore_poison())
+    }
+
+    /// Keeps the folders the walk made undated until the links are in: making one bumps
+    /// its folder's date.
+    pub(super) fn hold_folders(&self, folders: FolderMetadata) {
+        *self.held_folders.lock_ignore_poison() = folders;
+    }
+
+    /// The folders [`Self::hold_folders`] kept.
+    pub(super) fn take_held_folders(&self) -> FolderMetadata {
+        std::mem::take(&mut *self.held_folders.lock_ignore_poison())
+    }
+
+    /// Hands over what landed so far, for a source held for its links: the driver records
+    /// it right away, so a stop before the links leaves nothing unrecorded.
+    pub(super) fn hand_over_landed(&self) -> Vec<WrittenFile<AppPathBuf>> {
+        let files = std::mem::take(&mut *self.files.lock_ignore_poison());
+        if !files.is_empty() {
+            self.landed_files_before
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
+        files
+    }
+
+    /// Whether [`Self::hand_over_landed`] handed over any file.
+    pub(super) fn landed_files_before(&self) -> bool {
+        self.landed_files_before.load(std::sync::atomic::Ordering::Relaxed)
+    }
+
     /// A ledger that also keeps the [`SourceLedger`] a move's source sweep reads.
     /// `os_junk` is what the walk leaves out, which the sweep then removes with
     /// a folder that holds nothing else.

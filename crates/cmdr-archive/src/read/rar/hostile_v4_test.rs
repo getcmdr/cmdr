@@ -11,6 +11,7 @@ use jiff::tz::{Offset, TimeZone};
 
 use super::super::error::ArchiveError;
 use super::super::index::ArchiveIndex;
+use super::super::links::LinkPointsAt;
 use super::super::source::{ArchiveByteSource, BytesSource};
 use super::golden::fixture_bytes;
 use super::hostile_test::CountingSource;
@@ -219,10 +220,9 @@ fn many_small_files_list_in_a_few_reads() {
     assert!(reads <= 4, "{reads} reads for 2,000 headers");
 }
 
-/// A Unix symlink lists as a link and reads as nothing, though its data (the
-/// target) sits in the archive.
+/// A Unix symlink's data is its target, which is never served as a file's bytes.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_unix_symlink_lists_as_a_link_and_reads_empty() {
+async fn a_unix_symlinks_data_is_its_target_and_no_file() {
     let mut link = File4::stored("link", b"notes.txt");
     link.attributes = 0o120_777;
     let bytes = Builder4::new().file(&link).end().build();
@@ -233,5 +233,11 @@ async fn a_unix_symlink_lists_as_a_link_and_reads_empty() {
             .expect("listed")
             .is_symlink
     );
-    assert_eq!(read(&bytes, "link").await.unwrap(), b"");
+    assert!(matches!(read(&bytes, "link").await, Err(ArchiveError::IsALink(_))));
+    let source: Arc<dyn ArchiveByteSource> = Arc::new(BytesSource::new(bytes.clone()));
+    let target = parse(bytes)
+        .expect("parse")
+        .link_target("link", source, None, &Runtime::current())
+        .await;
+    assert_eq!(target, Ok(Some(LinkPointsAt::Target("notes.txt".into()))));
 }

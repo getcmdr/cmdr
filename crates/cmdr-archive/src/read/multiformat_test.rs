@@ -438,10 +438,9 @@ fn an_xz_tar_naming_the_largest_preset_dictionary_is_not_refused_for_size() {
 }
 
 #[tokio::test]
-async fn tar_symlink_entry_is_marked_and_creates_no_symlink() {
-    // A symlink entry's data is empty (its target lives in the header), so
-    // extraction yields a benign empty file — never a symlink pointing out of the
-    // extraction root.
+async fn tar_symlink_entry_is_marked_and_has_no_bytes() {
+    // Its target lives in the header. Reading it as an empty file is how a copy
+    // used to leave one behind where the link belongs.
     let (index, src) = parse_tar(
         TarCodec::Plain,
         &[
@@ -452,11 +451,8 @@ async fn tar_symlink_entry_is_marked_and_creates_no_symlink() {
     let node = index.get("link").expect("symlink node");
     assert!(node.is_symlink, "symlink is flagged for the UI");
     assert!(!node.is_dir);
-    let bytes = read_all(&index, src, "link").await.expect("extract symlink");
-    assert!(
-        bytes.is_empty(),
-        "a symlink entry extracts to no content, never a symlink"
-    );
+    let read = read_all(&index, src, "link").await;
+    assert!(matches!(read, Err(ArchiveError::IsALink(_))), "{read:?}");
 }
 
 // ---- one-pass subtree extract (the O(n²) → one-pass fix) -------------------

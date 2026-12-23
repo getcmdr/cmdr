@@ -10,6 +10,7 @@
 
 use std::collections::{BTreeMap, HashMap, HashSet};
 
+use super::links::LinkTarget;
 use super::name::{MAX_ENTRY_PATH_BYTES, SanitizedName, sanitize_entry_name};
 use super::name_decode::UndecodedName;
 use super::raw::{RawEntry, XattrBudget};
@@ -44,13 +45,14 @@ struct Contents {
     size: Option<u64>,
     /// What the archive holds of them, less than their size for a sparse file.
     stored: u64,
-    is_symlink: bool,
+    /// Where they point, when they are a symlink's.
+    link: Option<LinkTarget>,
     /// The entry that brought them in, whose xattrs are theirs.
     entry: usize,
 }
 
 /// Gives every hard link of `entries` its target's contents: the size it lists,
-/// where its data is, and that it's a symlink when the target is one. A link
+/// where its data is, and where it points when the target is a symlink. A link
 /// whose target isn't an EARLIER file or symlink of the archive has no data
 /// ([`Unreadable::LeadsNowhere`]) and no size, so it lists as a file of unknown
 /// size and its read fails, ❌ never as an empty file. One whose own records are
@@ -98,7 +100,7 @@ pub(super) fn resolve(
             data: member.data.clone(),
             size: entry.size,
             stored: entry.compressed_size,
-            is_symlink: entry.is_symlink,
+            link: entry.link.clone(),
             entry: index,
         };
         let target = link
@@ -109,7 +111,7 @@ pub(super) fn resolve(
             // The file's own data again, or a size with none behind it that
             // passed for data: the file's stays, which is right either way.
             Some(at) if contents[at].data.is_ok() && contents[at].size == own.size => Some(at),
-            Some(at) if has_data && own.data.is_ok() && !contents[at].is_symlink => {
+            Some(at) if has_data && own.data.is_ok() && contents[at].link.is_none() => {
                 contents[at].data = own.data;
                 contents[at].size = own.size;
                 contents[at].stored = own.stored;
@@ -150,7 +152,7 @@ pub(super) fn resolve(
         entry.xattrs.extend(borrowed);
         entry.size = shared.and_then(|shared| shared.size);
         entry.compressed_size = shared.map_or(0, |shared| shared.stored);
-        entry.is_symlink = shared.is_some_and(|shared| shared.is_symlink);
+        entry.link = shared.and_then(|shared| shared.link.clone());
         member.data = shared.map_or(Err(Unreadable::LeadsNowhere), |shared| shared.data.clone());
     }
 }

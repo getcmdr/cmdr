@@ -447,6 +447,7 @@ pub async fn move_volumes_with_progress(
                 } else {
                     super::strategy::LandingName::ExpectedFree
                 };
+                let dest_name_was_taken = ctx.dest_name_was_taken;
                 let bytes_done_so_far = ctx.bytes_done_so_far;
                 Box::pin(async move {
                     // Use the cached scan hint for type + size. A missing hint
@@ -535,6 +536,7 @@ pub async fn move_volumes_with_progress(
                         links: None,
                         // A move's copy phase reads each source the usual way.
                         batch: None,
+                        root_was_there: dest_name_was_taken,
                     };
                     // This driver streams the source ITSELF, so from here until
                     // the next iteration nothing else could be stuck: the phase

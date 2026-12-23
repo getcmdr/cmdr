@@ -169,6 +169,8 @@ pub(super) struct CopyTask {
     /// TopLevel::Refused`): `dest_path` is display text only, nothing is written,
     /// and the task asks about the item, per item.
     pub(super) dest_name_refused: bool,
+    /// Something stood at the name and the resolver settled it (`MergeCtx::root_was_there`).
+    pub(super) dest_name_was_taken: bool,
     /// The operation's one file-copy window, shared with every merge walker.
     pub(super) window: FileWindow,
     /// The operation's ledger of cross-type asides, which a deep clash inside
@@ -214,6 +216,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
         replaces,
         dest_name_claimed,
         dest_name_refused,
+        dest_name_was_taken,
         window,
         displaced,
         links,
@@ -251,6 +254,7 @@ pub(super) async fn run_copy_task(task: CopyTask) -> Result<CopyTaskEnd, Box<Cop
         links: Some(&links),
         // An archive source runs on the serial driver (one op at a time).
         batch: None,
+        root_was_there: dest_name_was_taken,
     };
     // A top-level FILE source IS a leaf, so it takes its slot from the same
     // op-wide window a directory's children take theirs from. Otherwise a batch

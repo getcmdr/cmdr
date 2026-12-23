@@ -250,6 +250,10 @@ pub(super) struct TransferContext<'a, P: ?Sized = Path> {
     /// whatever is there at landing is someone else's. `false` for the sync
     /// driver, which resolves no conflicts of its own.
     pub dest_name_claimed: bool,
+    /// Whether something stood at the name and the resolver settled it, so it asked what
+    /// it is. `false` for a name that looked free: a folder found there after all came
+    /// since, and may be a link (`volume/merge.rs`). `false` for the sync driver.
+    pub dest_name_was_taken: bool,
     /// Cumulative files processed BEFORE this iteration. Lets the closure
     /// compute `effective_bytes_done` for intra-file progress callbacks
     /// without having to thread the counter through itself. Snapshotted by the

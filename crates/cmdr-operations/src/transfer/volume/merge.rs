@@ -42,6 +42,7 @@ use super::folder_metadata::SourceFolderDates;
 use super::landing::{DestFolder, NewName, destination_refuses_name, where_it_lands};
 use super::link_carry::ListedLink;
 use super::link_cycle::{Descending, RootLinks, WalkPath, descend_into, skip_link_back_up, walk_root};
+use super::links_last::WaitingLink;
 use super::listed_name::{ListedName, listed_path, shown_under};
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
 use super::merge_leaves::{
@@ -55,7 +56,8 @@ use super::strategy::{LandingName, staging_for};
 use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_text};
 use super::unreached_rows::take_out_unreached;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::volume::{DirectoryCreation, Volume, VolumeError};
+use cmdr_fs::volume::{DirectoryCreation, EntryKind, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// Copies (merges) a directory tree from source to destination, streaming each
 /// file through `write_from_stream`. Cancellation is checked between entries.
@@ -162,6 +164,7 @@ pub(super) async fn copy_directory_streaming(
                 // The walk starts at the source's own row and looks every child
                 // up under it, level by level.
                 folder: progress.node(),
+                found_as_a_folder: merge.is_some_and(|ctx| ctx.root_was_there),
                 path: walk_root(source_volume.as_ref(), source_path).await,
             },
         )
@@ -192,6 +195,8 @@ pub(super) async fn copy_directory_streaming(
         // PLAN MODE wrote no file yet: the data pass dates the folders once its
         // decode lands every member.
         Some(plan) => plan.hold_folder_metadata(folders),
+        // Links are still to come, and making one bumps its folder's date.
+        None if created.has_waiting_links() => created.hold_folders(folders),
         None => folders.stamp(source_volume, dest_volume, state).await,
     }
     Ok(pool.bytes)
@@ -234,6 +239,9 @@ struct LevelAt {
     /// Observation only: whether it's `None`, or what the tree makes of a child,
     /// changes nothing below.
     folder: Option<NodeId>,
+    /// Whether the folder above listed a real folder at `dest`. Without that, one that
+    /// turns out to be there is asked what it is before the walk goes in.
+    found_as_a_folder: bool,
     /// The folders above it by node, and the links followed to reach it: what a
     /// child folder is checked against before the walk descends into it.
     path: WalkPath,
@@ -466,6 +474,16 @@ impl<'a> Walk<'a, '_> {
                             }
                         };
 
+                        // ❗ Something is there that no listing showed as a folder: it came
+                        // since (another extract's link), or the disk calls two names one.
+                        // A link here leads out of the folder the person picked, so it's
+                        // refused, ❌ never entered.
+                        if level_pre_existed
+                            && !at.found_as_a_folder
+                            && dest_volume.entry_kind(dest_path_app).await? != EntryKind::Directory
+                        {
+                            return Err(VolumeError::AlreadyExists(failed_path_text(dest_path_app)));
+                        }
                         // A level we created ourselves holds nothing, so there is no index to
                         // build and no name to look up: `None` is the answer for every child.
                         // A link the destination listing hid is marked, so nothing merges
@@ -693,6 +711,40 @@ impl<'a> Walk<'a, '_> {
                 progress.skip_leaf(skipped_bytes, child_row);
                 continue;
             }
+            // A stranger's archive: its link is made once everything else is in place, so
+            // nothing of this copy can go through it (`links_last.rs`). Nothing is asked of
+            // the destination yet: what has the name is settled then.
+            if entry.is_symlink && source_volume.links_land_last() {
+                let child_row = tree_level.child(&name_text, false, entry.size.unwrap_or(0));
+                let listed_size = entry.size.unwrap_or(0);
+                if state.protected.is_some() {
+                    leave_out(
+                        state,
+                        created,
+                        progress,
+                        entry,
+                        &child_source,
+                        child_row,
+                        SkipCause::Link,
+                    );
+                } else if merge.is_some_and(|ctx| ctx.links.is_some())
+                    && let Ok(dest) = name.under(join_dir)
+                {
+                    created.wait_with(WaitingLink {
+                        source: child_source,
+                        dest,
+                        listed_size,
+                        node: child_row,
+                        name_refused: false,
+                    });
+                } else {
+                    // A route that makes no links (into another archive): one counted skip.
+                    let reason = Some(SkipReason::NoContent);
+                    created.record_skipped_subtree(child_source, 1, listed_size, reason);
+                    progress.skip_leaves(1, listed_size, child_row, reason);
+                }
+                continue;
+            }
             let (child_dest, dest_hit) = pool
                 .drive(where_it_lands(
                     dest_volume,
@@ -838,6 +890,7 @@ impl<'a> Walk<'a, '_> {
                             source: child_source,
                             dest: child_dest,
                             folder: child_row,
+                            found_as_a_folder: dest_hit.is_some(),
                             path: path.clone(),
                         },
                         OnEnd {
@@ -931,6 +984,7 @@ impl<'a> Walk<'a, '_> {
                         source: child_source,
                         dest: write_dest,
                         folder: child_row,
+                        found_as_a_folder: false,
                         path,
                     },
                     OnEnd {

@@ -1,7 +1,7 @@
 //! Extract-out tests for `copy_volumes_with_progress`, split out of
 //! `volume/copy_tests/`. A cross-volume copy that pulls a file and a
 //! directory subtree OUT of a zip archive through the transfer engine, plus the
-//! Zip-Slip guard that writes a symlink entry as a regular file.
+//! modes, names, and hard links that have to survive it.
 //!
 //! Shared fixture `make_state` lives in `volume/copy_tests/mod.rs` (`super::tests`).
 #![cfg(unix)] // POSIX-only cells: `LocalPosixVolume`, POSIX modes, or errnos (windows-port plan, tasks 35 and 36).
@@ -247,81 +247,6 @@ fn mode_of(path: &Path) -> u32 {
         .permissions()
         .mode()
         & 0o777
-}
-
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn extracting_a_symlink_entry_writes_a_regular_file_never_a_symlink() {
-    use cmdr_archive::{ArchiveFormat, ArchiveVolume};
-    use cmdr_fs::volume::host::VolumeHost;
-
-    let engine = TestOperations::new();
-
-    // Pins that extraction never CREATES a symlink from archive data: a symlink
-    // entry's content is its target path, and writing those bytes verbatim as a
-    // regular file is what stops Zip Slip through the back door (a symlink entry
-    // pointing outside the extraction root).
-    let src_dir = tempfile::tempdir().expect("src tempdir");
-    let zip_path = src_dir.path().join("bundle.zip");
-    {
-        let file = std::fs::File::create(&zip_path).expect("create zip");
-        let mut writer = zip::ZipWriter::new(file);
-        let options = zip::write::SimpleFileOptions::default();
-        // The hostile case: a symlink whose target is an absolute path OUTSIDE any
-        // extraction root. Extraction must write these bytes as a plain file, never
-        // materialize a link to `/etc/passwd`.
-        writer.add_symlink("link", "/etc/passwd", options).expect("add symlink");
-        writer.finish().expect("finish zip");
-    }
-
-    let parent: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("Parent").with_local_fs_access());
-    let source: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
-        parent,
-        crate::testing::app_path_of(&zip_path),
-        ArchiveFormat::Zip,
-        VolumeHost::detached(),
-    ));
-
-    // A real-filesystem destination so we can stat the landed entry's kind.
-    let dst_dir = tempfile::tempdir().expect("dst tempdir");
-    let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
-        "Dest",
-        dst_dir.path().to_str().unwrap(),
-        crate::host::testing::pane_order_host(),
-    ));
-
-    let events = Arc::new(CollectorEventSink::new());
-    let state = make_state(&engine);
-    let config = VolumeCopyConfig {
-        progress_interval_ms: 0,
-        ..VolumeCopyConfig::default()
-    };
-
-    let result = copy_volumes_with_progress(
-        events.clone(),
-        "symlink-extract-op",
-        &state,
-        Arc::clone(&source),
-        &crate::testing::app_paths_of(&[zip_path.join("link")]),
-        Arc::clone(&dest),
-        &crate::testing::app_path_of(Path::new("/")),
-        &config,
-    )
-    .await;
-    assert!(result.is_ok(), "symlink extraction should succeed: {result:?}");
-
-    // (a) The destination is a REGULAR file, never a symlink.
-    let landed = dst_dir.path().join("link");
-    let meta = std::fs::symlink_metadata(&landed).expect("dest entry exists");
-    assert!(
-        meta.file_type().is_file(),
-        "extracted symlink entry must be a regular file, not a symlink"
-    );
-    assert!(
-        !meta.file_type().is_symlink(),
-        "must NOT be a symlink — that would be Zip Slip through the back door"
-    );
-    // (b) Its content is the target-path bytes, written verbatim (never followed).
-    assert_eq!(std::fs::read(&landed).expect("read dest"), b"/etc/passwd");
 }
 
 /// Two tar names that aren't UTF-8 (`a\xE9` and `a\xE8`) land as two files with their

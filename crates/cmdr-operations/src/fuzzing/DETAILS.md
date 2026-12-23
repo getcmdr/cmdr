@@ -406,10 +406,10 @@ different calls or ended differently until the named fix.
   change or a new seed: `CMDR_SEQ_WRITE_SEEDS=1 cargo nextest run -p cmdr-operations every_seed_file` rewrites the
   folder. At most 64 seeds.
 - **A seed's `k` is a call count, so it moves when the engine's calls do**: a change to how many calls a step makes
-  before its target (a remote archive's byte source asking for a held handle and reading in windows did) leaves the
-  interrupt on another call, and the seed and its `judge_tests.rs` twin fail. Re-pin `k` onto the SAME call (method,
-  paths, and its occurrence in the step), found by tracing the program before and after the change, ❌ never by
-  searching for a `k` that passes.
+  before its target (a remote archive's byte source asking for a held handle and reading in windows did, and a copy
+  asking an archive which picks are links) leaves the interrupt on another call, and the seed and its `judge_tests.rs`
+  twin fail. Re-pin `k` onto the SAME call (method, paths, and its occurrence in the step), found by tracing the program
+  before and after the change, ❌ never by searching for a `k` that passes.
 - **The per-land replay** is eight `#[test]` shards (`replay_shard_0`…`7`, seed index modulo 8), each replaying its
   seeds from the committed bytes twice, then again in reverse. Each run passes the oracle, makes no call off the
   runtime, leaves the fallback runtime unbuilt, refuses no start (but the one step a seed names in `refused_at`, a fixed

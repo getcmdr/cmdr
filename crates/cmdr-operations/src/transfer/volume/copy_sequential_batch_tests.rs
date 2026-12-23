@@ -60,7 +60,8 @@ struct Counting {
 impl Volume for Counting {
     forward_volume_methods!(inner =>
         name, root, list_directory, get_metadata, exists, is_directory, get_space_info, supports_streaming,
-        max_concurrent_ops, scan_for_copy, scan_for_copy_batch, metadata_caps, folder_metadata,
+        max_concurrent_ops, scan_for_copy, scan_for_copy_batch, metadata_caps, folder_metadata, entry_kind,
+        links_land_last, read_link_target,
     );
 
     fn as_any(&self) -> &dyn std::any::Any {
@@ -351,10 +352,9 @@ async fn a_folder_with_an_entry_of_unknown_size_reads_that_one_alone() {
     assert!(streams >= 1, "story.txt read alone");
 }
 
-/// A folder holding RAR symlinks copies whole. A RAR symlink extracts to
-/// nothing, so it must list the zero bytes its read delivers: listed at its
-/// target's length, the one-pass write declared 8 bytes, got none, and failed
-/// the whole copy `SourceChanged`.
+/// A folder holding RAR symlinks copies whole, though the one pass has nothing to give for
+/// them: they're made after it (`links_last.rs`), and here, where the destination holds no
+/// links, they're left out.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_folder_holding_rar_symlinks_copies_whole() {
     let dir = TestDir::new("seq-batch-symlink");
@@ -364,6 +364,7 @@ async fn a_folder_holding_rar_symlinks_copies_whole() {
     let fixture = fixture_over(dir, archive, ArchiveFormat::Rar);
     let dest = copy_out(&fixture, &[""]).await;
     assert_eq!(read(&dest, "/links.rar/file.txt").await.len(), 5);
+    assert!(!dest.exists(cmdr_fs::app_path!("/links.rar/dirlink")).await);
 }
 
 /// F5 on two files of a solid RAR whose member BETWEEN them is damaged: the

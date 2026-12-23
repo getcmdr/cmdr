@@ -338,13 +338,13 @@ async fn compressed_tar_is_sequential_but_zip_is_random() {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn sequential_extract_lands_empty_dirs_and_symlinks() {
+async fn sequential_extract_lands_empty_dirs_and_leaves_links_out() {
     let engine = TestOperations::new();
     // The directory structure (including an EMPTY explicit dir with no file
     // members, and a dir entry appearing AFTER a file already inside it) comes
     // from the parsed tree in the plan pass, not the byte stream. A symlink entry
-    // carries no data, so it extracts to a benign empty file — the same as the
-    // per-entry path.
+    // has no bytes, and this call has nobody to make links for it (a pull into a
+    // scratch folder), so it's one counted skip, ❌ never a stand-in file.
     let fixture = TarGzFixture::from_items(&[
         Item::File("docs/sub/b.txt", b"bravo"),
         // The explicit `docs/sub/` dir entry arrives AFTER its child above.
@@ -357,6 +357,7 @@ async fn sequential_extract_lands_empty_dirs_and_symlinks() {
     let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest"));
     let state = make_state(&engine);
 
+    let created = CreatedPaths::default();
     copy_single_path(
         &source,
         &crate::testing::app_path_of(&fixture.inner("docs")),
@@ -365,7 +366,7 @@ async fn sequential_extract_lands_empty_dirs_and_symlinks() {
         &dest,
         &crate::testing::app_path_of(Path::new("/out")),
         &state,
-        &CreatedPaths::default(),
+        &created,
         &LeafProgressLedger::silent_source(Arc::clone(&state)),
         None,
         WriteStaging::Stage,
@@ -378,12 +379,8 @@ async fn sequential_extract_lands_empty_dirs_and_symlinks() {
         dest.is_directory(app_path!("/out/empty")).await.unwrap_or(false),
         "the empty explicit directory lands even with no file members"
     );
-    // A symlink entry extracts to an empty file, never a symlink out of the root.
-    assert_eq!(
-        read_dest(&dest, "/out/link").await.unwrap(),
-        Vec::<u8>::new(),
-        "a symlink member extracts to a benign empty file"
-    );
+    assert!(!dest.exists(app_path!("/out/link")).await);
+    assert_eq!(created.skipped_file_count(), 1);
 }
 
 /// A destination that trips a switch the first time a member lands.
