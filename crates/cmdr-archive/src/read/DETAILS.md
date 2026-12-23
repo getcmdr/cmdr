@@ -363,10 +363,11 @@ see below.)
 The index keys on text, so every parser decodes its names before the sanitizer and the tree see them. LZH and cabinets
 have their own rules (§ "LZH", § "Cabinets").
 
-**Zip**: rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page
-(chardetng heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded
-`entry.name` directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes
-without erroring and preserves its ASCII parts.
+**Zip**: rc-zip owns this. A name flagged UTF-8 (bit 11) is UTF-8, by itself (our patch, `vendor/rc-zip/CMDR-PATCH.md`:
+an edit writes such a name beside legacy ones). The unflagged names share one encoding, found across all of them: UTF-8,
+Shift-JIS, or CP437 (chardetng heuristic + a CP437 suspicious-byte check). We consume the decoded `entry.name` directly.
+`non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes without erroring and
+preserves its ASCII parts.
 
 **Tar and cabinet**: neither says which encoding its names are in (a cabinet at most says "UTF-8", § "Cabinets"). In a
 tar, a name that's valid UTF-8 stays exactly as it is. The rest share one encoding, chosen once the parser has seen

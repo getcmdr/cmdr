@@ -5,6 +5,7 @@
 //! non-ASCII name in the archive (#514). Deletes and renames match the name the
 //! READER shows, so a pick by its displayed name finds its entry.
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -148,6 +149,23 @@ fn a_shift_jis_entry_renames_by_the_name_the_reader_shows() {
     let renamed = stored_name(&path, "写真.txt".as_bytes()).expect("the renamed entry is UTF-8");
     assert_ne!(renamed.flags & GP_FLAG_UTF8, 0);
     assert_eq!(read_entry(&path, "写真.txt"), b"shift-jis body");
+}
+
+/// The rename writes its name as UTF-8 beside another Shift-JIS one, and each
+/// reads by its own flag. Read by one encoding for the whole zip, the edited zip
+/// didn't open in Cmdr anymore.
+#[test]
+fn a_shift_jis_zip_still_browses_with_a_renamed_entry_in_it() {
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let path = shift_jis_zip(tmp.path(), &["ascii.txt"]);
+
+    let changeset = Changeset {
+        renames: vec![("ascii.txt".to_string(), "写真.txt".to_string())],
+        ..Default::default()
+    };
+    apply(&path, &changeset, &NoHooks).expect("the rename applies");
+
+    assert_eq!(shown_names(&path), vec!["写真.txt", SHIFT_JIS_SHOWN]);
 }
 
 #[test]

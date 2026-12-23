@@ -65,10 +65,26 @@ model orders and both restore methods, encrypted entries, corrupt and truncated 
 xz dictionary past the cap, a model that fills and restarts across many input refills, and bounded chunks). The
 `archive_index` fuzz target's seeds include one zip per method (`fuzz/seeds/archive_index/ppmd.zip.bin`, `xz.zip.bin`).
 
+## The fix: a name flagged UTF-8 is UTF-8
+
+Upstream picks one encoding for the whole archive from the names without the UTF-8 flag (bit 11) and decodes every name
+by it, the flagged ones too. So one unflagged CP437 name turned a flagged `é.txt` into `├⌐.txt`, and beside Shift-JIS
+names a flagged one read as other characters or failed the whole parse (`EncodingError`). 7-Zip writes such zips (the
+old code page where it has every letter, else UTF-8), and so does any edit that puts a new name into a zip with legacy
+ones.
+
+- `src/parse/central_directory_file_header.rs`, `as_entry`: a flagged name or comment that is valid UTF-8 decodes as
+  UTF-8; everything else by the archive's encoding, as before.
+
+Cmdr's tests: `read/archive_test.rs`, `a_name_flagged_utf8_reads_as_utf8_beside_legacy_ones`, and
+`mutation/mutator_raw_names_test.rs`, `a_shift_jis_zip_still_browses_with_a_renamed_entry_in_it` (both in
+`crates/cmdr-archive/src/`).
+
 ## Dropping it
 
-When an rc-zip release decodes zstd in pure Rust (or offers a feature that does) and decodes xz and PPMd, move to it
-(renaming `cmdr-archive`'s `xz` and `ppmd` features to its names), run the tests above against it, then delete this
+When an rc-zip release decodes zstd in pure Rust (or offers a feature that does), decodes xz and PPMd, and reads each
+name by its own UTF-8 flag, move to it (renaming `cmdr-archive`'s `xz` and `ppmd` features to its names), run the tests
+above against it, then delete this
 folder, its two `[patch.crates-io]` lines (root and `fuzz/`), and its `exclude` entry, and keep the tests. Check
 `cargo tree -p cmdr-archive -e normal -i zstd-sys` still finds nothing. `desktop-rust-vendor-patch-applied` fails as
 soon as a bump past 5.4.1 makes cargo resolve crates.io again.
