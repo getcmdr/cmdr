@@ -1004,8 +1004,8 @@ What the code has to defend:
   through.
 - **A Linux GVFS mount saves its place like a CIFS one**: `smb_upgrade::mounted_volume_id` reads the share folder's
   name through `volumes::get_smb_mount_info`, the same read the mount row's id comes off (§ "Linux GVFS folder
-  names"). Known gap (#348): an unmount from outside Cmdr goes unnoticed, so the share stays registered and its saved
-  row stays hidden (`volumes/platform/linux/DETAILS.md` § "A path inside a GVFS share resolves to the share").
+  names"). An unmount from outside Cmdr unregisters the share, which brings the saved row back
+  (`volumes/platform/linux/DETAILS.md` § "Watching GVFS shares").
 - **A restored tab on an unmounted saved share keeps its folder**: launch leaves the path unprobed and keeps the
   share's id (`pane/initialization.ts::restoreShareTab`), the `saved` row dials, and the pane enters that folder or the
   nearest one still there (`pane/DETAILS.md` § "A pane on a saved place").

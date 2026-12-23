@@ -17,6 +17,7 @@ pub(crate) mod watcher;
 
 mod cloud;
 mod fs_type;
+mod gvfs_watcher;
 mod ids;
 mod mounts;
 mod network_mounts;

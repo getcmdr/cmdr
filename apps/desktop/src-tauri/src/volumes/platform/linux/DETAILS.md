@@ -11,16 +11,16 @@ Decision rationale for the Linux arm. `CLAUDE.md` holds the must-knows; the seam
 ## Dependencies
 
 `linux_mounts` (`/proc/mounts` parsing + fstype lookup), `dirs`, `libc` (`poll`), `cmdr_local::space::get_volume_space` (free space, the reading `volumes::get_volume_space` re-exports on every OS;
-`crates/cmdr-local/DETAILS.md` § "Local volume space"), `notify` (inotify on the
-GVFS directory), and `crate::file_system::volume::{manager::get_volume_manager, LocalPosixVolume}`.
+`crates/cmdr-local/DETAILS.md` § "Local volume space"), `zbus` (GVFS's mount
+tracker), and `crate::file_system::volume::{manager::get_volume_manager, LocalPosixVolume}`.
 
 ## Decisions
 
-**Decision**: two watchers, one on the mount table (§ "Watching the mount table"), one inotify watch on
-`/run/user/<uid>/gvfs/`.
+**Decision**: two watchers, one on the mount table (§ "Watching the mount table"), one on GVFS's mount tracker
+(§ "Watching GVFS shares").
 **Why**: GVFS SMB shares don't appear in `/proc/mounts`. GVFS uses a single FUSE mount for the whole `gvfs/` directory;
-individual SMB shares are subdirectories of that FUSE mount, so a share mount/unmount is a directory create/remove,
-invisible to `/proc/mounts`. Watching both sources is the only way to detect all volume changes.
+individual SMB shares are subdirectories of that FUSE mount, so one coming or going leaves the table as it was.
+Watching both sources is the only way to detect all volume changes.
 
 **Decision**: both watchers register a mount with `register_if_absent`, as the macOS arm does.
 **Why**: they hear about Cmdr's own mounts too, and by then the share's direct `SmbVolume` may be serving. `register`
@@ -54,6 +54,34 @@ attached volumes for that call, and the lookups (`get_mount_point`, `volume_uuid
 
 `a_real_mount_wakes_the_watch` covers the wake side by mounting a tmpfs, which needs `CAP_SYS_ADMIN`, so it's
 `#[ignore]`d: run it with `--run-ignored=ignored-only` from a `docker exec --privileged` into the Linux test container.
+
+## Watching GVFS shares
+
+`gvfs_watcher.rs` subscribes on the session bus to `Mounted` and `Unmounted` from GVFS's mount tracker
+(`org.gtk.vfs.Daemon`, `/org/gtk/vfs/mounttracker`, `org.gtk.vfs.MountTracker`). A signal only means "look again": the
+folder names under `/run/user/<uid>/gvfs/` stay the one source of what's mounted, diffed against the last read. That
+covers a share anyone mounts or unmounts, Cmdr included.
+
+- **❌ Don't go back to inotify on that folder.** The share folders come and go inside `gvfsd-fuse`, not through the
+  kernel, so inotify reports only the opens and reads of whoever lists the folder, and no create or delete (verified on
+  gvfs 1.54.4, `inotifywait -m` across four `gio mount` / `gio mount -u` pairs, 2026-12-23).
+- **`gvfsd` coming or going counts as a signal too.** A `gvfsd` that crashes takes every share with it and sends no
+  `Unmounted`; only its bus name goes (same setup, `kill -9`).
+- **Each signal gets three reads** (`LOOKS`: at once, 250 ms on, and 1 s after that), restarted by the next signal.
+  `gvfsd-fuse` updates its folder on the signal we hear, so the first read could be early. In the runs above it never
+  was, which makes the later two a net, not the usual path.
+- **The first read happens before the subscription, and a round follows it**, so a share that goes in between isn't
+  missed.
+- **Reads run on the blocking pool, one at a time**: a dead share can hold one, and then only this watch waits.
+- **The subscription doesn't start `gvfsd` and doesn't need it running**, since it often starts with the first mount. With
+  no session bus, there's no GVFS: that's one line in the log. Connecting has a deadline, because a
+  half-configured bus never answers.
+
+The D-Bus half runs against a real `dbus-daemon` in
+`the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus`, `#[ignore]`d because the Rust test containers have none. The
+whole path is `test/e2e-playwright/favorites-offline-smb.spec.ts` in the Linux Docker lane.
+
+## Choosing what counts as a volume
 
 **Decision**: filter virtual filesystems by an explicit fstype allowlist (proc, sysfs, devpts, tmpfs, cgroup/cgroup2,
 devtmpfs, and similar), not by mount-path patterns.
@@ -134,12 +162,6 @@ gate resolves through here); before, it stored the FUSE root's path id and read 
 listing (caught by `test/e2e-playwright/favorites-offline-smb.spec.ts`, Linux Docker lane, 2026-10-10).
 `network_mount_under`, the gate's no-round-trip shortcut, answers the share's folder the same way; reading the table
 alone, it named the FUSE root and brought "unplugged" back (same spec, 2026-10-13).
-
-One GVFS gap this doesn't close, visible to that spec: in the Docker lane the GVFS watcher's inotify sees nothing
-inside the FUSE mount, so an unmount from outside Cmdr pushes no `volumes-changed` until something else does, and
-unregisters nothing. The share's direct `SmbVolume` stays registered, which hides its saved row
-(`server_volumes::fold_saved_smb_shares` skips a registered id), so its favorite reads `forgotten` rather than
-`connects` (#348; verified in the Linux E2E lane, 2026-10-10).
 
 ## One volume ID publishes one mount root
 

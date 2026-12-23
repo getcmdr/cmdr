@@ -3,8 +3,8 @@
 //! Two watchers run concurrently:
 //! - The mount table: a dedicated thread `poll()`s `/proc/self/mounts` for the kernel's
 //!   change signal and re-reads `/proc/mounts` only when it wakes.
-//! - `/run/user/<uid>/gvfs/` (inotify): detects GVFS SMB share mount/unmount (these are
-//!   subdirectories of a single gvfsd-fuse mount, so they don't appear in `/proc/mounts`)
+//! - GVFS SMB shares, which never appear in `/proc/mounts`: `gvfs_watcher.rs` hears about
+//!   them from GVFS's mount tracker.
 //!
 //! Both diff against known state and emit `volume-mounted` / `volume-unmounted`
 //! Tauri events. Also registers/unregisters volumes with the global `VolumeManager`.
@@ -14,8 +14,7 @@ use crate::volume_broadcast::{VolumeMounted, VolumeUnmounted};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_local::linux_mounts::{self, MountEntry};
 use log::{debug, error, info, warn};
-use notify::{Event, EventKind, RecommendedWatcher, Watcher};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::fs::File;
 use std::io;
 use std::os::fd::AsRawFd;
@@ -39,14 +38,8 @@ static APP_HANDLE: OnceLock<AppHandle> = OnceLock::new();
 /// The watch on the mount table, kept until [`stop_volume_watcher`].
 static WATCHER: Mutex<Option<MountTableWatch>> = Mutex::new(None);
 
-/// The watcher instance for GVFS directory.
-static GVFS_WATCHER: OnceLock<Mutex<Option<RecommendedWatcher>>> = OnceLock::new();
-
 /// Known mount points mapped to their filesystem type, for diffing.
 static KNOWN_MOUNTS: OnceLock<Mutex<HashMap<String, String>>> = OnceLock::new();
-
-/// Known GVFS SMB mount paths, for diffing.
-static KNOWN_GVFS_MOUNTS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
 
 /// Start watching for volume mount/unmount events.
 /// Call this once during app setup.
@@ -76,18 +69,15 @@ pub fn start_volume_watcher(app: &AppHandle) {
         Err(e) => error!("{e}"),
     }
 
-    start_gvfs_watcher();
+    super::gvfs_watcher::start_gvfs_watcher();
 }
 
 /// Stops both mount watchers, waiting for the mount-table thread to finish. Idempotent.
 pub fn stop_volume_watcher() {
-    // Taken out of their locks before dropping: the mount-table watch joins its thread.
+    super::gvfs_watcher::stop_gvfs_watcher();
+    // Taken out of its lock before dropping: the mount-table watch joins its thread.
     let watch = WATCHER.lock_ignore_poison().take();
-    let gvfs = GVFS_WATCHER
-        .get()
-        .and_then(|storage| storage.lock_ignore_poison().take());
     drop(watch);
-    drop(gvfs);
 }
 
 /// A running watch on the mount table. Dropping it stops the thread and waits for it.
@@ -282,123 +272,8 @@ fn real_mounts(entries: Vec<MountEntry>) -> HashMap<String, String> {
         .collect()
 }
 
-/// Start watching the GVFS directory for SMB share mount/unmount.
-/// Skips silently if `/run/user/<uid>/gvfs/` doesn't exist (non-GNOME systems).
-fn start_gvfs_watcher() {
-    // SAFETY: `getuid` reads the process's real UID; always safe, no args or pointers.
-    let uid = unsafe { libc::getuid() };
-    let gvfs_dir = format!("/run/user/{uid}/gvfs");
-    let gvfs_path = crate::volumes::os_mount_path(&gvfs_dir);
-
-    if !gvfs_path.is_dir() {
-        debug!(
-            "GVFS directory {} not found, skipping GVFS watcher",
-            LogPrivate::dir_path(&gvfs_dir)
-        );
-        return;
-    }
-
-    // Snapshot current GVFS SMB mounts
-    let initial = get_current_gvfs_smb_paths(&gvfs_dir);
-    let known = KNOWN_GVFS_MOUNTS.get_or_init(|| Mutex::new(HashSet::new()));
-    debug!("Initial GVFS SMB mounts: {} entries", initial.len());
-    *known.lock_ignore_poison() = initial;
-
-    let gvfs_dir_owned = gvfs_dir.clone();
-    let watcher_result = notify::recommended_watcher(move |result: Result<Event, notify::Error>| match result {
-        Ok(event) => handle_gvfs_event(event, &gvfs_dir_owned),
-        Err(e) => error!("GVFS watcher error: {}", e),
-    });
-
-    match watcher_result {
-        Ok(mut watcher) => {
-            if let Err(e) = watcher.watch(gvfs_path, notify::RecursiveMode::NonRecursive) {
-                warn!(
-                    "Failed to watch GVFS directory {}: {}",
-                    LogPrivate::dir_path(&gvfs_dir),
-                    e
-                );
-                return;
-            }
-
-            let storage = GVFS_WATCHER.get_or_init(|| Mutex::new(None));
-            *storage.lock_ignore_poison() = Some(watcher);
-
-            info!("GVFS watcher started on {}", LogPrivate::dir_path(&gvfs_dir));
-        }
-        Err(e) => {
-            warn!("Failed to create GVFS watcher: {}", e);
-        }
-    }
-}
-
-/// Handle inotify events on the GVFS directory.
-fn handle_gvfs_event(event: Event, gvfs_dir: &str) {
-    match event.kind {
-        EventKind::Create(_) | EventKind::Remove(_) => {
-            check_for_gvfs_changes(gvfs_dir);
-        }
-        _ => {}
-    }
-}
-
-/// Diff current GVFS SMB directories against known state and emit events.
-fn check_for_gvfs_changes(gvfs_dir: &str) {
-    let current = get_current_gvfs_smb_paths(gvfs_dir);
-
-    let known = match KNOWN_GVFS_MOUNTS.get() {
-        Some(k) => k,
-        None => return,
-    };
-
-    let mut known_guard = known.lock_ignore_poison();
-
-    let mut changed = false;
-
-    // Newly mounted shares
-    for path in &current {
-        if !known_guard.contains(path) {
-            debug!("GVFS SMB share mounted: {}", LogPrivate::dir_path(path));
-            emit_volume_mounted(path);
-            changed = true;
-        }
-    }
-
-    // Unmounted shares
-    for path in known_guard.iter() {
-        if !current.contains(path) {
-            debug!("GVFS SMB share unmounted: {}", LogPrivate::dir_path(path));
-            emit_volume_unmounted(path);
-            changed = true;
-        }
-    }
-
-    *known_guard = current;
-
-    // Broadcast updated volume list to frontend
-    if changed {
-        crate::volume_broadcast::emit_volumes_changed();
-    }
-}
-
-/// Scan the GVFS directory for current SMB share mount paths.
-fn get_current_gvfs_smb_paths(gvfs_dir: &str) -> HashSet<String> {
-    let mut paths = HashSet::new();
-    let Ok(entries) = cmdr_fs::dir_read::read_dir(gvfs_dir) else {
-        return paths;
-    };
-    for entry in entries.flatten() {
-        let name = entry.file_name();
-        let dirname = name.to_string_lossy();
-        if super::parse_gvfs_smb_dirname(&dirname).is_some() {
-            paths.insert(entry.path().to_string_lossy().to_string());
-        }
-    }
-    paths
-}
-
 /// Emit a volume-mounted event and register with VolumeManager.
-fn emit_volume_mounted(volume_path: &str) {
+pub(super) fn emit_volume_mounted(volume_path: &str) {
     register_volume_with_manager(volume_path);
 
     if let Some(app) = APP_HANDLE.get() {
@@ -414,7 +289,7 @@ fn emit_volume_mounted(volume_path: &str) {
 }
 
 /// Emit a volume-unmounted event and unregister from VolumeManager.
-fn emit_volume_unmounted(volume_path: &str) {
+pub(super) fn emit_volume_unmounted(volume_path: &str) {
     let gone_id = unregister_volume_from_manager(volume_path);
 
     if let Some(app) = APP_HANDLE.get() {
