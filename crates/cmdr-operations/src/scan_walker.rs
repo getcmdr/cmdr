@@ -189,10 +189,9 @@ pub(super) fn walk_sources_with_per_path<E>(
             source.clone(),
             CopyScanResult {
                 file_count: files.len() - files_before,
-                // Descendants only. `Volume::scan_for_copy` excludes the
-                // top-level path from its own `dir_count`, and these results
-                // are read interchangeably with its.
-                dir_count: dirs.len() - dirs_before - usize::from(top_level_is_directory),
+                // The source itself included, as `Volume::scan_for_copy` counts
+                // it: these results are read interchangeably with its.
+                dir_count: dirs.len() - dirs_before,
                 total_bytes: *total_bytes - total_bytes_before,
                 // `seen_inodes` spans all sources (a hardlink crossing two
                 // selected roots counts once, matching the aggregate), so a

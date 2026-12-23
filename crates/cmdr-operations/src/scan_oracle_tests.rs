@@ -50,12 +50,12 @@ fn a_chain_thousands_of_levels_deep_scans_on_a_scan_workers_stack() {
 
     let totals = totals.expect("the scan finishes");
     assert_eq!(totals.file_count, 1);
-    assert_eq!(totals.dir_count, CHAIN, "every folder below the top one");
+    assert_eq!(totals.dir_count, CHAIN + 1, "the top folder and every one below it");
     assert_eq!(totals.total_bytes, BOTTOM_SIZE);
     assert_eq!(totals.per_path.len(), 1, "the top folder's one child");
     assert_eq!(
         (last_progress.files, last_progress.dirs, last_progress.bytes),
-        (1, CHAIN, BOTTOM_SIZE),
+        (1, CHAIN + 1, BOTTOM_SIZE),
         "the last report counts the whole subtree, every level's tally added up"
     );
 }

@@ -110,8 +110,8 @@ fn walk_reports_type_and_totals_per_top_level_source() {
     assert_eq!(album_path, &sources[1]);
     assert!(album.top_level_is_directory);
     assert_eq!(album.file_count, 2);
-    // Descendants only: `inner`, never `album` itself.
-    assert_eq!(album.dir_count, 1);
+    // `album` itself and `inner`, as `Volume::scan_for_copy` counts them.
+    assert_eq!(album.dir_count, 2);
     assert_eq!(album.total_bytes, 10);
 }
 

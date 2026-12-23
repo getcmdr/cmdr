@@ -133,23 +133,32 @@ async fn measure_through_volume(
     if job.is_cancelled() {
         return Err(MeasureError::Stopped);
     }
-    let on_progress = |progress: ListingProgress| live.set(progress);
+    let on_progress = |progress: ListingProgress| live.set(inside_only(progress));
     let boundary = ScanBoundary::new(Some(&on_progress)).stopping_at(ScanStop::new(Arc::clone(job) as _));
     let folder = folder_on_volume(folder)?;
     match volume.scan_for_copy_batch_with_boundary(&[folder], &boundary).await {
         Ok(_) if job.is_cancelled() => Err(MeasureError::Stopped),
         Ok(scan) => Ok(Measured {
-            progress: ListingProgress {
+            progress: inside_only(ListingProgress {
                 files: scan.aggregate.file_count,
                 dirs: scan.aggregate.dir_count,
                 bytes: scan.aggregate.total_bytes,
                 ..ListingProgress::default()
-            },
+            }),
             physical: scan.aggregate.dedup_bytes,
             skipped: 0,
         }),
         Err(VolumeError::Cancelled(_)) => Err(MeasureError::Stopped),
         Err(err) => Err(MeasureError::Unreadable(err.to_string())),
+    }
+}
+
+/// A copy scan's tally of one folder, without the folder itself: the scan counts it
+/// (`CopyScanResult::dir_count`), while a row's folder count is what it holds.
+fn inside_only(progress: ListingProgress) -> ListingProgress {
+    ListingProgress {
+        dirs: progress.dirs.saturating_sub(1),
+        ..progress
     }
 }
 

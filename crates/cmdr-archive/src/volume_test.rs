@@ -451,7 +451,7 @@ async fn scan_for_copy_counts_a_directory_subtree() {
 
     let scan = volume.scan_for_copy(&at(volume.root(), "top")).await.unwrap();
     assert_eq!(scan.file_count, 3);
-    assert_eq!(scan.dir_count, 2, "sub/ and sub/deep/");
+    assert_eq!(scan.dir_count, 3, "top/, sub/, and sub/deep/");
     assert_eq!(scan.total_bytes, 7);
     assert_eq!(scan.dedup_bytes, 7);
     assert!(scan.top_level_is_directory);

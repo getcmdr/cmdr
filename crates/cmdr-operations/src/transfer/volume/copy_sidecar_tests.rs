@@ -82,7 +82,7 @@ async fn the_scan_of_a_fat_folder_counts_no_sidecars() {
         .expect("the scan runs");
 
     assert_eq!(scan.file_count, 3, "child, inner, and the orphan");
-    assert_eq!(scan.dir_count, 1, "sub");
+    assert_eq!(scan.dir_count, 2, "folder and sub");
     assert_eq!(scan.total_bytes, 5 + 5 + 6);
 }
 

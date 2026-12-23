@@ -127,7 +127,7 @@ async fn the_copy_scan_counts_the_one_file() {
     let (_dir, volume) = local_volume("both.txt.gz", "two-members.txt.gz");
     let scan = volume.scan_for_copy(&at(volume.root(), "")).await.expect("scans");
     assert_eq!(scan.file_count, 1);
-    assert_eq!(scan.dir_count, 0);
+    assert_eq!(scan.dir_count, 1, "the archive's own folder");
     // Its size is unknown, and the scan's byte total doesn't pretend otherwise
     // with a guess: the copy learns it's unknown from `unknown_length_files`.
     assert_eq!(scan.total_bytes, 0);

@@ -334,7 +334,7 @@ async fn a_copy_scan_of_a_folder_counts_its_tree() {
     let result = volume.scan_for_copy(&at(&volume, "mydir")).await.unwrap();
 
     assert_eq!(result.file_count, 3);
-    assert_eq!(result.dir_count, 1); // Just the nested dir (root not counted)
+    assert_eq!(result.dir_count, 2, "the scanned folder and the nested one");
     assert_eq!(result.total_bytes, 10); // 3 + 6 + 1
     // No hardlinks: dedup'd source size equals the write footprint.
     assert_eq!(result.dedup_bytes, 10);

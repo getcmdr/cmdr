@@ -440,9 +440,6 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     )
                     .await?;
                     aggregate.file_count += subtree.file_count;
-                    // `scan_for_copy_batch`'s aggregate.dir_count counts descendants
-                    // only, not the top-level path itself. Match that convention
-                    // so the FE's "X dirs" number is consistent across paths.
                     aggregate.dir_count += subtree.dir_count;
                     aggregate.total_bytes += subtree.total_bytes;
                     aggregate.dedup_bytes += subtree.dedup_bytes;

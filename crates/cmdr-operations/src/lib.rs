@@ -538,6 +538,9 @@ mod rename_preview_tests;
 // A walk that stops on a missing or unreadable item fails its operation naming that item.
 #[cfg(test)]
 mod scan_failure_tests;
+// A selected folder counts, whichever backend scanned it.
+#[cfg(test)]
+mod scan_folder_count_tests;
 #[cfg(test)]
 mod scan_pause_tests;
 #[cfg(test)]

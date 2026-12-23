@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tokio::time::Instant;
 
 use super::jobs::{self, Joined};
-use super::measure::{Live, MeasureError, folder_on_volume, walk_local};
+use super::measure::{Live, MeasureError, folder_on_volume, start, walk_local};
 use crate::test_support::TestDir;
 
 fn fresh_job(tag: &str) -> Arc<jobs::Job> {
@@ -38,6 +38,41 @@ fn the_walk_counts_files_folders_and_bytes() {
         "the running total ends at the total"
     );
     jobs::cancel("measure-count");
+}
+
+/// Off the local disk the copy scan measures, which counts the scanned folder itself; a
+/// row's folder count is what it holds, as the local walk's is.
+#[tokio::test]
+async fn a_folder_off_the_local_disk_counts_only_what_it_holds() {
+    use crate::file_system::volume::{InMemoryVolume, Volume};
+    use cmdr_fs::app_path;
+
+    let volume = InMemoryVolume::new("Measured");
+    volume.create_directory(app_path!("/a")).await.expect("the folder");
+    volume.create_directory(app_path!("/a/b")).await.expect("a subfolder");
+    volume
+        .create_file(app_path!("/a/b/two.txt"), &[0; 50])
+        .await
+        .expect("a file");
+    let live = Arc::new(Live::default());
+
+    let measured = start(
+        Arc::new(volume),
+        "/a".to_string(),
+        fresh_job("measure-volume"),
+        Arc::clone(&live),
+    )
+    .await
+    .expect("the measurement ends")
+    .expect("readable");
+
+    assert_eq!((measured.progress.files, measured.progress.dirs), (1, 1));
+    assert_eq!(
+        live.snapshot(),
+        measured.progress,
+        "the running total ends at the total"
+    );
+    jobs::cancel("measure-volume");
 }
 
 /// A file with two names counts its bytes once on disk (`physical`), while the running

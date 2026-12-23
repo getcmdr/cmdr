@@ -120,7 +120,8 @@ pub(crate) fn scan_subtree<'a>(
                     {
                         recorder.dir(&at);
                     }
-                    // Don't count the root itself if it's the starting point
+                    // The top-level stat below counts the scanned folder itself,
+                    // a selected link to one included.
                     if entry.depth() > 0 {
                         dir_count += 1;
                     }
@@ -138,7 +139,8 @@ pub(crate) fn scan_subtree<'a>(
                 }
             }
 
-            // Top-level stat (also fills in single-file / empty-dir edge cases).
+            // Top-level stat (also counts a selected file the walk met as a link,
+            // and the scanned folder itself).
             // This runs regardless so we can populate `top_level_is_directory`
             // without re-statting downstream.
             let top_meta = std::fs::metadata(&abs_path).ok();
@@ -150,8 +152,8 @@ pub(crate) fn scan_subtree<'a>(
                     file_count = 1;
                     total_bytes = meta.len();
                     dedup_bytes = meta.len();
-                } else if meta.is_dir() && dir_count == 0 && file_count == 0 {
-                    dir_count = 1;
+                } else if meta.is_dir() {
+                    dir_count += 1;
                 }
             }
 

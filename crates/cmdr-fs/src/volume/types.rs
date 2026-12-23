@@ -398,7 +398,9 @@ pub enum MutationEvent {
 pub struct CopyScanResult {
     /// Files found in the scanned subtree.
     pub file_count: usize,
-    /// Directories found in it.
+    /// Directories found in it, the scanned path itself included when it's one:
+    /// a selected folder is a folder the copy makes. Every backend counts it, so
+    /// a consumer ❌ never adds it back.
     pub dir_count: usize,
     /// Total size in bytes — the **write footprint**. Counts every file at
     /// full size, including each hardlink, because hardlinks don't survive a

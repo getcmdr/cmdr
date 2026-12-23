@@ -331,11 +331,10 @@ async fn scan_preview_uses_cached_subfolder_listing_when_other_pane_has_it() {
         "expected no list_directory call when the subfolder is open in another pane"
     );
     assert_eq!(result.aggregate.file_count, 2);
-    // `BatchScanResult::aggregate.dir_count` counts descendant directories only,
-    // not the top-level selected source itself. `/a/sub` has no subdirectories
-    // among its cached entries, so 0 is correct. (Same convention as
-    // `Volume::scan_for_copy_batch`'s default impl.)
-    assert_eq!(result.aggregate.dir_count, 0);
+    // The selected `/a/sub` itself, as a backend's own scan counts it
+    // (`CopyScanResult::dir_count`); it holds no folder.
+    assert_eq!(result.aggregate.dir_count, 1);
+    assert_eq!(result.per_path[0].1.dir_count, 1);
     assert_eq!(result.aggregate.total_bytes, 300);
 }
 
