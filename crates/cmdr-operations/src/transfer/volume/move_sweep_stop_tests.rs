@@ -1,0 +1,305 @@
+//! A Cancel while a move between two volumes removes its originals, deep inside a folder: no
+//! original goes after it, the history lists exactly what moved, and an undo brings that home.
+//! "Cancel is not Rollback": nothing is put back, and no landed copy is taken away (#2277).
+//!
+//! The stop lands at an exact removal (`WatchedSource`), ❌ never by the clock.
+
+use std::collections::BTreeMap;
+
+use super::*;
+use crate::event_sinks::CollectorEventSink;
+use crate::host::testing::FakeVolumes;
+use crate::rollback::Reversal;
+use crate::testing::{TestOperationLog, TestOperations, app_path_of, app_paths_of};
+use crate::transfer::volume::watched_source::{Moment, WatchedSource};
+use crate::types::ConflictResolution;
+use crate::{OperationIntent, journal};
+use cmdr_fs::volume::InMemoryVolume;
+use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
+use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items};
+use cmdr_operation_log::types::{EntryType, ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+const OP: &str = "op-sweep-stop";
+
+/// `x\` and accents stay out: these are about WHICH files go, not about their names.
+const FILES: [(&str, &[u8]); 6] = [
+    ("/loose.txt", b"loose"),
+    ("/d/one.txt", b"one"),
+    ("/d/sub1/two.txt", b"two"),
+    ("/d/sub1/deep/three.txt", b"three"),
+    ("/d/sub2/four.txt", b"four"),
+    ("/d/sub2/five.txt", b"five"),
+];
+
+/// A move of `/loose.txt` and `/d` from `src` to the root of `dst`, journaled for real.
+struct MoveRun {
+    engine: TestOperations,
+    log: TestOperationLog,
+    memory: Arc<InMemoryVolume>,
+    source: Arc<WatchedSource>,
+    dest: Arc<InMemoryVolume>,
+    events: Arc<CollectorEventSink>,
+}
+
+impl MoveRun {
+    async fn of(batch: Option<usize>) -> Self {
+        let log = TestOperationLog::opened("sweep-stop");
+        let memory = Arc::new(InMemoryVolume::new("Src").with_space_info(1_000_000, 900_000));
+        for folder in ["/d", "/d/sub1", "/d/sub1/deep", "/d/sub2"] {
+            memory
+                .create_directory(&app_path_of(Path::new(folder)))
+                .await
+                .expect("a folder");
+        }
+        for (path, bytes) in FILES {
+            memory
+                .create_file(&app_path_of(Path::new(path)), bytes)
+                .await
+                .expect("a file");
+        }
+        Self {
+            engine: TestOperations::journaling_into(&log),
+            log,
+            source: WatchedSource::batching(Arc::clone(&memory) as Arc<dyn Volume>, batch),
+            memory,
+            dest: Arc::new(InMemoryVolume::new("Dst").with_space_info(1_000_000, 900_000)),
+            events: Arc::new(CollectorEventSink::new()),
+        }
+    }
+
+    /// Runs the move, cancelled the moment removal `nth` is done.
+    async fn cancelled_after(&self, nth: usize, on_clash: ConflictResolution) -> Result<(), WriteFailure> {
+        let mut state = self
+            .engine
+            .new_operation_state(Duration::ZERO)
+            .with_journal_volumes("src".into(), "dst".into());
+        // One batch for the whole move, so every removal comes after every copy.
+        state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(Duration::MAX);
+        let state = Arc::new(state);
+        let intent = state.intent().clone();
+        self.source.watch(move |moment| {
+            if moment == (Moment::Removed { nth }) {
+                intent.set_for_test(OperationIntent::Stopped);
+            }
+        });
+        journal::open_volume_op(
+            state.scope(),
+            &OperationId::from_wire(OP),
+            OpKind::Move,
+            Initiator::User,
+            "src",
+            Some("dst"),
+            2,
+        );
+        let ended = move_volumes_with_progress(
+            Arc::clone(&self.events) as Arc<dyn OperationEventSink>,
+            OP,
+            &state,
+            Arc::clone(&self.source) as Arc<dyn Volume>,
+            &app_paths_of(&[PathBuf::from("/loose.txt"), PathBuf::from("/d")]),
+            Arc::clone(&self.dest) as Arc<dyn Volume>,
+            &app_path_of(Path::new("/")),
+            &VolumeCopyConfig {
+                conflict_resolution: on_clash,
+                ..VolumeCopyConfig::default()
+            },
+        )
+        .await;
+        journal::finalize_op(
+            state.scope(),
+            OpKind::Move,
+            journal::execution_status_from_error(ended.as_ref().err().map(|failure| &failure.error)),
+        );
+        ended
+    }
+
+    /// Every file `volume` holds, with its bytes.
+    async fn files_on(volume: &InMemoryVolume) -> BTreeMap<String, Vec<u8>> {
+        let mut files = BTreeMap::new();
+        let mut stack = vec![app_path_of(Path::new("/"))];
+        while let Some(dir) = stack.pop() {
+            for entry in volume.list_directory(&dir, None).await.expect("a listing") {
+                let path = AppPath::from_listed_row(&entry.path.wire())
+                    .expect("a row")
+                    .into_owned();
+                if entry.is_directory {
+                    stack.push(path);
+                    continue;
+                }
+                let mut stream = volume.open_read_stream(&path).await.expect("a stream");
+                let mut bytes = Vec::new();
+                while let Some(chunk) = stream.next_chunk().await {
+                    bytes.extend(chunk.expect("a chunk"));
+                }
+                files.insert(path.wire().into_owned(), bytes);
+            }
+        }
+        files
+    }
+
+    /// Where each journaled file came from and went.
+    fn journaled_files(&self) -> Vec<(String, String)> {
+        let conn = open_read_connection(self.log.db()).expect("read conn");
+        let detail = cmdr_operation_log::query::get_operation(&conn, OP, 1_000, 0)
+            .expect("read")
+            .expect("the move is in the history");
+        let mut files: Vec<_> = detail
+            .items
+            .iter()
+            .filter(|item| item.entry_type == EntryType::File)
+            .map(|item| {
+                (
+                    item.source_path.clone(),
+                    item.dest_path.clone().expect("a move names where it went"),
+                )
+            })
+            .collect();
+        files.sort();
+        files
+    }
+
+    /// Undoes it the way the app does: the gate decides, then the engine runs.
+    async fn undo(&self) -> RollbackReport {
+        let volumes = FakeVolumes::default();
+        volumes.register("src", Arc::clone(&self.memory) as Arc<dyn Volume>);
+        volumes.register("dst", Arc::clone(&self.dest) as Arc<dyn Volume>);
+        let writer = self.log.writer();
+        let plan = rollback_operation(&volumes, writer, &OperationId::from_wire(OP), |_| Ok(()))
+            .expect("a half-finished move can be undone");
+        let reversal = Reversal::on(&self.engine, "sweep-stop-undo");
+        execute_rollback(
+            &volumes,
+            writer,
+            &plan.original,
+            &plan.inverse_op_id,
+            Initiator::User,
+            reversal.runner(),
+        )
+        .await
+    }
+}
+
+fn everything() -> BTreeMap<String, Vec<u8>> {
+    FILES
+        .into_iter()
+        .map(|(path, bytes)| (path.to_string(), bytes.to_vec()))
+        .collect()
+}
+
+/// Stopped after every possible removal in turn, one file at a time and in an object store's
+/// batches: nothing goes after the stop, the history lists what went and nothing else, and the
+/// undo brings exactly that home.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
+    for batch in [None, Some(1_000)] {
+        for nth in 1.. {
+            let what = format!("batches of {batch:?}, stopped after removal {nth}");
+            let run = MoveRun::of(batch).await;
+
+            let ended = run.cancelled_after(nth, ConflictResolution::Stop).await;
+
+            assert_eq!(run.source.requests(), nth, "{what}: nothing goes after the cancel");
+            assert_eq!(
+                MoveRun::files_on(&run.dest).await,
+                everything(),
+                "{what}: every landed copy stays, whole"
+            );
+            let left = MoveRun::files_on(&run.memory).await;
+            let expected: Vec<(String, String)> = everything()
+                .into_keys()
+                .filter(|path| !left.contains_key(path))
+                .map(|path| (path.clone(), path))
+                .collect();
+            assert_eq!(run.journaled_files(), expected, "{what}: the history lists what moved");
+
+            if ended.is_ok() {
+                assert!(left.is_empty(), "{what}: only a move that took everything is done");
+                break;
+            }
+            assert!(
+                matches!(
+                    ended,
+                    Err(WriteFailure {
+                        error: WriteOperationError::Cancelled { .. },
+                        ..
+                    })
+                ),
+                "{what}"
+            );
+            let folder_stands = run.memory.exists(&app_path_of(Path::new("/d"))).await;
+            {
+                let cancelled = run.events.cancelled.lock_ignore_poison();
+                assert_eq!(cancelled.len(), 1, "{what}");
+                // The picked folder is one item, however little of it is left.
+                let picked_left = u32::from(folder_stands) + u32::from(left.contains_key("/loose.txt"));
+                assert_eq!(
+                    cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
+                    Some(picked_left),
+                    "{what}"
+                );
+            }
+            {
+                let conn = open_read_connection(run.log.db()).expect("read conn");
+                let row = read_operation(&conn, OP).expect("read").expect("the row");
+                assert_eq!(row.execution_status, ExecutionStatus::Canceled, "{what}");
+                assert_eq!(row.rollback_state, RollbackState::Rollbackable, "{what}");
+                assert!(
+                    read_operation_items(&conn, OP, 1_000)
+                        .expect("items")
+                        .iter()
+                        .all(|item| !item.overwrote),
+                    "{what}"
+                );
+            }
+
+            let report = run.undo().await;
+
+            assert_eq!(report.skipped, 0, "{what}: the undo leaves nothing behind: {report:?}");
+            assert_eq!(MoveRun::files_on(&run.memory).await, everything(), "{what}: all home");
+        }
+    }
+}
+
+/// A file the merge landed beside a taken name (`one (1).txt`) goes home under its OWN name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_renamed_landing_comes_home_under_its_own_name() {
+    for nth in 1.. {
+        let run = MoveRun::of(None).await;
+        let theirs = app_path_of(Path::new("/d/one.txt"));
+        run.dest
+            .create_directory(&app_path_of(Path::new("/d")))
+            .await
+            .expect("a folder");
+        run.dest.create_file(&theirs, b"theirs").await.expect("a file");
+
+        let ended = run.cancelled_after(nth, ConflictResolution::Rename).await;
+        if ended.is_ok() {
+            break;
+        }
+        let left = MoveRun::files_on(&run.memory).await;
+        for (source, dest) in run.journaled_files() {
+            assert!(!left.contains_key(&source), "after {nth}: {source} went");
+            assert_eq!(
+                dest == "/d/one (1).txt",
+                source == "/d/one.txt",
+                "after {nth}: {source} went to {dest}"
+            );
+        }
+
+        let report = run.undo().await;
+
+        assert_eq!(report.skipped, 0, "after {nth}: {report:?}");
+        assert_eq!(
+            MoveRun::files_on(&run.memory).await,
+            everything(),
+            "after {nth}: all home"
+        );
+        assert_eq!(
+            MoveRun::files_on(&run.dest).await.get("/d/one.txt").map(Vec::as_slice),
+            Some(b"theirs".as_slice()),
+            "after {nth}: the file that was there stays"
+        );
+    }
+}
