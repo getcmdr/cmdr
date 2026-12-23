@@ -9,6 +9,9 @@ use super::unmount_tool::{ToolOutcome, UnmountVerb};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
+#[cfg(unix)]
+mod unix;
+
 const _: fn(UnmountVerb) -> &'static str = tool_command;
 const _: fn(UnmountVerb, &str) -> ToolOutcome = run_tool_blocking;
 const _: fn(&str) -> bool = is_ejectable;

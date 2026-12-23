@@ -145,6 +145,10 @@ struct Launched {
 ///
 /// [`OpenInEditorError::NoPlainPath`] for a path an editor can't take, before anything launches;
 /// `LaunchRefused` when the Shell or the program refused; `TimedOut` past [`OPEN_TIMEOUT`].
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub async fn open_in_editor(
     path: String,
     setting: String,

@@ -278,6 +278,13 @@ impl DriveRelease {
 
     /// Clear every unmount-pending flag, waking the starts waiting them out: DiskArbitration's queue
     /// went quiet, so no unmount is on its way any more. An ask is the only thing that sets one.
+    #[cfg_attr(
+        all(target_os = "windows", not(test)),
+        expect(
+            dead_code,
+            reason = "Windows has no idle signal: its watcher clears each volume's flag as that volume's removal ends"
+        )
+    )]
     pub(crate) fn clear_all_unmount_pending(&self) {
         {
             let mut gates = self.shared.gates.lock_ignore_poison();

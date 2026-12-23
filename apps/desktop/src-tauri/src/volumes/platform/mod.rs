@@ -1,9 +1,6 @@
 //! How each OS finds its volumes: the locations it lists, the mount a path sits on, its SMB
 //! mounts, and the watcher that notices a mount come and go. A platform seam
 //! (`docs/guides/platform-seams.md`).
-// Windows: overrides the crate-wide `expect(dead_code)` (`lib.rs`) here, so a seam function no
-// caller reaches warns on every OS. #1481 was a drive watcher nothing started.
-#![warn(dead_code)]
 
 use std::path::Path;
 use std::sync::Arc;

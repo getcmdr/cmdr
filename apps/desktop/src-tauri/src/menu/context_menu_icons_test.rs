@@ -265,10 +265,7 @@ fn send_to_is_its_own_run_above_the_candidates_and_takes_the_default_mark_along(
 
 fn open_with_of(candidates: Vec<AppCandidate>) -> OpenWithMenu {
     OpenWithMenu {
-        choices: crate::file_system::open_with::OpenWithChoices {
-            candidates,
-            ..Default::default()
-        },
+        choices: crate::file_system::open_with::OpenWithChoices { candidates },
         ..OpenWithMenu::default()
     }
 }

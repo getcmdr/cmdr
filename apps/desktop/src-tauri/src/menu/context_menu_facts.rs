@@ -344,7 +344,7 @@ fn jobs_for(request: FactsRequest) -> Vec<(FactKind, FactJob)> {
                 let mut menu = crate::file_system::open_with::compute_open_with_menu(listing_paths);
                 // A rule opens files by extension; a folder in the rows has none to give it.
                 if !menu.rows_hold_a_folder {
-                    menu.choices.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
+                    menu.always = crate::file_system::open_rules::platform::always::offer_for(&paths);
                 }
                 Fact::OpenWith(menu.with_send_to())
             }),

@@ -29,7 +29,9 @@ pub(super) fn render(path: &Path, size: u32) -> Option<RgbaImage> {
     })
 }
 
-/// [`render`] without the shortcut arrow: the Shell's own image of the item.
+/// [`render`] without the shortcut arrow: the Shell's own image of the item, for the tests that
+/// compare the two.
+#[cfg(test)]
 pub(super) fn render_plain(path: &Path, size: u32) -> Option<RgbaImage> {
     render_item(path, size).map(|(img, _)| img)
 }

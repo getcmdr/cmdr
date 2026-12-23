@@ -15,6 +15,9 @@ use crate::network::server_identity::SmbServer;
 #[cfg_attr(target_os = "windows", path = "windows/mod.rs")]
 mod imp;
 
+#[cfg(unix)]
+mod unix;
+
 /// What `smbutil view` printed, read into shares. The macOS arm runs the command; the tests
 /// read its output on every OS.
 #[cfg(any(target_os = "macos", test))]

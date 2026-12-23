@@ -113,7 +113,7 @@
       "outsideSeam": 6
     },
     "apps/desktop/src-tauri/src/file_system/sync_status/mod.rs": {
-      "outsideSeam": 3
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/file_system/tags.rs": {
       "negated": 1,
@@ -127,13 +127,13 @@
     },
     "apps/desktop/src-tauri/src/file_system/volume/drive_release/resume.rs": {
       "negated": 1,
-      "outsideSeam": 1
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/deadlines.rs": {
       "outsideSeam": 1
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/holders/facts.rs": {
-      "outsideSeam": 2
+      "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/holders/facts/nested_images.rs": {
       "outsideSeam": 3
@@ -148,7 +148,7 @@
       "outsideSeam": 14
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/unmount_tool.rs": {
-      "outsideSeam": 5
+      "outsideSeam": 7
     },
     "apps/desktop/src-tauri/src/file_system/volume/manager.rs": {
       "outsideSeam": 3
@@ -181,7 +181,7 @@
     },
     "apps/desktop/src-tauri/src/lib.rs": {
       "negated": 1,
-      "outsideSeam": 16
+      "outsideSeam": 15
     },
     "apps/desktop/src-tauri/src/licensing/device_id.rs": {
       "outsideSeam": 2

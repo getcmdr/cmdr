@@ -150,7 +150,7 @@ impl IgnoreSet {
 
     /// Current entry count. Performs lazy expiry first. Test-only: no
     /// production caller reads this; only the unit tests below.
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub fn len(&self) -> usize {
         let now = Instant::now();
         let mut s = self.state.lock().expect("IgnoreSet poisoned");

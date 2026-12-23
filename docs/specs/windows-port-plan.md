@@ -159,12 +159,10 @@ owns its real body. Remove a line when its body lands.
   flight"), and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes
   its drive letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are
   every-OS code and work.
-- Code only the missing Windows arms will call is dead there, held by one crate-root
-  `cfg_attr(target_os = "windows", expect(dead_code))` in the app's `lib.rs` (plus `unused_imports` in the test build,
-  for imports only the macOS and Linux cells use): stored favorites in the switcher
-  (`favorites::target::{on_disk, FavoriteTarget::discovered}`: Windows lists three home folders and the root, never the
-  favorites store), and the native-crash conversion (`next_launch::to_iso8601`, `symbolicate`; task 47). `expect`, so
-  the build fails once nothing's dead and the line can go.
+- The app crate's Windows build warns about dead code like the other two: a function no Windows caller reaches fails the
+  lane. An item only another OS calls lives behind its `platform/` seam or carries its own item-level
+  `expect(dead_code)` with the reason. The test build still `expect`s `unused_imports` crate-wide (`lib.rs`), for
+  imports only the macOS and Linux cells use.
 - App tests on Windows: 31 test files are `#![cfg(unix)]` and 36 more gate their POSIX-only cells (and helpers) with
   `#[cfg(unix)]`, each for `LocalPosixVolume`, POSIX modes, inodes, `libc` errnos, or `std::os::unix`. Each un-gates as
   `LocalWindowsVolume` grows (task 35).

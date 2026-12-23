@@ -377,7 +377,7 @@ report for the same crash to `~/Library/Logs/DiagnosticReports/`, and `os_crash_
 ## Our own fault record
 
 When no `.ips` matches, the signal path fills `osException` / `osFrames` from what the handler recorded itself, the
-way the Windows path fills them from its exception record (`symbolicate.rs::render_own_fault`, called from
+way the Windows path fills them from its exception record (`platform/symbolicate.rs::render_own_fault`, called from
 `next_launch::convert_raw_signal_crash`; each field only if the OS's report left it empty). Why it exists: CRASH-XVVCA
 and CRASH-VWZHC (0.62.0, Catalina) stored 17 and 24 raw frames and nothing else, and the card read as "no stack".
 

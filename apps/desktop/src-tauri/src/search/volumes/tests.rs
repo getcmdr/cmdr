@@ -124,6 +124,7 @@ fn volume_without_importance_db_degrades_to_empty_weights() {
 /// Write an index DB with entries but WITHOUT the `volume_path` meta — the shape a
 /// real SMB index has (older DBs never wrote it). Mount root must then come from the
 /// live volume registry.
+#[cfg(unix)]
 fn make_index_db_without_volume_path(data_dir: &Path, volume_id: &str) {
     let db_path = data_dir.join(format!("index-{volume_id}.db"));
     let _store = IndexStore::open(&db_path).expect("open store");

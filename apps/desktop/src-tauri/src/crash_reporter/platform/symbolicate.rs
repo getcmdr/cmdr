@@ -5,7 +5,8 @@
 //! `osException` / `osFrames` pair macOS's own crash report fills, for when that report doesn't
 //! match (Catalina writes `.crash` text, not `.ips`; a quick relaunch beats `ReportCrash`). The
 //! Windows path fills the same pair from its exception record. `DETAILS.md` § "Our own fault
-//! record". Pure, so it's OS-neutral: signals arrive by name.
+//! record". Unix's only: Windows' exception record renders itself (`exception_record.rs`). Pure
+//! (signals arrive by name), so its tests run on every OS.
 
 /// Format raw crash addresses for the report.
 ///
@@ -14,12 +15,23 @@
 /// and the relaunched process's own slide is useless for the job.
 ///
 /// What makes them usable is the `imageBase` field on the report, recorded by the crashing
-/// process itself (see [`super::CrashReport::image_base`]): `frame - image_base` is a stable
+/// process itself (see [`super::super::CrashReport::image_base`]): `frame - image_base` is a stable
 /// per-build offset, so identical crash sites group across installs, and
 /// `atos -o <binary> -l <image_base> <frame…>` resolves them wherever the matching build's
 /// symbols are available.
+#[cfg(unix)]
 pub fn symbolicate_addresses(addresses: &[u64]) -> Vec<String> {
     addresses.iter().map(|addr| format!("0x{addr:016x}")).collect()
+}
+
+/// What our own frames are called: the executable's file stem (`Cmdr` in a shipped build), the
+/// same name macOS files its reports under.
+#[cfg(unix)]
+pub fn own_image_name() -> String {
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
+        .unwrap_or_else(|| "Cmdr".to_string())
 }
 
 /// The main executable's extent in the crashed process: `[base, base + size)`.

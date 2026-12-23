@@ -33,6 +33,13 @@ pub(super) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum UnmountVerb {
     /// `diskutil eject`: powers a USB drive down, detaches a disk image.
+    #[cfg_attr(
+        all(target_os = "windows", not(test)),
+        expect(
+            dead_code,
+            reason = "a Windows drive ejects through its drive flight, never this tool"
+        )
+    )]
     Eject,
     /// `diskutil unmount`: an SMB share, which has no hardware to power down.
     Unmount,
@@ -68,6 +75,10 @@ pub(super) enum ToolOutcome {
         stderr: String,
     },
     /// The tool couldn't be started at all (not on `PATH`, say).
+    #[cfg_attr(
+        all(target_os = "windows", not(test)),
+        expect(dead_code, reason = "Windows' tool is a Win32 call, so nothing has to start")
+    )]
     CouldNotStart {
         /// The spawn error.
         detail: String,
@@ -79,20 +90,6 @@ pub(super) enum ToolOutcome {
         /// The join error.
         detail: String,
     },
-}
-
-impl ToolOutcome {
-    /// How a finished subprocess run of the tool ended.
-    pub(super) fn of(output: std::io::Result<std::process::Output>) -> Self {
-        match output {
-            Err(e) => Self::CouldNotStart { detail: e.to_string() },
-            Ok(output) if output.status.success() => Self::Succeeded,
-            Ok(output) => Self::Exited {
-                code: output.status.code(),
-                stderr: String::from_utf8_lossy(&output.stderr).trim().to_string(),
-            },
-        }
-    }
 }
 
 impl std::fmt::Display for ToolOutcome {

@@ -78,6 +78,10 @@ pub enum OpenPanelFor {
 pub struct OpenWithMenu {
     /// LaunchServices' apps for every row, the OS default first.
     pub choices: OpenWithChoices,
+    /// "Cmdr rule for .ext files": set when every file shares one extension. Asked with the
+    /// candidates, off the main thread, since it reads the rules file. Never set when a row is a
+    /// folder: a rule opens files by extension, and a folder isn't one.
+    pub always: Option<crate::file_system::open_rules::platform::always::AlwaysOpenOffer>,
     /// The remembered "Send to" apps that are on this Mac, most recently used first, drawn above
     /// the candidates ([`Self::listed`]).
     pub send_to: Vec<AppCandidate>,
@@ -510,10 +514,8 @@ pub fn compute_open_with_menu(paths: Vec<PathBuf>) -> OpenWithMenu {
         first.is_default = true;
     }
     OpenWithMenu {
-        choices: OpenWithChoices {
-            candidates,
-            ..OpenWithChoices::default()
-        },
+        choices: OpenWithChoices { candidates },
+        always: None,
         send_to: Vec::new(),
         rows_hold_a_folder,
     }

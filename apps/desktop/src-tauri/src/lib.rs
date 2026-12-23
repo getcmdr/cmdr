@@ -8,21 +8,8 @@
 // platform-specific cfg mismatches, and the `use foo as _;` markers it needs
 // live in `crate_deps.rs`.
 #![warn(unused_crate_dependencies)]
-// Windows, while its port is in progress: code that only the macOS and Linux arms call today, and
-// a Windows arm will once it lands, is dead there. Exactly two features, each a stub in
-// `docs/specs/windows-port-plan.md` § "Windows build state": stored favorites in the switcher
-// (`favorites::target::{on_disk, FavoriteTarget::discovered}`), and the native-crash report's
-// conversion (`next_launch::to_iso8601`, `symbolicate`; the minidumps task). `expect`, so the
-// build says when it can go.
-#![cfg_attr(
-    target_os = "windows",
-    expect(
-        dead_code,
-        reason = "Windows arms still missing: stored favorites, native-crash reports"
-    )
-)]
-// The test build on Windows also carries imports only the macOS and Linux cells use, which this
-// held hidden alongside the unmount watcher's: they want sorting per cell, a cleanup of its own.
+// The test build on Windows carries imports only the macOS and Linux cells use: they want sorting
+// per cell, a cleanup of its own.
 #![cfg_attr(
     all(target_os = "windows", test),
     expect(unused_imports, reason = "test imports only the macOS and Linux cells use")
