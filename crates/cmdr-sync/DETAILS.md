@@ -258,10 +258,12 @@ and rows and answers a window of `SyncRow`s at a time.
   own task (the stall limit covers it). One it calls a link is `Unreadable`, so its rows are `Unknown` and no run copies
   or deletes through it. `Descent` stops a loop on its first lap by node id, with the depth backstop only there. A
   refused folder is `Unreadable`, ❌ never `NotRead`: a classifier must not read a loop as an unvisited folder it may
-  copy or delete. **Known limit**: where the server's stat reports a link as the folder too (Samba before 4.23, per
-  `crates/cmdr-smb/DETAILS.md` § "Junctions and symlinks"; not re-tested here) nothing tells them apart, and the walk
-  enters it as F8's own delete walk would. With no recursive delete, a run still deletes only files it listed and the
-  person reviewed there.
+  copy or delete. A share the OS mounted is a volume over a local path whose listings claim to mark links and don't, and
+  whose node ids may be made up per path, so a volume with a `local_path` is asked `entry_kind` per folder too: it
+  proves a link back up its own path (#2224), for one `lstat` and one `statfs` a folder on a local disk. **Known
+  limit**: where the server's stat reports a link as the folder too (Samba before 4.23, per `crates/cmdr-smb/DETAILS.md`
+  § "Junctions and symlinks"; not re-tested here) nothing tells them apart, and the walk enters it as F8's own delete
+  walk would. With no recursive delete, a run still deletes only files it listed and the person reviewed there.
 - **Paths are the root joined with listed names** (`AppName::from_listed_text`), the same paths the run rebuilds from
   the tree, so what the walk read is what the run addresses. A row whose name isn't one plain name is left out.
 - **A failed or silent listing marks its folder unreadable and the walk goes on**, even when the whole volume left:

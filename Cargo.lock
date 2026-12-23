@@ -2185,6 +2185,7 @@ name = "cmdr-sync"
 version = "0.0.0"
 dependencies = [
  "cmdr-fs",
+ "cmdr-local",
  "cmdr-platform-cfg",
  "cmdr-presets",
  "futures-util",

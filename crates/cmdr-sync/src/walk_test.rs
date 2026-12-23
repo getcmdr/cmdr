@@ -536,3 +536,51 @@ async fn progress_reports_each_sides_final_totals() {
         }
     );
 }
+
+/// #2224: a share the OS mounted calls `up -> ..` a folder, whether or not its folder ids can
+/// tell. Walked, a mirror would delete the files above the compared folder as extras, one lap
+/// after another; unknown, no run acts inside it.
+#[tokio::test]
+async fn a_hidden_link_back_up_on_a_mounted_share_is_unknown_and_never_entered() {
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = TestDir::new("sync-hidden-loop");
+        let album = dir.join("album");
+        std::fs::create_dir_all(album.join("sub")).expect("mkdir");
+        std::fs::write(dir.join("beside.txt"), b"beside").expect("write");
+        std::fs::write(album.join("sub").join("b.txt"), b"bb").expect("write");
+        symlink("..", album.join("up")).expect("symlink");
+        symlink("..", album.join("sub").join("back")).expect("symlink");
+        let _hidden = hide_links_under(&dir, ids);
+        let volume: Arc<dyn Volume> = Arc::new(cmdr_local::LocalVolume::local_folder(
+            "Share",
+            dir.to_path_buf(),
+            cmdr_fs::volume::host::VolumeHost::detached(),
+        ));
+        let root = AppPathBuf::from_native(&album).expect("a native test path");
+        let (empty, empty_root) = empty_side().await;
+
+        let (left, _) = walk_pair(
+            (volume, root),
+            (empty, path(empty_root)),
+            &CompareOptions::default(),
+            &runtime(),
+            &CancellationToken::new(),
+            &|_| {},
+        )
+        .await
+        .expect("the walk ends");
+
+        assert_eq!(names(&left, left.root()), ["sub", "up"], "{ids:?}");
+        assert_eq!(left.child_state(at(&left, "up")), ChildState::Unreadable, "{ids:?}");
+        assert_eq!(names(&left, at(&left, "sub")), ["b.txt", "back"], "{ids:?}");
+        assert_eq!(
+            left.child_state(at(&left, "sub/back")),
+            ChildState::Unreadable,
+            "{ids:?}"
+        );
+    }
+}
