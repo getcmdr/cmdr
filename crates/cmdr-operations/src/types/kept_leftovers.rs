@@ -54,4 +54,14 @@ pub enum KeptLeftover {
         /// Where the part of the folder that landed is now (`photos (unfinished)`).
         kept_name: String,
     },
+    /// A file or folder that was set aside to be replaced, when a quit or a dropped drive cut the
+    /// operation off, and whose name something else has now: its finished replacement, or whatever
+    /// took the name since. It's whole, or what the operation hadn't removed of it yet, under a
+    /// ` (recovered)` name beside its own.
+    OriginalKept {
+        /// The name it had (`photos`).
+        name: String,
+        /// The name it's kept under now (`photos (recovered)`).
+        kept_name: String,
+    },
 }

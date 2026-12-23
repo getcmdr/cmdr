@@ -1514,6 +1514,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Un autre élément porte désormais le nom {name} sur {volumeName}, Cmdr a donc conservé celui d’avant sous le nom {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr a trouvé sur {volumeName} des fichiers issus d’un déplacement incomplet et les a laissés là où ils sont, dans un dossier caché nommé {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

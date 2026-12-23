@@ -223,6 +223,8 @@ mod replacement_progress_tests;
 #[cfg(test)]
 mod replacement_review_tests;
 #[cfg(test)]
+mod replacement_sweep_tests;
+#[cfg(test)]
 mod replacement_test_support;
 #[cfg(test)]
 mod replacement_tests;

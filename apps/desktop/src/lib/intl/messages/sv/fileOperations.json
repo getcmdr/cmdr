@@ -1511,6 +1511,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Något annat har namnet {name} på {volumeName} nu, så Cmdr behöll det som låg där förut som {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr hittade filer från en avbruten flytt på {volumeName} och lät dem ligga kvar, i en dold mapp som heter {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

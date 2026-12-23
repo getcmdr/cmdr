@@ -1509,6 +1509,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Một mục khác giờ mang tên {name} trên {volumeName}, nên Cmdr giữ mục có trước đó với tên {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr tìm thấy các tệp từ một lần di chuyển chưa hoàn tất trên {volumeName} và giữ nguyên chúng ở đó, trong một thư mục ẩn có tên {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

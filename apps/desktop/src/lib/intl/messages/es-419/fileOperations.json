@@ -303,6 +303,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "ceb1242"
   },
+  "fileOperations.leftovers.originalKept": "Otro elemento tiene ahora el nombre {name} en {volumeName}, así que Cmdr conservó el que había antes como {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr encontró archivos de un movimiento sin terminar en {volumeName} y los conservó donde estaban, en una carpeta oculta llamada {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "23f2ca5"

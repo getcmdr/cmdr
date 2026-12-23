@@ -52,6 +52,26 @@ pub(super) fn announce_landing_kept<S: Surface>(
     });
 }
 
+/// Tells the frontend an original set aside for a replacement is kept under `kept`, since something
+/// else has its name now (silent for a Mac-internal path, which names no drive).
+pub(super) fn announce_original_kept<S: Surface>(
+    host: &EngineHost,
+    drive_name: Option<&str>,
+    destination: &S::Path,
+    kept: &S::Path,
+) {
+    let Some(volume_name) = drive_name else {
+        return;
+    };
+    let (Some(name), Some(kept_name)) = (S::name_of(destination), S::name_of(kept)) else {
+        return;
+    };
+    host.events().leftovers_kept(LeftoversKeptEvent {
+        volume_name: volume_name.to_string(),
+        kept: KeptLeftover::OriginalKept { name, kept_name },
+    });
+}
+
 /// Tells the frontend a file is back at `destination`, and what had landed of the folder
 /// that was replacing it is at `kept` (silent for a Mac-internal path, which names no drive).
 pub(super) fn announce_replacement_undone<S: Surface>(

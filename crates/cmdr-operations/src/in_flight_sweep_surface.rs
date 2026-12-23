@@ -21,6 +21,8 @@ use crate::unique_name::{AppNameCandidates, NameCandidates, recovered_sibling, r
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{RemovalRefusal, remove_file_clearing_blockers};
+use cmdr_fs::os_junk_files::OsJunkFiles;
+use cmdr_fs::staging::is_staging_temp_name;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 /// Which filesystem answers a record's paths, and the four primitives the rules
@@ -48,6 +50,10 @@ pub(super) trait Surface {
     /// moves a folder file by file (`carry.rs`). `Refused` everywhere else, where a folder moves
     /// whole or not at all.
     async fn gather(&self, aside: &Self::Path, home: &Self::Path) -> Renaming;
+    /// Whether the files in the FOLDER at `path` come to `bytes` in all, not counting what a file
+    /// manager or an unfinished transfer leaves there. `Some(false)` when `bytes` is 0, which
+    /// proves nothing; `None` when it couldn't be read.
+    async fn holds_all(&self, path: &Self::Path, bytes: u64) -> Option<bool>;
     /// Moves the FOLDER at `path` to a ` (unfinished)` name beside it, and answers that name.
     /// `None` when it isn't a folder, or it stays.
     async fn keep_unfinished(&self, path: &Self::Path) -> Option<Self::Owned>;
@@ -206,6 +212,10 @@ impl Surface for LocalSurface {
         None
     }
 
+    async fn holds_all(&self, _path: &Path, _bytes: u64) -> Option<bool> {
+        Some(false)
+    }
+
     fn name_of(path: &Path) -> Option<String> {
         path.file_name().map(|n| n.to_string_lossy().into_owned())
     }
@@ -280,6 +290,32 @@ impl Surface for VolumeSurface {
             return Renaming::Refused;
         }
         self.moved(carry_back(&*self.0, aside, home, &ToTheEnd).await, aside, home)
+    }
+
+    async fn holds_all(&self, path: &AppPath, bytes: u64) -> Option<bool> {
+        if bytes == 0 {
+            return Some(false);
+        }
+        let mut found = 0u64;
+        let mut waiting = vec![path.to_owned()];
+        while let Some(folder) = waiting.pop() {
+            for entry in self.0.list_directory(&folder, None).await.ok()? {
+                let name = entry.name.wire();
+                match EntryKind::of(&entry) {
+                    EntryKind::Directory => waiting.push(entry.path.as_app_path().to_owned()),
+                    EntryKind::File
+                        if !OsJunkFiles::Skip.leaves_out_str(&name, false) && !is_staging_temp_name(&name) =>
+                    {
+                        found = found.saturating_add(entry.size.unwrap_or(0));
+                    }
+                    EntryKind::File | EntryKind::Symlink => {}
+                }
+            }
+            if found >= bytes {
+                return Some(true);
+            }
+        }
+        Some(false)
     }
 
     async fn keep_unfinished(&self, path: &AppPath) -> Option<AppPathBuf> {

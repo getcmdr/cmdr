@@ -16008,6 +16008,19 @@ export type KeptLeftover =
       // Where the part of the folder that landed is now (`photos (unfinished)`).
       keptName: string
     }
+  /**
+   *  A file or folder that was set aside to be replaced, when a quit or a dropped drive cut the
+   *  operation off, and whose name something else has now: its finished replacement, or whatever
+   *  took the name since. It's whole, or what the operation hadn't removed of it yet, under a
+   *  ` (recovered)` name beside its own.
+   */
+  | {
+      kind: 'originalKept'
+      // The name it had (`photos`).
+      name: string
+      // The name it's kept under now (`photos (recovered)`).
+      keptName: string
+    }
 
 // A share a server's Disconnect couldn't unmount.
 export type KeptShare = {

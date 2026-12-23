@@ -337,7 +337,15 @@ impl Runner {
         // over several copies, and a file whole or not at all.
         let kind = |destination: AppPathBuf| match is_directory {
             true => ItemKind::VolumeAside { destination },
-            false => ItemKind::HeldForFolder { destination },
+            false => ItemKind::HeldForFolder {
+                destination,
+                expected_size: unit
+                    .batches
+                    .iter()
+                    .flat_map(|batch| &batch.items)
+                    .map(|item| item.size)
+                    .sum(),
+            },
         };
         let work = through_outages(state, &[volume], || async {
             let work = volume.rename_work(&unit.place).await;
