@@ -14,6 +14,7 @@ use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_path_bu
 use crate::transfer::volume::watched_source::{Moment, WatchedSource};
 use crate::types::ConflictResolution;
 use crate::{OperationIntent, journal};
+use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::store::{open_read_connection, read_operation, read_operation_items};
@@ -64,6 +65,20 @@ impl MoveRun {
 
     /// Runs the move, cancelled the moment removal `nth` is done.
     async fn cancelled_after(&self, nth: usize, on_clash: ConflictResolution) -> Result<(), WriteFailure> {
+        self.watched(on_clash, move |state, moment| {
+            if moment == (Moment::Removed { nth }) {
+                state.intent().set_for_test(OperationIntent::Stopped);
+            }
+        })
+        .await
+    }
+
+    /// Runs the move, telling `act` each time the sweep looks at an original or removes one.
+    async fn watched(
+        &self,
+        on_clash: ConflictResolution,
+        act: impl Fn(&WriteOperationState, Moment) + Send + Sync + 'static,
+    ) -> Result<(), WriteFailure> {
         let mut state = self
             .engine
             .new_operation_state(Duration::ZERO)
@@ -71,10 +86,10 @@ impl MoveRun {
         // One batch for the whole move, so every removal comes after every copy.
         state.barriers = cmdr_fs::durable::DeviceBarriers::with_interval(Duration::MAX);
         let state = Arc::new(state);
-        let intent = state.intent().clone();
+        let watched = Arc::downgrade(&state);
         self.source.watch(move |moment| {
-            if moment == (Moment::Removed { nth }) {
-                intent.set_for_test(OperationIntent::Stopped);
+            if let Some(state) = watched.upgrade() {
+                act(&state, moment);
             }
         });
         journal::open_volume_op(
@@ -172,6 +187,13 @@ impl MoveRun {
         )
         .await
     }
+}
+
+/// Puts `bytes` at `path`, over what's there.
+async fn save(volume: &InMemoryVolume, path: &str, bytes: &[u8]) {
+    let path = app_path_buf(path);
+    let _ = volume.delete(&path).await;
+    volume.create_file(&path, bytes).await.expect("a save");
 }
 
 fn everything() -> BTreeMap<String, Vec<u8>> {
@@ -303,5 +325,198 @@ async fn a_renamed_landing_comes_home_under_its_own_name() {
             Some(b"theirs".as_slice()),
             "after {nth}: the file that was there stays"
         );
+    }
+}
+
+/// The source refuses one original in the middle of a folder: the move stops with that error, and
+/// what went before it, or beside it in the same folder, is in the history and comes home.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refusal_inside_a_folder_undoes_what_went() {
+    use super::super::faulty_volume::{FaultyOp, FaultyVolume};
+
+    for refused in ["/d/one.txt", "/d/sub1/deep/three.txt", "/d/sub2/four.txt"] {
+        let mut run = MoveRun::of(None).await;
+        let faulty = FaultyVolume::wrapping(Arc::clone(&run.memory))
+            .failing_call_at(
+                FaultyOp::Delete,
+                refused,
+                1,
+                VolumeError::PermissionDenied {
+                    path: refused.to_string(),
+                    raw_os_error: None,
+                },
+            )
+            .arc();
+        run.source = WatchedSource::batching(Arc::clone(&faulty) as Arc<dyn Volume>, None);
+
+        let ended = run.watched(ConflictResolution::Stop, |_, _| {}).await;
+
+        assert!(faulty.fault_fired(FaultyOp::Delete), "{refused}");
+        assert!(
+            matches!(&ended, Err(failure) if matches!(failure.error, WriteOperationError::SourceNotRemoved { .. })),
+            "{refused}: {ended:?}"
+        );
+        let left = MoveRun::files_on(&run.memory).await;
+        assert!(left.contains_key(refused));
+        let went: Vec<(String, String)> = everything()
+            .into_keys()
+            .filter(|path| !left.contains_key(path))
+            .map(|path| (path.clone(), path))
+            .collect();
+        assert_eq!(run.journaled_files(), went, "{refused}: each once, and nothing else");
+
+        let report = run.undo().await;
+
+        assert_eq!(report.skipped, 0, "{refused}: {report:?}");
+        assert_eq!(
+            MoveRun::files_on(&run.memory).await,
+            everything(),
+            "{refused}: all home"
+        );
+    }
+}
+
+/// A Pause deep inside a folder, a save over an original it hasn't reached, a Resume, and the
+/// move's end: the saved one stays, each other file is in the history once, and the undo puts
+/// everything back without touching the save.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pause_and_a_resume_leave_a_history_that_undoes_whole() {
+    use futures_util::FutureExt;
+
+    const SAVED: &[u8] = b"saved again while it was paused";
+    for nth in 1..=8 {
+        let run = MoveRun::of(None).await;
+        let memory = Arc::clone(&run.memory);
+        let saved = Arc::new(std::sync::Mutex::new(None::<&'static str>));
+        let noted = Arc::clone(&saved);
+        let ended = run
+            .watched(ConflictResolution::Stop, move |state, moment| {
+                if moment != (Moment::Removed { nth }) {
+                    return;
+                }
+                state.pause_gate.pause();
+                // Whatever is still there, someone saves over it. Then the Resume comes, from a
+                // thread of its own, as a click does.
+                for (path, _) in FILES {
+                    if memory.exists(&app_path_buf(path)).now_or_never() == Some(true) {
+                        save(&memory, path, SAVED).now_or_never().expect("ready");
+                        *noted.lock_ignore_poison() = Some(path);
+                        break;
+                    }
+                }
+                let gate = Arc::clone(&state.pause_gate);
+                std::thread::spawn(move || gate.resume());
+            })
+            .await;
+
+        let what = format!("paused after removal {nth}");
+        assert!(ended.is_ok(), "{what}: {ended:?}");
+        let saved = *saved.lock_ignore_poison();
+        let expected: BTreeMap<String, Vec<u8>> = saved
+            .map(|path| (path.to_string(), SAVED.to_vec()))
+            .into_iter()
+            .collect();
+        assert_eq!(
+            MoveRun::files_on(&run.memory).await,
+            expected,
+            "{what}: only the save stays"
+        );
+
+        let report = run.undo().await;
+
+        assert_eq!(report.skipped, u64::from(saved.is_some()), "{what}: {report:?}");
+        let mut home = everything();
+        home.extend(expected);
+        assert_eq!(
+            MoveRun::files_on(&run.memory).await,
+            home,
+            "{what}: home, the save untouched"
+        );
+        let still_landed: Vec<String> = MoveRun::files_on(&run.dest).await.into_keys().collect();
+        assert_eq!(
+            still_landed,
+            saved.map(String::from).into_iter().collect::<Vec<_>>(),
+            "{what}: the moved bytes of the one whose place is taken stay where they landed"
+        );
+    }
+}
+
+/// Between the stop and the undo, someone makes a new file under a moved one's old name, and edits
+/// another where it landed: the undo leaves both, overwrites nothing, and brings the rest home. An
+/// undo is offered once: the second finds nothing it may do.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undo_after_a_stop_overwrites_nothing_and_runs_once() {
+    let run = MoveRun::of(None).await;
+    // Everything went but one file.
+    run.cancelled_after(7, ConflictResolution::Stop)
+        .await
+        .expect_err("it stops");
+    let went = run.journaled_files();
+    assert!(went.len() >= 3, "{went:?}");
+    let (taken, edited) = (went[0].0.clone(), went[1].0.clone());
+    run.memory
+        .create_directory_all(app_path_buf(&taken).parent().expect("a folder"))
+        .await
+        .expect("its old folder");
+    save(&run.memory, &taken, b"somebody's new file").await;
+    save(&run.dest, &edited, b"edited since, and longer").await;
+    let landed = MoveRun::files_on(&run.dest).await;
+
+    let report = run.undo().await;
+
+    let (at_home, at_dest) = (MoveRun::files_on(&run.memory).await, MoveRun::files_on(&run.dest).await);
+    let mut skips: Vec<_> = report.skips.iter().map(|group| (group.reason, group.count)).collect();
+    skips.retain(|(reason, _)| *reason != SkipReason::DirNotEmpty);
+    assert_eq!(
+        skips,
+        [(SkipReason::Drift, 1), (SkipReason::RestoreTargetOccupied, 1)],
+        "beside the folders that stay for them: {report:?}"
+    );
+    assert_eq!(at_home[&taken], b"somebody's new file");
+    assert_eq!(at_dest[&taken], landed[&taken], "the moved one waits where it landed");
+    assert_eq!(at_dest[&edited], b"edited since, and longer");
+    assert!(!at_home.contains_key(&edited), "{at_home:?}");
+    for (path, bytes) in everything() {
+        if path != taken && path != edited {
+            assert_eq!(at_home.get(&path), Some(&bytes), "{path} is home");
+        }
+    }
+}
+
+/// Names that look like Cmdr's own second copy: both sides hold `a.txt` and `a (1).txt`, so what
+/// lands is named like neither. Each comes home under its own name, whenever the move stops.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn look_alike_names_never_trade_places() {
+    for nth in 1.. {
+        let run = MoveRun::of(None).await;
+        save(&run.memory, "/d/a.txt", b"plain").await;
+        save(&run.memory, "/d/a (1).txt", b"numbered").await;
+        run.dest.create_directory(&app_path_buf("/d")).await.expect("a folder");
+        save(&run.dest, "/d/a.txt", b"theirs").await;
+        save(&run.dest, "/d/a (1).txt", b"theirs too").await;
+        let (before, theirs) = (MoveRun::files_on(&run.memory).await, MoveRun::files_on(&run.dest).await);
+
+        let ended = run.cancelled_after(nth, ConflictResolution::Rename).await;
+        let done = match &ended {
+            Ok(()) => true,
+            Err(failure) => {
+                assert!(
+                    matches!(failure.error, WriteOperationError::Cancelled { .. }),
+                    "after {nth}: {failure:?}"
+                );
+                false
+            }
+        };
+        let report = run.undo().await;
+
+        assert_eq!(report.skipped, 0, "after {nth}: {report:?}");
+        assert_eq!(MoveRun::files_on(&run.memory).await, before, "after {nth}: all home");
+        let at_dest = MoveRun::files_on(&run.dest).await;
+        for (path, bytes) in theirs {
+            assert_eq!(at_dest.get(&path), Some(&bytes), "after {nth}: {path} was there first");
+        }
+        if done {
+            break;
+        }
     }
 }
