@@ -127,6 +127,15 @@ fn resolve_target(query: &SearchQuery) -> Result<Target, ScopeError> {
     })
 }
 
+/// The volume a [`run_live_collected`] of `query` covers, routed the way it routes; `None` for a
+/// scope that spans volumes, which that run refuses.
+pub(crate) fn volume_searched(query: &SearchQuery, on_volume: Option<&str>) -> Option<String> {
+    match on_volume {
+        Some(volume_id) => Some(volume_id.to_string()),
+        None => resolve_target(query).ok().map(|target| target.volume_id),
+    }
+}
+
 /// The scope paths with each one kept once, in first-seen order.
 ///
 /// Every coverage list a run reports (`uncovered_scopes`, `unresolved_scopes`) is built

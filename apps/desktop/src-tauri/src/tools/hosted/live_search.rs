@@ -23,6 +23,10 @@ impl LiveSearch for AppLiveSearch {
         })
     }
 
+    fn volume_of(&self, query: &SearchQuery, on_index: Option<&str>) -> Option<String> {
+        search::volume_searched(query, on_index)
+    }
+
     fn home_dir(&self) -> Option<String> {
         search::host_home_dir()
     }

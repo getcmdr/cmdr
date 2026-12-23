@@ -3,7 +3,7 @@
 
 use std::future::Future;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use cmdr_index::store::{DirStats, EntryRow};
@@ -19,7 +19,7 @@ use crate::read::{folder_sizes, list_dir, search};
 use crate::test_support::{TEST_RESULT_TOKENS, agent_call};
 
 /// An index standing as given. `/data` and everything under it is a folder holding one file.
-struct Standing(IndexVolumeFact);
+struct Standing(Arc<Mutex<IndexVolumeFact>>);
 
 impl IndexReads for Standing {
     fn list_children(&self, _: &str, _: &str) -> Result<Option<Vec<EntryRow>>, String> {
@@ -51,7 +51,7 @@ impl IndexReads for Standing {
     }
 
     fn volume_status(&self, _: &str) -> IndexVolumeFact {
-        self.0.clone()
+        self.0.lock().expect("the standing").clone()
     }
 
     fn walked_roots(&self, _: &str) -> Vec<String> {
@@ -77,11 +77,18 @@ fn row(name: &str, is_directory: bool) -> EntryRow {
     }
 }
 
-/// A search that found one match on ground of the given kind.
-struct OneMatch(CoverageKind);
+/// A search that found one match on ground of the given kind, and what happens to the index while
+/// it runs.
+struct OneMatch {
+    kind: CoverageKind,
+    meanwhile: Option<(Arc<Mutex<IndexVolumeFact>>, IndexVolumeFact)>,
+}
 
 impl LiveSearch for OneMatch {
     fn run(&self, _: SearchQuery, _: Option<&str>, _: Duration) -> Result<LiveAnswer, LiveSearchError> {
+        if let Some((standing, next)) = &self.meanwhile {
+            *standing.lock().expect("the standing") = next.clone();
+        }
         Ok(LiveAnswer {
             target_volume_id: "root".to_string(),
             entries: Vec::new(),
@@ -89,7 +96,7 @@ impl LiveSearch for OneMatch {
             dirs_found: 0,
             ending: AnswerEnding::Settled(Box::new(SearchRunCoverage {
                 walk: WalkEnding::NothingToWalk,
-                kind: self.0,
+                kind: self.kind,
                 permission_denied: Vec::new(),
                 off_limits: Vec::new(),
                 declined: Vec::new(),
@@ -105,6 +112,10 @@ impl LiveSearch for OneMatch {
                 hidden_in_system_dirs: 0,
             })),
         })
+    }
+
+    fn volume_of(&self, _: &SearchQuery, _: Option<&str>) -> Option<String> {
+        Some("root".to_string())
     }
 
     fn home_dir(&self) -> Option<String> {
@@ -166,10 +177,20 @@ fn rescan_due(path: &str) -> IndexVolumeFact {
 }
 
 fn host(index: IndexVolumeFact, searched: CoverageKind) -> Host {
+    host_where(index, searched, None)
+}
+
+/// A host whose index stands as `then` once a search has run.
+fn host_where(index: IndexVolumeFact, searched: CoverageKind, then: Option<IndexVolumeFact>) -> Host {
+    let standing = Arc::new(Mutex::new(index));
+    let search = OneMatch {
+        kind: searched,
+        meanwhile: then.map(|then| (Arc::clone(&standing), then)),
+    };
     Host::builder(tokio::runtime::Handle::current(), TEST_RESULT_TOKENS)
         .volume_facts(Arc::new(BootDisk))
-        .index_reads(Arc::new(Standing(index)))
-        .live_search(Arc::new(OneMatch(searched)))
+        .index_reads(Arc::new(Standing(standing)))
+        .live_search(Arc::new(search))
         .build()
 }
 
@@ -256,6 +277,43 @@ async fn a_search_that_only_walked_the_drive_stays_certain() {
     assert_eq!(walked["notes"], json!([]));
     let mixed = searched(signals_lost(), CoverageKind::Mixed, Some("/data")).await;
     assert_eq!(mixed["coverage"]["complete"], false, "{mixed}");
+}
+
+/// A search can take a while, so a rescan that ends while it runs doesn't vouch for the rows it had
+/// already read, and a signal lost meanwhile counts too.
+#[tokio::test]
+async fn a_search_answers_for_the_index_before_and_after_it_ran() {
+    for (before, after) in [
+        (rescan_due("/data/project"), settled()),
+        (signals_lost(), settled()),
+        (settled(), rescan_due("/data/project")),
+    ] {
+        for scope in [json!({}), json!({ "scope": "/data" }), json!({ "volumeId": "root" })] {
+            let host = host_where(before.clone(), CoverageKind::Covered, Some(after.clone()));
+            let found = search(&host, &agent_call(), &scope).await.expect("an answer");
+            assert_eq!(
+                found["coverage"]["complete"], false,
+                "{before:?} then {after:?}, {scope}: {found}"
+            );
+        }
+    }
+}
+
+/// The index finds a folder in any case and either Unicode form (macOS, Windows), so the doubt has
+/// to find it too.
+#[tokio::test]
+async fn a_queued_rescan_is_found_however_the_folder_is_spelled() {
+    for (queued, asked) in [
+        ("/Data/Project", "/data/project"),
+        ("/data/Ke\u{301}pek", "/data/K\u{e9}pek"),
+    ] {
+        for coverage in [
+            listed(rescan_due(queued), asked).await,
+            sized(rescan_due(queued), asked).await,
+        ] {
+            assert_eq!(coverage["authoritative"], false, "{asked}: {coverage}");
+        }
+    }
 }
 
 #[test]

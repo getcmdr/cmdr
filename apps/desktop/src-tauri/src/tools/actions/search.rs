@@ -156,7 +156,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
 
     log::debug!("MCP ai_search: running search...");
     let t = std::time::Instant::now();
-    let answer = run_search(&host, query.clone(), budget)
+    let searched = run_search(&host, query.clone(), budget)
         .await
         .map_err(crate::tools::hosted::tool_error)
         .inspect_err(|e| {
@@ -166,8 +166,8 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     log::info!(
         "MCP ai_search: search completed in {:.1}s, {} results (match_count={})",
         t.elapsed().as_secs_f64(),
-        answer.entries.len(),
-        answer.match_count
+        searched.answer.entries.len(),
+        searched.answer.match_count
     );
 
     // ── Fallback: if 0 results and the LLM suggested searchPaths, retry without them ──
@@ -175,8 +175,8 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
     // answering, so widening the scope on it would trade a partial answer for a
     // second walk over even more ground.
     let remaining = deadline.saturating_duration_since(std::time::Instant::now());
-    let (answer, query) = if answer.match_count == 0
-        && matches!(answer.ending, AnswerEnding::Settled(_))
+    let (searched, query) = if searched.answer.match_count == 0
+        && matches!(searched.answer.ending, AnswerEnding::Settled(_))
         && remaining >= FALLBACK_FLOOR
         && translate_result
             .query
@@ -193,7 +193,7 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         fallback_query.include_paths = None;
         fallback_query.include_path_ids = None;
         let t = std::time::Instant::now();
-        let answer = run_search(&host, fallback_query.clone(), remaining)
+        let searched = run_search(&host, fallback_query.clone(), remaining)
             .await
             .map_err(crate::tools::hosted::tool_error)
             .inspect_err(|e| {
@@ -203,18 +203,18 @@ pub async fn execute_ai_search<R: tauri::Runtime>(app: &tauri::AppHandle<R>, par
         log::info!(
             "MCP ai_search: fallback full-drive search completed in {:.1}s, {} results",
             t.elapsed().as_secs_f64(),
-            answer.match_count
+            searched.answer.match_count
         );
-        (answer, fallback_query)
+        (searched, fallback_query)
     } else {
-        (answer, query)
+        (searched, query)
     };
 
-    let match_count = answer.match_count;
-    let returned = answer.entries.len();
+    let match_count = searched.answer.match_count;
+    let returned = searched.answer.entries.len();
     let result = shape_ai_search(
         &host,
-        answer,
+        searched,
         translate_result.query.exclude_system_dirs != Some(false),
         translate_result.caveat.as_deref(),
         summarize_query(&query),
