@@ -134,6 +134,31 @@ async fn a_relative_path_is_refused_typed() {
     assert_eq!(refusal.token(), "pathRelative");
 }
 
+/// However an agent spells a Windows folder, a handler gets one spelling: the drive uppercase,
+/// `/` between names. A bare `C:` is the drive, as typed text reads everywhere
+/// (`NotAnAppPath::BareDrive`); `C:Testdir` starts at the drive's CURRENT folder, so it refuses.
+#[tokio::test]
+async fn a_drive_path_crosses_in_one_spelling() {
+    for (text, spelled) in [
+        (r"C:\Testdir\x", "C:/Testdir/x"),
+        (r"c:\Testdir\x", "C:/Testdir/x"),
+        ("c:/Testdir/x", "C:/Testdir/x"),
+        (r"C:\Testdir/x", "C:/Testdir/x"),
+        (r"C:/Testdir\\x\", "C:/Testdir/x"),
+        ("c:", "C:/"),
+    ] {
+        let crossed = door(text, Use::Read, &disk()).await;
+        if cfg!(windows) {
+            assert_eq!(crossed.expect("a drive path"), spelled, "{text}");
+        } else {
+            assert_eq!(crossed.expect_err("no drives here").token(), "pathRelative", "{text}");
+        }
+    }
+    for text in ["C:Testdir", r"c:Testdir\x"] {
+        assert!(door(text, Use::Read, &disk()).await.is_err(), "{text}");
+    }
+}
+
 #[tokio::test]
 async fn a_write_through_a_link_onto_another_volume_is_refused_with_where_it_leads() {
     if skip_without_symlinks() {
