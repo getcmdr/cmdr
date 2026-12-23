@@ -427,7 +427,7 @@ All under `apps/desktop/src-tauri/src/`.
 - `app_lifecycle.rs`: The two Tauri builder handlers `lib.rs` names: `on_window_event` (main-window focus, close, and
   destroy; every child window's close routed to `child_window_lifecycle/`; viewer-window teardown) and `on_run_event`
   (ready, an OS reveal arriving, exit requested, exit), plus the shared stop-background-services path all three shutdown
-  routes take
+  routes take, and the `quit_app` command
 - `reveal/`: "Reveal in Cmdr": another app's "Show in Finder" lands in a pane instead, via the undocumented
   `NSFileViewer` global default. Owns the registration state machine (macOS-only), the arriving-reveal dispatch, the
   cold-start buffer, and the `RevealDelivered` announcement. The `cmdr` terminal command and "Open in Cmdr" (a macOS
