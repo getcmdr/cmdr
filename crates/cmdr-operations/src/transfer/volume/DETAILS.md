@@ -65,7 +65,8 @@ Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`.
   `move_cross::move_volumes_with_progress` when a rename copies (§ "A same-volume move whose renames copy"), and
   `move_cross` names nothing back, so the edge stays one-way. `move_cross` holds each landed source in `held_sweeps.rs`
   (one destination barrier per batch, the mount-table question about each local side, `local_mounts.rs`, then the sweeps
-  it proves, `source_sweep.rs`), whose rule lives in `../DETAILS.md` § Durability, "Cross-volume move".
+  it proves, `source_sweep.rs`), whose rule lives in `../DETAILS.md` § Durability, "Cross-volume move". Inside one
+  volume it first sets aside `folders_that_stay.rs`, unlisted.
 - **`link_carry.rs` decides which symlinks a copy lands as symlinks** (§ "A copy carries a link as the link"), read by
   `preflight.rs`, `strategy.rs`, and `merge.rs`; `stream_pipe.rs::land_link` lands one.
 - **`link_cycle.rs` stops the merge walk following a link back up its own path** (§ "A followed link never leads back up
@@ -1677,7 +1678,12 @@ renames everything in one call answers with no I/O, so nothing changes for local
   remaining sources take the copy route.
 - **An agent's move leaves a folder that meets a same-named folder where it is, whole**, like every move inside one
   volume (`StartAnswers::skips_folder_merges`): the transfer closure asks before the copy, and only when both ends are
-  the one volume. The question it was approved on says so (`Operations::move_merges_folders`).
+  the one volume. The question it was approved on says so (`Operations::move_merges_folders`). A batch rename does the
+  same. `folders_that_stay.rs` asks once BEFORE the scan too, so a folder that stays is never listed (on an object store
+  a big one is many billed requests, #2249): a stat per source, and one of the landing for a folder. Such a folder is
+  skipped up front, keeping its verdict, its rows, and its one skipped item, and it counts nothing in the totals. ❗
+  That check only saves the scan, ❌ it's never the guard: a folder that appears since, a landing whose name another
+  source is leaving (a chain), and a stat with no answer are all left to the closure's.
 - **Not rollbackable while running**, like every same-volume move (`rollback_support: SameVolumeMove`); what it journals
   (per-leaf rows under the one volume id) is what the operation log offers to undo afterwards.
 

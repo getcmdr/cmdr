@@ -17,7 +17,7 @@
 
 use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -119,6 +119,18 @@ pub async fn move_volumes_with_progress(
         .await
         .map_err(|e| WriteFailure::from_volume(dest_path, PathRole::Destination, e))?;
 
+    // The folders that stay because a folder has their name, asked before the scan so nothing in
+    // them is listed (`folders_that_stay.rs`). The driver passes them by like any source skipped
+    // up front; the loop below still asks for each one that goes.
+    let staying = if Arc::ptr_eq(&source_volume, &dest_volume) {
+        super::folders_that_stay::folders_that_stay(state, &source_volume, source_paths, dest_path, config).await
+    } else {
+        HashSet::new()
+    };
+    for source in source_paths.iter().filter(|source| staying.contains(*source)) {
+        super::conflict::note_folder_clash_skip(state, source);
+    }
+
     // Phase 1: Preflight scan. Same helper the copy pipeline uses; we need
     // it for `total_bytes` (so the FE's Size progress bar isn't pinned at
     // zero) and for per-source `is_directory` / `size` hints (which save an
@@ -136,6 +148,7 @@ pub async fn move_volumes_with_progress(
         state,
         &*events,
         &LinkCarry::default(),
+        &staying,
     )
     .await?;
     state
@@ -154,7 +167,12 @@ pub async fn move_volumes_with_progress(
     // Asked before the first byte moves: the sweep deletes each original once
     // its copy lands, and a Locked one refuses, so the person decides now
     // whether to unlock them for it (`locked_sources.rs`).
-    let Some(locked) = plan_locked_on_volume(&*events, operation_id, state, &source_volume, source_paths).await else {
+    let going: Vec<AppPathBuf> = source_paths
+        .iter()
+        .filter(|source| !staying.contains(*source))
+        .cloned()
+        .collect();
+    let Some(locked) = plan_locked_on_volume(&*events, operation_id, state, &source_volume, &going).await else {
         return Err(WriteFailure::synthetic(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         }));
@@ -173,6 +191,8 @@ pub async fn move_volumes_with_progress(
     // A Locked top-level item the person said to leave goes the same way. One
     // deeper down stays out of its folder's walk (`MergeCtx::locked`).
     pre_skip_paths.extend(source_paths.iter().filter(|source| locked.skips_at(source)).cloned());
+    // So does a folder that stays because a folder has its name.
+    pre_skip_paths.extend(staying);
     let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // Operation-wide leaf-file counter for the File progress bar, and what the

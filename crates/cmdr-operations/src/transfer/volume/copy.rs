@@ -785,6 +785,7 @@ pub async fn copy_volumes_with_progress(
         state,
         &*events,
         &links,
+        &HashSet::new(),
     )
     .await?;
     state

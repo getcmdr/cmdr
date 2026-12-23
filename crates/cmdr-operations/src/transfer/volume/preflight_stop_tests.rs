@@ -189,6 +189,7 @@ async fn a_cancel_during_the_operations_own_scan_stops_the_walk() {
         &state,
         &events,
         &crate::transfer::volume::link_carry::LinkCarry::default(),
+        &std::collections::HashSet::new(),
     )
     .await;
 
@@ -244,6 +245,7 @@ async fn a_pause_during_the_operations_own_scan_holds_it_until_resume() {
         &state,
         &events,
         &crate::transfer::volume::link_carry::LinkCarry::default(),
+        &std::collections::HashSet::new(),
     )
     .await
     .expect("a resumed scan finishes");

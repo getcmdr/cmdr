@@ -253,6 +253,7 @@ impl Harness {
             &self.state,
             &*self.events,
             &crate::transfer::volume::link_carry::LinkCarry::default(),
+            &std::collections::HashSet::new(),
         )
         .await
         .expect("a preflight scan of an in-memory source can't fail");

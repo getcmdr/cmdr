@@ -77,6 +77,7 @@ async fn scan(
         state,
         events,
         &crate::transfer::volume::link_carry::LinkCarry::default(),
+        &std::collections::HashSet::new(),
     )
     .await
 }

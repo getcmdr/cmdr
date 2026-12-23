@@ -259,6 +259,7 @@ pub(super) async fn scan_volume_sources(
     state: &Arc<WriteOperationState>,
     events: &dyn OperationEventSink,
     links: &LinkCarry,
+    staying: &HashSet<AppPathBuf>,
 ) -> Result<VolumePreflight, WriteFailure> {
     // Emit the Scanning-phase progress event up front. The FE keys the dialog
     // stage indicator off `phase`, so this is what flips it from "starting"
@@ -424,7 +425,7 @@ pub(super) async fn scan_volume_sources(
     // it points at would count (and reserve room for) a tree this copy never writes.
     let to_walk: Vec<AppPathBuf> = source_paths
         .iter()
-        .filter(|path| links.selected_target(path).is_none())
+        .filter(|path| links.selected_target(path).is_none() && !staying.contains(*path))
         .cloned()
         .collect();
     let batch = volume
@@ -451,6 +452,10 @@ pub(super) async fn scan_volume_sources(
 
     for link in links.selected() {
         recorder.file(link, 0);
+    }
+    // A folder the move leaves where it is, unlisted (`folders_that_stay.rs`): its row alone.
+    for folder in source_paths.iter().filter(|path| staying.contains(*path)) {
+        recorder.dir(folder);
     }
     let total_files = batch.aggregate.file_count + links.selected().count();
 
@@ -492,6 +497,19 @@ pub(super) async fn scan_volume_sources(
     }
 
     note_carried_links(&mut source_hints, links);
+    for folder in staying {
+        source_hints.insert(
+            folder.clone(),
+            SourceHint {
+                is_directory: true,
+                size: None,
+                // Nothing of it was counted, so skipping it owes the bars nothing.
+                leaves: SourceLeaves { files: 0, bytes: 0 },
+                modified_at: None,
+                created_at: None,
+            },
+        );
+    }
     let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
 
     log::debug!(
