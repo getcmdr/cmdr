@@ -510,6 +510,10 @@ pub async fn execute_rollback_with_selection(
                 break 'pages;
             }
             if unit.entry_type == EntryType::Dir && sweeps_folders_last(original.kind) {
+                let undone_by = item_action(original.kind, unit.entry_type, is_created_in_place(&unit));
+                if undone_by == Some(InverseAction::RemoveDirIfEmpty) {
+                    originals.links.note_made(removal_target(&unit).1);
+                }
                 held_folders.hold(unit);
                 continue;
             }
