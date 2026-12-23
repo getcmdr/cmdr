@@ -284,7 +284,7 @@ touches nothing.
 **Decision: clear means remove.** Absence is the OS default, and writing `com.apple.finder` instead would pin a choice
 the user never made and would survive their later preference for something else.
 
-**Decision: production bundles only.** `own_bundle_id` returns `None` — and every operation then answers
+**Decision: production bundles only.** `own_bundle_id` (`../prod_instance/platform/macos.rs`) returns `None` — and every operation then answers
 `blocked_by: NotProductionBuild` and writes nothing, in either direction — unless all three hold: not a debug build, no
 `prod_instance` harness env var set, and `NSBundle.mainBundle().bundleIdentifier()` equal to the production id. Three
 gates because each catches a case the others miss: `pnpm dev` off the plain config still carries the production

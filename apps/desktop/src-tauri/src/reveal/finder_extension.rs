@@ -10,7 +10,8 @@ use std::process::Command;
 
 use serde::{Deserialize, Serialize};
 
-use super::registration::{RevealHandlerBlocker, own_bundle_id};
+use super::registration::RevealHandlerBlocker;
+use crate::prod_instance::platform::macos::own_bundle_id;
 
 /// What the row shows, and whether this copy may switch it on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]

@@ -10777,7 +10777,7 @@ export type ClashPlan = {
 // Why this copy of Cmdr won't install the command.
 export type CliCommandBlocker =
   /**
-   *  A debug build or a dev / worktree / E2E instance (`reveal::registration::own_bundle_id`).
+   *  A debug build or a dev / worktree / E2E instance (`prod_instance::platform::macos::own_bundle_id`).
    *  Its link would point into a `target/` dir that comes and goes. Holds in both directions:
    *  such a build doesn't remove the installed copy's link either.
    */

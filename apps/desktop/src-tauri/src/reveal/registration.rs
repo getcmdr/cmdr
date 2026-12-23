@@ -14,14 +14,11 @@ use objc2_core_foundation::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::prod_instance::platform::macos::own_bundle_id;
+
 /// The global-domain key AppKit consults for a reveal. `defaults write -g NSFileViewer …`
 /// writes the same one.
 const NS_FILE_VIEWER_KEY: &str = "NSFileViewer";
-
-/// The bundle identifier a shipped Cmdr carries (`tauri.conf.json` § `identifier`). Dev,
-/// per-worktree, and E2E instances carry a `-<instance>` suffix instead, which is what
-/// keeps them out of the key. See [`own_bundle_id`].
-pub(super) const PRODUCTION_BUNDLE_ID: &str = "com.veszelovszki.cmdr";
 
 /// What the Settings row shows, read through to the OS every time it asks.
 ///
@@ -176,38 +173,10 @@ impl<P: ViewerPreference> RevealRegistration<P> {
     }
 }
 
-/// The bundle id this process may write into the key, or `None` when it may not.
-///
-/// Three independent conditions, each of which alone disqualifies a build:
-///
-/// - a debug build (`pnpm dev` straight off `tauri.conf.json` still carries the
-///   production identifier, so the identifier check alone wouldn't catch it);
-/// - any harness environment (`prod_instance`), which covers a release-mode E2E lane;
-/// - a bundle id that isn't the production one, which is every `--worktree` and E2E
-///   instance (`apps/desktop/scripts/instance-id.ts` suffixes them).
-pub fn own_bundle_id() -> Option<String> {
-    if cfg!(debug_assertions) {
-        return None;
-    }
-    if crate::prod_instance::non_prod_env_var_in(&|name| std::env::var_os(name).is_some()).is_some() {
-        return None;
-    }
-    let running = running_bundle_id()?;
-    (running == PRODUCTION_BUNDLE_ID).then_some(running)
-}
-
 /// Whether the `NSFileViewer` key names this build right now, so a reveal arriving here came
 /// through it.
 pub(super) fn key_is_ours() -> bool {
     own_bundle_id().is_some_and(|own| GlobalDomain.read().as_deref() == Some(own.as_str()))
-}
-
-/// This process's own bundle identifier, straight from `NSBundle`. ❌ Never a hardcoded
-/// string: the dev, worktree, and E2E instances each run under their own id, and the
-/// point of the check is to tell them apart.
-fn running_bundle_id() -> Option<String> {
-    use objc2_foundation::NSBundle;
-    Some(NSBundle::mainBundle().bundleIdentifier()?.to_string())
 }
 
 /// Reads and writes the real `Apple Global Domain` (`kCFPreferencesAnyApplication`,

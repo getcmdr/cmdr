@@ -118,7 +118,7 @@ under `subprocess::output_within` with a 5-minute deadline that stops `osascript
 for as long as the password dialog is up. The cost: the dialog names `osascript` rather than Cmdr in its title, which
 the `with prompt` sentence makes up for.
 
-**Decision: dev builds change nothing.** Same gate as the reveal handler (`reveal::registration::own_bundle_id`): a
+**Decision: dev builds change nothing.** Same gate as the reveal handler (`prod_instance::platform::macos::own_bundle_id`): a
 build in `target/` would plant a link that dangles on the next `cargo clean`, and a dev build removing the installed
 copy's link would be reaching into a setup it doesn't own. Such a build still READS the state, so its label is honest.
 
