@@ -874,11 +874,16 @@ var surfaceGuardedCrates = []struct {
 		// a drift here deletes files nobody picked), and `LinkDoubt`, why nobody can tell a
 		// share's links from its folders, which `OperationVolumes::connect_share` answers with
 		// and the dialogs word.
+		//
+		// Raised to 75 methods on 2026-12-23 for `operation_left_the_list` (#2342): resolves
+		// once the engine let go of an operation. Its end is announced a moment before, so an
+		// agent that takes it back right away has to wait, and only the engine knows when the
+		// record goes. A caller polling `list_operations` would be the alternative.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   132,
-			HandleMethods:  74,
+			HandleMethods:  75,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

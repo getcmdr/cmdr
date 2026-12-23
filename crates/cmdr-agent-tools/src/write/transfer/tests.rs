@@ -17,11 +17,11 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::ctx::{Caution, Consent};
-use crate::host::{ContentGate, WriteTargetRefusal, leave_out_hook};
+use crate::host::{ContentGate, SettledOps, WriteTargetRefusal, leave_out_hook};
 use crate::json::wire;
 use crate::test_support::agent_call;
 use crate::tool::WireRefusal;
-use crate::write::host_tests::{FsGate, local_fact, write_host_gated};
+use crate::write::host_tests::{FsGate, local_fact, write_host_builder, write_host_gated};
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -47,14 +47,36 @@ pub(in crate::write) fn rig_with_journal(label: &str) -> (Rig, TestOperationLog)
     (rig, log)
 }
 
+/// [`rig_with_journal`] whose operations report to `ends`, which is also the host's record of
+/// what has ended, as the app's sink and its ring are one.
+pub(in crate::write) fn rig_ending_through<E>(label: &str, ends: Arc<E>) -> (Rig, TestOperationLog)
+where
+    E: OperationEventSink + SettledOps + 'static,
+{
+    let log = TestOperationLog::opened(label);
+    let rig = build_rig_ending_through(Some(&log), Arc::clone(&ends) as Arc<dyn OperationEventSink>, Some(ends));
+    (rig, log)
+}
+
 fn build_rig(log: Option<&TestOperationLog>) -> Rig {
     let sink = Arc::new(CollectorEventSink::new());
+    Rig {
+        sink: Arc::clone(&sink),
+        ..build_rig_ending_through(log, sink, None)
+    }
+}
+
+fn build_rig_ending_through(
+    log: Option<&TestOperationLog>,
+    reported_to: Arc<dyn OperationEventSink>,
+    settled: Option<Arc<dyn SettledOps>>,
+) -> Rig {
     let gate = Arc::new(FsGate::default());
-    let (factory_sink, hook) = (sink.clone(), leave_out_hook(gate.clone() as Arc<dyn ContentGate>));
+    let hook = leave_out_hook(gate.clone() as Arc<dyn ContentGate>);
     let journal = log.map(|log| log.log().clone());
     let engine = TestOperations::with(|builder| {
         let builder = builder
-            .operation_sinks(Box::new(move || factory_sink.clone() as Arc<dyn OperationEventSink>))
+            .operation_sinks(Box::new(move || Arc::clone(&reported_to)))
             .protected_entries(hook);
         match journal {
             Some(journal) => builder.operation_log(journal),
@@ -62,19 +84,23 @@ fn build_rig(log: Option<&TestOperationLog>) -> Rig {
         }
     });
     engine.register_local_root();
-    let host = write_host_gated(
+    let host = write_host_builder(
         &engine,
         vec![local_fact("root", "/", true)],
         None,
         Some(gate.clone() as Arc<dyn ContentGate>),
     );
+    let host = match settled {
+        Some(settled) => host.settled_ops(settled).build(),
+        None => host.build(),
+    };
     let dir = tempfile::tempdir().expect("a scratch folder");
     // The real spelling: `/var` is a link on a Mac, and the gate follows links.
     let root = dir.path().canonicalize().expect("a real path");
     Rig {
         _engine: engine,
         host,
-        sink,
+        sink: Arc::new(CollectorEventSink::new()),
         gate,
         root,
         _dir: dir,
