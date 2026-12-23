@@ -387,7 +387,9 @@ impl VolumeManager {
     /// not land a route after `unregister_archives_no_longer_named` swept, which takes
     /// the same lock. An archive already registered under the id with ANOTHER format
     /// (a file replaced under its added name: a zip that became a 7z) is replaced, so
-    /// writability and the format follow the bytes.
+    /// writability and the format follow the bytes. So is one minted over a parent that's no
+    /// longer the registered one (a share that dropped and came back), which would read
+    /// through the dead connection forever ([`still_serves`]).
     pub(super) fn register_archive(
         &self,
         archive_id: VolumeId,
@@ -412,7 +414,7 @@ impl VolumeManager {
         }
         if self
             .get(archive_id.as_str())
-            .is_some_and(|existing| registered_format(&existing).is_some_and(|registered| registered != format))
+            .is_some_and(|existing| !still_serves(&existing, format, &parent))
         {
             self.unregister(archive_id.as_str());
         }
@@ -596,6 +598,16 @@ impl VolumeManager {
             }
         }
     }
+}
+
+/// Whether an archive registered earlier can go on serving: the bytes still say its format, and it
+/// reads through the `parent` registered now. A share that dropped and was mounted again is a new
+/// instance under the same id, and the old one stays disconnected for good.
+fn still_serves(existing: &Arc<dyn Volume>, format: ArchiveFormat, parent: &Arc<dyn Volume>) -> bool {
+    existing
+        .as_any()
+        .downcast_ref::<ArchiveVolume>()
+        .is_none_or(|archive| archive.format() == format && archive.reads_through(parent))
 }
 
 /// The format the archive volume `volume` was registered with, when it is one.

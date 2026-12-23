@@ -498,6 +498,12 @@ site re-resolves: an evicted archive re-registers lazily on the next navigation 
 index re-parses on demand). No frontend refcount exists — the FE never holds an archive id, so there's nothing to
 refcount.
 
+**A registered archive is replaced when its parent was.** A share that drops and is mounted again is a new instance
+under the same volume id, and the old one stays disconnected for good. An `ArchiveVolume` holds the parent it was minted
+over, so `register_archive` mints it again when that's no longer the registered one (`still_serves`,
+`ArchiveVolume::reads_through`), as `restic_routing.rs` does for its views. The password entered for it goes too, so an
+encrypted archive asks again.
+
 **Read-only write guards.** Because routing is path-based, the write seams that bypass `VolumeManager` guard themselves
 against an archive target: the local `copy`/`move`/`delete`/`trash` fast-paths and the cross-volume dest reject with
 `WriteOperationError::ReadOnlyDevice`; the managed instant-op forks (`create_directory_core`, `create_file_core`,

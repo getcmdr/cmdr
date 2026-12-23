@@ -234,6 +234,12 @@ impl ArchiveVolume {
         self.format
     }
 
+    /// Whether this volume reads its archive through `parent`, that very instance: a share
+    /// that left and came back is another one, and this volume still reads through the old.
+    pub fn reads_through(&self, parent: &Arc<dyn Volume>) -> bool {
+        Arc::ptr_eq(&self.parent, parent)
+    }
+
     /// `source` as this volume's archive: shifted past a self-extracting stub, else as is.
     pub(super) fn shifted(&self, source: Arc<dyn ArchiveByteSource>) -> Arc<dyn ArchiveByteSource> {
         shifted_by(self.sfx_offset, source)

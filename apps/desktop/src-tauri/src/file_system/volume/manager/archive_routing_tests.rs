@@ -104,6 +104,36 @@ async fn resolve_reuses_the_same_archive_volume_across_calls() {
     assert!(Arc::ptr_eq(&a, &b));
 }
 
+/// A server's share that dropped and was mounted again is a new instance under the same id. An
+/// archive that was open meanwhile has to read through the new one: the old one stays
+/// disconnected for good, so the archive said "Device disconnected" until Cmdr restarted.
+#[tokio::test]
+async fn an_archive_reads_through_the_volume_registered_now_after_its_share_came_back() {
+    let zip = app_path!("/device/bundle.zip");
+    let manager = VolumeManager::new();
+    let id = test_volume_id("share");
+    let share = || async { Arc::new(remote_parent_with_zip(zip).await) as Arc<dyn Volume> };
+    let inner = at(zip, "docs/readme.txt");
+
+    let before = share().await;
+    manager.register(&id, Arc::clone(&before));
+    let opened = manager.resolve("share", &inner).await.volume.expect("archive");
+    assert!(archive(&opened).reads_through(&before));
+
+    manager.unregister("share");
+    let after = share().await;
+    manager.register(&id, Arc::clone(&after));
+
+    let reopened = manager.resolve("share", &inner).await.volume.expect("archive");
+    assert!(archive(&reopened).reads_through(&after));
+    let again = manager.resolve("share", &inner).await.volume.expect("archive");
+    assert!(Arc::ptr_eq(&reopened, &again), "it's replaced once, then reused");
+}
+
+fn archive(volume: &Arc<dyn Volume>) -> &ArchiveVolume {
+    volume.as_any().downcast_ref::<ArchiveVolume>().expect("an archive")
+}
+
 #[tokio::test]
 async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount() {
     // An `ArchiveVolume`'s root is the `.zip` itself, the longest prefix of every
