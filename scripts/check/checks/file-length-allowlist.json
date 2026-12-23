@@ -307,7 +307,7 @@
     },
     "crates/cmdr-operations/src/transfer/copy/mod.rs": {
       "lines": 802,
-      "reason": "TODO: the local copy driver plus the helpers its terminal paths share (committing a transaction with its created dirs journaled, keeping a displaced original on stop or failure). Move `commit_journaling_created_dirs`, `stop_keeping_displaced_aside`, and `fail_keeping_displaced_aside` into `copy/settle.rs`, about 80 lines out."
+      "reason": "The local copy driver: one long function from the scan through the per-file loop to one arm per way it can end, which share its counters. What a single file or an ending settles is in `copy/settle.rs` already."
     },
     "crates/cmdr-operations/src/transfer/move_op/cross_fs.rs": {
       "lines": 800,

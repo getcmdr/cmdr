@@ -592,7 +592,7 @@ pub(crate) fn read_rollback_rows_page(
 /// folders a copy or move made around its files: the sweep removes those empty
 /// leftovers, nothing a person is waiting on. Bytes are files' only, `MAX(size, 0)`,
 /// since a folder's `size` is an inode length. The engine credits by the same role
-/// (`rollback.rs::credits_progress`), and a selective reversal reads the same counts
+/// (`rollback/runner.rs::credits_progress`), and a selective reversal reads the same counts
 /// off the tree summary (`units_selectable`, `unit_bytes_selectable`).
 pub(crate) fn read_rollback_progress_totals(
     conn: &Connection,

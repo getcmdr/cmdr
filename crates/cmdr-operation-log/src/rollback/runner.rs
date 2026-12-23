@@ -18,7 +18,9 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use super::super::store::{FileLook, RollbackUnit};
-use super::super::types::EntryType;
+use super::super::tree::{UnitRole, unit_role};
+use super::super::types::{EntryType, OpKind, RowRole};
+use super::is_created_in_place;
 use super::target::{StoredPath, removal_target, stored_leaf};
 use cmdr_fs::app_path::{AppPath, Namer};
 use cmdr_fs::metadata::AttributeState;
@@ -268,6 +270,23 @@ pub trait RollbackRunner: Sync {
     /// operation's progress interval is the implementation's business, as is
     /// making sure the frame that reaches the total goes out.
     fn report_progress(&self, progress: RollbackProgress<'_>);
+}
+
+/// Whether reversing `unit` moves the bar: every [`UnitRole::Selectable`] row, file
+/// or folder unit. A folder a copy or move made around its files is a leftover the
+/// sweep removes, not something a person is waiting on. The totals count the same
+/// rows (`store::read_rollback_progress_totals`, and a selection's
+/// `units_selectable` off the tree summary).
+pub(super) fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool {
+    let role = unit_role(
+        kind,
+        RowRole::RollbackUnit,
+        unit.entry_type,
+        is_created_in_place(unit),
+        unit.outcome,
+        unit.rollback_skip_reason,
+    );
+    role == UnitRole::Selectable
 }
 
 /// Where the reversal stands, and the one place a progress frame is built from

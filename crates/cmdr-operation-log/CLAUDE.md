@@ -7,13 +7,13 @@ disposable cache. Hosted in `apps/desktop/src-tauri/src/operation_log_host/`.
 ## Module map
 
 `handle.rs` (`OperationLog`: journal slot, writer, the `recording.rs` gate; `OpJournal`; at open, the rollback
-reconcile, then `interrupted.rs` ends every op a crash left running), `store/` (the DB, the migration ladder),
-`writer.rs` (+ `writer/prune.rs`), `capture.rs`, `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+
-`gate.rs`, `inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `came_home.rs`, `last_try.rs`,
-`originals.rs`, `copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`,
-plus the leaves `action_table.rs` and `target.rs`: the PLANNER; its executor is
-`crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+ `tree/`: the item tree's axis, roles, per-folder summary,
-windowed view, THE selection resolver), `tree_backfill.rs` (the summary backfill); writer halves in `src/writer/`.
+reconcile, then `interrupted.rs` ends what a crash left running), `store/` (the DB, the migration ladder), `writer.rs`
+(+ `writer/prune.rs`), `capture.rs`, `types.rs` (typed tokens), `query.rs`, `retention.rs`, `rollback.rs` (+ `gate.rs`,
+`inverse.rs`, `folder_sweep.rs`, `rotation.rs`, `names.rs`, `in_use.rs`, `came_home.rs`, `last_try.rs`, `originals.rs`,
+`copy_links.rs`, `order.rs`, `skips.rs`, `runner.rs`, `self_collision.rs`, `tags.rs`, `attributes.rs`, plus the leaves
+`action_table.rs` and `target.rs`: the PLANNER; its executor is `crates/cmdr-operations/src/rollback.rs`), `tree.rs` (+
+`tree/`: the item tree's axis, roles, per-folder summary, windowed view, THE selection resolver), `tree_backfill.rs`
+(the summary backfill); writer halves in `src/writer/`.
 
 ## Must-knows
 
@@ -37,7 +37,7 @@ Each in full, with its why: DETAILS § "Must-knows, in full".
   SHARED with the in-flight reversals: ❌ don't fork them. `rolling_back` guards double-rollback and the retention race.
 - **The planner PLANS; an injected `RollbackRunner` acts.** Pause parks BEFORE the item is verified; a reversal's stop
   is `StopMeans`, ❌ NOT `is_cancelled`. A retry reruns the whole item. A rename's rotation goes back whole or stays
-  (`rotation.rs`). A half-done move back finishes only on its `came_home` record.
+  (`rotation.rs`). A half-done move back finishes only on its `came_home` record and equal bytes.
 - **Op ids are UUIDv7 (`new_operation_id`)**, ❌ never v4: only v7 sorts by time.
 - **The journal records what SURVIVES**, whatever the terminal state, never the mid-write partial.
 - **Search spans every `row_role`; retention prunes whole ops only**, ❌ never a `rolling_back` op or its target.

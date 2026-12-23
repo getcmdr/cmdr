@@ -51,10 +51,8 @@ use super::store::{
 pub use super::tree::rollback_filter::SelectionRefusal;
 use super::tree::rollback_filter::{Narrowed, RollbackFilter, narrow};
 use super::tree::selection::RollbackSelection;
-use super::tree::{UnitRole, unit_role};
 use super::types::{
-    EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
-    SkipReason,
+    EntryType, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, SkipReason,
 };
 use super::writer::{OpenOperation, OperationLogWriter};
 
@@ -728,23 +726,6 @@ pub async fn execute_rollback_with_selection(
     }
 }
 
-/// Whether reversing `unit` moves the bar: every [`UnitRole::Selectable`] row, file
-/// or folder unit. A folder a copy or move made around its files is a leftover the
-/// sweep removes, not something a person is waiting on. The totals count the same
-/// rows (`store::read_rollback_progress_totals`, and a selection's
-/// `units_selectable` off the tree summary).
-fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool {
-    let role = unit_role(
-        kind,
-        RowRole::RollbackUnit,
-        unit.entry_type,
-        is_created_in_place(unit),
-        unit.outcome,
-        unit.rollback_skip_reason,
-    );
-    role == UnitRole::Selectable
-}
-
 pub(crate) mod action_table;
 mod attributes;
 mod bookkeeping;
@@ -788,8 +769,8 @@ use originals::{OriginalChecks, PackedOriginals};
 use page::admit_page;
 pub use reconcile::reconcile_rolling_back_on_open;
 use rotation::{Hands, Rotations};
-use runner::ProgressStand;
 pub use runner::{ActRefusal, HalfMoved, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
+use runner::{ProgressStand, credits_progress};
 use self_collision::is_self_collision;
 #[cfg(test)]
 use self_collision::{SelfCollision, SpellingTwin, classify_self_collision, listing_confirms_twin};

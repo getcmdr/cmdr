@@ -43,9 +43,9 @@ use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::target_binding::TargetExpectation;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    CancelRollback, MayBeDeletedItems, SourceItemOutcome, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent,
-    WriteCompleteEvent, WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteSourceItemDoneEvent,
+    CancelRollback, SourceItemOutcome, TrashRefusedItems, VolumeCopyConfig, WriteCancelledEvent, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationConfig, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    WriteSourceItemDoneEvent,
 };
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase, report_of, verdict_of};
@@ -484,9 +484,7 @@ impl Runner {
             DeleteVia::Aside { into } => self.set_aside(&volume, &part, &sink, &item.path, into).await,
         };
         self.rebase.lock_ignore_poison().end();
-        self.tally.bytes += sink.bytes_completed();
-        MayBeDeletedItems::add(&mut self.tally.may_be_deleted, sink.take_may_be_deleted());
-        self.tally.recovered.extend(sink.take_recovered());
+        self.tally.take_ending(&sink);
         let reports = sink.take_reports();
         let said = verdict_of(&reports, &item.path);
         // Whether the item is gone is the driver's answer where it gave one (a
@@ -727,8 +725,7 @@ impl Runner {
         )
         .await;
         self.rebase.lock_ignore_poison().end();
-        self.tally.bytes += sink.bytes_completed();
-        self.tally.recovered.extend(sink.take_recovered());
+        self.tally.take_ending(&sink);
         if let Err(failure) = &result
             && let Some(folder) = refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await
         {

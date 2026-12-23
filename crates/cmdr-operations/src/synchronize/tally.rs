@@ -12,6 +12,7 @@ use super::super::skip_counts::ReasonCounts;
 use super::super::types::{
     MayBeDeletedItems, RecoveredOriginal, SkipReasonCount, SourceItemOutcome, TrashRefusedItems,
 };
+use super::part_sink::PartSink;
 
 // DEFAULT-OK: a run that has reported nothing yet has counted nothing.
 #[derive(Default)]
@@ -49,6 +50,13 @@ impl Tally {
     /// Every step so far.
     pub(super) fn steps(&self) -> usize {
         self.done + self.skipped + self.failed
+    }
+
+    /// Adds what a part's driver said as it ended.
+    pub(super) fn take_ending(&mut self, sink: &PartSink) {
+        self.bytes += sink.bytes_completed();
+        MayBeDeletedItems::add(&mut self.may_be_deleted, sink.take_may_be_deleted());
+        self.recovered.extend(sink.take_recovered());
     }
 
     pub(super) fn before_batch(&self) -> BeforeBatch {
