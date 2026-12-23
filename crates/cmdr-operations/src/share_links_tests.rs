@@ -601,6 +601,95 @@ async fn a_move_into_an_archive_leaves_the_links_target() {
     assert!(!rig.at("picked/own.txt").exists(), "the folder's own files moved");
 }
 
+/// A move into a new archive: the compress reads over the connection its delete will use, so what
+/// it packed is vouched for and goes, and the link's target stays though its files were packed too.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn deleting_a_compresss_originals_leaves_the_links_target() {
+    if skip_without_symlinks() {
+        return;
+    }
+    let rig = Rig::connectable("originals");
+    // A file from the very second the compress reads it could still be changing, so it would stay.
+    for file in [
+        "picked/own.txt",
+        "picked/sub/more.txt",
+        "elsewhere/keep.txt",
+        "elsewhere/deep/below.txt",
+    ] {
+        let opened = std::fs::File::options().write(true).open(rig.at(file)).expect("open");
+        let long_ago = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(1_700_000_000);
+        opened.set_modified(long_ago).expect("date it");
+    }
+    let events = Arc::new(CollectorEventSink::new());
+    let config = VolumeCopyConfig {
+        remember_originals: true,
+        ..VolumeCopyConfig::default()
+    };
+    let archive = app_path_of(&rig.disk.join("out.zip")).wire().into_owned();
+    let packed = rig
+        .engine
+        .start_volume_compress(
+            Arc::clone(&events) as _,
+            SHARE.to_string(),
+            vec![app_path_of(&rig.at("picked"))],
+            "root".to_string(),
+            archive,
+            config,
+            None,
+            Initiator::User,
+        )
+        .await;
+    let packed_by = packed.as_ref().expect("the compress starts").operation_id.clone();
+    Rig::outcome(&events, packed).await.expect("the compress finishes");
+    assert_eq!(
+        rig.engine.volumes().times_share_was_asked(SHARE),
+        1,
+        "asked before it packs"
+    );
+
+    let events = Arc::new(CollectorEventSink::new());
+    let config = WriteOperationConfig {
+        packed_by: Some(packed_by),
+        ..WriteOperationConfig::default()
+    };
+    let started = rig
+        .engine
+        .delete_files_start(
+            Arc::clone(&events) as _,
+            vec![app_path_of(&rig.at("picked"))],
+            config,
+            Some(SHARE.to_string()),
+            Initiator::User,
+            None,
+        )
+        .await;
+    Rig::outcome(&events, started).await.expect("the delete finishes");
+    rig.assert_target_kept("a compress's originals");
+    assert!(!rig.at("picked/own.txt").exists(), "what was packed goes");
+}
+
+/// What sits inside a zip on the share is no folder of the share, so nobody is asked, also with
+/// the direct connection off.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_out_of_an_archive_on_the_share_asks_nobody() {
+    let rig = Rig::new("out-of-zip", Err(LinkDoubt::SwitchedOffForShare));
+    let archive = rig.at("a.zip");
+    std::fs::write(&archive, b"stands in for a zip").expect("write");
+    let inside = Arc::new(cmdr_fs::volume::InMemoryVolume::new("a.zip"));
+    let app = app_path_of(&archive);
+    rig.engine
+        .volumes()
+        .route(&app, cmdr_fs::volume::RoutedKind::Archive, inside);
+    let disk = ("root", rig.disk.to_path_buf());
+    let moved = rig.transfer(true, (SHARE, archive.join("album")), disk, false).await;
+    // The stand-in holds no `album`, so the move can't finish; what counts is why.
+    assert!(
+        !matches!(moved, Err(WriteOperationError::FoldersMayBeLinks { .. })),
+        "{moved:?}"
+    );
+    assert_eq!(rig.engine.volumes().times_share_was_asked(SHARE), 0);
+}
+
 // ── Nobody can say ────────────────────────────────────────────────────
 
 /// Every operation of the table, refused before anything is removed, with the same reason.
