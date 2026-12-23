@@ -116,3 +116,73 @@ fn start(command: &AppCommand, files: &[PathBuf]) -> Result<(), OpenPathError> {
     }
     Ok(())
 }
+
+#[cfg(all(test, not(feature = "playwright-e2e")))]
+mod tests {
+    use super::*;
+    use crate::platform::xdg_mime::command_of;
+    use crate::test_support::{TestDir, wait_until_async};
+    use std::time::Duration;
+
+    /// A stand-in app that writes one line per file it was handed, each start to a file of its
+    /// own, whole or not at all (`mv`).
+    fn started_with(dir: &TestDir, code: &str, files: &[PathBuf]) -> std::io::Result<()> {
+        let app = dir.join("app.sh");
+        std::fs::write(
+            &app,
+            "out=$1; shift; printf '%s\\n' \"$@\" > \"$out/start.$$.tmp\"; mv \"$out/start.$$.tmp\" \"$out/start.$$\"\n",
+        )?;
+        std::fs::create_dir_all(dir.join("starts"))?;
+        std::fs::create_dir_all(dir.join("share/applications"))?;
+        std::fs::write(
+            dir.join("share/applications/stand-in.desktop"),
+            format!(
+                "[Desktop Entry]\nType=Application\nName=Stand-in\nExec=sh \"{}\" \"{}\" {code}\n",
+                app.display(),
+                dir.join("starts").display()
+            ),
+        )?;
+        let env = XdgEnv {
+            data_home: Some(dir.join("share")),
+            ..XdgEnv::default()
+        };
+        let command = command_of(&env, "stand-in.desktop").expect("an entry with an Exec line");
+        start(&command, files).expect("sh starts");
+        Ok(())
+    }
+
+    fn starts(dir: &TestDir) -> Vec<String> {
+        let mut texts: Vec<String> = std::fs::read_dir(dir.join("starts"))
+            .expect("the folder")
+            .filter_map(Result::ok)
+            .filter(|entry| entry.path().extension().is_some_and(|e| e != "tmp"))
+            .map(|entry| std::fs::read_to_string(entry.path()).expect("a finished file"))
+            .collect();
+        texts.sort();
+        texts
+    }
+
+    #[tokio::test]
+    async fn an_app_really_starts_once_with_every_file() {
+        let dir = TestDir::new("open_selection_together");
+        let files = ["/x/b one.mkv", "/x/a \"two\".mkv"].map(PathBuf::from);
+        started_with(&dir, "%F", &files).expect("fixture");
+        wait_until_async(Duration::from_secs(30), "the app to write what it got", || {
+            !starts(&dir).is_empty()
+        })
+        .await;
+        assert_eq!(starts(&dir), vec!["/x/b one.mkv\n/x/a \"two\".mkv\n"]);
+    }
+
+    #[tokio::test]
+    async fn an_app_for_one_file_really_starts_once_per_file() {
+        let dir = TestDir::new("open_selection_each");
+        let files = ["/x/a.mkv", "/x/b.mkv"].map(PathBuf::from);
+        started_with(&dir, "%f", &files).expect("fixture");
+        wait_until_async(Duration::from_secs(30), "both starts to write what they got", || {
+            starts(&dir).len() == 2
+        })
+        .await;
+        assert_eq!(starts(&dir), vec!["/x/a.mkv\n", "/x/b.mkv\n"]);
+    }
+}
