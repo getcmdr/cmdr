@@ -142,10 +142,7 @@ export function planCompletionToasts(
 ): CompletionToastPlan {
   const refused = composeTrashRefusedToast(input.refused)
   const durability = composeDurabilityUnconfirmedToast(input.durabilityUnconfirmed)
-  const allSkipped = input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed
-  const incomplete = leftOutSentences(input.leftOut).length > 0
-  const level: NonErrorToastLevel =
-    refused !== null || durability !== null || incomplete ? 'warn' : allSkipped ? 'info' : 'success'
+  const level = completionLevel(input, refused !== null || durability !== null)
   const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
@@ -163,6 +160,12 @@ export function planCompletionToasts(
     durability,
     kept,
   }
+}
+
+/** `warn` for an ending that mustn't read as a clean success, `info` when every item was skipped. */
+function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: boolean): NonErrorToastLevel {
+  if (somethingUnsettled || leftOutSentences(input.leftOut).length > 0) return 'warn'
+  return input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed ? 'info' : 'success'
 }
 
 /** A "Move into the archive" delete that kept originals which changed, or may have, since the
@@ -409,7 +412,7 @@ function composeTagOutcome(filesProcessed: number, filesSkipped: number): string
 
 /** The outcome sentence itself: what went, and what was skipped on the way. */
 function composeOutcome(input: TransferCompleteToastInput): string {
-  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount } = input
+  const { operationType, filesProcessed, filesSkipped } = input
 
   if (operationType === 'tag') return composeTagOutcome(filesProcessed, filesSkipped)
 
