@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Mappstrukturen innehåller cirkulära referenser. Du kan behöva ta bort några symboliska länkar.",
+  "errors.write.symlinkLoop.suggestion": "En av de symboliska länkarna leder till en mapp som den själv ligger i. Radera den länken först. I en delad mapp i nätverket kan du behöva göra det på själva servern.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopiering avbruten",
   "@errors.write.cancelled.title.copy": {

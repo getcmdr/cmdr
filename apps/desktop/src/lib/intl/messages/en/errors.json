@@ -2033,7 +2033,7 @@
   },
   "errors.write.symlinkLoop.title": "Link loop detected",
   "errors.write.symlinkLoop.message": "This folder contains symbolic links that create an infinite loop.",
-  "errors.write.symlinkLoop.suggestion": "The folder structure contains circular references. You may need to remove some symbolic links.",
+  "errors.write.symlinkLoop.suggestion": "One of the symbolic links leads to a folder that holds it. Delete that one first. On a network share, you may need to do that on the server itself.",
   "@errors.write.symlinkLoop.title": {
     "description": "Title of the copy/move error dialog when symbolic links form an infinite loop. Plain text.",
     "screenshot": "transfer-error-symlink_loop.png"
@@ -2043,8 +2043,9 @@
     "screenshot": "transfer-error-symlink_loop.png"
   },
   "@errors.write.symlinkLoop.suggestion": {
-    "description": "Recovery suggestion when symbolic links form an infinite loop. Plain text.",
-    "screenshot": "transfer-error-symlink_loop.png"
+    "description": "Suggestion under errors.write.symlinkLoop.message, in the copy, move, or delete error dialog: a symbolic link inside the folder (or the selected item itself) leads up to a folder it sits in. \"holds\" means contains, at any depth. The last sentence is there because a shared folder can show such a link as an ordinary folder, and then Cmdr can't delete it from this computer. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.cancelled.title.copy": "Copy canceled",
   "errors.write.cancelled.title.move": "Move canceled",

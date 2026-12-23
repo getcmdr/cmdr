@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "A mappaszerkezet körkörös hivatkozásokat tartalmaz. Lehet, hogy el kell távolítanod néhány szimbolikus linket.",
+  "errors.write.symlinkLoop.suggestion": "Az egyik szimbolikus link egy olyan mappára mutat, amelyben maga is benne van. Először ezt a linket töröld. Hálózati megosztáson ezt lehet, hogy magán a szerveren kell megtenned.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "A másolás megszakítva",
   "@errors.write.cancelled.title.copy": {

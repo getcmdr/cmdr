@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "У структурі папок є посилання, що ведуть по колу. Можливо, доведеться видалити деякі символічні посилання.",
+  "errors.write.symlinkLoop.suggestion": "Одне із символічних посилань веде до папки, у якій воно саме розташоване. Спершу видаліть це посилання. Якщо це спільна папка в мережі, можливо, доведеться зробити це на самому сервері.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Копіювання скасовано",
   "@errors.write.cancelled.title.copy": {

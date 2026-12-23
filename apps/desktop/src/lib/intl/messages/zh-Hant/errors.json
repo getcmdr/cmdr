@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "資料夾結構裡有循環參照。你可能得移除一些符號連結。",
+  "errors.write.symlinkLoop.suggestion": "其中一個符號連結指向了它自己所在的上層資料夾。請先刪除這個連結。如果是網路上的共享資料夾，可能需要直接在伺服器上刪除。",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "已取消複製",
   "@errors.write.cancelled.title.copy": {

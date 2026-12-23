@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Cấu trúc thư mục chứa các tham chiếu vòng tròn. Bạn có thể cần xóa một số liên kết mềm.",
+  "errors.write.symlinkLoop.suggestion": "Một trong các liên kết mềm dẫn tới thư mục chứa chính nó. Hãy xóa liên kết đó trước. Với mục chia sẻ mạng, bạn có thể cần làm việc này trên chính máy chủ.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Đã hủy sao chép",
   "@errors.write.cancelled.title.copy": {

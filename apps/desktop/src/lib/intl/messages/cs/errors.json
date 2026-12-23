@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Struktura složek obsahuje kruhové odkazy. Možná bude potřeba některé symbolické odkazy odstranit.",
+  "errors.write.symlinkLoop.suggestion": "Jeden ze symbolických odkazů vede do složky, ve které sám leží. Nejdřív ho smažte. U sdílené složky v síti to možná bude potřeba udělat přímo na serveru.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopírování zrušeno",
   "@errors.write.cancelled.title.copy": {

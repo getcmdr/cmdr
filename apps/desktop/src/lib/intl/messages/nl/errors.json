@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "De mapstructuur bevat cirkelvormige verwijzingen. Je moet misschien enkele symbolische koppelingen verwijderen.",
+  "errors.write.symlinkLoop.suggestion": "Een van de symbolische koppelingen leidt naar een map waar de koppeling zelf in staat. Verwijder die koppeling eerst. Op een netwerkshare moet je dat misschien op de server zelf doen.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopiëren geannuleerd",
   "@errors.write.cancelled.title.copy": {

@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "La structure du dossier contient des références circulaires. Vous devrez peut-être supprimer certains liens symboliques.",
+  "errors.write.symlinkLoop.suggestion": "L’un des liens symboliques mène à un dossier qui le contient. Supprimez-le d’abord. Sur un partage réseau, vous devrez peut-être le faire sur le serveur lui-même.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Copie annulée",
   "@errors.write.cancelled.title.copy": {

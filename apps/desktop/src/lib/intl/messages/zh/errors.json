@@ -1384,9 +1384,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "文件夹结构里存在循环引用。你可能需要移除一些符号链接。",
+  "errors.write.symlinkLoop.suggestion": "其中一个符号链接指向了它自己所在的上级文件夹。请先删除这个链接。如果是网络共享，可能需要直接在服务器上删除。",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "已取消拷贝",
   "@errors.write.cancelled.title.copy": {

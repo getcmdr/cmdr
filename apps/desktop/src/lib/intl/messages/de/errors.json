@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Die Ordnerstruktur enthält ringförmige Verweise. Du musst vielleicht einige symbolische Verknüpfungen entfernen.",
+  "errors.write.symlinkLoop.suggestion": "Eine der symbolischen Verknüpfungen führt zu einem Ordner, in dem sie selbst liegt. Lösche zuerst diese Verknüpfung. Bei einer Netzwerkfreigabe geht das vielleicht nur auf dem Server selbst.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopieren abgebrochen",
   "@errors.write.cancelled.title.copy": {

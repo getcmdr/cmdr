@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "В структуре папок есть циклические ссылки. Возможно, нужно удалить некоторые символические ссылки.",
+  "errors.write.symlinkLoop.suggestion": "Одна из символических ссылок ведет в папку, внутри которой находится сама. Сначала удалите эту ссылку. Если это общая папка в сети, возможно, это нужно сделать на самом сервере.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Копирование отменено",
   "@errors.write.cancelled.title.copy": {

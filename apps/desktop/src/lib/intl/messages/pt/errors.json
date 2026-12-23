@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "A estrutura de pastas contém referências circulares. Talvez você precise remover alguns links simbólicos.",
+  "errors.write.symlinkLoop.suggestion": "Um dos links simbólicos leva a uma pasta que o contém. Apague esse link primeiro. Em um compartilhamento de rede, talvez você precise fazer isso no próprio servidor.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Cópia cancelada",
   "@errors.write.cancelled.title.copy": {

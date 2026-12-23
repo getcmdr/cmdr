@@ -1385,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "La estructura de carpetas contiene referencias circulares. Puede que tengas que quitar algunos enlaces simbólicos.",
+  "errors.write.symlinkLoop.suggestion": "Uno de los enlaces simbólicos lleva a una carpeta que lo contiene. Elimínalo primero. En un recurso compartido de red, puede que tengas que hacerlo en el propio servidor.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Copia cancelada",
   "@errors.write.cancelled.title.copy": {
