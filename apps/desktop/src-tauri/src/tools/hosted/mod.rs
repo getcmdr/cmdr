@@ -95,6 +95,12 @@ fn build_host<R: Runtime>(app: &AppHandle<R>) -> Host {
     builder.build()
 }
 
+/// The app's own tag writer, for a rig that builds its host by hand.
+#[cfg(all(test, unix))] // the rig places real folders and links
+pub(super) fn tag_writer_for_test() -> Option<Arc<dyn cmdr_agent_tools::Tags>> {
+    tags::tag_writer()
+}
+
 /// What a crate handler knows about the call: who to credit, how to stop, and whether a person
 /// started the turn (an outside client counts as person-started, as `admit` reads it).
 pub(crate) fn call_ctx(ctx: &ToolCtx) -> CallCtx {

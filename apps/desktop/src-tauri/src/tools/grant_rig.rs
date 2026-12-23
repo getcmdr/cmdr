@@ -235,7 +235,7 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
     let disk = crate::file_system::volume::manager::get_volume_manager()
         .get("root")
         .expect("the scratch disk is registered");
-    let host = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
+    let mut host = Host::builder(crate::volume_host::host().runtime(), MAX_TOOL_RESULT_TOKENS)
         .engine(engine)
         .days(Arc::new(crate::search::zone::SystemZone))
         .name_order(Arc::new(crate::operations_host::name_order::AppNameOrder))
@@ -244,8 +244,11 @@ pub(super) fn rig_with(label: &str, given: impl FnOnce(&Path) -> Given, more: im
         .index_reads(Arc::new(NoIndex))
         .live_listing(Arc::new(Volumes::of("root", disk, Route::Registry)))
         .content_gate(Arc::new(AppContentGate))
-        .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps))
-        .build();
+        .settled_ops(Arc::new(super::hosted::settled_ops::AppSettledOps));
+    if let Some(tags) = super::hosted::tag_writer_for_test() {
+        host = host.tags(tags);
+    }
+    let host = host.build();
 
     let app = mock_app();
     app.manage(ToolAskRegistry::default());
