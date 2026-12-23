@@ -471,7 +471,7 @@ macOS's menu remembers, and Settings' card hides behind `openWithRules`.
 - **The open rules hold as for one file** (§ "Open rules"): a rule's app comes first, shares a launch with the files
   that go to it by default, and when it's gone its files stay closed (`RuleAppMissing`) while the rest open. ❌ Never the
   default app in its place.
-- **A program never starts from here** (`programs.rs`, pure, per OS): one started by a slip is one thing, twenty are
+- **A program never starts from here** (`programs.rs` and `open_selection/platform/windows_programs.rs`, pure): one started by a slip is one thing, twenty are
   another, and each has its own Gatekeeper, SmartScreen, or UAC question. On macOS that includes anything whose app is a
   terminal (an executable with no extension, a `.command`), and on Windows a script whose default app is its script host
   (`.js` with `wscript.exe`), while the same script set to open in an editor is a document. An open rule makes a script

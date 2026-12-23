@@ -223,6 +223,7 @@ mod tests {
     }
 
     fn commands(exec: &str, files: &[&str]) -> Vec<Vec<String>> {
+        // allowed-native-text: made-up native names, as the command gets them
         let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
         command(&format!("Exec={exec}"))
             .expect("a line the spec allows")
@@ -316,7 +317,7 @@ mod tests {
 
     #[test]
     fn more_names_than_a_command_holds_start_the_app_again_with_the_rest() {
-        let files: Vec<PathBuf> = ["/aaa", "/bbb", "/ccc"].iter().map(PathBuf::from).collect();
+        let files: Vec<PathBuf> = vec![PathBuf::from("/aaa"), PathBuf::from("/bbb"), PathBuf::from("/ccc")];
         let command = command("Exec=app %F").expect("runs");
         assert_eq!(
             command.for_files_within(&files, 8),

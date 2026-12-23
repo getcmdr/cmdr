@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use super::super::plan::{AtPath, DefaultApp, Desktop};
-use super::super::programs;
-#[cfg(not(feature = "playwright-e2e"))]
+use super::windows_programs::runs_on_windows;
 use crate::file_system::default_app::OpenPathError;
 use crate::file_system::open_rules::RuleOpen;
 use crate::file_system::open_with::shell_handlers_windows::{TypeDefault, type_default};
 
+// DEFAULT-OK: an empty cache of answers asked for so far, which claims nothing.
 #[derive(Default)]
 struct Shell {
     /// Per lowercased extension: a type has one default.
@@ -23,13 +23,8 @@ pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> 
 }
 
 impl Desktop for Shell {
-    fn at(&self, path: &Path) -> AtPath {
-        use cmdr_fs::app_path::{AppPathBuf, NativeRefusal};
-
-        let plain = AppPathBuf::from_native(path)
-            .ok()
-            .map(|app_path| crate::platform::windows_shell_path::shell_path(&app_path));
-        if matches!(plain, Some(Err(NativeRefusal::NotPlainSafe(_)))) {
+    fn at(&self, path_text: &str, path: &Path) -> AtPath {
+        if matches!(shell_paths_of(path_text), Err(OpenPathError::NoPlainPath)) {
             return AtPath::NoPlainPath;
         }
         super::stat(path)
@@ -62,7 +57,7 @@ impl Desktop for Shell {
     }
 
     fn runs(&self, extension: Option<&str>, _path: &Path, app: Option<&str>) -> bool {
-        programs::runs_on_windows(extension, app)
+        runs_on_windows(extension, app)
     }
 }
 
@@ -119,7 +114,6 @@ pub(in crate::file_system) fn open_answer(
 /// The Shell's paths for the wire text `path`: [`OpenPathError::NoPlainPath`] for a path whose
 /// plain form would name another file or runs too long, [`OpenPathError::NotOnThisMac`] for text
 /// that names no Windows file at all (a scheme path).
-#[cfg(not(feature = "playwright-e2e"))]
 pub(in crate::file_system) fn shell_paths_of(
     path: &str,
 ) -> Result<crate::platform::windows_shell_path::ShellLaunchPaths, OpenPathError> {

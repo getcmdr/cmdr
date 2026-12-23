@@ -13,6 +13,7 @@ use crate::file_system::open_with::{default_app_for_file, read_bundle_identifier
 /// (`file_system/CLAUDE.md`).
 const THREAD_STACK_SIZE: usize = 8 * 1024 * 1024;
 
+// DEFAULT-OK: an empty cache of answers asked for so far, which claims nothing.
 #[derive(Default)]
 struct LaunchServices {
     /// Whether the app at each path is a terminal: one `Info.plist` read per app.
@@ -30,7 +31,7 @@ pub(super) fn with_desktop<T: Send + 'static>(ask: impl FnOnce(&dyn Desktop) -> 
 }
 
 impl Desktop for LaunchServices {
-    fn at(&self, path: &Path) -> AtPath {
+    fn at(&self, _path_text: &str, path: &Path) -> AtPath {
         super::stat(path)
     }
 
@@ -49,8 +50,9 @@ impl Desktop for LaunchServices {
     fn runs(&self, extension: Option<&str>, _path: &Path, app: Option<&str>) -> bool {
         let app_is_terminal = app.is_some_and(|app| {
             *self.terminals.borrow_mut().entry(app.to_string()).or_insert_with(|| {
-                read_bundle_identifier(Path::new(app))
-                    .is_some_and(|id| crate::file_system::terminal::is_known_terminal(&id))
+                read_bundle_identifier(Path::new(app)).is_some_and(|id| {
+                    !id.is_empty() && crate::file_system::terminal::choice_display_name(&id).is_some()
+                })
             })
         });
         programs::runs_on_macos(extension, app_is_terminal)
@@ -79,7 +81,7 @@ pub(super) async fn launch_together(
             .count()
             .max(1);
         let (now, later) = rest.split_at(fits);
-        crate::file_system::default_app::launch_app_with(Path::new(&app), now).await?;
+        crate::file_system::default_app::run_opener("open", vec!["-a".into(), app.clone().into()], now).await?;
         rest = later;
     }
     Ok(())

@@ -20,6 +20,9 @@ use crate::file_system::open_rules::{RuleOpen, host::rule_open_for};
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
+#[cfg(any(target_os = "windows", test))]
+mod windows_programs;
+
 /// Enter's own open (`default_app.rs`) reads a path and the Shell's answer the way a selection does.
 #[cfg(all(target_os = "windows", not(feature = "playwright-e2e")))]
 pub(in crate::file_system) use imp::{open_answer, shell_paths_of};
