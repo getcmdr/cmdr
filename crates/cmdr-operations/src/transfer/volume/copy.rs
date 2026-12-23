@@ -1328,8 +1328,8 @@ pub async fn copy_volumes_with_progress(
 // `copy_tests/` child named after its subject. Every sibling shares
 // `make_state` / `make_volumes` from `tests` (`super::tests`). Tests for a
 // symbol another module owns go to THAT module's suite. What each file holds:
-// `volume/DETAILS.md` § Files. The network-gated benches live with the app's
-// SMB suites (`operations_host/backend_suites/`).
+// `volume/DETAILS.md` § Files. The network-gated benches live with the
+// SMB suites (`tests/backend_suites/`).
 #[cfg(test)]
 #[path = "copy_cancel_tests.rs"]
 mod cancel_tests;

@@ -897,7 +897,9 @@ entry needs a real "we can't make this faster" justification, not convenience.
 These modules have invested test infrastructure. New code here must keep that bar:
 
 - **`crates/cmdr-operations/src/`**: `state_tests.rs` has 30+ tests pinning every state-machine transition. Pattern:
-  `cancel_write_operation` through the public interface, never via direct atomic mutation.
+  `cancel_write_operation` through the public interface, never via direct atomic mutation. A transfer cell against a
+  live server goes in its own target, `crates/cmdr-operations/tests/backend_suites/`, unless it needs the app
+  (`crates/cmdr-operations/DETAILS.md` § "The backend suites").
 - **`crates/cmdr-index/src/indexing/`**: `IndexPhase` lifecycle tests in indexing/mod.rs require a real `IndexStore`
   (use `tempdir`-backed) and a dedicated test mutex (INDEXING is global).
 - **`apps/desktop/src-tauri/src/file_viewer/`**: `SearchStatus` transitions through `search_cancel` are subtle (the

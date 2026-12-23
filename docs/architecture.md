@@ -621,6 +621,8 @@ reach into the app, and neither do `cmdr-demo` and the two dev CLIs; `index-crat
   `crates/cmdr-operations/CLAUDE.md`
   - `src/host/`: the seams the host answers (volumes, engine-wide facts, own writes, the drive index, pacing, name
     order) and the runtime every op spawns on. See `crates/cmdr-operations/src/host/CLAUDE.md`
+  - `tests/backend_suites/`: every SMB, NFS, SFTP, WebDAV, and S3 transfer cell, against the Docker fixtures and with no
+    app. See `crates/cmdr-operations/DETAILS.md` § "The backend suites"
   - `src/transfer/`: copy + move pipelines: conflict resolution, the transfer driver, platform copies (`copyfile(3)` /
     `copy_file_range(2)` / chunked); `src/transfer/volume/` is the cross-volume engine (across every volume backend)
     behind a facade module; `volume_outage.rs` waits out a server that dropped (§ "Waiting out a volume that went away"

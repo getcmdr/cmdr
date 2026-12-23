@@ -162,10 +162,10 @@ The hostile cells (`cmdr-s3`'s `live_hostile_test.rs` and `live_hostile_failure_
 providers at a time or one cell at a time (`live_hostile_sizes`, `live_hostile_cancel`, `live_hostile_crash`,
 `live_hostile_races`, …). Findings: `docs/notes/s3/live-hostile-2026-10.md`.
 
-`live-engine.sh` runs the app's transfer-engine flows against the same accounts: the scenarios the app crate's
-`s3_integration_` Docker cells run (copy, move, merge under every policy, rename, delete, cancel, pause, rollback), plus
-copies between two providers, archived objects on AWS, and the requests each operation sends against the cost estimate.
-Same arguments (`./live-engine.sh r2,gcs`, `./live-engine.sh all copies_between`), `cargo test` one cell at a time, one
+`live-engine.sh` runs the transfer engine's flows against the same accounts: the scenarios the `s3_integration_` Docker
+cells run (copy, move, merge under every policy, rename, delete, cancel, pause, rollback), plus copies between two
+providers, archived objects on AWS, and the requests each operation sends against the cost estimate. Same arguments
+(`./live-engine.sh r2,gcs`, `./live-engine.sh all copies_between`), `cargo test` one cell at a time, one
 `LIVE [provider] flow: ok` line per pair; `CMDR_S3_LIVE_FLOWS=pause,rollback` narrows a cell to the flows whose names
 hold one of the pieces (a capped B2 rerun); `RUST_LOG=copy=debug,volume=info` explains a failure. A full pass is roughly
 5–15 minutes per provider (GCS and R2 the slowest), so run a few providers at a time. ❗ The 1,005-object rename sends

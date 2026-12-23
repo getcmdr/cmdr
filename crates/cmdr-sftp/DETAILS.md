@@ -313,7 +313,7 @@ it.
 - **Pinned by** `conformance_test::a_copy_keeps_the_source_date` (both halves against stock OpenSSH),
   `copy_test::sftp_integration_a_server_side_copy_keeps_the_source_date`, and the two
   `sftp_integration_*_keeps_the_source_date` engine cells in
-  `apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_transfer_integration_test.rs`.
+  `crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs`.
 
 ## Mode on copies
 
@@ -946,8 +946,7 @@ the trash to the boot disk. It is also the convention the app already has for `m
 `get_metadata` produces (`mapping.rs`), and `display_path_for`, which is what the listing-cache patcher spells a
 mutation with. A bare server path anywhere in that set would come back through `cmdr_fs::volume::root_anchored` — five
 app sites run one — joined ONTO the root, and strip back to a real, wrong server path.
-`apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_transfer_semantics_test.rs` is the cell that would catch
-it.
+`crates/cmdr-operations/tests/backend_suites/sftp_transfer_semantics_test.rs` is the cell that would catch it.
 
 **`FileEntry.permissions` carries the file-type bits AND the permission bits** (`mapping.rs`). The type is what lets a
 walker (the fresh-ZIP planner) skip a FIFO, socket, or device without opening it: a read of a FIFO blocks the
@@ -995,7 +994,7 @@ never this crate, which can't tell a new name from an existing one. Downloads ke
 Why: OpenSSH on Linux stores a name's bytes as sent, and web servers, PHP, and scripts there match bytes, so a
 decomposed `café.jpg` from macOS looks right and breaks every link to it. The decision, its reasoning, and which other
 tools do the same: `crates/cmdr-operations/DETAILS.md` § "Look-alike names". Unit cells: `src/volume/paths_test.rs`;
-Docker cells: `apps/desktop/src-tauri/src/operations_host/backend_suites/sftp_look_alike_test.rs`.
+Docker cells: `crates/cmdr-operations/tests/backend_suites/sftp_look_alike_test.rs`.
 
 ## The `Volume` answers, and why
 
@@ -1321,15 +1320,16 @@ A cell lives with whatever it **asserts**, never with whatever it connects to.
   the offset on purpose: only the small-limits cell went red).
 - ❗ **Every write cell works inside a `scratch_dir` of its own.** The whole binary shares one export and `nextest` runs
   its cells in parallel, so a fixed name has two of them deleting each other's files and reporting it as a backend bug.
-- **App-side**: anything driving `cmdr-operations`, the volume registry, or the listing cache. ❌ Don't widen this
-  crate's public surface to keep a test on that side; move the test instead. ❗ **A green suite here is not evidence
-  that a copy works.** Two blockers shipped with every cell in this crate passing, because neither lived here:
-  `supports_export` is a declaration the copy ENGINE reads, and the free-space pre-flight is the engine's own. The cells
-  that would have caught them are `operations_host/backend_suites/sftp_transfer_integration_test.rs`, which drives
-  `copy_between_volumes` in both directions against `sftp-fixture-openssh` and checksums both ends. Anything touching
-  this backend's capability answers or its error payloads owes a check on that side too. The rest of the app-side
-  coverage (merges, policies, moves, safety, look-alikes, archives) sits beside it, listed in
-  `apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "The network transfer suites".
+- **In the write engine's crate** (`crates/cmdr-operations/tests/backend_suites/`): anything driving a transfer. **In
+  the app**: anything on the volume registry or the listing cache. ❌ Don't widen this crate's public surface to keep a
+  test on this side; move the test instead. ❗ **A green suite here is not evidence that a copy works.** Two blockers
+  shipped with every cell in this crate passing, because neither lived here: `supports_export` is a declaration the copy
+  ENGINE reads, and the free-space pre-flight is the engine's own. The cells that would have caught them are
+  `crates/cmdr-operations/tests/backend_suites/sftp_transfer_integration_test.rs`, which drives `copy_between_volumes`
+  in both directions against `sftp-fixture-openssh` and checksums both ends. Anything touching this backend's capability
+  answers or its error payloads owes a check on that side too. The rest of that coverage (merges, policies, moves,
+  safety, look-alikes, archives) sits beside it, listed in `crates/cmdr-operations/DETAILS.md` § "The network transfer
+  suites".
 
 The suites' prelude is `volume/test_support.rs`, ❌ not a `use super::*` glob out of `mod.rs`: what a glob pulls in
 isn't determinable without building, which is what made the SMB extraction's suites impossible to size in advance. Its

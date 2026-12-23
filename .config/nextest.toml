@@ -86,7 +86,7 @@ sftp-bench = { max-threads = 1 }
 # load and ALL of them blow their cap together, which is what a cold `pnpm check`
 # looked like. Serialized, one test pays and the rest are free.
 vision-model = { max-threads = 1 }
-# Every S3 fixture cell (the app crate's `s3_integration_` ones and `cmdr-s3`'s own).
+# Every S3 fixture cell (the write engine's and the app's `s3_integration_` ones and `cmdr-s3`'s own).
 # They all talk to the one shared VersityGW + Garage stack, many move tens of MiB
 # (a 65 MiB download, a 1,005-object rename, a 70 MiB upload copied and moved),
 # and each lands in 1–5 s alone. Ninety-odd of them at full parallelism on a
@@ -598,7 +598,7 @@ slow-timeout = { period = "20s", terminate-after = 1 }
 retries = 2
 
 [[profile.default.overrides]]
-# Every S3 fixture cell, the app crate's (`s3_integration_`) and `cmdr-s3`'s own
+# Every S3 fixture cell, the write engine's and the app's (`s3_integration_`) and `cmdr-s3`'s own
 # (named `…_on_versitygw` / `…_on_garage`, plus the connection-drop and reconnect
 # cells): queued four at a time on the `s3-fixture` group (see its note above),
 # with the `smb_integration_` block's 30 s hang backstop. The slowest by design:

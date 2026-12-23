@@ -35,7 +35,8 @@ the engine-wide facts, the per-op sinks, and what a terminal event does besides 
   `_journaling_into`), `app_engine`. `events.rs` (`TauriEngineEvents`), `sinks.rs` (the two Tauri sinks; `source_item_batch.rs` batches the per-item events),
   `terminal_effects.rs` + `analytics.rs` (terminal side effects), `wire.rs` (payloads as Tauri events).
 - One adapter per seam: `volumes.rs`, `own_writes.rs`, `index.rs`, `pacing.rs`, `name_order.rs`. `backend_suites/`:
-  every backend's cells through the app's engine.
+  the transfer cells that need the app (phones, archive routing); ❗ every other server cell is the engine's
+  (`crates/cmdr-operations/tests/backend_suites/`).
 
 Startup order, the sinks and why their side effects live here, the wire, the test binary, and the backend suites:
 `DETAILS.md`. Read it before any non-trivial work here: editing, planning, reorganizing, or advising.

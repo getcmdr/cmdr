@@ -218,14 +218,17 @@ The suites split by what a cell ASSERTS, never by what it connects to. Both side
 - **Here**, if the assertion is about this backend: the `Volume` contract against a real server, the byte path, the
   shared conformance promises, the retirement wiring, the watcher's archive-refresh routing, and every session-free unit
   case. § "The suites" below has the file-by-file map.
+- **In the write engine's crate**, if the assertion is about a transfer: `crates/cmdr-operations/tests/backend_suites/`
+  holds the transfer suites (`smb_transfer_safety_test.rs`, `smb_transfer_semantics_test.rs`,
+  `smb_full_concurrency_test.rs`, `smb_stress_test.rs`, `smb_soak_test.rs`), the remote-archive cells
+  (`smb_archive_integration_test.rs`), the local-source stream write (`smb_stream_write_integration_test.rs`), and the
+  fixture wiring they share (`smb_test_support.rs`).
 - **In the app**, if the assertion is about what the APP does with a share, and the cell sits beside the app code it
   asserts on rather than beside the backend. `apps/desktop/src-tauri/src/operations_host/backend_suites/` holds the
-  transfer suites (`smb_transfer_safety_test.rs`, `smb_transfer_semantics_test.rs`, `smb_full_concurrency_test.rs`,
-  `smb_stress_test.rs`, `smb_soak_test.rs`), the remote-archive cells (`smb_archive_integration_test.rs`), the
-  local-source stream write (`smb_stream_write_integration_test.rs`), and the fixture wiring they share
-  (`smb_test_support.rs`). `listing_host/tests/` holds the pane-close watcher regression
-  (`smb_pane_close_watch_integration_test.rs`), and `file_system/volume/` holds the two cells where the index crate
-  meets a real share (`smb_index_scan_test.rs`, `smb_media_fetch_integration_test.rs`).
+  transfer cells that need the registry's archive routing or the upgrade's hand-over
+  (`archive_routing_integration_test.rs`, `smb_replaced_volume_test.rs`). `listing_host/tests/` holds the pane-close
+  watcher regression (`smb_pane_close_watch_integration_test.rs`), and `file_system/volume/` holds the two cells where
+  the index crate meets a real share (`smb_index_scan_test.rs`, `smb_media_fetch_integration_test.rs`).
 
 **These are WHITE-BOX tests, and that is why they're here.** They build an `SmbVolumeInner` by struct literal, drive
 `do_attempt_reconnect` directly, and read the client, tree, and scan pool out of the session. ❌ Don't widen the
@@ -740,7 +743,7 @@ case, so a look-alike twin is rare but not impossible.
 - **A name the share holds in another spelling is taken, never free**: a write that asked in the wrong spelling would
   stand a second, identical-looking entry beside it. The app's write layer finds it with one listing after a byte-exact
   miss (`crates/cmdr-operations/DETAILS.md` § "Look-alike names"). Docker-pinned by
-  `operations_host/backend_suites/smb_look_alike_test.rs`.
+  `crates/cmdr-operations/tests/backend_suites/smb_look_alike_test.rs`.
 
 ### Resolving a foreign path
 
@@ -1179,8 +1182,8 @@ untouched (it ignores the DOS Hidden bit). Cell: `attributes_integration_test.rs
 - **Evidence** (verified on the Docker guest share, Samba 4.20.6, default `map readonly = no` and
   `store dos attributes = yes`, 2026-10-12): `attributes_integration_test.rs`, which pins Hidden on the write (one-frame
   and streamed), Read-only after it, the rename and the refused delete, the unlock, and the dotfile rule. Through the
-  app's pipeline: `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_flags_test.rs` (onto and off the share,
-  and a rollback of Locked copies). The QNAP answer is unverified.
+  app's pipeline: `crates/cmdr-operations/tests/backend_suites/smb_flags_test.rs` (onto and off the share, and a
+  rollback of Locked copies). The QNAP answer is unverified.
 
 ## Changing attributes
 
@@ -1522,9 +1525,9 @@ cancel): `crates/cmdr-fs/DETAILS.md` § "Server-side work".
   pins a 33 MB copy byte-for-byte with under 512 KB on both volumes' wires (`testing::wire_bytes`), the same on the
   main-session fallback, one kept sibling tree across three files, cancel at a checkpoint leaving nothing, and the
   fallback: a share the session can't connect (`share_99`) answering `NotSupported` with the destination untouched. The
-  app's `apps/desktop/src-tauri/src/operations_host/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between
-  two shares through the real engine with only control frames on the wire. Whether a QNAP allows copychunk across shares
-  is unverified; a refusal streams.
+  app's `crates/cmdr-operations/tests/backend_suites/smb_cross_share_test.rs` pins a folder MOVE between two shares
+  through the real engine with only control frames on the wire. Whether a QNAP allows copychunk across shares is
+  unverified; a refusal streams.
 
 ## Copy concurrency and the credit window
 

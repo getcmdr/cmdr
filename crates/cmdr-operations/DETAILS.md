@@ -314,13 +314,13 @@ The full top-level inventory is here:
   folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells outside the
   engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait, and the
   queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT
-  drivers do). Every backend's cells through this pipeline live app-side, in `operations_host/backend_suites/`, because
-  they need the app around the engine (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites").
-  `testing/bench.rs` is the Criterion bench's door in: thin wrappers over six entry points, each with a no-op sink and
-  an unregistered state on an engine the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`;
-  `docs/tooling/testing.md` § `criterion`). The same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path
-  against the macOS mount on a live share, whose numbers back every public SMB speed claim
-  (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
+  drivers do). Every server backend's cells through this pipeline are a test target of their own,
+  `tests/backend_suites/` (§ "The backend suites"); the few that need the app around the engine are the app's
+  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
+  bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
+  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
+  same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path against the macOS mount on a live share,
+  whose numbers back every public SMB speed claim (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
 
 What the mechanisms DO is in the sections below: the registry, lanes, and `run_instant` in § "Operation manager"; the
 zip-edit driver in § "Archive edits"; cancellation, pause, Stop-mode conflicts, safe overwrite, scan-preview caching,
@@ -1753,8 +1753,9 @@ verbs read one-to-one:
   failed op on the queue).
 
 An entry point production reaches only from inside the engine (a routed start like `archive_edit_start` or
-`copy_between_volumes`, the raw pause gate) stays `pub(crate)`; an app-side cell drives it through a `testing`-gated
-door that forwards to it (`testing::copy_between_volumes`, or the gated `Operations::route_archive_copy_into`).
+`copy_between_volumes`, the raw pause gate) stays `pub(crate)`; a server suite or an app-side cell drives it through a
+`testing`-gated door that forwards to it (`testing::copy_between_volumes`, or the gated
+`Operations::route_archive_copy_into`).
 
 Every public verb that names an operation takes `&OperationId` (or `&[OperationId]`), so a volume id, a preview id, or a
 path can't pass for one. The IPC commands and MCP tools wrap the incoming `String` once, so the wire (`bindings.ts`)
@@ -1771,8 +1772,8 @@ there.
 through. The seam files are private; a host names a seam only as `cmdr_operations::host::X`.
 
 `testing` is gated behind the `testing` feature and counts apart: an engine of a cell's own, the fakes it reads back,
-the internals the app's backend suites and routing cells drive, and the Criterion bench's door (`testing::bench`). It's
-the host's test surface, never a promise to a shipped build.
+the internals the backend suites and the app's routing cells drive, and the Criterion bench's door (`testing::bench`).
+It's the host's test surface, never a promise to a shipped build.
 
 ## An agent's write: answers at start
 
@@ -3735,6 +3736,202 @@ own with no guard; the guards elsewhere (`cmdr_listing::testing::TestListingGuar
 process-global.
 
 See also: `docs/testing.md` for the project-wide testing playbook.
+
+## The backend suites
+
+`tests/backend_suites/` runs the engine against live servers: every SMB, NFS, SFTP, WebDAV, and S3 transfer cell that
+needs no app, over the backend crates as dev-dependencies. An engine edit reaches a running cell in about 8 s, where the
+same cells took 54 s through the app crate (4-core Linux box, seven SFTP cells, three runs each, 2026-12-23). It drives
+the engine through the public list plus `testing`, ❌ never an engine module by path. Run one with
+`cargo nextest run -p cmdr-operations --test backend_suites --run-ignored all <name>`.
+
+- **Decision: a test target of its own (`tests/`), not unit tests in `src/`.** Why: these are 17,000 lines that need
+  five backend crates and Docker, and the crate's unit tests are what an engine edit runs all day. `--lib` builds
+  without them, and the two targets compile side by side. The price is that the suites reach the engine's internals
+  through `testing` rather than `pub(crate)`, so `testing` lists what they drive.
+- **The host is `suite_host.rs`**: one engine per process over `FakeVolumes`, a `VolumeHost` whose panes are a real
+  listing engine's (`PaneListings`), SMB at the app's width (`host::testing::APP_SMB_WIDTH`, pinned to the app's setting
+  by `backend_settings.rs`), and a registered volume's reconnect announced as an arrival. Its registry retires a volume
+  it lets go, as the app's does.
+- **❗ A cell whose claim rests on the registry's ROUTING belongs in the app.** `FakeVolumes` routes nothing, so a path
+  inside a `.zip` on a server resolves to the server's own volume here and to an `ArchiveVolume` there: a cell that
+  passes only because nothing routed proves nothing. The app keeps those, and the cells that need another part of it
+  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites" lists each with its why).
+- **The app compiles thirteen of these files too**, by `#[path]`, for its phone cells: the scenarios and the fixture
+  wiring. So a `*_test_support.rs` names its host as `super::suite_host`, which each side answers, ❌ never as something
+  only this crate has. Why by path: the only other way to share test code between two crates is a library feature, and
+  that would put the scenarios into every `testing` build of this crate. A new scenario that names a new `suite_host`
+  item adds it on both sides.
+
+### The network transfer suites
+
+`webdav_transfer_integration_test.rs` and `sftp_transfer_integration_test.rs` copy real bytes between local disk and a
+live fixture server through `cmdr_operations::testing::copy_between_volumes`, which is the seam neither backend crate
+can reach: both directions of an actual copy were once broken while `cmdr-sftp`'s own Docker suite was fully green (a
+`supports_export` predicate the crate never states, and a free-space pre-flight reading `NotSupported` as "no room").
+
+- **The scenarios are backend-blind and live in `network_*_test_support.rs`.** Everything they touch is `dyn Volume`,
+  taken as `(remote: Arc<dyn Volume>, dir: PathBuf)` (a live volume plus a scratch dir it owns and removes), so a claim
+  proved against one backend is proved in the same words against the others and the suites can't drift. Each backend
+  file connects its own fixture (`sftp_test_support::fixture`, `smb_test_support::fixture`,
+  `webdav_test_support::fixture`, `nfs_test_support::fixture`) and delegates. A cell hands a start or a volume call its
+  `PathBuf` through `cmdr_operations::testing::app_path_of`: a native or app-text path reads typed, a volume-relative
+  one (a share's `cmdr-test-…/a.txt`) reads at the row door, byte for byte. The shared helpers here call `app_path_of`
+  directly, as their callers hand them both shapes. Six files, by what they prove:
+  - `network_transfer_test_support.rs`: the byte path (below).
+  - `network_semantics_test_support.rs`: merges under Skip / Overwrite / Rename / OverwriteSmaller, a move-merge that
+    spares what it skipped, whole-folder moves both ways, same-server move-merge, move, and copy, a missing nested
+    destination, a 6 MiB odd-length round trip, and 40 files at full concurrency. Every merge asserts through
+    `testing::assert_operation_was_safe`. Also the shared seeding and driving helpers (`seed`, `transfer`).
+  - `network_safety_test_support.rs`: a failed merge copy or move onto the user's folder, a delete bound to a
+    local-shaped preview, a recursive delete that takes exactly the selection, an unanswerable source-type probe, a
+    download cancelled mid-file, and a name another writer takes mid-upload (never replaced, never deleted by the failed
+    copy's cleanup; SMB's single-shot size is a known red gap, `src/transfer/volume/DETAILS.md` § "The single-shot
+    exemption"). Faults go on the LOCAL side (`FaultyVolume`); the server is what users run. `Registered` puts a volume
+    in the suites' registry for the ops that look it up, and cleans BEFORE unregistering, because unregistering retires
+    the volume and a retired network volume drops its session.
+  - `network_look_alike_test_support.rs`: an NFD name onto its NFC twin (Skip, Overwrite, folder merge, same-server
+    move, bulk rename), new names landing composed, an existing decomposed entry read, downloaded, overwritten, and
+    deleted under its own bytes, and an inline rename that never lands on a taken name or its other spelling.
+  - `network_archive_test_support.rs`: a zip on the server browsed and extracted through the copy engine, the routing
+    predicate, a remote edit and its cancel before the swap, files copied into a remote zip, a compress, and a compress
+    onto a look-alike name.
+  - `network_move_drift_test_support.rs`: a folder moved off the server while a file in it is saved over or a new one
+    appears (#139). A local destination that edits the server as the first file lands opens the window; the edit stays
+    with its new bytes, the rest goes, and `AppearedDuringMove` counts it. The saved-over file changes SIZE, since a
+    server's whole-second mtime can't tell a same-size save apart.
+  - `network_named_leaves_test_support.rs`: filing with a name per item (`TransferLeaves::per_source`) through the
+    routed start, then undone through the operation log: a copy and a move from local disk onto the server, and a move
+    within it, each beside a bystander under a source's ORIGINAL name. SMB drives it (`smb_transfer_semantics_test.rs`,
+    Docker) and so does virtual MTP (the app's `mtp_named_leaves_test.rs`, unit lane). It anchors the SMB fixture's
+    share-relative scratch folder under the volume root, the way the dialog addresses one: a same-share move started
+    from relative paths doesn't undo (verified on the SMB fixture, 2026-10-27; the app never sends one).
+- **Which backend drives what.** SFTP, SMB, and WebDAV drive all six; the app's ADB cells drive
+  `network_transfer_test_support.rs`, the date scenarios, and one compress. S3 drives the transfer, semantics, safety,
+  and move-drift scenarios (`s3_transfer_*`), minus the name-taken-mid-upload cell, whose guard is a staged landing S3
+  never makes. Its scenarios take a `cmdr_s3::volume::testing::S3Target`, so `s3_live_engine_test.rs` runs the same
+  bodies against real accounts by hand (`live-engine.sh`; each scenario's waits stretch to ten minutes under
+  `CMDR_S3_LIVE=1`, `network_transfer_test_support::budget`). NFS drives the transfer, semantics, safety, and move-drift
+  scenarios against the knfsd fixture's `/insecure` (`nfs_transfer_*`), plus cells of its own: a paused upload resuming,
+  a file's mode kept, and the loss note naming xattrs (no `._` sidecar). It skips the link cells (the backend makes no
+  links) and the dialog-address ones. SFTP also points the same-server move and copy, the inline rename, and the remote
+  zip edit at `sftp-fixture-noposixrename`, where the server can't copy for itself and a rename has no atomic replace.
+  WebDAV points the zip browse at `webdav-fixture-norange`, whose whole-file answer to every ranged GET is what a zip
+  reader's many small windows have to be cut out of locally. SFTP alone holds a link, so its cell for a moved folder
+  holding a link to a folder outside the selection (#140) is its own, made through the test-only
+  `SftpVolume::create_symlink_to_app_path`. It pins that the target keeps its files; the move itself fails on the link
+  today (SFTP lists a link with lstat attributes, so the walk streams a folder link as a file). The dialog-addressed
+  destination cells are SFTP's and SMB's own: the WebDAV fixture's remote root is `/`, where a volume-relative and a
+  server-absolute path are spelled alike, so a doubled root can't be told from a right one there (`cmdr-webdav`'s
+  `paths_test.rs` pins the refusal instead).
+- **A server that says no mid-operation: `webdav_refusal_test.rs`.** 507 on an upload (answered after the body, and
+  before it with the body unread, the way a quota'd Nextcloud answers), 403 on the upload and on the DELETE a
+  safe-replace needs, and refusals of the server's own `COPY` and `MOVE`. Each arrives typed (`DestinationFull`,
+  `PermissionDenied`), loses nothing, and ❗ leaves the volume connected, since a refusal is an answer. The refusal
+  comes from `webdav_refusing_proxy_test_support.rs`, an HTTP proxy in front of the real Apache that answers one request
+  itself; ❌ never reconfigure the shared container for a cell. A refused `COPY` falls back to streaming by design
+  (`crates/cmdr-operations/src/transfer/volume/server_side_copy.rs::try_server_side_copy`).
+- **❗ The cells themselves must stay in the backend files, on the `webdav_integration_` / `sftp_integration_` /
+  `smb_integration_` / `nfs_integration_` name prefix.** The integration lane selects these Docker cells by NAME
+  (`scripts/check/checks/fixture-lane-coverage.go`, enforced by `desktop-fixture-lane-coverage`), so a scenario promoted
+  to a `#[tokio::test]` in the shared file would compile, look like coverage, and never run anywhere.
+- **What the shared scenarios pin**: a nested directory tree lands intact in both directions (structure and bytes, as
+  one `tree_fingerprint` comparison); a copy cancelled mid-upload leaves neither the user's filename nor a `.cmdr-tmp-*`
+  sibling; an Overwrite answer travels out as a `write-conflict` and back through `resolve_write_conflict` and lands the
+  source bytes; a PRE-EXISTING destination folder still probes each name under the concurrent driver (what a
+  wrongly-`Created` `DirectoryCreation` would turn into a silent overwrite of every clashing file); and awkward names
+  (`&`, `+`, `%`, `#`, non-ASCII) plus a zero-byte file survive a full round trip.
+- **Nothing here waits on a stopwatch to decide a verdict.** The fixture stack is machine-wide and shared with every
+  sibling worktree, so a wait that expires says "the containers were busy" at least as loudly as it says "the code is
+  wrong". Two consequences to keep: a wait for a clash also ends when the operation SETTLES, so a destination probe that
+  never happened fails as a sentence rather than as a timeout; and the cancel cell's premise is a chunk COUNT, not a
+  duration.
+- **The cancel cell holds the source at a chunk boundary rather than racing a timer.** Its `GatedUploadSource`
+  (`network_gated_source_test_support.rs`, split out so neither file crosses the `file-length` warn threshold) hands out
+  one chunk per semaphore permit, so the destination provably holds an open, incomplete staging sibling when the cancel
+  lands; it then insists a `write-cancelled` was emitted and no `write-complete` was, so neither a copy that finished
+  nor a run the host starved can satisfy the later claims for the wrong reason. It waits for TWO chunks, not one: the
+  stream is polled again only once the destination has taken the previous chunk, so the second hand-out is what proves
+  the first reached the server. That also keeps the cell inside the workspace-wide 8 s nextest cap, which a payload big
+  enough to outrun a stopwatch would not. The download twin gates a LIVE server's own read stream (`gated_reads`, a
+  `forward_volume_methods!` double), with a payload over two of SMB's 8 MiB read chunks.
+- **❗ The SFTP cells share one stock server, one SSH session per cell** (nextest runs each test in its own process).
+  That server gets two CPUs where the others get half of one; at half, two concurrent lanes pushed every SFTP cell past
+  the 8 s cap. `apps/desktop/test/sftp-servers/README.md`.
+
+### The SMB suites
+
+Every SMB cell whose other half is the write engine rather than the protocol lives here:
+`smb_transfer_semantics_test.rs`, `smb_transfer_safety_test.rs`, `smb_full_concurrency_test.rs`, `smb_stress_test.rs`,
+`smb_soak_test.rs`, `smb_archive_integration_test.rs` (remote-backed zips: browse, extract-out, and the
+pull-apply-upload-swap edit), and `smb_stream_write_integration_test.rs` (a `LocalPosixVolume` source streaming onto the
+share), and `smb_cross_share_test.rs` (a move between two shares of one server staying on the server; a `#[path]` child
+of the semantics suite, sharing its platform gate). They connect through `cmdr_smb::volume::testing`, wrapped by
+`smb_test_support.rs` so the volume they get reports to the suites' host. The app compiles that file too, over its own
+host, for the cells that assert on its modules (`listing_host/tests/smb_pane_close_watch_integration_test.rs`,
+`file_system/volume/smb_media_fetch_integration_test.rs`, and `network/smb_upgrade_respell_test.rs`).
+
+- **The semantics, safety, look-alike, and archive cells delegate** to the shared `network_*_test_support.rs` scenarios
+  through `smb_test_support::fixture`; only the dialog-addressed move in `smb_transfer_semantics_test.rs` is SMB's own
+  body.
+- **Docker SMB integration tests**: `#[ignore]` tests that require Docker SMB containers (start with
+  `apps/desktop/test/smb-servers/start.sh`). Run with `cargo nextest run smb_integration --run-ignored all`. Connect via
+  `smb2::testing::guest_port()` (10480, guest/no-auth), `auth_port()` (10481, `testuser`/`testpass`), `readonly_port()`
+  (10488), `slow_port()` (10493, 200ms latency). See `apps/desktop/test/smb-servers/README.md` for the full container
+  list and env var overrides.
+- **❗ A cell must carry the `smb_integration_` name prefix**, the same rule the WebDAV and SFTP suites above follow:
+  the integration lane selects these Docker cells by NAME (`scripts/check/checks/fixture-lane-coverage.go`, enforced by
+  `desktop-fixture-lane-coverage`), so anything else compiles, reviews clean, and runs nowhere.
+- **Full-concurrency copy** (`smb_full_concurrency_test.rs`): the automated net under the 2026-07-31 transfer wedge
+  (`docs/notes/incidents/2026-07-31-transfer-wedge/README.md`). 400 local sources onto the share through
+  `copy_volumes_with_progress` at the driver's own concurrency, with sizes on BOTH SMB write paths: the large ones are
+  sized off the session's negotiated `max_write` at runtime, not hardcoded, so they always land on the staged streaming
+  writer. Beyond byte-exactness it asserts three things a content check alone would miss: the concurrency window really
+  filled (peak `TransferActivity::in_flight` off the progress events, against a floor rather than the driver's own
+  formula, so a change to it can't fail this suite for the wrong reason), a `.cmdr-tmp-*` really appeared during the
+  copy (else the "no leftovers" check passes vacuously), and none survived it.
+
+  Both tests there bound their own wait and, on expiry, panic with `transfer_probe`'s LIVE in-flight table via
+  `render_live_transfer_dump` — a `testing`-gated `Operations` method over the probe registry. They time out on the
+  copy's `JoinHandle`, never on the copy future: timing out the future DROPS it, which drops the probe guard and empties
+  the registry before there is anything to dump. `smb_integration_a_wedged_copy_is_caught_and_names_its_phase` is the
+  test of that mechanism — it parks a copy on the pause gate and asserts the bound fires with a dump naming the
+  operation, the driver phase, the window fill, and `parked(pause)`. Without it the deadline and the dump are untested
+  scaffolding, and a suite meant to catch a hang becomes one. The wedge is staged through the pause gate rather than a
+  silenced server because what is under test is the harness at expiry, and a pause reaches that state deterministically
+  without holding the shared Docker stack hostage. `.config/nextest.toml` grants the big test a 75 s cap so its own 45 s
+  deadline stays authoritative; a cap kill would leave no diagnostic.
+
+- **A dropped network, end to end** (`smb_outage_test.rs`): a folder copy through `outage_proxy_test_support.rs`'s
+  `OutageProxy` (a TCP proxy of the test's own between the share and the fixture) pauses part-way, the proxy cuts every
+  connection and refuses new ones, the copy resumes into the outage and must WAIT (named, not failed), then the proxy
+  restores and every file must land byte-exact with no `.cmdr-tmp-*` left. A sibling cell cuts mid-file, cancels while
+  the share is out, and pins that `write-cancelled` arrives at once naming the temp `removedWhenBack`, and that the
+  background cleanup removes it once the share reconnects. ❌ Never stage an outage by stopping a fixture container: the
+  stacks are leased machine-wide, so that fails every other worktree's running suite. Their waits are paced by the
+  copy's progress (`wait_until_async_while_moving`, `QUIET` of no progress, one `CELL_BUDGET` under a 120 s cap), ❌
+  never a stopwatch: a healthy run on a starved shared Samba outlasted the general 30 s cap. A wait that sees the copy
+  stop moving appends `outage_cell_test_support.rs`'s stall report (the outage wait, the pause, the copy's connection
+  state and generation, and the proxy's or the flaky share's state) to its panic, because CI shows a stalled cell as
+  that one line: the Overwrite cut and the flaky soak each stalled there under load with nothing to tell a starved share
+  from a reconnect that never came (#638).
+- **The stress test's hung-run diagnostic gates on the log TARGET** (`MutexCaptureLogger::enabled` in
+  `smb_stress_test.rs`): `cmdr_smb::*` for the `client-mutex:` records and `smb2::*` for `recv:`. Without that gate the
+  whole process-wide trace stream flows through `log()` and gets `format!`-ed per record, which pushed
+  `smb_integration_concurrent_streaming_writes_no_deadlock` past its own deadline. ❗ The target is the EMITTING crate's
+  module path, so moving where the SMB client lives silently empties the capture rather than failing anything.
+- **SMB soak test** (`smb_soak_copy_loop` in `smb_soak_test.rs`): repeats the SMB→Local copy pipeline for hundreds to
+  thousands of iterations and watches RSS, open FDs, SMB credits, and per-iteration wall-clock drift. Catches
+  accumulating bugs the single-shot integration tests can't see (credit leak, FD leak, memory growth, slowdown). The
+  memory check samples CURRENT RSS (`sysinfo`) every iteration and fails when the last-10% median exceeds 1.3× the
+  median of iterations 10–20% (the first 10% is warm-up); `rss_trend` is pure and unit-tested. Peak RSS (`getrusage`) is
+  logged only: it never falls, so a slow leak stays invisible until it beats the setup's biggest spike. Short mode:
+  `CMDR_SOAK_ITERATIONS=100 ./scripts/soak-smb.sh` (≈90 s against Docker). Long mode: the script with no env runs
+  `CMDR_SOAK_DURATION_SECS=1800` (30 min). CI has a `workflow_dispatch`-only job in `slow-checks.yml`. It is
+  deliberately outside the gating lane, so it carries no `smb_integration_` prefix. ❗ Always go through the script:
+  it's the one SMB test that runs outside the check runner, so the script exports the stack's `SMB_CONSUMER_*_PORT`
+  itself (`stack-lease ports smb`). A raw `cargo test` dials smb2's 10481, where nothing listens, which is how the CI
+  soak sat red with `ConnectionRefused` from 2026-09-23 to 2026-11-03.
 
 ## Thread interleavings (Shuttle)
 

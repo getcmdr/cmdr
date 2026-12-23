@@ -101,7 +101,8 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   pinning a bug or a loss carries a `// FLIPS` comment saying what would turn it; it reaches the move engines through
   `move_op/test_support.rs`. The folder pass it pins is `copy/folder_metadata.rs` (§ "Folders keep their metadata"). Its
   siblings outside this file: the extract cell in `volume/copy_extract_out_tests.rs`, the APFS → HFS+ cell in
-  `real_image.rs`, and the SMB creation-date cells in `operations_host/backend_suites/network_dates_test_support.rs`.
+  `real_image.rs`, and the SMB creation-date cells in
+  `crates/cmdr-operations/tests/backend_suites/network_dates_test_support.rs`.
 
 ## Copy + move semantics
 
@@ -746,7 +747,7 @@ journal suite, `volume/named_move_tests.rs`, archive `copy_into_tests.rs`, the r
 `named_leaves_engine_tests.rs`, and their undo in `../named_leaf_undo_tests.rs` and the move journal suite. The volume
 engines' landing, clashes, refusals, queued-then-pruned run, and undo, on every route:
 `../named_leaves_volume_tests.rs`. Onto a real SMB share and a virtual phone, through the operation log's undo:
-`apps/desktop/src-tauri/src/operations_host/backend_suites/network_named_leaves_test_support.rs`.
+`crates/cmdr-operations/tests/backend_suites/network_named_leaves_test_support.rs`.
 
 ### Self-collision (duplicating in place)
 
@@ -1700,7 +1701,7 @@ the way was cleared: from then on the temp may be the only copy at the destinati
 the empty-after-all case, the copy fails with the typed refusal. Pinned by `volume/swap_landing_tests.rs` (the three
 delete answers, and both drivers end to end), `staged_write.rs::tests`, `volume/copy_landing_race_tests.rs` (no temp
 left on either driver), and on a live server by
-`operations_host/backend_suites/webdav_refusal_test.rs::webdav_integration_a_refused_replace_keeps_the_users_file`.
+`crates/cmdr-operations/tests/backend_suites/webdav_refusal_test.rs::webdav_integration_a_refused_replace_keeps_the_users_file`.
 
 **Finding the litter.** A staged temp is listed in `state.in_flight_temps` for exactly as long as it is a removable copy
 of ours: while it is written, and through the landing until `land` releases it (it landed, it was discarded, or the way
@@ -2652,10 +2653,11 @@ op", its compress bullet).
 reply never arrives may have happened or not: the drop can come before the server saw it, or after it performed it. Run
 again blind, a rename that happened re-copies the file and its landing meets OUR file at a name the caller believed
 free, which `land` rightly refuses as an unresolved clash: a copy that waited out the outage then failed with
-`DestinationExists` over its own file. Not rare: the live-SMB cell (`operations_host/backend_suites/smb_outage_test.rs`)
-hit it whenever the cut fell inside a landing of the concurrent window. And after a claimed name's clearing delete that
-went through, the temp is the destination's ONLY copy. So the landing stops at the step the transport cut off, and once
-the share is back it is settled from what the destination shows (`CutOffLanding::resume`):
+`DestinationExists` over its own file. Not rare: the live-SMB cell
+(`crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs`) hit it whenever the cut fell inside a landing of the
+concurrent window. And after a claimed name's clearing delete that went through, the temp is the destination's ONLY
+copy. So the landing stops at the step the transport cut off, and once the share is back it is settled from what the
+destination shows (`CutOffLanding::resume`):
 
 - **The temp is there and whole** (exactly the size the write confirmed): it lands from where the cut left off, ❌ never
   streamed again. A first rename lands again from the top. After a clearing delete whose answer was lost, the name says
@@ -2816,7 +2818,7 @@ upload's completed parts could be).
 Pinned by `volume/copy_resume_tests.rs` (server-free, through the real pipeline: carried on from ~320 KiB with the
 source read once over, a file rewritten during the outage refused with nothing left, a destination that can't continue
 starting over), each backend's resume cell against its Docker fixture, and the app's live
-`operations_host/backend_suites/smb_outage_test.rs::smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`
+`crates/cmdr-operations/tests/backend_suites/smb_outage_test.rs::smb_integration_a_download_carries_on_after_a_long_outage_instead_of_starting_over`
 (a 32 MiB SMB → local download cut half-way and kept out past the backend's own tries: under 1.3× the file sent, where
 starting over sent 1.58×), and its upload twin
 `smb_integration_an_upload_carries_on_after_a_long_outage_instead_of_starting_over` (local → SMB with 2 MiB checkpoints:
@@ -3130,20 +3132,20 @@ paths instead (`commands/file_system/volume_copy.rs`'s `stat_source_paths`).
 
 **Decision**: a LOCAL volume's `max_concurrent_ops()` doesn't bound a REMOTE peer (`transfer_concurrency` in
 `volume/copy.rs`); the 32 ceiling stays. **Why**: measured, not argued
-(`operations_host/backend_suites/copy_concurrency_bench.rs` against a real QNAP over direct smb2 at ~3.7 ms RTT, plus
-Docker Samba for corroboration; tables in `docs/notes/transfer-concurrency-window-bench-2026-08-02.md`). The two sides
-report that number for unrelated reasons: `LocalPosixVolume`'s `clamp(logical_cpus / 2, 4, 16)` is a guard-rail against
-spawning hundreds of tasks and says nothing about a peer, while `SmbVolume`'s IS the `network.smbConcurrency` setting
-and `MtpVolume`'s 1 is a single USB bulk transport. A plain `min()` let the guard-rail win on every Mac Cmdr ships to (8
-on a 16-core M3 Max, 4 on an 8-core Air), so a setting advertised as 1-32 did nothing above 8. Worth 25% on an 8-core
-Mac (window 4 → 10, 4.700 → 3.522 s, spreads disjoint) and nothing measurable on a 16-core one — it is a defect fix, not
-a tuning change, and anyone measuring it on a high-core Mac will correctly see no difference and be wrong about the
-machines most users have. `Volume::operations_are_local()` (default `false`) carries the distinction; a remote cap
-always binds, in both directions, which is what keeps MTP's 1 routing a phone to the serial driver. ❌ Don't collapse
-this back to a `min()`, and ❌ don't "simplify" it by raising `LocalPosixVolume::max_concurrent_ops()` instead — that
-number also governs local→local copies, which nothing has measured. The 32 ceiling stays because the NAS plateaus at 12
-on both corpus shapes, so it is nowhere near binding on the deciding target; only Docker keeps climbing past it, and
-that is the loopback artifact below.
+(`crates/cmdr-operations/tests/backend_suites/copy_concurrency_bench.rs` against a real QNAP over direct smb2 at ~3.7 ms
+RTT, plus Docker Samba for corroboration; tables in `docs/notes/transfer-concurrency-window-bench-2026-08-02.md`). The
+two sides report that number for unrelated reasons: `LocalPosixVolume`'s `clamp(logical_cpus / 2, 4, 16)` is a
+guard-rail against spawning hundreds of tasks and says nothing about a peer, while `SmbVolume`'s IS the
+`network.smbConcurrency` setting and `MtpVolume`'s 1 is a single USB bulk transport. A plain `min()` let the guard-rail
+win on every Mac Cmdr ships to (8 on a 16-core M3 Max, 4 on an 8-core Air), so a setting advertised as 1-32 did nothing
+above 8. Worth 25% on an 8-core Mac (window 4 → 10, 4.700 → 3.522 s, spreads disjoint) and nothing measurable on a
+16-core one — it is a defect fix, not a tuning change, and anyone measuring it on a high-core Mac will correctly see no
+difference and be wrong about the machines most users have. `Volume::operations_are_local()` (default `false`) carries
+the distinction; a remote cap always binds, in both directions, which is what keeps MTP's 1 routing a phone to the
+serial driver. ❌ Don't collapse this back to a `min()`, and ❌ don't "simplify" it by raising
+`LocalPosixVolume::max_concurrent_ops()` instead — that number also governs local→local copies, which nothing has
+measured. The 32 ceiling stays because the NAS plateaus at 12 on both corpus shapes, so it is nowhere near binding on
+the deciding target; only Docker keeps climbing past it, and that is the loopback artifact below.
 
 **Decision**: nothing sizes the window off `smb2`'s credit budget, and there is no credit-based cap to add. **Why**: the
 two count different things. Credits are connection-wide flow control over write FRAMES, granted and spent per request

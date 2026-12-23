@@ -6,11 +6,12 @@ app hosts it in `apps/desktop/src-tauri/src/operations_host/`.
 ## Module map
 
 `lib.rs` (handle, public list), `handle.rs` (builder), `src/host/` (seams), `manager.rs` (lanes, admission), `state.rs`,
-`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`. Rest: DETAILS § "Files (top level)".
+`scope.rs` (`OpScope`), `ledger.rs` + `reversal.rs`, `types.rs`, `testing/`, `tests/backend_suites/` (server cells).
+Rest: DETAILS § "Files (top level)".
 
 ## Must-knows
 
-Each in full, with its why: DETAILS § "Must-knows, in full".
+With why: DETAILS § "Must-knows, in full".
 
 - **The host is a value**: seams and the `VolumeHost` come through `Operations::builder`, an op reaches its engine
   through its `OpScope`, and nothing here names the app. ❌ No `static` engine state; a test owns its engine

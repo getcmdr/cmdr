@@ -402,7 +402,7 @@ server's bytes.
 Why: a WebDAV server on Linux stores the bytes the URL spelled, where web servers, PHP, and scripts match bytes, so a
 decomposed `café.jpg` from macOS looks right and breaks every link to it. The decision and which other tools do the
 same: `crates/cmdr-operations/DETAILS.md` § "Look-alike names". Unit cells: `src/volume/paths_test.rs`; Docker cells:
-`apps/desktop/src-tauri/src/operations_host/backend_suites/webdav_look_alike_test.rs`.
+`crates/cmdr-operations/tests/backend_suites/webdav_look_alike_test.rs`.
 
 ## Write staging
 
@@ -421,10 +421,10 @@ staged"), so the path IS its `.cmdr-tmp-*` temp, and its landing MOVE (`rename(f
 gives the bytes the user's name and refuses a taken one. A second staging layer under that temp buys nothing and costs a
 second MOVE per file plus a second temp in the user's folder (measured on the stock Apache fixture, 2026-09-23: 1 PUT +
 2 MOVEs per new file with it, 1 PUT + 1 MOVE without; pinned by
-`apps/desktop/src-tauri/src/operations_host/backend_suites/webdav_wire_cost_test.rs`). ❌ **Rejected: a capability
-saying "my write is already staged" so the engine skips its own.** The backend's temp would sit outside everything the
-engine's staging carries: the in-flight ledger and its crash sweep, the pane hiding by ownership, the `LandingName`
-refusal, the ` (recovered)` rescue, and the discard of an unplaced temp. One owner keeps one source of truth.
+`crates/cmdr-operations/tests/backend_suites/webdav_wire_cost_test.rs`). ❌ **Rejected: a capability saying "my write is
+already staged" so the engine skips its own.** The backend's temp would sit outside everything the engine's staging
+carries: the in-flight ledger and its crash sweep, the pane hiding by ownership, the `LandingName` refusal, the
+` (recovered)` rescue, and the discard of an unplaced temp. One owner keeps one source of truth.
 
 **`CreateNew` still stages here**: a PUT to `<dest>.cmdr-tmp-<uuid>` (`cmdr_fs::staging::temp_sibling_name`, shortened
 to fit the server's name limit), then a MOVE onto `dest` with `Overwrite: F`, which Apache `mod_dav` and sabre/dav both
@@ -644,8 +644,8 @@ source straight into the body, and the source can't be read twice from inside a 
 - **A server that waits out the pause costs nothing**: the body carries on where it stopped. Only an outlasted server
   costs the bytes already sent, once per outlasted pause. The silence watch (§ "Silent or slow") keeps asking `OPTIONS`
   every 10 s while a paused upload waits, as it does for any waiting operation.
-- Pinned by `apps/desktop/src-tauri/src/operations_host/backend_suites/webdav_pause_test.rs`: a pause past the fixture's
-  patience resumes and lands byte-exact with no temp left, and a cancel during that wait leaves nothing.
+- Pinned by `crates/cmdr-operations/tests/backend_suites/webdav_pause_test.rs`: a pause past the fixture's patience
+  resumes and lands byte-exact with no temp left, and a cancel during that wait leaves nothing.
 
 ## Chunked uploads (Nextcloud)
 
