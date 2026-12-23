@@ -577,7 +577,13 @@ async fn settle_after_landing(
 ) {
     match volume.presence(&displaced.original_app).await {
         Presence::Present => displaced.discard(volume).await,
-        Presence::Absent => restore_into(displaced, volume, recovered).await,
+        // ❗ A stat that follows links (SFTP's) finds nothing at a broken link that
+        // landed as itself, and it holds the name all the same.
+        Presence::Absent => match volume.entry_kind(&displaced.original_app).await {
+            Ok(_) => displaced.discard(volume).await,
+            Err(VolumeError::NotFound(_)) => restore_into(displaced, volume, recovered).await,
+            Err(_) => displaced.keep_record_for_arrival(),
+        },
         Presence::Unknown => displaced.keep_record_for_arrival(),
     }
 }

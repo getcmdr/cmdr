@@ -2551,7 +2551,8 @@ one step that knows, the failed open: the source answered `NotFound`, and `Volum
 - **It never costs what's on the other side.** A file→file Overwrite opens the source before it touches the original. A
   cross-type one has already set the entry aside when the open fails, so a completed operation puts back every aside
   nothing replaced (`DisplacedLedger::discard_replaced`, ❌ never discards on "the operation completed" alone; the same
-  held for a `NoContent` link of any source).
+  held for a `NoContent` link of any source). Where the broken link LANDED as itself, a stat that follows links (SFTP's)
+  finds nothing at the name, so "absent" is asked again of `Volume::entry_kind` before anything is put back.
 - **A moved link to a folder stays when something behind it was left out** (`source_sweep.rs::left_out_under`), selected
   or nested: the destination hasn't got that item, and the link is the person's way to it.
 - **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::leaves_out_a_broken_link`, which a

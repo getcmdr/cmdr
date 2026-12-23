@@ -20,6 +20,7 @@ use cmdr_local::LocalPosixVolume;
 use cmdr_operation_log::types::SkipReason;
 
 use super::faulty_volume::{FaultyOp, FaultyVolume};
+use super::follows_links_test_support::FollowsLinks;
 use super::transfer_error::WriteFailure;
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
 use crate::event_sinks::CollectorEventSink;
@@ -510,4 +511,43 @@ async fn a_moved_link_to_a_folder_stays_when_something_in_it_was_left_out() {
         let done = events.source_items_done.lock_ignore_poison();
         assert!(done.iter().all(|event| !event.source_removed), "{picked}: {done:?}");
     }
+}
+
+/// Where the destination holds links, a broken one arrives as itself and replaces the
+/// folder the person said to overwrite, on a server whose stat follows links too: that
+/// one finds nothing at the link, ❌ which never reads as "nothing landed".
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_broken_link_that_landed_replaces_the_folder_for_good() {
+    let tmp = planted();
+    let server = TestDir::new("broken_link_server");
+    std::fs::create_dir_all(server.join("inbox/gone")).expect("mkdir");
+    std::fs::write(server.join("inbox/gone/old.txt"), "old").expect("a file");
+    let dest: Arc<dyn Volume> = Arc::new(FollowsLinks { inner: local(&server) });
+
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Overwrite, false));
+    let result = copy_volumes_with_progress(
+        events,
+        "op-link-replaces",
+        &state,
+        local(&tmp),
+        &crate::testing::app_path_bufs(["/gone"]),
+        dest,
+        app_path!("/inbox"),
+        &VolumeCopyConfig {
+            progress_interval_ms: 0,
+            conflict_resolution: ConflictResolution::Stop,
+            ..VolumeCopyConfig::default()
+        },
+    )
+    .await;
+
+    assert!(result.is_ok(), "{result:?}");
+    assert!(is_link(server.join("inbox/gone")));
+    let names: Vec<_> = std::fs::read_dir(server.join("inbox"))
+        .expect("listed")
+        .map(|entry| entry.expect("an entry").file_name())
+        .collect();
+    assert_eq!(names, ["gone"], "the folder it replaced is gone");
 }

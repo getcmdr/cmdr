@@ -260,6 +260,9 @@ mod batch_landing_tests;
 /// A link whose target is gone is that skip where links can't be stored (#2287).
 #[cfg(test)]
 mod broken_link_tests;
+/// The local disk behind a stat that follows links, for the broken-link suites.
+#[cfg(all(test, unix))]
+pub(crate) mod follows_links_test_support;
 /// A stopped transfer names the new files its stop kept at the destination.
 #[cfg(test)]
 mod kept_new_data_tests;
