@@ -862,12 +862,16 @@ impl Machine {
     fn finish(&self) {
         self.working.store(false, Ordering::Relaxed);
         self.done.store(true, Ordering::Relaxed);
-        set_phase_for(
-            self.events.as_ref(),
-            &self.volume_id,
-            ActivityPhase::Idle,
-            "coverage finished",
-        );
+        // A machine somebody stopped was already reported idle by the stop, and its volume may
+        // be covering ground again under a new one, whose step this would end (#2085).
+        if !self.work.cancel.is_cancelled() {
+            set_phase_for(
+                self.events.as_ref(),
+                &self.volume_id,
+                ActivityPhase::Idle,
+                "coverage finished",
+            );
+        }
         log::info!(
             "Phases: '{}' covered {} in {:.1}s",
             self.volume_id,
@@ -919,5 +923,8 @@ impl Machine {
             return;
         }
         crate::indexing::lifecycle::completion_retry::arm(&self.volume_id, crate::indexing::store::now_unix());
+        // Ground another walk still holds (one the last stop cancelled, or a search's) comes
+        // free when that walk ends, so its ending picks this up rather than the clock.
+        crate::indexing::lifecycle::completion_retry::wait_for_the_ground(&self.volume_id, &left);
     }
 }

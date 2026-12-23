@@ -12,7 +12,7 @@ pub(super) fn turn_on(drive: &ColdDrive) {
 }
 
 /// Turn it off the way the per-drive switch does, sticky veto and all.
-fn turn_off(drive: &ColdDrive) {
+pub(super) fn turn_off(drive: &ColdDrive) {
     drive.index.disable_volume(drive.volume_id).expect("the drive stops");
 }
 

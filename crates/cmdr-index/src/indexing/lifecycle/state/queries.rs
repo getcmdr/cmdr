@@ -9,7 +9,7 @@ use std::sync::atomic::Ordering;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
 
-use super::{INDEX_REGISTRY, IndexInstance, IndexPhase, Registry};
+use super::{INDEX_REGISTRY, IndexInstance, IndexPhase, Registry, StartRequest};
 use crate::indexing::lifecycle::freshness::Freshness;
 use crate::indexing::lifecycle::lifecycle_bus::RegisteredVolume;
 use crate::indexing::store::{IndexFailure, IndexStore};
@@ -96,6 +96,14 @@ fn has_covered_home(volume_id: &str) -> bool {
         .and_then(|conn| IndexStore::get_meta(&conn, crate::indexing::lifecycle::phases::HOME_COVERED_AT_KEY))
         .unwrap_or(None)
         .is_some()
+}
+
+/// The start that registered this volume, or `None` if it has no index instance.
+pub(super) fn started_as(volume_id: &str) -> Option<StartRequest> {
+    INDEX_REGISTRY
+        .lock_ignore_poison()
+        .get(volume_id)
+        .map(|instance| instance.started_as.clone())
 }
 
 /// Snapshot every registered volume id. Used by the global memory watchdog to

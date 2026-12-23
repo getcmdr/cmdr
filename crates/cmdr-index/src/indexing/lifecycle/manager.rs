@@ -366,7 +366,8 @@ impl IndexManager {
     /// arm needs (the sweep-window seed, the ledger-heal latch), and its PLACEMENT
     /// is constrained: it sits below the `is_trait_scanned` early return, or a
     /// share and a phone get routed into a local phase machine.
-    pub fn resume_or_scan(&mut self) -> Result<(), String> {
+    /// A `GroundBeing…` refusal means "not yet": the start waits it out (`wait.rs`).
+    pub fn resume_or_scan(&mut self) -> Result<(), ScanStartError> {
         // SMB and MTP volumes have no event journal, so there's nothing to
         // replay: a persisted index loaded Stale on launch (already seeded by
         // `start_indexing_for`) and stays browsable until the user rescans; a
@@ -507,7 +508,7 @@ impl IndexManager {
                     "incomplete previous scan"
                 };
                 log::info!("Startup: walking '{}' whole ({trigger})", self.volume_id);
-                self.start_scan(trigger).map_err(|e| e.to_string())
+                self.start_scan(trigger)
             }
             launch_route::LaunchRoute::CoverInPhases | launch_route::LaunchRoute::RebuildThenCoverInPhases => {
                 // Nothing has ever completed here, so the phase machine builds it:
@@ -734,21 +735,18 @@ impl IndexManager {
         self.store.db_path()
     }
 
-    /// Shut down the indexing system gracefully.
-    ///
-    /// Sequence: stop watcher (closes the channel sender) → wait for the event
-    /// loop to drain its final batch and send `UpdateLastEventId` → shut down
-    /// the writer. This ensures `last_event_id` is up-to-date on next restart.
+    /// Shut down gracefully: stop the watcher (closes the channel sender) → wait for the event
+    /// loop to drain its final batch and send `UpdateLastEventId`, so the next start has it →
+    /// shut down the writer. `Idle` goes out twice: at once, and as this life's LAST word,
+    /// since the drain can still report steps (`DETAILS.md` § "A stopped volume says nothing more").
     pub fn shutdown(&mut self) {
-        set_phase_for(self.events.as_ref(), &self.volume_id, ActivityPhase::Idle, "shutdown");
-
-        // 1. Cancel everything running for this volume — the active scan and every
-        //    child operation under it (subtree verifications, a reconcile walk).
+        // 1. Cancel everything running for this volume, every child operation included.
         //    Unlike `stop_scan`, this is terminal: no later scan starts here.
         self.work.cancel.cancel();
         self.stop_phases();
         self.scan_handle = None;
         self.ground_in_flux.store(false, Ordering::Relaxed);
+        set_phase_for(self.events.as_ref(), &self.volume_id, ActivityPhase::Idle, "shutdown");
 
         // 2. Stop the watcher. Dropping the sender closes the channel, which causes event_rx.recv() to
         //    return None in the event loop.
@@ -775,6 +773,7 @@ impl IndexManager {
 
         // 4. Now shut down the writer (all final writes have been queued)
         self.writer.shutdown();
+        set_phase_for(self.events.as_ref(), &self.volume_id, ActivityPhase::Idle, "shut down");
 
         log::info!("IndexManager: shut down for volume '{}'", self.volume_id);
     }
@@ -787,6 +786,7 @@ mod phased;
 mod registry_rescan;
 mod root;
 mod start;
+mod wait;
 mod watch_rearm;
 
 pub(in crate::indexing) use branch_watch::BranchWatchStart;

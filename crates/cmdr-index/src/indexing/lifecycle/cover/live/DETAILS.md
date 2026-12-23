@@ -112,7 +112,8 @@ ground would drop the grant on the floor.
 
 ## And the one walk a volume is waiting for
 
-The table also carries one bit per volume: whether a manual "Rescan now" was turned away and is waiting for the ground.
+The table also carries one bit per volume: whether a manual "Rescan now", or a start's own walk, was turned away and is
+waiting for the ground.
 It lives HERE rather than in a set of its own because "may that rescan start" is one question about this table — is
 anything owed, and is the ground free — and two structures answering half each can disagree in the window between them,
 with a truncating scan riding on the answer. `remember_rescan` / `take_rescan` / `forget_rescan` / `a_rescan_can_start`

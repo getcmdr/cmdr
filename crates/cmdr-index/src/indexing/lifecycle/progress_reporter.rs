@@ -20,6 +20,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use tokio::task::JoinHandle;
+use tokio_util::sync::CancellationToken;
 
 use super::partial_agg;
 use super::scan_pulse::{PulseSample, PulseWalk, ScanPulse};
@@ -59,6 +60,10 @@ pub(crate) struct ScanProgressReporter {
     /// The once-a-minute log line, for a whole-volume local walk only: the other
     /// paths don't feed `ScanProgress::walk`, so their line would name nothing.
     pulse: Option<ScanPulse>,
+    /// The volume's stop signal, for a scan: its walk only NOTICES a stop, and until it does
+    /// a tick would put back the live row the stop just cleared. `None` for the phase
+    /// machine, whose own stop ends the loop.
+    stopped: Option<CancellationToken>,
     /// Tick counter; gates partial-aggregation passes via `partial_agg`.
     tick: u64,
 }
@@ -83,6 +88,7 @@ impl ScanProgressReporter {
             partial_agg_source,
             visits: None,
             pulse: None,
+            stopped: None,
             tick: 0,
         }
     }
@@ -96,6 +102,12 @@ impl ScanProgressReporter {
     /// Also log a [`scan_pulse`](super::scan_pulse) line every minute.
     pub(crate) fn logging_pulse(mut self, walk: PulseWalk) -> Self {
         self.pulse = Some(ScanPulse::new(walk, Instant::now()));
+        self
+    }
+
+    /// Also end with the volume, ahead of the walk that is still noticing the stop.
+    pub(crate) fn ending_with(mut self, stopped: CancellationToken) -> Self {
+        self.stopped = Some(stopped);
         self
     }
 
@@ -176,7 +188,8 @@ impl ScanProgressReporter {
         crate::indexing::host::runtime::spawn(async move {
             loop {
                 tokio::time::sleep(period).await;
-                if scan_done.load(Ordering::Relaxed) {
+                let stopped = self.stopped.as_ref().is_some_and(CancellationToken::is_cancelled);
+                if stopped || scan_done.load(Ordering::Relaxed) {
                     break;
                 }
                 self.tick();
