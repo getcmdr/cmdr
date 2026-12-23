@@ -29,7 +29,7 @@ use crate::metrics::FontMetricsStore;
 #[derive(Debug, Clone, serde::Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct BriefColumnsQuery {
-    /// The pane's listing.
+    /// The pane's listing, still text: these fields are the command's arguments.
     pub listing_id: String,
     /// Rows per column; at least 1.
     pub items_per_column: usize,
@@ -74,7 +74,7 @@ pub enum BriefColumnsError {
     /// `items_per_column == 0` (would divide by zero). FE clamps to >= 1.
     InvalidItemsPerColumn,
     /// The listing ID isn't in the listing cache (already ended, or never started).
-    ListingNotFound(String),
+    ListingNotFound(ListingId),
     /// Catch-all for cache-lock poisoning etc.
     Other(String),
 }
@@ -218,6 +218,8 @@ pub fn compute_brief_column_text_widths(
         return Err(BriefColumnsError::InvalidItemsPerColumn);
     }
 
+    let listing_id = ListingId::from_wire(listing_id.as_str());
+
     // `rt`'s clock: `std::time::Instant::now` panics in the browser build.
     let start = cmdr_fs::rt::now();
 
@@ -225,12 +227,12 @@ pub fn compute_brief_column_text_widths(
     // will draw. Asking `entries` directly would size a column around scratch a
     // running operation owns, which the pane never shows. Runs under the cache
     // read lock and asks only the font store, ❌ never the engine.
-    let measured = listings.with_rows(&ListingId::new(listing_id.as_str()), *include_hidden, |visible| {
-        measure_columns(visible, metrics, *items_per_column, *has_parent, font_id, listing_id)
+    let measured = listings.with_rows(&listing_id, *include_hidden, |visible| {
+        measure_columns(visible, metrics, *items_per_column, *has_parent, font_id, &listing_id)
     });
     let (widths, missing, approximate) = match measured {
         Ok(columns) => columns?,
-        Err(_) => return Err(BriefColumnsError::ListingNotFound(listing_id.clone())),
+        Err(_) => return Err(BriefColumnsError::ListingNotFound(listing_id)),
     };
     let elapsed = cmdr_fs::rt::since(start);
     if elapsed.as_millis() > 5 {
@@ -267,7 +269,7 @@ fn measure_columns(
     items_per_column: usize,
     has_parent: bool,
     font_id: &str,
-    listing_id: &str,
+    listing_id: &ListingId,
 ) -> Result<(Vec<f32>, BTreeSet<u32>, bool), BriefColumnsError> {
     // Total cells (display slots): visible entries + ".." if has_parent.
     let total_cells = visible.len() + usize::from(has_parent);
