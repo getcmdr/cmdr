@@ -590,25 +590,34 @@ impl Runner {
         );
     }
 
-    /// Brings the old entry back to its name. `ours` says the copies ran, so what holds the name is
-    /// what they landed: a folder only in part, which moves beside it, ❌ never removed (a cancel
-    /// keeps what it copied). When that won't move, the old entry is what's kept beside its name.
+    /// Brings the old entry back to its name. `ours` says the copies ran, so a folder at the name is
+    /// the part of it they landed, and it moves beside the old entry, ❌ never removed (a cancel
+    /// keeps what it copied). A file there never moves: one of ours lands whole or not at all, so
+    /// it's the full replacement, or somebody else's. Then, and when the folder won't move, the old
+    /// entry is what's kept beside its name.
     async fn bring_old_back(&mut self, unit: &Replacement, old: OldEntry, ours: bool) {
         let volume = Arc::clone(self.volume(unit.side));
         let mut unfinished = None;
-        if ours && let Ok(landed) = volume.entry_kind(&unit.place).await {
+        if ours && let Ok(EntryKind::Directory) = volume.entry_kind(&unit.place).await {
             // An empty folder holds nothing worth keeping. ❗ This refuses one that holds anything.
-            let empty = landed == EntryKind::Directory && volume.delete_directory(&unit.place, None).await.is_ok();
+            let empty = volume.delete_directory(&unit.place, None).await.is_ok();
             if !empty {
                 unfinished = keep_beside(&*volume, &unit.place, &unit.place, Beside::Unfinished, &ToTheEnd).await;
             }
         }
-        let back = if old.in_pieces {
+        // Files that move one by one would go in among whatever holds the name.
+        let back = if old.in_pieces && !matches!(volume.entry_kind(&unit.place).await, Err(VolumeError::NotFound(_))) {
+            self.keep_old_beside(unit, old, &volume).await;
+            false
+        } else if old.in_pieces {
             self.gather(unit, old, &volume).await
         } else {
             match old.held.restore(&volume).await {
                 None => true,
-                Some(kept) => {
+                Some(mut kept) => {
+                    if kept.reason == KeptAsideReason::FolderTookName {
+                        kept.reason = KeptAsideReason::NameTaken;
+                    }
                     self.kept_aside.push(kept.of(&unit.place));
                     false
                 }
@@ -618,6 +627,26 @@ impl Runner {
             let reason = KeptAsideReason::ReplacementUnfinished;
             self.kept_aside.push(RecoveredOriginal::at(&unit.place, &at, reason));
         }
+    }
+
+    /// Keeps the old entry as ` (recovered)`, its name being taken. What stays under its scratch name
+    /// is recorded, for a sweep to try again.
+    async fn keep_old_beside(&mut self, unit: &Replacement, old: OldEntry, volume: &Arc<dyn Volume>) {
+        let Some(kept) = keep_beside(
+            &**volume,
+            old.held.aside_app(),
+            &unit.place,
+            Beside::Recovered,
+            &ToTheEnd,
+        )
+        .await
+        else {
+            old.held.keep_for_arrival();
+            return;
+        };
+        let reason = KeptAsideReason::NameTaken;
+        self.kept_aside.push(RecoveredOriginal::at(&unit.place, &kept, reason));
+        old.held.forget();
     }
 
     /// Brings an entry that moves file by file back together at its name, and says whether all of

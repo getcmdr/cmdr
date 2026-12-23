@@ -10,13 +10,13 @@ use cmdr_fs::testing::{PlayedTwin, symlink};
 use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::types::SkipReason;
 
-use super::replacement_test_support::{PLACE, copy_into};
+use super::replacement_test_support::{PLACE, Shape, Swap, WORLDS, copy_into};
 use super::staged_volume_test_support::StagedVolume;
 use super::test_support::{Rig, in_memory, in_replacement, settled, verdict_for};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::target_binding::TargetExpectation;
-use crate::types::{SourceItemOutcome, WriteCompleteEvent};
+use crate::types::{KeptAsideReason, SourceItemOutcome, WriteCompleteEvent, WriteErrorEvent, WriteOperationError};
 
 use SyncSide::{Left, Right};
 
@@ -238,6 +238,45 @@ async fn a_link_that_leads_to_the_old_folder_by_the_time_its_turn_comes_keeps_it
         assert_eq!(
             verdict_for(&events, &rig.path(Left, PLACE)),
             Some((SourceItemOutcome::Skipped, Some(SkipReason::NoContent))),
+            "{what}"
+        );
+    }
+}
+
+/// Something else takes the name while the new file is on its way. It isn't a part of any
+/// replacement, so it keeps its name and nobody calls it unfinished: the old folder is what gets
+/// the other name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_entry_somebody_else_put_at_the_name_meanwhile_keeps_it() {
+    for world in WORLDS {
+        let what = format!("{world:?}");
+        let mut swap = Swap::new(world, Shape::FileForAFolder).await;
+        let held = swap.hold_the_last_file();
+        let (events, _) = swap.rig.start(swap.steps.clone()).await;
+        held.reached().await;
+        swap.rig.file(swap.to, PLACE, b"somebody else's").await;
+        held.release();
+        settled(&events).await;
+
+        swap.assert_reads(PLACE, b"somebody else's", &what).await;
+        assert_eq!(swap.names().await, [PLACE, "photos (recovered)"], "{what}");
+        swap.assert_reads("photos (recovered)/one.jpg", b"old one", &what).await;
+        swap.assert_reads("photos (recovered)/deep/two.jpg", b"old two", &what)
+            .await;
+        // The name was free when the copy looked, so it ends the run, as a taken name does.
+        let errors = events.errors.lock_ignore_poison().clone();
+        let [
+            WriteErrorEvent {
+                error: WriteOperationError::OriginalsKeptAside { recovered: kept, .. },
+                ..
+            },
+        ] = &errors[..]
+        else {
+            panic!("{what}: it doesn't say where the old folder is: {errors:?}");
+        };
+        assert_eq!(
+            *kept,
+            swap.kept("photos (recovered)", KeptAsideReason::NameTaken),
             "{what}"
         );
     }

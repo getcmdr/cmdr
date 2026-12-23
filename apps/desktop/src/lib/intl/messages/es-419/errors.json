@@ -875,6 +875,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "4aa1107"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Otro elemento tiene ahora el nombre {path}, así que el que había antes está en {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.newFilesKept.rescued.one": "Cmdr guardó un archivo nuevo completo en {volumeName} como {name}, porque el archivo no pudo recibir su nombre definitivo. Compruébalo y después ponle el nombre que quieras.",
   "@errors.write.newFilesKept.rescued.one": {
     "sourceHash": "fcd51f6"

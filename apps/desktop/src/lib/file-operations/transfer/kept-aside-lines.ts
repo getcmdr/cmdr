@@ -13,6 +13,7 @@ const LINE_KEYS: Record<KeptAsideReason, MessageKey> = {
   folderTookName: 'fileOperations.cancelRollback.recoveredOriginal',
   replaceInterrupted: 'fileOperations.cancelRollback.recoveredOriginal',
   replacementUnfinished: 'fileOperations.replacement.unfinished',
+  nameTaken: 'fileOperations.cancelRollback.recoveredOriginal',
   leftOfReplaced: 'fileOperations.replacement.leftOver',
 }
 

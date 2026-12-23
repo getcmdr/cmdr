@@ -2573,6 +2573,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Název {path} teď patří něčemu jinému, takže původní položka je v umístění {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Kopie dorazila, ale původní položka zůstala",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

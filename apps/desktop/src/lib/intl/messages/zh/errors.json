@@ -2572,6 +2572,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "{path} 这个名字现在属于别的项目，所以原来的项目在 {keptAt}。",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "副本已经到了，但原文件还在原处",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

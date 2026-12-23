@@ -10,8 +10,8 @@
  * list takes the folder set, whose advice (rename them back) is safe for both.
  *
  * What a synchronize run keeps of a type replacement (`replacementSentences`) reads the other way
- * round: the original is under its name, or its full replacement is, so the news is why the run
- * stopped, and where the rest is comes after it.
+ * round: the original is under its name, or its full replacement is, or something else took it, so
+ * the news is why the run stopped, and where the rest is comes after it.
  */
 
 import type { RecoveredOriginal } from '#lib/file-explorer/types.js'
@@ -30,12 +30,13 @@ export function replacementSentences(recovered: RecoveredOriginal[]): string[] {
   return recovered.flatMap((entry) => {
     const paths = { path: pathHtml(entry.path), keptAt: pathHtml(entry.keptAt) }
     if (entry.reason === 'replacementUnfinished') return [w('originalsKeptAside.replacementUnfinished', paths)]
+    if (entry.reason === 'nameTaken') return [w('originalsKeptAside.nameTaken', paths)]
     if (entry.reason === 'leftOfReplaced') return [w('originalsKeptAside.leftOfReplaced', paths)]
     return []
   })
 }
 
-/** The entries whose own name is empty or taken, which the sentences below are about. */
+/** The entries a copy or move left off their own name, which the sentences below are about. */
 export function offTheirNames(recovered: RecoveredOriginal[]): RecoveredOriginal[] {
   return recovered.filter(({ reason }) => reason === 'folderTookName' || reason === 'replaceInterrupted')
 }

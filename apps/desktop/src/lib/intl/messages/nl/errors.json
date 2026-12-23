@@ -2573,6 +2573,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Iets anders heeft nu de naam {path}, dus wat er eerst stond, staat nu op {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "De kopie is aangekomen, maar het origineel staat er nog",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

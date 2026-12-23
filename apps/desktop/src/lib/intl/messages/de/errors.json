@@ -2573,6 +2573,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "Den Namen {path} hat jetzt etwas anderes, deshalb liegt das bisherige Objekt unter {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "Die Kopie ist am Ziel, aber das Original ist noch da",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"
