@@ -567,7 +567,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::whats_new::get_security_advisories,
                     crate::quit::commands::quit_confirm,
                     crate::quit::commands::quit_cancel,
-                    crate::quit::commands::quit_app,
+                    crate::app_lifecycle::quit_app,
                     crate::quit::commands::relaunch_app,
                     // Background mode: the first-close sheet, a rebuilt window's ready, and start
                     // at login (background/).

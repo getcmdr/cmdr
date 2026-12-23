@@ -7,8 +7,8 @@ stops everything and exits inside a hard budget.
 
 - `mod.rs`: `QuitGate` (phase machine + deadline thread), `blocks_quit` (the policy), `tear_down_and_exit` (the
   ordering), `TauriQuitHost` (the real outside world), the `quit-requested` and `quit-called-off` events.
-- `commands.rs`: `quit_confirm` / `quit_cancel`, both thin, both returning the gate's `QuitAnswer`; `relaunch_app`;
-  `quit_app` (Cmdr's own Quit where no app menu owns it: Windows and Linux).
+- `commands.rs`: `quit_confirm` / `quit_cancel`, both thin, both returning the gate's `QuitAnswer`; `relaunch_app`.
+  `quit_app` (Cmdr's own Quit where no app menu owns it: Windows and Linux) is in `../app_lifecycle.rs`.
 - `relaunch.rs`: Restart (update toast, onboarding): quit, then a detached waiter reopens the bundle.
 - Frontend counterpart: `apps/desktop/src/lib/quit/CLAUDE.md`. MCP surface (the `quit` tool and the two answers):
   `../tools/actions/quit.rs`.
