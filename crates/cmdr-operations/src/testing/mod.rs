@@ -1,11 +1,11 @@
 //! An engine of a test's own ([`TestOperations`], `engine.rs`), and what test
 //! cells outside the engine reach beyond its public list: the internals they
-//! drive directly and the fixture they park operations with. A cell outside the
-//! engine names the engine it drives, its own or the app's
-//! (`operations_host::app_engine()`).
+//! drive directly and the fixture they park operations with. Three callers: the
+//! server suites (`tests/backend_suites/`, a crate of their own to the compiler),
+//! the app's cells, and the crates above the engine. A cell names the engine it
+//! drives: its own, the suites', or the app's (`operations_host::app_engine()`).
 //!
-//! Sized for the crate's `testing` feature: when the engine becomes a crate,
-//! exactly this list widens from `cfg(test)` to `any(test, feature = "testing")`.
+//! ❗ An item only this crate's unit tests use stays `cfg(test)` and `pub(crate)`.
 //! Gated items count apart from the public surface's ceilings, so this list is
 //! the place a test-only reach goes, ❌ never the public list above it.
 
@@ -38,7 +38,7 @@ pub use super::test_support::QueuedOperationFixture;
 
 // Driving one operation's state and sink by hand.
 pub use super::event_sinks::CollectorEventSink;
-pub use super::state::{IntentCell, OperationIntent, WriteOperationState};
+pub use super::state::{OperationIntent, WriteOperationState};
 
 /// A test's path as the typed starts take it. A native path (a scratch directory, a file
 /// under one) crosses as the OS spells it, so `/tmp/x` on macOS and Linux and `C:/…/x` on
@@ -124,8 +124,9 @@ pub fn under_root(volume: &dyn Volume, rel: &str) -> cmdr_fs::app_path::AppPathB
 
 /// [`under_root`] over a start's `std::path` sources (`compress_start`, the archive routes):
 /// each relative name under `volume`'s root, as the start's bodies hold it.
+#[cfg(test)]
 #[track_caller]
-pub fn local_sources(volume: &Arc<dyn Volume>, rels: &[&str]) -> Vec<PathBuf> {
+pub(crate) fn local_sources(volume: &Arc<dyn Volume>, rels: &[&str]) -> Vec<PathBuf> {
     rels.iter()
         .map(|rel| start_native_of(&under_root(&**volume, rel)))
         .collect()
@@ -142,8 +143,9 @@ pub fn app_path_buf(text: &str) -> cmdr_fs::app_path::AppPathBuf {
 }
 
 /// [`app_path_buf`] over a start's sources.
+#[cfg(test)]
 #[track_caller]
-pub fn app_path_bufs<S: AsRef<str>>(texts: impl IntoIterator<Item = S>) -> Vec<cmdr_fs::app_path::AppPathBuf> {
+pub(crate) fn app_path_bufs<S: AsRef<str>>(texts: impl IntoIterator<Item = S>) -> Vec<cmdr_fs::app_path::AppPathBuf> {
     let mut paths = Vec::new();
     for text in texts {
         paths.push(app_path_buf(text.as_ref()));
@@ -154,13 +156,14 @@ pub fn app_path_bufs<S: AsRef<str>>(texts: impl IntoIterator<Item = S>) -> Vec<c
 /// A test's app path text as the engine's `std::path` value ([`start_native_of`] of
 /// [`app_path_buf`]), for a cell building a value a body holds (a scan's `FileInfo`, a
 /// tree's paths) the way a start builds it.
+#[cfg(test)]
 #[track_caller]
-pub fn start_native_text(text: &str) -> PathBuf {
+pub(crate) fn start_native_text(text: &str) -> PathBuf {
     start_native_of(&app_path_buf(text))
 }
 
 /// A fresh state on `engine`, unregistered: what a cell outside the engine drives
-/// a volume driver with directly (a backend suite, on `operations_host::app_engine()`).
+/// a volume driver with directly (a backend suite, on the engine its host built).
 pub fn new_operation_state(engine: &Operations, progress_interval: Duration) -> WriteOperationState {
     engine.new_operation_state(progress_interval)
 }
@@ -180,7 +183,7 @@ pub use super::types::{
     RollbackSupport, SizeEstimate, SourcesGoneNext, TransferWaitReason, TrashRefusalKind,
 };
 
-// The backend suites (`operations_host/backend_suites/`): the volume engine's
+// The backend suites (`tests/backend_suites/`): the volume engine's
 // drivers a cell runs on a live server's volume with its own state and sink,
 // and the fault injector and safety oracle its scenarios wrap around them.
 pub use super::transfer::volume::{
@@ -189,8 +192,8 @@ pub use super::transfer::volume::{
 };
 pub use crate::forward_volume_methods;
 
-// The same suites' other direct drivers: a volume delete, a mkdir, a zip
-// edit's remote steps, and an outage policy.
+// The same drivers for the cells beside them, the app's phones included: a
+// mkdir, and a zip edit's remote steps.
 pub use super::archive_edit::{EditError, pull_apply_upload_swap};
 pub use super::create::create_directory_core_on;
 
