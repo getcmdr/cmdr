@@ -1134,7 +1134,7 @@
   },
   "fileOperations.unopenableArchive.message": "Cmdr sẽ không mở được tệp nén này sau khi tạo, nhưng ứng dụng khác có thể mở được.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "Tệp nén sẽ chứa từ {maxText} mục trở lên, tính cả thư mục.",
   "@fileOperations.unopenableArchive.items": {

@@ -71,7 +71,7 @@ describe('UnopenableArchiveDialog', () => {
   it('says plainly that Cmdr couldn’t open it though other apps may, and names the archive', () => {
     render()
     const text = document.body.textContent
-    expect(text).toContain('Cmdr couldn’t open this archive afterwards, though other apps may.')
+    expect(text).toContain('Cmdr wouldn’t be able to open this archive afterwards, though other apps might.')
     expect(text).toContain('photos.7z')
     expect(text).not.toContain('originals')
   })

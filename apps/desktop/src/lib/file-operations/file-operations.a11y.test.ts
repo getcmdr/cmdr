@@ -411,7 +411,7 @@ describe('UnopenableArchivePrompt a11y', () => {
     await expectNoA11yViolations(target)
     const described = target.querySelector('[role="dialog"]')?.getAttribute('aria-describedby')
     expect(target.querySelector(`#${described ?? 'none'}`)?.textContent).toContain(
-      'Cmdr couldn’t open this archive afterwards',
+      'Cmdr wouldn’t be able to open this archive afterwards',
     )
   })
 

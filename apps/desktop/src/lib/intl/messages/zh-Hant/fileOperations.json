@@ -1133,7 +1133,7 @@
   },
   "fileOperations.unopenableArchive.message": "製作後，Cmdr 將無法開啟這個封存檔，不過其他 App 也許可以。",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "它會包含 {maxText} 個以上的項目（資料夾也算在內）。",
   "@fileOperations.unopenableArchive.items": {

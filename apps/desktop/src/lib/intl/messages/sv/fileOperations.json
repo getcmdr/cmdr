@@ -1136,7 +1136,7 @@
   },
   "fileOperations.unopenableArchive.message": "Cmdr skulle inte kunna öppna det här arkivet efteråt, men andra appar kanske kan det.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "Det skulle innehålla {maxText} objekt eller fler, mappar inräknade.",
   "@fileOperations.unopenableArchive.items": {

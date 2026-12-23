@@ -1138,7 +1138,7 @@
   },
   "fileOperations.unopenableArchive.message": "Cmdr ne pourrait pas ouvrir cette archive par la suite, mais d’autres apps le pourraient peut-être.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "Elle contiendrait {maxText} éléments ou plus, dossiers compris.",
   "@fileOperations.unopenableArchive.items": {

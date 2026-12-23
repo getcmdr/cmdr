@@ -1135,7 +1135,7 @@
   },
   "fileOperations.unopenableArchive.message": "A Cmdr később nem tudná megnyitni ezt az archívumot, más appok viszont talán igen.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "Legalább {maxText} elem lenne benne, a mappákat is beleszámítva.",
   "@fileOperations.unopenableArchive.items": {

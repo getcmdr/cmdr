@@ -1134,7 +1134,7 @@
   },
   "fileOperations.unopenableArchive.message": "Cmdr потом не сможет открыть этот архив, хотя другие приложения, возможно, смогут.",
   "@fileOperations.unopenableArchive.message": {
-    "sourceHash": "7b3b6b5"
+    "sourceHash": "fae8aea"
   },
   "fileOperations.unopenableArchive.items": "В нем было бы {maxText} объектов или больше, считая папки.",
   "@fileOperations.unopenableArchive.items": {
