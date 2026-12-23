@@ -2154,8 +2154,9 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
   (`writable`, `writableDocument`, `readOnly`, `notAnArchive`, `undecided`), read-only until one says writable. The
   listing loader asks on every load inside such an archive (a refresh included, so a file replaced under its name is
   answered afresh; the backend reads its bytes once per file identity), and Enter asks before it browses one: a
-  `notAnArchive` answer (bytes no archive, or unreadable: a cloud-only file) opens it as the plain file it is. An edit
-  to the lists forgets every answer. A built-in name keeps its suffix's rule.
+  `notAnArchive` answer (bytes no archive, or unreadable: a cloud-only file) opens it as the plain file it is. No answer
+  within two seconds (`ADDED_ARCHIVE_ANSWER_MS`) browses it, since the listing says when a server went silent and Enter
+  can't. An edit to the lists forgets every answer. A built-in name keeps its suffix's rule.
 - **Why `VolumeInfo.mountIsReadOnly` still matters**: the archive pane's `volumeId` is the parent drive. A writable zip
   runs the real managed archive-edit flow, but a zip that lives on a read-only `VolumeInfo` (a locked disk image) can't
   be rewritten in place — the write guards (`file-operation-commands.ts` `readOnlyRefusal`, `transfer-entry.ts`
