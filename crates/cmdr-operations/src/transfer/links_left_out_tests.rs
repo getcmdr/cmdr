@@ -6,21 +6,25 @@
 //! - an ordinary folder whose links refuse as such a drive's do (the scope's `refuse_links`
 //!   seam), on every OS;
 //! - a really mounted stick, for the `#[ignore]`d `real_stick` cells: `CMDR_STICK_MOUNT` names
-//!   it (`docs/notes/links-on-fat-2026-12-23.md` says how to get one on Linux).
+//!   it (`docs/notes/links-on-fat-2026-12-23.md` says how to get one on Linux). macOS's own FAT
+//!   and exFAT drivers hold links, so its stick refuses them through the seam too, and `macos_stick`
+//!   pins what a link does there with nothing pretended.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::testing::{TestDir, skip_without_symlinks, symlink};
 use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, SkipReason};
 
 use super::copy::copy_files_with_progress_inner;
-use super::move_op::test_support::run_cross_fs_move_with;
-use crate::event_sinks::CollectorEventSink;
+use super::move_op::test_support::{move_with_staging, run_cross_fs_move_with};
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::host::testing::FakeVolumes;
 use crate::journal;
 use crate::rollback::Reversal;
@@ -38,6 +42,8 @@ struct Rig {
     drive: TestDir,
     /// The drive only plays the part, so its refusals are armed.
     pretend: bool,
+    /// The drive is a mounted stick, whatever its links do.
+    on_a_stick: bool,
 }
 
 /// Everything below a folder: a folder as `None`, a file as its bytes, a link as `-> target`.
@@ -53,6 +59,13 @@ fn try_tree(root: &Path) -> std::io::Result<Tree> {
     while let Some(folder) = open.pop() {
         for entry in cmdr_fs::dir_read::read_dir(&folder)? {
             let path = entry?.path();
+            // macOS keeps a file's attributes beside it on a drive that has no place for them.
+            if path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("._"))
+            {
+                continue;
+            }
             let name = path
                 .strip_prefix(root)
                 .expect("below")
@@ -95,8 +108,15 @@ impl Rig {
     }
 
     fn on_a_real_stick(label: &str) -> Self {
+        Self::on_the_stick(label, cfg!(target_os = "macos"))
+    }
+
+    fn on_the_stick(label: &str, pretend: bool) -> Self {
         let mount = std::env::var_os("CMDR_STICK_MOUNT").expect("CMDR_STICK_MOUNT names a mounted stick");
-        Self::on(label, TestDir::new_in(label, Path::new(&mount)), false)
+        Self {
+            on_a_stick: true,
+            ..Self::on(label, TestDir::new_in(label, Path::new(&mount)), pretend)
+        }
     }
 
     fn on(label: &str, drive: TestDir, pretend: bool) -> Self {
@@ -107,6 +127,7 @@ impl Rig {
             src: TestDir::new(&format!("{label}-src")),
             drive,
             pretend,
+            on_a_stick: false,
         }
     }
 
@@ -404,6 +425,180 @@ async fn an_undone_move_brings_all_of_it_home(rig: &Rig) {
     assert_eq!(home, before);
 }
 
+/// A move stopped by hand, at each file it copies and at each original it clears: whatever left
+/// the source is on the drive, no staging folder stays, and an undo brings it home.
+async fn a_move_stopped_anywhere_loses_nothing(rig: &Rig) {
+    let sources = rig.plant();
+    let before = tree(&rig.src);
+    let mut stopped_after_landing = 0;
+    // A real stick is slow, so it gets every fifth moment.
+    let step = if rig.on_a_stick { 5 } else { 1 };
+    for stop_at in (1..).step_by(step) {
+        let op_id = format!("stopped-{stop_at}");
+        let state = rig.state();
+        let id = OperationId::from_wire(&op_id);
+        journal::open_local_op(state.scope(), &id, OpKind::Move, Initiator::User, 1, Some("root"));
+        let events = Arc::new(StopAt {
+            state: Arc::clone(&state),
+            seen: AtomicUsize::new(0),
+            stop_at,
+        });
+        let config = config(ConflictResolution::Stop);
+        let ended = move_with_staging(&*events, &op_id, &state, &sources, &rig.drive, &config, 0);
+        let stopped = matches!(ended, Err(WriteOperationError::Cancelled { .. }));
+        assert!(stopped || ended.is_ok(), "stop {stop_at}: {ended:?}");
+        journal::finalize_op(
+            state.scope(),
+            OpKind::Move,
+            if stopped {
+                ExecutionStatus::Canceled
+            } else {
+                ExecutionStatus::Done
+            },
+        );
+        cmdr_fs::testing::wait_until(Duration::from_secs(5), "no staging folder", || {
+            try_tree(&rig.drive).is_ok_and(|now| !now.keys().any(|name| name.starts_with(".cmdr-")))
+        });
+
+        let (stayed, arrived) = (tree(&rig.src), tree(&rig.drive));
+        for (name, holds) in &before {
+            assert!(
+                stayed.get(name) == Some(holds) || arrived.get(name) == Some(holds),
+                "stop {stop_at}: {name} is in neither place"
+            );
+            assert!(
+                !is_link(holds) || stayed.get(name) == Some(holds),
+                "stop {stop_at}: the link {name} left the source"
+            );
+        }
+        stopped_after_landing += usize::from(stopped && !arrived.is_empty());
+        if !stopped {
+            break;
+        }
+
+        // Undone where there's something to undo, then set up afresh for the next stop.
+        let volumes = FakeVolumes::default();
+        volumes.register("root", crate::host::testing::scratch_disk_root());
+        if let Ok(plan) = rollback_operation(&volumes, rig.log.writer(), &id, |_plan| Ok(())) {
+            let reversal = Reversal::on(&rig.engine, "links-left-out");
+            let writer = rig.log.writer();
+            let (original, inverse) = (&plan.original, &plan.inverse_op_id);
+            execute_rollback(&volumes, writer, original, inverse, Initiator::User, reversal.runner()).await;
+        }
+        for (name, holds) in tree(&rig.src) {
+            assert_eq!(before.get(&name), Some(&holds), "stop {stop_at}: {name} after the undo");
+        }
+        let home = tree(&rig.src);
+        for (name, holds) in before.iter().filter(|(_, holds)| holds.is_some()) {
+            assert_eq!(home.get(name), Some(holds), "stop {stop_at}: {name} came home");
+        }
+        for top in cmdr_fs::dir_read::read_dir(&*rig.drive).expect("the drive").flatten() {
+            let path = top.path();
+            if path.is_dir() {
+                cmdr_fs::dir_read::remove_dir_all(&path).expect("clear the drive");
+            } else {
+                let _ = std::fs::remove_file(&path);
+            }
+        }
+        std::fs::create_dir_all(rig.src.join("proj/empty")).expect("the folder an undo leaves out");
+    }
+    assert!(stopped_after_landing > 0, "a stop met the clearing of the originals");
+}
+
+/// Stops the operation at its `stop_at`th report of progress or of a settled source.
+struct StopAt {
+    state: Arc<WriteOperationState>,
+    seen: AtomicUsize,
+    stop_at: usize,
+}
+
+impl StopAt {
+    fn count(&self) {
+        if self.seen.fetch_add(1, Ordering::Relaxed) + 1 == self.stop_at {
+            self.state.intent().set_for_test(crate::state::OperationIntent::Stopped);
+        }
+    }
+}
+
+impl OperationEventSink for StopAt {
+    fn emit_progress(&self, _event: crate::types::WriteProgressEvent) {
+        self.count();
+    }
+    fn emit_source_item_done(&self, _event: crate::types::WriteSourceItemDoneEvent) {
+        self.count();
+    }
+    fn emit_settled(&self, _event: crate::types::WriteSettledEvent) {}
+    fn emit_complete(&self, _event: WriteCompleteEvent) {}
+    fn emit_cancelled(&self, _event: crate::types::WriteCancelledEvent) {}
+    fn emit_error(&self, _event: crate::types::WriteErrorEvent) {}
+    fn emit_conflict(&self, _event: crate::ArmedConflict) {}
+    fn emit_conflict_resolved(&self, _event: crate::types::WriteConflictResolvedEvent) {}
+    fn emit_scan_progress(&self, _event: crate::types::ScanProgressEvent) {}
+    fn emit_scan_conflict(&self, _conflict: crate::types::ConflictInfo) {}
+    fn emit_dry_run_complete(&self, _result: crate::types::DryRunResult) {}
+}
+
+/// Names the drive can't tell apart (case, and the two Unicode forms of an accent), a link and a
+/// file or folder each, met in either order: whatever a move took is on the drive, whatever stands
+/// there is one of the originals, and no link goes. The source has to tell them apart, so on a Mac
+/// this needs a case-sensitive `TMPDIR`.
+async fn look_alike_names_lose_nothing(rig: &Rig) {
+    rig.file("target.txt", "what the links lead to");
+    std::fs::create_dir_all(rig.src.join("pick/folders")).expect("a folder");
+    symlink("../target.txt", rig.src.join("pick/NOTE.txt")).expect("a link");
+    if rig.src.join("pick/note.txt").exists() || rig.src.join("pick/note.txt").is_symlink() {
+        return;
+    }
+    rig.file("pick/note.txt", "lower");
+    rig.file("pick/Plan.txt", "upper");
+    symlink("../target.txt", rig.src.join("pick/plan.txt")).expect("a link");
+    symlink("../../target.txt", rig.src.join("pick/folders/PHOTOS")).expect("a link");
+    rig.file("pick/folders/photos/one.jpg", "one");
+    rig.file("pick/caf\u{e9}.txt", "composed");
+    // A disk that folds the two forms has the one file only.
+    let _ = symlink("../target.txt", rig.src.join("pick/cafe\u{301}.txt"));
+    let before = tree(&rig.src);
+    let links = before.values().filter(|holds| is_link(holds)).count();
+
+    for policy in [
+        ConflictResolution::Skip,
+        ConflictResolution::Rename,
+        ConflictResolution::Overwrite,
+    ] {
+        let events = rig
+            .copy(&rig.state(), &[rig.src.join("pick")], policy)
+            .expect("it finishes");
+        if rig.pretend {
+            let reasons = completed(&events).skip_reasons;
+            let counted = reasons.iter().find(|c| c.reason == SkipReason::LinkNotHeld);
+            assert_eq!(counted.map(|c| c.count), Some(links), "{policy:?}");
+        }
+        assert_eq!(tree(&rig.src), before, "{policy:?}");
+    }
+
+    // ❌ Not into the copies' place, cleared: macOS's exFAT driver won't remove an accented file
+    // by the name it lists.
+    let place = rig.drive.join("moved");
+    std::fs::create_dir(&place).expect("a folder on the drive");
+    let sink = Arc::new(CollectorEventSink::new());
+    let picked = [rig.src.join("pick")];
+    let events = run_cross_fs_move_with(&rig.state(), sink, &picked, &place, ConflictResolution::Overwrite, "op")
+        .expect("it finishes");
+    let (stayed, arrived) = (tree(&rig.src), tree(&place));
+    for (name, holds) in &before {
+        let held = arrived
+            .iter()
+            .any(|(there, bytes)| fold_name(there) == fold_name(name) && bytes == holds);
+        assert!(stayed.get(name) == Some(holds) || held, "{name} is in neither place");
+        if rig.pretend && is_link(holds) {
+            assert_eq!(stayed.get(name), Some(holds), "the link {name} went");
+        }
+    }
+    if rig.pretend {
+        assert_eq!(links_left_out(&events), links);
+    }
+}
+
 /// Each cell once per drive.
 macro_rules! cells {
     ($($cell:ident),+ $(,)?) => {
@@ -432,4 +627,64 @@ cells!(
     a_link_picked_alone_is_refused_and_leaves_nothing,
     an_undone_copy_takes_back_all_of_it,
     an_undone_move_brings_all_of_it_home,
+    a_move_stopped_anywhere_loses_nothing,
+    look_alike_names_lose_nothing,
 );
+
+/// macOS's FAT and exFAT drivers hold links (as `XSym` files on the drive), so nothing is left
+/// out there: every link arrives as itself, by a copy and by a move.
+#[cfg(target_os = "macos")]
+mod macos_stick {
+    use super::*;
+
+    fn picked(before: &Tree) -> Tree {
+        let mut picked = before.clone();
+        picked.retain(|name, _| !name.starts_with("outside"));
+        picked
+    }
+
+    #[test]
+    #[ignore = "needs a mounted stick, named in CMDR_STICK_MOUNT"]
+    fn a_copy_carries_the_links() {
+        let rig = Rig::on_the_stick("macos_stick_copy", false);
+        let sources = rig.plant();
+        let before = tree(&rig.src);
+
+        let events = rig
+            .copy(&rig.state(), &sources, ConflictResolution::Stop)
+            .expect("it finishes");
+
+        let complete = completed(&events);
+        assert_eq!((complete.files_skipped, complete.skip_reasons.len()), (0, 0));
+        assert_eq!(tree(&rig.drive), picked(&before));
+        assert_eq!(tree(&rig.src), before);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "needs a mounted stick, named in CMDR_STICK_MOUNT"]
+    async fn look_alike_names_lose_nothing() {
+        super::look_alike_names_lose_nothing(&Rig::on_the_stick("macos_stick_look_alike", false)).await;
+    }
+
+    /// An undo then loses nothing: a link it can't bring home is still on the drive.
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    #[ignore = "needs a mounted stick, named in CMDR_STICK_MOUNT"]
+    async fn a_move_carries_the_links_and_its_undo_loses_nothing() {
+        let rig = Rig::on_the_stick("macos_stick_move", false);
+        let sources = rig.plant();
+        let before = tree(&rig.src);
+        rig.and_undo(OpKind::Move, |state| {
+            let events = rig.mv(state, &sources, ConflictResolution::Stop).expect("it finishes");
+            assert_eq!(completed(&events).files_skipped, 0);
+            assert_eq!(tree(&rig.drive), picked(&before));
+            let stayed: Vec<String> = tree(&rig.src).into_keys().collect();
+            assert_eq!(stayed, ["outside", "outside/keep.txt"]);
+        })
+        .await;
+        let (home, drive) = (tree(&rig.src), tree(&rig.drive));
+        for (name, holds) in before.iter().filter(|(_, holds)| holds.is_some()) {
+            let found = home.get(name) == Some(holds) || (is_link(holds) && drive.get(name) == Some(holds));
+            assert!(found, "{name} is in neither place");
+        }
+    }
+}

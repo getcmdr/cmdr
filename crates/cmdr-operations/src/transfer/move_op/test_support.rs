@@ -2,7 +2,8 @@
 //! with a real progress throttle, and one call-through per engine so a test can
 //! name the move kind it means.
 
-use super::cross_fs::move_with_staging;
+/// The staging engine itself, for a cell with a sink or a journal of its own.
+pub(in crate::transfer) use super::cross_fs::move_with_staging;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
