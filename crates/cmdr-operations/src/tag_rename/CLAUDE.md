@@ -16,8 +16,9 @@ count: the same finding walk, no write. The per-file rule and the name rule are 
   between, and the write would replace that.
 - **A file whose tags can't be read or fully decoded is a counted skip, never "untagged"** (#541), in the finding read
   too (`walk::finding`). A transport fault stops the walk: a dead share must not read as "nothing carries it".
-- **Journal each file right after its write** (`journal::record_in_place_change`), and tell the panes
-  (`row_xattrs_may_have_changed`): a tag changes no size, so a re-stat can't show it.
+- **Record a chunk of files before writing the first** (`journal::IntendedWrites`): a crash would lose their undo.
+- **Tell the panes after each write** (`row_xattrs_may_have_changed`): a tag changes no size, so a re-stat can't show
+  it.
 - **A link is never followed; another drive inside is never entered.**
 - **Cancel keeps what changed** (`RollbackSupport::AttributeChange`); History undoes it.
 
