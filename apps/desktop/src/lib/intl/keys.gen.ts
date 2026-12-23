@@ -3588,6 +3588,7 @@ export type MessageKey =
   | 'fileOperations.errorDialog.technicalDetailsAria'
   | 'fileOperations.errorDialog.tooLargeAndMore'
   | 'fileOperations.errorDialog.turnOnDirectConnection'
+  | 'fileOperations.leftovers.originalKept'
   | 'fileOperations.leftovers.replacementUndone'
   | 'fileOperations.leftovers.stagingFolderKept'
   | 'fileOperations.leftovers.unfinishedLandingKept'

@@ -1575,6 +1575,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Outro item tem agora o nome {name} em {volumeName}, então o Cmdr manteve o que estava lá antes como {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "O Cmdr encontrou arquivos de uma movimentação incompleta no disco {volumeName} e deixou tudo onde está, em uma pasta oculta chamada {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

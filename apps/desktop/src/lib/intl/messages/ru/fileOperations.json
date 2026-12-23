@@ -1573,6 +1573,10 @@
   "@fileOperations.leftovers.replacementUndone": {
     "sourceHash": "f635ae0"
   },
+  "fileOperations.leftovers.originalKept": "Имя {name} на томе {volumeName} теперь занимает другой объект, поэтому Cmdr сохранил прежний под именем {keptName}.",
+  "@fileOperations.leftovers.originalKept": {
+    "sourceHash": "01adbc3"
+  },
   "fileOperations.leftovers.stagingFolderKept": "Cmdr нашел файлы незавершенного перемещения на томе {volumeName} и оставил их на месте, в скрытой папке {folderName}.",
   "@fileOperations.leftovers.stagingFolderKept": {
     "sourceHash": "fd848b8"

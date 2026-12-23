@@ -267,7 +267,10 @@ async fn a_finished_folder_is_never_taken_apart(world: World, swap: &Swap, what:
         .with_journal_volumes(id.into(), id.into())
         .with_in_flight_ledger(ledger.clone());
     let state = Arc::new(state);
-    let held = |destination| ItemKind::HeldForFolder { destination };
+    let held = |destination| ItemKind::HeldForFolder {
+        destination,
+        expected_size: 10,
+    };
     let old = displace_destination_as(&state, volume, &place, false, held).await;
     let old = old.expect("set aside").expect("it was there");
     let done = ItemKind::VolumeAside {
