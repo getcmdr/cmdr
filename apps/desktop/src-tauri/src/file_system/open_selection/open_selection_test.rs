@@ -41,7 +41,7 @@ fn extension(path: &Path) -> &str {
 }
 
 impl Desktop for PretendDesktop {
-    fn at(&self, path: &Path) -> AtPath {
+    fn at(&self, _path_text: &str, path: &Path) -> AtPath {
         let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("");
         self.places.get(name).copied().unwrap_or(AtPath::File)
     }

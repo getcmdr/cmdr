@@ -4,7 +4,7 @@
 //!
 //! - `plan.rs`: pure. Which app each file goes to (an open rule's first, else the OS's default),
 //!   the files grouped by app, and the ones that stay closed, each with its reason.
-//! - `programs.rs`: pure. Which files run rather than open, per OS. ❗ Those never start from here:
+//! - `programs.rs` (and `platform/windows_programs.rs`): pure. Which files run rather than open. ❗ Those never start from here:
 //!   a program started by a slip of the finger is one thing, twenty are another.
 //! - `platform/`: each OS's default app for a file, and handing an app its files.
 //!

@@ -172,7 +172,7 @@ async function launch(paths: string[], volumeId: string): Promise<ClosedFile[]> 
   try {
     return (await openSelection(paths, volumeId)).stayedClosed
   } catch (error) {
-    log.warn('Opening {count} files got no answer: {error}', { count: paths.length, error })
+    log.warn('Opening a selection of {count} got no answer: {error}', { count: paths.length, error })
     return paths.map((path) => ({ path, reason: { type: 'notOpened' } }))
   }
 }
