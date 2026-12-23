@@ -69,8 +69,8 @@ struct StorePlace {
     /// The volume's root, which its store's paths leave out (`/Volumes/backup`, `C:/`).
     /// `None` for a volume that went away: its folder then reads as it's spelled.
     root: Option<String>,
-    /// `None` for a volume the index doesn't hold any more.
-    kind: Option<IndexVolumeKind>,
+    /// Whose floor rules read a folder with no row.
+    kind: IndexVolumeKind,
     /// ⚠️ `available_for(volume_id)`, ❌ not `SignalSet::all()`: a network volume degrades its
     /// signal set, and reading it with the full mask would redistribute the weights
     /// differently from the recompute that wrote them.
@@ -89,7 +89,7 @@ impl StorePlace {
         };
         StorePlace {
             root,
-            kind: crate::index_host::index().volume_kind(volume_id),
+            kind: crate::tools::resources::importance::floor_kind(volume_id),
             available: crate::tools::resources::importance::available_for(volume_id),
         }
     }
@@ -100,10 +100,7 @@ impl StorePlace {
 /// The kind matters for a folder with no row: only the boot disk's `/Library` or `/tmp` is the
 /// OS's, and flooring an external drive's own would mute it.
 fn read_importance(data_dir: &std::path::Path, volume_id: &str, place: &StorePlace, folder: &str) -> FolderImportance {
-    let mut index = ImportanceIndex::open(data_dir, volume_id, place.available);
-    if let Some(kind) = place.kind {
-        index = index.with_kind(kind);
-    }
+    let index = ImportanceIndex::open(data_dir, volume_id, place.available).with_kind(place.kind);
     let in_store = place.root.as_deref().and_then(|root| to_store_path(folder, root));
     match index.lookup(in_store.as_deref().unwrap_or(folder)) {
         Ok(lookup) => from_weight_lookup(&lookup),
@@ -173,7 +170,7 @@ mod tests {
             );
             let place = StorePlace {
                 root: Some(root.to_string()),
-                kind: Some(kind),
+                kind,
                 available: SignalSet::all(),
             };
             let read = |below_root: &str| {
@@ -197,7 +194,7 @@ mod tests {
         let dir = tempfile::tempdir().expect("temp dir");
         let place = StorePlace {
             root: Some("/Volumes/backup".to_string()),
-            kind: Some(IndexVolumeKind::LocalExternal),
+            kind: IndexVolumeKind::LocalExternal,
             available: SignalSet::all(),
         };
         for folder in ["/Volumes/backup/Library/x", "/Volumes/backup/ProgramData/x"] {

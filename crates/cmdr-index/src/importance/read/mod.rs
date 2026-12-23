@@ -160,9 +160,8 @@ pub struct ImportanceIndex {
     /// user's ([`boot_home`]).
     home: String,
     /// Whose paths this volume's index stores, for the same derivation: the boot
-    /// disk's OS roots floor only there. Defaults to the boot disk, the one volume
-    /// `cmdr://importance`'s `?path=` derives a floor for (it falls back to the root
-    /// index); a consumer deriving floors on another volume sets its kind with
+    /// disk's OS roots floor only there. Defaults to the boot disk; a consumer deriving
+    /// floors on another volume sets its kind with
     /// [`with_kind`](ImportanceIndex::with_kind).
     disk: Disk,
 }

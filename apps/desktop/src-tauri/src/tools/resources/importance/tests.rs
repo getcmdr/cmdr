@@ -708,6 +708,29 @@ fn a_ranking_under_a_drive_letter_reads_that_disk_and_names_rows_with_it() {
     assert!(share.contains("drive-e  /Users/test_user_1/Documents"), "{share}");
 }
 
+/// `Library` or `tmp` at the top of a drive or a share is the user's own, with or without the
+/// drive connected. `folder_importance` and "Tell me about this" read through here, and
+/// called one floored for being the OS's.
+#[test]
+fn another_volumes_own_library_never_floors_as_the_oss() {
+    let dir = tempfile::tempdir().expect("temp dir"); // no DBs written
+    for folder in ["/Library/x", "/tmp", "/ProgramData/x"] {
+        assert_eq!(
+            snapshot_path_on(dir.path(), "drive-that-is-offline", folder, 1_000_000),
+            PathImportance::Unscored,
+            "{folder}"
+        );
+    }
+    let os_folder = if cfg!(windows) { "/ProgramData/x" } else { "/Library/x" };
+    assert_eq!(
+        snapshot_path_on(dir.path(), "root", os_folder, 1_000_000),
+        PathImportance::Floored {
+            reason: FloorReason::HiddenOrSystem
+        },
+        "the boot disk's own still floors"
+    );
+}
+
 /// Unconverted, the home folder matches no row, so the home row swallows everything
 /// filed in it.
 #[test]

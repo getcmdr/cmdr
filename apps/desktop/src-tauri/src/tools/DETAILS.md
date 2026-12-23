@@ -784,7 +784,8 @@ tool-result JSON the model reads.
 - **`folder_importance`** (`read/importance.rs`) — `path` + optional `volumeId`; the resolver picks ONE volume and only
   its store answers (`snapshot_path_on`), so `/documents` on one share never answers for another's. Scored (score +
   `Explanation` breakdown + `stale` from asOf vs the volume's current `recompute_generation`), Floored (with reason), or
-  Unscored, each with its `location`. Offline-capable: a named saved share resolves and its store still answers.
+  Unscored, each with its `location`. A folder with no row floors by its own volume's kind (`floor_kind`), so a share's
+  own `Library` or `tmp` isn't called the OS's. Offline-capable: a named saved share resolves and its store still answers.
 - **`inspect_file`** (`read/inspect/`) — "what's in this file?" for up to 200 paths in one call. Each row: metadata
   (`sizeBytes` + `sizeHuman`, `modified` + `modifiedHuman`), the extension's `mime` beside `content.kind` (so a lying
   extension shows), and a typed `content` per kind. Text is a line window (`startLine` + `maxLines`, default 200, max

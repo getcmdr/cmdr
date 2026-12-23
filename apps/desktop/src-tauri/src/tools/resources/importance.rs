@@ -25,12 +25,12 @@
 
 use std::path::Path;
 
-use cmdr_index::ROOT_VOLUME_ID;
 use cmdr_index::importance::read::scored_volume_ids;
 use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, ScoredWeight, SignalKind, SignalSet,
     WeightLookup, Weights, explain,
 };
+use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::go_to_path::AppHost;
 use crate::location::store_path::{from_store_path, to_store_path};
@@ -202,10 +202,23 @@ pub(crate) fn available_for(volume_id: &str) -> SignalSet {
         .unwrap_or_else(SignalSet::all)
 }
 
+/// The kind whose floor rules read a folder with no row on `volume_id`'s store: a drive's or a
+/// share's own top-level `Library` or `tmp` is the user's, never the OS's. The boot disk is
+/// the one volume with a fixed id, so an offline volume (kind unregistered) is some other
+/// disk.
+pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
+    let unregistered = match volume_id {
+        ROOT_VOLUME_ID => IndexVolumeKind::Local,
+        _ => IndexVolumeKind::LocalExternal,
+    };
+    crate::index_host::index()
+        .volume_kind(volume_id)
+        .unwrap_or(unregistered)
+}
+
 /// The kind token for a volume, or `None` when it isn't a registered index
 /// (offline). Never string-matches the id — routes through the typed `volume_kind`.
 fn kind_token(volume_id: &str) -> Option<&'static str> {
-    use cmdr_index::IndexVolumeKind;
     crate::index_host::index().volume_kind(volume_id).map(|k| match k {
         IndexVolumeKind::Local => "local",
         IndexVolumeKind::LocalExternal => "external",
@@ -242,7 +255,7 @@ pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_se
 /// space (volume-relative, absolute only on the boot disk). Reads no other store,
 /// so a share's `/documents` never answers for another share's.
 pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now_secs: u64) -> PathImportance {
-    let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id));
+    let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
         Ok(WeightLookup::Scored(weight)) => PathImportance::Scored {
             volume_id: volume_id.to_string(),
