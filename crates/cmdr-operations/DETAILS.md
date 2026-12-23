@@ -3834,8 +3834,9 @@ can reach: both directions of an actual copy were once broken while `cmdr-sftp`'
     move, bulk rename), new names landing composed, an existing decomposed entry read, downloaded, overwritten, and
     deleted under its own bytes, and an inline rename that never lands on a taken name or its other spelling.
   - `network_archive_test_support.rs`: a zip on the server browsed and extracted through the copy engine, a remote edit
-    and its cancel before the swap, and a compress. The app's `archive_routing_integration_test.rs` seeds and drives
-    through its helpers.
+    and its cancel before the swap, files copied into a remote zip, and a compress. The app's
+    `archive_routing_integration_test.rs` seeds and drives through its helpers, and runs the copy into a zip over the
+    real registry too.
   - `network_move_drift_test_support.rs`: a folder moved off the server while a file in it is saved over or a new one
     appears (#139). A local destination that edits the server as the first file lands opens the window; the edit stays
     with its new bytes, the rest goes, and `AppearedDuringMove` counts it. The saved-over file changes SIZE, since a

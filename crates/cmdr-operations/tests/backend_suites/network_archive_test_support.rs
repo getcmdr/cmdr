@@ -8,7 +8,7 @@
 //! fails loudly. The in-memory twins are `archive/volume_test.rs`'s
 //! `remote_backed_archive_*` and `archive_edit::remote_tests`.
 //!
-//! The three scenarios whose claim rests on the app's registry or commands are the app's own
+//! The two scenarios whose claim rests on the app's registry or commands are the app's own
 //! (`operations_host/backend_suites/archive_routing_integration_test.rs`), over the
 //! seeding and driving helpers here.
 //!
@@ -260,6 +260,56 @@ pub(super) async fn a_cancel_before_the_swap_keeps_the_original_zip(remote: Arc<
     assert_no_staging_litter(remote.as_ref(), &dir, "a cancelled remote zip edit").await;
 
     clean_deep(remote.as_ref(), &dir).await;
+}
+
+/// Local files COPIED INTO a zip on the server: the new entries join the old
+/// ones, and the result re-reads off the server as a valid archive.
+pub(super) async fn local_files_copied_into_a_zip_on_the_server_join_it(remote: Arc<dyn Volume>, dir: PathBuf) {
+    let zip_path = seed_zip(remote.as_ref(), &dir).await;
+    let registered = Registered::new(&remote, "zip-copy-into");
+    let (_local_dir, local) = local_volume("zip-copy-into");
+    seed(
+        local.as_ref(),
+        Path::new(""),
+        &[("new.txt", b"fresh"), ("folder/deep.txt", b"deep")],
+    )
+    .await;
+
+    let events = Arc::new(CollectorEventSink::new());
+    suite_engine()
+        .route_archive_copy_into(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            local,
+            vec![PathBuf::from("new.txt"), PathBuf::from("folder")],
+            zip_path.clone(),
+            registered.id.clone(),
+            ConflictResolution::Stop,
+            0,
+            false,
+            None,
+            None,
+        )
+        .await
+        .expect("start the copy into the remote zip");
+    await_archive_op(&events, "the copy into the remote zip").await;
+
+    let back = read_server_zip(remote.as_ref(), &zip_path).await;
+    assert_eq!(back.get("keep.txt").map(Vec::as_slice), Some(&b"keep me"[..]));
+    assert_eq!(
+        back.get("dir/drop.txt").map(Vec::as_slice),
+        Some(&b"delete me from the server"[..]),
+        "the entries the zip already had survive"
+    );
+    assert_eq!(back.get("new.txt").map(Vec::as_slice), Some(&b"fresh"[..]));
+    assert_eq!(
+        back.get("folder/deep.txt").map(Vec::as_slice),
+        Some(&b"deep"[..]),
+        "a folder lands with its structure"
+    );
+    assert_no_staging_litter(remote.as_ref(), &dir, "a copy into a remote zip").await;
+
+    clean_deep(remote.as_ref(), &dir).await;
+    registered.leave();
 }
 
 /// Runs one compress of `sources` (on `source`) into `dest_zip` on the server.

@@ -223,9 +223,11 @@ engine edit runs it without building the app. A new server cell goes there unles
   through the app's device providers, with the real registry, the downloads watcher, and the drive index. No Docker, so
   they run in the unit lane.
 - **The registry's routing of a server's `.zip`** (`archive_routing_integration_test.rs`, SMB, SFTP, and WebDAV): a path
-  inside the zip routes as inside an archive; files copied INTO the zip, where the engine asks the registry which archive
-  it's writing; and a compress onto a look-alike name, whose dialog probes are IPC commands (`destination_exists`,
-  `path_exists`). The engine's registry double routes nothing, so it can't fail where the real one would.
+  inside the zip routes as inside an archive, and a compress onto a look-alike name, whose dialog probes are IPC
+  commands (`destination_exists`, `path_exists`). The engine's registry double routes nothing, so it can't fail where
+  the real one would. Files copied INTO the zip run here and in the engine's suites, one scenario: what it claims is the
+  engine's, and here the real registry names the archive's format. ❗ That cell can't see a route that's lost, since the
+  engine then goes by the file's name (with archive routing off it stayed green, 2026-12-23).
 - **The SMB upgrade's hand-over** (`smb_replaced_volume_test.rs`): a running copy survives
   `network::smb_upgrade::register_replacing_predecessor`.
 - **The S3 cost estimate** (`s3_cost_integration_test.rs`): the requests the engine sends against what `s3_costs` prices,

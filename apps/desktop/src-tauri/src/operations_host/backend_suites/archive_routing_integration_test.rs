@@ -1,7 +1,11 @@
 //! Archives on a live server where the APP's part is what's under test: its registry
-//! routing a path inside a `.zip` on the server, an edit whose engine asks that registry
-//! which archive it writes, and the dialog's "is this name taken?" commands before a
-//! compress. A registry double routes nothing, so it would pass where the real one breaks.
+//! routing a path inside a `.zip` on the server, and the dialog's "is this name taken?"
+//! commands before a compress. A registry double routes nothing, so it would pass where the
+//! real one breaks.
+//!
+//! The copy into a zip runs here and in the engine's suites, one scenario: its claims are the
+//! engine's, and here the real registry names the format of the archive written. ❗ It can't
+//! see a route that's LOST, since the engine then goes by the file's name.
 //!
 //! The rest of each backend's archive cells need no registry:
 //! `crates/cmdr-operations/tests/backend_suites/*_archive_integration_test.rs`. One file
@@ -12,15 +16,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::volume::Volume;
-use cmdr_operations::testing::CollectorEventSink;
-use cmdr_operations::{ConflictResolution, OperationEventSink};
 
-use super::network_archive_test_support::{await_archive_op, compress_onto, read_server_zip, seed_zip, seed_zip_at};
+use super::network_archive_test_support::{
+    compress_onto, local_files_copied_into_a_zip_on_the_server_join_it, read_server_zip, seed_zip_at,
+};
 use super::network_look_alike_test_support::{CAFE_NFC, CAFE_NFD, RESUME_NFC, RESUME_NFD, assert_composes_new_names};
 use super::network_safety_test_support::Registered;
 use super::network_semantics_test_support::{local_volume, names_in, seed};
-use super::network_transfer_test_support::{assert_no_staging_litter, clean_deep};
-use super::suite_host::{suite_engine, volumes};
+use super::network_transfer_test_support::clean_deep;
+use super::suite_host::volumes;
 use super::{sftp_test_support, smb_test_support, webdav_test_support};
 
 /// The parent-aware routing predicate sees a zip-INNER path on the server (the
@@ -51,56 +55,6 @@ async fn a_zip_inner_path_on_the_server_routes_as_inside_the_archive(remote: Arc
         !volumes().path_is_inside_archive(&registered.id, &zip).await,
         "the `.zip` itself is a plain file, not archive-inner"
     );
-
-    clean_deep(remote.as_ref(), &dir).await;
-    registered.leave();
-}
-
-/// Local files COPIED INTO a zip on the server: the new entries join the old
-/// ones, and the result re-reads off the server as a valid archive.
-async fn local_files_copied_into_a_zip_on_the_server_join_it(remote: Arc<dyn Volume>, dir: PathBuf) {
-    let zip_path = seed_zip(remote.as_ref(), &dir).await;
-    let registered = Registered::new(&remote, "zip-copy-into");
-    let (_local_dir, local) = local_volume("zip-copy-into");
-    seed(
-        local.as_ref(),
-        Path::new(""),
-        &[("new.txt", b"fresh"), ("folder/deep.txt", b"deep")],
-    )
-    .await;
-
-    let events = Arc::new(CollectorEventSink::new());
-    suite_engine()
-        .route_archive_copy_into(
-            Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            local,
-            vec![PathBuf::from("new.txt"), PathBuf::from("folder")],
-            zip_path.clone(),
-            registered.id.clone(),
-            ConflictResolution::Stop,
-            0,
-            false,
-            None,
-            None,
-        )
-        .await
-        .expect("start the copy into the remote zip");
-    await_archive_op(&events, "the copy into the remote zip").await;
-
-    let back = read_server_zip(remote.as_ref(), &zip_path).await;
-    assert_eq!(back.get("keep.txt").map(Vec::as_slice), Some(&b"keep me"[..]));
-    assert_eq!(
-        back.get("dir/drop.txt").map(Vec::as_slice),
-        Some(&b"delete me from the server"[..]),
-        "the entries the zip already had survive"
-    );
-    assert_eq!(back.get("new.txt").map(Vec::as_slice), Some(&b"fresh"[..]));
-    assert_eq!(
-        back.get("folder/deep.txt").map(Vec::as_slice),
-        Some(&b"deep"[..]),
-        "a folder lands with its structure"
-    );
-    assert_no_staging_litter(remote.as_ref(), &dir, "a copy into a remote zip").await;
 
     clean_deep(remote.as_ref(), &dir).await;
     registered.leave();
