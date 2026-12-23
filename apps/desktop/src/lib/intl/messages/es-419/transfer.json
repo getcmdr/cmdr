@@ -66,5 +66,17 @@
   "transfer.metadataLeftBehind": "Este destino no puede guardar algunos datos, así que se quedaron atrás: {classes}.",
   "@transfer.metadataLeftBehind": {
     "sourceHash": "e1f40c0"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} elemento sigue donde estaba, igual que la carpeta que lo contiene: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos siguen donde estaban, igual que las carpetas que los contienen: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "ee888b2"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} elemento se quedó fuera: {items}. Esta computadora no puede abrirlo por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} many {{countText} elementos se quedaron fuera: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.} other {{countText} elementos se quedaron fuera: {items}. Esta computadora no puede abrirlos por su nombre: a menudo hay ahí otro elemento con un nombre que parece igual.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "b706167"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} elemento con un nombre que parece igual ya ocupa el lugar: {items}. Por eso, Cmdr dejó el nuevo donde estaba. Esta computadora no puede abrir el que ocupa el lugar, así que Cmdr tampoco puede reemplazarlo.} many {{countText} elementos con nombres que parecen iguales ya ocupan el lugar: {items}. Por eso, Cmdr dejó los nuevos donde estaban. Esta computadora no puede abrir los que ocupan el lugar, así que Cmdr tampoco puede reemplazarlos.} other {{countText} elementos con nombres que parecen iguales ya ocupan el lugar: {items}. Por eso, Cmdr dejó los nuevos donde estaban. Esta computadora no puede abrir los que ocupan el lugar, así que Cmdr tampoco puede reemplazarlos.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "2ed00ce"
   }
 }

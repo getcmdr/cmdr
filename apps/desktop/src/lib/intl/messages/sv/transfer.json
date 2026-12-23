@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "”{name}” i ”{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "{countText} till",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} objekt blev kvar där det var, precis som mappen det ligger i: {items}. Den här datorn kan inte öppna det via namnet: ofta finns det ett annat objekt där med ett namn som ser likadant ut.} other {{countText} objekt blev kvar där de var, precis som mapparna de ligger i: {items}. Den här datorn kan inte öppna dem via namnen: ofta finns det ett annat objekt där med ett namn som ser likadant ut.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} objekt kom inte med: {items}. Den här datorn kan inte öppna det via namnet: ofta finns det ett annat objekt där med ett namn som ser likadant ut.} other {{countText} objekt kom inte med: {items}. Den här datorn kan inte öppna dem via namnen: ofta finns det ett annat objekt där med ett namn som ser likadant ut.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} objekt med ett namn som ser likadant ut är i vägen: {items}. Därför lät Cmdr det nya objektet vara kvar där det var. Den här datorn kan inte öppna objektet som är i vägen, så Cmdr kan inte ersätta det heller.} other {{countText} objekt med namn som ser likadana ut är i vägen: {items}. Därför lät Cmdr de nya objekten vara kvar där de var. Den här datorn kan inte öppna objekten som är i vägen, så Cmdr kan inte ersätta dem heller.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Om det är en delad mapp i nätverket kan du ansluta direkt till den i Cmdr för att nå alla objekt, eller byta namn på objektet på servern.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "skapelsedatum",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

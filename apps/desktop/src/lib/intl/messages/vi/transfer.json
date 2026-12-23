@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "“{name}” trong “{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "{countText} mục khác",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, other {{countText} mục vẫn nằm nguyên chỗ cũ, cùng với thư mục chứa mục đó: {items}. Máy tính này không mở được mục đó theo tên: thường là ở đó còn một mục khác có tên trông giống hệt.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, other {{countText} mục không được đưa vào: {items}. Máy tính này không mở được mục đó theo tên: thường là ở đó còn một mục khác có tên trông giống hệt.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, other {{countText} mục có tên trông giống hệt đang chiếm chỗ: {items}. Vì vậy Cmdr để mục mới ở nguyên chỗ cũ. Máy tính này không mở được mục đang chiếm chỗ, nên Cmdr cũng không thay thế được.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Để truy cập mọi mục trên một mục chia sẻ mạng, hãy kết nối trực tiếp tới đó trong Cmdr, hoặc đổi tên mục trên máy chủ.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "ngày tạo",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

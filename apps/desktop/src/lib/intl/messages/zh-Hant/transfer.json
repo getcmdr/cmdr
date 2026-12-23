@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "「{folderName}」中的「{name}」",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "另外 {countText} 個",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, other {有 {countText} 個項目和所在的資料夾一起留在原處：{items}。這台電腦無法依名稱打開這樣的項目：通常是因為那裡還有另一個名稱看起來一樣的項目。}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, other {有 {countText} 個項目沒有包含在內：{items}。這台電腦無法依名稱打開這樣的項目：通常是因為那裡還有另一個名稱看起來一樣的項目。}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, other {目標位置已經有 {countText} 個名稱看起來一樣的項目：{items}。所以 Cmdr 把新項目留在原處。這台電腦打不開已有的項目，所以 Cmdr 也無法取代。}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "要存取網路共享資料夾裡的所有項目，請在 Cmdr 中直接連接到它，或者在伺服器上幫這個項目改名。",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "製作日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

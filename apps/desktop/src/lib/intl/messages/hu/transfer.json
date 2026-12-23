@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "„{name}” („{folderName}” mappa)",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "további {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} elem a helyén maradt a mappájával együtt: {items}. Ez a számítógép nem tudja a neve alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik.} other {{countText} elem a helyén maradt a mappájával együtt: {items}. Ez a számítógép nem tudja őket a nevük alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} elem kimaradt: {items}. Ez a számítógép nem tudja a neve alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik.} other {{countText} elem kimaradt: {items}. Ez a számítógép nem tudja őket a nevük alapján megnyitni: gyakran van ott egy másik elem, amelynek a neve ugyanolyannak látszik.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} olyan elem van útban, amelynek a neve ugyanolyannak látszik: {items}. A Cmdr ezért az újat ott hagyta, ahol volt. Ez a számítógép nem tudja megnyitni az útban lévő elemet, így a Cmdr lecserélni sem tudja.} other {{countText} olyan elem van útban, amelynek a neve ugyanolyannak látszik: {items}. A Cmdr ezért az újakat ott hagyta, ahol voltak. Ez a számítógép nem tudja megnyitni az útban lévő elemeket, így a Cmdr lecserélni sem tudja őket.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Ha egy hálózati megosztás minden elemét el szeretnéd érni, kapcsolódj hozzá közvetlenül a Cmdrben, vagy nevezd át az elemet a szerveren.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "létrehozási dátumok",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

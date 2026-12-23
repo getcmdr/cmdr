@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "„{name}“ ve složce „{folderName}“",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "ještě {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} položka zůstala na místě i se svou složkou: {items}. Tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} few {{countText} položky zůstaly na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} many {{countText} položky zůstalo na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} other {{countText} položek zůstalo na místě i se svými složkami: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} položka byla vynechána: {items}. Tento počítač ji podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} few {{countText} položky byly vynechány: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} many {{countText} položky bylo vynecháno: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.} other {{countText} položek bylo vynecháno: {items}. Tento počítač je podle názvu nedokáže otevřít: často je tam jiná položka, jejíž název vypadá stejně.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {Místo už zabírá {countText} položka, jejíž název vypadá stejně: {items}. Cmdr proto nechal novou položku tam, kde byla. Tu původní tento počítač nedokáže otevřít, takže ji Cmdr nemůže ani nahradit.} few {Místo už zabírají {countText} položky, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.} many {Místo už zabírá {countText} položky, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.} other {Místo už zabírá {countText} položek, jejichž názvy vypadají stejně: {items}. Cmdr proto nechal nové položky tam, kde byly. Ty původní tento počítač nedokáže otevřít, takže je Cmdr nemůže ani nahradit.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Pokud se chcete dostat ke všem položkám ve sdílené složce v síti, připojte se k ní v Cmdr přímo, nebo položku přejmenujte na serveru.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "data vytvoření",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

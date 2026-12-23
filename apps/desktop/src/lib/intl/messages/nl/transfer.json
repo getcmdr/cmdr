@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "‘{name}’ in ‘{folderName}’",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "nog {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} onderdeel is gebleven waar het was, net als de map waar het in staat: {items}. Deze computer kan het niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.} other {{countText} onderdelen zijn gebleven waar ze waren, net als de mappen waar ze in staan: {items}. Deze computer kan ze niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} onderdeel is niet meegenomen: {items}. Deze computer kan het niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.} other {{countText} onderdelen zijn niet meegenomen: {items}. Deze computer kan ze niet op naam openen: vaak staat daar nog een onderdeel met een naam die er hetzelfde uitziet.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} onderdeel met een naam die er hetzelfde uitziet, staat in de weg: {items}. Cmdr heeft het nieuwe onderdeel daarom gelaten waar het was. Deze computer kan het onderdeel dat in de weg staat niet openen, dus Cmdr kan het ook niet vervangen.} other {{countText} onderdelen met namen die er hetzelfde uitzien, staan in de weg: {items}. Cmdr heeft de nieuwe onderdelen daarom gelaten waar ze waren. Deze computer kan de onderdelen die in de weg staan niet openen, dus Cmdr kan ze ook niet vervangen.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Maak in Cmdr rechtstreeks verbinding met een netwerkshare om alle onderdelen erop te bereiken, of wijzig de naam van het onderdeel op de server.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "aanmaakdatums",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "“{folderName}”中的“{name}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "另外 {countText} 个",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, other {有 {countText} 个项目和所在的文件夹一起留在了原处：{items}。这台电脑无法按名称打开这样的项目：通常是因为那里还有另一个名称看起来一样的项目。}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, other {有 {countText} 个项目没有包含在内：{items}。这台电脑无法按名称打开这样的项目：通常是因为那里还有另一个名称看起来一样的项目。}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, other {目标位置已经有 {countText} 个名称看起来一样的项目：{items}。所以 Cmdr 把新项目留在了原处。这台电脑打不开已有的项目，所以 Cmdr 也无法替换。}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "要访问网络共享上的所有项目，请在 Cmdr 中直接连接到它，或者在服务器上给这个项目改名。",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "创建日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

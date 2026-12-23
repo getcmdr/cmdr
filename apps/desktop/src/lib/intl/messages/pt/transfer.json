@@ -99,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.outOfReach.item": "“{name}” em “{folderName}”",
+  "@transfer.outOfReach.item": {
+    "sourceHash": "e316d4f"
+  },
+  "transfer.outOfReach.more": "mais {countText}",
+  "@transfer.outOfReach.more": {
+    "sourceHash": "9e83486"
+  },
+  "transfer.outOfReach.stayed": "{count, plural, one {{countText} item ficou onde estava, assim como a pasta em que está: {items}. Este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} many {{countText} itens ficaram onde estavam, assim como as pastas em que estão: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} other {{countText} itens ficaram onde estavam, assim como as pastas em que estão: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.}}",
+  "@transfer.outOfReach.stayed": {
+    "sourceHash": "0ea6422"
+  },
+  "transfer.outOfReach.leftOut": "{count, plural, one {{countText} item ficou de fora: {items}. Este computador não consegue abri-lo pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} many {{countText} itens ficaram de fora: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.} other {{countText} itens ficaram de fora: {items}. Este computador não consegue abri-los pelo nome: muitas vezes, há ali outro item com um nome que parece igual.}}",
+  "@transfer.outOfReach.leftOut": {
+    "sourceHash": "08fc66c"
+  },
+  "transfer.outOfReach.taken": "{count, plural, one {{countText} item com um nome que parece igual já ocupa o lugar: {items}. Por isso, o Cmdr deixou o novo onde estava. Este computador não consegue abrir o que ocupa o lugar, então o Cmdr também não consegue substituí-lo.} many {{countText} itens com nomes que parecem iguais já ocupam o lugar: {items}. Por isso, o Cmdr deixou os novos onde estavam. Este computador não consegue abrir os que ocupam o lugar, então o Cmdr também não consegue substituí-los.} other {{countText} itens com nomes que parecem iguais já ocupam o lugar: {items}. Por isso, o Cmdr deixou os novos onde estavam. Este computador não consegue abrir os que ocupam o lugar, então o Cmdr também não consegue substituí-los.}}",
+  "@transfer.outOfReach.taken": {
+    "sourceHash": "f402beb"
+  },
+  "transfer.outOfReach.tip": "Para acessar todos os itens de um compartilhamento de rede, conecte-se diretamente a ele no Cmdr ou renomeie o item no servidor.",
+  "@transfer.outOfReach.tip": {
+    "sourceHash": "a03895d"
+  },
   "transfer.metadataClass.creationDates": "datas de criação",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
