@@ -37,10 +37,16 @@ impl Watched {
         }
     }
 
+    /// What was said since the last look that's worth a recompute.
+    fn worth_a_recompute(&mut self) -> Vec<notify::Event> {
+        let mut heard = self.heard.up_to_now();
+        heard.retain(|event| is_repo_state_change(&self.scope, event));
+        heard
+    }
+
     /// Whether anything since the last look is worth a recompute.
     fn recomputes(&mut self) -> bool {
-        let heard = self.heard.up_to_now();
-        heard.iter().any(|event| is_repo_state_change(&self.scope, event))
+        !self.worth_a_recompute().is_empty()
     }
 
     /// git's write dance: a lock file, renamed over the real one.
@@ -82,9 +88,9 @@ fn reading_the_gitdir_and_git_holding_a_lock_are_not() {
     let lock = watched.git_dir.join("index.lock");
 
     std::fs::read(watched.git_dir.join("HEAD")).expect("read HEAD");
-    std::fs::read_dir(watched.git_dir.join("refs")).expect("list the refs");
+    cmdr_fs::dir_read::read_dir(watched.git_dir.join("refs")).expect("list the refs");
     std::fs::write(&lock, b"x").expect("take the lock");
     std::fs::remove_file(&lock).expect("give it back");
 
-    assert!(!watched.recomputes());
+    assert_eq!(watched.worth_a_recompute(), []);
 }

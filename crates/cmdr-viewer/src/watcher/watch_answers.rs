@@ -56,8 +56,13 @@ fn every_change_to_the_file_reaches_the_viewer() {
 
     let mut file = fs::OpenOptions::new().append(true).open(&log).expect("open");
     file.write_all(b"two\n").expect("append");
-    assert!(!tailed.said().is_empty(), "an append, the writer still holding it open");
-    drop(file);
+    if cfg!(windows) {
+        // NTFS reports an append once the writer closes the file.
+        drop(file);
+        assert!(!tailed.said().is_empty(), "an append");
+    } else {
+        assert!(!tailed.said().is_empty(), "an append, the writer still holding it open");
+    }
 
     fs::rename(&log, &rotated).expect("rotate");
     assert!(!tailed.said().is_empty(), "a rename away");
@@ -85,7 +90,7 @@ fn the_folder_going_and_lost_events_reach_the_viewer() {
     let lost = Event::new(EventKind::Other).set_flag(notify_debouncer_full::notify::event::Flag::Rescan);
     assert!(concerns(&lost, &log));
 
-    fs::remove_dir_all(&tailed.folders.watched).expect("delete the folder");
+    cmdr_fs::dir_read::remove_dir_all(&tailed.folders.watched).expect("delete the folder");
 
     tailed
         .heard
