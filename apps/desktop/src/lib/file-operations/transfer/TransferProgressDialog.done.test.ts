@@ -126,7 +126,13 @@ afterEach(() => {
 
 async function mountFinished(
   operationType: 'copy' | 'attributes' = 'copy',
-  counts: { filesDone: number; filesProcessed: number; filesSkipped: number } | null = null,
+  counts: {
+    filesDone: number
+    bytesDone: number
+    filesProcessed: number
+    filesSkipped: number
+    bytesProcessed: number
+  } | null = null,
 ) {
   const onComplete = vi.fn()
   const onDoneClosed = vi.fn()
@@ -171,7 +177,7 @@ async function mountFinished(
     currentFile: 'a.txt',
     filesDone: counts?.filesDone ?? 3,
     filesTotal: 5,
-    bytesDone: 300,
+    bytesDone: counts?.bytesDone ?? 300,
     bytesTotal: 500,
   })
   hooks.complete({
@@ -179,7 +185,7 @@ async function mountFinished(
     operationType,
     filesProcessed: counts?.filesProcessed ?? 5,
     filesSkipped: counts?.filesSkipped ?? 1,
-    bytesProcessed: 500,
+    bytesProcessed: counts?.bytesProcessed ?? 500,
   })
   await flushPromises()
   return { component, target, onComplete, onDoneClosed }
@@ -228,8 +234,14 @@ describe('TransferProgressDialog, done state', () => {
   })
 
   it('fills the bars when a folder of files was skipped as one item', async () => {
-    // The bar's last tick counts the folder's four files; the completion counts one item.
-    const { component, target } = await mountFinished('copy', { filesDone: 5, filesProcessed: 2, filesSkipped: 1 })
+    // The bars' last tick counts the folder's four files; the completion counts one item of no size.
+    const { component, target } = await mountFinished('copy', {
+      filesDone: 5,
+      bytesDone: 500,
+      filesProcessed: 2,
+      filesSkipped: 1,
+      bytesProcessed: 100,
+    })
 
     const bars = [...target.querySelectorAll('[role="progressbar"]')]
     expect(bars.length).toBeGreaterThan(0)

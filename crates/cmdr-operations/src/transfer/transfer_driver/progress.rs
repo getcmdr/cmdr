@@ -83,7 +83,7 @@ struct Totals {
 #[derive(Default)]
 struct WholeSkips {
     sources: usize,
-    leaves: usize,
+    leaves: SourceLeaves,
 }
 
 impl Totals {
@@ -312,17 +312,17 @@ impl LeafProgressLedger {
         let mut totals = self.totals.lock_ignore_poison();
         totals.finished += leaves.bytes;
         totals.whole_skips.sources += 1;
-        totals.whole_skips.leaves += leaves.files;
+        totals.whole_skips.leaves = totals.whole_skips.leaves.and(leaves);
         self.files_done.fetch_add(leaves.files, Ordering::Relaxed);
         self.snapshot(&mut totals)
     }
 
-    /// Notes the `sources` a driver skipped up front, whose `files` leaves it already put on
-    /// the files counter.
-    pub(in crate::transfer) fn note_skipped_up_front(&self, sources: usize, files: usize) {
+    /// Notes the `sources` a driver skipped up front, whose `leaves` it already put on its
+    /// counters.
+    pub(in crate::transfer) fn note_skipped_up_front(&self, sources: usize, leaves: SourceLeaves) {
         let whole_skips = &mut self.totals.lock_ignore_poison().whole_skips;
         whole_skips.sources += sources;
-        whole_skips.leaves += files;
+        whole_skips.leaves = whole_skips.leaves.and(leaves);
     }
 
     /// What the completion says it went through (`WriteCompleteEvent::files_processed`): every
@@ -331,7 +331,20 @@ impl LeafProgressLedger {
     /// the processed to say how many it copied, and a skipped folder's files were not.
     pub(in crate::transfer) fn files_processed(&self) -> usize {
         let totals = self.totals.lock_ignore_poison();
-        self.files_done.load(Ordering::Relaxed) + totals.whole_skips.sources - totals.whole_skips.leaves
+        self.files_done.load(Ordering::Relaxed) + totals.whole_skips.sources - totals.whole_skips.leaves.files
+    }
+
+    /// What the completion says its bytes were (`WriteCompleteEvent::bytes_processed`), off the
+    /// driver's `bytes_done`: a folder skipped whole adds none. The finished window reads it as
+    /// the size and the speed of what was copied, and a skipped 5 GB folder is neither.
+    pub(in crate::transfer) fn bytes_processed(&self, bytes_done: u64) -> u64 {
+        bytes_done.saturating_sub(self.totals.lock_ignore_poison().whole_skips.leaves.folder_bytes)
+    }
+
+    /// [`files_processed`](Self::files_processed) and [`bytes_processed`](Self::bytes_processed)
+    /// as one pair, for a driver that hands them on.
+    pub(in crate::transfer) fn processed(&self, bytes_done: u64) -> (usize, u64) {
+        (self.files_processed(), self.bytes_processed(bytes_done))
     }
 
     /// Whether the skip of `leaves` that made `snapshot` is what brought the files bar to its

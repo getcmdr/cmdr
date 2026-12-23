@@ -2018,7 +2018,8 @@ The two halves that keep it honest:
   from the scan's per-source result, ❌ never read back from the transfer tree, which only observes. What the operation
   REPORTS stays one skipped item, and the completion's `files_processed` counts it as one too
   (`LeafProgressLedger::files_processed`): the toast says "Copied N" from processed minus skipped, and those files
-  weren't copied. The skip that brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
+  weren't copied. Its `bytes_processed` leaves the folder's bytes out for the same reason (the finished window's size
+  and speed). The skip that brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
   `volume/skipped_folder_progress_tests.rs`.
 - **Every skip site calls it.** The bulk-skip preludes (`transfer_driver/sync_driver.rs`, `async_driver.rs`,
   `volume/copy.rs`'s concurrent one), the per-iteration skips (`TransferOutcome::Skipped`, `ConflictDecision::Skip`),

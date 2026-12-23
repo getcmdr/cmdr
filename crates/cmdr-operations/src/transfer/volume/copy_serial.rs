@@ -83,8 +83,8 @@ pub(super) struct SerialCopy<'a> {
 pub(super) struct SerialOutcome {
     /// The files bar's counter, a skipped folder's files and all.
     pub(super) files_done: usize,
-    /// What the terminal event reports (`LeafProgressLedger::files_processed`).
-    pub(super) files_processed: usize,
+    /// What the terminal event reports (`LeafProgressLedger::processed`).
+    pub(super) processed: (usize, u64),
     pub(super) bytes_done: u64,
     pub(super) files_skipped: usize,
     pub(super) bytes_skipped: u64,
@@ -148,7 +148,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
-    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped.files);
+    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Copy,
@@ -631,7 +631,6 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     // The ledger's count, ❌ never `outcome.files_done` (top-level sources).
     let files_done = leaf_files_done.load(Ordering::Relaxed);
-    let files_processed = leaf_ledger.files_processed();
     let bytes_done = outcome.bytes_done;
     let files_skipped = outcome.files_skipped;
     let bytes_skipped = outcome.bytes_skipped;
@@ -649,7 +648,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     SerialOutcome {
         files_done,
-        files_processed,
+        processed: leaf_ledger.processed(bytes_done),
         bytes_done,
         files_skipped,
         bytes_skipped,

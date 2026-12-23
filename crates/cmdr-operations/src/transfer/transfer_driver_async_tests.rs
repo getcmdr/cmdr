@@ -115,7 +115,7 @@ async fn async_driver_does_not_invoke_closure_for_pre_skipped_sources() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         200,
-        SourceLeaves { files: 1, bytes: 100 },
+        SourceLeaves::scanned(false, 1, 100),
         &super::test_support::typed_set(&pre_skip),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) }, // no conflicts
@@ -162,7 +162,7 @@ async fn async_driver_does_not_invoke_closure_when_conflict_resolved_as_skip() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         200,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> {
@@ -219,7 +219,7 @@ async fn async_driver_pre_cancel_does_not_invoke_closure_or_resolver() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         0,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |_p: &AppPath| -> FetchFut<'_> {
@@ -262,7 +262,7 @@ async fn async_driver_cancel_after_first_blocks_second() {
         &crate::testing::app_path_of(Path::new("/dest")),
         3,
         300,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -306,7 +306,7 @@ async fn async_driver_post_loop_intent_catches_late_cancel_race() {
         &crate::testing::app_path_of(Path::new("/dest")),
         1,
         100,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -353,7 +353,7 @@ async fn async_driver_proceed_with_rewritten_dest_reaches_closure() {
         &crate::testing::app_path_of(Path::new("/dest")),
         1,
         100,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 50) }, // always a conflict
@@ -401,7 +401,7 @@ async fn async_driver_resolver_error_propagates_as_failed_intent() {
         &crate::testing::app_path_of(Path::new("/dest")),
         1,
         0,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 0) },
@@ -447,7 +447,7 @@ async fn async_driver_resolver_cancel_ends_the_loop_as_cancelled() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         0,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 0) },
@@ -491,7 +491,7 @@ async fn async_driver_no_conflict_skips_resolver_entirely() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         200,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -547,7 +547,7 @@ async fn async_driver_apply_to_all_resolver_decision_persists_across_sources() {
         &crate::testing::app_path_of(Path::new("/dest")),
         3,
         300,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 0) }, // every source conflicts
@@ -610,7 +610,7 @@ async fn async_driver_progress_accounting_sums_correctly() {
         &crate::testing::app_path_of(Path::new("/dest")),
         4,
         400,
-        SourceLeaves { files: 2, bytes: 200 },
+        SourceLeaves::scanned(false, 2, 200),
         &super::test_support::typed_set(
             // 2 bulk-skipped, 100 bytes each
             &pre_skip,
@@ -650,7 +650,7 @@ async fn a_folder_skipped_up_front_credits_all_its_files_and_counts_as_one_item(
     let engine = TestOperations::new();
     let state = make_state(&engine);
     let sink = Arc::new(CollectorEventSink::new());
-    let folder = SourceLeaves { files: 3, bytes: 12 };
+    let folder = SourceLeaves::scanned(true, 3, 12);
     let ledger = LeafProgressLedger::new(
         sink.clone(),
         Arc::clone(&state),
@@ -661,7 +661,7 @@ async fn a_folder_skipped_up_front_credits_all_its_files_and_counts_as_one_item(
         13,
         Duration::ZERO,
     );
-    ledger.note_skipped_up_front(1, folder.files);
+    ledger.note_skipped_up_front(1, folder);
     let config = DriverConfig {
         emit_per_source_milestone: false,
         skip_ledger: Some(Arc::clone(&ledger)),
@@ -696,6 +696,11 @@ async fn a_folder_skipped_up_front_credits_all_its_files_and_counts_as_one_item(
     assert!(matches!(outcome.intent, PostLoopIntent::Completed));
     assert_eq!(outcome.files_skipped, 1, "one item, as it always read");
     assert_eq!(ledger.files_processed(), 2, "one item skipped, one file moved");
+    assert_eq!(
+        ledger.bytes_processed(outcome.bytes_done),
+        1,
+        "and that file's one byte"
+    );
     assert_eq!(state.skipped_totals(), (3, 12), "nothing of it reads as throughput");
     let progress = sink.progress.lock_ignore_poison();
     let last = progress.last().expect("the drivers reported");
@@ -725,7 +730,7 @@ async fn async_driver_skip_counters_zero_when_nothing_skipped() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         200,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -770,7 +775,7 @@ async fn async_driver_status_cache_matches_emitted_progress() {
         &crate::testing::app_path_of(Path::new("/dest")),
         1,
         100,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { taken(p, 50) }, // conflict
@@ -817,7 +822,7 @@ async fn async_driver_emitted_bytes_equal_sum_of_transferred() {
         &crate::testing::app_path_of(Path::new("/dest")),
         3,
         60,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -855,7 +860,7 @@ async fn async_driver_threads_running_totals_through_context() {
         &crate::testing::app_path_of(Path::new("/dest")),
         3,
         300,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -897,7 +902,7 @@ async fn async_driver_default_dest_joins_source_basename() {
         &crate::testing::app_path_of(Path::new("/dest/root")),
         1,
         100,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -945,7 +950,7 @@ async fn async_driver_dest_meta_fetcher_polled_exactly_once_per_non_skipped_sour
         &crate::testing::app_path_of(Path::new("/dest")),
         3,
         300,
-        SourceLeaves { files: 1, bytes: 100 },
+        SourceLeaves::scanned(false, 1, 100),
         &super::test_support::typed_set(&pre_skip),
         &copy_config(),
         |path: &AppPath| -> FetchFut<'_> {
@@ -1000,7 +1005,7 @@ async fn async_driver_cancel_check_precedes_pre_skip_check_precedes_conflict_res
         &crate::testing::app_path_of(Path::new("/dest")),
         1,
         100,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&pre_skip),
         &copy_config(),
         |_p: &AppPath| -> FetchFut<'_> {
@@ -1058,7 +1063,7 @@ async fn driver_future_is_send_across_spawn() {
             &crate::testing::app_path_of(Path::new("/dest")),
             1,
             100,
-            SourceLeaves { files: 0, bytes: 0 },
+            SourceLeaves::NONE,
             &super::test_support::typed_set(&HashSet::new()),
             &copy_config(),
             |p: &AppPath| -> FetchFut<'_> {
@@ -1133,7 +1138,7 @@ async fn async_driver_parks_while_paused_then_resumes_to_completion() {
             &crate::testing::app_path_of(Path::new("/dest")),
             4,
             0,
-            SourceLeaves { files: 0, bytes: 0 },
+            SourceLeaves::NONE,
             &super::test_support::typed_set(&HashSet::new()),
             &copy_config(),
             |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -1232,7 +1237,7 @@ async fn async_driver_cancel_while_paused_unblocks_and_cancels() {
             &crate::testing::app_path_of(Path::new("/dest")),
             4,
             0,
-            SourceLeaves { files: 0, bytes: 0 },
+            SourceLeaves::NONE,
             &super::test_support::typed_set(&HashSet::new()),
             &copy_config(),
             |p: &AppPath| -> FetchFut<'_> { free(p) },
@@ -1323,7 +1328,7 @@ async fn async_driver_fails_the_item_whose_destination_probe_refuses() {
         &crate::testing::app_path_of(Path::new("/dest")),
         2,
         200,
-        SourceLeaves { files: 0, bytes: 0 },
+        SourceLeaves::NONE,
         &super::test_support::typed_set(&HashSet::new()),
         &copy_config(),
         |_p: &AppPath| -> FetchFut<'_> {

@@ -784,14 +784,16 @@
         {#if done !== null}
             <!-- Finished: both bars full whatever the last tick said (the
                  completion's own counts), no rate or time left, then what it
-                 did. The file bar takes the last tick where that's higher: the
-                 completion counts a folder skipped whole as one item, the bar
-                 every file in it. A transfer whose sizes were an estimate ran
-                 its bar on compressed bytes, so it ends on the bytes it wrote
-                 alone. -->
+                 did. A folder skipped whole filled the bars with every file
+                 in it, and the completion counts it as one item with no size,
+                 so each bar takes the last tick where that's higher. A
+                 transfer whose sizes were an estimate ran its bar on
+                 compressed bytes, so it ends on the bytes it wrote alone. -->
             <div class="progress-section">
                 <TransferProgressReadout
-                    bytesDone={done.event.bytesProcessed}
+                    bytesDone={progress.sizeEstimate
+                        ? done.event.bytesProcessed
+                        : Math.max(bytesDone, done.event.bytesProcessed)}
                     bytesTotal={progress.sizeEstimate
                         ? done.event.bytesProcessed
                         : Math.max(bytesTotal, done.event.bytesProcessed)}

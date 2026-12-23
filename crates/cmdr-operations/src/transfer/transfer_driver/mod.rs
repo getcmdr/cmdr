@@ -269,16 +269,41 @@ pub(super) struct TransferContext<'a, P: ?Sized = Path> {
 /// source credits the bars, so both still reach their ends. A folder is every file the scan
 /// found under it, ❌ never one file and no bytes (#2248). The number of items REPORTED as
 /// skipped stays one per source.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+// DEFAULT-OK: nothing counted, `NONE`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(super) struct SourceLeaves {
     pub files: usize,
     pub bytes: u64,
+    /// The part of `bytes` that's a folder's. The bars take it, the completion doesn't
+    /// ([`LeafProgressLedger::bytes_processed`]).
+    folder_bytes: u64,
 }
 
 impl SourceLeaves {
+    /// Nothing: a source no total counts.
+    pub(super) const NONE: Self = Self::scanned(false, 0, 0);
+
+    /// What a scan counted for one source.
+    pub(super) const fn scanned(is_folder: bool, files: usize, bytes: u64) -> Self {
+        Self {
+            files,
+            bytes,
+            folder_bytes: if is_folder { bytes } else { 0 },
+        }
+    }
+
+    /// This and `other` together.
+    pub(super) const fn and(self, other: Self) -> Self {
+        Self {
+            files: self.files + other.files,
+            bytes: self.bytes + other.bytes,
+            folder_bytes: self.folder_bytes + other.folder_bytes,
+        }
+    }
+
     /// One file, or one whole item where the operation counts items (a same-volume rename).
     pub(super) const fn one(bytes: u64) -> Self {
-        Self { files: 1, bytes }
+        Self::scanned(false, 1, bytes)
     }
 }
 

@@ -221,7 +221,7 @@ pub async fn move_volumes_with_progress(
         state.progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
-    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped.files);
+    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,
@@ -773,7 +773,7 @@ pub async fn move_volumes_with_progress(
                 operation_type: WriteOperationType::Move,
                 files_processed: files_done,
                 files_skipped,
-                bytes_processed: bytes_done,
+                bytes_processed: leaf_ledger.bytes_processed(bytes_done),
                 appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
                 top_level_skipped: None,
                 refused: None,

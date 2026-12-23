@@ -147,7 +147,11 @@ async fn assert_both_bars_fill(driver: Driver, cause: Cause, skipped: &str, copi
         copied.len() + 1,
         "{case}: the folder's files are never counted as copied"
     );
-    assert_eq!(complete.bytes_processed, all_bytes, "{case}");
+    assert_eq!(
+        complete.bytes_processed,
+        copied.len() as u64,
+        "{case}: nor are its bytes"
+    );
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

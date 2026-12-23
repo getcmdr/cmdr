@@ -506,10 +506,7 @@ pub async fn move_within_same_volume_with_progress(
     );
     // A rename moves no bytes (`total_bytes == 0`), so bulk-skipped sources
     // credit 0 bytes too — only the file counter tracks progress on this path.
-    let bulk_skipped = SourceLeaves {
-        files: pre_skip_paths.len(),
-        bytes: 0,
-    };
+    let bulk_skipped = SourceLeaves::scanned(false, pre_skip_paths.len(), 0);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Move,

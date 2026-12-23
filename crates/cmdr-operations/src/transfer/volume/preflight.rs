@@ -101,10 +101,7 @@ impl SourceHint {
         sources
             .into_iter()
             .map(|source| Self::leaves_of(hints.get(source).copied()))
-            .fold(SourceLeaves { files: 0, bytes: 0 }, |all, one| SourceLeaves {
-                files: all.files + one.files,
-                bytes: all.bytes + one.bytes,
-            })
+            .fold(SourceLeaves::NONE, SourceLeaves::and)
     }
 }
 
@@ -312,10 +309,7 @@ pub(super) async fn scan_volume_sources(
                 SourceHint {
                     is_directory: scan.top_level_is_directory,
                     size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
-                leaves: SourceLeaves {
-                    files: scan.file_count,
-                    bytes: scan.total_bytes,
-                },
+                leaves: SourceLeaves::scanned(scan.top_level_is_directory, scan.file_count, scan.total_bytes),
                     modified_at: scan.top_level_modified_at,
                     created_at: scan.top_level_created_at,
                 },
@@ -470,10 +464,7 @@ pub(super) async fn scan_volume_sources(
             SourceHint {
                 is_directory: scan.top_level_is_directory,
                 size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
-                leaves: SourceLeaves {
-                    files: scan.file_count,
-                    bytes: scan.total_bytes,
-                },
+                leaves: SourceLeaves::scanned(scan.top_level_is_directory, scan.file_count, scan.total_bytes),
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },
@@ -488,7 +479,7 @@ pub(super) async fn scan_volume_sources(
                 is_directory: true,
                 size: None,
                 // Nothing of it was counted, so skipping it owes the bars nothing.
-                leaves: SourceLeaves { files: 0, bytes: 0 },
+                leaves: SourceLeaves::NONE,
                 modified_at: None,
                 created_at: None,
             },
