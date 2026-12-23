@@ -260,6 +260,15 @@ impl Mounts<'_> {
         self.points.push(at);
     }
 
+    /// A volume mounted at `at` that was at `from` before: the resolver moves a path under the old root.
+    pub(super) fn moved(&mut self, id: &str, from: &str, at: &str) {
+        self.known(id, VolumeKind::Local, at);
+        let from = self.root.join(from).to_string_lossy().into_owned();
+        if let Some(volume) = self.volumes.volumes.last_mut() {
+            volume.earlier_roots.push(from);
+        }
+    }
+
     /// The same, reached through Cmdr's own connection: links there are the server's.
     pub(super) fn connection(&mut self, id: &str, kind: VolumeKind, at: &str) {
         self.known(id, kind, at);

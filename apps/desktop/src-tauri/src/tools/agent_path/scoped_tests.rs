@@ -57,6 +57,20 @@ async fn a_folder_of_home_is_inside_and_a_lent_one_is_not_until_its_row_is_ticke
     ));
 }
 
+/// `documents` is Documents wherever the disk folds names, and a folder of its own on Linux, where the
+/// disk tells them apart.
+#[tokio::test]
+async fn another_spelling_of_a_lent_folder_is_that_folder_where_names_fold() {
+    let rig = rig("case", Given::home(&[]));
+    let found = read(&rig, &rig.text("documents/x")).await;
+    if cfg!(target_os = "linux") && !rig.home("documents").exists() {
+        assert_eq!(place(&found), rig.text("documents/x"));
+    } else {
+        assert!(is_outside(&found), "{found:?}");
+    }
+    assert!(is_outside(&read(&rig, &rig.text("Documents")).await));
+}
+
 #[tokio::test]
 async fn a_link_out_of_a_granted_folder_is_judged_where_it_leads() {
     let rig = rig("link-out", Given::home(&[]));
