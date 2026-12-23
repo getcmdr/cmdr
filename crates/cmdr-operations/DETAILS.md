@@ -3014,7 +3014,8 @@ picks Overwrite is their choice and never asks.
 What counts as leading nowhere, and the reason the end of the run gives:
 
 - **Its target is gone, or it leads to itself**: `BrokenLink`. So is one that has a target only beside its new place.
-- **It leads back up its own path**: `NoContent`. Followed, it would land everything around it once more.
+- **It leads back up its own path**, from where it is or from its new place: `NoContent`. Followed, it would land
+  everything around it once more.
 - **It leads to what the removal takes**: `NoContent`: the entry itself, something in it, or, for a link the copy
   follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then mirrored there: the only
   copy went, and a link to nothing took its place). Both ends are compared where they really are

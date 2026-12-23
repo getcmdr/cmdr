@@ -247,30 +247,39 @@ pub(in super::super) async fn a_mirror_keeps_what_a_dead_link_would_replace(
         ("gone/one.jpg", b"old one"),
         ("up", b"the old file"),
         ("away/one.jpg", b"old one"),
+        ("home/one.jpg", b"old one"),
         ("works/one.jpg", b"old one"),
     ];
     seed(&*right, &dir, old).await;
     let root = left_dir.join("in");
+    // Called what the right folder is called, so a link to it leads back up from its new place.
+    let namesake = dir.file_name().and_then(|name| name.to_str()).expect("a plain name");
+    let (beside, to_beside) = (format!("{namesake}/a"), format!("../{namesake}"));
     seed(
         &*left,
         &left_dir,
-        &[("in/real/new.jpg", b"new"), ("beside-the-left/a", b"a")],
+        &[
+            ("in/real/new.jpg", b"new"),
+            ("beside-the-left/a", b"a"),
+            (&beside, b"a"),
+        ],
     )
     .await;
     for (rel, target) in [
         ("gone", "no/such/target"),
         ("up", ".."),
         ("away", "../beside-the-left"),
+        ("home", &to_beside),
         ("works", "real"),
     ] {
         let at = place_on(&*left, &root.join(rel));
         left.create_symlink(&at, Path::new(target)).await.expect("a link");
     }
     let mut mirror = Mirror::new(Arc::clone(&left), root, Arc::clone(&right), dir.clone());
-    for unit in ["gone", "away", "works"] {
+    for unit in ["gone", "away", "home", "works"] {
         mirror.delete(&format!("{unit}/one.jpg"), Some(unit)).await;
     }
-    for unit in ["gone", "up", "away", "works"] {
+    for unit in ["gone", "up", "away", "home", "works"] {
         mirror.delete(unit, Some(unit)).await;
         mirror.replace(unit).await;
     }
@@ -281,8 +290,11 @@ pub(in super::super) async fn a_mirror_keeps_what_a_dead_link_would_replace(
 
     let errors = events.errors.lock_ignore_poison().clone();
     assert!(errors.is_empty(), "{errors:?}");
-    assert_eq!(names_in(&*right, &dir).await, ["away", "gone", "real", "up", "works"]);
-    for (rel, bytes) in &old[..3] {
+    assert_eq!(
+        names_in(&*right, &dir).await,
+        ["away", "gone", "home", "real", "up", "works"]
+    );
+    for (rel, bytes) in &old[..4] {
         assert_eq!(
             try_read(&*right, &dir.join(rel)).await.as_deref(),
             Some(*bytes),
@@ -291,7 +303,7 @@ pub(in super::super) async fn a_mirror_keeps_what_a_dead_link_would_replace(
     }
     let stored = right.read_link_target(&place_on(&*right, &dir.join("works"))).await;
     assert_eq!(stored.expect("readable").as_deref(), Some(Path::new("real")));
-    // Three steps each for the two folders, and two for the file.
-    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 8);
+    // Three steps each for the three folders, and two for the file.
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 11);
     clean_deep(&*right, &dir).await;
 }

@@ -175,14 +175,10 @@ impl LinkCarry {
     ) -> Result<LandsAs, PathedVolumeError> {
         let leads = where_it_leads(state, source_volume, link, PathRole::Source).await;
         if let Ok(Some(target)) = self.target_of_listed(state, source_volume, dest_volume, link).await {
-            let to_a_folder = matches!(leads, LeadsTo::Folder);
-            if let Some(why) = leads.nowhere(source_volume, link).await? {
-                return Ok(LandsAs::Nothing(why));
-            }
-            if to_a_folder && leads_back_up(&**source_volume, link).await {
-                return Ok(LandsAs::Nothing(SkipReason::NoContent));
-            }
-            return Ok(LandsAs::Link(target));
+            return Ok(match leads.nowhere(source_volume, link).await? {
+                Some(why) => LandsAs::Nothing(why),
+                None => LandsAs::Link(target),
+            });
         }
         match leads {
             LeadsTo::File => Ok(LandsAs::File),
@@ -249,11 +245,13 @@ async fn where_it_leads(
 
 impl LeadsTo {
     /// Why a link at `link` on `volume` that would be stored as itself leads nowhere, or `None`
-    /// when something is there. A link that leads to itself does lead nowhere, and a target nobody
-    /// may read is still there, if the volume can say where it is. `Err` is a volume that's out.
+    /// when something is there. A link that leads to itself or back up its own path does lead
+    /// nowhere, and a target nobody may read is still there, if the volume can say where it is.
+    /// `Err` is a volume that's out.
     async fn nowhere(self, volume: &Arc<dyn Volume>, link: &AppPath) -> Result<Option<SkipReason>, PathedVolumeError> {
         match self {
-            Self::File | Self::Folder | Self::NoContents => Ok(None),
+            Self::File | Self::NoContents => Ok(None),
+            Self::Folder => Ok(leads_back_up(&**volume, link).await.then_some(SkipReason::NoContent)),
             Self::Gone => Ok(Some(SkipReason::BrokenLink)),
             Self::CantTell(failure) if failure.error.os_class() == Some(OsErrorClass::LinkLoop) => {
                 Ok(Some(SkipReason::BrokenLink))
@@ -284,9 +282,10 @@ pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
 }
 
 /// Why a copy of `source` to `landing`, once what stands at `place` is gone, would land nothing
-/// worth it (`landing` is `place`, or inside the folder that takes it), or `None` when something would arrive: `source` is a link that leads nowhere, or a folder
-/// holding at least one item the copy leaves out (such a link, or one no path reaches) and no
-/// file. An empty folder is something to land.
+/// worth it, or `None` when something would arrive (`landing` is `place`, or inside the folder that
+/// takes it): `source` is a link that leads nowhere, or a folder holding at least one item the copy
+/// leaves out (such a link, or one no path reaches) and no file. An empty folder is something to
+/// land.
 ///
 /// **What leads nowhere** (#2388), whether the destination could store the link or not: a target
 /// that's gone; a link back up its own path (it would land everything around it once more, or
