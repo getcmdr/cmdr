@@ -182,6 +182,24 @@ fn an_archive_not_searched_to_its_end_never_says_nothing_matched() {
     assert_eq!(preview(ToolId::InspectFile, listed).rows[0].status, None);
 }
 
+/// A file searched in vain says so too, or it reads like one the assistant only opened. ❌ Not
+/// when the search stopped early, nor for a scanned page: there was no text to search.
+#[test]
+fn a_file_says_when_a_search_of_all_its_text_found_nothing() {
+    let shown = preview(ToolId::InspectFile, fixtures::inspect_searched_in_vain());
+    let statuses: Vec<_> = shown.rows.iter().map(|row| (row.name.as_str(), row.status)).collect();
+    assert_eq!(
+        statuses,
+        vec![
+            ("searched.txt", Some(ToolPreviewRowStatus::NoMatches)),
+            ("stopped.txt", None),
+            ("searched.pdf", Some(ToolPreviewRowStatus::NoMatches)),
+            ("scan.pdf", None),
+            ("unparsed.pdf", None),
+        ]
+    );
+}
+
 /// The rows and the matches beneath them share one budget, so one archive full of matches
 /// doesn't make a preview of hundreds of lines.
 #[test]

@@ -217,7 +217,11 @@ fn inspect_rows(content: &Value) -> Vec<ToolPreviewRow> {
                 .flatten()
                 .take(left)
         };
-        let searched_in_vain = section("nameMatches").is_some_and(found_nothing);
+        let searched_in_vain = section("nameMatches").is_some_and(|names| found_nothing(names, "total"))
+            || section("find").is_some_and(|find| found_nothing(find, "totalMatches"))
+                // A scanned PDF, or one no page of which could be read, had no text to search.
+                && (section("kind").and_then(Value::as_str) != Some("pdf")
+                    || section("hasTextLayer").and_then(Value::as_bool) == Some(true));
         let base = ToolPreviewRow {
             path: LinePath::linkable_text(path),
             kind,
@@ -274,11 +278,11 @@ fn inspect_status(file: &Value) -> Option<ToolPreviewRowStatus> {
     }
 }
 
-/// Whether a search of an archive's names finished and matched nothing. A walk the deadline
-/// stopped, or a page past the last match, says neither.
-fn found_nothing(name_matches: &Value) -> bool {
-    name_matches.get("total").and_then(Value::as_u64) == Some(0)
-        && name_matches.get("scanIncomplete").and_then(Value::as_bool) != Some(true)
+/// Whether a search (of an archive's names, or a file's text) finished and matched nothing, by
+/// the count at `total`. One the deadline stopped, or a page past the last match, says neither.
+fn found_nothing(search: &Value, total: &str) -> bool {
+    search.get(total).and_then(Value::as_u64) == Some(0)
+        && search.get("scanIncomplete").and_then(Value::as_bool) != Some(true)
 }
 
 /// The first [`PREVIEW_ROWS`] items of the array at `key`.

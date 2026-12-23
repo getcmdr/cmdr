@@ -1100,7 +1100,7 @@
   },
   "askCmdr.tool.preview.status.noMatches": "nothing in it matched",
   "@askCmdr.tool.preview.status.noMatches": {
-    "description": "Beside a file in an opened Ask Cmdr tool line: the assistant searched the names inside this archive (like a .zip or .7z), and none matched. A calm fact, not a problem. “It” is the archive. Lowercase where your language allows.",
+    "description": "Beside a file in an opened Ask Cmdr tool line: the assistant searched this file and found nothing: all of its text, or, for an archive (like a .zip or .7z), the names of everything inside. A calm fact, not a problem. “It” is the file. Lowercase where your language allows.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },

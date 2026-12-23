@@ -11,7 +11,7 @@ use crate::tools::connect::{ConnectAnswer, ConnectOutcome};
 use crate::tools::read::importance::{ImportantFoldersResult, RankedFolderOut};
 use crate::tools::read::inspect::{
     ArchiveContent, ArchiveEntries, Content, EntryFacts, EntryPage, FileRow, FindHits, FindLine, InspectResult,
-    InspectRow, InspectedFile, NameMatch, NameMatches, TextContent, UnreadableReason,
+    InspectRow, InspectedFile, NameMatch, NameMatches, PdfContent, TextContent, UnreadableReason,
 };
 use crate::tools::read::pane_listing::{PaneListingEntry, PaneListingResult, PaneListingScope};
 
@@ -172,6 +172,49 @@ pub(super) fn inspect_with_name_matches(archives: &[(&str, &[&str])]) -> Value {
             .collect(),
         total: archives.len(),
         returned: archives.len(),
+        truncated: false,
+        unanswered: Vec::new(),
+        nearby: None,
+    })
+}
+
+/// Files searched with `find` in vain: a text read to its end, one the deadline stopped, a PDF
+/// with text, and two with none to search: a scan of paper, and one whose pages didn't parse.
+pub(super) fn inspect_searched_in_vain() -> Value {
+    let text = |scan_incomplete| {
+        Content::Text(TextContent {
+            encoding: "UTF-8".into(),
+            total_lines: None,
+            line_numbers_approximate: false,
+            window: None,
+            find: Some(FindHits {
+                scan_incomplete,
+                ..FindHits::default()
+            }),
+        })
+    };
+    let pdf = |has_text_layer| {
+        Content::Pdf(PdfContent {
+            version: Some("1.7".into()),
+            page_count: Some(3),
+            title: None,
+            author: None,
+            has_text_layer,
+            text_unavailable: None,
+            pages: None,
+            find: Some(FindHits::default()),
+        })
+    };
+    to_json(&InspectResult::Ok {
+        files: vec![
+            inspected(&u("/searched.txt"), text(false)),
+            inspected(&u("/stopped.txt"), text(true)),
+            inspected(&u("/searched.pdf"), pdf(Some(true))),
+            inspected(&u("/scan.pdf"), pdf(Some(false))),
+            inspected(&u("/unparsed.pdf"), pdf(None)),
+        ],
+        total: 5,
+        returned: 5,
         truncated: false,
         unanswered: Vec::new(),
         nearby: None,

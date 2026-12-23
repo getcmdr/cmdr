@@ -373,7 +373,8 @@ pub enum ToolPreviewRowStatus {
     NotIndexed,
     /// The sensitive-content gate kept the file's contents from the assistant.
     Protected,
-    /// The whole archive was searched, and no entry's name matched.
+    /// The whole file was searched, and nothing in it matched: no entry's name in an
+    /// archive, no text in any other file.
     NoMatches,
 }
 
