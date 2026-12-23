@@ -155,7 +155,7 @@ fn shifted(baseline: ListingProgress, progress: ListingProgress) -> ListingProgr
     ListingProgress {
         files: baseline.files + progress.files,
         dirs: baseline.dirs + progress.dirs,
-        bytes: baseline.bytes + progress.bytes,
+        bytes: baseline.bytes.saturating_add(progress.bytes),
         ..progress
     }
 }
@@ -252,11 +252,11 @@ impl OracleScan<'_> {
             };
             let ScanLevel { totals, tally, .. } = level;
             totals.file_count += 1;
-            totals.total_bytes += size;
-            totals.dedup_bytes += dedup_contribution;
+            totals.total_bytes = totals.total_bytes.saturating_add(size);
+            totals.dedup_bytes = totals.dedup_bytes.saturating_add(dedup_contribution);
             tally.files += 1;
             // Dedup'd climbing display, as for a folder (`fold_child`).
-            tally.bytes += dedup_contribution;
+            tally.bytes = tally.bytes.saturating_add(dedup_contribution);
             totals.per_path.push((
                 child_path,
                 CopyScanResult {
@@ -285,14 +285,14 @@ impl OracleScan<'_> {
         totals.file_count += child.file_count;
         // The directory itself plus all its descendant dirs.
         totals.dir_count += 1 + child.dir_count;
-        totals.total_bytes += child.total_bytes;
-        totals.dedup_bytes += child.dedup_bytes;
+        totals.total_bytes = totals.total_bytes.saturating_add(child.total_bytes);
+        totals.dedup_bytes = totals.dedup_bytes.saturating_add(child.dedup_bytes);
         tally.files += child.file_count;
         tally.dirs += 1 + child.dir_count;
         // The scan-phase climbing display is dedup'd so it converges with
         // the inode-dedup'd index estimate (the copy headline shows the
         // write footprint separately).
-        tally.bytes += child.dedup_bytes;
+        tally.bytes = tally.bytes.saturating_add(child.dedup_bytes);
         totals.per_path.push((
             descended.path,
             CopyScanResult {

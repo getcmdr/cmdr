@@ -279,6 +279,9 @@ pub(crate) async fn run_volume_scan_preview(
 /// cold-cache parents. Builds a single merged `BatchScanResult` keyed back to
 /// the caller's original `sources` slice (order matches input).
 ///
+/// Byte sums saturate: an archive's sizes are its own claims, a hostile one's add up
+/// past 2^64, and a wrapped sum would pass every space check.
+///
 /// `recorder` hears every entry either branch walks, for a transfer's live
 /// tree. A cached top-level child the listing doesn't know reaches it as a
 /// subtree with totals only, since that branch never walks it.
@@ -392,8 +395,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     }
                     aggregate.file_count += scan.file_count;
                     aggregate.dir_count += scan.dir_count;
-                    aggregate.total_bytes += scan.total_bytes;
-                    aggregate.dedup_bytes += scan.dedup_bytes;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(scan.total_bytes);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(scan.dedup_bytes);
                     per_path_unordered.insert(source.clone(), scan);
                     on_progress(ListingProgress {
                         files: aggregate.file_count,
@@ -422,7 +425,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         on_progress(ListingProgress {
                             files: baseline.files + p.files,
                             dirs: baseline.dirs + p.dirs,
-                            bytes: baseline.bytes + p.bytes,
+                            bytes: baseline.bytes.saturating_add(p.bytes),
                             ..p
                         })
                     };
@@ -444,8 +447,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                     // only, not the top-level path itself. Match that convention
                     // so the FE's "X dirs" number is consistent across paths.
                     aggregate.dir_count += subtree.dir_count;
-                    aggregate.total_bytes += subtree.total_bytes;
-                    aggregate.dedup_bytes += subtree.dedup_bytes;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(subtree.total_bytes);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(subtree.dedup_bytes);
                     per_path_unordered.insert(
                         source.clone(),
                         CopyScanResult {
@@ -471,8 +474,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                         _ => size,
                     };
                     aggregate.file_count += 1;
-                    aggregate.total_bytes += size;
-                    aggregate.dedup_bytes += dedup_contribution;
+                    aggregate.total_bytes = aggregate.total_bytes.saturating_add(size);
+                    aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(dedup_contribution);
                     per_path_unordered.insert(
                         source.clone(),
                         CopyScanResult {
@@ -517,7 +520,7 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 on_progress(ListingProgress {
                     files: baseline.files + p.files,
                     dirs: baseline.dirs + p.dirs,
-                    bytes: baseline.bytes + p.bytes,
+                    bytes: baseline.bytes.saturating_add(p.bytes),
                     ..p
                 })
             };
@@ -547,8 +550,8 @@ pub(crate) async fn run_oracle_aware_batch_scan(
                 .await?;
             aggregate.file_count += group_result.aggregate.file_count;
             aggregate.dir_count += group_result.aggregate.dir_count;
-            aggregate.total_bytes += group_result.aggregate.total_bytes;
-            aggregate.dedup_bytes += group_result.aggregate.dedup_bytes;
+            aggregate.total_bytes = aggregate.total_bytes.saturating_add(group_result.aggregate.total_bytes);
+            aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(group_result.aggregate.dedup_bytes);
             for (path, scan) in group_result.per_path {
                 per_path_unordered.insert(path, scan);
             }

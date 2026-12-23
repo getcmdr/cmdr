@@ -590,3 +590,52 @@ async fn hard_links_count_at_their_full_size_against_the_free_space() {
         "{failure:?}"
     );
 }
+
+/// A sparse file takes its whole size on the destination, holes included, and a
+/// small hostile tar can claim any: four names of 2^62 bytes each add up to 2^64,
+/// which a sum that wrapped round would take for nothing at all.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn sparse_files_count_with_their_holes_against_the_free_space() {
+    use crate::types::WriteOperationError;
+
+    const HUGE: u64 = 1 << 62;
+    let mut builder = ::tar::Builder::new(Vec::new());
+    builder
+        .append_pax_extensions([
+            ("GNU.sparse.size", HUGE.to_string().as_bytes()),
+            ("GNU.sparse.map", format!("0,8,{HUGE},0").as_bytes()),
+        ])
+        .expect("append the map");
+    let mut header = ::tar::Header::new_ustar();
+    header.set_size(8);
+    header.set_mode(0o644);
+    builder
+        .append_data(&mut header, "d/0", b"contents".as_slice())
+        .expect("append");
+    for name in ["d/1", "d/2", "d/3"] {
+        let mut header = ::tar::Header::new_ustar();
+        header.set_entry_type(::tar::EntryType::Link);
+        header.set_size(0);
+        header.set_mode(0o644);
+        builder.append_link(&mut header, name, "d/0").expect("append a link");
+    }
+    let dir = TestDir::new("tar-sparse");
+    let archive = dir.join("bundle.archive");
+    std::fs::write(&archive, builder.into_inner().expect("tar")).expect("write");
+    let fixture = fixture_over(dir, archive, ArchiveFormat::Tar(TarCodec::Plain));
+
+    for selected in [vec!["d"], vec!["d/0", "d/1", "d/2", "d/3"]] {
+        let dest: Arc<dyn Volume> = Arc::new(InMemoryVolume::new("dest").with_space_info(10_000, 10_000));
+        let events = Arc::new(CollectorEventSink::new());
+        let failure = copy_into(&fixture, &selected, &dest, &VolumeCopyConfig::default(), events)
+            .await
+            .expect_err("that doesn't fit in 10,000 bytes");
+        assert!(
+            matches!(
+                failure.error,
+                WriteOperationError::InsufficientSpace { required: u64::MAX, .. }
+            ),
+            "{selected:?}: {failure:?}"
+        );
+    }
+}

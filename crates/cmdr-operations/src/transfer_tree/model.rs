@@ -285,7 +285,7 @@ impl TreeModel {
             };
             let parent = &mut model.folders[model.nodes[node.parent as usize].slot as usize];
             parent.files_total += files;
-            parent.bytes_total += bytes;
+            parent.bytes_total = parent.bytes_total.saturating_add(bytes);
         }
         model.nodes.shrink_to_fit();
         model.names.shrink_to_fit();
@@ -550,12 +550,12 @@ impl TreeModel {
         }
         if let Some(size) = landed {
             self.file_sizes[self.nodes[file.index()].slot as usize] = size;
-            self.for_each_ancestor(file, |agg| agg.bytes_total += size);
+            self.for_each_ancestor(file, |agg| agg.bytes_total = agg.bytes_total.saturating_add(size));
         }
         let size = self.file_size(file).unwrap_or(0);
         self.for_each_ancestor(file, |agg| {
             agg.files_done += 1;
-            agg.bytes_done += size;
+            agg.bytes_done = agg.bytes_done.saturating_add(size);
         });
     }
 
@@ -577,7 +577,7 @@ impl TreeModel {
         let size = self.file_size(file).unwrap_or(0);
         self.for_each_ancestor(file, |agg| {
             agg.files_done += 1;
-            agg.bytes_done += size;
+            agg.bytes_done = agg.bytes_done.saturating_add(size);
             agg.skipped += 1;
         });
     }
@@ -668,7 +668,7 @@ impl TreeModel {
             while let Some(ancestor) = at {
                 let agg = self.folder_mut(ancestor);
                 agg.files_done += files;
-                agg.bytes_done += bytes;
+                agg.bytes_done = agg.bytes_done.saturating_add(bytes);
                 agg.skipped += skipped;
                 at = self.parent(ancestor);
             }
@@ -710,7 +710,7 @@ impl TreeModel {
                 }
                 let agg = self.folder_mut(ancestor);
                 agg.files_total += 1;
-                agg.bytes_total += counted(size);
+                agg.bytes_total = agg.bytes_total.saturating_add(counted(size));
                 at = self.parent(ancestor);
             }
         }

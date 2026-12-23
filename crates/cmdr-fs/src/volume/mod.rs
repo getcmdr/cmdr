@@ -1748,8 +1748,8 @@ pub trait Volume: Send + Sync {
                 let scan = self.scan_for_copy(path).await?;
                 aggregate.file_count += scan.file_count;
                 aggregate.dir_count += scan.dir_count;
-                aggregate.total_bytes += scan.total_bytes;
-                aggregate.dedup_bytes += scan.dedup_bytes;
+                aggregate.total_bytes = aggregate.total_bytes.saturating_add(scan.total_bytes);
+                aggregate.dedup_bytes = aggregate.dedup_bytes.saturating_add(scan.dedup_bytes);
                 boundary.subtree(path, &scan).await?;
                 per_path.push((path.clone(), scan));
             }

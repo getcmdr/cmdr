@@ -100,7 +100,7 @@ impl ListingProgress {
                 progress.dirs += 1;
             } else {
                 progress.files += 1;
-                progress.bytes += entry.size.unwrap_or(0);
+                progress.bytes = progress.bytes.saturating_add(entry.size.unwrap_or(0));
             }
         }
         progress
