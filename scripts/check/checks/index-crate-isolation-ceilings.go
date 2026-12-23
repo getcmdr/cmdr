@@ -715,11 +715,6 @@ var surfaceGuardedCrates = []struct {
 		// (`Created(path)` or `ArchiveEditStarted(operation id)`), so a caller never guesses from a
 		// string which it got.
 		//
-		// Raised to 132 root promises on 2026-12-23 for `RenamedItemBack` (#2377): what the
-		// host hears when the leftover sweep gave an item back its name that a batch rename had
-		// left hidden. Its own type, ❌ not a `KeptLeftover`: that notice names a drive and is
-		// silent for the startup disk, where this one matters most.
-		//
 		// Raised to 118 root promises, 65 handle methods, and 27 `host` items on 2026-12-20
 		// for a yes scoped to exactly what an agent's question showed (#1993, M8b1 review
 		// round 3): `AgreedGround` (the places and kinds of ground a person agreed to, which
@@ -876,6 +871,11 @@ var surfaceGuardedCrates = []struct {
 		// (#2301): `MayBeDeletedItems`, which the trash's endings carry and the app's
 		// `move_to_trash` command returns, so it has to name it. Where the item landed
 		// (`TrashLanding`) stays private.
+		//
+		// Raised to 132 root promises on 2026-12-23 for `RenamedItemBack` (#2377): what the
+		// host hears when the leftover sweep gave an item back its name that a batch rename had
+		// left hidden. Its own type, ❌ not a `KeptLeftover`: that notice names a drive and is
+		// silent for the startup disk, where this one matters most.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{

@@ -558,10 +558,7 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
             }
             let _ = reply.send(());
         }
-        WriteMessage::BackFromPrivateName { back, reply } => {
-            private_names::apply(conn, &back);
-            let _ = reply.send(());
-        }
+        WriteMessage::BackFromPrivateName { back, reply } => private_names::apply(conn, &back, &reply),
         WriteMessage::EndInterrupted {
             op_id,
             eligibility,
