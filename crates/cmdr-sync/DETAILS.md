@@ -49,12 +49,12 @@ Rejected: a `FileEntry` per node (hundreds of bytes each, and fields a compariso
   re-checked against its own expectation right before, then removes folders bottom-up and only when empty (a
   non-recursive delete). A folder still holding anything stays and is reported kept, not failed: hidden entries or OS
   junk the walk left out, a file that appeared after the review, a skipped child, a changed file the run left. A type
-  replacement follows the same rule: the folder side goes by it, and the copy runs only if the place is then actually
-  empty. Why: every recursive delete acts on entries nobody reviewed (the walk's exclusions never reach the tree, and
-  the world moves between review and run), and "empty, so it goes" is the one folder delete that can't take one. So
-  `plan::acts_whole` never answers for a delete; it still decides a COPY (a whole-folder copy of a reviewed one-sided
-  tree only adds, since the copy engine merges and never deletes), and refuses one over a folder that left entries out.
-  The run's half: `crates/cmdr-operations/DETAILS.md` § "Synchronize".
+  replacement follows the same rule: the folder side goes by it, and only once its replacement is complete
+  (`crates/cmdr-operations/DETAILS.md` § "Synchronize"). Why: every recursive delete acts on entries nobody reviewed
+  (the walk's exclusions never reach the tree, and the world moves between review and run), and "empty, so it goes" is
+  the one folder delete that can't take one. So `plan::acts_whole` never answers for a delete; it still decides a COPY
+  (a whole-folder copy of a reviewed one-sided tree only adds, since the copy engine merges and never deletes), and
+  refuses one over a folder that left entries out. The run's half: `crates/cmdr-operations/DETAILS.md` § "Synchronize".
 - **Its own crate**, not a module of `cmdr-listing`: ⇧F2 needs only the classification, and the walk, content
   comparison, and presets aren't a pane listing's concern. `cmdr-listing` depends on this crate, not the reverse.
 - **Only wire types derive serde and specta**: `NodeKind`, the options, `SyncSide`, `Verdict`, `SyncMode`, `PlanAction`,

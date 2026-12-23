@@ -10,6 +10,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
+use super::super::super::carry::holds_something;
 use super::super::super::state::WriteOperationState;
 use super::super::super::target_binding::TargetExpectation;
 use super::super::super::transfer::volume::copy_would_land_nothing;
@@ -24,7 +25,7 @@ impl Runner {
     /// (`copy_would_land_nothing`'s reason). `Err` ends the run before anything goes:
     /// a cancel, or a link or folder that can't be read, so its copy would stop too.
     pub(super) async fn replacements_held_back(&self, plan: &Plan) -> Result<HashMap<AppPathBuf, SkipReason>, Ending> {
-        let units: HashSet<&AppPathBuf> = plan.deletes.iter().filter_map(|d| d.replacement.as_ref()).collect();
+        let units: HashSet<&AppPathBuf> = plan.all_deletes().filter_map(|d| d.replacement.as_ref()).collect();
         let mut held = HashMap::new();
         for unit in units {
             if let Some(why) = self.why_it_lands_nothing(plan, unit).await? {
@@ -38,7 +39,7 @@ impl Runner {
     /// `None` at the first that would.
     async fn why_it_lands_nothing(&self, plan: &Plan, unit: &AppPathBuf) -> Result<Option<SkipReason>, Ending> {
         let mut why = SkipReason::Drift;
-        for batch in &plan.batches {
+        for batch in plan.all_batches() {
             let (source, dest) = (self.volume(batch.from), self.volume(batch.from.other()));
             for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
                 if self.state.stop_or_park_async().await {
@@ -115,15 +116,7 @@ impl Runner {
                 );
             }
             Err(error) => {
-                // Kept when it holds something: the backend's own class, or a
-                // listing that still finds an entry. ❌ Never the message's words.
-                let holds = matches!(error, VolumeError::HoldsUnlistedItems(_))
-                    || error.os_class() == Some(cmdr_fs::os_error::OsErrorClass::NotEmpty)
-                    || volume
-                        .list_directory(&item.path, None)
-                        .await
-                        .is_ok_and(|entries| !entries.is_empty());
-                if holds {
+                if holds_something(&**volume, &item.path, &error).await {
                     self.settle_unrun(
                         &item.path,
                         SourceItemOutcome::Skipped,

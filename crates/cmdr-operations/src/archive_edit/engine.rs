@@ -341,6 +341,7 @@ pub(super) fn emit_archive_terminal(
             attribute_skips: None,
             left_out: left.left_out,
             skip_reasons: Vec::new(),
+            kept_aside: Vec::new(),
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),

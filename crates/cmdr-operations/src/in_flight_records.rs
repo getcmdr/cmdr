@@ -404,6 +404,11 @@ pub(crate) enum ItemKind<P = RecordPath> {
     /// for the rename that replaces it
     /// (`transfer/volume/displaced_destination.rs`).
     VolumeAside { destination: P },
+    /// The file a synchronize run set aside while a FOLDER lands at its name, over several copies
+    /// (`synchronize/run_replacement.rs`). As long as this is its kind, the folder isn't complete:
+    /// the run records it as a [`VolumeAside`](Self::VolumeAside) once it is, before it removes
+    /// anything. So a sweep moves a folder it finds at the name beside it and puts the file back.
+    HeldForFolder { destination: P },
     /// A cross-filesystem move's `.cmdr-staging-<op>` folder. ❗ The sweep only
     /// ever `remove_dir`s one: a destination that left before Phase 3 leaves a
     /// whole staged tree in here, and it can be the only copy.
@@ -420,6 +425,7 @@ impl<P> ItemKind<P> {
             | Self::DisplacedFile { .. }
             | Self::DirOverwriteAside { .. }
             | Self::VolumeAside { .. }
+            | Self::HeldForFolder { .. }
             | Self::Landing { .. } => true,
             Self::Temp | Self::StagingDir => false,
         }
@@ -434,7 +440,8 @@ impl<P> ItemKind<P> {
             | Self::Landing { destination, .. }
             | Self::DisplacedFile { destination }
             | Self::DirOverwriteAside { destination }
-            | Self::VolumeAside { destination } => Some(destination),
+            | Self::VolumeAside { destination }
+            | Self::HeldForFolder { destination } => Some(destination),
         }
     }
 
@@ -463,6 +470,9 @@ impl<P> ItemKind<P> {
                 destination: moved(destination),
             },
             Self::VolumeAside { destination } => ItemKind::VolumeAside {
+                destination: moved(destination),
+            },
+            Self::HeldForFolder { destination } => ItemKind::HeldForFolder {
                 destination: moved(destination),
             },
             Self::Temp => ItemKind::Temp,

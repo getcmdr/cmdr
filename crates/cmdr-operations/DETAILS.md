@@ -200,10 +200,10 @@ The full top-level inventory is here:
   turning into a landing before its way is cleared, and back), `in_flight_claim.rs` (the engine's one claim: the only
   code that opens, replays, and truncates a ledger file), `in_flight_log_writer.rs` (the thread that writes the log, so
   no record is file I/O on an async worker), `in_flight_sweep.rs` (what a launch and a returning drive DO with one), and
-  `in_flight_sweep_surface.rs` (the four filesystem primitives those rules act through). § "What the sweep does with
-  each kind" and § "Who claims the ledger" below hold the rules; `src/transfer/DETAILS.md` § "Which path space a
-  recorded partial lives in" holds the path-space decisions, and § "Testing the in-flight temp ledger" below the rules
-  it imposes on tests.
+  `in_flight_sweep_surface.rs` (the filesystem primitives those rules act through), `in_flight_sweep_notices.rs` (what
+  they tell the person). § "What the sweep does with each kind" and § "Who claims the ledger" below hold the rules;
+  `src/transfer/DETAILS.md` § "Which path space a recorded partial lives in" holds the path-space decisions, and §
+  "Testing the in-flight temp ledger" below the rules it imposes on tests.
 - **`tests.rs` is the SHARED-vocabulary suite only**: the intent machine, the config the frontend sends, the `io::Error`
   conversion, and `no_spawn_async_sync_in_the_engine` — a fail-closed whole-tree scanner (the root must exist and at
   least 300 files must be scanned) that excludes itself by the filename `tests.rs`, so ❗ moving it to another file
@@ -273,21 +273,23 @@ The full top-level inventory is here:
   stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
-  its `KeptAsideReason`, and `src/types/conflict_compare.rs`, what comparing a clash's files puts on the wire — all
-  re-exported through `types`), `event_sinks.rs` (the collector sinks and the event builders), `host/` (the seams the
-  app answers, § "The engine's host"), `error_classification.rs`, `transfer_sides.rs` (the two volumes a transfer runs
-  between, the mount-table question, and the one boundary that words a stop; tests in `transfer_sides_tests.rs`),
-  `target_names.rs` (the new NAME a renamed source takes in a move, § "Renames that run as moves"), `mutation_error.rs`
-  (the typed refusal an instant mutation returns), `instant_outage.rs` (an instant op's wait for a share that drops
-  under its call, § "Managed instant ops"), `name_rules.rs` (which names a folder's filesystem takes, and the create and
-  rename check by it, § "Names the destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late
-  settle, § "A slow instant mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the
-  path and name length limits), `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`,
-  `src/transfer/DETAILS.md` § "Named destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The
-  free-space pre-flight"), `eta.rs` (+ `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's
-  done"). Journaling: `journal.rs` (every row's ends stored as app text through `journal_split.rs`: `journal_split` for
-  a `std::path` end, `journal_split_app` for an end the volume engine joined typed, where a `\` is a name character even
-  on Windows; why in `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
+  its `KeptAsideReason`, `src/types/kept_leftovers.rs`, the sweep's notice, and `src/types/conflict_compare.rs`, what
+  comparing a clash's files puts on the wire — all re-exported through `types`), `event_sinks.rs` (the collector sinks
+  and the event builders), `host/` (the seams the app answers, § "The engine's host"), `error_classification.rs`,
+  `transfer_sides.rs` (the two volumes a transfer runs between, the mount-table question, and the one boundary that
+  words a stop; tests in `transfer_sides_tests.rs`), `carry.rs` (moving one entry on its own volume, file by file where
+  the volume renames no folder: the asides' and the sweep's), `target_names.rs` (the new NAME a renamed source takes in
+  a move, § "Renames that run as moves"), `mutation_error.rs` (the typed refusal an instant mutation returns),
+  `instant_outage.rs` (an instant op's wait for a share that drops under its call, § "Managed instant ops"),
+  `name_rules.rs` (which names a folder's filesystem takes, and the create and rename check by it, § "Names the
+  destination takes"), `mutation_reply.rs` (its reply within the deadline, and the late settle, § "A slow instant
+  mutation says it is still running"), `validation.rs` (+ `validation_path_length.rs`, the path and name length limits),
+  `leaf_validation.rs` (the one check of a transfer's `TransferLeaves`, `src/transfer/DETAILS.md` § "Named
+  destinations"), `free_space.rs` (the copy's free-space pre-flight, § "The free-space pre-flight"), `eta.rs` (+
+  `eta_cost_model.rs`), `raised_totals.rs` (§ "A total never sits below what's done"). Journaling: `journal.rs` (every
+  row's ends stored as app text through `journal_split.rs`: `journal_split` for a `std::path` end, `journal_split_app`
+  for an end the volume engine joined typed, where a `\` is a name character even on Windows; why in
+  `crates/cmdr-operation-log/DETAILS.md`'s escape-mark notes; a test's `root` that undoes is
   `host::testing::scratch_disk_root`, the drive on Windows, ❌ never a bare `/`; a both-local transfer between two
   volumes journals each row under a volume that reaches it, `OpScope::local_ids_for`, since Windows' `root` is the
   system drive alone, #1351; a local delete or trash outside `root`'s own root journals under the registered volume
@@ -2907,13 +2909,10 @@ reached it; a caller that binds the native engines adds the gate there first.
 
 ## Synchronize
 
-The plan for keeping a replaced entry until its replacement is complete (#2350):
-`crates/cmdr-operations/safe-swaps-plan.md`.
-
-`synchronize.rs` + `synchronize/` (`start.rs`, `run.rs`, `parts.rs`, `part_sink.rs`, `retry.rs`). One managed operation
-(`WriteOperationType::Sync`) that carries out a reviewed plan of copies and deletes between a left and a right root on
-any two volumes. The plan is the app's (`cmdr-sync`, mapped onto `SyncStep`s); the engine's half adds order, a per-item
-re-check, and one queue row, progress stream, pause, and cancel. It writes nothing itself.
+`synchronize.rs` + `synchronize/` (`start.rs`, `plan.rs`, `run.rs`, `parts.rs`, `part_sink.rs`, `retry.rs`). One managed
+operation (`WriteOperationType::Sync`) that carries out a reviewed plan of copies and deletes between a left and a right
+root on any two volumes. The plan is the app's (`cmdr-sync`, mapped onto `SyncStep`s); the engine's half adds order, a
+per-item re-check, and one queue row, progress stream, pause, and cancel. It writes nothing itself.
 
 **Decision: every item goes through the driver its kind already has.** **Why**: each driver already holds the hard parts
 (per-file streaming, cancel and pause inside a file, conflict handling, the temp+rename overwrite, the volume delete's
@@ -2937,9 +2936,8 @@ since, a child they skipped). `crates/cmdr-sync/DETAILS.md` § "Decisions" holds
 
 **Order: every file delete first (in plan order), then every folder delete deepest first, then copies batched per
 (direction, destination folder, overwrite)**, each batch ONE call into the copy engine, in the order each batch first
-appears in the plan. A type replacement is its removal (the old entry's files and folders, or the old file) and copies
-whose target expectation is `Absent`, so the copy never meets a cross-type clash, which no configured policy may resolve
-(`conflict::resolution_for_clash`).
+appears in the plan, then the type replacements, one after the other. A replacement's copies expect `Absent`, so a copy
+never meets a cross-type clash, which no configured policy may resolve (`conflict::resolution_for_clash`).
 
 **Decision/Why: a type replacement is ONE unit** (`SyncStep::{Copy, Delete}::replacement`, the replaced entry's path on
 its side). Before any delete, the run re-checks the unit's copies' sources: when none still holds (or the unit has no
@@ -2948,12 +2946,51 @@ delete nobody asked for. **A link whose target is gone lands nothing either, nor
 a unit whose every holding copy is one the copy would leave out is held back whole the same way (`BrokenLink`): the
 folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
 asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **A file or link that
-can't be READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait),
-because its copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`.
-❗ One open per unit, the first thing that lands: a later file of the same unit that can't be read still stops the run
-after the deletes. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't empty
-(a removal held back, a folder kept) is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`,
-❌ never run into the file still there (the copy engine would fail the part on the file in its way).
+can't be READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait). Pinned
+by `src/synchronize/broken_link_tests.rs`. A copy into a unit whose place isn't empty (a removal held back, a folder
+kept) is skipped as held back (`TargetChanged`) and counted in the run's `files_skipped`, ❌ never run into the file
+still there (the copy engine would fail the part on the file in its way).
+
+**Decision: however a run ends, the old entry of a replacement or its full replacement is there under its name
+(#2350).** `src/synchronize/run_replacement.rs`, for every unit whose removal is permanent (`plan.rs::Replacement`).
+**Why**: the removal used to run with the other deletes, so a cancel, a full disk, or an unreadable later file left
+neither.
+
+1. **The old entry is listed again, whole.** Anything the review didn't name in it, or that changed since, holds the
+   unit back, and none of it goes (`TargetChanged`; the folder holding something unknown reads `DirNotEmpty`).
+2. **It goes aside** (`DisplacedDestination`, recorded on disk first). A volume that can't rename it at all holds the
+   unit back (`UnverifiablePrecondition`).
+3. **Its copies run**, however many batches. The run holds the old entry itself, ❌ never in a copy call's
+   `DisplacedLedger`, which settles at the end of that one call. Their verdicts wait until step 4 (`withheld`).
+4. **Complete**: each reviewed file goes where it is now, checked once more and journaled under its own path, then each
+   folder once it's empty, ❌ never the tree. What's left is kept as ` (recovered)` (`KeptAsideReason::LeftOfReplaced`).
+   **Not complete**: the old entry goes back, and the part of a folder that had landed moves beside it as
+   ` (unfinished)` (`ReplacementUnfinished`), ❌ never removed: Cancel isn't Rollback.
+
+- **Complete means as full as it can get there.** A step left out for good (a broken link, no contents, a name the drive
+  can't store) doesn't count against it; one left out because the review no longer holds (`NOT_AS_REVIEWED`), a step
+  never reached, or a run that ended on a failure does. A cancel after the last copy landed finds it complete.
+- **A cancel during the clean-up removes nothing more**: the replacement stays, and what's left of the old entry is kept
+  as ` (recovered)`.
+- **Units run last, one at a time**, so whatever ends the run before them leaves their old entries untouched, and at
+  most one is out of place.
+- **An entry that goes to the trash or into the dated folder keeps the older order** (removal first, among the plain
+  deletes). Why: both journal the path each file left, which History needs to put it back, and a set-aside entry would
+  arrive there under its scratch name. It's never lost, but after a stop it's in the trash or the folder, not in place.
+- **An object store renames no folder, and no object past 64 MiB** (`Volume::rename_work`), so there the entry moves
+  file by file with server-side copies (`src/carry.rs`), each original going only once its copy is there. A move that
+  stops halfway is gathered back the same way, by the run or by a sweep. The cost is one copy and one delete per object.
+- **A copy's row in History names the path it landed at**, also when its folder then became ` (unfinished)`. An undo
+  finds nothing of the run's there and leaves the old entry alone.
+
+Pinned by `src/synchronize/replacement_tests.rs` (every ending, both ways round, on the local disk, a server, and an
+object store) and `replacement_review_tests.rs`.
+
+**The room is checked before the first delete** (`src/synchronize/run_space.rs`), since the copy engine's own check
+comes with each copy, after the deletes. The run walks its steps by the plan's sizes and finds the moment it needs the
+most: a permanent delete frees its bytes, an overwrite needs its new file beside the old one, and a replacement needs
+all of the new entry beside all of the old. The trash and the dated folder free nothing. A side that can't say how much
+room it has isn't checked, and `SpaceShortfall::Proceed` skips it, as for a copy.
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
 `source_removed: true`, as `delete/already_gone.rs` answers; changed is `Skipped(TargetChanged)`). A copy's source
@@ -3831,7 +3868,7 @@ a rollback's own `rollback_skip_reason`), and `restore_move` refuses the rest de
 
 ## What the sweep does with each kind
 
-The persisted ledger records four shapes of thing, and exactly one of them is disposable. The rules run from three
+The persisted ledger records five shapes of thing, and exactly one of them is disposable. The rules run from three
 places — the engine's ledger claim at launch, the volume registry's arrival announcement (a registration, or a
 registered volume reconnecting in place), and a pane listing the folder a waiting aside or landing sits in
 (`OperationVolumes::on_folder_listed`, those two kinds only, once per record per session; why a listing may write at
@@ -3852,12 +3889,18 @@ plugged in at launch.
   (`KeptLeftover::UnfinishedLanding`) naming where. Left on its scratch name, it would be retried forever while recorded
   and reaped by name and age once not. The kind change writes the landing BEFORE it retires the temp record
   (`in_flight_temps::hold_for_landing`), so a crash between leaves both, and the sweep settles that path by the landing
-  (`without_superseded_temps`); the other order would leave a moment where only the record the sweep deletes is on disk.
-  ❗ The hold answers whether the landing's line really reached the log (`OnDisk`: the writer reports each confirmed
-  line back, `in_flight_log_writer.rs::append_then`), and a ledger that keeps a log but lost the line (its writer gone,
-  the write refused, no path space to state it in) answers `NotOnDisk`, so the landing refuses to clear the way
+  (`without_superseded`); the other order would leave a moment where only the record the sweep deletes is on disk. ❗
+  The hold answers whether the landing's line really reached the log (`OnDisk`: the writer reports each confirmed line
+  back, `in_flight_log_writer.rs::append_then`), and a ledger that keeps a log but lost the line (its writer gone, the
+  write refused, no path space to state it in) answers `NotOnDisk`, so the landing refuses to clear the way
   (`transfer/DETAILS.md` § "File writes are staged"). A ledger no claim set out to keep on disk (a test's engine)
   answers `NotKept`, and the landing goes ahead in memory.
+- **A file held for a folder** (`ItemKind::HeldForFolder`, also `.cmdr-temp-*`) is an aside whose replacement is a
+  folder a synchronize run copies in several calls. While that's its kind, the folder isn't complete: the run records it
+  as a `VolumeAside` once it is, before it removes anything, and a crash between the two lines leaves both, of which the
+  `VolumeAside` decides (`without_superseded`). So the sweep moves a FOLDER it finds at the name to ` (unfinished)`,
+  puts the file back, and raises `leftovers-kept` (`KeptLeftover::ReplacementUndone`). Anything else at the name is
+  someone else's, and the aside's rule below holds.
 - **An aside** (`.cmdr-temp-*`) holds bytes that were ALREADY the user's, renamed out of the way so a replacement could
   take their name. It goes back to its own name when that name is free; it is removed ONLY when the replacement is
   provably complete, which for `FileAside` means a regular file of exactly the recorded size; in every other case its

@@ -20,6 +20,7 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 1,
+            "keptAside": [],
             "leftOut": null,
             "lockedKept": null,
             "metadataLeftBehind": null,

@@ -156,10 +156,25 @@ async fn first_locked_file(
     if !crate::local_disk::ASKS_ABOUT_LOCKS {
         return None;
     }
+    first_locked_path(volume, state, batch.iter().map(|entry| entry.path.clone())).await
+}
+
+/// [`first_locked_file`] among `paths`, for a caller that deletes them one by one.
+pub(crate) async fn first_locked_path(
+    volume: &Arc<dyn Volume>,
+    state: &Arc<WriteOperationState>,
+    paths: impl IntoIterator<Item = AppPathBuf>,
+) -> Option<AppPathBuf> {
+    if !crate::local_disk::ASKS_ABOUT_LOCKS {
+        return None;
+    }
     let root = volume.local_path()?;
-    let paths: Vec<(AppPathBuf, std::path::PathBuf)> = batch
-        .iter()
-        .filter_map(|entry| Some((entry.path.clone(), crate::wire_paths::os_key_under(&root, &entry.path)?)))
+    let paths: Vec<(AppPathBuf, std::path::PathBuf)> = paths
+        .into_iter()
+        .filter_map(|path| {
+            let native = crate::wire_paths::os_key_under(&root, &path)?;
+            Some((path, native))
+        })
         .collect();
     // On the worker pool: a `stat`, which a dead share can hold for a long time.
     state
@@ -192,6 +207,44 @@ fn record_deleted_leaf(state: &Arc<WriteOperationState>, volume_id: &str, entry:
         false,
         cmdr_operation_log::types::ItemOutcome::Done,
     );
+}
+
+/// Deletes the file or link at `at`, which the caller just read as `entry` and matched, waiting
+/// out an outage, and journals it as deleted from `named`: a synchronize run deletes a replaced
+/// entry where it set it aside, and the person knows it by its own name.
+///
+/// # Errors
+///
+/// What stopped it, named as `named`.
+pub(crate) async fn delete_checked_file(
+    volume: &Arc<dyn Volume>,
+    volume_id: &str,
+    state: &Arc<WriteOperationState>,
+    at: &AppPath,
+    named: &AppPath,
+    entry: &cmdr_fs::entry::FileEntry,
+) -> Result<(), WriteOperationError> {
+    let listed = Listed {
+        kind: EntryKind::of(entry),
+        size: entry.size,
+    };
+    match delete_entry(volume, state, at, listed, None).await {
+        Ok(Removed::Deleted) => super::super::journal::record_volume_leaf(
+            state.scope(),
+            cmdr_operation_log::types::EntryType::File,
+            volume_id,
+            named,
+            None,
+            entry.size.and_then(|size| i64::try_from(size).ok()),
+            None,
+            false,
+            cmdr_operation_log::types::ItemOutcome::Done,
+        ),
+        // Someone else took it: what the step wanted holds, and this run removed nothing.
+        Ok(Removed::AlreadyGone) => {}
+        Err(stop) => return Err(stop.into_error(named, volume.as_ref())),
+    }
+    Ok(())
 }
 
 /// Emits `write-cancelled` when `result` is `Err(Cancelled)`. Use this after
@@ -722,6 +775,7 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         attribute_skips: None,
         left_out: None,
         skip_reasons: Vec::new(),
+        kept_aside: Vec::new(),
     });
 
     Ok(())

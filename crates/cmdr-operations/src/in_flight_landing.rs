@@ -17,7 +17,7 @@ use super::{
 ///
 /// ❗ That order is the guarantee. A crash between the two lines leaves both,
 /// and the sweep settles a path recorded under both by the landing
-/// (`in_flight_sweep.rs::without_superseded_temps`); the other order has a
+/// (`in_flight_sweep.rs::without_superseded`); the other order has a
 /// moment where only the `Temp` record, which the sweep deletes, is on disk.
 ///
 /// Hands back the landing's record for the caller to settle

@@ -322,6 +322,10 @@ pub(super) fn next_available_name(path: &Path, claimed: &ClaimedNames) -> PathBu
 /// ` (N)` duplicate convention doesn't.
 const RECOVERED_SUFFIX: &str = " (recovered)";
 
+/// The suffix a folder that landed only in part wears once the entry it was replacing took its
+/// name back. English in every locale, as [`RECOVERED_SUFFIX`] is.
+const UNFINISHED_SUFFIX: &str = " (unfinished)";
+
 /// Whether `leaf` is a name a rescue chose (` (recovered)`, with or without
 /// the ` (N)` series after it), so the safety oracle can tell an engine-chosen
 /// name from the user's without restating the suffix.
@@ -380,6 +384,16 @@ pub(super) fn recovered_sibling_app(orig: &AppPath) -> Option<AppPathBuf> {
         None => format!("cmdr{RECOVERED_SUFFIX}"),
     };
     ListedFolder::new(parent)
+        .join(&AppName::from_listed_text(&name).ok()?)
+        .ok()
+}
+
+/// The name beside `orig` for the folder that landed there only in part. A folder has no
+/// extension, so the suffix goes at the end: `/dir/v1.2` keeps its part as
+/// `/dir/v1.2 (unfinished)`. `None` as [`recovered_sibling_app`].
+pub(super) fn unfinished_sibling_app(orig: &AppPath) -> Option<AppPathBuf> {
+    let name = format!("{}{UNFINISHED_SUFFIX}", spelled(orig.file_name()?));
+    ListedFolder::new(orig.parent().unwrap_or(orig))
         .join(&AppName::from_listed_text(&name).ok()?)
         .ok()
 }

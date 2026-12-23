@@ -302,6 +302,7 @@ impl crate::Operations {
                                     attribute_skips: None,
                                     left_out: None,
                                     skip_reasons,
+                                    kept_aside: Vec::new(),
                                 });
                                 ExecutionStatus::Done
                             }
@@ -375,6 +376,7 @@ impl crate::Operations {
                                     attribute_skips: None,
                                     left_out: None,
                                     skip_reasons,
+                                    kept_aside: Vec::new(),
                                 });
                                 ExecutionStatus::Done
                             }
