@@ -148,6 +148,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
       notRollbackableReason: null,
       rollsBackOpId: null,
       inverseOpId: null,
+      nothingRolledBack: false,
       sourceVolumeId: 'mtp-1',
       destVolumeId: null,
       startedAt: 0,

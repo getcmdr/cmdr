@@ -90,6 +90,7 @@ function journalRow(over: Partial<JournalRow> = {}): JournalRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: 'inv-1',
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: null,
     startedAt: 1_700_000_000,

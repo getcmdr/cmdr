@@ -133,10 +133,15 @@ pub struct OperationRow {
     ///
     /// Not a stored column: every reader resolves it through the partial
     /// `operations_rolls_back` index right after mapping (see
-    /// [`fill_inverse_op_ids`]), so no reader can hand out a `None` that means
+    /// [`fill_from_inverses`]), so no reader can hand out a `None` that means
     /// "I didn't look". While the row reads `rolling_back` this is the id of the
     /// live reversal, which is how the history dialog offers it Pause and Cancel.
     pub inverse_op_id: Option<String>,
+    /// The row reads `partially_rolled_back`, yet no rollback of it has brought a
+    /// single item back: every one was skipped or left out. The state stays, since it
+    /// admits another try, but calling it "partly rolled back" would be untrue. `false`
+    /// in every other state. Resolved like [`Self::inverse_op_id`], not a column.
+    pub nothing_rolled_back: bool,
     pub source_volume_id: Option<String>,
     pub dest_volume_id: Option<String>,
     pub started_at: i64,
@@ -321,9 +326,10 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
             "not_rollbackable_reason",
         )?,
         rolls_back_op_id: row.get(7)?,
-        // Resolved by `fill_inverse_op_ids` once the query has drained: the mapper
+        // Resolved by `fill_from_inverses` once the query has drained: the mapper
         // holds a `Row`, not the connection it came from.
         inverse_op_id: None,
+        nothing_rolled_back: false,
         source_volume_id: row.get(8)?,
         dest_volume_id: row.get(9)?,
         started_at: row.get(10)?,
@@ -337,10 +343,11 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
     })
 }
 
-/// Fill [`OperationRow::inverse_op_id`] on rows that have already been mapped.
+/// Fill [`OperationRow::inverse_op_id`] and [`OperationRow::nothing_rolled_back`] on rows
+/// that have already been mapped.
 ///
-/// **Call this from every reader that hands an `OperationRow` out.** The field is
-/// the only one the mapper can't populate (it needs the connection, and the
+/// **Call this from every reader that hands an `OperationRow` out.** The two are the
+/// only fields the mapper can't populate (they need the connection, and the
 /// query it belongs to is still draining the one statement cache at that point),
 /// so leaving it out is how a caller would learn "nothing reverses this" from a
 /// reader that simply never asked.
@@ -349,7 +356,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
 /// partial `operations_rolls_back` index. Newest wins, matching
 /// [`read_inverse_op`]: an operation reversed, stopped midway, and reversed again
 /// has several inverses, and the live one is the last.
-pub(super) fn fill_inverse_op_ids(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
+pub(super) fn fill_from_inverses(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -360,8 +367,38 @@ pub(super) fn fill_inverse_op_ids(conn: &Connection, rows: &mut [OperationRow]) 
         row.inverse_op_id = stmt
             .query_row(rusqlite::params![row.op_id], |r| r.get::<_, String>(0))
             .optional()?;
+        row.nothing_rolled_back =
+            row.rollback_state == RollbackState::PartiallyRolledBack && !brought_anything_back(conn, &row.op_id)?;
     }
     Ok(())
+}
+
+/// [`brought_anything_back`]'s query (binds `?2` = `done`, `?3` = `interrupted`).
+const BROUGHT_ANYTHING_BACK_SQL: &str = "SELECT \
+     EXISTS (SELECT 1 FROM operation_tree_dirs \
+         WHERE op_id = ?1 AND parent_dir_id IS NULL AND units_rolled_back > 0) \
+     OR EXISTS (SELECT 1 FROM operations o WHERE o.rolls_back_op_id = ?1 AND (o.items_done > 0 \
+         OR (o.search_coverage_reason = ?3 \
+             AND EXISTS (SELECT 1 FROM operation_items i WHERE i.op_id = o.op_id AND i.outcome = ?2))))";
+
+/// Whether any rollback of `op_id` brought an item back, in the units a person counts (a
+/// leftover folder an undo swept away isn't one, `rollback.rs::credits_progress`).
+///
+/// ❗ Every row of a history page may ask, so it never reads an operation's items to learn
+/// "none": the tree summary's volume-root rows (a handful, exact with the outcomes
+/// themselves) or an inverse's own count answers. Only an inverse a crash cut off, whose
+/// count was never written, has its rows looked at, and that stops at the first hit. Pinned
+/// by `whether_anything_came_back_stays_flat_as_the_operation_grows`.
+fn brought_anything_back(conn: &Connection, op_id: &str) -> Result<bool, OperationLogStoreError> {
+    let hit = conn.prepare_cached(BROUGHT_ANYTHING_BACK_SQL)?.query_row(
+        rusqlite::params![
+            op_id,
+            ItemOutcome::Done.as_token(),
+            SearchCoverageReason::Interrupted.as_token()
+        ],
+        |row| row.get::<_, bool>(0),
+    )?;
+    Ok(hit)
 }
 
 /// Read one operation header by id, or `None` if absent.
@@ -375,7 +412,7 @@ pub fn read_operation(conn: &Connection, op_id: &str) -> Result<Option<Operation
             None => return Ok(None),
         }
     };
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out.pop())
 }
 
@@ -391,7 +428,7 @@ pub fn recent_operations(conn: &Connection, limit: u32) -> Result<Vec<OperationR
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
@@ -659,7 +696,7 @@ pub(crate) fn ops_in_rolling_back(conn: &Connection) -> Result<Vec<OperationRow>
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
@@ -711,7 +748,7 @@ pub fn read_inverse_op(
             None => return Ok(None),
         }
     };
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out.pop())
 }
 

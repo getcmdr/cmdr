@@ -170,7 +170,10 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
   journaled as still running with the engine holding nothing, is `unknown`, ❌ never "running".
   - **Decision: `rollbackState` comes from the journal only**, and reads `pending` until the journal holds the op's
     ending (the writer thread finalizes after the terminal event), `notJournaled` when the journal never recorded it.
-    Why: invariant 9, a verdict from `plan_reversibility` or the journal, never a guess from the event.
+    Why: invariant 9, a verdict from `plan_reversibility` or the journal, never a guess from the event. A
+    `partiallyRolledBack` operation none of whose items came back also says `nothingRolledBack: true`, here and on the
+    rows of `operations_list` and `operations_get` (which carry it always), and `operations_rollback`'s `dryRun` doesn't
+    call the next try "the rest".
   - **The wait.** Subscribe first, read, then `select!` over the signal (bounded by the deadline) and the call's Stop;
     each wake re-reads once. It returns when the op settles, is unknown, is paused, or parks on a question
     (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, the engine's armed slots), with `waited` only when

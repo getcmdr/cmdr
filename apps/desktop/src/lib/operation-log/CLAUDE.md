@@ -30,8 +30,9 @@ and the tree itself are `crates/cmdr-operation-log/CLAUDE.md`.
   it, so a plain press behaves exactly like a whole-operation rollback.
 - **The action bar offers a press on exactly the states `check_rollbackable` admits** (`rollbackAction` over
   `rowRollbackAction`): `rollbackable` says "Roll back selected (N)" (or "Roll back" at 0 of 0 or with no tree), and
-  `partiallyRolledBack` says "Roll back the rest" until narrowed. ❌ Never widen it, ❌ never word the rest as a fresh
-  rollback, and ❌ never a dead end at 0 of 0. Why the re-entry is safe: `DETAILS.md`.
+  `partiallyRolledBack` says "Roll back the rest" until narrowed, unless `nothingRolledBack`: then nothing came back, so
+  it reads and offers what a fresh one does. ❌ Never widen it, ❌ never word the rest as a fresh rollback, and ❌ never
+  a dead end at 0 of 0. Why the re-entry is safe: `DETAILS.md`.
 - **Roll back dispatches and lets go. ❌ Don't grow a progress dialog here.** The status corner and the queue own the
   reversal; `RollbackControls` are the queue's own commands.
 - **The controls command the REVERSAL, on `inverseOpId`, ❌ never the operation's `opId`.** Which control shows follows

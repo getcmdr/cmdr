@@ -195,6 +195,7 @@ fn row(id: &str) -> Value {
         "notRollbackableReason": op.rollback.1,
         "rollsBackOpId": null,
         "inverseOpId": null,
+        "nothingRolledBack": false,
         "sourceVolumeId": "root",
         "destVolumeId": "root",
         "startedAt": op.started_at,

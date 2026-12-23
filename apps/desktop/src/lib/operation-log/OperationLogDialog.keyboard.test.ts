@@ -78,6 +78,7 @@ function opRow(opId: string): OperationRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: null,
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: null,
     startedAt: 1_700_000_000,

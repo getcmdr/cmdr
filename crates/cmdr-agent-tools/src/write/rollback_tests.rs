@@ -251,6 +251,12 @@ async fn a_copy_whose_original_is_gone_is_kept_because_it_is_the_only_one_left()
         "the only copy now",
         "undoing the copy would have deleted the only one"
     );
+
+    // Nothing came back, so the next try isn't "the rest".
+    let again = operations_rollback(&rig.host, &agent_call(), &json!({ "operationId": id, "dryRun": true }))
+        .await
+        .expect("a plan");
+    assert_eq!(again["wouldRollBack"]["picksUpTheRest"], false, "{again}");
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

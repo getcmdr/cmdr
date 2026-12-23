@@ -239,6 +239,10 @@ async fn a_reversal_stopped_after_it_removed_something_lands_partly_rolled_back(
         RollbackState::PartiallyRolledBack,
         "the row a reopened history dialog reads says so too"
     );
+    assert!(
+        !rig.read_op("op").nothing_rolled_back,
+        "something came back before the stop"
+    );
 
     // What it didn't reach is still on disk, so finishing has something to do.
     assert!(removed(&dst, count).await < count);
