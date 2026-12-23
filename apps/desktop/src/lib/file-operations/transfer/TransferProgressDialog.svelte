@@ -720,6 +720,9 @@
             {tString('fileOperations.transferProgress.titleRemovingOriginals')}
         {:else if operationType === 'tag'}
             {tString('fileOperations.transferProgress.titleActiveTagRename')}
+        {:else if operationType === 'archive_edit'}
+            <!-- The queue row's own words: `titleActive` knows no archive edit, and its fallback says "Moving to trash". -->
+            {tString('queue.row.label', { type: 'archive_edit' })}
         {:else}
             {tString('fileOperations.transferProgress.titleActive', { gerund: gerundKind })}
         {/if}

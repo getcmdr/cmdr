@@ -232,8 +232,8 @@ describe('TransferProgressDialog, adopting a REVERSAL', () => {
   })
 })
 
-describe('An adopted archive edit that is still looking its files over', () => {
-  it('has a title that says what the files are looked over for, as every other scanning operation does', async () => {
+describe('An adopted archive edit', () => {
+  it('has a title that says what the files are looked over for while it scans, as every other operation does', async () => {
     const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
     for (const cb of [...progressCbs]) {
       cb({
@@ -250,6 +250,28 @@ describe('An adopted archive edit that is still looking its files over', () => {
     await flushPromises()
 
     expect(target.querySelector('h2')?.textContent.trim()).toBe('Verifying before editing the archive…')
+
+    void unmount(component)
+    target.remove()
+  })
+
+  it('names the edit once the rewrite runs, and never says the files go to the trash', async () => {
+    const { component, target } = await mountAdopted({ operationType: 'archive_edit' })
+    for (const cb of [...progressCbs]) {
+      cb({
+        operationId: ADOPTED,
+        operationType: 'archive_edit',
+        phase: 'copying',
+        currentFile: null,
+        filesDone: 3,
+        filesTotal: 10,
+        bytesDone: 30,
+        bytesTotal: 100,
+      })
+    }
+    await flushPromises()
+
+    expect(target.querySelector('h2')?.textContent.trim()).toBe('Editing archive')
 
     void unmount(component)
     target.remove()
