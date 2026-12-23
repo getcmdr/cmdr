@@ -552,7 +552,7 @@ pub(super) fn privacy_fixture_for_test(redaction: &RedactionContext) -> Vec<Diag
         recent_listing_error_count: 5,
         recent_listing_failures: vec![capture_listing_failure(&RecentListingError {
             at_unix_ms: 1_800_000_000_000,
-            listing_id: "listing-1".to_string(),
+            listing_id: cmdr_listing::testing::test_listing_id("listing-1"),
             volume_id: "smb-private-host-private-share-0123456789abcdef".to_string(),
             path: PRIVACY_TEST_RAW_PATH.to_string(),
             message: PRIVACY_TEST_EXTERNAL_PROSE.to_string(),

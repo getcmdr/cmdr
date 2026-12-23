@@ -116,13 +116,13 @@ fn windows_event_paths_cross_back_to_the_app_spelling() {
 fn a_rename_above_a_watched_folder_goes_through_once_the_write_releases_the_watch() {
     use crate::file_system::watcher::{has_os_stream, release_with, start_watching, stop_watching, watch_for_real};
     use crate::test_support::TestDir;
-    use cmdr_fs::testing::unique_test_id;
+    use cmdr_listing::testing::unique_listing_id;
 
     let scratch = TestDir::new("release-rename-above");
     let parent = scratch.join("parent");
     let shown = parent.join("shown");
     std::fs::create_dir_all(&shown).expect("mkdir");
-    let id = unique_test_id("release-rename-above");
+    let id = unique_listing_id("release-rename-above");
     watch_for_real(&id);
     start_watching(&id, &shown).expect("arm a real watch");
     assert!(has_os_stream(&id));

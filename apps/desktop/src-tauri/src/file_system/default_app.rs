@@ -167,15 +167,12 @@ fn paths_reach_other_apps(id: &str) -> bool {
 
 /// [`paths_reach_other_apps`] for the volume a listing reads through, the question
 /// an "Open with" click asks (`menu/open_with/mod.rs::launch_with`): the menu knows the
-/// pane's listing, not its volume. An empty id or a listing that's gone answers
+/// pane's listing, not its volume. No listing, or one that's gone, answers
 /// `true`, leaving the launch to go ahead as it always did. macOS and Windows, like "Open with".
 #[cfg(any(target_os = "macos", target_os = "windows"))]
-pub(crate) fn listing_paths_reach_other_apps(listing_id: &str) -> bool {
-    if listing_id.is_empty() {
-        return true;
-    }
-    crate::listing_host::listings()
-        .location(&cmdr_listing::ListingId::new(listing_id.to_string()))
+pub(crate) fn listing_paths_reach_other_apps(listing_id: Option<&cmdr_listing::ListingId>) -> bool {
+    listing_id
+        .and_then(|id| crate::listing_host::listings().location(id))
         .is_none_or(|(volume_id, _)| paths_reach_other_apps(volume_id.as_str()))
 }
 

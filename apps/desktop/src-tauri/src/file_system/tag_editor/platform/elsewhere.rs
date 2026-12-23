@@ -3,6 +3,7 @@
 
 use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::entry::TagRef;
+use cmdr_listing::ListingId;
 
 use super::super::{
     TagEditRefusal, TagEditReply, TagEditRequest, TagRenameCountRefusal, TagsOnSelection, writer_edits,
@@ -24,7 +25,7 @@ impl From<SpotlightRefusal> for TagRenameCountRefusal {
 }
 
 /// The `get_tags_on_selection` command. No item here carries a tag.
-pub(crate) async fn summarize_for_command(_listing_id: String, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
+pub(crate) async fn summarize_for_command(_listing_id: ListingId, paths: Vec<String>) -> TimedOut<TagsOnSelection> {
     TimedOut {
         data: TagsOnSelection {
             item_count: u32::try_from(paths.len()).unwrap_or(u32::MAX),
@@ -42,7 +43,7 @@ pub(crate) async fn summarize_for_command(_listing_id: String, paths: Vec<String
 /// The first edit whose name can't be written, or whose color isn't one of Finder's.
 pub(crate) async fn edit_for_command(
     _app: tauri::AppHandle,
-    _listing_id: String,
+    _listing_id: ListingId,
     _paths: Vec<String>,
     edits: Vec<TagEditRequest>,
 ) -> Result<TimedOut<TagEditReply>, TagEditRefusal> {

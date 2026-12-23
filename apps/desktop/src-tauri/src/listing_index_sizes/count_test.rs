@@ -11,7 +11,7 @@ use crate::file_system::volume::Volume;
 use crate::test_support::TestDir;
 use cmdr_fs::entry::FileEntry;
 use cmdr_listing::IndexSizes;
-use cmdr_listing::testing::{TestListing, TestListingGuard};
+use cmdr_listing::testing::{TestListing, TestListingGuard, test_listing_id};
 use cmdr_local::LocalVolume;
 
 const DIR: &str = "/data";
@@ -97,7 +97,7 @@ fn a_count_walks_every_folder_row_without_an_exact_size() {
         ],
     );
 
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("listing is cached");
+    let plan = plan(listing.id(), false, None, |_| false).expect("listing is cached");
 
     assert_eq!(
         paths(&plan),
@@ -114,14 +114,8 @@ fn space_on_a_folder_counts_just_that_folder_and_never_one_already_exact() {
         vec![sized("/data/known", 9, true), folder("/data/other")],
     );
 
-    let exact = plan(listing.id().as_str(), false, Some(&["/data/known".to_string()]), |_| {
-        false
-    })
-    .expect("cached");
-    let other = plan(listing.id().as_str(), false, Some(&["/data/other".to_string()]), |_| {
-        false
-    })
-    .expect("cached");
+    let exact = plan(listing.id(), false, Some(&["/data/known".to_string()]), |_| false).expect("cached");
+    let other = plan(listing.id(), false, Some(&["/data/other".to_string()]), |_| false).expect("cached");
 
     assert!(
         exact.folders.is_empty(),
@@ -133,7 +127,7 @@ fn space_on_a_folder_counts_just_that_folder_and_never_one_already_exact() {
 #[test]
 fn a_gone_listing_is_refused() {
     assert_eq!(
-        plan("no-such-listing", false, None, |_| false),
+        plan(&test_listing_id("no-such-listing"), false, None, |_| false),
         Err(CountFolderSizesError::Gone {
             listing_id: "no-such-listing".to_string()
         })
@@ -147,7 +141,7 @@ fn on_an_indexed_volume_only_folders_the_index_says_nothing_about_are_walked() {
         vec![sized("/data/scanning", 9, false), folder("/data/excluded")],
     );
 
-    let plan = plan(listing.id().as_str(), false, None, |_| true).expect("listing is cached");
+    let plan = plan(listing.id(), false, None, |_| true).expect("listing is cached");
 
     assert_eq!(
         paths(&plan),
@@ -160,9 +154,9 @@ fn on_an_indexed_volume_only_folders_the_index_says_nothing_about_are_walked() {
 async fn each_folder_lands_with_its_exact_size_in_the_cache_and_the_pane() {
     let listing = pane("count-run", rows());
     let (events, sink) = collect();
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
 
-    let outcome = count_with(listing.id().as_str(), plan, volume(), &sink).await;
+    let outcome = count_with(listing.id(), plan, volume(), &sink).await;
 
     assert_eq!(outcome.counted, 2);
     assert_eq!(outcome.unreadable, 0);
@@ -209,7 +203,7 @@ async fn a_folder_the_disk_cant_read_goes_back_to_what_it_showed_and_is_reported
         ])
         .insert(crate::listing_host::listings(), "count-unreadable");
     let (_events, sink) = collect();
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
     // Rooted where the rows are: a POSIX `/` root names no folder on Windows, where every
     // local volume has a drive or UNC root.
     let local: Arc<dyn Volume> = Arc::new(LocalVolume::local_folder(
@@ -218,7 +212,7 @@ async fn a_folder_the_disk_cant_read_goes_back_to_what_it_showed_and_is_reported
         crate::volume_host::host(),
     ));
 
-    let outcome = count_with(listing.id().as_str(), plan, local, &sink).await;
+    let outcome = count_with(listing.id(), plan, local, &sink).await;
 
     assert_eq!(
         (outcome.counted, outcome.unreadable),
@@ -242,7 +236,7 @@ async fn a_folder_the_disk_cant_read_goes_back_to_what_it_showed_and_is_reported
 #[tokio::test]
 async fn a_count_stops_when_its_pane_moves_on() {
     let listing = pane("count-gone", rows());
-    let id = listing.id().to_string();
+    let id = listing.id().clone();
     let plan = plan(&id, false, None, |_| false).expect("cached");
     drop(listing);
     let (events, sink) = collect();
@@ -258,17 +252,17 @@ async fn a_count_stops_when_its_pane_moves_on() {
 #[tokio::test]
 async fn a_cancelled_count_stops_and_says_so() {
     let listing = pane("count-cancel", rows());
-    let listing_id = listing.id().to_string();
+    let listing_id = listing.id().clone();
     let sink = move |_: ListingIndexSizesChanged| {
         cancel(&listing_id);
     };
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
 
-    let outcome = count_with(listing.id().as_str(), plan, volume(), &sink).await;
+    let outcome = count_with(listing.id(), plan, volume(), &sink).await;
 
     assert!(outcome.cancelled);
     assert!(outcome.counted < 2, "it stopped before the end");
-    assert!(!cancel(listing.id().as_str()), "a stopped count is no longer running");
+    assert!(!cancel(listing.id()), "a stopped count is no longer running");
 }
 
 #[tokio::test]
@@ -278,9 +272,9 @@ async fn a_stopped_lower_bound_on_an_indexed_volume_stays_retryable() {
     let listing = pane("count-retry", vec![folder("/data/photos")]);
     let (_events, sink) = collect();
     let only = ["/data/photos".to_string()];
-    let first = plan(listing.id().as_str(), false, Some(&only), |_| true).expect("cached");
+    let first = plan(listing.id(), false, Some(&only), |_| true).expect("cached");
     assert_eq!(paths(&first), vec!["/data/photos"], "no size yet: ours to count");
-    let ran = count_with(listing.id().as_str(), first, volume(), &sink).await;
+    let ran = count_with(listing.id(), first, volume(), &sink).await;
     assert_eq!(ran.counted, 1);
     // Leave a lower bound on the row, as a stopped walk does.
     let row = listing
@@ -297,7 +291,7 @@ async fn a_stopped_lower_bound_on_an_indexed_volume_stays_retryable() {
         .update_index_sizes(listing.id(), &[("/data/photos".to_string(), lower_bound)])
         .expect("the listing is cached");
 
-    let again = plan(listing.id().as_str(), false, Some(&only), |_| true).expect("cached");
+    let again = plan(listing.id(), false, Some(&only), |_| true).expect("cached");
 
     assert_eq!(
         paths(&again),
@@ -317,8 +311,8 @@ async fn a_long_walk_shows_the_hourglass_on_its_folder_and_on_the_ones_waiting_t
         vec![folder("/data/slow"), sized("/data/next", 3, false)],
     );
     let (events, sink) = collect();
-    let plan = plan(listing.id().as_str(), false, None, |_| false).expect("cached");
-    let id = listing.id().to_string();
+    let plan = plan(listing.id(), false, None, |_| false).expect("cached");
+    let id = listing.id().clone();
     let wedged: Arc<dyn Volume> = Arc::new(WedgedVolume::new("wedged"));
     // Esc completes the UI wait; the owned backend worker stays parked until
     // this test's runtime shuts down, because this volume never returns from I/O.
@@ -343,7 +337,7 @@ async fn a_long_walk_shows_the_hourglass_on_its_folder_and_on_the_ones_waiting_t
     })
     .await;
 
-    assert!(cancel(listing.id().as_str()), "Esc finds the running count");
+    assert!(cancel(listing.id()), "Esc finds the running count");
     let outcome = count.await.expect("the count task ends");
     assert!(outcome.cancelled);
     let rows = listing.entries();

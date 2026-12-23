@@ -4,6 +4,7 @@
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::deadline::TimedOut;
 use cmdr_fs::volume::VolumeId;
+use cmdr_listing::ListingId;
 
 const NOTHING_TO_DO: TimedOut<()> = TimedOut {
     data: (),
@@ -21,7 +22,7 @@ pub async fn read_chunk(_volume_id: &str, _paths: Vec<String>) -> Vec<(String, V
 }
 
 /// The `enrich_tags` command. A row off macOS holds no tags to read.
-pub async fn enrich_listing(_listing_id: String, _paths: Vec<String>) -> TimedOut<()> {
+pub async fn enrich_listing(_listing_id: ListingId, _paths: Vec<String>) -> TimedOut<()> {
     NOTHING_TO_DO
 }
 
@@ -31,7 +32,7 @@ pub fn refresh_rows(_volume_id: &VolumeId, _parent: &AppPath, _paths: Vec<AppPat
 /// The `toggle_tags` command. No tags to toggle.
 pub async fn toggle_for_command(
     _app: tauri::AppHandle,
-    _listing_id: String,
+    _listing_id: ListingId,
     _paths: Vec<String>,
     _color: u8,
 ) -> TimedOut<()> {

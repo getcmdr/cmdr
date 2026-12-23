@@ -85,8 +85,7 @@ impl ListingHost for AppListings {
         // in-memory read: a `statfs` here would land in the middle of every
         // recursive scan walk. `watcher::coverage_for_watched_path` is where the
         // network-mount question is actually asked.
-        let listing_ids: Vec<String> = listings.into_iter().map(|id| id.as_str().to_string()).collect();
-        crate::file_system::watcher::coverage_for_listings(&listing_ids)
+        crate::file_system::watcher::coverage_for_listings(&listings)
     }
 
     fn sort_listing(&self, entries: &mut [FileEntry]) {

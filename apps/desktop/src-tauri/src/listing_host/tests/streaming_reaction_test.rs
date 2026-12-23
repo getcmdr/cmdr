@@ -36,7 +36,8 @@ use cmdr_fs::volume::{
 };
 use cmdr_listing::host::{ListingEnd, ListingEvents, ListingOverlay};
 use cmdr_listing::testing::{
-    SpelledVolume, StreamingListingState, TestEngine, TestEngineBuilder, TestListingGuard, request, unique_listing_id,
+    SpelledVolume, StreamingListingState, TestEngine, TestEngineBuilder, TestListingGuard, request, test_listing_id,
+    unique_listing_id,
 };
 use cmdr_listing::{DirectoryDiffBatch, ListingId, StalledOn};
 
@@ -75,7 +76,7 @@ impl RecordingEffects {
 impl ListingEndEffects for Arc<RecordingEffects> {
     fn record_recent_error(
         &self,
-        _listing_id: &str,
+        _listing_id: &ListingId,
         _volume_id: &VolumeId,
         _path: &AppPath,
         _message: &str,
@@ -1066,7 +1067,7 @@ async fn an_empty_icloud_root_reads_as_restricted_yet_clears_the_path() {
 fn a_progress_tick_carries_its_phase_to_the_wire() {
     let wire = Arc::new(WireCollector::default());
     let reaction = TauriListingEvents::with(Arc::clone(&wire), Arc::new(RecordingEffects::default()));
-    let id = ListingId::new("phase-tick");
+    let id = test_listing_id("phase-tick");
     let loading = ListingPhase::LoadingIndex {
         done_bytes: 48,
         total_bytes: 312,
@@ -1107,7 +1108,7 @@ fn a_stall_on_a_cloud_only_archive_names_the_download_for_the_pane() {
         bytes: 3_000_000_000,
     };
 
-    let event = stalled_event("pane-1", StalledOn::Drive, Some(&zip), Some(home));
+    let event = stalled_event(&test_listing_id("pane-1"), StalledOn::Drive, Some(&zip), Some(home));
 
     assert_eq!(
         event.cloud_download,
@@ -1118,7 +1119,7 @@ fn a_stall_on_a_cloud_only_archive_names_the_download_for_the_pane() {
         })
     );
     assert_eq!(
-        stalled_event("pane-1", StalledOn::Server, None, Some(home)).cloud_download,
+        stalled_event(&test_listing_id("pane-1"), StalledOn::Server, None, Some(home)).cloud_download,
         None
     );
 }

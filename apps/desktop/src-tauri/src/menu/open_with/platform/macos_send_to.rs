@@ -47,7 +47,7 @@ pub(crate) fn handle_send_to_pick(app: &AppHandle<tauri::Wry>, id: &str) -> bool
         return true;
     }
     let target = OpenWithTarget::app(app_path);
-    if launch_with(app, &rows, target.clone(), &listing_id) != Launch::Not {
+    if launch_with(app, &rows, target.clone(), listing_id.as_ref()) != Launch::Not {
         remember_pick(app, &target, PickedFrom::SendTo);
     }
     true

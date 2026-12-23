@@ -15,6 +15,7 @@ use crate::menu::{
     ContextMenuShortcuts, DetachWord, MenuState, SameKindTarget, build_context_menu, build_popup,
     detach_word_for_volume_id,
 };
+use cmdr_listing::ListingId;
 use cmdr_menu::context::ContextRow;
 use cmdr_menu::context::file::{FileMenuFacts, PaneFacts, TargetFacts};
 use cmdr_menu::context::popups::{
@@ -159,6 +160,13 @@ pub struct PaneContextMenuFacts {
     pub can_change_attributes: bool,
 }
 
+impl PaneContextMenuFacts {
+    /// The listing the menu goes up over, `None` for a virtual pane that has none.
+    pub(super) fn listing(&self) -> Option<ListingId> {
+        (!self.listing_id.is_empty()).then(|| ListingId::from_wire(self.listing_id.as_str()))
+    }
+}
+
 /// Shows the file context menu.
 #[allow(
     clippy::too_many_arguments,
@@ -185,6 +193,7 @@ pub async fn show_file_context_menu<R: Runtime>(
     on_main_thread(&handle, move || {
         let app = window.app_handle();
         crate::menu::page_context::note_native_popup(&app.state::<MenuState<R>>());
+        let listing_id = pane.listing();
 
         // The "primary" path drives single-file actions like "Copy 'filename'", Get info,
         // Quick look. `paths` carries the full selection that "Open with" and cloud actions
@@ -224,7 +233,7 @@ pub async fn show_file_context_menu<R: Runtime>(
                 if row == primary.as_path() {
                     Some(is_directory)
                 } else {
-                    crate::menu::open_with::listed_row_is_folder(&pane.listing_id, row)
+                    crate::menu::open_with::listed_row_is_folder(listing_id.as_ref()?, row)
                 }
             });
             let request = context_menu_facts::FactsRequest {
@@ -235,7 +244,7 @@ pub async fn show_file_context_menu<R: Runtime>(
                 is_icloud_drive,
                 can_share: pane.can_share,
                 can_tag: pane.can_tag,
-                listing_id: pane.listing_id.clone(),
+                listing_id: listing_id.clone(),
             };
             let quick = context_menu_facts::QuickFacts {
                 is_icloud_drive,
@@ -250,7 +259,7 @@ pub async fn show_file_context_menu<R: Runtime>(
             &path,
             &filename,
             context_paths,
-            &pane.listing_id,
+            listing_id,
         );
         let image_index = image_index_menu_state(&path);
 
@@ -610,13 +619,13 @@ pub(super) fn stash_file_context<R: Runtime>(
     path: &str,
     filename: &str,
     context_paths: Vec<String>,
-    listing_id: &str,
+    listing_id: Option<ListingId>,
 ) {
     let mut context = state.context.lock_ignore_poison();
     context.path = path.to_string();
     context.filename = filename.to_string();
     context.paths = context_paths;
-    context.listing_id = listing_id.to_string();
+    context.listing_id = listing_id;
     // The native menu fills both from the facts that answered in time, and later the live menu
     // from the ones that didn't; Windows' page menu fills the apps. Cleared first, so a click can
     // never reach the last menu's apps or provider actions.

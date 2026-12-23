@@ -135,7 +135,7 @@ pub async fn get_git_status_for_paths(repo_root: String, dir: String) -> TimedOu
 #[tauri::command]
 #[specta::specta]
 pub async fn fill_git_commit_counts(listing_id: String, paths: Vec<String>) {
-    commit_counts::fill(ListingId::new(listing_id), paths).await;
+    commit_counts::fill(ListingId::from_wire(listing_id), paths).await;
 }
 
 /// Starts counting every row of a `.git/commits/` listing short enough for Size
@@ -144,7 +144,7 @@ pub async fn fill_git_commit_counts(listing_id: String, paths: Vec<String>) {
 #[tauri::command]
 #[specta::specta]
 pub async fn count_all_git_commits(listing_id: String) -> CommitCountPass {
-    commit_counts::count_all(ListingId::new(listing_id))
+    commit_counts::count_all(ListingId::from_wire(listing_id))
 }
 
 #[cfg(test)]
