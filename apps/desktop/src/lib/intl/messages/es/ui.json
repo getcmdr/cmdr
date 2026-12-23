@@ -416,6 +416,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} se queda donde está.} one {{first} y {moreText} más se quedan donde están.} many {{first} y {moreText} más se quedan donde están.} other {{first} y {moreText} más se quedan donde están.}} En un movimiento así, los datos privados, los enlaces y el código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "ddd27f4"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} se queda donde está, y puede que haya más.} one {{first} y {moreText} más se quedan donde están, y puede que haya más.} many {{first} y {moreText} más se quedan donde están, y puede que haya más.} other {{first} y {moreText} más se quedan donde están, y puede que haya más.}} Cmdr no ha podido comprobarlo todo de antemano. En un movimiento así, los datos privados, los enlaces y el código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "d096f14"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Puede que algunos elementos se queden donde están. Cmdr no ha podido comprobarlo todo de antemano, y en un movimiento así, los datos privados, los enlaces y el código que se ejecuta por su cuenta no se mueven.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "c60b273"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Una carpeta o un archivo cuyo nombre ya está ocupado ahí se queda donde está.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"

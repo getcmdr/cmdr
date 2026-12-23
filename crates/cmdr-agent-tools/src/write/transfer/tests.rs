@@ -1054,6 +1054,7 @@ fn an_intent_that_undo_can_reverse_runs_requiring_it_and_a_policy_maps_to_its_an
         expected_sources: None,
         cautions: Vec::new(),
         carried,
+        leaves_behind: None,
         folders_merge: true,
         new_names: Vec::new(),
     };

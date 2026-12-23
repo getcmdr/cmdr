@@ -20,10 +20,10 @@ use cmdr_operation_log::types::{Initiator, OpKind, RollbackState};
 use cmdr_operations::host::OperationEventSink;
 use cmdr_operations::testing::{CollectorEventSink, TestOperations};
 use cmdr_operations::{ConflictResolution, SkipCause};
-use serde_json::json;
+use serde_json::{Value, json};
 
 use super::*;
-use crate::host::ContentGate;
+use crate::host::{ContentGate, leave_out_hook};
 use crate::test_support::agent_call;
 use crate::write::host_tests::{FsGate, local_fact, write_host_gated};
 use crate::write::transfer::tests::{agreed_call, done_row, names_in, refused, rig, rig_with_journal, roll_back};
@@ -180,6 +180,120 @@ async fn a_move_lands_on_an_in_memory_volume_with_both_policies() {
         landed.sort();
         assert_eq!(landed, expected, "{policy:?}");
         assert_eq!(source.exists(), source_stays, "{policy:?}");
+    }
+}
+
+// ============================================================================
+// What a move that copies leaves behind (#2276)
+// ============================================================================
+
+/// A host over `source`, and over `dest` where the move goes to another volume.
+fn host_between(
+    source: &Arc<InMemoryVolume>,
+    dest: Option<&Arc<InMemoryVolume>>,
+) -> (TestOperations, Host, Arc<CollectorEventSink>) {
+    let sink = Arc::new(CollectorEventSink::new());
+    let gate = Arc::new(FsGate::default()) as Arc<dyn ContentGate>;
+    let (factory_sink, hook) = (sink.clone(), leave_out_hook(gate.clone()));
+    let engine = TestOperations::with(|builder| {
+        builder
+            .operation_sinks(Box::new(move || factory_sink.clone() as Arc<dyn OperationEventSink>))
+            .protected_entries(hook)
+    });
+    let mut facts = vec![local_fact("mem", "/", true)];
+    engine.volumes().register("mem", Arc::clone(source) as Arc<dyn Volume>);
+    if let Some(dest) = dest {
+        facts.push(local_fact("other", "/", true));
+        engine.volumes().register("other", Arc::clone(dest) as Arc<dyn Volume>);
+    }
+    let host = write_host_gated(&engine, facts, None, Some(gate));
+    (engine, host, sink)
+}
+
+async fn seed(volume: &InMemoryVolume, files: &[&str]) {
+    for file in files {
+        let file = AppPath::from_normalized(file).expect("canonical");
+        volume
+            .create_directory_all(cmdr_fs::app_path::PathArithmetic::parent(file).expect("a folder"))
+            .await
+            .expect("a folder");
+        volume.create_file(file, b"x").await.expect("a file");
+    }
+}
+
+fn move_params(to: &str) -> Value {
+    json!({ "paths": ["/src/proj"], "volumeId": "mem", "destination": "/out", "destinationVolumeId": to })
+}
+
+/// With nobody to ask, the answer is the only one who says it: what a move between two volumes, or
+/// inside a bucket, will leave, in the dry run and again before the real one is over. It's
+/// information, so the move still runs, and leaves exactly that.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_that_copies_says_what_it_leaves_before_it_starts() {
+    for in_one_bucket in [true, false] {
+        let source = Arc::new(match in_one_bucket {
+            true => InMemoryVolume::new("mem").with_object_store_renames(),
+            false => InMemoryVolume::new("mem"),
+        });
+        seed(
+            &source,
+            &["/src/proj/a.txt", "/src/proj/.env", "/src/proj/deploy/secret.key"],
+        )
+        .await;
+        let other = (!in_one_bucket).then(|| Arc::new(InMemoryVolume::new("other")));
+        let dest = other.as_ref().unwrap_or(&source);
+        seed(dest, &["/out/already.txt"]).await;
+        let (_engine, host, sink) = host_between(&source, other.as_ref());
+        let mut params = move_params(if in_one_bucket { "mem" } else { "other" });
+        let stays = json!({
+            "items": [
+                { "path": "/src/proj/.env", "reason": { "kind": "protected" } },
+                { "path": "/src/proj/deploy/secret.key", "reason": { "kind": "protected" } },
+            ],
+            "total": 2,
+            "complete": true,
+        });
+
+        params["dryRun"] = json!(true);
+        let plan = move_items(&host, &agent_call(), &params).await.expect("a plan");
+        assert_eq!(plan["leavesBehind"], stays, "one bucket: {in_one_bucket}");
+        assert_eq!(plan["cautions"], json!([]), "it's no question of its own");
+
+        params["dryRun"] = json!(false);
+        let started = move_items(&host, &agent_call(), &params).await.expect("it starts");
+        assert_eq!(started["leavesBehind"], stays, "one bucket: {in_one_bucket}");
+        wait_until_async(WAIT, "the move to settle", || {
+            !sink.settled.lock().expect("no poison").is_empty()
+        })
+        .await;
+        for (file, stayed) in [("a.txt", false), (".env", true), ("deploy/secret.key", true)] {
+            let (from, to) = (format!("/src/proj/{file}"), format!("/out/proj/{file}"));
+            let exists = |volume: &Arc<InMemoryVolume>, path: &str| {
+                let (volume, path) = (Arc::clone(volume), cmdr_operations::testing::app_path_buf(path));
+                async move { volume.exists(&path).await }
+            };
+            assert_eq!(exists(&source, &from).await, stayed, "{from}");
+            assert_eq!(exists(dest, &to).await, !stayed, "{to}");
+        }
+    }
+}
+
+/// Everything moves, so there's nothing to say, and a move that renames says nothing either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_that_leaves_nothing_says_nothing_about_it() {
+    for renames_copy in [true, false] {
+        let source = Arc::new(match renames_copy {
+            true => InMemoryVolume::new("mem").with_object_store_renames(),
+            false => InMemoryVolume::new("mem"),
+        });
+        seed(&source, &["/src/proj/a.txt", "/out/already.txt"]).await;
+        let (_engine, host, _sink) = host_between(&source, None);
+        let mut params = move_params("mem");
+        params["dryRun"] = json!(true);
+
+        let plan = move_items(&host, &agent_call(), &params).await.expect("a plan");
+
+        assert_eq!(plan.get("leavesBehind"), None, "renames copy: {renames_copy}");
     }
 }
 

@@ -416,6 +416,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} sẽ nằm nguyên chỗ cũ.} other {{first} và {moreText} mục khác sẽ nằm nguyên chỗ cũ.}} Cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "ddd27f4"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} sẽ nằm nguyên chỗ cũ, và có thể còn mục khác nữa.} other {{first} và {moreText} mục khác sẽ nằm nguyên chỗ cũ, và có thể còn nhiều hơn.}} Cmdr không thể kiểm tra hết mọi thứ từ trước. Cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "d096f14"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Một số mục có thể nằm nguyên chỗ cũ. Cmdr không thể kiểm tra hết mọi thứ từ trước, và cách di chuyển này sẽ để lại dữ liệu riêng tư, liên kết mềm và mã tự chạy ở chỗ cũ.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "c60b273"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Thư mục hoặc tệp nào có tên đã được dùng ở đó sẽ nằm nguyên chỗ cũ.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"

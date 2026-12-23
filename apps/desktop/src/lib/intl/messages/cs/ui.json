@@ -416,6 +416,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {Položka {first} zůstane, kde je.} one {Položka {first} a {moreText} další zůstanou, kde jsou.} few {Položka {first} a {moreText} další zůstanou, kde jsou.} many {Položka {first} a {moreText} dalšího zůstanou, kde jsou.} other {Položka {first} a {moreText} dalších zůstanou, kde jsou.}} Při takovém přesunu zůstávají na původním místě soukromá data, odkazy a kód, který se spouští sám.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "ddd27f4"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {Položka {first} zůstane, kde je, a možná nebude jediná.} one {Položka {first} a {moreText} další zůstanou, kde jsou, a možná jich bude víc.} few {Položka {first} a {moreText} další zůstanou, kde jsou, a možná jich bude víc.} many {Položka {first} a {moreText} dalšího zůstanou, kde jsou, a možná jich bude víc.} other {Položka {first} a {moreText} dalších zůstanou, kde jsou, a možná jich bude víc.}} Cmdr nemohl všechno zkontrolovat předem. Při takovém přesunu zůstávají na původním místě soukromá data, odkazy a kód, který se spouští sám.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "d096f14"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Některé položky možná zůstanou, kde jsou. Cmdr nemohl všechno zkontrolovat předem a při takovém přesunu zůstávají na původním místě soukromá data, odkazy a kód, který se spouští sám.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "c60b273"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Složka nebo soubor, jehož název je tam už obsazený, zůstane, kde je.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"

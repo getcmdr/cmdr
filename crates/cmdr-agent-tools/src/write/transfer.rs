@@ -307,6 +307,7 @@ pub(super) async fn plan_up_to(
     let expected = fingerprint(engine, &volume_id, &source_paths, &sources).await?;
 
     let policy = request.on_conflict.map_or(ConflictResolution::Skip, OnConflict::policy);
+    let moving = (kind == TransferKind::Move).then(|| source_paths.clone());
     let mut intent = plan_reversibility(
         engine,
         kind.planned(),
@@ -322,6 +323,21 @@ pub(super) async fn plan_up_to(
     intent.cautions = cautions;
     intent.carried = carried;
     intent.folders_merge = folders_merge;
+    // What a move that copies leaves whatever anyone agrees to, for the question and the answer
+    // to say. Judged with the answers a yes would start it with: what the question asks to let
+    // through goes, so it's ❌ never named as staying.
+    if let (Some(moving), Some(destination)) = (moving, &intent.destination) {
+        let answers = answers_for(clash_answer(policy)?, &intent, true);
+        intent.leaves_behind = engine
+            .a_move_leaves_behind(
+                &intent.volume_id,
+                &moving,
+                (&destination.volume_id, &destination.path),
+                &answers,
+                cancel,
+            )
+            .await;
+    }
     Ok(Planned::Ready(Box::new(intent)))
 }
 
@@ -747,6 +763,7 @@ pub(super) async fn start_up_to(
         operation_id: started.operation_id,
         sources,
         reversibility: intent.reversibility,
+        leaves_behind: intent.leaves_behind,
     })
 }
 

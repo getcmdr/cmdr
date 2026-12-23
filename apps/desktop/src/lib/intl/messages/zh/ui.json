@@ -415,6 +415,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {“{first}”会留在原处。} other {“{first}”和另外 {moreText} 项会留在原处。}}这样的移动不会带走私密数据、链接和会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "ddd27f4"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {“{first}”会留在原处，可能还有其他项目。} other {“{first}”和另外 {moreText} 项会留在原处，可能还有更多。}}Cmdr 没能事先检查全部内容。这样的移动不会带走私密数据、链接和会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "d096f14"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "有些项目可能会留在原处。Cmdr 没能事先检查全部内容，而这样的移动不会带走私密数据、链接和会自动运行的代码。",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "c60b273"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "如果那里已经有同名的文件夹或文件，这个项目会留在原处。",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"

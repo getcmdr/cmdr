@@ -9612,6 +9612,11 @@ export type AskFacts =
        *  each with the item it's about.
        */
       cautions: PathWriteCautionNote[]
+      /**
+       *  What a move that copies (between two volumes, or in a bucket) will leave where it is,
+       *  `None` when it takes everything. The person only has to know it: a yes doesn't change it.
+       */
+      leavesBehind: PathWriteLeavesBehind | null
       // Whether undo can reverse all of it, as the engine says before it starts.
       undo: PathWriteUndo
     }
@@ -21153,6 +21158,22 @@ export type PathWriteItem = {
   folder: string
   // What a rename calls it: the new name, shown beside the old one. `None` for any other write.
   newName: string | null
+}
+
+/**
+ *  What a move leaves in its old place whoever agrees: private data, links, and what would start by
+ *  itself where it lands. One with nothing to say is `None` on the question.
+ */
+export type PathWriteLeavesBehind = {
+  /**
+   *  The first entry that stays, as a person reads the path. `None` when Cmdr found none before
+   *  it had to stop looking.
+   */
+  first: string | null
+  // How many more entries it found that stay.
+  more: number
+  // There was too much to look through, or a folder couldn't be read, so others may stay too.
+  mayBeMore: boolean
 }
 
 // Whether undo can reverse a write, as the question tells the person.

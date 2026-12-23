@@ -11,6 +11,7 @@ import type {
   PathWriteCaution,
   PathWriteCautionNote,
   PathWriteClash,
+  PathWriteLeavesBehind,
   PathWriteUndo,
   SettingValueFact,
 } from '#lib/ipc/bindings.js'
@@ -115,6 +116,16 @@ function cautionNote(caution: PathWriteCautionNote): string {
   })
 }
 
+/** What a move that copies leaves in its old place, or that Cmdr couldn't find out all of it. */
+function leavesBehindNote(left: PathWriteLeavesBehind): string {
+  if (left.first === null) return tString('ui.toolAsk.pathWrite.mayLeaveBehind')
+  return tString(left.mayBeMore ? 'ui.toolAsk.pathWrite.leavesBehindMaybeMore' : 'ui.toolAsk.pathWrite.leavesBehind', {
+    first: pathParam(left.first),
+    more: left.more,
+    moreText: formatInteger(left.more),
+  })
+}
+
 /** What a name already taken at the destination gets: folders merge, or (an agent's move on most routes) stay put. */
 function clashNote(onClash: PathWriteClash, foldersMerge: boolean): string {
   if (foldersMerge) {
@@ -145,6 +156,7 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
     destinationVolume,
     onClash,
     cautions,
+    leavesBehind,
     undo,
     foldersMerge,
   } = facts
@@ -165,6 +177,7 @@ function pathWriteSentence(facts: Extract<AskFacts, { kind: 'pathWrite' }>): Ask
   }
   // Each caution names the item it's about; the facts list those items first.
   const notes: string[] = cautions.map(cautionNote)
+  if (leavesBehind !== null) notes.push(leavesBehindNote(leavesBehind))
   if (resolvedDestination !== null) {
     notes.push(tString('ui.toolAsk.pathWrite.resolvesTo', { path: pathParam(resolvedDestination) }))
   }

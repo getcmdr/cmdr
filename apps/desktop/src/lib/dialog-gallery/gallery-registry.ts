@@ -250,6 +250,7 @@ export const DIALOG_GALLERY_ENTRIES: DialogGalleryEntry[] = [
       { id: 'pathWriteCopy', label: 'Copy items' },
       { id: 'pathWriteMoveKeepBoth', label: 'Move an item, keeping both on a clash' },
       { id: 'pathWriteMoveHoldsPrivateData', label: 'Move items that hold private data' },
+      { id: 'pathWriteMoveLeavesBehind', label: 'Move that leaves private data behind' },
       { id: 'pathWriteTrash', label: 'Trash many items, not undoable' },
       { id: 'pathWriteCompress', label: 'Compress into a long path' },
       { id: 'pathWriteRename', label: 'Rename items' },

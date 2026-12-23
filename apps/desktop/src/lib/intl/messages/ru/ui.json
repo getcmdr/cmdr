@@ -416,6 +416,18 @@
   "@ui.toolAsk.pathWrite.cautionLandsInAutostartInside": {
     "sourceHash": "ca92375"
   },
+  "ui.toolAsk.pathWrite.leavesBehind": "{more, plural, =0 {{first} останется на месте.} one {{first} и еще {moreText} останутся на месте.} few {{first} и еще {moreText} останутся на месте.} many {{first} и еще {moreText} останутся на месте.} other {{first} и еще {moreText} останутся на месте.}} При таком перемещении личные данные, ссылки и код, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehind": {
+    "sourceHash": "ddd27f4"
+  },
+  "ui.toolAsk.pathWrite.leavesBehindMaybeMore": "{more, plural, =0 {{first} останется на месте, но таких объектов может быть больше.} one {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} few {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} many {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.} other {{first} и еще {moreText} останутся на месте, но таких объектов может быть больше.}} Cmdr не удалось заранее проверить все. При таком перемещении личные данные, ссылки и код, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.leavesBehindMaybeMore": {
+    "sourceHash": "d096f14"
+  },
+  "ui.toolAsk.pathWrite.mayLeaveBehind": "Некоторые объекты могут остаться на месте. Cmdr не удалось заранее проверить все, а при таком перемещении личные данные, ссылки и код, который запускается сам, остаются на прежнем месте.",
+  "@ui.toolAsk.pathWrite.mayLeaveBehind": {
+    "sourceHash": "c60b273"
+  },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "Если имя папки или файла там уже занято, объект останется на месте.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
     "sourceHash": "11506ec"

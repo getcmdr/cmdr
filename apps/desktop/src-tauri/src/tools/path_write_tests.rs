@@ -224,12 +224,14 @@ async fn a_yes_hands_the_write_the_very_intent_the_question_showed() {
         cautions,
         undo,
         intent,
+        leaves_behind,
         folders_merge,
     }) = &facts
     else {
         panic!("a path write's question, got {facts:?}")
     };
     assert_eq!(*action, PathWriteAction::Copy);
+    assert_eq!(*leaves_behind, None, "a copy leaves every original anyway");
     assert!(*folders_merge, "a copy merges a folder into a folder of its name");
     assert_eq!(*item_count, 2);
     let listed: Vec<(&str, &str)> = items
@@ -1088,5 +1090,6 @@ async fn between_the_ending_and_the_skip_list_the_operation_is_not_at_rest_and_n
 #[path = "extract_path_tests.rs"]
 mod extract_path_tests;
 
+mod leaves_behind;
 mod leaving;
 mod rename_compress;
