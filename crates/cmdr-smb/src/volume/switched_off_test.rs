@@ -220,3 +220,17 @@ async fn a_small_files_one_frame_lands_whole_or_not_at_all() {
         }
     }
 }
+
+/// Whether this server tells its links apart, cut off in the middle and asked after: the switch is
+/// the answer. As a lost connection, a delete could go on through the mount, links and all (#2298).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_question_about_links_ends_with_the_switch_as_its_reason() {
+    let (server, share) = docs().await;
+    let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeTheAnswer);
+    let asking = Arc::clone(&share);
+    let answer = cut_off_at(&share, &hold, async move { asking.tells_links_apart().await }).await;
+    assert!(is_switched_off(&answer), "{answer:?}");
+
+    assert!(is_switched_off(&share.tells_links_apart().await));
+    assert!(is_switched_off(&share.undecided_folder(&[at("big.bin")]).await));
+}

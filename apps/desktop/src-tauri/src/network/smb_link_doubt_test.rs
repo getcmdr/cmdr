@@ -90,3 +90,31 @@ async fn a_mount_that_is_gone_or_silent_answers_nothing() {
         Err(LinkDoubt::NotReachable)
     );
 }
+
+/// A session the switch just closed still serves the share until the mount takes over: ❌ no
+/// answer to rely on, and no server that's merely away.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_session_switched_off_a_moment_ago_counts_as_switched_off() {
+    let server = cmdr_smb::volume::testing::memory_server::MemorySmbServer::start(&["closed"]).await;
+    let id = format!("test-link-doubt-closed-{}", server.port());
+    let volume_id = cmdr_fs::testing::test_volume_id(&id);
+    let session = cmdr_smb::volume::connect_smb_volume(
+        "closed",
+        cmdr_smb::volume::MountAnchor::at_share_root("/Volumes/closed"),
+        &volume_id,
+        cmdr_smb::volume::SmbConnectionParams::new("127.0.0.1", "closed", server.port(), None, None),
+        crate::volume_host::host(),
+    )
+    .await
+    .expect("a guest gets in");
+    let switch = cmdr_fs::volume::Volume::off_switch(&session).expect("SMB has a switch");
+    get_volume_manager().register(&volume_id, Arc::new(session));
+    let volume = Mounted(id);
+    let info = share("closed", None);
+    crate::network::known_shares::set_direct_connection_enabled(&info.server, &info.share, false);
+    assert_eq!(volume.asked(Some(info.clone())).await, Ok(()), "still open");
+
+    switch.switch_off().await;
+
+    assert_eq!(volume.asked(Some(info)).await, Err(LinkDoubt::SwitchedOffForShare));
+}

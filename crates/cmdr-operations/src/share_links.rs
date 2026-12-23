@@ -218,12 +218,21 @@ async fn tells(volume: &Arc<dyn Volume>, paths: &[AppPathBuf]) -> Result<(), Lin
     match volume.tells_links_apart().await {
         Ok(true) => {}
         Ok(false) => return Err(LinkDoubt::ServerTooOld),
-        Err(_) => return Err(LinkDoubt::NotReachable),
+        Err(error) => return Err(unanswered(&error)),
     }
     match volume.undecided_folder(paths).await {
         Ok(None) => Ok(()),
         Ok(Some(_)) => Err(LinkDoubt::ServerTooOld),
-        Err(_) => Err(LinkDoubt::NotReachable),
+        Err(error) => Err(unanswered(&error)),
+    }
+}
+
+/// Why a server didn't say. ❗ A connection the person switched off isn't one that happens to be
+/// down: nobody goes on from that through the mount.
+fn unanswered(error: &VolumeError) -> LinkDoubt {
+    match error {
+        VolumeError::DirectConnectionOff(_) => LinkDoubt::SwitchedOffForShare,
+        _ => LinkDoubt::NotReachable,
     }
 }
 

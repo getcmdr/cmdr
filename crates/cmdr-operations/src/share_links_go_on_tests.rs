@@ -423,3 +423,21 @@ async fn a_move_into_a_new_archive_off_a_switched_off_share_packs_nothing() {
         rig.assert_nothing_moved("packing");
     }
 }
+
+/// The switch goes off between connecting and asking: that's the person's choice, ❌ never a server
+/// that happens not to answer, which they could go on from through the mount.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_switched_off_while_the_server_is_asked_refuses_whatever_was_accepted() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for accept in [false, true] {
+        let rig = Rig::new("off-asking", Ok(Reached::SwitchedOff));
+        let deleted = rig.delete(SHARE, "picked", accept).await;
+        assert_eq!(doubt_of(deleted, "delete"), LinkDoubt::SwitchedOffForShare);
+        let disk = ("root", rig.disk.to_path_buf());
+        let moved = rig.transfer(true, (SHARE, rig.at("picked")), disk, accept).await;
+        assert_eq!(doubt_of(moved, "move"), LinkDoubt::SwitchedOffForShare);
+        rig.assert_nothing_moved("switched off");
+    }
+}
