@@ -38,6 +38,7 @@ pub(crate) async fn volume_for(device: &ConnectedDevice, primed: Option<&str>) -
 
 /// Gives `folder` two items named `name`, the second being `other` on disk.
 /// Shadows the crate's [`cmdr_mtp::testing::make_twins`].
+#[cfg(all(test, unix))] // Its one caller, `mtp_twins_test.rs`, runs on macOS and Linux only.
 pub(crate) async fn make_twins(device: &ConnectedDevice, folder: &str, name: &str, other: &str) -> (u64, u64) {
     testing::make_twins(super::connection_manager(), device, folder, name, other).await
 }

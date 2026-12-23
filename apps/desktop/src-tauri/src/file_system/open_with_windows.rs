@@ -129,11 +129,7 @@ pub fn compute_open_with_choices(paths: Vec<PathBuf>) -> OpenWithChoices {
         .into_iter()
         .filter(|candidate| kept.contains(&PathBuf::from(candidate.bundle_id.to_lowercase())))
         .collect();
-    // No "Cmdr rule for .ext files" offer on Windows yet (`openWithRules` is off there).
-    OpenWithChoices {
-        candidates,
-        ..OpenWithChoices::default()
-    }
+    OpenWithChoices { candidates }
 }
 
 /// Each of `paths` as the Shell's NUL-terminated plain path.
@@ -219,7 +215,10 @@ pub fn choose_another_app(path: &Path, parent: isize) -> Result<(), OpenWithLaun
 /// `ERROR_CANCELLED` (a dismissed dialog, a cancelled UAC prompt) quietly. The thread then serves
 /// its apartment's messages for `shell::HANDOFF_LINGER` before leaving: `Invoke` and the dialog
 /// have no `SEE_MASK_NOASYNC`, and a DDE or asynchronous handler takes the files through them.
-#[cfg(not(feature = "playwright-e2e"))]
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 fn on_own_thread(
     name: &'static str,
     call: impl FnOnce() -> Result<(), crate::platform::shell::ShellRefusal> + Send + 'static,

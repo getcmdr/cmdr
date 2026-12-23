@@ -322,7 +322,8 @@ pub(super) mod tests {
             .push((ctx.caller, agent));
     }
 
-    /// The contexts seen so far.
+    /// The contexts seen so far, for the agent socket's tests (`socket/tests.rs`, unix only).
+    #[cfg(unix)]
     pub(in crate::mcp) fn seen() -> Vec<(crate::tools::Caller, Option<grants::AgentCall>)> {
         SEEN.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
     }

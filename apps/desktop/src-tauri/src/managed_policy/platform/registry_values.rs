@@ -24,6 +24,8 @@ pub(crate) const POLICY_KEY: &str = "SOFTWARE\\Policies\\Rymd\\Cmdr";
 
 pub(crate) const REG_SZ: u32 = 1;
 pub(crate) const REG_EXPAND_SZ: u32 = 2;
+/// Only named by the tests: [`decode`] reads it as any other type it doesn't know.
+#[cfg(test)]
 pub(crate) const REG_BINARY: u32 = 3;
 pub(crate) const REG_DWORD: u32 = 4;
 pub(crate) const REG_DWORD_BIG_ENDIAN: u32 = 5;

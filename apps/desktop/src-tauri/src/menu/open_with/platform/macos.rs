@@ -91,7 +91,7 @@ pub(crate) fn other_target(app: &AppHandle<tauri::Wry>) -> Option<OpenWithTarget
 
 /// Builds the "Open with" submenu and returns it alongside what its clicks resolve through,
 /// which the caller stores in `MenuState` ([`OpenWithPicks::store_in`]). The rule submenu comes
-/// with `menu.choices.always`, when the selection shares one extension.
+/// with `menu.always`, when the selection shares one extension.
 pub(crate) fn build_open_with_submenu<R: Runtime>(
     app: &AppHandle<R>,
     menu: &OpenWithMenu,
@@ -107,7 +107,7 @@ pub(crate) fn build_open_with_submenu<R: Runtime>(
         submenu.append(&PredefinedMenuItem::separator(app)?)?;
     }
     submenu.append(&other_item(app)?)?;
-    append_always_submenu(app, &submenu, menu.choices.always.as_ref(), &menu.choices.candidates)?;
+    append_always_submenu(app, &submenu, menu.always.as_ref(), &menu.choices.candidates)?;
     Ok((submenu, picks))
 }
 
@@ -147,12 +147,7 @@ pub(crate) fn fill_open_with_submenu<R: Runtime>(
         pending.submenu.insert(row.item(), position)?;
     }
     // Appended below "Other…", so nothing the pointer may be over moves.
-    append_always_submenu(
-        app,
-        &pending.submenu,
-        menu.choices.always.as_ref(),
-        &menu.choices.candidates,
-    )?;
+    append_always_submenu(app, &pending.submenu, menu.always.as_ref(), &menu.choices.candidates)?;
     Ok(picks)
 }
 

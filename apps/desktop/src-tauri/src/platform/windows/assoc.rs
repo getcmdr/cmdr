@@ -211,6 +211,10 @@ fn data_object(items: &[Vec<u16>]) -> Result<IDataObject, ShellRefusal> {
 /// # Errors
 ///
 /// [`ShellRefusal`]: `ERROR_CANCELLED` when the user closed the dialog, else the Shell's answer.
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) fn choose_another_app(parent: isize, item: &[u16]) -> Result<(), ShellRefusal> {
     use windows::Win32::Foundation::HWND;
 

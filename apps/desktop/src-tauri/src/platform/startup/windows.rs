@@ -7,8 +7,7 @@ use tauri::AppHandle;
 
 /// Starts every Windows installer.
 pub(crate) fn install(app: &AppHandle) {
-    // ❗ Without this call nothing hears a drive come or go: the app's `expect(dead_code)` for the
-    // Windows port hides an unstarted watcher (#1481), so a drive showed only on the next
+    // ❗ Without this call nothing hears a drive come or go (#1481): a drive showed only on the next
     // volume-list refresh and was never registered, and its panes never fell back.
     crate::volumes::start_volume_watcher(app);
 

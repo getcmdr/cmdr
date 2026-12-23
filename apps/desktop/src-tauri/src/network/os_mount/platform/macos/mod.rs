@@ -6,6 +6,7 @@ mod smbutil;
 
 use cmdr_smb::{ShareListError, ShareListResult};
 
+pub(crate) use super::unix::smb_mounts_from_host;
 pub(crate) use mount::{mount_share_sync, unmount_smb_shares_from_host};
 pub(crate) use smbutil::{list_shares_cli_as_guest, list_shares_cli_on_open_session};
 
@@ -18,12 +19,6 @@ pub(crate) const MOUNT_LOG_WORDS: super::MountLogWords = super::MountLogWords {
     machine: "this Mac",
     route_blockers: "the Local Network permission, a firewall app",
 };
-
-/// The kernel mount table's SMB mounts from `targets`, which `unmount_smb_shares_from_host`
-/// unmounts.
-pub(crate) fn smb_mounts_from_host(targets: &[crate::network::server_identity::SmbServer]) -> Vec<String> {
-    crate::network::server_identity::smb_mounts_from(targets)
-}
 
 /// Nothing to hand over: every NetFS mount takes Cmdr's credentials itself, and the Keychain
 /// item Finder saves is Finder's (`secrets/system_keychain_smb.rs` only reads it).

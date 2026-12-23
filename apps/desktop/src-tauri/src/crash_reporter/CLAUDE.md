@@ -8,7 +8,7 @@ reporter's Flow B. Everything else: `error_reporter/`.
 - **`mod.rs`**: report type, privacy transform, hook, and file I/O. **`next_launch.rs`**: previous-session assembly.
   **`pending_delivery.rs`**: pending-file send and dismissal. **`contain.rs`**: parser exemption.
   **`panic_courier.rs`** / **`survival.rs`**: survived-panic delivery and amendments. **`signal_handler.rs`** /
-  **`symbolicate.rs`** / **`os_crash_report.rs`** / **`objc_exception.rs`**: native crash evidence; `platform/` arms it (Windows: `exception_filter.rs` writes an
+  **`platform/symbolicate.rs`** / **`os_crash_report.rs`** / **`objc_exception.rs`**: native crash evidence; `platform/` arms it (Windows: `exception_filter.rs` writes an
   `exception_record.rs` record).
 - IPC: `commands/crash_reporter.rs`. Frontend: `src/lib/crash-reporter/`.
 

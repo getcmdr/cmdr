@@ -41,6 +41,7 @@ pub use view::{ManagedPolicyChanged, ManagedPolicyView};
 /// test's thread.
 #[cfg(test)]
 pub mod testing {
+    #[cfg(unix)]
     pub use super::cache::apply_change_for_test;
     pub use super::cache::{PolicyOverride, override_for_test};
     pub use super::keys::*;

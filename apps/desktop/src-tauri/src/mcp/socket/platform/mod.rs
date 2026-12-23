@@ -8,8 +8,6 @@
 
 use std::path::{Path, PathBuf};
 
-use super::SocketError;
-
 #[cfg(target_os = "macos")]
 mod dev_sibling;
 #[cfg_attr(target_os = "macos", path = "macos.rs")]
@@ -20,6 +18,23 @@ mod imp;
 mod signing;
 #[cfg(unix)]
 mod unix;
+
+/// Why the socket didn't come up. Logged; the HTTP door's outcome type stays its own.
+#[derive(Debug, thiserror::Error)]
+pub enum SocketError {
+    /// A Unix socket address holds about 100 bytes; a pipe is named by a short hash.
+    #[cfg(unix)]
+    #[error("the data folder is too deep for a socket address")]
+    AddressTooLong,
+    /// A pipe has no folder: its DACL is what keeps it private.
+    #[cfg(unix)]
+    #[error("the socket folder isn't a folder this user owns")]
+    NotPrivate,
+    #[error("something other than Cmdr's socket is at its address")]
+    Occupied,
+    #[error("{0}")]
+    Io(std::io::Error),
+}
 
 /// A bound, not yet accepting, socket or pipe.
 pub(super) use imp::Bound;

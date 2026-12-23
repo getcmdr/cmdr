@@ -1,6 +1,6 @@
 //! Every install-at-startup seam has a real caller in the file that runs it, for each OS it's
 //! built for. #1481: Windows' drive watcher shipped with nothing starting it, and no lint said
-//! so (a `const _: fn(..) = f;` pin counts as a use, and the Windows build `expect`s dead code).
+//! so. `dead_code` catches that now; this also says WHERE each seam starts.
 //!
 //! It reads the sources, so it runs on every OS and checks all three arms at once. What it
 //! can't catch: a call that's there but never reached (an early `return` above it, a `cfg`

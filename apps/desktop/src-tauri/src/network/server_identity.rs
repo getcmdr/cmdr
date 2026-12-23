@@ -95,21 +95,8 @@ pub fn mount_is_from(info: &SmbMountInfo, targets: &[SmbServer], hosts: &[Networ
     targets.iter().any(|target| target.is(&mounted, hosts))
 }
 
-/// The mount points of every SMB mount from one of `targets`, read off the kernel's
-/// mount table snapshot (`volumes::smb_mounts`): no call per mount, so a hung share
-/// can't stall it, and it answers in time to decide what a menu offers.
-pub fn smb_mounts_from(targets: &[SmbServer]) -> Vec<String> {
-    let hosts = super::fresh_discovered_hosts();
-    smb_mounts()
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|(_, info)| mount_is_from(info, targets, &hosts))
-        .map(|(mount_point, _)| mount_point)
-        .collect()
-}
-
 /// The share of every SMB mount from one of `targets`, off the same mount-table snapshot
-/// as [`smb_mounts_from`].
+/// as [`smb_share_mounts_from`].
 pub fn smb_shares_mounted_from(targets: &[SmbServer]) -> Vec<String> {
     smb_share_mounts_from(targets)
         .into_iter()
@@ -117,8 +104,9 @@ pub fn smb_shares_mounted_from(targets: &[SmbServer]) -> Vec<String> {
         .collect()
 }
 
-/// Every SMB mount from one of `targets` as `(mount point, share)`, off the same
-/// mount-table snapshot as [`smb_mounts_from`].
+/// Every SMB mount from one of `targets` as `(mount point, share)`, read off the kernel's
+/// mount table snapshot (`volumes::smb_mounts`): no call per mount, so a hung share can't
+/// stall it, and it answers in time to decide what a menu offers.
 pub fn smb_share_mounts_from(targets: &[SmbServer]) -> Vec<(String, String)> {
     let hosts = super::fresh_discovered_hosts();
     smb_mounts()

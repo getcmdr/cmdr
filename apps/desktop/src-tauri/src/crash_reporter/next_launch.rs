@@ -149,7 +149,8 @@ fn finish_panic_report(crash_json_path: &Path, report: &mut CrashReport) {
 /// Read the async-signal-safe handler's raw file and write a real report in its place.
 #[cfg(unix)]
 pub(super) fn convert_raw_signal_crash(crash_json_path: &Path, raw_crash_path: &Path) {
-    use super::{signal_handler, symbolicate};
+    use super::platform::symbolicate;
+    use super::signal_handler;
 
     // The raw file is written BY THE HANDLER, mid-crash, so its mtime is when the app actually
     // died. Read it before anything else touches the file. Everything downstream wants that moment
@@ -185,7 +186,7 @@ pub(super) fn convert_raw_signal_crash(crash_json_path: &Path, raw_crash_path: &
     // `ReportCrash`): the handler's own record fills the same two fields, each only where the OS's
     // left it empty, so the report still says where it faulted. A v2 record has none.
     if let Some(fault) = crash.fault {
-        let name = own_image_name();
+        let name = symbolicate::own_image_name();
         let image = symbolicate::MainImage {
             name: &name,
             base: crash.image_base,
@@ -211,15 +212,6 @@ pub(super) fn convert_raw_signal_crash(crash_json_path: &Path, raw_crash_path: &
     if let Err(e) = write_crash_report(crash_json_path, &report) {
         log::warn!("Crash reporter: couldn't write symbolicated crash report: {e}");
     }
-}
-
-/// What our own frames are called: the executable's file stem (`Cmdr` in a shipped build), the
-/// same name macOS files its reports under.
-pub(super) fn own_image_name() -> String {
-    std::env::current_exe()
-        .ok()
-        .and_then(|exe| exe.file_stem().map(|stem| stem.to_string_lossy().into_owned()))
-        .unwrap_or_else(|| "Cmdr".to_string())
 }
 
 /// Read the Windows exception filter's record (`exception_filter.rs`) and write a real report in
@@ -373,7 +365,7 @@ fn attach_os_crash_report(_report: &mut CrashReport, _crash_time: std::time::Sys
 /// named differently, still finds its own reports.
 #[cfg(target_os = "macos")]
 fn current_process_name() -> Option<String> {
-    Some(own_image_name())
+    Some(super::platform::symbolicate::own_image_name())
 }
 
 /// A [`SystemTime`](std::time::SystemTime) as the same ISO 8601 string the capture paths write, so

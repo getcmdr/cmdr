@@ -18,6 +18,13 @@ mod macho;
 #[cfg(all(test, target_os = "macos"))] // Mach-O, and most cases read the running test binary
 mod macho_tests;
 
+// The report's text for what the Unix signal handler captured. The next launch calls it on macOS
+// and Linux; the tests pin it on every OS.
+#[cfg(any(unix, test))]
+pub(super) mod symbolicate;
+#[cfg(test)]
+mod symbolicate_tests;
+
 /// Windows' capture: the unhandled-exception filter and the abort handler.
 #[cfg(target_os = "windows")]
 mod exception_filter;

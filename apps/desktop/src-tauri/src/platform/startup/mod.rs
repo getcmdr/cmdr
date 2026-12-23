@@ -3,9 +3,6 @@
 //!
 //! Only order-free work goes here. A step whose position in the setup hook is part of its
 //! contract stays on the spine in `lib.rs`, where its ordering comment can be read at the call.
-// Windows: overrides the crate-wide `expect(dead_code)` (`lib.rs`), so an installer nothing calls
-// warns on every OS.
-#![warn(dead_code)]
 
 use tauri::AppHandle;
 
@@ -14,9 +11,8 @@ use tauri::AppHandle;
 #[cfg_attr(target_os = "windows", path = "windows.rs")]
 mod imp;
 
-/// The signature pin, in an `_`-named fn: a `const _: fn(..) = install;` would count as a use
-/// (`volumes/platform/mod.rs`, `_startup_signatures`).
-fn _signature() {
+/// Every arm answers with this signature (`docs/guides/platform-seams.md` § The shape).
+fn _signatures() {
     let _: fn(&AppHandle) = install;
 }
 

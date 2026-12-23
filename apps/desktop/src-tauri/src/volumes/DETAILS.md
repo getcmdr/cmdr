@@ -145,13 +145,9 @@ only the index (fixes the cheapest store and leaves every store holding user int
 
 `platform/windows/watcher/` (task 39a): a drive arriving or leaving reaches the volume list, the panes, and the index by
 subscription, and Windows' "Safely remove" goes through while Cmdr shows the drive. `platform/startup/windows.rs`
-starts it. Nothing did until #1481, and no lint said so, for two reasons: the app's crate-wide Windows
-`expect(dead_code)`, and, on EVERY OS, the seam's `const _: fn(&AppHandle) = start_volume_watcher;` pin, which rustc
-counts as a use (verified with rustc 1.100 on a two-function crate, 2026-11-25: the pinned fn didn't warn, an unpinned
-one did). So the watcher's pins sit in an `_`-named fn (`_startup_signatures`), which checks the signature without
-being a use, and `volumes/platform/` and `platform/startup/` carry `#![warn(dead_code)]` over the Windows `expect`.
-`apps/desktop/src-tauri/src/platform/startup/seams_test.rs` pins each install-at-startup call in its OS's file. ⚠️ The other facades' `const _`
-pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still hide an uncalled seam fn.
+starts it. Nothing did until #1481, and no lint said so. Now a seam fn nothing calls warns on every OS, because its pin
+isn't a use (`docs/guides/platform-seams.md` § The shape), and
+`apps/desktop/src-tauri/src/platform/startup/seams_test.rs` pins each install-at-startup call in its OS's file.
 
 - **Shape.** A `drive-events` thread owns a hidden top-level window (`window.rs`); a `drive-events-worker` thread does
   every read (`worker.rs`). The window reads nothing from a drive (a dead network drive would hang the procedure, and

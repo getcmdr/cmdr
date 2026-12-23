@@ -634,10 +634,10 @@ fn find_mount_path_for_share(target: MountTarget<'_>, hosts: &[NetworkHost]) -> 
 /// ❗ By server identity, host AND port (`server_identity::mount_is_from`): a name
 /// alone would take every server's mounts on a machine that runs several, and a
 /// display name matches nothing `statfs` says. The mounts come off the kernel's
-/// table snapshot (`server_identity::smb_mounts_from`), so a hung one can't stall it.
+/// table snapshot ([`super::smb_mounts_from_host`]), so a hung one can't stall it.
 pub fn unmount_smb_shares_from_host(targets: &[SmbServer]) -> Vec<String> {
     let mut unmounted = Vec::new();
-    for mount_path in crate::network::server_identity::smb_mounts_from(targets) {
+    for mount_path in super::smb_mounts_from_host(targets) {
         log::info!("Unmounting SMB share at path={:?}", LogPrivate::dir_path(&mount_path));
         let output = std::process::Command::new("diskutil")
             .args(["unmount", &mount_path])

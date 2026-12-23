@@ -126,8 +126,8 @@ pub(super) fn stale_image_frames_against(exe: Option<&Path>) -> Option<Vec<Strin
         .collect();
     // SAFETY: `image` starts at the main executable's header, which dyld never unloads.
     let table = unsafe { macho::symbol_table_in_memory(image) };
-    let name = super::super::next_launch::own_image_name();
-    let main = super::super::symbolicate::MainImage {
+    let name = super::symbolicate::own_image_name();
+    let main = super::symbolicate::MainImage {
         name: &name,
         base: header as u64,
         size: main_image_size(),

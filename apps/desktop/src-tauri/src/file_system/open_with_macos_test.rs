@@ -41,10 +41,7 @@ fn app(bundle_id: &str, bundle: &str, is_default: bool) -> AppCandidate {
 
 fn menu_of(candidates: Vec<AppCandidate>) -> OpenWithMenu {
     OpenWithMenu {
-        choices: OpenWithChoices {
-            candidates,
-            ..OpenWithChoices::default()
-        },
+        choices: OpenWithChoices { candidates },
         ..OpenWithMenu::default()
     }
 }

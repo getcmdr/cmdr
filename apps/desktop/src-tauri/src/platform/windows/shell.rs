@@ -66,6 +66,10 @@ pub(crate) enum ShellWait<T> {
     /// The call ran and answered in time.
     Answered(T),
     /// The apartment couldn't be entered (its `HRESULT`), so the call didn't run.
+    #[expect(
+        dead_code,
+        reason = "read through `Debug`, in the log lines that name how the wait ended"
+    )]
     NoApartment(i32),
     /// No answer inside the deadline. The thread runs on; its late answer is logged.
     TimedOut,
@@ -159,6 +163,10 @@ impl ShellRefusal {
 /// paths first ([`OpenPathError::NoPlainPath`], nothing launched, for a path with no faithful
 /// plain form), then [`open_with_default_app`] on a Shell thread, waited on for at most
 /// `deadline`. A cancelled UAC prompt or a dismissed picker is [`OpenPathError::Cancelled`].
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) async fn launch_default_app(path: String, deadline: Duration) -> Result<(), OpenPathError> {
     let paths = shell_paths_of(&path)?;
     let wait = on_shell_thread("open-default-app", deadline, move || open_with_default_app(&paths)).await;
@@ -290,6 +298,10 @@ fn execute(item: &ItemIdList, folder: Option<&[u16]>, verb: Option<&[u16]>) -> R
 ///
 /// [`ShellRefusal`]: the item is gone or unreachable (`SHParseDisplayName`), or Explorer said no
 /// (`SHOpenFolderAndSelectItems`).
+#[cfg_attr(
+    feature = "playwright-e2e",
+    expect(dead_code, reason = "the E2E build records instead of launching")
+)]
 pub(crate) fn reveal(path: &[u16]) -> Result<(), ShellRefusal> {
     let item = ItemIdList::parse(path)?;
     // SAFETY: `item` holds the fully qualified ID list parsed above, alive across the call; with

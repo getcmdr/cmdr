@@ -19,7 +19,6 @@ mod platform;
 #[cfg(unix)]
 mod signal_handler;
 mod survival;
-mod symbolicate;
 
 #[cfg(test)]
 mod contain_tests;
@@ -31,8 +30,6 @@ mod panic_courier_tests;
 mod signal_handler_tests;
 #[cfg(test)]
 mod survival_tests;
-#[cfg(test)]
-mod symbolicate_tests;
 #[cfg(test)]
 mod tests;
 

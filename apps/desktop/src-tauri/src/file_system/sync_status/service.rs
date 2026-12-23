@@ -245,7 +245,7 @@ impl Service {
 
     /// Threads the probe pool holds. The bench reports it; the incident's `sample`
     /// runs are what it is compared against.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     pub(super) fn pool_worker_count(&self) -> usize {
         self.pool.worker_count()
     }

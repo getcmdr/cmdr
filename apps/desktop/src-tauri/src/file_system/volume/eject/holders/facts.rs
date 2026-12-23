@@ -164,6 +164,13 @@ pub(super) fn rename(holder: &mut VolumeHolder, what: &Classified) {
 /// process holding one partition may run from a sibling, and a code-signing query there
 /// is just as wrong). Stops at `deadline`, leaving the holders it never reached named and
 /// `Unclassified`.
+#[cfg_attr(
+    all(target_os = "windows", not(test)),
+    expect(
+        dead_code,
+        reason = "macOS's rules, which Linux shares: Windows asks the Restart Manager instead"
+    )
+)]
 pub(super) fn name_the_kinds(
     pids: &[u32],
     about: &Surroundings,

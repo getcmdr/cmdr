@@ -141,8 +141,8 @@ fn apply_change(change: &Change) {
 }
 
 /// A policy change applied with no app handle (the part of `apply_change` that needs none), so a
-/// test can prove it stops the agent socket.
-#[cfg(test)]
+/// test can prove it stops the agent socket (`mcp/socket/tests.rs`, unix only).
+#[cfg(all(test, unix))]
 pub fn apply_change_for_test(old: ManagedPolicy, new: ManagedPolicy) {
     apply_change(&Change {
         old: Arc::new(old),
