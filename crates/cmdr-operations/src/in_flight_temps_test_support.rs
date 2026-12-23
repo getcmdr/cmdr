@@ -5,6 +5,8 @@
 use std::fs::File;
 use std::path::Path;
 
+use cmdr_operation_log::OperationLog;
+
 use super::super::Operations;
 use super::log_writer::LogWriter;
 use super::{Ledger, Record, STORE_FILENAME, SweepHandle};
@@ -16,7 +18,7 @@ impl Ledger {
     /// A ledger for a process that hasn't launched yet: no log, nothing
     /// recorded. [`launch_in`](Self::launch_in) is that launch.
     pub(crate) fn for_test() -> Self {
-        Self::new()
+        Self::new(OperationLog::detached())
     }
 
     /// A ledger recording into a fresh log in `data_dir`, so a test can read
@@ -25,7 +27,7 @@ impl Ledger {
     /// [`for_test`](Self::for_test) ledger launching against `data_dir` is the
     /// next run.
     pub(crate) fn recording_in(data_dir: &Path) -> Self {
-        let ledger = Self::new();
+        let ledger = Self::new(OperationLog::detached());
         let path = data_dir.join(STORE_FILENAME);
         let log = super::log_writer::open_emptied(&path).expect("open a test in-flight temp ledger, empty");
         let mut store = ledger.store();
@@ -40,7 +42,7 @@ impl Ledger {
     pub(crate) fn recording_into_a_log_that_refuses_writes(data_dir: &Path) -> Self {
         let path = data_dir.join(STORE_FILENAME);
         File::create(&path).expect("create a test in-flight temp ledger");
-        let ledger = Self::new();
+        let ledger = Self::new(OperationLog::detached());
         let log = File::open(&path).expect("open it read-only");
         let mut store = ledger.store();
         store.keeps_a_log = true;
@@ -108,6 +110,12 @@ impl Ledger {
     /// the next run replays exactly what this one left.
     pub(crate) fn die(self) {
         self.flush_log();
+        self.store().log = None;
+    }
+
+    /// The log's writer is gone, as after a disk that took no more: this ledger still means to
+    /// keep its records, and can't.
+    pub(crate) fn loses_its_log(&self) {
         self.store().log = None;
     }
 

@@ -163,6 +163,21 @@ pub struct HalfMoved {
     pub refused: Option<VolumeError>,
 }
 
+/// The item an undo is about to put on a batch rename's private name for a moment
+/// (`rotation.rs`), and the two names it can have instead.
+pub struct HiddenItem<'a> {
+    /// The id `volume` is registered under.
+    pub volume_id: &'a str,
+    /// The volume it's on.
+    pub volume: &'a Arc<dyn Volume>,
+    /// The private name.
+    pub private: &'a AppPath,
+    /// The name the batch gave it, which it has until now.
+    pub before: &'a AppPath,
+    /// Its old name, where the undo wants it.
+    pub home: &'a AppPath,
+}
+
 /// Why a decided act didn't happen.
 #[derive(Debug)]
 pub enum ActRefusal {
@@ -228,6 +243,15 @@ pub trait RollbackRunner: Sync {
         _size: u64,
     ) -> HoldsTheSame<'a> {
         Box::pin(std::future::ready(Ok(false)))
+    }
+
+    /// `item` is about to go onto its private name: write down where it belongs, so an app that
+    /// dies before it's off again can give it a name at the next launch. ❗ `false` when that
+    /// couldn't be written down, and then the item must stay where it is. A runner that performs
+    /// the act taking it off the private name can forget it again. Defaults to `true`, for a
+    /// runner nothing can die under.
+    fn about_to_hide<'a>(&'a self, _item: HiddenItem<'a>) -> Pin<Box<dyn Future<Output = bool> + Send + 'a>> {
+        Box::pin(std::future::ready(true))
     }
 
     /// Should the reversal stop where it is?

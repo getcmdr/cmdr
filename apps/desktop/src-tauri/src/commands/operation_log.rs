@@ -32,7 +32,7 @@ use cmdr_operation_log::query::{
 use cmdr_operation_log::rollback::{RollbackDispatch, RollbackRefusal};
 use cmdr_operation_log::store::{OperationLogStoreError, OperationRow, open_read_connection, operation_log_db_path};
 use cmdr_operation_log::types::{Initiator, OperationId};
-use cmdr_operations::{OperationEventSink, UndoReport};
+use cmdr_operations::{OperationEventSink, RenamedItemBack, UndoReport};
 
 /// Resolve the `operation-log.db` path and run `read` on a read-only connection,
 /// off the IPC thread. A missing/unopened DB (the journal failed to start) yields
@@ -54,6 +54,15 @@ where
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+/// Every item that has a name again since the last call, which a batch rename or its undo had
+/// left hidden, oldest first. The main window calls it at start and on each
+/// `renamed-items-back-queued` nudge; the queue drains, so each is told once.
+#[tauri::command]
+#[specta::specta]
+pub fn take_renamed_items_back() -> Vec<RenamedItemBack> {
+    crate::operations_host::take_renamed_items_back()
 }
 
 /// The recent-operations feed (newest first), paged — the alpha UI's "last 50 +

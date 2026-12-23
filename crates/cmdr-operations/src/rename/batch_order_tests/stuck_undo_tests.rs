@@ -8,6 +8,7 @@ use cmdr_operation_log::rollback::{execute_rollback, execute_rollback_with_selec
 use cmdr_operation_log::store::read_typed_rollback_units;
 use cmdr_operation_log::types::SkipReason;
 
+use super::dying_drive::DyingDrive;
 use super::*;
 use crate::rollback::UndoReport;
 use crate::transfer::volume::held_volume::HeldVolume;
@@ -24,7 +25,7 @@ impl Ran {
 }
 
 /// Every item of `batch` sits under its old or its new name, whole and apart from the others.
-fn assert_each_is_findable(batch: &Batch, held: &[String], what: &str) {
+pub(super) fn assert_each_is_findable(batch: &Batch, held: &[String], what: &str) {
     assert_eq!(held.len(), batch.before.len(), "{what}: {held:?}");
     for name in batch.before {
         let own = name.trim_end_matches('/');
@@ -160,53 +161,6 @@ fn hops_of(ran: &Ran) -> Vec<(AppPathBuf, AppPathBuf)> {
         .collect()
 }
 
-/// A drive on which the app dies: at the `at`th rename after [`Self::dies_at`], which is made
-/// first or not, nothing answers any more.
-struct DyingDrive {
-    inner: Arc<InMemoryVolume>,
-    /// How many renames are left, and whether the last one is still made.
-    left: std::sync::Mutex<Option<(usize, bool)>>,
-    died: tokio::sync::Notify,
-}
-
-impl DyingDrive {
-    fn dies_at(&self, at: usize, made: bool) {
-        *self.left.lock_ignore_poison() = Some((at, made));
-    }
-
-    /// Whether this rename is the last, and if so whether it's made.
-    fn is_last(&self) -> Option<bool> {
-        let mut left = self.left.lock_ignore_poison();
-        let (count, made) = left.as_mut()?;
-        *count -= 1;
-        (*count == 0).then_some(*made)
-    }
-}
-
-crate::forward_volume_methods!(impl Volume for DyingDrive, inner => every_other_method {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-
-    fn rename<'a>(
-        &'a self,
-        from: &'a AppPath,
-        to: &'a AppPath,
-        force: bool,
-    ) -> std::pin::Pin<Box<dyn Future<Output = Result<(), VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
-            let Some(made) = self.is_last() else {
-                return self.inner.rename(from, to, force).await;
-            };
-            if made {
-                self.inner.rename(from, to, force).await?;
-            }
-            self.died.notify_one();
-            std::future::pending().await
-        })
-    }
-});
-
 /// ❗ The app dies at any rename of an undo, right before it or right after: the next undo
 /// brings every item home, and ❌ never swaps two folders that were home already, which their
 /// rows couldn't tell. With one item held, so the undo was on its way back: the same, once
@@ -242,15 +196,15 @@ fn chains() -> &'static [Batch] {
     &BATCHES[..2]
 }
 
-fn case_changes() -> &'static [Batch] {
+pub(super) fn case_changes() -> &'static [Batch] {
     &BATCHES[2..4]
 }
 
-fn swaps() -> &'static [Batch] {
+pub(super) fn swaps() -> &'static [Batch] {
     &BATCHES[4..6]
 }
 
-fn cycles() -> &'static [Batch] {
+pub(super) fn cycles() -> &'static [Batch] {
     &BATCHES[6..]
 }
 
@@ -302,11 +256,7 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
     for at_rename in 1.. {
         let volume = seeded(Renames::InOneCall, batch.before).await;
         let before = holds(&volume).await;
-        let drive = Arc::new(DyingDrive {
-            inner: Arc::clone(&volume),
-            left: std::sync::Mutex::default(),
-            died: tokio::sync::Notify::new(),
-        });
+        let drive = Arc::new(DyingDrive::over(&volume));
         let ran = desk.run(Arc::clone(&drive) as Arc<dyn Volume>, batch.renames).await;
         let landed = holds(&volume).await;
         assert_eq!(landed, batch.after, "{}", batch.label);
@@ -348,12 +298,12 @@ async fn die_at_every_rename(batch: &'static Batch, held: Option<usize>, made: b
         let inverse = cmdr_operation_log::new_operation_id();
         let outlived = tokio::select! {
             _ = execute_rollback(&**ran.engine.volumes(), writer, &row, &inverse, Initiator::User, runner.runner()) => true,
-            () = drive.died.notified() => false,
+            () = drive.died() => false,
         };
         if outlived {
             return at_rename - 1;
         }
-        *drive.left.lock_ignore_poison() = None;
+        drive.lives_on();
         // The next launch.
         writer.flush_blocking().expect("the journal drains");
         reconcile_rolling_back_on_open(writer);
@@ -477,6 +427,36 @@ async fn a_stop_still_waits_out_whoever_briefly_holds_the_hidden_item() {
     ran.undo_what_goes().await;
 
     assert_eq!(holds(&volume).await, landed);
+}
+
+/// ❗ The one case the way back can't help: the item in the middle can't go home, and then
+/// something holds the hidden one too. It gets its name the moment its folder is opened after
+/// that, the person hears it, and undoing again takes both home.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_item_the_undo_had_to_leave_hidden_gets_its_name_once_let_go() {
+    let volume = seeded(Renames::InOneCall, &["a", "b"]).await;
+    let before = holds(&volume).await;
+    let drive = Arc::new(HeldVolume::over(&volume));
+    let ran = run(Arc::clone(&drive) as Arc<dyn Volume>, &[("a", "b"), ("b", "a")]).await;
+    let landed = holds(&volume).await;
+    let (_, private) = hops_of(&ran).remove(0);
+    drive.hold_for_good("/d/a");
+    drive.hold_for_good(&private.wire());
+    ran.undo_what_goes().await;
+    assert!(holds(&volume).await[0].starts_with(".cmdr-bulk-rename-"), "it's hidden");
+
+    drive.let_go(&private.wire());
+    // The try right after the undo may still be under way, and opening the folder is the next.
+    wait_until_async(WAIT, "the item to have its name", || {
+        ran.engine.volumes().listed(DRIVE, &at("/d"));
+        !ran.engine.events().renamed_items_back.lock_ignore_poison().is_empty()
+    })
+    .await;
+    assert_eq!(holds(&volume).await, landed);
+
+    drive.let_go("/d/a");
+    ran.undo_what_goes().await;
+    assert_eq!(holds(&volume).await, before);
 }
 
 /// ❗ Paused while an item sits on the private name, with the next one briefly held: the undo

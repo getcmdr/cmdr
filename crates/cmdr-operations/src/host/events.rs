@@ -11,8 +11,8 @@ use cmdr_operation_log::rollback::RollbackReport;
 use cmdr_operation_log::types::Initiator;
 
 use super::super::types::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 use super::error_report::OperationErrorReport;
 
@@ -44,6 +44,10 @@ pub trait EngineEvents: Send + Sync {
     /// The leftover sweep kept something on a drive: a non-empty staging
     /// folder, or an unfinished landing it couldn't prove whole.
     fn leftovers_kept(&self, notice: LeftoversKeptEvent);
+
+    /// The leftover sweep gave an item back its name that a batch rename left hidden. At
+    /// launch no window listens yet, so the host keeps it until one asks.
+    fn renamed_item_back(&self, notice: RenamedItemBack);
 
     /// An instant metadata op (rename, new folder, new file) finished, however
     /// it ended. Exactly one per op, from the wrapper around its whole driver.
@@ -85,6 +89,7 @@ impl EngineEvents for NoEngineEvents {
     fn transfer_started(&self, _volume_ids: &[String]) {}
     fn transfer_finished(&self, _volume_ids: &[String]) {}
     fn leftovers_kept(&self, _notice: LeftoversKeptEvent) {}
+    fn renamed_item_back(&self, _notice: RenamedItemBack) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
     fn rollback_settled(&self, _initiator: Initiator, _narrowed: bool, _report: &RollbackReport) {}
     fn error_report(&self, _report: OperationErrorReport) {}

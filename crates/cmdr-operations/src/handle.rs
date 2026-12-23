@@ -200,7 +200,7 @@ impl Operations {
         let host = Arc::new(host);
         let registry = Arc::new(WriteOperationRegistry::new());
         let status = Arc::new(StatusCache::new(Arc::clone(host.events_arc())));
-        let stores = Arc::new(EngineStores::new());
+        let stores = Arc::new(EngineStores::new(operation_log.clone()));
         let engine = Self {
             inner: Arc::new_cyclic(|engine| Inner {
                 manager: Arc::new(OperationManager::new(

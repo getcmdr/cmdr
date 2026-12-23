@@ -4,8 +4,8 @@ use super::*;
 use crate::host::testing::FakeVolumes;
 use crate::host::{EngineEvents, InstantMutationFact, OperationErrorReport};
 use crate::types::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::rollback::RollbackReport;
@@ -38,6 +38,7 @@ impl EngineEvents for GatedQueueEvents {
     fn volumes_busy_changed(&self, _volume_ids: Vec<String>) {}
     fn transfer_started(&self, _volume_ids: &[String]) {}
     fn transfer_finished(&self, _volume_ids: &[String]) {}
+    fn renamed_item_back(&self, _notice: RenamedItemBack) {}
     fn leftovers_kept(&self, _notice: LeftoversKeptEvent) {}
     fn instant_mutation_settled(&self, _fact: InstantMutationFact) {}
     fn rollback_settled(&self, _initiator: Initiator, _narrowed: bool, _report: &RollbackReport) {}

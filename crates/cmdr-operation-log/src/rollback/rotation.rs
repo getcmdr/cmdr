@@ -14,7 +14,9 @@ use cmdr_fs::staging::BULK_RENAME_TEMP_PREFIX;
 
 use rusqlite::Connection;
 
-use super::super::store::{RollbackUnit, awaits_leaving, half_undone_pairs, row_leading_to};
+use super::super::store::{
+    RollbackUnit, UnitReader, UnitReading, awaits_leaving, half_undone_pairs, read_item_row, row_leading_to,
+};
 use super::super::types::{ItemOutcome, OpKind, OperationId, SkipReason};
 use super::super::writer::{ItemOutcomeUpdate, OperationLogWriter};
 use super::ItemResult;
@@ -22,8 +24,9 @@ use super::bookkeeping::{RunAcc, original_outcome_of};
 use super::in_use::InUseWaits;
 use super::inverse::reverse_item;
 use super::last_try::LastTry;
+use super::live_roots::LiveRoots;
 use super::originals::OriginalChecks;
-use super::runner::{RollbackRunner, VolumeLookup};
+use super::runner::{HiddenItem, RollbackRunner, VolumeLookup};
 
 /// The rotation whose first item is on its private name right now, if any: rows stream newest
 /// first and a batch runs one rotation after the other, so there's never a second. A rotation
@@ -294,6 +297,55 @@ pub(super) fn last_hop_of(conn: &Connection, kind: OpKind, unit: &RollbackUnit, 
         None
     });
     Some(row.unwrap_or(unit.seq))
+}
+
+/// Where the item of a rotation belongs whose first hop is `unit`: its old name, off the row at
+/// `last_seq` ([`last_hop_of`]'s answer). A row that doesn't read leaves the name it has now.
+/// `None` for a unit that hides nothing.
+pub(super) fn home_of(
+    conn: &Connection,
+    reader: &UnitReader<'_>,
+    live_roots: &mut LiveRoots<'_>,
+    op_id: &OperationId,
+    unit: &RollbackUnit,
+    last_seq: Option<i64>,
+) -> Option<AppPathBuf> {
+    let last_seq = last_seq?;
+    let before = unit.dest_path.clone()?;
+    if last_seq == unit.seq {
+        return Some(before);
+    }
+    let row = read_item_row(conn, op_id.as_str(), last_seq).ok().flatten();
+    let reading = row.and_then(|row| reader.unit_of(conn, &row).ok());
+    match reading.map(|reading| live_roots.rebase(reading)) {
+        Some(UnitReading::Read(last)) => Some(last.source_path),
+        _ => Some(before),
+    }
+}
+
+/// Whether `unit`'s item may go onto its private name: it isn't about to (`home` is `None`), or
+/// `runner` wrote down that `home` is where it belongs.
+pub(super) async fn may_hide(
+    volumes: &dyn VolumeLookup,
+    runner: &dyn RollbackRunner,
+    unit: &RollbackUnit,
+    home: Option<&AppPath>,
+) -> bool {
+    let (Some(home), Some(before)) = (home, &unit.dest_path) else {
+        return true;
+    };
+    // Without its volume nothing moves, and the act says so itself.
+    let Some(volume) = volumes.get(&unit.source_volume_id) else {
+        return true;
+    };
+    let item = HiddenItem {
+        volume_id: &unit.source_volume_id,
+        volume: &volume,
+        private: &unit.source_path,
+        before,
+        home,
+    };
+    runner.about_to_hide(item).await
 }
 
 /// Makes a rotation of `op_id` that version 0.65 or older left half undone wait again as a

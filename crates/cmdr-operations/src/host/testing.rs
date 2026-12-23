@@ -34,8 +34,8 @@ use cmdr_listing::{DirectorySortMode, EffectiveSort, SortColumn, SortOrder, TagR
 use cmdr_operation_log::rollback::VolumeLookup;
 
 use super::super::types::{
-    LeftoversKeptEvent, OperationsChanged, WriteConflictCompareProgressEvent, WriteConflictComparedEvent,
-    WriteProgressEvent,
+    LeftoversKeptEvent, OperationsChanged, RenamedItemBack, WriteConflictCompareProgressEvent,
+    WriteConflictComparedEvent, WriteProgressEvent,
 };
 use super::{
     EngineEvents, InstantMutationFact, OperationErrorReport, OperationVolumes, OwnWrites, Pacing, UnregisteredVolume,
@@ -57,6 +57,7 @@ pub struct RecordingEngineEvents {
     pub transfers_started: Mutex<Vec<Vec<String>>>,
     pub transfers_finished: Mutex<Vec<Vec<String>>>,
     pub leftovers_kept: Mutex<Vec<LeftoversKeptEvent>>,
+    pub renamed_items_back: Mutex<Vec<RenamedItemBack>>,
     pub instant_mutations: Mutex<Vec<InstantMutationFact>>,
     /// `(initiator, narrowed, report)` per reversal that ran.
     pub rollbacks: Mutex<Vec<(Initiator, bool, RollbackReport)>>,
@@ -81,6 +82,9 @@ impl EngineEvents for RecordingEngineEvents {
     }
     fn leftovers_kept(&self, notice: LeftoversKeptEvent) {
         self.leftovers_kept.lock_ignore_poison().push(notice);
+    }
+    fn renamed_item_back(&self, notice: RenamedItemBack) {
+        self.renamed_items_back.lock_ignore_poison().push(notice);
     }
     fn instant_mutation_settled(&self, fact: InstantMutationFact) {
         self.instant_mutations.lock_ignore_poison().push(fact);

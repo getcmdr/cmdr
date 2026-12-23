@@ -565,7 +565,10 @@ pub async fn execute_rollback_with_selection(
                 continue;
             }
             let last_seq = rotation::last_hop_of(&conn, original.kind, &unit, &original_op_id);
-            let mut result = if names::is_given_back(&unit, given_back.get(&unit.seq), &mut live_roots, volumes).await {
+            let hides = rotation::home_of(&conn, &reader, &mut live_roots, &original_op_id, &unit, last_seq);
+            let mut result = if !rotation::may_hide(volumes, runner, &unit, hides.as_deref()).await {
+                ItemResult::Skipped(SkipReason::Failed)
+            } else if names::is_given_back(&unit, given_back.get(&unit.seq), &mut live_roots, volumes).await {
                 moved_on(volumes, &unit).await
             } else {
                 reverse_with_retries(
@@ -769,7 +772,7 @@ use originals::{OriginalChecks, PackedOriginals};
 use page::admit_page;
 pub use reconcile::reconcile_rolling_back_on_open;
 use rotation::{Hands, Rotations};
-pub use runner::{ActRefusal, HalfMoved, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
+pub use runner::{ActRefusal, HalfMoved, HiddenItem, InverseAct, RollbackProgress, RollbackRunner, VolumeLookup};
 use runner::{ProgressStand, credits_progress};
 use self_collision::is_self_collision;
 #[cfg(test)]

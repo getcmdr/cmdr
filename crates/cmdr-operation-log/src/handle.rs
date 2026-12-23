@@ -9,9 +9,9 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 
-use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::log_private::LogPrivate;
 
 use super::capture::{FinalizeInputs, OperationJournal, WriterJournal};
@@ -22,7 +22,7 @@ use super::rollback::reconcile_rolling_back_on_open;
 use super::store::{OperationLogStore, OperationLogStoreError};
 use super::tree::status::BackfillRegistry;
 use super::types::{NotRollbackableReason, OperationId, SearchCoverage, SearchCoverageReason};
-use super::writer::{FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter};
+use super::writer::{BackFromPrivateName, FinalizeOutcome, JournalItem, OpenOperation, OperationLogWriter};
 
 /// The operation log: a cheap-to-clone handle, every clone sharing one state.
 #[derive(Clone)]
@@ -38,6 +38,9 @@ struct Inner {
     open_claimed: AtomicBool,
     /// The tree-summary backfills running now, one per op.
     backfills: Arc<BackfillRegistry>,
+    /// The items that left a private name before the log opened
+    /// ([`OperationLog::note_back_from_private_name`]); `None` once [`OperationLog::open`] ran.
+    back_before_open: Mutex<Option<Vec<BackFromPrivateName>>>,
 }
 
 #[derive(Clone)]
@@ -71,6 +74,7 @@ impl OperationLog {
                 recording: Recording::new(),
                 open_claimed: AtomicBool::new(false),
                 backfills: Arc::default(),
+                back_before_open: Mutex::new(Some(Vec::new())),
             }),
         }
     }
@@ -90,6 +94,10 @@ impl OperationLog {
         if self.inner.open_claimed.swap(true, Ordering::SeqCst) {
             return Err(OpenError::AlreadyOpen);
         }
+        // Held until the writer is reachable (or won't be), so nothing noted meanwhile is lost
+        // between the two.
+        let mut waiting = self.inner.back_before_open.lock_ignore_poison();
+        let back = waiting.take().unwrap_or_default();
         // The store owns the schema lifecycle; the writer then opens its own
         // write connection over the now-current schema.
         OperationLogStore::open(db_path, set_aside).map_err(OpenError::Store)?;
@@ -103,6 +111,11 @@ impl OperationLog {
         // which reads a stale inverse's rows; before publishing, so nothing journaled
         // this launch can look stale.
         end_interrupted_on_open(&writer);
+        // What the leftover sweep did before now, for the same reason: no undo may read the
+        // rows first.
+        for item in back {
+            note_back(&writer, item);
+        }
         // AFTER the reconcile, whose writes block on their reply: the first build
         // after an upgrade can take seconds on a big journal, and `open` runs on the
         // app's main thread. Queued here, it runs on the writer thread, and what's
@@ -116,6 +129,7 @@ impl OperationLog {
             journal: Arc::new(WriterJournal::new(writer.clone())),
             writer: Some(writer),
         });
+        drop(waiting);
         log::debug!(target: "operation_log", "operation log ready at {}", LogPrivate::file_path(db_path));
         Ok(())
     }
@@ -124,6 +138,22 @@ impl OperationLog {
     /// the decision they were opened with.
     pub fn set_recording(&self, enabled: bool) {
         self.inner.recording.set_enabled(enabled);
+    }
+
+    /// An item a batch rename left under its private name has a name again, given to it by the
+    /// write engine's leftover sweep: the rename's rows say so from here on, so its undo does the
+    /// right thing. The sweep can run before [`Self::open`], which then writes it down before any
+    /// undo can start. Blocks until it's written. ❗ Never on an async worker.
+    pub fn note_back_from_private_name(&self, back: BackFromPrivateName) {
+        let mut waiting = self.inner.back_before_open.lock_ignore_poison();
+        if let Some(waiting) = waiting.as_mut() {
+            waiting.push(back);
+            return;
+        }
+        drop(waiting);
+        if let Some(writer) = self.writer() {
+            note_back(&writer, back);
+        }
     }
 
     /// The writer, once [`Self::open`] succeeded: for rollback, which journals its
@@ -174,6 +204,12 @@ impl OperationLog {
     #[cfg(any(test, feature = "testing"))]
     pub fn set_journal(&self, journal: Option<Arc<dyn OperationJournal>>) {
         *self.inner.slot.write_ignore_poison() = journal.map(|journal| Published { journal, writer: None });
+    }
+}
+
+fn note_back(writer: &OperationLogWriter, back: BackFromPrivateName) {
+    if let Err(e) = writer.note_back_from_private_name(back) {
+        log::warn!(target: "operation_log", "a rename's rows don't say where its item is now: {e}");
     }
 }
 
