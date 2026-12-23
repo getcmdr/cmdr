@@ -7,12 +7,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{EntryKind, Volume};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::{CollectorEventSink, TestOperations};
 use cmdr_operations::{
-    SourceFingerprint, SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, TargetExpectation, WriteOperationPhase,
+    RemoteContent, SourceFingerprint, SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, TargetExpectation,
+    WriteOperationPhase,
 };
 
 use super::super::network_gated_source_test_support::gated_reads;
@@ -64,16 +66,22 @@ impl Mirror {
 
     /// Copies `rel` from the left into the place it replaces.
     async fn replace(&mut self, rel: &str) {
+        self.copy(rel, Some(rel)).await;
+    }
+
+    /// Copies `rel` from the left into an empty place, for the replacement of `unit` when it names
+    /// one.
+    async fn copy(&mut self, rel: &str, unit: Option<&str>) {
         let path = place_on(&*self.left, &self.left_root.join(rel));
         self.steps.push(SyncStep::Copy {
             from: SyncSide::Left,
             rel_path: rel.into(),
             landing_rel_path: None,
             overwrite: false,
-            source: SourceFingerprint::read_on(&*self.left, &path).await.expect("a fixture"),
+            source: fingerprint(&*self.left, &path).await,
             target: TargetExpectation::Absent,
             size_hint: None,
-            replacement: Some(rel.into()),
+            replacement: unit.map(str::to_string),
         });
     }
 
@@ -93,6 +101,24 @@ impl Mirror {
             .start_sync(Arc::clone(&events) as _, run, Initiator::User)
             .await;
         (events, started.expect("the mirror starts"))
+    }
+}
+
+/// What the review saw at `path`. A server whose stat follows links finds nothing at a broken one,
+/// which its listing showed.
+async fn fingerprint(volume: &dyn Volume, path: &AppPath) -> SourceFingerprint {
+    match SourceFingerprint::read_on(volume, path).await {
+        Ok(seen) => seen,
+        Err(_) => {
+            assert_eq!(volume.entry_kind(path).await.expect("a fixture"), EntryKind::Symlink);
+            SourceFingerprint::Remote {
+                normalized_path: path.wire().into_owned(),
+                content: RemoteContent::File {
+                    size: None,
+                    modified: None,
+                },
+            }
+        }
     }
 }
 
@@ -208,4 +234,64 @@ pub(in super::super) async fn a_cancelled_mirror_brings_the_old_folder_back(remo
     assert_eq!(back, counted);
 
     clean_deep(&*remote, &dir).await;
+}
+
+/// Links that lead nowhere, or wouldn't from their new place, never take a real entry's place on a
+/// side that stores links, and one that works there does (#2388). `left` is where the links are,
+/// `right` holds `dir`.
+pub(in super::super) async fn a_mirror_keeps_what_a_dead_link_would_replace(
+    (left, left_dir): (Arc<dyn Volume>, PathBuf),
+    (right, dir): (Arc<dyn Volume>, PathBuf),
+) {
+    let old: &[(&str, &[u8])] = &[
+        ("gone/one.jpg", b"old one"),
+        ("up", b"the old file"),
+        ("away/one.jpg", b"old one"),
+        ("works/one.jpg", b"old one"),
+    ];
+    seed(&*right, &dir, old).await;
+    let root = left_dir.join("in");
+    seed(
+        &*left,
+        &left_dir,
+        &[("in/real/new.jpg", b"new"), ("beside-the-left/a", b"a")],
+    )
+    .await;
+    for (rel, target) in [
+        ("gone", "no/such/target"),
+        ("up", ".."),
+        ("away", "../beside-the-left"),
+        ("works", "real"),
+    ] {
+        let at = place_on(&*left, &root.join(rel));
+        left.create_symlink(&at, Path::new(target)).await.expect("a link");
+    }
+    let mut mirror = Mirror::new(Arc::clone(&left), root, Arc::clone(&right), dir.clone());
+    for unit in ["gone", "away", "works"] {
+        mirror.delete(&format!("{unit}/one.jpg"), Some(unit)).await;
+    }
+    for unit in ["gone", "up", "away", "works"] {
+        mirror.delete(unit, Some(unit)).await;
+        mirror.replace(unit).await;
+    }
+    mirror.copy("real", None).await;
+
+    let (events, _) = mirror.start().await;
+    settled(&events).await;
+
+    let errors = events.errors.lock_ignore_poison().clone();
+    assert!(errors.is_empty(), "{errors:?}");
+    assert_eq!(names_in(&*right, &dir).await, ["away", "gone", "real", "up", "works"]);
+    for (rel, bytes) in &old[..3] {
+        assert_eq!(
+            try_read(&*right, &dir.join(rel)).await.as_deref(),
+            Some(*bytes),
+            "{rel}"
+        );
+    }
+    let stored = right.read_link_target(&place_on(&*right, &dir.join("works"))).await;
+    assert_eq!(stored.expect("readable").as_deref(), Some(Path::new("real")));
+    // Three steps each for the two folders, and two for the file.
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 8);
+    clean_deep(&*right, &dir).await;
 }
