@@ -11,14 +11,15 @@ use std::time::Duration;
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppNameBuf, PathArithmetic};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::volume::{InMemoryVolume, Volume};
 
-use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::testing::bench::BenchEngine;
+use crate::transfer::conflict_responder_test_support::ConflictResponderSink;
 use crate::transfer::volume::move_volumes_with_progress;
-use crate::types::{VolumeCopyConfig, WriteOperationError};
+use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_move_onto_the_local_disk_of_a_name_it_cant_spell_is_refused_typed_and_keeps_the_source() {
@@ -34,8 +35,10 @@ async fn a_move_onto_the_local_disk_of_a_name_it_cant_spell_is_refused_typed_and
     let dest_dir = AppTestDir::new("foreign_escape_move");
     let engine = TestOperations::new();
     let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    // The refused name is asked about like any other, and Stop ends the move with the refusal.
+    let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Stop, false));
     let outcome = move_volumes_with_progress(
-        Arc::new(CollectorEventSink::new()),
+        events.clone(),
         "op-foreign-escape-move",
         &state,
         Arc::clone(&source) as Arc<dyn Volume>,
@@ -47,6 +50,7 @@ async fn a_move_onto_the_local_disk_of_a_name_it_cant_spell_is_refused_typed_and
     .await;
 
     let failure = outcome.expect_err("the move is refused");
+    assert_eq!(events.inner.conflicts.lock_ignore_poison().len(), 1, "asked once");
     assert!(
         matches!(failure.error, WriteOperationError::InvalidName { .. }),
         "{:?}",

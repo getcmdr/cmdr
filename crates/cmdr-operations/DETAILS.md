@@ -3075,6 +3075,10 @@ the batch still has a good name. So the transfer parks on the person, per item: 
   OWN name was refused (the concurrent driver's spawned task, the serial closures, the local `copy_single_item`). Each
   asks only about a refusal AT the item it owns, so a deep refusal answered Stop isn't asked again on its way up, and a
   folder that already landed something is no longer one refused item.
+- **A lookup the volume answers with `InvalidName` is an answer: nothing can be there** (Samba and a local disk refuse
+  the name before looking). `landing.rs::where_it_lands` reads it as free, and a synchronize run's last look as absent
+  (`TargetExpectation::read_landing`, ❌ never for a delete, where absent means "already gone"), so the write meets the
+  refusal and the person is asked. As a probe that couldn't answer, it ended a transfer or left the file out silently.
 - **Data safety**: nothing of a refused item is at the destination (the failed landing took its temp back), and it is in
   no rollback ledger. A move keeps its source: a deep skip is `record_skip`ed (which the source sweep spares) and taken
   off the carried-source ledger; a top-level skip returns before the sweep; the local cross-FS move deletes only what

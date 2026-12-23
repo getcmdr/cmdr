@@ -207,8 +207,8 @@ pub(super) async fn landing_at(
 ///
 /// `Err(AmbiguousName)` when the folder holds two look-alikes and neither is
 /// spelled as asked: which one the write means is a guess, and a guess that
-/// overwrites is data loss. Any other `Err` is a probe or listing that couldn't
-/// answer, and fails the item: ❌ never "nothing is there", which hands the
+/// overwrites is data loss. Any other `Err` (but for a name the volume can't hold,
+/// which is an answer) is a probe or listing that couldn't answer, and fails the item: ❌ never "nothing is there", which hands the
 /// name to a fresh write whose landing clears what the probe was asked about.
 ///
 /// ❗ `name` is a [`ListedName`] because it usually comes off a SOURCE listing,
@@ -271,6 +271,11 @@ pub(super) async fn where_it_lands(
                 LookAlike::Several => Err(ambiguous(&asked)),
             }
         }
+        // An answer, not a probe that couldn't: the volume can't hold this name, whatever it's
+        // asked, so nothing is there under it. The write meets the same refusal before anything
+        // lands, and its driver asks the person (`refused_item.rs`). `asked` is one plain name by
+        // here: a hostile one was refused above, by `join_under`.
+        Err(VolumeError::InvalidName(_)) => free(asked),
         Err(e) => Err(e),
     }
 }

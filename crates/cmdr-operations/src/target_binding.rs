@@ -69,6 +69,23 @@ impl TargetExpectation {
         }
     }
 
+    /// [`Self::read`] for a landing something is about to be copied to: a name the volume can't
+    /// hold reads as [`Self::Absent`], since nothing can be there under it. The copy then runs
+    /// into the name itself and asks the person about it (`refused_name.rs`).
+    ///
+    /// ❌ Never for an item to delete, where absent means "already gone, all done".
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub(crate) async fn read_landing(volume: &dyn Volume, path: &AppPath) -> Result<Self, SourceUnread> {
+        match volume.get_metadata(path).await {
+            Ok(entry) => Ok(Self::of_entry(&entry)),
+            Err(VolumeError::NotFound(_) | VolumeError::InvalidName(_)) => Ok(Self::Absent),
+            Err(_) => Err(SourceUnread::Unreadable),
+        }
+    }
+
     /// What a listed or stat'ed entry describes.
     pub fn of_entry(entry: &FileEntry) -> Self {
         match EntryKind::of(entry) {

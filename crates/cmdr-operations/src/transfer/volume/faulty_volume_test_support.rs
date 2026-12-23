@@ -111,6 +111,8 @@ pub struct FaultyVolume<V: Volume> {
     /// than `n` UTF-8 bytes is refused with `InvalidName`, the way an
     /// eCryptfs-backed share answers one (cmdr-reports#83).
     name_cap: Option<usize>,
+    /// Whether the cap also refuses a `get_metadata`, before anything is written.
+    lookups_capped: bool,
     /// How many names the cap refused.
     names_refused: std::sync::atomic::AtomicUsize,
 }
@@ -126,6 +128,7 @@ impl<V: Volume + 'static> FaultyVolume<V> {
             journal: StdMutex::new(Vec::new()),
             concurrency: None,
             name_cap: None,
+            lookups_capped: false,
             names_refused: std::sync::atomic::AtomicUsize::new(0),
         }
     }
@@ -136,6 +139,13 @@ impl<V: Volume + 'static> FaultyVolume<V> {
     /// and the final name doesn't.
     pub fn refusing_names_longer_than(mut self, max_bytes: usize) -> Self {
         self.name_cap = Some(max_bytes);
+        self
+    }
+
+    /// Makes the cap refuse a `get_metadata` too, the way Samba and a local disk answer one for
+    /// a name they can't hold: they never get as far as looking.
+    pub fn refusing_them_on_lookup(mut self) -> Self {
+        self.lookups_capped = true;
         self
     }
 
@@ -359,7 +369,8 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        match self.fault_for(FaultyOp::GetMetadata, path) {
+        let capped = || self.lookups_capped.then(|| self.over_name_cap(path)).flatten();
+        match self.fault_for(FaultyOp::GetMetadata, path).or_else(capped) {
             Some(e) => Box::pin(async move { Err(e) }),
             None => self.inner.get_metadata(path),
         }

@@ -615,7 +615,7 @@ impl Runner {
                 );
                 continue;
             }
-            match TargetExpectation::read(&*dest_volume, &item.landing).await {
+            match TargetExpectation::read_landing(&*dest_volume, &item.landing).await {
                 Ok(live) if item.target.is_met_by(&live) => kept.push(item),
                 Ok(_) => self.settle_unrun(
                     &item.source,

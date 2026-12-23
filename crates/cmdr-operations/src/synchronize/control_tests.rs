@@ -236,6 +236,35 @@ async fn skip_all_about_a_refused_name_holds_for_the_whole_run() {
     left_out_for_its_name(&events, &rig, Right, &too_long("right "));
 }
 
+/// A real server refuses the name before anything is copied, when the run looks at the landing
+/// one last time. Nothing can be there under a name it can't hold, so the run asks as ever,
+/// ❌ never skips the file without a word.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_refused_on_the_last_look_is_asked_about_too() {
+    let mut rig = Rig::mem_mem().await;
+    rig.file(Left, &too_long(""), b"bytes").await;
+    let step = rig.copy(Left, &too_long(""), false).await;
+    let share: Arc<dyn Volume> = FaultyVolume::wrapping(Arc::new(in_memory("Right")))
+        .refusing_names_longer_than(MAX_SCRATCH_NAME_BYTES)
+        .refusing_them_on_lookup()
+        .arc();
+    rig.engine.volumes().register("right", Arc::clone(&share));
+    rig.right = share;
+    rig.mkdir(Right, "").await;
+
+    let (events, started) = rig.start(vec![step]).await;
+    let asked = question(&events, 1).await;
+    rig.engine.resolve_write_conflict(
+        &OperationId::from_wire(started.operation_id),
+        asked,
+        ConflictResolution::Skip,
+        false,
+    );
+
+    settled(&events).await;
+    left_out_for_its_name(&events, &rig, Left, &too_long(""));
+}
+
 /// The two reasons stay apart in one batch: a refused name says so, and an item whose
 /// destination changed since the review still says that.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

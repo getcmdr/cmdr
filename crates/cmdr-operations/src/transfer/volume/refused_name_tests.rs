@@ -249,6 +249,43 @@ async fn a_cross_volume_move_skips_each_refused_name_and_keeps_its_source() {
     assert_skips_each_refused_name(Driver::CrossVolumeMove).await;
 }
 
+/// A server refuses a name it can't hold on a lookup too, and the landing is looked up before
+/// anything is written. Still one question, ❌ never the end of the whole transfer; and a move
+/// keeps its source.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_name_refused_on_the_lookup_is_asked_about_too() {
+    for driver in [Driver::SerialCopy, Driver::ConcurrentCopy, Driver::CrossVolumeMove] {
+        let engine = TestOperations::new();
+        let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
+        let events = Arc::new(ConflictResponderSink::new(&state, ConflictResolution::Skip, false));
+        let mut seeded = seeded(driver).await;
+        let long = child(app_path!("/"), &long_name("alone"));
+        seeded.source.create_file(&long, b"stays").await.unwrap();
+        if driver == Driver::SerialCopy {
+            // One source only, or it's the concurrent driver.
+            seeded.paths.clear();
+        }
+        seeded.paths.push(long.clone());
+        let share = Arc::new(InMemoryVolume::new("Share").with_space_info(10_000_000, 10_000_000));
+        share.create_directory(app_path!("/inbox")).await.unwrap();
+        let dest = FaultyVolume::wrapping(share)
+            .refusing_names_longer_than(MAX_SCRATCH_NAME_BYTES)
+            .refusing_them_on_lookup()
+            .arc();
+
+        run(driver, &state, Arc::clone(&events), &seeded, &dest)
+            .await
+            .unwrap_or_else(|e| panic!("{driver:?}: a skipped name must not fail the transfer, got {e:?}"));
+
+        assert_eq!(
+            verdict(&events, &long),
+            Some((SourceItemOutcome::Skipped, Some(SkipReason::NameRefused))),
+            "{driver:?}"
+        );
+        assert!(seeded.source.exists(&long).await, "{driver:?}: the source stays");
+    }
+}
+
 /// The LAST verdict each top-level source got, with its skip reason.
 fn verdict(events: &ConflictResponderSink, source: &AppPath) -> Option<(SourceItemOutcome, Option<SkipReason>)> {
     let path = super::failed_path_text(source);
