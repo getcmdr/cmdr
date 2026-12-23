@@ -63,7 +63,12 @@ impl crate::Operations {
         };
         let (asked_on, taken_apart) = renamed.unwrap_or_else(|| (source_volume_id.clone(), taken_apart));
         match way_into(host, &asked_on, &taken_apart, accepted).await? {
-            WayIn::AsAsked => Ok((source_volume_id, sources)),
+            WayIn::AsAsked => {
+                if !accepted {
+                    host.volumes().connect_share_soon(&source_volume_id).await;
+                }
+                Ok((source_volume_id, sources))
+            }
             WayIn::Direct { volume_id, .. } => {
                 let all = match may_rename {
                     true => by_the_shares_name(host, &source_volume_id, &keyed).await,

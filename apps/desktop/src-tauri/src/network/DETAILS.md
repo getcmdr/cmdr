@@ -1308,6 +1308,10 @@ asks for the share's direct connection (`crates/cmdr-operations/DETAILS.md` § "
   (`try_smb_upgrade` as `AskedBy::Cmdr`), and each has its own `LinkDoubt`, since the dialog's advice differs.
 - **It signs in as an auto upgrade does** (`auto_sign_in`), with the saved credentials looked up as person-started.
 - **It says nothing itself**: no toast, no fallback notice. The dialog that asked shows the answer.
+- **For a picked file or link it gives up early** (`connect_soon`, the engine's `connect_share_soon`): no question
+  follows, so nobody should notice the wait. Three seconds, then the item goes through the mount while the dial goes on
+  by itself, and a share it didn't work for is left alone for a minute, as a pane leaves it. A switch that's off is read
+  each time.
 - **A path under a mount counts whatever volume id it came with** (`share_at`), so a mount opened through the disk's own
   volume is asked too.
 

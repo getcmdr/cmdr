@@ -153,3 +153,55 @@ async fn a_session_that_was_just_switched_off_is_no_connection() {
     assert_eq!(connect_to_see_links(&id).await, Err(LinkDoubt::SwitchedOffForAll));
     get_volume_manager().unregister(&id);
 }
+
+/// A file on a share that can't be connected goes at once from the second one on: nobody asked for
+/// a connection there, so nobody waits for one again and again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_connection_that_did_not_come_up_is_not_waited_for_again_soon() {
+    // Long for a starved runner; nothing here waits it out.
+    const LONG: Duration = Duration::from_secs(60);
+    let tries = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let dial = |id: &str, limit: Duration, answer: Option<Result<(), LinkDoubt>>| {
+        let (id, tries) = (id.to_string(), Arc::clone(&tries));
+        async move {
+            let connect = async move {
+                tries.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                match answer {
+                    Some(answer) => answer,
+                    None => std::future::pending().await,
+                }
+            };
+            connect_soon_within(&id, limit, connect).await;
+        }
+    };
+    let tried = || tries.swap(0, std::sync::atomic::Ordering::Relaxed);
+
+    for (id, answer) in [
+        ("test-soon-sign-in", Some(Err(LinkDoubt::SignInNeeded))),
+        ("test-soon-hangs", None),
+    ] {
+        dial(id, Duration::from_millis(50), answer).await;
+        dial(id, LONG, answer).await;
+        assert_eq!(tried(), 1, "{id}");
+    }
+    // A switch is free to ask, and one flipped back counts right away.
+    for answer in [Err(LinkDoubt::SwitchedOffForShare), Ok(())] {
+        dial("test-soon-off", LONG, Some(answer)).await;
+        dial("test-soon-off", LONG, Some(answer)).await;
+        assert_eq!(tried(), 2, "{answer:?}");
+    }
+}
+
+/// Only a share on its system mount is ever dialed for a file: not a disk, not a phone, and not one
+/// whose switches say no.
+#[tokio::test]
+async fn a_file_anywhere_else_waits_for_nothing() {
+    for id in [
+        "root",
+        "sftp://test_user_1@testnas.local",
+        "smb://nobody.testnas.local/registered",
+    ] {
+        connect_soon(id).await;
+        assert!(!LATELY_NOT.lock_ignore_poison().contains_key(id), "{id}");
+    }
+}

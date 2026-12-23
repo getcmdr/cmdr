@@ -1442,9 +1442,9 @@ say, over Cmdr's own connection, so `share_links.rs` settles that before anythin
 
 The app answers three questions for it (`host::OperationVolumes`): `share_at`, from memory, which share a path is on,
 whatever volume id it was addressed with; `mounted_share_at`, off the mount table, for a share no volume serves yet; and
-`connect_share`, which connects if the switches allow it. The backend says whether its server can tell at all
-(`Volume::tells_links_apart`), and whether one of the picked folders may still be a link to the one beside it
-(`Volume::undecided_folder`).
+`connect_share`, which connects if the switches allow it (`connect_share_soon` is that for a picked file, and never
+refuses). The backend says whether its server can tell at all (`Volume::tells_links_apart`), and whether one of the
+picked folders may still be a link to the one beside it (`Volume::undecided_folder`).
 
 **A share is a share however it's reached.** `~/nas -> /Volumes/photos` names no share in its text, and a delete through
 it went into the share's links unasked. So a local path no share is known at is asked for its mount (one `statfs` per
@@ -1484,10 +1484,15 @@ Where each operation asks (files under `src/`):
   that won't say on the way of a synchronize keeps its item.
 - **The person's yes travels in the config** (`accept_hidden_links`), and every place that makes one config out of
   another carries it, ❌ or the engine asks the same again, forever.
-- **What stays as it was**: copies, a selection of files, local disks, a plain rename, and trash (no share has one).
-- ❗ **A picked FILE can be a link too, and isn't asked about**: through the mount, Samba 4.20 and later delete the file
-  it leads to, and rename that one away (`crates/cmdr-smb/DETAILS.md` § "Which servers name a link"). Asking would mean
-  a question for every file deleted on such a share (#2298).
+- **What stays as it was**: copies, local disks, and trash (no share has one).
+- ❗ **A picked item can be a link itself, a file among them**: through the mount, Samba 4.20 and later delete the file
+  it leads to, and a rename or a move on the share takes that file or folder away (`crates/cmdr-smb/DETAILS.md` § "Which
+  servers name a link"). So where `way_into` has nothing to ask about, a start still puts the share on its direct
+  connection if that's allowed and comes up soon (`OperationVolumes::connect_share_soon`): a delete, a move, a rename
+  (one or a batch), a synchronize, and a compress before it packs. ❗ Nobody is asked anything, and where there's no
+  connection the item goes through the mount as ever: a question for every file on such a share would be worse. ❌ Never
+  before the delete of a compress's originals, which takes only what was read over the same connection. A path addressed
+  through the disk's own volume isn't covered.
 - **Change attributes and renaming a tag** still go through a hidden link on a share without a direct connection
   (`src/attributes/DETAILS.md`): nothing is removed, and History takes it back.
 - **A link that leads back up its own path** has a refusal of its own, `LinkLeadsBack`, with the folder it leads to:
@@ -1498,9 +1503,9 @@ Where each operation asks (files under `src/`):
   and what to delete by path, so no client can hold the folder it asked about.
 
 Cells: `share_links_tests.rs` (every row, over a played share with and without its connection) and
-`share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share),
-`src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two disks to be reached from a
-start).
+`share_links_go_on_tests.rs` (after the person's answer, and the other ways onto a share), `share_links_picked_tests.rs`
+(a picked file or link), `src/transfer/move_op/move_hidden_link_tests.rs` (the copy-then-remove move, which needs two
+disks to be reached from a start).
 
 ## Look-alike names
 

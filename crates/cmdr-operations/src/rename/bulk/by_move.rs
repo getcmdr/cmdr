@@ -98,6 +98,8 @@ impl crate::Operations {
                 error: routed_transfer_refusal(&routed, ReadOnlySide::Source),
             });
         }
+        // A picked link on a mounted share would send its target to the new name (`share_links.rs`).
+        self.host().volumes().connect_share_soon(&volume_id).await;
         // Never the other of two files one name shows, and never a look-alike beside a file no
         // replace reaches (`twin_names.rs`).
         refuse_shared_source_names(self.host(), &volume_id, &sources)

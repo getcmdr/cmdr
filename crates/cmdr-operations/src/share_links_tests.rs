@@ -70,6 +70,13 @@ impl PlayedShare {
             && path.to_native().is_ok_and(|at| is_link(&at))
     }
 
+    /// What a call on `path` through the mount lands on instead, where a link sits there.
+    fn acts_through(&self, path: &AppPath) -> Option<PathBuf> {
+        let at = path.to_native().ok()?;
+        (self.reached == Reached::Mounted && is_link(&at))
+            .then(|| std::fs::canonicalize(at).expect("it leads somewhere"))
+    }
+
     fn hide(&self, mut rows: Vec<FileEntry>) -> Vec<FileEntry> {
         rows.iter_mut().for_each(|row| row.is_symlink = false);
         rows
@@ -141,11 +148,31 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
 
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, Result<(), VolumeError>> {
         Box::pin(async move {
-            self.inner.delete(path).await?;
+            match self.acts_through(path) {
+                Some(target) => std::fs::remove_file(target).expect("the mount takes a link's target"),
+                None => self.inner.delete(path).await?,
+            }
             if let Some(hook) = self.after_a_delete.lock_ignore_poison().take() {
                 hook();
             }
             Ok(())
+        })
+    }
+
+    fn rename<'a>(
+        &'a self,
+        from: &'a AppPath,
+        to: &'a AppPath,
+        force: bool,
+    ) -> Answer<'a, Result<(), VolumeError>> {
+        Box::pin(async move {
+            match self.acts_through(from) {
+                Some(target) => {
+                    std::fs::rename(target, to.to_native().expect("a path")).expect("the mount moves a link's target");
+                    Ok(())
+                }
+                None => self.inner.rename(from, to, force).await,
+            }
         })
     }
 
@@ -926,3 +953,6 @@ mod go_on;
 
 #[path = "share_links_mount_tests.rs"]
 mod mounted;
+
+#[path = "share_links_picked_tests.rs"]
+mod picked;

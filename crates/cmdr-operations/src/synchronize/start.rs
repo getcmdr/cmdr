@@ -174,6 +174,7 @@ impl crate::Operations {
     async fn settle_hidden_links(&self, run: &mut SyncRun, side: SyncSide) -> Result<(), WriteOperationError> {
         let root = root_of(run, side).clone();
         let mut folders = Vec::new();
+        let mut deletes = false;
         for step in &run.steps {
             let SyncStep::Delete { side: at, target, .. } = step else {
                 continue;
@@ -181,6 +182,7 @@ impl crate::Operations {
             if *at != side {
                 continue;
             }
+            deletes = true;
             let path = joined(&root, plain_rel_path(step.rel_path())?)?;
             let folder = match (target, path.parent()) {
                 (super::TargetExpectation::Directory, _) => path,
@@ -195,11 +197,14 @@ impl crate::Operations {
             }
         }
         let way = way_into(self.host(), volume_id_of(run, side), &folders, run.accept_hidden_links).await?;
-        if let WayIn::Direct { volume_id, .. } = way {
-            match side {
-                SyncSide::Left => run.left_volume_id = volume_id,
-                SyncSide::Right => run.right_volume_id = volume_id,
+        match (way, side) {
+            (WayIn::Direct { volume_id, .. }, SyncSide::Left) => run.left_volume_id = volume_id,
+            (WayIn::Direct { volume_id, .. }, SyncSide::Right) => run.right_volume_id = volume_id,
+            (WayIn::AsAsked, _) if deletes && !run.accept_hidden_links => {
+                let volumes = self.host().volumes();
+                volumes.connect_share_soon(volume_id_of(run, side)).await;
             }
+            (WayIn::AsAsked, _) => {}
         }
         Ok(())
     }

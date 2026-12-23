@@ -127,6 +127,17 @@ pub trait OperationVolumes: VolumeLookup {
         Box::pin(async { Err(LinkDoubt::NotReachable) })
     }
 
+    /// [`connect_share`](Self::connect_share) before items go that may be links themselves, which
+    /// nobody is asked about: where `volume_id` is a share on the OS's mount, puts it on its direct
+    /// connection if that's allowed and comes up soon, and changes nothing otherwise. Free for any
+    /// other volume.
+    ///
+    /// ❗ A person is waiting for something as plain as deleting a file, so it gives up early, and
+    /// at once where the connection didn't come up a moment ago.
+    fn connect_share_soon<'a>(&'a self, _volume_id: &'a str) -> VolumeAnswer<'a, ()> {
+        Box::pin(async {})
+    }
+
     /// Which volume id is this host's LOCAL DISK, the one the engine's `std::fs`
     /// bodies (the local copy, move, delete, and trash, the local rename and its
     /// `lstat` pre-flight) may run on: the desktop's is

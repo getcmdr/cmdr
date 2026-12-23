@@ -12,15 +12,19 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::smb_connect_failure::UpgradeError;
 use crate::network::smb_direct_off::{self, AskedBy, DirectOffScope};
 use crate::network::smb_direct_switch::{ShareRead, read_share_within};
+use crate::network::smb_pane_upgrade::RETRY_COOLDOWN;
 use crate::network::smb_server_address::{
     AutoSignIn, CredentialLookup, auto_sign_in, discover_server, get_keychain_password,
 };
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
-use cmdr_fs::volume::ConnectionState;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::volume::{ConnectionState, VolumeScheme};
 use cmdr_operations::LinkDoubt;
-use std::time::Duration;
+use std::collections::HashMap;
+use std::sync::{LazyLock, Mutex};
+use std::time::{Duration, Instant};
 
 /// How long mDNS gets to name the server, as the other connects give it.
 const HOSTNAME_WAIT: Duration = Duration::from_millis(1500);
@@ -97,6 +101,52 @@ async fn connect_to_see_links_within(
         UpgradeError::Refused(_) => switched_off(&info).unwrap_or(LinkDoubt::SignInNeeded),
         UpgradeError::Network { .. } => switched_off(&info).unwrap_or(LinkDoubt::NotReachable),
     })
+}
+
+/// How long deleting, moving, or renaming a file waits for the direct connection.
+const SOON: Duration = Duration::from_secs(3);
+
+/// The shares whose connection didn't come up in time, and when that was.
+static LATELY_NOT: LazyLock<Mutex<HashMap<String, Instant>>> = LazyLock::new(Mutex::default);
+
+/// Puts the share `volume_id` on its direct connection before picked files and links go, so a link
+/// goes as itself: through the system's mount Samba acts on the file or folder it leads to. Only
+/// where the switches allow it, and only if it comes up [`SOON`]; one that didn't isn't tried again
+/// for as long as a pane leaves such a share alone ([`RETRY_COOLDOWN`]). It says nothing and refuses
+/// nothing. Free for a share that's connected, and for any other volume.
+pub(crate) async fn connect_soon(volume_id: &str) {
+    if VolumeScheme::of(volume_id) != VolumeScheme::Smb || !is_direct_smb_enabled() {
+        return;
+    }
+    let on_its_mount = (get_volume_manager().get(volume_id)).is_some_and(|v| v.backend_kind() != BackendKind::Smb);
+    if on_its_mount {
+        let share = volume_id.to_string();
+        connect_soon_within(volume_id, SOON, async move { connect_to_see_links(&share).await }).await;
+    }
+}
+
+/// [`connect_soon`] for a share on its mount, with the connecting itself and its limit passed in.
+async fn connect_soon_within(
+    volume_id: &str,
+    limit: Duration,
+    connect: impl Future<Output = Result<(), LinkDoubt>> + Send + 'static,
+) {
+    let lately = |at: &Instant| at.elapsed() < RETRY_COOLDOWN;
+    if LATELY_NOT.lock_ignore_poison().get(volume_id).is_some_and(lately) {
+        return;
+    }
+    // On a task of its own: a dial that takes longer still lands, for the next one to find.
+    let connected = tokio::time::timeout(limit, tauri::async_runtime::spawn(connect)).await;
+    match connected {
+        Ok(Ok(Ok(()))) => {}
+        // The person's switch costs nothing to read, and counts the moment they flip it back.
+        Ok(Ok(Err(why))) if why.is_switched_off() => {}
+        _ => {
+            LATELY_NOT
+                .lock_ignore_poison()
+                .insert(volume_id.to_string(), Instant::now());
+        }
+    }
 }
 
 /// The SMB share mounted at `path` or above it, by the id its volume would have and its name: for

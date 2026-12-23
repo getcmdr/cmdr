@@ -141,6 +141,8 @@ struct FakeShare {
     root: AppPathBuf,
     direct: Result<Arc<dyn Volume>, LinkDoubt>,
     times_asked: usize,
+    /// How often it was connected for picked files and links alone.
+    times_connected_soon: usize,
     /// Set by [`FakeVolumes::only_mounted`].
     only_mounted_as: Option<String>,
 }
@@ -197,6 +199,7 @@ impl FakeVolumes {
             root: root.to_owned(),
             direct,
             times_asked: 0,
+            times_connected_soon: 0,
             only_mounted_as: None,
         });
     }
@@ -210,6 +213,15 @@ impl FakeVolumes {
         }
         drop(shares);
         self.unregister(volume_id);
+    }
+
+    /// How often the share was put on its direct connection for picked files and links alone.
+    pub fn times_share_was_connected_soon(&self, volume_id: &str) -> usize {
+        let shares = self.shares.lock_ignore_poison();
+        shares
+            .iter()
+            .find(|share| share.volume_id == volume_id)
+            .map_or(0, |share| share.times_connected_soon)
     }
 
     /// How often the share's direct connection was asked for.
@@ -392,6 +404,22 @@ impl OperationVolumes for FakeVolumes {
             };
             self.register(volume_id, direct);
             Ok(())
+        })
+    }
+
+    fn connect_share_soon<'a>(&'a self, volume_id: &'a str) -> VolumeAnswer<'a, ()> {
+        Box::pin(async move {
+            let direct = {
+                let mut shares = self.shares.lock_ignore_poison();
+                let Some(share) = shares.iter_mut().find(|share| share.volume_id == volume_id) else {
+                    return;
+                };
+                share.times_connected_soon += 1;
+                share.direct.clone()
+            };
+            if let Ok(direct) = direct {
+                self.register(volume_id, direct);
+            }
         })
     }
 

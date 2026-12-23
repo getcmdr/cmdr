@@ -758,7 +758,8 @@ impl crate::Operations {
             let keyed: Vec<_> = source_paths.iter().map(|path| start_key(path)).collect();
             match way_into(self.host(), &source_volume_id, &keyed, config.accept_hidden_links).await {
                 Ok(WayIn::Direct { volume_id, .. }) => source_volume_id = volume_id,
-                Ok(WayIn::AsAsked) => {}
+                Ok(WayIn::AsAsked) if config.accept_hidden_links => {}
+                Ok(WayIn::AsAsked) => self.host().volumes().connect_share_soon(&source_volume_id).await,
                 // No connection gets more out of this server, and packing removes nothing: only
                 // the delete asks.
                 Err(WriteOperationError::FoldersMayBeLinks {

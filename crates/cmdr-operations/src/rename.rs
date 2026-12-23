@@ -226,6 +226,9 @@ async fn rename_managed_inner(
         }
     }
 
+    // A picked link on a mounted share would send its target to the new name (`share_links.rs`).
+    manager.connect_share_soon(&volume_id).await;
+
     // A name the destination doesn't take is refused here too, not only by the
     // editor's validity check: an agent's rename never asked that check. A `.` or
     // `..` new name never gets here: `RenameTarget::read` refused its text (#1229).
