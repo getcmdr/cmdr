@@ -65,6 +65,7 @@ fn a_run_never_claims_more_than_it_reversed() {
         reversed,
         skipped,
         left_out,
+        never_happened,
     } = tally;
     let stopped: bool = kani::any();
     let before: RollbackState = kani::any();
@@ -81,7 +82,10 @@ fn a_run_never_claims_more_than_it_reversed() {
     if after == RollbackState::RolledBack {
         assert!(!stopped && skipped == 0, "rolled back with items left behind");
         assert!(left_out == 0, "rolled back with items the selection left out");
-        assert!(!(resuming && reversed == 0), "an empty pass finished a partial op");
+        assert!(
+            !(resuming && reversed == 0 && never_happened == 0),
+            "an empty pass finished a partial op"
+        );
     }
     if stopped && reversed == 0 {
         assert_eq!(

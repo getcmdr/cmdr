@@ -247,6 +247,8 @@ struct RunTally {
     reversed: u64,
     skipped: u64,
     left_out: u64,
+    /// Rows whose write never happened ([`never_happened`](bookkeeping::never_happened)).
+    never_happened: u64,
 }
 
 /// Resolve the state the original op lands in from the run tally. `before` is the
@@ -261,7 +263,8 @@ struct RunTally {
 /// occupied target) ⇒ `PartiallyRolledBack`, even if nothing could be reversed, and
 /// "Roll back the rest" re-attempts those items with a fresh recheck. The one exception is an
 /// empty pass over a partial op: it found nothing to retry, which proves nothing
-/// came back, so the op stays partial.
+/// came back, so the op stays partial. A pass that found only rows whose write never happened did
+/// find what it was waiting for, so it finishes the op.
 ///
 /// A row the run's selection LEFT OUT still awaits reversal, so like a skip it keeps
 /// the op partial: "Roll back the rest" picks it up. Kani proves `RolledBack` never
@@ -271,6 +274,7 @@ fn resolve_final_state(tally: RunTally, stopped: bool, before: RollbackState) ->
         reversed,
         skipped,
         left_out,
+        never_happened,
     } = tally;
     let resuming = before == RollbackState::PartiallyRolledBack;
     if stopped {
@@ -279,7 +283,7 @@ fn resolve_final_state(tally: RunTally, stopped: bool, before: RollbackState) ->
         } else {
             RollbackState::PartiallyRolledBack
         }
-    } else if skipped > 0 || left_out > 0 || (resuming && reversed == 0) {
+    } else if skipped > 0 || left_out > 0 || (resuming && reversed == 0 && never_happened == 0) {
         RollbackState::PartiallyRolledBack
     } else {
         RollbackState::RolledBack
@@ -710,6 +714,7 @@ pub async fn execute_rollback_with_selection(
         reversed: acc.reversed,
         skipped: acc.skipped,
         left_out,
+        never_happened: acc.never_happened,
     };
     let final_state = resolve_final_state(tally, stopped, original.rollback_state);
     if let Err(e) = writer.set_rollback_state(&original.operation_id(), final_state, None) {
