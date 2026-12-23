@@ -788,11 +788,18 @@ original is there, a file, at the recorded size and date.
   changed file at its old date. On S3 the listing is the UPLOAD time and a stat the stored date, so its server-side copy
   reports the source's date off the HEAD it makes anyway, and no copy records a listing's. That's why the undo needs no
   second look at the listing here, as a compress's does (next section): it would cost a listing per changed file.
-- **A row with no date for the original keeps the size check**: the backend dates nothing (some WebDAV servers, a few
-  archives), it's a link landed by a volume copy (no size either: existence alone), or it was written before v9.
-  Refusing those would make them un-undoable. **Before v9, a row with both ends on a local path does tell**: the native
-  engine wrote the original's date to `mtime`, so `original_date` reads it there, going by both volumes' `local_path`,
-  as the engines' own fork does (`native_roots`).
+- **A row with no date for the original goes by when the copy started** (`undated_original_stays`,
+  `operations.started_at`). Such a row was written before v9, or its backend dates nothing (some WebDAV servers). An
+  original that reports a date after the copy started was saved since ⇒ `OriginalGone`; an earlier one passes. **One
+  that reports no date now either can't show an edit ⇒ `UnverifiablePrecondition`**, so a copy off a server that never
+  dates its files can't be undone: keeping it costs a manual delete, and going by the size alone cost the only bytes
+  from before a same-size edit. An undated file inside an archive goes by the archive file's own date, so an extract
+  still undoes. A copied link (no size recorded) holds no bytes and passes here.
+- **Residual**: a row from before v9 whose original was edited at the same size and then given a date from before the
+  copy (a sync tool, a restore), or a server whose clock runs behind by more than the time since the edit.
+- **Before v9, a row with both ends on a local path does tell**: the native engine wrote the original's date to `mtime`,
+  so `original_date` reads it there, going by both volumes' `local_path`, as the engines' own fork does
+  (`native_roots`).
 - **A date that moves on its own keeps the copy.** FAT stores local wall-clock time, so its files can read an hour off
   after a daylight saving switch, and a phone's after either side changes its time zone. Cmdr can't tell that from an
   edit exactly an hour later (a script that rewrites a file every hour makes one), so it doesn't try.
@@ -808,10 +815,36 @@ original is there, a file, at the recorded size and date.
   checks every original it packed (next section).
 
 Pinned by `crates/cmdr-operations/src/copy_original_undo_tests.rs` (real copies over each route, edited and untouched,
-undated, and with their rows aged to before v9),
+undated, linked away, and with their rows aged to before v9),
 `crates/cmdr-operations/src/rollback/planner_tests/copy_original_tests.rs` (the planner's edges), and `store/tests.rs`
 (the v8→v9 step, a crash halfway through it, and an older app). Copy cells that want their copies removed seed the
 originals with `Rig::put_originals`.
+
+### A link made since the copy
+
+Copy a big folder to another drive, delete it, and link its old place to the copy: a stat of "the original" now answers
+for the copy itself, at the same size and date, and the undo deleted the only bytes there were. The mirror is as bad:
+delete the copy, link its folder back to the original, and "the copy" is the original. So before a copy goes,
+`LinksSinceCopy` (`src/rollback/copy_links.rs`) looks for a link on the way to either end, and at the original's own
+place.
+
+- **By the link's own date, ❌ never by where it leads.** A link newer than the operation's `started_at` keeps the copy
+  (`OriginalGone` for the original's side, `Drift` for the copy's), and one with no date is `UnverifiablePrecondition`.
+  Comparing nodes or resolved paths would miss a copy reached through a mount: the original is on the disk, the copy on
+  a share over Cmdr's own session, and the link goes through `/Volumes`.
+- **An older link says nothing**: a home folder on another drive or `~/Library/CloudStorage` is how the copy itself got
+  there, and refusing those would make undo useless for them.
+- **A row that recorded its node skips the copy's side**: the node check already told the original from it.
+- **Only where a link could lead to the other end** (`can_lead_to`): a server's link never reaches this computer's disk,
+  so undoing a copy from a server to the disk asks nothing extra.
+- **Cost**: a link check per folder on the way, remembered for five seconds, plus one per original (an `lstat` on a
+  disk, one more request within a server, whose stat follows links). ❌ Don't remember it for the whole run: what was
+  seen before a long pause authorizes no delete.
+- **Residual**: a link the SERVER follows without saying so (Samba's default) can't be seen, and neither can a link
+  older than the copy that was moved into place since.
+
+Pinned by `crates/cmdr-operations/src/copy_original_undo_tests.rs` (real copies on a disk) and `copy_original_tests.rs`
+(within a server whose stat follows links, both directions).
 
 ### A compress's originals must still be there
 
@@ -829,7 +862,7 @@ there, unchanged. "Move into the archive" (#2075) relies on this.
   tree, name search, "Where an item landed", and the reversal's stream must not meet them. Retention drops the rows with
   their operation, and `gc_orphan_dirs` keeps the folders they name.
 - **Gone, another kind of entry now, or another size or date** ⇒ `SkipReason::OriginalGone`, as for a copy. **Stricter
-  than a copy** where an original has no date: it can't be proven, so the archive stays.
+  than a copy** where a row recorded no date: a copy's older row still goes by when the copy ran.
 - **Can't tell** ⇒ `UnverifiablePrecondition`: the drive left after the gate (which refuses a disconnected one with
   `VolumeUnavailable` before anything runs), a stat that errors, a path outside the volume's root, no date recorded or
   reported, a place the undo can't name, and a journal with no `originals_total` or with fewer rows than it says. ❗

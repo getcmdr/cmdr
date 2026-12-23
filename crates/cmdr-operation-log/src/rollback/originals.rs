@@ -18,7 +18,9 @@ use super::super::store::originals::{OriginalRow, read_originals_page, read_orig
 use super::super::store::{OperationLogStoreError, RollbackUnit, UnitReader, open_read_connection};
 use super::super::types::{EntryType, SkipReason};
 use super::super::writer::OperationLogWriter;
+use super::copy_links::LinksSinceCopy;
 use super::live_roots::LiveRoots;
+use super::target::removal_target;
 use super::{ROLLBACK_PAGE, RollbackProgress, RollbackRunner, SnapshotVerdict, VolumeLookup, verify_snapshot};
 
 /// Whether a copy's original is still where it was copied from (`unit.source_path`
@@ -36,11 +38,14 @@ use super::{ROLLBACK_PAGE, RollbackProgress, RollbackRunner, SnapshotVerdict, Vo
 /// later logged operation moved elsewhere counts as gone too: the journal isn't consulted,
 /// so a copy is only ever removed against an original seen in place.
 ///
-/// A row that recorded no date ([`original_date`]) keeps the size check alone.
+/// A row that recorded no date ([`original_date`]) goes by when the copy started
+/// ([`undated_original_stays`]). A link made since the copy that could lead either end to the
+/// other keeps the copy as well ([`LinksSinceCopy`]).
 pub(super) async fn original_stays(
     volumes: &dyn VolumeLookup,
     unit: &RollbackUnit,
     copy_modified: Option<u64>,
+    links: &mut LinksSinceCopy,
 ) -> Result<(), SkipReason> {
     let (volume, original) = stat_original(volumes, &unit.source_volume_id, &unit.source_path).await?;
     if original.is_directory {
@@ -60,10 +65,43 @@ pub(super) async fn original_stays(
         (Some(_), Some(_)) => return Err(SkipReason::OriginalGone),
     }
     match (original_date(volumes, unit, &*volume), original.modified_at) {
-        (None, _) => Ok(()),
-        (Some(_), None) => Err(SkipReason::UnverifiablePrecondition),
-        (Some(recorded), Some(live)) if live as i64 == recorded => Ok(()),
-        (Some(_), Some(_)) => Err(SkipReason::OriginalGone),
+        (None, live) => {
+            undated_original_stays(volumes, unit, &*volume, live, copy_modified, links.copied_at()).await?;
+        }
+        (Some(_), None) => return Err(SkipReason::UnverifiablePrecondition),
+        (Some(recorded), Some(live)) if live as i64 == recorded => {}
+        (Some(_), Some(_)) => return Err(SkipReason::OriginalGone),
+    }
+    let Some(dest) = volumes.get(removal_target(unit).0) else {
+        return Err(SkipReason::UnverifiablePrecondition);
+    };
+    links.keep_the_ends_apart(&*volume, &*dest, unit).await
+}
+
+/// [`original_stays`]' answer on the date for a row that recorded none, given the date the
+/// original has now (`live`): written before schema v9, a link a volume copy landed, or an
+/// original its backend never dated.
+///
+/// The copy's own time stands in: an original saved after `copied_at` isn't what was copied,
+/// whatever its size. One with no date now either can't show an edit, so its copy stays, unless
+/// it sits in an archive, whose own file shows it.
+async fn undated_original_stays(
+    volumes: &dyn VolumeLookup,
+    unit: &RollbackUnit,
+    volume: &dyn Volume,
+    live: Option<u64>,
+    copy_modified: Option<u64>,
+    copied_at: i64,
+) -> Result<(), SkipReason> {
+    // A copied link: it holds a target, no bytes, and some stats date what it leads to.
+    if unit.size.is_none() {
+        return Ok(());
+    }
+    match live {
+        Some(live) if live as i64 <= copied_at => Ok(()),
+        Some(_) => Err(SkipReason::OriginalGone),
+        None if volume.routes_over_a_parent() => archive_untouched_since(volumes, unit, volume, copy_modified).await,
+        None => Err(SkipReason::UnverifiablePrecondition),
     }
 }
 
@@ -245,7 +283,7 @@ fn report_checked(runner: &dyn RollbackRunner, checked: u64, total: u64, next: O
 /// AND date, or a folder.
 ///
 /// Stricter than a copy's check in one thing: an original that recorded no date can't be
-/// proven, where a copy's keeps the size check.
+/// proven, where a copy's older row still goes by when the copy ran.
 async fn original_unchanged(
     volumes: &dyn VolumeLookup,
     listed: &mut ListedFolder,

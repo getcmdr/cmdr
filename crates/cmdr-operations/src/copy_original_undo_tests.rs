@@ -338,11 +338,10 @@ async fn undoing_a_copy_removes_it_when_nobody_touched_the_original() {
     }
 }
 
-/// A server that dates nothing (or stops doing so) can't show an edit by its date. An
-/// original that never had one keeps the size check, so its copies can still be undone; one
-/// whose date was recorded and can't be read now proves nothing, so its copy stays.
+/// A server that dates nothing (or stops doing so) can't show an edit, so nothing proves the
+/// copy redundant and it stays: a same-size edit there would be lost with it.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn undoing_a_copy_of_an_original_with_no_date_goes_by_its_size() {
+async fn undoing_a_copy_of_an_original_with_no_date_keeps_it() {
     let undated = |copied: &Copied| {
         let End::Server(server, _) = &copied.from else {
             panic!("copied from a server")
@@ -352,8 +351,14 @@ async fn undoing_a_copy_of_an_original_with_no_date_goes_by_its_size() {
         }
     };
     let copied = Copied::over_prepared(Route::FromServer, &FEW, undated).await;
+    for file in &copied.files {
+        copied.from.save(file, b"version 2", SAVED + 60).await;
+    }
+    undated(&copied);
     let report = copied.undo().await;
-    copied.assert_every_copy_goes(&report, "never dated").await;
+    copied
+        .assert_every_copy_stays(&report, SkipReason::UnverifiablePrecondition, "never dated")
+        .await;
 
     let copied = Copied::over_prepared(Route::FromServer, &FEW, undated).await;
     for file in &copied.files {
@@ -417,4 +422,86 @@ async fn undoing_an_older_copy_to_or_from_a_server_goes_by_the_originals_size() 
             .assert_every_copy_stays(&report, SkipReason::OriginalGone, &what)
             .await;
     }
+}
+
+/// A row that never dated its original still knows when it was copied: an original saved after
+/// that isn't what was copied, whatever its size.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_an_older_copy_keeps_it_when_the_original_was_saved_after_the_copy() {
+    for route in [Route::ToServer, Route::FromServer, Route::OffS3, Route::OnServer] {
+        let copied = Copied::over(route, &FEW).await;
+        copied.age_the_rows();
+        for file in &copied.files {
+            copied.from.save(file, b"version 2", an_hour_from_now()).await;
+        }
+        let report = copied.undo().await;
+        copied
+            .assert_every_copy_stays(&report, SkipReason::OriginalGone, &format!("{route:?}"))
+            .await;
+    }
+}
+
+/// An hour after any copy a test runs, in Unix seconds.
+fn an_hour_from_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .expect("after 1970")
+        .as_secs()
+        + 3_600
+}
+
+/// The ordinary way to move a big folder to another drive: copy it, delete it, and link its old
+/// place to the copy. The "original" is then the copy itself, so its size and date match, and
+/// deleting it deletes the only bytes there are.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_copy_keeps_it_when_the_originals_folder_is_now_a_link_to_it() {
+    let copied = Copied::over(Route::Local, &["album"]).await;
+    let (End::Disk(from), End::Disk(to)) = (&copied.from, &copied.to) else {
+        panic!("a local copy")
+    };
+    let album = from.path().join("album");
+    std::fs::remove_dir_all(&album).expect("delete the original");
+    std::os::unix::fs::symlink(to.path().join("album"), &album).expect("link it to the copy");
+    date_link(&album, "203001010000");
+
+    let report = copied.undo().await;
+
+    copied
+        .assert_every_copy_stays(&report, SkipReason::OriginalGone, "linked to the copy")
+        .await;
+}
+
+/// Plenty of folders are reached through a link that was there all along (a home folder on
+/// another drive, a cloud folder): copies out of those still undo.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_copy_removes_it_when_the_originals_folder_was_a_link_all_along() {
+    let elsewhere = tempfile::tempdir().expect("tempdir");
+    let copied = Copied::over_prepared(Route::Local, &["album"], |copied| {
+        let End::Disk(from) = &copied.from else {
+            panic!("a local copy")
+        };
+        // The folder above the selected one, so the copy itself carries no link.
+        let real = elsewhere.path().join("real");
+        std::fs::rename(from.path(), &real).expect("move the drive's folder away");
+        std::os::unix::fs::symlink(&real, from.path()).expect("link to it");
+        date_link(from.path(), "202001010000");
+    })
+    .await;
+
+    let report = copied.undo().await;
+
+    copied.assert_every_copy_goes(&report, "an old link").await;
+}
+
+/// Dates the link at `link` itself, `at` as `touch -t` takes it.
+#[cfg(unix)]
+fn date_link(link: &Path, at: &str) {
+    let touched = std::process::Command::new("touch")
+        .args(["-h", "-t", at])
+        .arg(link)
+        .status()
+        .expect("touch runs");
+    assert!(touched.success(), "the link itself is dated");
 }

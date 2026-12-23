@@ -437,6 +437,7 @@ pub async fn execute_rollback_with_selection(
         writer,
         op_id: &original.op_id,
     };
+    let mut links = LinksSinceCopy::new(original.started_at);
     let mut before = i64::MAX;
     'pages: loop {
         // Also asked per page, not only per item: a narrow selection over a big op
@@ -521,7 +522,7 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.announce(runner, Some(&unit));
             }
-            let result = reverse_item(volumes, runner, original.kind, &unit, packed).await;
+            let result = reverse_item(volumes, runner, original.kind, &unit, packed, &mut links).await;
             // A stop observed INSIDE an item (a cancel during a cross-volume stream)
             // ends the run instead of recording a skip: nothing was left behind for a
             // reason the skip column exists to explain, and an unrecorded item is one
@@ -569,7 +570,7 @@ pub async fn execute_rollback_with_selection(
             if credits {
                 stand.announce(runner, Some(unit));
             }
-            let result = reverse_item(volumes, runner, original.kind, unit, packed).await;
+            let result = reverse_item(volumes, runner, original.kind, unit, packed, &mut links).await;
             // As in the file loop: a skip that coincides with a stop IS the stop, so it
             // records nothing (no held-back folder with a stored reason).
             if matches!(result, ItemResult::Skipped(_)) && runner.should_stop() {
@@ -695,6 +696,7 @@ fn credits_progress<P: PartialEq>(kind: OpKind, unit: &RollbackUnit<P>) -> bool 
 pub(crate) mod action_table;
 mod attributes;
 mod bookkeeping;
+mod copy_links;
 mod gate;
 mod inverse;
 mod live_roots;
@@ -711,6 +713,7 @@ use action_table::inverse_action;
 use action_table::{InverseAction, item_action, sweeps_folders_last};
 use attributes::restore_attributes;
 use bookkeeping::{InverseTotals, RunAcc, finalize_inverse, inverse_planned_item_count};
+use copy_links::LinksSinceCopy;
 pub use gate::{
     InversePlan, InverseSummary, check_rollbackable, rollback_operation, rollback_operation_with_selection,
 };

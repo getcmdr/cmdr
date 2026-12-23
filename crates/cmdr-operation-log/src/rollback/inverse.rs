@@ -13,6 +13,7 @@ use cmdr_fs::volume::{Volume, VolumeError};
 
 use super::super::store::RollbackUnit;
 use super::super::types::{EntryType, OpKind, SkipReason};
+use super::copy_links::LinksSinceCopy;
 use super::originals::{PackedOriginals, original_stays};
 use super::target::{missing_item, removal_target, vanished_item};
 use super::{
@@ -24,13 +25,14 @@ use super::{
 /// (only if it verifies AND the target is clear) hand the decided act to the
 /// runner. Every read here goes through the `Volume` trait, so local and remote
 /// verify uniformly. `packed` is where the operation's originals are recorded, which only
-/// a compress has.
+/// a compress has; `links` is what the run knows of the links on the way to a copy's two ends.
 pub(super) async fn reverse_item(
     volumes: &dyn VolumeLookup,
     runner: &dyn RollbackRunner,
     kind: OpKind,
     unit: &RollbackUnit,
     packed: PackedOriginals<'_>,
+    links: &mut LinksSinceCopy,
 ) -> ItemResult {
     let Some(action) = item_action(kind, unit.entry_type, is_created_in_place(unit)) else {
         return ItemResult::Skipped(SkipReason::Failed);
@@ -40,7 +42,7 @@ pub(super) async fn reverse_item(
             remove_file_if_unchanged(volumes, runner, unit, Redundant::Always).await
         }
         InverseAction::RemoveCopyIfOriginalStays => {
-            remove_file_if_unchanged(volumes, runner, unit, Redundant::WhileItsOriginalStays).await
+            remove_file_if_unchanged(volumes, runner, unit, Redundant::WhileItsOriginalStays(links)).await
         }
         InverseAction::RemoveArchiveIfOriginalsStay => {
             remove_file_if_unchanged(volumes, runner, unit, Redundant::WhileEveryOriginalStays(packed)).await
@@ -53,12 +55,11 @@ pub(super) async fn reverse_item(
 }
 
 /// What must hold beyond the file's own snapshot before a removal takes it.
-#[derive(Clone, Copy)]
 enum Redundant<'a> {
     /// Nothing: the operation made the file from nothing (a new file).
     Always,
     /// A copy: its original is still where it was copied from.
-    WhileItsOriginalStays,
+    WhileItsOriginalStays(&'a mut LinksSinceCopy),
     /// A compress's archive: every original it packed is still in place.
     WhileEveryOriginalStays(PackedOriginals<'a>),
 }
@@ -80,19 +81,18 @@ async fn remove_file_if_unchanged(
         Ok(entry) => entry,
         Err(left) => return left,
     };
+    // Checking a big compress's originals can take minutes, long enough for someone to
+    // add to the archive, so its own check runs again right before the act.
+    let recheck = matches!(redundant, Redundant::WhileEveryOriginalStays(_));
     let kept = match redundant {
         Redundant::Always => Ok(()),
-        Redundant::WhileItsOriginalStays => original_stays(volumes, unit, live.modified_at).await,
+        Redundant::WhileItsOriginalStays(links) => original_stays(volumes, unit, live.modified_at, links).await,
         Redundant::WhileEveryOriginalStays(packed) => packed.stay(volumes, runner).await,
     };
     if let Err(reason) = kept {
         return ItemResult::Skipped(reason);
     }
-    // Checking a big compress's originals can take minutes, long enough for someone to
-    // add to the archive, so its own check runs again right before the act.
-    if matches!(redundant, Redundant::WhileEveryOriginalStays(_))
-        && let Err(left) = landed_file_unchanged(&*volume, app, unit).await
-    {
+    if recheck && let Err(left) = landed_file_unchanged(&*volume, app, unit).await {
         return left;
     }
     let removed = runner
