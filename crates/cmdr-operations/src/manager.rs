@@ -296,7 +296,7 @@ pub(crate) struct OperationManager {
     /// The engine this manager belongs to, handed to each start it admits.
     /// Weak: the engine owns the manager.
     engine: Weak<super::Inner>,
-    /// Pinged each time an operation leaves the list ([`Self::left_the_list`]).
+    /// Pinged each time an operation leaves the list (`queue_api.rs::operation_left_the_list`).
     departures: tokio::sync::Notify,
     /// Completed admission passes, ever. Bumped once at the END of
     /// `run_admission_pass`, so an advance means a pass walked the whole queue
@@ -689,20 +689,6 @@ impl OperationManager {
             self.registry.forget(operation_id);
             self.status.unregister(operation_id.as_str());
             self.departures.notify_waiters();
-        }
-    }
-
-    /// Resolves once no record holds `operation_id`: at once for one that's gone already.
-    async fn left_the_list(&self, operation_id: &OperationId) {
-        loop {
-            // Armed BEFORE the look, so a departure between the two still wakes this.
-            let departed = self.departures.notified();
-            tokio::pin!(departed);
-            departed.as_mut().enable();
-            if !self.inner.lock_ignore_poison().records.contains_key(operation_id) {
-                return;
-            }
-            departed.await;
         }
     }
 
