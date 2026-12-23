@@ -19,7 +19,7 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4837 / 7371 keys have a screenshot (66%):** 2411 direct (33%), 2153 representative (29%), and 273 not shown
+**Total: 4842 / 7376 keys have a screenshot (66%):** 2410 direct (33%), 2159 representative (29%), and 273 not shown
 (4%). 2295 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
@@ -36,7 +36,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | crashReporter   |     12 |             12 |         0 |         0 |      0 |    24 |  100% |
 | downloads       |      7 |              6 |         2 |        21 |      0 |    36 |   42% |
 | errorReporter   |     12 |              0 |         4 |        43 |      0 |    59 |   27% |
-| errors          |    234 |            570 |         0 |         0 |      0 |   804 |  100% |
+| errors          |    233 |            574 |         0 |         0 |      0 |   807 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
 | fileExplorer    |    188 |             71 |        11 |       434 |      0 |   704 |   38% |
 | fileOperations  |    182 |            133 |        10 |       182 |      0 |   507 |   64% |
@@ -50,7 +50,7 @@ Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 | multiRename     |     78 |              0 |        12 |       147 |      0 |   237 |   38% |
 | notifications   |      0 |              0 |         0 |         1 |      0 |     1 |    0% |
 | onboarding      |     81 |             66 |        12 |        25 |      0 |   184 |   86% |
-| operationLog    |     30 |             93 |         0 |         0 |      0 |   123 |  100% |
+| operationLog    |     30 |             95 |         0 |         0 |      0 |   125 |  100% |
 | queryUi         |     36 |            130 |         0 |         0 |      0 |   166 |  100% |
 | queue           |     22 |             23 |         1 |         5 |      0 |    51 |   90% |
 | search          |      8 |             56 |         0 |         0 |      0 |    64 |  100% |

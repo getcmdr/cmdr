@@ -656,11 +656,15 @@
   },
   "operationLog.rollback.nothingRolledBack": "Nothing rolled back",
   "@operationLog.rollback.nothingRolledBack": {
-    "description": "Rollback status, beside “Partly rolled back” and “Rolled back” in the same place: someone asked to roll this operation back, and Cmdr skipped every item, so nothing changed. They can try again. Different from “Can’t roll back”, which is for good, so the two mustn’t read alike. Short: it’s a badge."
+    "description": "Rollback status, beside “Partly rolled back” and “Rolled back” in the same place: someone asked to roll this operation back, and Cmdr skipped every item, so nothing changed. They can try again. Different from “Can’t roll back”, which is for good, so the two mustn’t read alike. Short: it’s a badge.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
   "operationLog.rollback.nothingRolledBackNotice": "Cmdr skipped everything it wasn’t sure about, so nothing was rolled back. Rolling back again takes another pass and skips anything Cmdr still isn’t sure about.",
   "@operationLog.rollback.nothingRolledBackNotice": {
-    "description": "Shown under the Operation log’s detail header for an operation whose “Nothing rolled back” badge says a rollback skipped every item, when Cmdr can’t count its items yet. Tells the person nothing changed, and what trying again does. Deliberately doesn’t promise it works next time: Cmdr skips an item that changed since, or whose old place is taken, and those may be skipped again. \"Takes another pass\" means it goes over the operation once more. Reassuring and matter-of-fact; avoid the words error and failed. The apostrophe is a curly typographic apostrophe (U+2019)."
+    "description": "Shown under the Operation log’s detail header for an operation whose “Nothing rolled back” badge says a rollback skipped every item, when Cmdr can’t count its items yet. Tells the person nothing changed, and what trying again does. Deliberately doesn’t promise it works next time: Cmdr skips an item that changed since, or whose old place is taken, and those may be skipped again. \"Takes another pass\" means it goes over the operation once more. Reassuring and matter-of-fact; avoid the words error and failed. The apostrophe is a curly typographic apostrophe (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr rolled back what it could and left the rest as it was. Rolling back the rest takes another pass and skips anything Cmdr still isn’t sure about.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

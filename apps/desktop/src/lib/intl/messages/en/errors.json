@@ -1969,7 +1969,8 @@
     "identicalBranches": {
       "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
     },
-    "screenshot": "transfer-error-source_no_longer_connected.png"
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.destinationExists.title": "File already exists",
   "errors.write.destinationExists.message": "There’s already a file with this name at the destination.",
@@ -3659,7 +3660,9 @@
   },
   "errors.write.sourceChangedInCompress.title": "A file changed during the compress",
   "@errors.write.sourceChangedInCompress.title": {
-    "description": "Title of the compress error dialog when one of the files being packed into an archive (a zip or 7z file) grew, shrank, or was replaced while Cmdr was reading it, like a log still being written or a download still finishing. Plain text, a raw errors.* string (no ICU)."
+    "description": "Title of the compress error dialog when one of the files being packed into an archive (a zip or 7z file) grew, shrank, or was replaced while Cmdr was reading it, like a log still being written or a download still finishing. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.sourceChangedInCompress.message": "The file at {path} changed while Cmdr was compressing it, so Cmdr saved no archive. Your files stay where they were.",
   "@errors.write.sourceChangedInCompress.message": {
@@ -3668,11 +3671,15 @@
       "path": {
         "description": "The full path of the file that changed, inserted verbatim. Do not translate or reformat it."
       }
-    }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.sourceChangedInCompress.suggestion": "If another app is still writing to the file, as with a download or a log, wait until that app is done, or leave the file out. Then try again.",
   "@errors.write.sourceChangedInCompress.suggestion": {
-    "description": "Recovery suggestion for the same dialog. “That app is done” means it stopped writing to the file (the download is complete, say). \"Leave the file out\" means compressing the other files without this one, for a log that never stops growing. Plain text, a raw errors.* string (no ICU)."
+    "description": "Recovery suggestion for the same dialog. “That app is done” means it stopped writing to the file (the download is complete, say). \"Leave the file out\" means compressing the other files without this one, for a log that never stops growing. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.landingNotRecorded.title": "Cmdr didn’t replace this file",
   "errors.write.landingNotRecorded.message": "Cmdr couldn’t save its note about replacing {path}, so it left the file where it was. Nothing there changed.",
