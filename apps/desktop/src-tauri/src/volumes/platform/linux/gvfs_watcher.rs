@@ -27,6 +27,11 @@ const TRACKER_IFACE: &str = "org.gtk.vfs.MountTracker";
 /// address with no daemon behind it) never answers.
 const SUBSCRIBE_LIMIT: Duration = Duration::from_secs(5);
 
+/// How long a session bus that closed has to come back: the wait before each try, and how
+/// many there are. Bounded, since a bus usually closes because the person logged out.
+const BUS_RETRY_PAUSE: Duration = Duration::from_secs(5);
+const BUS_RETRIES: u32 = 12;
+
 /// How long after the latest signal the folder is read, each time counted from the read
 /// before. More than once because `gvfsd-fuse` hears the same signal we do, so the first
 /// read can still list a share that's going, or miss one that's coming.
@@ -55,24 +60,59 @@ async fn watch_gvfs(gvfs_dir: String) {
     let folder = Arc::new(ShareFolder::new(gvfs_dir));
     // What's mounted already is discovery's to register, so it's no news here.
     on_blocking_pool(&folder, ShareFolder::take_stock).await;
+    match keep_watching(subscribe, || on_blocking_pool(&folder, ShareFolder::look)).await {
+        Ok(()) => info!("Stopped watching for GVFS shares: the session bus closed and didn't come back"),
+        Err(why) => info!("Not watching for GVFS shares: {why}"),
+    }
+}
 
-    let subscribed = tokio::time::timeout(SUBSCRIBE_LIMIT, async {
+/// Looks after the signals of each subscription, making a new one when the bus closes: it
+/// can restart under a running app, and `gvfsd` starts again on the new one.
+///
+/// Returns once a closed bus stays closed, or with the error of the first subscription,
+/// which means there's no bus to wait for.
+async fn keep_watching<Signals, Subscribed, Looked, E>(
+    mut subscribe: impl FnMut() -> Subscribed,
+    mut look: impl FnMut() -> Looked,
+) -> Result<(), E>
+where
+    Signals: Stream<Item = ()> + Unpin,
+    Subscribed: Future<Output = Result<Signals, E>>,
+    Looked: Future<Output = ()>,
+{
+    let mut signals = subscribe().await?;
+    loop {
+        info!("Watching for GVFS shares through {TRACKER_IFACE}");
+        look_after_signals(signals, &mut look).await;
+        debug!("The session bus closed, and the GVFS shares with it");
+        let mut retries = 0..BUS_RETRIES;
+        signals = loop {
+            if retries.next().is_none() {
+                return Ok(());
+            }
+            tokio::time::sleep(BUS_RETRY_PAUSE).await;
+            if let Ok(signals) = subscribe().await {
+                break signals;
+            }
+        };
+    }
+}
+
+/// Why there's nothing to hear about GVFS shares on.
+#[derive(Debug, thiserror::Error)]
+enum NoSignals {
+    #[error("no session bus to hear about them on ({0})")]
+    NoBus(#[from] zbus::Error),
+    #[error("the session bus didn't answer within {SUBSCRIBE_LIMIT:?}")]
+    Silent(#[from] tokio::time::error::Elapsed),
+}
+
+/// Connects to the session bus and subscribes, within [`SUBSCRIBE_LIMIT`].
+async fn subscribe() -> Result<impl Stream<Item = ()> + Unpin, NoSignals> {
+    let signals = tokio::time::timeout(SUBSCRIBE_LIMIT, async {
         mount_signals(&zbus::Connection::session().await?).await
     });
-    let signals = match subscribed.await {
-        Ok(Ok(signals)) => signals,
-        Ok(Err(e)) => {
-            info!("Not watching for GVFS shares: no session bus to hear about them on ({e})");
-            return;
-        }
-        Err(_) => {
-            info!("Not watching for GVFS shares: the session bus didn't answer within {SUBSCRIBE_LIMIT:?}");
-            return;
-        }
-    };
-    info!("Watching for GVFS shares through {TRACKER_IFACE}");
-    look_after_signals(signals, || on_blocking_pool(&folder, ShareFolder::look)).await;
-    info!("Stopped watching for GVFS shares: the session bus closed");
+    Ok(signals.await??)
 }
 
 /// Runs `read` off the async runtime: a dead share can block a read of the folder.
@@ -104,7 +144,8 @@ async fn mount_signals(bus: &zbus::Connection) -> zbus::Result<impl Stream<Item 
 /// in, so a burst costs one round and its last signal still gets a full one. The first
 /// round needs no signal: it covers what changed while the subscription was being made.
 ///
-/// Returns when `signals` ends.
+/// Returns when `signals` ends, after one last round: `gvfsd` leaves with the bus, taking
+/// every share with it.
 async fn look_after_signals<Looked: Future<Output = ()>>(
     mut signals: impl Stream<Item = ()> + Unpin,
     mut look: impl FnMut() -> Looked,
@@ -122,6 +163,10 @@ async fn look_after_signals<Looked: Future<Output = ()>>(
             None => signals.next().await,
         };
         if signal.is_none() {
+            for wait in LOOKS {
+                tokio::time::sleep(wait).await;
+                look().await;
+            }
             return;
         }
         looks_left = LOOKS.iter();

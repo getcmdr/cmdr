@@ -129,7 +129,7 @@ async fn it_looks_at_once_and_twice_more_for_a_folder_that_lags_the_signal() {
     })
     .await;
     // The first round is for what changed while subscribing.
-    assert_eq!(looks, [0, 250, 1250, 10_000, 10_250, 11_250]);
+    assert_eq!(looks[..6], [0, 250, 1250, 10_000, 10_250, 11_250]);
 }
 
 #[tokio::test(start_paused = true)]
@@ -143,7 +143,55 @@ async fn a_burst_costs_one_round_counted_from_its_last_signal() {
         clock_moves(Duration::from_secs(10)).await;
     })
     .await;
-    assert_eq!(looks[3..], [10_000, 10_250, 10_400, 10_650, 11_650]);
+    assert_eq!(looks[3..8], [10_000, 10_250, 10_400, 10_650, 11_650]);
+}
+
+/// `gvfsd` leaves with the bus, every share with it, and there's no bus left to say so.
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_closes_gets_a_last_round() {
+    let looks = looks_during(|signal| async move {
+        clock_moves(Duration::from_secs(10)).await;
+        drop(signal);
+    })
+    .await;
+    assert_eq!(looks[3..], [10_000, 10_250, 11_250]);
+}
+
+/// Runs the watch over subscriptions that answer in the order `made`, `true` for one whose
+/// bus closes right away, and answers when it subscribed and how it ended.
+async fn subscribed_during(made: Vec<bool>) -> (Vec<u128>, Result<(), &'static str>) {
+    let started = Instant::now();
+    let tries = RefCell::new(Vec::new());
+    let mut made = made.into_iter();
+    let ended = keep_watching(
+        || {
+            tries.borrow_mut().push(started.elapsed().as_millis());
+            let answers = made.next().unwrap_or(false);
+            std::future::ready(if answers {
+                Ok(futures_util::stream::empty())
+            } else {
+                Err("no bus")
+            })
+        },
+        || std::future::ready(()),
+    )
+    .await;
+    (tries.into_inner(), ended)
+}
+
+#[tokio::test(start_paused = true)]
+async fn no_bus_to_begin_with_is_asked_once() {
+    assert_eq!(subscribed_during(vec![false]).await, (vec![0], Err("no bus")));
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_bus_that_restarts_is_subscribed_to_again() {
+    let (tries, ended) = subscribed_during(vec![true, false, true]).await;
+    assert_eq!(ended, Ok(()));
+    // Each closed bus gets its last round (1,250 ms) before the first try.
+    assert_eq!(tries[..3], [0, 6_250, 11_250]);
+    // The second time it stays closed, and the tries run out.
+    assert_eq!(tries.len(), 3 + BUS_RETRIES as usize);
 }
 
 /// A real bus, with a stand-in for `gvfsd` on it. Kills the bus when dropped.
@@ -220,5 +268,11 @@ async fn the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus() {
     // A crash: the name goes, and no `Unmounted` comes.
     gvfsd.close().await.unwrap();
     heard_so_far(4).await;
-    counting.abort();
+
+    // The bus itself closing ends the signals, which is what asks for a new subscription.
+    drop(bus);
+    tokio::time::timeout(Duration::from_secs(5), counting)
+        .await
+        .expect("the signals end with the bus")
+        .unwrap();
 }

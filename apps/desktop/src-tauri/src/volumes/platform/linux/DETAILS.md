@@ -72,7 +72,11 @@ covers a share anyone mounts or unmounts, Cmdr included.
   was, which makes the later two a net, not the usual path.
 - **The first read happens before the subscription, and a round follows it**, so a share that goes in between isn't
   missed.
-- **Reads run on the blocking pool, one at a time**: a dead share can hold one, and then only this watch waits.
+- **A session bus that closes gets a last round, then new subscriptions are tried for a minute.** `gvfsd` leaves with
+  the bus and takes every share along, with nothing left to send a signal (gvfs 1.54.4, `dbus-daemon` killed and
+  started again: the folder emptied, and the next `gio mount` started a new `gvfsd`, 2026-12-23).
+- **Reads run on the blocking pool, one at a time**: a hung `gvfsd-fuse` can hold one, and then only this watch waits.
+  A dead server alone doesn't: the folder names come from `gvfsd-fuse`'s own table.
 - **The subscription doesn't start `gvfsd` and doesn't need it running**, since it often starts with the first mount. With
   no session bus, there's no GVFS: that's one line in the log. Connecting has a deadline, because a
   half-configured bus never answers.
@@ -184,8 +188,8 @@ it needs.
 
 **What it does NOT do**: it never moves a pane and never makes a root unfindable. Collapsing only decides what the
 switcher lists; the registry keeps every mount root it learns about (`file_system/volume/DETAILS.md` § "A volume ID owns
-a set of mount roots"), and the mount watcher's `register` records a second mount as a fallback root when it arrives at
-runtime. The gap it leaves, same as macOS: mounts that already existed at launch are collapsed BEFORE
+a set of mount roots"), and the mount watchers' `register_if_absent` records a second mount as a fallback root when it
+arrives at runtime. The gap it leaves, same as macOS: mounts that already existed at launch are collapsed BEFORE
 `register_discovered_volumes` sees them, so only the canonical root is registered at startup.
 
 **Testability seam**: `get_mounted_volumes_with` takes the ID derivation as a parameter because `volume_id_for_mount`
