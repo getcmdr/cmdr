@@ -1810,6 +1810,10 @@
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.sourceNotFound.title": "Couldn’t find the file",
+  "errors.write.sourceNotFound.message.other": "A file or folder that was needed no longer exists.",
+  "@errors.write.sourceNotFound.message.other": {
+    "description": "Body of the error dialog when an item went missing under an operation. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.sourceNotFound.message.copy": "The file or folder you tried to copy no longer exists.",
   "errors.write.sourceNotFound.message.move": "The file or folder you tried to move no longer exists.",
   "errors.write.sourceNotFound.message.delete": "The file or folder you tried to delete no longer exists.",
@@ -1866,6 +1870,10 @@
     "screenshot": "transfer-error-source_already_at_destination.png"
   },
   "errors.write.destinationNotFound.title": "Couldn’t find the destination folder",
+  "errors.write.destinationNotFound.message.other": "The destination folder isn’t there anymore, so there was nowhere to put your files.",
+  "@errors.write.destinationNotFound.message.other": {
+    "description": "Body of the error dialog when the destination folder disappeared before anything was written. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.destinationNotFound.message.copy": "The folder you’re copying into isn’t there anymore, so there was nowhere to put your files. The originals are untouched.",
   "errors.write.destinationNotFound.message.move": "The folder you’re moving into isn’t there anymore, so there was nowhere to put your files. The originals are untouched.",
   "errors.write.destinationNotFound.suggestion": "It may have been renamed or removed, or the drive may have disconnected. Pick another destination, or open the folder again and retry.",
@@ -2013,6 +2021,10 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.cancelled.message.other": "It was canceled before it finished.",
+  "@errors.write.cancelled.message.other": {
+    "description": "Body of the dialog for an operation somebody canceled. The title above it already names the operation or says it was canceled. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.cancelled.message.copy": "The copy operation was canceled.",
   "errors.write.cancelled.message.move": "The move operation was canceled.",
   "errors.write.cancelled.message.delete": "The delete operation was canceled.",
@@ -2056,6 +2068,10 @@
     "screenshot": "transfer-error-cancelled.png"
   },
   "errors.write.deviceDisconnected.title": "Device disconnected",
+  "errors.write.deviceDisconnected.message.other": "The device was disconnected before this could finish.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "description": "Body of the error dialog when a drive, phone, or server went away partway. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.deviceDisconnected.message.copy": "The device was disconnected during the copy.",
   "errors.write.deviceDisconnected.message.move": "The device was disconnected during the move.",
   "errors.write.deviceDisconnected.message.delete": "The device was disconnected during the delete.",
@@ -2766,6 +2782,10 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.ioError.message.other": "Something went wrong with one of the items.",
+  "@errors.write.ioError.message.other": {
+    "description": "Body of the error dialog for a generic read or write problem. An item can be a file, a folder, or a link. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.ioError.message.copy": "Couldn’t copy the file.",
   "errors.write.ioError.message.move": "Couldn’t move the file.",
   "errors.write.ioError.message.delete": "Couldn’t delete the file.",
@@ -2809,6 +2829,10 @@
     "screenshot": "transfer-error-io_error.png"
   },
   "errors.write.permissionDenied.title": "Couldn’t access this location",
+  "errors.write.permissionDenied.message.other": "You don’t have permission to make changes here.",
+  "@errors.write.permissionDenied.message.other": {
+    "description": "Body of the error dialog when the system refused a change. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
+  },
   "errors.write.permissionDenied.message.copy": "You don’t have permission to copy files here.",
   "errors.write.permissionDenied.message.move": "You don’t have permission to move files here.",
   "errors.write.permissionDenied.message.delete": "You don’t have permission to delete files here.",
@@ -3740,6 +3764,10 @@
     "description": "Title of the copy/move/delete error dialog for an unrecognized failure, the catch-all (trash variant). Plain text. This is a raw errors.* string (no ICU), so phrase the move-to-trash action naturally for this language. The Windows branch names the Recycle Bin, Windows' own name for it. The screenshot shows the macOS wording.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.fallback.message.other": "Something went wrong along the way.",
+  "@errors.write.fallback.message.other": {
+    "description": "Body of the error dialog when Cmdr has no better explanation. Used for the operations with no wording of their own (compressing, synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text."
   },
   "errors.write.fallback.message.copy": "Something went wrong while copying.",
   "errors.write.fallback.message.move": "Something went wrong while moving.",

@@ -30,7 +30,8 @@ import type {
 } from '#lib/ipc/bindings.js'
 import { fdaIsMissing } from '#lib/onboarding/fda-status.svelte.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
-import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
+import { forOperation, isWorded, titleForOperation, w, type FriendlyErrorMessage } from './transfer-error-catalog'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
@@ -50,7 +51,7 @@ const simpleMessageFactories: Partial<
 > = {
   source_not_found: (op) => ({
     title: w('sourceNotFound.title'),
-    message: w(`sourceNotFound.message.${op}`),
+    message: forOperation('sourceNotFound.message', op),
     suggestion: w('sourceNotFound.suggestion'),
   }),
   destination_exists: () => ({
@@ -62,11 +63,10 @@ const simpleMessageFactories: Partial<
   // nothing like `source_not_found`: the two used to share that variant, and
   // telling someone their source file vanished when it's sitting untouched is
   // the one wrong answer that starts a data-loss panic. Only copy and move
-  // reach it (delete/trash have no destination), so `${op}` never resolves past
-  // `.copy` / `.move`.
+  // reach it with a sentence of their own (delete/trash have no destination).
   destination_not_found: (op) => ({
     title: w('destinationNotFound.title'),
-    message: w(`destinationNotFound.message.${op}`),
+    message: forOperation('destinationNotFound.message', op),
     suggestion: w('destinationNotFound.suggestion'),
   }),
   // A phone or saved server nobody has connected yet, refused before anything
@@ -92,21 +92,26 @@ const simpleMessageFactories: Partial<
     message: w('noLongerConnected.message'),
     suggestion: w('noLongerConnected.suggestion'),
   }),
-  // destinationInsideSource can only happen on copy/move (delete/trash have no
-  // destination), so `${op}` only ever resolves to `.copy` or `.move` here.
-  destination_inside_source: (op) => ({
-    title: w(`destinationInsideSource.title.${op}`),
-    message: w(`destinationInsideSource.message.${op}`),
-    suggestion: w(`destinationInsideSource.suggestion.${op}`),
-  }),
+  // Only what writes to a destination reaches this (never delete or trash), and whatever
+  // isn't a move is a copy into the folder itself.
+  destination_inside_source: (op) => {
+    const verb = op === 'move' ? 'move' : 'copy'
+    return {
+      title: w(`destinationInsideSource.title.${verb}`),
+      message: w(`destinationInsideSource.message.${verb}`),
+      suggestion: w(`destinationInsideSource.suggestion.${verb}`),
+    }
+  },
   symlink_loop: () => ({
     title: w('symlinkLoop.title'),
     message: w('symlinkLoop.message'),
     suggestion: w('symlinkLoop.suggestion'),
   }),
   cancelled: (op) => ({
-    title: w(`cancelled.title.${op}`),
-    message: w(`cancelled.message.${op}`),
+    title: isWorded(op)
+      ? w(`cancelled.title.${op}`)
+      : tString('fileOperations.transferProgress.canceledAlertTitle', { type: op }),
+    message: forOperation('cancelled.message', op),
     suggestion: w('cancelled.suggestion'),
   }),
   trash_not_supported: () => {
@@ -163,12 +168,12 @@ const simpleMessageFactories: Partial<
     suggestion: w('destinationFull.suggestion'),
   }),
   read_error: (op) => ({
-    title: w(`readError.title.${op}`),
+    title: titleForOperation('readError.title', op),
     message: w('readError.message'),
     suggestion: w('readError.suggestion'),
   }),
   write_error: (op) => ({
-    title: w(`writeError.title.${op}`),
+    title: titleForOperation('writeError.title', op),
     message: w('writeError.message'),
     suggestion: w('writeError.suggestion'),
   }),
@@ -178,8 +183,8 @@ const simpleMessageFactories: Partial<
     suggestion: w('nameTooLong.suggestion'),
   }),
   io_error: (op) => ({
-    title: w(`ioError.title.${op}`),
-    message: w(`ioError.message.${op}`),
+    title: titleForOperation('ioError.title', op),
+    message: forOperation('ioError.message', op),
     suggestion: w('ioError.suggestion'),
   }),
   file_locked: () => ({
@@ -458,10 +463,12 @@ function permissionDeniedMessage(
   progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
   const sourceSide = error.side === 'source' && (op === 'copy' || op === 'move')
-  const unnamedMessageKey = sourceSide ? (op === 'move' ? 'sourceMove' : 'sourceCopy') : op
+  const unnamed = sourceSide
+    ? w(`permissionDenied.message.${op === 'move' ? 'sourceMove' : 'sourceCopy'}`)
+    : forOperation('permissionDenied.message', op)
   const refused = error.refusedFolder
     ? w('permissionDenied.message.named', { folder: pathHtml(error.refusedFolder) })
-    : w(`permissionDenied.message.${unnamedMessageKey}`)
+    : unnamed
   return {
     title: w('permissionDenied.title'),
     message: joinSentences([refused, ...deletedSoFar(op, progress)]),
@@ -1034,8 +1041,8 @@ function friendlyMessageFor(
       return tooLargeForFilesystemMessage(error)
     default:
       return {
-        title: w(`fallback.title.${operationType}`),
-        message: w(`fallback.message.${operationType}`),
+        title: titleForOperation('fallback.title', operationType),
+        message: forOperation('fallback.message', operationType),
         suggestion: w('fallback.suggestion'),
       }
   }
