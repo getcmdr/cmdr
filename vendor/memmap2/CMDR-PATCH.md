@@ -32,6 +32,13 @@ When upstream offers a way to supply the view, or `gix` a way to supply the map.
 version re-applies the marked places; `desktop-rust-vendor-patch-applied` fails when a bump past 0.9.11 makes cargo
 resolve crates.io again, and `cmdr-fs` stops compiling for Windows then, since the hook is gone.
 
+## How a security fix upstream reaches us
+
+`osv-scanner` reads `Cargo.lock` by name and version, so its daily run (`.github/workflows/advisories.yml`) names this
+copy when an advisory covers 0.9.11. ❗ `cargo-deny` doesn't: it skips every crate without a registry source, and passed
+over an advisory planted against this one (0.22.3, 2026-12-23). Renovate ignores `vendor/` too. The weekly dependency
+pass looks at each vendored crate by hand. 0.9.12 (2026-10-21) fixes no vulnerability.
+
 ## Packaging: capped lints
 
 `Cargo.toml` also ends with `[lints.rust] warnings = "allow"`, which every vendored crate carries and every re-vendor
