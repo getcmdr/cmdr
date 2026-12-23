@@ -32,7 +32,6 @@ use super::move_resolved_into_place;
 use super::rename_onto_free_name;
 use super::source_sweep::{LandedOriginal, SourceStamp, SourceSweep, delete_sources_after_move};
 
-use crate::cancellable::remove_staging_tree_in_background;
 use crate::conflict::{ApplyToAll, IncomingItem, note_clash_skip, resolve_conflict};
 use crate::durability::flush_created_destinations;
 use crate::event_sinks::OperationEventSink;
@@ -56,7 +55,7 @@ use cmdr_fs::staging::StagingTemp;
 
 #[path = "cross_fs_stop.rs"]
 mod stop;
-use stop::{Reached, StagedMove};
+use stop::{Reached, StagedMove, discard_staging_tree};
 
 /// Phase 3 leaves `source` where it is: its staged copy goes (Phase 4 then keeps the original,
 /// which the caller arranges), and the rows phase 2 wrote for it come back out of the journal.
@@ -392,8 +391,7 @@ pub(super) fn move_with_staging(
 
     if let Err(e) = copy_result {
         let e = staged_move.end(e, &Reached::Staging);
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir.clone());
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
 
@@ -424,7 +422,7 @@ pub(super) fn move_with_staging(
         &dir_remap,
     ) {
         let e = staged_move.end(e, &Reached::Staging);
-        remove_staging_tree_in_background(staging_dir.clone());
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
     tree.empty_folders_in_place();
@@ -616,8 +614,7 @@ pub(super) fn move_with_staging(
     if let Err(e) = rename_result {
         let unlanded = staged_move.unlanded(taken_up, &merged_staged, skipped_source_paths);
         let e = staged_move.end(e, &Reached::Landing { unlanded: &unlanded });
-        // Cleanup staging directory in background (may block on network mounts)
-        remove_staging_tree_in_background(staging_dir);
+        discard_staging_tree(transaction, staging_dir);
         return Err(e);
     }
 

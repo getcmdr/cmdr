@@ -876,7 +876,9 @@ fn a_cross_fs_move_stopped_while_it_copies_says_it_was_canceled_and_that_nothing
 
         assert_eq!(fixture.read("src/album/one.jpg"), "ONE");
         assert_eq!(fixture.read("src/notes.txt"), "NOTES");
-        assert!(!fixture.exists("dst/album") && !fixture.exists("dst/notes.txt"));
+        cmdr_fs::testing::wait_until(Duration::from_secs(5), "the staging folder's removal", || {
+            fixture.names_in("dst").is_empty()
+        });
         assert!(fixture.items().is_empty(), "rollback={rollback}: {:?}", fixture.items());
         let row = fixture.op_row();
         assert_eq!((row.execution_status, row.items_done), (ExecutionStatus::Canceled, 0));
