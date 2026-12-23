@@ -5,6 +5,7 @@ use super::LocalPosixVolume;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::dot_dot::{LinkFuture, LinkReader, parent_across_links};
+use std::os::unix::ffi::OsStrExt as _;
 use std::path::{Path, PathBuf};
 use tokio::task::spawn_blocking;
 
@@ -35,11 +36,22 @@ impl LocalPosixVolume {
     /// `ENOTSUP`, or `EOPNOTSUPP`, all of which mean "can't hold it". The last two are one
     /// number on Linux and two on macOS, so this compares values: a `matches!` pattern
     /// naming both doesn't compile on Linux.
+    ///
+    /// A target no link here holds is `NotSupported` too, a skip and not the end of a copy:
+    /// an empty one, one with a NUL, and one longer than this disk stores (macOS and XFS stop
+    /// at 1,024 bytes, Linux at 4,095), which `ENAMETOOLONG` says of the link's own path as well.
     pub(super) async fn create_symlink_impl(&self, path: &AppPath, target: &Path) -> Result<(), VolumeError> {
         let abs_path = self.os_path(path)?;
         let target = target.to_path_buf();
+        let bytes = target.as_os_str().as_bytes();
+        if bytes.is_empty() || bytes.contains(&0) {
+            return Err(VolumeError::NotSupported);
+        }
         spawn_blocking(move || match std::os::unix::fs::symlink(&target, &abs_path) {
             Ok(()) => Ok(()),
+            Err(e) if e.raw_os_error() == Some(libc::ENAMETOOLONG) && !too_long_itself(&abs_path) => {
+                Err(VolumeError::NotSupported)
+            }
             Err(e)
                 if [libc::EPERM, libc::ENOTSUP, libc::EOPNOTSUPP]
                     .map(Some)
@@ -52,6 +64,11 @@ impl LocalPosixVolume {
         .await
         .expect("spawn_blocking symlink closure doesn't panic and the task is uncancelable")
     }
+}
+
+/// Whether `path` is what's too long, whatever a link there would hold.
+fn too_long_itself(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).is_err_and(|e| e.raw_os_error() == Some(libc::ENAMETOOLONG))
 }
 
 /// `readlink(2)` at `native`, off the async thread: `Ok(None)` for anything but a link.
