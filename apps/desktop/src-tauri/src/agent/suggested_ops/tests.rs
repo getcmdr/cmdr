@@ -719,6 +719,13 @@ fn build_index(path: &std::path::Path, rows: &[IndexRow]) {
     }
 }
 
+/// Where the boot disk's index row `index_path` (`/Users/…` on every OS) sits, as the agent
+/// names it: under the disk's own root, `C:/` on Windows.
+fn on_boot_disk(index_path: &str) -> String {
+    let root = cmdr_fs::mount_layout::boot_volume_root();
+    format!("{root}{}", index_path.trim_start_matches('/'))
+}
+
 /// The production resolver reads the real drive index: it descends the whole subtree, keeps
 /// only what the predicates accept, carries each hit's size and date, and stops at the root
 /// the selector named.
@@ -745,7 +752,7 @@ fn the_drive_index_resolves_a_selector_over_a_real_index() {
     let resolved = DriveIndex.resolve(&OpSelector {
         root: Location {
             volume_id: cmdr_index::ROOT_VOLUME_ID.to_string(),
-            path: "/Users/someone/Downloads".to_string(),
+            path: on_boot_disk("/Users/someone/Downloads"),
         },
         name_glob: Some("*.dmg".to_string()),
         min_size: None,
@@ -759,8 +766,8 @@ fn the_drive_index_resolves_a_selector_over_a_real_index() {
     assert_eq!(
         found.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
         [
-            "/Users/someone/Downloads/older/two.dmg",
-            "/Users/someone/Downloads/one.dmg"
+            on_boot_disk("/Users/someone/Downloads/older/two.dmg"),
+            on_boot_disk("/Users/someone/Downloads/one.dmg")
         ],
         "the subtree is covered, and nothing outside the root, too new, misnamed, or symlinked is"
     );
@@ -781,7 +788,7 @@ fn a_root_the_index_doesnt_hold_refuses_rather_than_matching_nothing() {
     let resolved = DriveIndex.resolve(&OpSelector {
         root: Location {
             volume_id: cmdr_index::ROOT_VOLUME_ID.to_string(),
-            path: "/Users/someone/Downloadz".to_string(),
+            path: on_boot_disk("/Users/someone/Downloadz"),
         },
         ..downloads_dmgs()
     });
