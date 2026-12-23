@@ -117,6 +117,11 @@ unsafe extern "C" {
     ) -> *mut CFRunLoopSource;
 }
 
+/// CFNetwork's evaluation overran: a PAC that couldn't run, which macOS follows with direct.
+pub(crate) fn after_overrun(_: &PacSource) -> Option<Vec<Entry>> {
+    None
+}
+
 #[cfg(test)]
 #[path = "macos_test.rs"]
 mod tests;

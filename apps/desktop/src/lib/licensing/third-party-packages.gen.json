@@ -3496,6 +3496,60 @@
       "url": "https://github.com/BurntSushi/same-file"
     },
     {
+      "name": "sandbolt",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-bigint",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-bytecode",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-compiler",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-dtoa",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-regexp",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-runtime",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-syntax",
+      "version": "0.3.1",
+      "license": "MIT",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
+      "name": "sandbolt-unicode",
+      "version": "0.3.1",
+      "license": "MIT AND Unicode-3.0",
+      "url": "https://github.com/mesa-hills-research/sandbolt"
+    },
+    {
       "name": "schemars",
       "version": "0.8.22",
       "license": "MIT",

@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use std::ffi::c_void;
 use std::sync::mpsc;
 use std::sync::{LazyLock, Mutex, PoisonError};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use windows_sys::Wdk::System::SystemServices::RtlGetVersion;
 use windows_sys::Win32::Foundation::{ERROR_IO_PENDING, GetLastError, GlobalFree};
@@ -39,8 +39,15 @@ use windows_sys::Win32::System::SystemInformation::OSVERSIONINFOW;
 use windows_sys::core::PWSTR;
 
 use crate::entries::{Entry, PacSource};
-use crate::pac::versioned_socks::guard;
+use crate::pac::{ANSWER_TTL, FAILURE_TTL};
 use crate::system::platform::ie_settings::{PacScheme, pac_proxy_entry};
+use crate::system::platform::network_generation;
+
+use super::own_runner::script_source::Scripts;
+use super::own_runner::surroundings;
+
+/// The text of every PAC run so far, for the builds that need Cmdr's own runner.
+static SCRIPTS: LazyLock<Scripts> = LazyLock::new(|| Scripts::new(ANSWER_TTL, FAILURE_TTL, network_generation));
 
 /// Runs the PAC `source` names for `url`. An inline script has no runner: Windows' settings name
 /// a PAC only by URL, so that source never comes from them.
@@ -48,7 +55,30 @@ pub(crate) fn execute(source: &PacSource, url: &str, timeout: Duration) -> Optio
     let PacSource::Url(pac_url) = source else {
         return None;
     };
-    let started = Instant::now();
+    if !drops_versioned_socks() {
+        return ask_winhttp(pac_url, url, timeout);
+    }
+    // ❗ This build drops the PAC's `SOCKS5` and `SOCKS4` answers, so its own word for "direct"
+    // isn't enough (#1421): Cmdr runs a PAC that names a SOCKS proxy itself (#1813).
+    let (asked_pac, asked_url) = (pac_url.clone(), url.to_string());
+    SCRIPTS.answer(pac_url, url, timeout, surroundings::of_this_machine(), move |timeout| {
+        ask_winhttp(&asked_pac, &asked_url, timeout)
+    })
+}
+
+/// What stands when [`execute`] never came back.
+pub(crate) fn after_overrun(source: &PacSource) -> Option<Vec<Entry>> {
+    match source {
+        PacSource::Url(pac_url) if drops_versioned_socks() => SCRIPTS.after_overrun(pac_url),
+        _ => None,
+    }
+}
+
+/// WinHTTP's own answer: the PAC at `pac_url`, run for `url` by its resolver.
+fn ask_winhttp(pac_url: &str, url: &str, timeout: Duration) -> Option<Vec<Entry>> {
+    if timeout.is_zero() {
+        return None;
+    }
     let session = Session::open(timeout)?;
     let pac_wide = wide(pac_url);
     let target = wide(url);
@@ -69,24 +99,15 @@ pub(crate) fn execute(source: &PacSource, url: &str, timeout: Duration) -> Optio
         options.fAutoLogonIfChallenged = 1;
         session.resolve(&target, &options, timeout)
     });
-    match answer {
-        // ❗ This build may have dropped the PAC's `SOCKS5` / `SOCKS4` answer: refuse ❌ rather
-        // than go direct around it (#1421, `pac/versioned_socks.rs`).
-        Ok(entries) if drops_versioned_socks() => Some(guard(entries, || {
-            fetch_script(pac_url, timeout.saturating_sub(started.elapsed()))
-        })),
-        Ok(entries) => Some(entries),
-        Err(code) => {
-            log::debug!(target: "cmdr_http", "WinHTTP couldn't run the PAC: error {code}");
-            None
-        }
-    }
+    answer
+        .inspect_err(|code| log::debug!(target: "cmdr_http", "WinHTTP couldn't run the PAC: error {code}"))
+        .ok()
 }
 
 /// The first Windows build whose WinHTTP drops a PAC's versioned `SOCKS5` and `SOCKS4` entries:
 /// 26100, Windows Server 2025 (the hosted runner, CI runs 45158786958 and 45204801821,
 /// 2026-11-23) and, by the same build number, Windows 11 24H2. Windows 10 22H2 (19045) keeps
-/// both. `windows_test.rs` pins each side, so a build that changes either way turns CI red.
+/// both. `windows_test.rs` pins WinHTTP's side, so a build that changes either way turns CI red.
 pub(crate) const DROPS_VERSIONED_SOCKS: u32 = 26_100;
 
 /// Whether this Windows build's WinHTTP drops a PAC's versioned SOCKS entries.
@@ -105,37 +126,6 @@ pub(crate) fn windows_build() -> Option<u32> {
     // which is what `RtlGetVersion` requires before it fills the rest in.
     let status = unsafe { RtlGetVersion(&raw mut info) };
     (status == 0).then_some(info.dwBuildNumber)
-}
-
-/// The biggest PAC script read for the dropped-SOCKS check; real ones are a few KiB.
-const SCRIPT_CAP: usize = 1 << 20;
-
-/// The PAC script's text, fetched direct (as WinHTTP's own fetch goes), within `budget`: `None`
-/// when it can't be had in time (or wants the Windows sign-in, which reqwest doesn't speak).
-fn fetch_script(pac_url: &str, budget: Duration) -> Option<String> {
-    if budget.is_zero() {
-        return None;
-    }
-    let runtime = tokio::runtime::Builder::new_current_thread()
-        .enable_all()
-        .build()
-        .ok()?;
-    #[allow(
-        clippy::disallowed_methods,
-        reason = "fetching the PAC itself goes direct, as WinHTTP's own fetch does; this crate is the one door"
-    )]
-    let client = reqwest::Client::builder().no_proxy().timeout(budget).build().ok()?;
-    runtime.block_on(async {
-        let mut response = client.get(pac_url).send().await.ok()?.error_for_status().ok()?;
-        let mut body = Vec::new();
-        while let Some(chunk) = response.chunk().await.ok()? {
-            body.extend_from_slice(&chunk);
-            if body.len() > SCRIPT_CAP {
-                return None;
-            }
-        }
-        Some(String::from_utf8_lossy(&body).into_owned())
-    })
 }
 
 /// WPAD's PAC URL on this network (DHCP, then DNS), or `None` when there's none. Blocks for as

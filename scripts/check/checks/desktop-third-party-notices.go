@@ -306,6 +306,35 @@ var licenseClarifications = []crateClarification{
 			{"src/backend/xdg_desktop_portal/window_identifier/LICENSE", "MIT"},
 		},
 	},
+	{
+		crate:   "sandbolt-bigint",
+		license: "MIT",
+		// Sandbolt's crates began as a port of QuickJS-ng: `LICENSE` is Mesa Hills
+		// Research's MIT, `LICENSE-QUICKJS` the MIT of the QuickJS authors the crate
+		// derives from (each crate names its own). Windows only.
+		files: []clarifiedFile{{"LICENSE", "MIT"}, {"LICENSE-QUICKJS", "MIT"}},
+	},
+	{
+		crate:   "sandbolt-dtoa",
+		license: "MIT",
+		files:   []clarifiedFile{{"LICENSE", "MIT"}, {"LICENSE-QUICKJS", "MIT"}},
+	},
+	{
+		crate:   "sandbolt-regexp",
+		license: "MIT",
+		files:   []clarifiedFile{{"LICENSE", "MIT"}, {"LICENSE-QUICKJS", "MIT"}},
+	},
+	{
+		crate:   "sandbolt-runtime",
+		license: "MIT",
+		files:   []clarifiedFile{{"LICENSE", "MIT"}, {"LICENSE-QUICKJS", "MIT"}},
+	},
+	{
+		crate:   "sandbolt-unicode",
+		license: "MIT AND Unicode-3.0",
+		// As `sandbolt-bigint`, plus the Unicode data's own license.
+		files: []clarifiedFile{{"LICENSE", "MIT"}, {"LICENSE-QUICKJS", "MIT"}, {"LICENSE-UNICODE", "Unicode-3.0"}},
+	},
 }
 
 // clarificationChecksums maps a clarified file to the sha256 cargo-about wants
@@ -319,6 +348,17 @@ var clarificationChecksums = map[string]string{
 	"miniz_oxide/LICENSE":                       "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
 	"rfd/LICENSE":                               "65fc947f4bac882a2cd104ef73c246b1b037059df9f2b3a58b7f77f0b9e56071",
 	"rfd/src/backend/xdg_desktop_portal/window_identifier/LICENSE": "ae26bc7b1bc91fb8648f6a298decbb1a77090a56c9d04e2c23b8365e5f54acb5",
+	"sandbolt-bigint/LICENSE":                                      "6ebcac27eba5aa61d53c5355c408b8b0c819f6495af2f544857a300f1776f1ce",
+	"sandbolt-bigint/LICENSE-QUICKJS":                              "bc99e8d47bcbec1a28314a841f2d37df04af92c3d0a11d01705eb9a5dcf5dad9",
+	"sandbolt-dtoa/LICENSE":                                        "6ebcac27eba5aa61d53c5355c408b8b0c819f6495af2f544857a300f1776f1ce",
+	"sandbolt-dtoa/LICENSE-QUICKJS":                                "b2e75388272e85c8d23cfe0f4154e6ac6cccf38176e8baa4296a7764dbde7c80",
+	"sandbolt-regexp/LICENSE":                                      "6ebcac27eba5aa61d53c5355c408b8b0c819f6495af2f544857a300f1776f1ce",
+	"sandbolt-regexp/LICENSE-QUICKJS":                              "34ea7559487306ca40aed98600c0ceaef2ea429ef452d4ca781817cb61992929",
+	"sandbolt-runtime/LICENSE":                                     "6ebcac27eba5aa61d53c5355c408b8b0c819f6495af2f544857a300f1776f1ce",
+	"sandbolt-runtime/LICENSE-QUICKJS":                             "96f73f9d2a16c21a36b418f06073be26e7d6d5e7c1bc99756b21a4f2c74ef171",
+	"sandbolt-unicode/LICENSE":                                     "6ebcac27eba5aa61d53c5355c408b8b0c819f6495af2f544857a300f1776f1ce",
+	"sandbolt-unicode/LICENSE-QUICKJS":                             "34ea7559487306ca40aed98600c0ceaef2ea429ef452d4ca781817cb61992929",
+	"sandbolt-unicode/LICENSE-UNICODE":                             "e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96",
 }
 
 // verifyClarifications fails when a pinned crate's text didn't actually come

@@ -26,6 +26,21 @@ fn socks(host: &str, port: u16) -> Entry {
     }
 }
 
+fn socks4(host: &str, port: u16) -> Entry {
+    Entry::Socks4 {
+        host: host.into(),
+        port,
+    }
+}
+
+fn http(host: &str, port: u16) -> Entry {
+    Entry::Http {
+        host: host.into(),
+        port,
+        credentials: None,
+    }
+}
+
 /// A PAC that says SOCKS gets a SOCKS proxy, ❌ never direct (the older synchronous WinHTTP call
 /// reported "no proxy" for it, which sent the request around the tunnel the PAC asked for).
 #[test]
@@ -61,63 +76,98 @@ fn the_build_number_is_the_kernels() {
     assert_eq!(windows_build(), Some(ver_build()));
 }
 
-fn refused() -> Vec<Entry> {
-    vec![Entry::Refused(crate::Refusal::DroppedVersionedSocks)]
+/// What WinHTTP alone makes of a PAC that answers `answer` for every URL.
+fn winhttp_answer(script: &'static str) -> Option<Vec<Entry>> {
+    ask_winhttp(&pac_server(Some(script)), "https://example.com/", ANSWER_BUDGET)
 }
 
-/// `SOCKS5` is read up to build 26100, whose WinHTTP drops it and answers `DIRECT` alone; there
-/// Cmdr refuses the connection, ❌ never direct around the user's SOCKS proxy (#1421). A change
-/// either way (WinHTTP keeping it again, or an older build dropping it too) turns this red.
+/// Why Cmdr runs a PAC itself: WinHTTP reads `SOCKS5` and `SOCKS4` up to build 26100, which drops
+/// both. A change either way (WinHTTP keeping them again, or an older build dropping them too)
+/// turns this red.
 #[test]
-fn a_socks5_answer_is_read_or_refused_on_the_build_that_drops_it() {
-    let five = pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; DIRECT"; }"#);
+fn winhttp_keeps_versioned_socks_or_drops_it_from_26100_on() {
+    let five = winhttp_answer(r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; DIRECT"; }"#);
+    let four = winhttp_answer(r#"function FindProxyForURL(url, host) { return "SOCKS4 s.test:1082"; }"#);
     let expected = if ver_build() >= DROPS_VERSIONED_SOCKS {
-        refused()
+        (Some(vec![Entry::Direct]), Some(vec![]))
     } else {
-        vec![socks("s.test", 1081), Entry::Direct]
+        (
+            Some(vec![socks("s.test", 1081), Entry::Direct]),
+            Some(vec![socks4("s.test", 1082)]),
+        )
     };
-    assert_eq!(five, Some(expected), "build {}", ver_build());
+    assert_eq!((five, four), expected, "build {}", ver_build());
 }
 
-/// `SOCKS4` comes through as SOCKS4 (❌ never a SOCKS5 entry it can't speak) up to build 26100,
-/// which drops it (an empty answer); there it's refused, pinned the same way.
+/// `SOCKS5` is honored on every build: WinHTTP's reading of it, or Cmdr's own from build 26100 on
+/// (#1813).
 #[test]
-fn a_socks4_answer_is_a_socks4_entry_or_refused_on_the_build_that_drops_it() {
-    let four = pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS4 s.test:1082"; }"#);
-    let expected = if ver_build() >= DROPS_VERSIONED_SOCKS {
-        refused()
-    } else {
-        vec![Entry::Socks4 {
-            host: "s.test".into(),
-            port: 1082,
-        }]
-    };
-    assert_eq!(four, Some(expected), "build {}", ver_build());
+fn a_socks5_answer_is_a_socks5_entry_on_every_build() {
+    assert_eq!(
+        pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; DIRECT"; }"#),
+        Some(vec![socks("s.test", 1081), Entry::Direct]),
+        "build {}",
+        ver_build()
+    );
 }
 
-/// A PAC that names no versioned SOCKS means its `DIRECT`, on every build: the guard reads the
-/// script and lets it stand.
+/// `SOCKS4` comes through as SOCKS4, ❌ never a SOCKS5 entry it can't speak.
+#[test]
+fn a_socks4_answer_is_a_socks4_entry_on_every_build() {
+    assert_eq!(
+        pac_answer(r#"function FindProxyForURL(url, host) { return "SOCKS4 s.test:1082"; }"#),
+        Some(vec![socks4("s.test", 1082)]),
+        "build {}",
+        ver_build()
+    );
+}
+
+/// The direct hosts of a PAC that names SOCKS for others go direct (#1813), where #1421 had to
+/// refuse them.
+#[test]
+fn a_pac_mixing_socks_and_direct_routes_each_host_its_own_way() {
+    use crate::entries::Pac;
+    let pac = PacSource::Url(pac_server(Some(
+        r#"function FindProxyForURL(url, host) {
+            if (shExpMatch(host, "*.corp.test")) return "SOCKS5 s.test:1081";
+            if (host == "web.test") return "PROXY p.test:8080; SOCKS5 s.test:1081";
+            return "DIRECT";
+        }"#,
+    )));
+    let evaluator = OsPac::new(ANSWER_BUDGET);
+    let ask = |url: &str| evaluator.evaluate(&pac, &crate::pac::test_server::url(url));
+    assert_eq!(ask("https://git.corp.test"), Some(vec![socks("s.test", 1081)]));
+    assert_eq!(
+        ask("https://web.test"),
+        Some(vec![http("p.test", 8080), socks("s.test", 1081)])
+    );
+    assert_eq!(ask("https://example.com"), Some(vec![Entry::Direct]));
+}
+
+/// A script that hangs whoever runs it, naming a SOCKS proxy: refused from build 26100 on, ❌
+/// never direct, and given up on within its budget. An older build has WinHTTP's word alone.
+#[test]
+fn a_hostile_pac_naming_socks_never_goes_direct() {
+    let pac = pac_server(Some(
+        r#"function FindProxyForURL(url, host) { for (;;) {} return "SOCKS5 s.test:1081"; }"#,
+    ));
+    let budget = Duration::from_secs(1);
+    let started = Instant::now();
+    let answer = execute(&PacSource::Url(pac), "https://example.com/", budget);
+    let took = started.elapsed();
+    let expected =
+        (ver_build() >= DROPS_VERSIONED_SOCKS).then(|| vec![Entry::Refused(crate::Refusal::DroppedVersionedSocks)]);
+    assert_eq!(answer, expected, "build {}", ver_build());
+    assert!(took < budget + Duration::from_secs(1), "took {took:?}");
+}
+
+/// A PAC that names no SOCKS proxy means its `DIRECT`, on every build.
 #[test]
 fn a_direct_answer_from_a_pac_without_versioned_socks_stays_direct() {
     assert_eq!(
         pac_answer(r#"function FindProxyForURL(url, host) { return "DIRECT"; }"#),
         Some(vec![Entry::Direct])
     );
-}
-
-/// A proxy ahead of a dropped `SOCKS5` still carries the request: whatever WinHTTP dropped, the
-/// walk never reaches direct.
-#[test]
-fn a_proxy_behind_a_socks5_answer_never_goes_direct() {
-    let answer = pac_answer(
-        r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; PROXY p.test:8080; DIRECT"; }"#,
-    )
-    .expect("an answer");
-    let first = answer
-        .iter()
-        .find(|entry| !matches!(entry, Entry::Unsupported(_)))
-        .expect("a usable entry");
-    assert_ne!(first, &Entry::Direct, "build {}: {answer:?}", ver_build());
 }
 
 /// `HTTPS host:port` is a TLS proxy, ❌ never a plain HTTP one on its TLS port.
@@ -135,11 +185,6 @@ fn an_https_answer_is_a_tls_proxy() {
 /// Every proxy the PAC lists comes through, in order, its trailing `DIRECT` too.
 #[test]
 fn a_list_keeps_its_order_and_its_trailing_direct() {
-    let http = |host: &str, port| Entry::Http {
-        host: host.into(),
-        port,
-        credentials: None,
-    };
     assert_eq!(
         pac_answer(r#"function FindProxyForURL(url, host) { return "PROXY a.test:1; PROXY b.test:2; DIRECT"; }"#),
         Some(vec![http("a.test", 1), http("b.test", 2), Entry::Direct])

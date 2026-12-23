@@ -10,7 +10,13 @@
 
 mod entries;
 mod env;
-#[cfg(any(target_os = "macos", target_os = "windows"))]
+#[cfg_attr(
+    target_os = "linux",
+    allow(
+        dead_code,
+        reason = "Linux reads no system proxy layer, so only its tests run PAC files"
+    )
+)]
 mod pac;
 mod route;
 mod system;
@@ -37,14 +43,21 @@ pub(crate) enum Route {
 /// Why a destination gets [`Route::Refused`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Refusal {
-    /// The PAC names a `SOCKS5` or `SOCKS4` proxy, and this Windows build's WinHTTP drops those
-    /// keywords from its answer, so a `DIRECT` (or empty) answer can't be told from a dropped
-    /// SOCKS one (#1421, `pac/versioned_socks.rs`).
+    /// The PAC names a SOCKS proxy, this Windows build's WinHTTP drops `SOCKS5` and `SOCKS4` from
+    /// its answer, and Cmdr couldn't run the PAC itself, so a `DIRECT` (or empty) answer can't be
+    /// told from a dropped SOCKS one (#1421, `pac/versioned_socks.rs`).
     #[allow(
         dead_code,
         reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
     )]
     DroppedVersionedSocks,
+    /// The same Windows build says `DIRECT`, and Cmdr couldn't read the PAC to see whether it
+    /// names a SOCKS proxy at all.
+    #[allow(
+        dead_code,
+        reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
+    )]
+    UnreadPac,
 }
 
 /// The proxy URL a [`Route::Refused`] hands reqwest: port 0 on loopback, which no server can

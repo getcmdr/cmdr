@@ -40,6 +40,16 @@ const ANSWER_TTL: Duration = Duration::from_secs(5 * 60);
 /// How long a failure stays cached, so an unreachable PAC costs one [`TIMEOUT`] per host per
 /// half minute rather than one per request.
 const FAILURE_TTL: Duration = Duration::from_secs(30);
+
+/// How long `answer` stands. A refusal is a failure too: the PAC server or the DNS that kept Cmdr
+/// from running the PAC may be back in a moment, and until then nothing connects.
+fn good_for(answer: Option<&[Entry]>) -> Duration {
+    match answer {
+        Some(answer) if !answer.iter().any(|entry| matches!(entry, Entry::Refused(_))) => ANSWER_TTL,
+        _ => FAILURE_TTL,
+    }
+}
+
 /// Entries kept before the cache starts over: a few dozen hosts in normal use.
 const CACHE_CAP: usize = 256;
 
@@ -112,8 +122,7 @@ impl OsPac {
         let network = (self.network)();
         let mut cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (answer, at) = cache.on(network).get(key)?;
-        let ttl = if answer.is_some() { ANSWER_TTL } else { FAILURE_TTL };
-        (at.elapsed() < ttl).then(|| answer.clone())
+        (at.elapsed() < good_for(answer.as_deref())).then(|| answer.clone())
     }
 
     /// Keeps `answer`, had on `network`, unless the network has moved on since it was asked.
@@ -181,16 +190,19 @@ impl Pac for Budgeted<'_> {
 /// its answer goes nowhere.
 fn evaluate_on_own_thread(source: PacSource, url: String, timeout: Duration) -> Option<Vec<Entry>> {
     let (sender, receiver) = mpsc::channel();
+    let asked = source.clone();
     let spawned = std::thread::Builder::new()
         .name(String::from("cmdr-http-pac"))
         .spawn(move || {
             // The receiver may have given up already; nothing else to tell.
-            let _ = sender.send(platform::execute(&source, &url, timeout));
+            let _ = sender.send(platform::execute(&asked, &url, timeout));
         });
     if spawned.is_err() {
         return None;
     }
-    receiver.recv_timeout(timeout + Duration::from_secs(1)).ok().flatten()
+    receiver
+        .recv_timeout(timeout + Duration::from_secs(1))
+        .unwrap_or_else(|_| platform::after_overrun(&source))
 }
 
 /// An OS arm's whole system answer for a URL, with a PAC entry run by the given evaluator.

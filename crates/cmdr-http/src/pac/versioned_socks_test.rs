@@ -1,86 +1,127 @@
-//! The dropped-SOCKS guard's rules (#1421), on every OS: which answers it refuses, and which
-//! scripts count as naming a versioned SOCKS keyword.
+//! Which answer stands on a Windows build that drops versioned SOCKS (#1421, #1813), on every OS:
+//! Cmdr's own run, WinHTTP's, or none at all.
+
+use std::cell::Cell;
 
 use super::*;
 
-const NAMES_SOCKS5: &str = r#"function FindProxyForURL(url, host) { return "SOCKS5 s.test:1081; DIRECT"; }"#;
+const MIXED: &str =
+    r#"function FindProxyForURL(url, host) { return host == "a.test" ? "SOCKS5 s.test:1081" : "DIRECT"; }"#;
 const PLAIN: &str = r#"function FindProxyForURL(url, host) { return "PROXY p.test:8080; DIRECT"; }"#;
 
-fn refused() -> Vec<Entry> {
-    vec![Entry::Refused(Refusal::DroppedVersionedSocks)]
+fn socks() -> Entry {
+    Entry::Socks {
+        host: "s.test".into(),
+        port: 1081,
+        credentials: None,
+    }
 }
 
-fn http(host: &str) -> Entry {
+fn http() -> Entry {
     Entry::Http {
-        host: host.into(),
+        host: "p.test".into(),
         port: 8080,
         credentials: None,
     }
 }
 
-/// The shape build 26100 answers `SOCKS5 s.test:1081; DIRECT` with: `DIRECT` alone. With the
-/// script naming SOCKS5, that's refused, ❌ never direct around the user's proxy.
-#[test]
-fn a_direct_answer_from_a_pac_naming_socks5_is_refused() {
-    assert_eq!(guard(vec![Entry::Direct], || Some(NAMES_SOCKS5.into())), refused());
+fn refused(why: Refusal) -> Option<Vec<Entry>> {
+    Some(vec![Entry::Refused(why)])
 }
 
-/// The shape build 26100 answers `SOCKS4 s.test:1082` with: an empty list.
-#[test]
-fn an_empty_answer_from_a_pac_naming_socks4_is_refused() {
-    let script = r#"function FindProxyForURL(url, host) { return "socks4 s.test:1082"; }"#;
-    assert_eq!(guard(vec![], || Some(script.into())), refused());
+/// [`settle`] with both runs' answers given.
+fn settled(script: Option<&str>, own: Option<Vec<Entry>>, windows: Option<Vec<Entry>>) -> Option<Vec<Entry>> {
+    settle(script, |_| own, || windows)
 }
 
-/// Skipped entries don't count: an answer of only unusable ones goes direct, so it's refused too.
+/// What #1813 is about: the PAC names a SOCKS proxy, Cmdr ran it, and its answer is the PAC's
+/// own, SOCKS or direct, whatever WinHTTP made of it.
 #[test]
-fn an_answer_of_only_unusable_entries_counts_as_direct() {
-    let answer = vec![Entry::Unsupported("ftp".into()), Entry::Direct];
-    assert_eq!(guard(answer, || Some(NAMES_SOCKS5.into())), refused());
-}
-
-/// A proxy first is a proxy, whatever was dropped: no refusal, and the script isn't even read.
-#[test]
-fn an_answer_leading_with_a_proxy_stands_unread() {
-    let answer = vec![http("p.test"), Entry::Direct];
-    assert_eq!(guard(answer.clone(), || panic!("read the script")), answer);
-}
-
-/// A PAC that names no versioned SOCKS means its `DIRECT`.
-#[test]
-fn a_direct_answer_from_a_pac_naming_no_versioned_socks_stands() {
-    assert_eq!(guard(vec![Entry::Direct], || Some(PLAIN.into())), vec![Entry::Direct]);
-}
-
-/// A script that couldn't be read is no evidence, so the answer stands (and is logged).
-#[test]
-fn an_unreadable_script_keeps_the_answer() {
-    assert_eq!(guard(vec![Entry::Direct], || None), vec![Entry::Direct]);
-}
-
-#[test]
-fn versioned_socks_keywords_are_found_in_any_case_as_whole_words() {
-    for script in [
-        NAMES_SOCKS5,
-        "return 'SOCKS4 a:1';",
-        "return \"socks5 a:1\";",
-        "return \"PROXY a:1; Socks5 b:2\";",
-        "var s = \"SOCKS5\";",
-    ] {
-        assert!(names_versioned_socks(script), "{script}");
+fn a_pac_naming_socks_gets_cmdrs_own_answer() {
+    for own in [vec![socks()], vec![Entry::Direct], vec![socks(), Entry::Direct]] {
+        let answer = settle(
+            Some(MIXED),
+            |script| {
+                assert_eq!(script, MIXED);
+                Some(own.clone())
+            },
+            || panic!("asked WinHTTP"),
+        );
+        assert_eq!(answer, Some(own));
     }
 }
 
+/// The run failed, and WinHTTP's direct (or empty) answer may be a dropped SOCKS one: refused,
+/// ❌ never direct around the user's proxy. The same when WinHTTP has no answer either.
 #[test]
-fn other_socks_words_are_not_versioned_keywords() {
-    for script in [
-        PLAIN,
-        "return \"SOCKS a:1080\";",
-        "return \"SOCKS55 a:1\";",
-        "var xsocks5 = 1;",
-        "var socks5_host = 1;",
-        "return \"SOCKS 5.test:1\";",
+fn a_failed_run_is_refused_where_windows_would_go_direct() {
+    for windows in [
+        Some(vec![Entry::Direct]),
+        Some(vec![]),
+        Some(vec![Entry::Unsupported("ftp".into()), Entry::Direct]),
+        None,
     ] {
-        assert!(!names_versioned_socks(script), "{script}");
+        assert_eq!(
+            settled(Some(MIXED), None, windows.clone()),
+            refused(Refusal::DroppedVersionedSocks),
+            "{windows:?}"
+        );
+    }
+}
+
+/// A proxy WinHTTP leads with is one the PAC names for this host, so it still carries the request.
+#[test]
+fn a_failed_run_keeps_a_proxy_windows_leads_with() {
+    let windows = Some(vec![http(), Entry::Direct]);
+    assert_eq!(settled(Some(MIXED), None, windows.clone()), windows);
+}
+
+/// A PAC that names no SOCKS proxy is WinHTTP's alone, its failures included.
+#[test]
+fn a_pac_naming_no_socks_is_left_to_windows() {
+    for windows in [Some(vec![Entry::Direct]), Some(vec![http()]), None] {
+        let ran = Cell::new(false);
+        let answer = settle(
+            Some(PLAIN),
+            |_| {
+                ran.set(true);
+                None
+            },
+            || windows.clone(),
+        );
+        assert_eq!(answer, windows);
+        assert!(!ran.get(), "ran a PAC that names no SOCKS proxy");
+    }
+}
+
+/// A script nobody could read may name one, so WinHTTP's direct answer can't be trusted.
+#[test]
+fn an_unread_script_refuses_a_direct_answer_only() {
+    assert_eq!(
+        settled(None, None, Some(vec![Entry::Direct])),
+        refused(Refusal::UnreadPac)
+    );
+    assert_eq!(settled(None, None, Some(vec![])), refused(Refusal::UnreadPac));
+    assert_eq!(settled(None, None, Some(vec![http()])), Some(vec![http()]));
+    // Neither Cmdr nor Windows can get the PAC at all (a laptop away from the office): the next
+    // setting decides, as on every OS.
+    assert_eq!(settled(None, None, None), None);
+}
+
+#[test]
+fn any_mention_of_socks_counts() {
+    for script in [
+        MIXED,
+        "return 'SOCKS4 a:1';",
+        "return \"socks5 a:1\";",
+        "return \"PROXY a:1; Socks b:2\";",
+        "var v = 5; return 'SOCKS' + v + ' a:1';",
+        "var socks5_host = 'a:1';",
+        "// SOCKS",
+    ] {
+        assert!(names_socks(script), "{script}");
+    }
+    for script in [PLAIN, "", "return 'PROXY sock.test:1';"] {
+        assert!(!names_socks(script), "{script}");
     }
 }

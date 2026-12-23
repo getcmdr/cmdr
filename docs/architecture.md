@@ -630,8 +630,9 @@ ordinary member.
     semantics
 - `crates/cmdr-http/`: the one door every HTTP client is built through (`client_builder()`), and the proxy routing
   behind it: loopback and link-local always direct, then the `*_PROXY` variables, then macOS's own verdict per URL
-  (manual proxy, bypass list, PAC, WPAD). The app, `cmdr-webdav`, and `cmdr-s3` all build on it, and `clippy.toml`
-  refuses a bare reqwest client. See `crates/cmdr-http/CLAUDE.md`
+  (manual proxy, bypass list, PAC, WPAD), or Windows' settings, with a sandboxed PAC runner of its own where Windows'
+  drops SOCKS answers. The app, `cmdr-webdav`, and `cmdr-s3` all build on it, and `clippy.toml` refuses a bare reqwest
+  client. See `crates/cmdr-http/CLAUDE.md`
 - `crates/cmdr-platform-cfg/`: the named platform cfgs (`cmdr_host`), a build dependency each member's `build.rs` calls
   so the whole workspace asks the platform question in the same words. See `crates/cmdr-platform-cfg/CLAUDE.md`, and
   `docs/guides/platform-seams.md` for the seam shape they serve

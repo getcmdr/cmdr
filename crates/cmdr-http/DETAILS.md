@@ -121,31 +121,92 @@ answer with a `socks…://` URL. Sources:
   (`lib_test.rs::a_system_https_proxy_is_spoken_to_over_tls`). ❌ Never direct, never plain HTTP to a TLS port; anything
   unreadable is `Entry::Unsupported`, skipped like FTP. Build 26100 (Windows Server 2025, the hosted CI runner, and
   likely Windows 11 24H2) drops `SOCKS5` and `SOCKS4` from the list instead, as CFNetwork does (CI runs 45158786958 and
-  45204801821, 2026-11-23): `SOCKS5 s.test:1081; DIRECT` answers `DIRECT` alone, `SOCKS4 s.test:1082` an empty list. See
-  § "Dropped versioned SOCKS on Windows" for how Cmdr keeps that from going direct (#1421).
+  45204801821, 2026-11-23): `SOCKS5 s.test:1081; DIRECT` answers `DIRECT` alone, `SOCKS4 s.test:1082` an empty list.
+  There Cmdr runs the PAC itself (§ "Dropped versioned SOCKS on Windows").
 
 ### Dropped versioned SOCKS on Windows
 
-On build 26100+ (`DROPS_VERSIONED_SOCKS`, read from `RtlGetVersion`; an unreadable build counts as dropping), an answer
-that would go direct (its first usable entry is `DIRECT`, or it has none) may be a dropped SOCKS answer. The runner then
-fetches the PAC's text itself (direct, as WinHTTP's own fetch goes, within what's left of the evaluation's budget) and,
-when it names `SOCKS5` or `SOCKS4` as a whole word in any case, answers `Entry::Refused` instead
-(`src/pac/versioned_socks.rs`, pure, so its rules run on every OS). That becomes `Route::Refused`, which hands reqwest
-`REFUSED_PROXY` (`http://127.0.0.1:0`): the connect fails at once on this machine, and the warning says why.
+On build 26100+ (`DROPS_VERSIONED_SOCKS`, read from `RtlGetVersion`; an unreadable build counts as dropping), WinHTTP's
+"direct" may be a dropped SOCKS answer, and no WinHTTP call returns the PAC's raw string (WinINet's `jsproxy.dll`
+`InternetGetProxyInfo` did, and is unsupported as of Windows 11: Microsoft Learn, 2026-12-08). So Cmdr reads the PAC's
+text itself and decides by it (`src/pac/versioned_socks.rs`, pure; `own_runner/script_source.rs` drives it):
 
-- **Decision: refuse, not honor.** Honoring needs the PAC's raw answer string, and WinHTTP has no call that returns it.
-  WinINet's `jsproxy.dll` `InternetGetProxyInfo` did, and is unsupported as of Windows 11 (Microsoft Learn, 2026-12-08).
-  The remaining way is evaluating the PAC with a JavaScript engine of Cmdr's own (as Chrome does with V8), a new
-  dependency not taken yet.
+| The PAC's text              | Whose answer                    | When that has none                                     |
+| --------------------------- | ------------------------------- | ------------------------------------------------------ |
+| mentions SOCKS, in any case | Cmdr's own run of it (#1813)    | a proxy WinHTTP leads with, else `Refused`             |
+| never mentions it           | WinHTTP's                       | the next setting, as for any PAC that can't run        |
+| couldn't be read            | WinHTTP's, a direct one refused | the next setting: the PAC is out of reach for everyone |
+
+- **`Entry::Refused`** becomes `Route::Refused`, which hands reqwest `REFUSED_PROXY` (`http://127.0.0.1:0`): the connect
+  fails at once on this machine, and the warning says why. A refusal is cached as briefly as a failure (30 s).
 - ❗ **Why not an unparseable URL for the refusal**: reqwest's `Proxy::custom` reads a proxy URL it can't parse as "no
   proxy", which is direct (reqwest 0.13.5 `Custom::call`, `.and_then(|result| result.ok())`).
-- **Over-cautious by design**: a PAC that sends some hosts `DIRECT` and others to `SOCKS5` gets its `DIRECT` hosts
-  refused too, since the typed answer can't tell them apart. A proxy-first answer always stands (`SOCKS5 a; PROXY b`
-  routes to `b`).
-- **Known gaps** (logged, the answer stands): a PAC whose text can't be fetched in time or wants the Windows sign-in,
-  and a keyword the script assembles from pieces (`"SOCKS" + "5 "`).
-- `pac/platform/windows_test.rs`'s `…_or_refused_on_the_build_that_drops_it` cells pin each build's answer, so a WinHTTP
-  change either way turns CI red.
+- **The text is fetched direct** (as WinHTTP's own fetch goes) and kept per URL for 5 minutes, a failed fetch for 30
+  seconds, both dropped on a network change. A refetch that fails leaves the last text standing. The first fetch runs
+  beside WinHTTP's evaluation, each with the whole budget: a slow PAC server costs WinHTTP nothing, and a script that
+  hangs WinHTTP is still read, so it's refused where WinHTTP's timeout alone would have gone direct.
+- **An evaluation that never comes back** (`pac::evaluate_on_own_thread`'s outer wait) asks `after_overrun`: refused
+  when the kept text names SOCKS.
+- **Known gap**: a script that spells the word in pieces (`"SOC" + "KS5 "`) or escapes isn't seen as naming it, so
+  WinHTTP's answer stands.
+- **A PAC server that wants the Windows sign-in** can't be read by Cmdr, only by WinHTTP, so its direct hosts are
+  refused on these builds.
+- `pac/platform/windows_test.rs`'s `winhttp_keeps_versioned_socks_or_drops_it_from_26100_on` pins each build's behavior,
+  so a WinHTTP change either way turns CI red.
+
+### Cmdr's own PAC runner
+
+`pac/platform/own_runner/`, linked into Windows builds only (`Cargo.toml`; a dev-dependency elsewhere, so every OS's
+tests run it, and on Linux it also stands in for the OS runner under `pac_test.rs`). One run is one fresh engine on a
+thread of its own: load the script, call `FindProxyForURL(url, host)`, read the list (`answer.rs`).
+
+- **Limits**, none of which a script can catch: the evaluation's own budget (3 s, 10 s for the warm-up), a 64 MiB heap,
+  1 MiB of script stack, and 20 distinct lookups (Chromium's cap). A helper's text argument is capped at 4 KiB, which
+  bounds `shExpMatch`'s work, the one loop the engine can't interrupt. The asking thread stops waiting 250 ms past the
+  budget even if the engine has a bug.
+- **In reach**: the language, the PAC helpers, and an `alert` that does nothing. No files, network, process, timers, or
+  module loader. `dnsResolve`, `isResolvable`, and `isInNet` look names up (each once a run, on a thread of its own,
+  since the OS's resolver can't be cancelled); `myIpAddress` reads the route's local address off an unconnected UDP
+  socket, which sends nothing.
+- **Helpers answer as browsers' do** (`helpers.rs`, `calendar.rs`): host names compare case-sensitively, ranges include
+  both ends, and a range that runs backward wraps. A call with arguments that make no sense throws.
+- ❗ **Every doubt is a `Failure`, ❌ never "direct"**: a script that breaks or runs out, an answer that isn't a string,
+  an empty list, and a `DIRECT` behind an entry Cmdr can't read (`SOCKS5 bad:port; DIRECT` meant the proxy). `null` is
+  the format's own spelling of `DIRECT`. A lookup that failed for being too slow or one too many fails the run even if
+  the script swallowed the error.
+- **`FindProxyForURLEx`** (Microsoft's IPv6 variant, with helpers of its own) isn't supported: a PAC that has one is a
+  failed run, since Windows would ask that function first.
+
+#### The engine
+
+**Decision: sandbolt 0.3.1, without its default features** (no `Intl`). It was the only candidate that stopped every
+hostile script in time and in memory. Measured on Linux x86-64, 1 s deadline, 64 MiB cap where the engine has one; 20
+scripts: endless loops (caught ones too), endless recursion in calls and in source, regex backtracking, runaway strings,
+arrays, objects, buffers, and BigInts, and built-ins over huge array-likes. Size is the growth of a minimal stripped
+release `.exe` with thin LTO (`x86_64-pc-windows-gnu`, 2026-12-23):
+
+| Engine              | Stopped | Failed how                                                      | `unsafe`                   | Size (gzipped)   | Crates | License          | Upkeep (crates.io)                       |
+| ------------------- | ------- | --------------------------------------------------------------- | -------------------------- | ---------------- | ------ | ---------------- | ---------------------------------------- |
+| sandbolt 0.3.1      | 20 / 20 |                                                                 | none (`deny(unsafe_code)`) | 4.9 MB (2.0 MB)  | 9      | MIT              | since 2026-11, 5 releases, 331 downloads |
+| rquickjs 0.15.0     | 17 / 20 | `join`, `sort`, `indexOf` run on past the deadline              | QuickJS-ng in C, plus FFI  | 1.4 MB (0.7 MB)  | 17     | MIT              | since 2020, 6.5 M downloads in 90 days   |
+| quickjs-oxide 0.5.0 | 14 / 20 | regexes and built-ins run on; one abort, one 481 MB string      | none                       | 2.9 MB (1.4 MB)  | 9      | MIT              | since 2026-10, 598 downloads             |
+| viperjs 0.3.0       | 10 / 20 | regexes, built-ins, and BigInts run on; strings pass its cap    | none                       | 2.4 MB (1.0 MB)  | 1      | MIT or Apache    | since 2026-08, 115 downloads             |
+| boa_engine 0.22.0   | 4 / 20  | no memory limit (aborts the app), nothing interrupts a built-in | 293 uses                   | 10.8 MB (3.8 MB) | 135    | MIT or Unlicense | since 2022, 3.7 M downloads in 90 days   |
+
+- Another 53 scripts aimed at sandbolt alone (promises, proxies, sorts, `normalize`, `JSON`, big sources, GC thrash) all
+  stopped too, at worst 26 ms late and at 86 MB of process memory, 12 of them the process's own.
+- In a `cmdr-http` probe the whole change weighs 5.1 MB, 2.1 MB gzipped. `opt-level = "z"` for the engine's crates would
+  take back 1.7 MB (0.7 MB).
+- One run costs about 1 ms, engine start included.
+- **The price is its youth.** It's a month old, by one organization, and barely used. What bounds that: no `unsafe`, no
+  build script, no proc macro, no dependency, and on Windows no file or environment access (read in its source: only the
+  Unix time zone reader touches either, and Cmdr sets the zone). So a bug in it is a wrong answer or a caught panic, not
+  memory corruption.
+- **PAC crates**: `proxyres` and `proxy-watch` run rquickjs, `proxyparser` an old Boa next to `chrono`, and `rama-pac`
+  brings the rama stack. Each also fetches, discovers, or decides more than Cmdr needs, so only the helpers would be
+  saved, 200 lines.
+- ❗ **Before a bump**: rerun `own_runner_test.rs`'s hostile cells, check the crates still say `deny(unsafe_code)` with
+  no build script, and look for new file, network, or environment access.
 
 **Decision: SOCKS5 with remote DNS (`socks5h`) for anything macOS hands over.** CFNetwork's SOCKS entry names no
 version, and macOS's own stack speaks SOCKS5 to it. Remote resolution because a network that forces traffic through
@@ -174,7 +235,7 @@ no cache.
 
 ## PAC evaluation
 
-`pac/` is shared by macOS and Windows; only `pac/platform/`'s `execute` differs. On macOS,
+`pac/` is shared by macOS and Windows; only what's under `pac/platform/` differs. On macOS,
 `CFNetworkExecuteProxyAutoConfigurationURL` (or `…Script` for an inline one) fetches the file itself and answers through
 a callback on a run loop. On Windows, WinHTTP's asynchronous resolver (`WinHttpGetProxyForUrlEx`) runs a PAC URL (in the
 WinHTTP Web Proxy Auto-Discovery service, which caches the script too), first without the Windows sign-in and again with
@@ -265,7 +326,10 @@ Decided, not missed:
   (`settings`), so it never reads or changes this Mac's own settings.
 - `pac/pac_test.rs`: real PAC evaluation by the OS's runner (macOS and Windows) against a PAC file served from loopback
   (`pac/test_server.rs`): the cache, the budgets and the warm-up, an unreachable PAC host, and one that never answers.
-  `pac/platform/macos_test.rs`: CFNetwork's own cells (inline scripts, its SOCKS keywords, a broken script).
+  On Linux, Cmdr's own runner is the one they drive. `pac/platform/macos_test.rs`: CFNetwork's own cells (inline
+  scripts, its SOCKS keywords, a broken script).
+- `pac/versioned_socks_test.rs` and `pac/platform/own_runner/`'s tests: which answer stands, every PAC answer and
+  helper, the hostile scripts, and the script's fetch and cache, on every OS, with WinHTTP played by a closure.
 - `system/platform/ie_settings_test.rs`: Windows' settings rules on every OS. `system/platform/windows_test.rs`: the
   real settings read on Windows, which reads and never changes the machine's settings.
 - `lib_test.rs`: the built client end to end, with a fake proxy and origin on loopback, and a fake SOCKS5 server that

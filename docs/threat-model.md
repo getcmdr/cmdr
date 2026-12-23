@@ -232,6 +232,11 @@ risk.
     macOS trust store, including a CA an organization deploys by MDM. Nothing disables certificate checks.
   - Update archives and licenses are signed, so a network attacker who breaks TLS still can't forge them (boundaries 6
     and 7).
+  - **A PAC file is a script from the network**, and with auto-discovery (WPAD) anyone running the network can serve
+    one. The OS runs it, except on the Windows builds whose own runner drops SOCKS proxies: there Cmdr runs a PAC that
+    names one in an embedded engine with no `unsafe` code, no files or network beyond a capped number of name lookups,
+    and hard time and memory limits. A script that breaks one gets the connection refused, never sent around the proxy
+    (`crates/cmdr-http/DETAILS.md` § "Cmdr's own PAC runner").
 - **Residual risk**:
   - **A TLS-inspecting proxy sees everything** that crosses it, by design of the organization: report bundles, usage
     stats, and cloud AI requests including filenames and requested file contents. Organizations that inspect TLS should

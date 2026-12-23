@@ -56,9 +56,19 @@ windows-sys = { version = "0.61", features = [
   "Win32_NetworkManagement_Ndis",
   "Win32_Networking_WinSock",
 ] }
-# A one-shot runtime on the PAC thread to fetch a PAC's text for the dropped-SOCKS check
-# (`pac/platform/windows.rs`, #1421). Already in the graph through reqwest.
+# A one-shot runtime on the PAC thread to fetch a PAC's text for Cmdr's own runner
+# (`pac/platform/own_runner/script_source.rs`). Already in the graph through reqwest.
 tokio = { version = "1", features = ["rt"] }
+# The JavaScript engine that runs a PAC where WinHTTP drops its SOCKS answers (#1813). ❗ Windows
+# only, and exactly this version: a bump is a new engine for untrusted scripts, so rerun the
+# hostile cells and the comparison in `DETAILS.md` § "The engine". Without its default features it
+# has no `Intl` (13 MB of locale data).
+sandbolt = { version = "=0.3.1", default-features = false }
+# The local date and time for a PAC's `weekdayRange` and friends. Already in the graph.
+jiff = "1.0.3"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util"] }
+# Cmdr's own PAC runner is tested on every OS, though only Windows ships it.
+sandbolt = { version = "=0.3.1", default-features = false }
+jiff = "1.0.3"

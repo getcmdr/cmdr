@@ -2,6 +2,8 @@
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use reqwest::Url;
@@ -22,6 +24,20 @@ pub(crate) fn pac_server(body: Option<&'static str>) -> String {
 /// [`pac_server`], answering each connection only after `delay`, like a PAC host on a loaded
 /// network.
 pub(crate) fn pac_server_after(body: Option<&'static str>, delay: Duration) -> String {
+    serve(body, delay, Arc::new(AtomicUsize::new(0)), usize::MAX)
+}
+
+/// [`pac_server`], counting the connections it answers in `hits`.
+pub(crate) fn counting_pac_server(body: &'static str, hits: Arc<AtomicUsize>) -> String {
+    serve(Some(body), Duration::ZERO, hits, usize::MAX)
+}
+
+/// [`counting_pac_server`], hanging up on every connection after the first.
+pub(crate) fn pac_server_once(body: &'static str, hits: Arc<AtomicUsize>) -> String {
+    serve(Some(body), Duration::ZERO, hits, 1)
+}
+
+fn serve(body: Option<&'static str>, delay: Duration, hits: Arc<AtomicUsize>, answers: usize) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("a loopback port");
     let address = listener.local_addr().expect("a bound address");
     std::thread::spawn(move || {
@@ -32,6 +48,9 @@ pub(crate) fn pac_server_after(body: Option<&'static str>, delay: Duration) -> S
                 held.push(stream);
                 continue;
             };
+            if hits.fetch_add(1, Ordering::SeqCst) >= answers {
+                continue;
+            }
             std::thread::spawn(move || {
                 let mut request = [0u8; 2048];
                 let _ = stream.read(&mut request);
