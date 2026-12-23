@@ -7,9 +7,11 @@ use super::super::test_support::*;
 use super::super::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};
 use super::super::{SmbConnectionParams, SmbVolume, connect_smb_volume};
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
+use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::{ConnectionState as Seen, StreamLength, WriteMode};
 
 const FILE_BYTES: usize = 3 * 1024 * 1024;
+const WAIT: Duration = Duration::from_secs(10);
 
 fn at(path: &str) -> AppPathBuf {
     AppPathBuf::parse(&format!("/Volumes/docs/{path}"), PathFlavor::Posix).expect("a test path")
@@ -113,6 +115,8 @@ async fn a_replaced_session_a_copy_still_holds_closes_too() {
     let (server, share) = docs().await;
     let switch = share.off_switch().expect("SMB has a switch");
     share.on_superseded();
+    // The rest of the file never comes, so the download can't be over before the switch.
+    let _rest = server.hold(HeldRequest::Read, "big.bin", 1, HoldAt::BeforeItHappens);
     let mut stream = share.open_read_stream(&at("big.bin")).await.expect("still serves");
     assert!(stream.next_chunk().await.is_some_and(|chunk| chunk.is_ok()));
 
@@ -124,7 +128,8 @@ async fn a_replaced_session_a_copy_still_holds_closes_too() {
     assert!(is_switched_off(&last.expect("it ends on the reason")));
     server.all_connections_closed().await;
     drop((stream, share));
-    assert!(switch.is_spent(), "the switch keeps nothing alive");
+    // The download's own task lets go of the share a moment after its last word.
+    wait_until_async(WAIT, "the switch to keep nothing alive", || switch.is_spent()).await;
 }
 
 /// A download stops between two chunks with the reason, not at the end of its patience.

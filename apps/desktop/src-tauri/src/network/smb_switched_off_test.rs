@@ -190,6 +190,12 @@ impl Share {
 impl Drop for Share {
     fn drop(&mut self) {
         get_volume_manager().unregister(&self.id);
+        // ❗ Two saved rows for one share name make Cmdr ask both servers who they are
+        // (`smb_server_guid::rows_to_probe`), which the next case would count as a dial.
+        if let Some(row) = known_shares::share_by_volume_id(&self.id) {
+            // allowed-discarded-outcome: a test's own row, gone or already gone
+            known_shares::forget_rows(&[row]);
+        }
     }
 }
 
