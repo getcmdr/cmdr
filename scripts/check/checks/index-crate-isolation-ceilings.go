@@ -833,11 +833,18 @@ var surfaceGuardedCrates = []struct {
 		// `find_stream_left_behind` looks through the finished preview's items, which only the
 		// engine holds, and the look has to end when an operation takes them. No existing verb
 		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
+		//
+		// Raised to 126 root promises and 71 methods on 2026-12-23 for links a mounted share
+		// hides (#2298): `hidden_links_guard`, so the delete dialog says before the press what
+		// the start would refuse, off the same decision (a second one app-side could drift, and
+		// a drift here deletes files nobody picked), and `LinkDoubt`, why nobody can tell a
+		// share's links from its folders, which `OperationVolumes::connect_share` answers with
+		// and the dialogs word.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
-			RootPromises:   125,
-			HandleMethods:  70,
+			RootPromises:   126,
+			HandleMethods:  71,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

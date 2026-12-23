@@ -443,6 +443,7 @@ impl crate::Operations {
                     config.preview_id.clone(),
                     super::journal::ArchiveProvenance::edit(initiator),
                     config.leaves.clone(),
+                    config.accept_hidden_links,
                 )
                 .await;
         }
@@ -489,6 +490,16 @@ impl crate::Operations {
         if let Some(refusal) = self.home_folder_guard(&source_volume_id, &typed_sources, HomeFolderAction::Move) {
             return Err(refusal);
         }
+        // Off a share, never through a link the share hides (`move_links.rs`).
+        let source_volume_id = self
+            .move_source_id(
+                source_volume_id,
+                &typed_sources,
+                (&dest_volume_id, &dest_path),
+                &config.leaves,
+                config.accept_hidden_links,
+            )
+            .await?;
         // An archive SOURCE routes to the compound move-out op (extract via the copy
         // engine, then a batch `{ delete }` archive rewrite once the extract lands).
         // A snapshot source (git or restic) has no delete to pair with the copy,
@@ -582,6 +593,7 @@ impl crate::Operations {
                     config.preview_id.clone(),
                     super::journal::ArchiveProvenance::edit(initiator),
                     config.leaves.clone(),
+                    config.accept_hidden_links,
                 )
                 .await;
         }
@@ -798,6 +810,7 @@ fn refuse_zip_edit_when_rollbackable(
 }
 
 mod destination;
+mod move_links;
 mod renames;
 mod retry;
 #[cfg(test)]

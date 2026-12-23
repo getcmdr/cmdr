@@ -14,6 +14,8 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::{ResolvedVolume, Volume};
 use cmdr_operation_log::rollback::VolumeLookup;
 
+use crate::types::LinkDoubt;
+
 /// An answer that needs I/O to give, as the `Volume` trait spells one.
 pub type VolumeAnswer<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -97,6 +99,26 @@ pub trait OperationVolumes: VolumeLookup {
     /// pass that asks [`Self::is_ejecting`] again. A host that never ejects
     /// keeps the default, which never calls it.
     fn on_eject_ended(&self, _listener: Box<dyn Fn() + Send + Sync>) {}
+
+    /// The network share `path` sits on, by the volume id that serves it, whichever id the caller
+    /// addressed it through; `None` for a local disk and anything else whose listings show their
+    /// links. ❗ Answered from memory: a start asks it on every call.
+    fn share_at(&self, _volume_id: &str, _path: &AppPath) -> Option<String> {
+        None
+    }
+
+    /// Makes sure the direct connection serves the share `volume_id`, connecting now if it may
+    /// and isn't up, so its links can be told from its folders (`../share_links.rs`). `Ok` means
+    /// the id answers with that connection's volume from here on.
+    ///
+    /// ❗ A share the person switched off is refused, ❌ never dialed.
+    ///
+    /// # Errors
+    ///
+    /// Why nobody can tell.
+    fn connect_share<'a>(&'a self, _volume_id: &'a str) -> VolumeAnswer<'a, Result<(), LinkDoubt>> {
+        Box::pin(async { Err(LinkDoubt::NotReachable) })
+    }
 
     /// Which volume id is this host's LOCAL DISK, the one the engine's `std::fs`
     /// bodies (the local copy, move, delete, and trash, the local rename and its

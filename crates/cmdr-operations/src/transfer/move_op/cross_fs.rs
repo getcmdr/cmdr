@@ -111,6 +111,7 @@ pub(super) fn move_with_staging(
     // copied off it and then deleted there. Refused before Phase 1, so neither
     // a fresh scan nor a cached preview's file list gets the chance.
     crate::mount_boundary::refuse_moving_a_mount(sources)?;
+    crate::share_links::still_as_asked_on_disk(state, sources)?;
     // Phase 1: Scan (or reuse cached preview results)
     let mut scan_result = if let Some(preview_id) = &config.preview_id {
         // Volume scans cache aggregate stats with an empty `files` list; the

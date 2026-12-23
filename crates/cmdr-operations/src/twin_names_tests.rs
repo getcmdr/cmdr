@@ -333,6 +333,7 @@ async fn no_sync_deletes_or_copies_a_name_two_files_share() {
             steps: vec![step],
             progress_interval_ms: 50,
             space_shortfall: SpaceShortfall::Refuse,
+            accept_hidden_links: false,
         };
         let started = share.engine.start_sync(events(), run, Initiator::User).await;
         assert!(is_shared(&started.map(|_| ())));

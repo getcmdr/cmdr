@@ -13,13 +13,14 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, RelativeAppPath, respelled_text};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, PathArithmetic as _, RelativeAppPath, respelled_text};
 use cmdr_fs::volume::{Volume, WriteAccess};
 use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::super::share_links::{WayIn, way_into};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
 use super::super::twin_names::refuse_shared_source_names;
@@ -27,6 +28,10 @@ use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, Write
 use super::parts::{PartKind, Parts};
 use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
 use super::{SyncDeleteHow, SyncRun, SyncSide, SyncStarted, SyncStep, root_of, volume_id_of};
+
+/// How many of a side's folders its start asks about: the first one that's still a folder settles
+/// it, so this many leave room for some gone since the review.
+const FOLDERS_ASKED_ABOUT: usize = 32;
 
 impl crate::Operations {
     /// Starts a synchronize run: the reviewed `run`'s deletes, then its copies,
@@ -65,9 +70,13 @@ impl crate::Operations {
     pub(super) async fn start_sync_unattached(
         &self,
         events: Arc<dyn OperationEventSink>,
-        run: SyncRun,
+        mut run: SyncRun,
         initiator: Initiator,
     ) -> Result<SyncStarted, WriteOperationError> {
+        // Before a side's volume is taken: this may put a share's direct connection in its place.
+        for side in [SyncSide::Left, SyncSide::Right] {
+            self.settle_hidden_links(&mut run, side).await?;
+        }
         let left = self.sync_volume(&run, SyncSide::Left).await?;
         let right = self.sync_volume(&run, SyncSide::Right).await?;
         refuse_overlapping_roots(&run, &left, &right)?;
@@ -149,6 +158,42 @@ impl crate::Operations {
                 Err(unregistered_volume_error(self.host(), volume_id, &root_of(run, side).wire(), role).await)
             }
         }
+    }
+
+    /// Makes sure `side`'s deletes can't go through a link its share hides: over the share's
+    /// direct connection, or refused (`share_links.rs`). A side that only loses files lying right
+    /// in its root holds no folder to ask about.
+    async fn settle_hidden_links(&self, run: &mut SyncRun, side: SyncSide) -> Result<(), WriteOperationError> {
+        let root = root_of(run, side).clone();
+        let mut folders = Vec::new();
+        for step in &run.steps {
+            let SyncStep::Delete { side: at, target, .. } = step else {
+                continue;
+            };
+            if *at != side {
+                continue;
+            }
+            let path = joined(&root, plain_rel_path(step.rel_path())?)?;
+            let folder = match (target, path.parent()) {
+                (super::TargetExpectation::Directory, _) => path,
+                (_, Some(parent)) if *parent != *root => parent.to_owned(),
+                _ => continue,
+            };
+            if !folders.contains(&folder) {
+                folders.push(folder);
+            }
+            if folders.len() == FOLDERS_ASKED_ABOUT {
+                break;
+            }
+        }
+        let way = way_into(self.host(), volume_id_of(run, side), &folders, run.accept_hidden_links).await?;
+        if let WayIn::Direct { volume_id, .. } = way {
+            match side {
+                SyncSide::Left => run.left_volume_id = volume_id,
+                SyncSide::Right => run.right_volume_id = volume_id,
+            }
+        }
+        Ok(())
     }
 
     /// The side-level refusals: a routed root, a side that takes writes and

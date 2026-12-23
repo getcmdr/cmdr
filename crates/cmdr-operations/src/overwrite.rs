@@ -33,6 +33,7 @@ use super::error_classification::classify_io_error;
 use super::host::{Announced, AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
 use super::mount_boundary::refuse_a_mount_inside;
+use super::share_links::FolderRemoval;
 use super::state::WriteOperationState;
 use super::types::WriteOperationError;
 use cmdr_fs::staging::StagingTemp;
@@ -134,6 +135,7 @@ where
 {
     let dest = dest.path();
     replacing.then(|| refuse_a_mount_inside(dest)).transpose()?; // step 4 removes a replaced folder as a tree
+    let replaced_folder = replacing.then(|| FolderRemoval::of(state, dest)).transpose()?;
     // A Locked destination the OS would let step 2 carry aside (Windows' read-only file)
     // stays, refused before a byte is written, as macOS's own rename refusal keeps one.
     if replacing && crate::local_disk::locked_against_removal(dest) {
@@ -314,7 +316,10 @@ where
     // exact-size rule then settles it against the file that took its place.
     if let Some(aside) = &aside {
         let removed = if fs::is_dir(aside.path()) {
-            cmdr_fs::dir_read::remove_dir_all(aside.path())
+            replaced_folder
+                .as_ref()
+                .unwrap_or(&FolderRemoval::OnDisk)
+                .remove(aside.path())
         } else {
             fs::remove_file(aside.path())
         };
@@ -535,6 +540,7 @@ where
     F: FnOnce(&Path) -> Result<(), WriteOperationError>,
 {
     refuse_a_mount_inside(dest)?; // step 3 removes a folder aside as a tree
+    let replaced_folder = FolderRemoval::of(state, dest)?;
     // The guard lives to the end of this function, keeping the aside out of the
     // pane for as long as it's on disk.
     let aside = StagingTemp::mint_aside(dest, cmdr_fs::staging::scratch_uuid(), None);
@@ -569,7 +575,7 @@ where
             // Step 3: Remove the aside. Best-effort; a leftover is recognizable
             // and keeps its record, so a sweep gives it a real name.
             let removed = if fs::is_dir(aside_path) {
-                cmdr_fs::dir_read::remove_dir_all(aside_path)
+                replaced_folder.remove(aside_path)
             } else {
                 fs::remove_file(aside_path)
             };

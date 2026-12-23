@@ -2,12 +2,15 @@
 //! (`Volume::rename_work`): the start a single one takes, and a batch's, which keeps a folder
 //! apart from one that took its new name. `DETAILS.md` § "Renames that run as moves".
 
+use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::destination::no_such_destination;
+use super::move_links::merging;
 use super::{resolve_dest_path, source_volume_missing};
 use crate::event_sinks::OperationEventSink;
 use crate::routed_writes::{first_routed, routed_transfer_refusal};
+use crate::share_links::{WayIn, way_into};
 use crate::source_binding::ExpectedSources;
 use crate::target_names::{FolderClash, NotAName, TargetNames};
 use crate::twin_names::{refuse_shared_source_names, refuse_unreachable_look_alikes};
@@ -121,7 +124,23 @@ impl crate::Operations {
             return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
         }
         refuse_shared_source_names(self.host(), &volume_id, &typed_sources).await?;
+        let names_given = names.clone();
         refuse_unreachable_look_alikes(self.host(), volume.as_ref(), &dest_app, names, &typed_sources).await?;
+        let volume = match folder_clash {
+            // A folder onto a folder already there merges, file by file, so it's asked like a move.
+            FolderClash::Merge => {
+                let new_names: HashMap<_, _> = typed_sources.iter().zip(&names_given).collect();
+                let merging = merging(&volume, &dest_app, typed_sources.clone(), |source| {
+                    new_names.get(&source.to_owned()).map(|name| (*name).clone())
+                })
+                .await;
+                match way_into(self.host(), &volume_id, &merging, config.accept_hidden_links).await? {
+                    WayIn::AsAsked => volume,
+                    WayIn::Direct { volume, .. } => volume,
+                }
+            }
+            FolderClash::Skip => volume,
+        };
         self.move_between_volumes(
             events,
             volume_id.clone(),

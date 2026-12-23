@@ -40,6 +40,7 @@ In full: DETAILS § "Must-knows, in full".
 - **Files open through `cmdr_fs::disk`, ❌ never `std::fs`**: Windows opens `notes.` as `notes`.
 - **An answered move or a batch rename skips a folder meeting a folder; a person's merges.** With
   `requires_rollbackable`, every `note_not_rollbackable` site refuses BEFORE the act (DETAILS § "An agent's write").
+- **What removes a folder asks `share_links.rs`**: a mounted share hides links.
 - **Emit through `OperationEventSink`**; `write-settled` fires once, AFTER the terminal event.
 - **EVERY local write lands via `overwrite::stage_and_land_file`**, its destination announced (`host::Announced`). ❌
   Only a `temp` leftover goes on sight.

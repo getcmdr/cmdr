@@ -256,6 +256,24 @@
     {
       "level": "warn",
       "error": {
+        "type": "folders_may_be_links",
+        "path": "/Volumes/share/album",
+        "volumeId": "smb://testnas.local/share",
+        "share": "share",
+        "why": "serverTooOld"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "link_leads_back",
+        "path": "/Volumes/share/album/2024/loop",
+        "leadsTo": "/Volumes/share/album"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "home_folder",
         "path": "/Users/test_user_11",
         "relation": "isHome",

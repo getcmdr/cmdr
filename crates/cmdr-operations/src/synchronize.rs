@@ -168,6 +168,9 @@ pub struct SyncRun {
     pub progress_interval_ms: u64,
     /// What a copy does when its destination looks too small.
     pub space_shortfall: SpaceShortfall,
+    /// The person was told that folders on a side may be links to other folders, and chose to go
+    /// on (`WriteOperationConfig::accept_hidden_links`).
+    pub accept_hidden_links: bool,
 }
 
 /// A started run: its operation, and the operations its parts journal as.

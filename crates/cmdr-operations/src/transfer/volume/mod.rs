@@ -71,6 +71,8 @@ mod transfer_error;
 // The cross-volume starters are `Operations` methods.
 pub use copy::copy_volumes_with_progress;
 // An instant rename settles a cut-off rename by the move's own look (`../../instant_outage.rs`).
+#[cfg(not(target_family = "wasm"))]
+pub(crate) use cleanup::remove_replaced_tree;
 pub(crate) use cut_off_rename::rename_settled;
 pub(crate) use displaced_destination::{DisplacedDestination, displace_destination};
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip

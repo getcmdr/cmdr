@@ -468,7 +468,7 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
 - **Links**: an agent's transfer never dereferences a link inside a tree. The engine decides per entry from the entry's
   own type: a link it can't land as a link stays at the source, counted `link`, and a share whose listings hide links is
   asked per entry (`crates/cmdr-operations/DETAILS.md` § "An agent's write: answers at start"). A person's transfer
-  follows as before. What stays open (pre-4.23 Samba, a selected remote link, hard links) is in `docs/threat-model.md` §
+  follows as before. What stays open (pre-4.22 Samba, a selected remote link, hard links) is in `docs/threat-model.md` §
   "8. Cloud AI providers and prompt injection".
 - **Which gate fn each start calls**: `check_leaving_sources` for a trash's and a rename's sources (❌ never
   `check_sources` alone); `check_sources` for a compress, which reads in place; `check_new_path` for a new name. The

@@ -199,6 +199,7 @@ mod scan_walker;
 mod scan_watchdog;
 mod scope;
 mod scratch_dir;
+mod share_links;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
 mod sidecar_pairs;
@@ -339,7 +340,7 @@ pub use types::{
 };
 // What an agent's operation answers by itself, and the skip list it settles with
 // (`types/start_answers.rs`).
-pub use types::{AgreedGround, DestinationEntry, SkipCause, SkippedItem, SkippedItems, StartAnswers};
+pub use types::{AgreedGround, DestinationEntry, LinkDoubt, SkipCause, SkippedItem, SkippedItems, StartAnswers};
 
 // What the app-side test cells reach beyond the list above.
 #[cfg(any(test, feature = "testing"))]

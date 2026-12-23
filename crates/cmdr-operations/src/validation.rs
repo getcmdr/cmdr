@@ -527,7 +527,8 @@ pub(crate) fn path_exists_or_is_symlink(path: &Path) -> bool {
 /// user never selected; a destination-side link is the mirror image, landing the user's files wherever
 /// it points. So a link is an opaque leaf to every move engine: it's renamed as a link, and a link
 /// meeting a directory is a type mismatch the conflict resolver decides. `transfer/DETAILS.md` §
-/// "Symlinks are opaque to a move", a mounted share's too.
+/// "Symlinks are opaque to a move", a mounted share's loops too (its other
+/// links: `share_links.rs`).
 pub(crate) fn is_real_directory(path: &Path) -> bool {
     NodeStat::lstat(path).is_ok_and(|stat| stat.metadata().is_dir()) && leads_back_to(path).is_none()
 }

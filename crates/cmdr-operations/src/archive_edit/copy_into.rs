@@ -103,6 +103,7 @@ impl crate::Operations {
             preview_id,
             super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
             TransferLeaves::default(),
+            false,
         )
         .await
     }
@@ -128,6 +129,7 @@ impl crate::Operations {
         preview_id: Option<String>,
         prov: super::super::journal::ArchiveProvenance,
         leaves: TransferLeaves,
+        accept_hidden_links: bool,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         // A LOCAL source volume's root — `Some` skips the pull (the changeset walks
         // real paths); `None` (a remote source) triggers the in-op pull-to-scratch.
@@ -169,6 +171,7 @@ impl crate::Operations {
             preview_id,
             prov,
             leaves,
+            accept_hidden_links,
         )
         .await
     }
@@ -434,6 +437,7 @@ impl crate::Operations {
         preview_id: Option<String>,
         prov: super::super::journal::ArchiveProvenance,
         leaves: TransferLeaves,
+        accept_hidden_links: bool,
     ) -> Result<WriteOperationStartResult, WriteOperationError> {
         let operation_id = cmdr_operation_log::new_operation_id();
         let operation_type = if prov.subkind == ArchiveSubkind::Compress {
@@ -526,6 +530,17 @@ impl crate::Operations {
                 // terminal emit below. A cancel/fault in the PULL returns before
                 // `run_managed_edit` ever opens the zip, so the archive stays untouched.
                 let outcome: Result<(usize, LeftInSource), EditError> = async {
+                    // A move deletes what it packs, so it asks once more now that it has its lanes.
+                    if is_move && source_volume.local_path().is_some() {
+                        crate::share_links::still_as_asked(
+                            state.scope().host(),
+                            cmdr_fs::volume::DEFAULT_VOLUME_ID,
+                            &source_paths,
+                            accept_hidden_links,
+                        )
+                        .await
+                        .map_err(EditError::Op)?;
+                    }
                     let materialized =
                         materialize_sources(&source_volume, &source_paths, src_local_root, is_move, &state).await?;
                     let absolute_sources = materialized.absolute.clone();

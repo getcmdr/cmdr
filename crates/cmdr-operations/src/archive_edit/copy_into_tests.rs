@@ -871,6 +871,7 @@ async fn a_named_copy_into_zip_uses_the_requested_leaf_and_preserves_existing_en
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();
@@ -927,6 +928,7 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
                 None,
                 super::super::journal::ArchiveProvenance::edit(cmdr_operation_log::types::Initiator::User),
                 crate::types::TransferLeaves::single("renamed.txt"),
+                false,
             )
             .await
             .unwrap();

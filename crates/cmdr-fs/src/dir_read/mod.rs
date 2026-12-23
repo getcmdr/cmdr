@@ -121,16 +121,6 @@ pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
     NodeStat::lstat(path)
 }
 
-/// Whether the disk shows a folder at `path`, a link there not followed. ❗ On a mounted share a
-/// link to a folder shows as one ([`hidden_loops`]).
-pub fn shows_a_folder(path: &Path) -> bool {
-    #[cfg(any(test, feature = "testing"))]
-    if let Some(kind) = hidden_loops::played::listed_kind(path) {
-        return kind.is_dir();
-    }
-    std::fs::symlink_metadata(path).is_ok_and(|m| m.is_dir())
-}
-
 /// Removes `path` and everything under it, like `std::fs::remove_dir_all`: a link at `path`
 /// is removed itself, a link inside is never followed, and a child that vanished meanwhile is
 /// fine. On macOS and Linux it walks by descriptor, so a folder swapped for a link mid-delete

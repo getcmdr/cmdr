@@ -980,7 +980,7 @@ folder too. `hidden_loops::LoopGuard` is `Descent<FileId>` for those walks (#222
   at, with ids kept, made up per path, or the same for every folder. `cmdr-local`'s listers and stats play along, so a
   `LocalVolume` over one hides its links in every read (`a_played_share_calls_a_link_a_folder_in_every_read`).
   `testing::mount_showing_links_under` plays the NFS kind. `dir_read::remove_dir_all` plays along: it takes the target's
-  contents, as the mount would. `shows_a_folder(path)` is "does the disk call this a folder", played too.
+  contents, as the mount would.
 
 ## File identity
 

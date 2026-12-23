@@ -258,6 +258,8 @@ impl WriteOperationError {
             | Self::NamedLeavesRefused { .. }
             | Self::SourcesSpanVolumes { .. }
             | Self::MountedVolumeInside { .. }
+            | Self::FoldersMayBeLinks { .. }
+            | Self::LinkLeadsBack { .. }
             | Self::HomeFolder { .. }
             | Self::ArchiveEntryNameRefused { .. }
             | Self::ArchiveEntryNamesCollide { .. }

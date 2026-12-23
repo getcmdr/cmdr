@@ -50,6 +50,7 @@ impl WriteOperationState {
         child.stop_work = child.backend_cancel.child_token();
         child.backend_abort = parent.backend_abort.child_token();
         child.expected_targets = parent.expected_targets.clone();
+        child.note_hidden_links_accepted(parent.accepts_hidden_links());
         child
     }
 }
