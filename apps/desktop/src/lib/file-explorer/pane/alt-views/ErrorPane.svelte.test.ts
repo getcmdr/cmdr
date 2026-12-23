@@ -324,3 +324,24 @@ describe.each([
     }
   })
 })
+
+describe('the technical details on a screen taller than its pane', () => {
+  it('come into view when the key opens them, and nothing scrolls before that', async () => {
+    const undoPlatform = withPlatform('macos')
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    try {
+      const target = mountPane({ friendly: { ...base, category: 'transient', retryHint: true }, isFocused: true })
+      await tick()
+      expect(scrolled).not.toHaveBeenCalled()
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true }))
+      await tick()
+
+      expect(scrolled.mock.contexts).toEqual([target.querySelector('details.technical-details')])
+      target.remove()
+    } finally {
+      scrolled.mockRestore()
+      undoPlatform()
+    }
+  })
+})

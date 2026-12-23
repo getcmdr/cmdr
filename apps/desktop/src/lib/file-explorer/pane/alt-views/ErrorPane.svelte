@@ -84,6 +84,7 @@
     }: Props = $props()
 
     let detailsOpen = $state(false)
+    let detailsElement: HTMLDetailsElement | undefined = $state()
 
     // Retry tracking (resets when component is destroyed/recreated on navigation)
     let retryCount = $state(0)
@@ -118,6 +119,11 @@
 
         document.addEventListener('keydown', handleDetailsKey, true)
         return () => { document.removeEventListener('keydown', handleDetailsKey, true) }
+    })
+
+    /** Opened from the keyboard, the details can be below the fold: the screen scrolls when it's taller than its pane. */
+    $effect(() => {
+        if (detailsOpen) detailsElement?.scrollIntoView({ block: 'nearest' })
     })
 
     function handleRetry() {
@@ -302,7 +308,7 @@
             {/if}
         </div>
 
-        <details class="technical-details type-caption" bind:open={detailsOpen}>
+        <details class="technical-details type-caption" bind:this={detailsElement} bind:open={detailsOpen}>
             <summary>
                 {tString('fileExplorer.errorPane.technicalDetails')}
                 <ShortcutChip commandId="errorPane.toggleTechnicalDetails" clickable={false} size="sm" />
@@ -330,9 +336,8 @@
     .error-pane {
         font-size: var(--font-size-md); /* allowed-typography: main window: no surface default, so this reading panel sets body size itself */
         display: flex;
-        align-items: center;
-        justify-content: center;
         height: 100%;
+        overflow-y: auto;
         padding: var(--spacing-xl);
         line-height: var(--font-line-height-prose);
         user-select: text;
@@ -344,8 +349,11 @@
         color: inherit;
     }
 
+    /* Centered by its margins, ❌ not by the pane's `align-items`: that also centers what doesn't fit, and
+       then the title sits above where scrolling can reach. */
     .content {
         max-width: 450px;
+        margin: auto;
     }
 
     h2 {
