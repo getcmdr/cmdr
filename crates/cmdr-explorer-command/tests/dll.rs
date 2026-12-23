@@ -8,6 +8,7 @@
     reason = "every helper here runs inside a test, where a panic is the failure"
 )]
 
+use std::cell::RefCell;
 use std::ffi::c_void;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -336,6 +337,52 @@ fn a_click_on_the_background_opens_the_folder_the_window_shows() {
             site.SetSite(&window).unwrap();
             command.Invoke(None, None).unwrap();
             site.SetSite(None::<&IUnknown>).unwrap();
+        }
+    }
+    assert_eq!(dll.started_with(), opens(&[shown.to_str().unwrap()]));
+    dll.unload();
+}
+
+/// A window that takes its site back in the middle of a click, as a closing one may: COM lets
+/// Explorer's calls in while the handler waits on one of its own.
+#[implement(IServiceProvider)]
+struct ClosingWindow {
+    shows: PathBuf,
+    handler: RefCell<Option<IObjectWithSite>>,
+}
+
+impl IServiceProvider_Impl for ClosingWindow_Impl {
+    fn QueryService(&self, _: *const GUID, interface: *const GUID, out: *mut *mut c_void) -> Result<()> {
+        let handler = self.handler.take().ok_or(E_NOINTERFACE)?;
+        let view: IFolderView = View {
+            path: self.shows.clone(),
+        }
+        .into();
+        // SAFETY: a live handler, and the shell's contract: a readable GUID and a writable pointer.
+        unsafe {
+            handler.SetSite(None::<&IUnknown>)?;
+            view.query(interface, out).ok()
+        }
+    }
+}
+
+#[test]
+fn a_window_that_closes_during_a_click_still_opens_its_folder() {
+    let dll = Loaded::new();
+    let shown = folders(&dll.folder(), &["closing"]).remove(0);
+    {
+        let command = dll.command();
+        let site: IObjectWithSite = command.cast().unwrap();
+        let window: IServiceProvider = ClosingWindow {
+            shows: shown.clone(),
+            handler: RefCell::new(Some(site.clone())),
+        }
+        .into();
+        // SAFETY: live objects throughout.
+        unsafe {
+            site.SetSite(&window).unwrap();
+            command.Invoke(None, None).unwrap();
+            assert!(site.GetSite::<IUnknown>().is_err(), "the window took its site back");
         }
     }
     assert_eq!(dll.started_with(), opens(&[shown.to_str().unwrap()]));
