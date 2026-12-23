@@ -398,7 +398,8 @@ async fn undoing_an_older_local_copy_checks_the_originals_date() {
 }
 
 /// Any other row from before schema v9 dates only the copy, which its original needn't match:
-/// it keeps the size check, or no older copy to or from a server could be undone.
+/// its size counts, and a date from before the copy started, or no older copy to or from a
+/// server could be undone.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn undoing_an_older_copy_to_or_from_a_server_goes_by_the_originals_size() {
     for route in [Route::ToServer, Route::FromServer, Route::OffS3, Route::OnServer] {
