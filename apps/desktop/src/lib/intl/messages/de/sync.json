@@ -373,6 +373,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Dieser Computer kann ein Objekt mit diesem Namen auf einer Seite nicht öffnen, deshalb lässt Cmdr diese Zeile, wie sie ist",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Das Laufwerk des {side, select, left {linken} other {rechten}} Ordners ist nicht mehr verbunden.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

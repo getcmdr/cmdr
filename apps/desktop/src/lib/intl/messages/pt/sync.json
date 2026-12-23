@@ -373,6 +373,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Este computador não consegue abrir um item com este nome em um dos lados, então o Cmdr deixa esta linha como está",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "O disco da pasta da {side, select, left {esquerda} other {direita}} não está mais conectado.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

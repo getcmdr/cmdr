@@ -375,6 +375,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Cet ordinateur ne peut pas ouvrir un élément portant ce nom d’un des deux côtés, Cmdr laisse donc cette ligne telle quelle",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Le disque du dossier {side, select, left {de gauche} other {de droite}} n’est plus connecté.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

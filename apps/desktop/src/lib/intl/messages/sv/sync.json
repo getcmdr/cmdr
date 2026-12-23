@@ -373,6 +373,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Den här datorn kan inte öppna ett objekt med det här namnet på ena sidan, så Cmdr låter raden vara som den är",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "Enheten för den {side, select, left {vänstra} other {högra}} mappen är inte ansluten längre.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

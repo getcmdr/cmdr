@@ -723,9 +723,9 @@
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "6ed4f5c"
   },
-  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。目前已移动的文件会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到回收站的操作。目前已移走的文件会留在回收站中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}} other {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。目前已移动的文件会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到废纸篓的操作。目前已移走的文件会留在废纸篓中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}}}",
+  "fileOperations.transferProgress.canceledAlertMessage": "{platform, select, windows {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。已经移动的项目会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到回收站的操作。目前已移走的文件会留在回收站中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}} other {{type, select, copy {你已取消这次拷贝。目前已拷贝的文件会留在原处。} move {你已取消这次移动。已经移动的项目会留在新位置。} compress {你已取消这次压缩。} delete {你已取消这次删除。目前已删除的文件已经没有了，其余文件仍在原处。} sync {你已取消这次同步。目前已做的更改会保持原样。} trash {你已取消这次移到废纸篓的操作。目前已移走的文件会留在废纸篓中，其余文件仍在原处。} attributes {你已取消这次更改。目前已更改的项目会保留新的属性，其余项目保持原样。} other {你已取消这项操作。}}}}",
   "@fileOperations.transferProgress.canceledAlertMessage": {
-    "sourceHash": "035cac8"
+    "sourceHash": "0ecb048"
   },
   "fileOperations.transferProgress.titleCancellingSlow": "正在取消…（正在清理）",
   "@fileOperations.transferProgress.titleCancellingSlow": {

@@ -372,6 +372,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "Az egyik oldalon van egy ilyen nevű elem, amelyet ez a számítógép nem tud megnyitni, ezért a Cmdr változatlanul hagyja ezt a sort",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "A {side, select, left {bal} other {jobb}} oldali mappa meghajtója már nincs csatlakoztatva.",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

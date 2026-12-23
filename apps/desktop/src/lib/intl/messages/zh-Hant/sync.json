@@ -371,6 +371,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "這台電腦打不開其中一側叫這個名稱的項目，所以 Cmdr 會讓這一列維持原樣",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "{side, select, left {左側} other {右側}}資料夾所在的磁碟機已經沒有連接了。",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"

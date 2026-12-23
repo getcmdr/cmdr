@@ -371,6 +371,10 @@
   "@sync.undecided.contentUnreadable": {
     "sourceHash": "ac25292"
   },
+  "sync.undecided.nameOutOfReach": "这台电脑打不开其中一侧叫这个名称的项目，所以 Cmdr 会让这一行保持原样",
+  "@sync.undecided.nameOutOfReach": {
+    "sourceHash": "4fa16b2"
+  },
   "sync.problem.volumeNotFound": "{side, select, left {左侧} other {右侧}}文件夹所在的驱动器已经不再连接。",
   "@sync.problem.volumeNotFound": {
     "sourceHash": "f86ad44"
