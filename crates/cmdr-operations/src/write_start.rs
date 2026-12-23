@@ -11,7 +11,7 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::types::Initiator;
 
-use super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::routed_writes::first_routed;
 use super::share_links::{WayIn, by_the_shares_name, way_into};
 use super::source_binding::ExpectedSources;
 use super::twin_names::refuse_shared_source_names;
@@ -80,8 +80,8 @@ impl Operations {
         // Anything else a route serves (a repo's `.git/<category>/` trees, or an in-zip
         // path behind a first source that isn't one) is read-only, and the drive
         // underneath would delete a real entry (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id_str, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), &volume_id_str, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
 
         // Never the other of two files one name shows (`twin_names.rs`).
@@ -183,8 +183,8 @@ impl Operations {
         }
 
         // A routed path is read-only, as for delete (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), cmdr_fs::volume::DEFAULT_VOLUME_ID, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), cmdr_fs::volume::DEFAULT_VOLUME_ID, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
 
         // Never the other of two files one name shows (`twin_names.rs`).

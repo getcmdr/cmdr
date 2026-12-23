@@ -8,7 +8,7 @@ use super::destination::no_such_destination;
 use super::move_links;
 use super::{resolve_dest_path, source_volume_missing};
 use crate::event_sinks::OperationEventSink;
-use crate::routed_writes::{first_routed, routed_transfer_refusal};
+use crate::routed_writes::first_routed;
 use crate::share_links::{WayIn, may_hide_links, way_into};
 use crate::source_binding::ExpectedSources;
 use crate::target_names::{FolderClash, NotAName, TargetNames};
@@ -100,8 +100,8 @@ impl crate::Operations {
         let dest_app = resolve_dest_path(&volume, &dest_path).map_err(|_| no_such_destination(&dest_path))?;
         // A rename runs on the drive itself, and a route (inside a `.zip`, or a repo's
         // `.git/<category>/` trees) serves these paths read-only (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
+        if let Some(routed) = first_routed(self.host(), &volume_id, &typed_sources).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Source));
         }
         // Each target by the TYPED join under the destination, ❌ never `Path::join`: on
         // Windows that joins a POSIX volume's `/repo/a.zip` and `x` as `/repo/a.zip\x`, one
@@ -119,8 +119,8 @@ impl crate::Operations {
                     })
             })
             .collect::<Result<_, _>>()?;
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &targets).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
+        if let Some(routed) = first_routed(self.host(), &volume_id, &targets).await {
+            return Err(routed.transfer_refusal(ReadOnlySide::Destination));
         }
         refuse_shared_source_names(self.host(), &volume_id, &typed_sources).await?;
         let names_given = names.clone();

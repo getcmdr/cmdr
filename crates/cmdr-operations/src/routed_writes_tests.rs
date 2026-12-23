@@ -313,6 +313,62 @@ async fn a_delete_under_dot_git_refuses() {
     assert!(drive.exists(&app(&doomed)).await);
 }
 
+/// An archive whose server didn't answer the question whether it is one: nothing is written, and
+/// the refusal names the connection. It called the whole server read-only, though nothing was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_write_inside_an_unanswered_archive_refuses_for_the_connection() {
+    let (engine, volume_id, drive) = drive_with_routes("unanswered-zip").await;
+    let archive = app_path!("/repo/silent.zip");
+    let inside = app_path!("/repo/silent.zip/in.txt");
+    drive.create_directory(archive).await.unwrap();
+    drive.create_file(inside, b"i").await.unwrap();
+    engine.volumes().undecided_route(archive, RoutedKind::Archive);
+    let is_unanswered = |result: &Result<(), MutationError>| {
+        matches!(
+            result,
+            Err(MutationError::Volume {
+                error: VolumeError::ConnectionTimeout(_)
+            })
+        )
+    };
+
+    let deleted = engine
+        .delete_files_start(
+            Arc::new(CollectorEventSink::new()),
+            vec![inside.to_owned()],
+            WriteOperationConfig::default(),
+            Some(volume_id.clone()),
+            Initiator::User,
+            None,
+        )
+        .await;
+    assert!(
+        matches!(&deleted, Err(WriteOperationError::ConnectionInterrupted { path }) if path == "/repo/silent.zip/in.txt"),
+        "{deleted:?}"
+    );
+
+    let renamed = engine
+        .rename_managed(
+            inside.to_owned(),
+            crate::testing::rename_target(app_path!("/repo/silent.zip/out.txt")),
+            false,
+            volume_id.clone(),
+            Initiator::User,
+        )
+        .await
+        .map(|_| ());
+    assert!(is_unanswered(&renamed), "{renamed:?}");
+
+    let created = engine
+        .create_directory_managed(Some(volume_id), archive.to_owned(), "new".to_string(), Initiator::User)
+        .await
+        .map(|_| ());
+    assert!(is_unanswered(&created), "{created:?}");
+
+    assert!(drive.exists(inside).await);
+    assert!(!drive.exists(app_path!("/repo/silent.zip/new")).await);
+}
+
 /// A fixture's `std::path` value (a scratch dir, a path the engine's `PathBuf` starts
 /// take) as the app path it names, for the volume calls: the file's one crossing.
 fn app(path: &Path) -> AppPathBuf {

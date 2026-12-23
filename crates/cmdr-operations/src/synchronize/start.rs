@@ -20,7 +20,7 @@ use cmdr_operation_log::types::Initiator;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::{OperationDescriptor, OperationSummaryText};
-use super::super::routed_writes::{first_routed, routed_transfer_refusal};
+use super::super::routed_writes::first_routed;
 use super::super::share_links::{WayIn, way_into};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, share_one_namespace, unregistered_volume_error};
@@ -227,8 +227,8 @@ impl crate::Operations {
             let root = root_of(run, side);
             // A zip, a repo's `.git` trees, or a restic snapshot serve their paths
             // read-only, and the drive underneath would take the writes instead.
-            if let Some((routed, _)) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
-                return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
+            if let Some(routed) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
+                return Err(routed.transfer_refusal(ReadOnlySide::Destination));
             }
             if !plan.writes_on(side) {
                 continue;
