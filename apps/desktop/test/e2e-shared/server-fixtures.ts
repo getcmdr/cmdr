@@ -292,6 +292,10 @@ let askpassPath: string | undefined
 function askpassScript(): string {
   if (askpassPath && fs.existsSync(askpassPath)) return askpassPath
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-e2e-askpass-'))
+  // Every later call reuses the script, so it goes when the process does.
+  process.once('exit', () => {
+    fs.rmSync(dir, { recursive: true, force: true })
+  })
   askpassPath = path.join(dir, 'askpass.sh')
   fs.writeFileSync(askpassPath, `#!/bin/sh\necho '${SERVER_PASSWORD}'\n`, { mode: 0o700 })
   return askpassPath

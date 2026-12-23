@@ -22,8 +22,9 @@ import { closeScopedWindow, openViewerWindow } from './helpers.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 import { defaultKey } from './helpers/registry-keys.js'
 
-const REGEX_FIXTURE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-regex-'))
-const REGEX_FIXTURE_PATH = path.join(REGEX_FIXTURE_DIR, 'with-digits.txt')
+// Made in `beforeAll`, ❌ not at import: Playwright's main process imports every spec too, and never runs `afterAll`.
+let fixtureDir: string
+let fixturePath: string
 
 const REGEX_FIXTURE_CONTENT = ['alpha 123 beta', 'gamma 4567 delta', 'epsilon zeta', 'eta 89 theta'].join('\n')
 
@@ -38,19 +39,21 @@ test.describe('File viewer regex search', () => {
   let viewerLabel: string
 
   test.beforeAll(() => {
-    fs.writeFileSync(REGEX_FIXTURE_PATH, REGEX_FIXTURE_CONTENT, 'utf-8')
+    fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-regex-'))
+    fixturePath = path.join(fixtureDir, 'with-digits.txt')
+    fs.writeFileSync(fixturePath, REGEX_FIXTURE_CONTENT, 'utf-8')
   })
 
   test.afterAll(() => {
     try {
-      fs.rmSync(REGEX_FIXTURE_DIR, { recursive: true, force: true })
+      fs.rmSync(fixtureDir, { recursive: true, force: true })
     } catch {
       // best-effort cleanup
     }
   })
 
   test.beforeEach(async ({ tauriPage }) => {
-    viewer = await openViewerForFile(tauriPage as TauriPage, REGEX_FIXTURE_PATH)
+    viewer = await openViewerForFile(tauriPage as TauriPage, fixturePath)
     const wl = viewer.targetWindow
     if (!wl) throw new Error('Scoped viewer page has no targetWindow label')
     viewerLabel = wl

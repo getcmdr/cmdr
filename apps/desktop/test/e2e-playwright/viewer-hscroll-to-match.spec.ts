@@ -20,8 +20,9 @@ import { closeScopedWindow, openViewerWindow } from './helpers.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 import { defaultKey } from './helpers/registry-keys.js'
 
-const FIXTURE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-hscroll-'))
-const FIXTURE_PATH = path.join(FIXTURE_DIR, 'long-line.txt')
+// Made in `beforeAll`, ❌ not at import: Playwright's main process imports every spec too, and never runs `afterAll`.
+let fixtureDir: string
+let fixturePath: string
 
 // Two tokens sharing a prefix: `ZQXFIND_LONG` sits near the far right of a very
 // long first line (column ~3000, and far down it once wrapped), `ZQXFIND_TAIL`
@@ -69,19 +70,21 @@ test.describe('File viewer horizontal scroll-to-match', () => {
   let viewerLabel: string
 
   test.beforeAll(() => {
-    fs.writeFileSync(FIXTURE_PATH, FIXTURE_CONTENT, 'utf-8')
+    fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-hscroll-'))
+    fixturePath = path.join(fixtureDir, 'long-line.txt')
+    fs.writeFileSync(fixturePath, FIXTURE_CONTENT, 'utf-8')
   })
 
   test.afterAll(() => {
     try {
-      fs.rmSync(FIXTURE_DIR, { recursive: true, force: true })
+      fs.rmSync(fixtureDir, { recursive: true, force: true })
     } catch {
       // best-effort cleanup
     }
   })
 
   test.beforeEach(async ({ tauriPage }) => {
-    viewer = await openViewerForFile(tauriPage as TauriPage, FIXTURE_PATH)
+    viewer = await openViewerForFile(tauriPage as TauriPage, fixturePath)
     const wl = viewer.targetWindow
     if (!wl) throw new Error('Scoped viewer page has no targetWindow label')
     viewerLabel = wl
