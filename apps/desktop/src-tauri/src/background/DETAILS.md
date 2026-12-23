@@ -88,7 +88,7 @@ back and the mode is off (`main_ready`).
 ## A launch with no window
 
 `launch::starts_windowless` decides, from what the launch asked for, the mode, and whether the MCP server starts this
-launch (`BackgroundSettings::agents_on`, the rule `mcp::config::agents_enabled` starts the socket by):
+launch (`BackgroundSettings::agents_on`, the rule `settings::agent_access::agents_enabled` starts the socket by):
 
 - `--background` with the mode on: windowless (the Windows and Linux login entries, and `cmdr mcp` with the mode on).
 - `--background` with the mode off and agents on: windowless. This is `cmdr mcp` waking a Cmdr nobody ran (#1992).

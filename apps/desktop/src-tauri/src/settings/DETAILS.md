@@ -18,7 +18,7 @@ key noted where it differs from the field name.
 - `full_disk_access_choice`: consulted at launch by the FDA gate, via `read_fda_choice` (registry key, falling back to
   the pre-migration top-level name, and reporting a value it can't parse).
 - `agents_enabled: Option<bool>` (`agents.enabled`): the agent socket's switch; absent → the old `developer_mcp_enabled`
-  carries over when `true` → the build's default (`mcp/config.rs::resolve_agents_enabled`). Background mode reads the
+  carries over when `true` → the build's default (`agent_access.rs::resolve_agents_enabled`). Background mode reads the
   same two keys fresh (`background/`), counting only a stored `true` for its close path.
 - `developer_mcp_enabled: Option<bool>`: the HTTP door's switch (and the pre-`agents.enabled` agent switch). Absent (the
   common case) → `None` → `mcp/config.rs` uses its env → setting → debug-build-on fallback, the env only where

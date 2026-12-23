@@ -28,8 +28,8 @@ saved value on first run, and that saved `false` then beats the debug-build-on d
 `mcp/config.rs`) at every later launch. `mcp/config.rs::from_settings_and_env` reads `CMDR_MCP_ENABLED` ahead of the
 setting, so the export wins; `CMDR_MCP_ENABLED=0` still exercises the off path, and `CMDR_MCP_ENABLED=` (set, empty)
 skips the export and lets the stored `agents.enabled` and `developer.mcpEnabled` decide, to try the switches themselves.
-Release builds ignore the variable entirely (`mcp/config.rs`, one rule over `E2E_HONORED`). The deeper fix — not
-persisting registry defaults as explicit choices — is a known settings-store follow-up (see
+Release builds ignore the variable entirely (`src-tauri/src/settings/agent_access.rs`, one rule over `E2E_HONORED`). The
+deeper fix — not persisting registry defaults as explicit choices — is a known settings-store follow-up (see
 `src-tauri/src/settings/DETAILS.md`).
 
 ### Dev answers the terminal question for the app (`CLICOLOR_FORCE=1`)
