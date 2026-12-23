@@ -92,6 +92,7 @@ async fn credited(sessions: &SyncSessions, id: &str) -> Initiator {
             &engine,
             Arc::new(CollectorEventSink::new()),
             100,
+            false,
         )
         .await
         .expect("the run starts");

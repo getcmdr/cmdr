@@ -1297,6 +1297,23 @@ Cmdr only, an open file in the viewer, a click still on its way, and everything 
 `smb_switched_off_edits_test.rs` cuts off every step of an overwrite, a delete, a batch rename, a zip edit, "Move into the
 archive", and an undo, then runs each again. The registry's half is `smb_upgrade_test.rs`.
 
+## A delete or a move asks for the direct connection
+
+Through the OS's mount nothing tells a link from a folder, so before the write engine removes a folder on a share it
+asks for the share's direct connection (`crates/cmdr-operations/DETAILS.md` § "Links a share hides").
+`smb_link_doubt.rs::connect_to_see_links` answers, through the engine's `OperationVolumes::connect_share`:
+
+- **It follows the switches**, ❌ never "asking is consent": the person asked for a delete, not for a connection. The
+  global switch and the share's are read before the mDNS wait and again under the upgrade lock
+  (`try_smb_upgrade` as `AskedBy::Cmdr`), and each has its own `LinkDoubt`, since the dialog's advice differs.
+- **It signs in as an auto upgrade does** (`auto_sign_in`), with the saved credentials looked up as person-started.
+- **It says nothing itself**: no toast, no fallback notice. The dialog that asked shows the answer.
+- **A path under a mount counts whatever volume id it came with** (`share_at`), so a mount opened through the disk's own
+  volume is asked too.
+
+The person's own way out is the dialog's "Turn on direct connection", which is `connectDirectly` in the frontend and
+goes through `claim_mounted_share` like every other press.
+
 ## Keeping an SMB share inside Cmdr only (no system mount)
 
 "Keep SMB shares inside Cmdr only" (`network.smbInAppOnly`, off by default) makes a share Cmdr connects to exist
