@@ -228,7 +228,7 @@ fn a_crash_leaves_the_rows_for_the_undo() {
 #[test]
 fn a_history_that_takes_no_rows_ends_the_operation_without_an_undo() {
     let disk = OnDisk::new();
-    rusqlite::Connection::open(&disk.path)
+    cmdr_fs::sqlite_util::open(&disk.path)
         .expect("another connection")
         .execute_batch("CREATE TRIGGER no_rows BEFORE INSERT ON operation_items BEGIN SELECT RAISE(ABORT, 'no'); END;")
         .expect("the file refuses rows");
@@ -255,7 +255,7 @@ fn a_history_that_takes_no_rows_ends_the_operation_without_an_undo() {
 #[test]
 fn a_chunk_goes_in_whole_or_not_at_all() {
     let disk = OnDisk::new();
-    let other = rusqlite::Connection::open(&disk.path).expect("another connection");
+    let other = cmdr_fs::sqlite_util::open(&disk.path).expect("another connection");
     other
         .execute_batch(
             "CREATE TRIGGER no_b BEFORE INSERT ON operation_items WHEN NEW.source_name = 'b' \

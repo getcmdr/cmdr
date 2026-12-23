@@ -289,10 +289,6 @@
       "lines": 803,
       "reason": "Just over: three changes to the undo's one loop met in batch 10 (the wait for a file in use, an item that came home first, the folders the operation made). TODO: move the page loop's per-item body into its own `rollback/` child next time this file grows"
     },
-    "crates/cmdr-operation-log/src/writer.rs": {
-      "lines": 810,
-      "reason": "Just over: the write that notes which agent started an operation and the one that notes an item that came home met in batch 10. TODO: move the row inserts into a `writer/` child next time this file grows"
-    },
     "crates/cmdr-operations/src/archive_edit/remote_tests.rs": {
       "lines": 1223,
       "reason": "TODO: split by theme: the stale-temp reap cells (and their hostile-listing double) into their own `remote_reap_tests.rs` beside the swap and outage cells, sharing the zip fixtures through a small test-support module"
