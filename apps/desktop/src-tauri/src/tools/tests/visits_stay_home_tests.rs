@@ -15,14 +15,16 @@ use std::time::Duration;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, Score, SignalSet, Weights};
 use serde_json::{Map, Value, json};
+use tauri::Manager;
 use tauri::test::MockRuntime;
 use tokio_util::sync::CancellationToken;
 
 use crate::agent::types::TurnOrigin;
-use crate::test_support::{TestDir, capture_logs, ensure_scratch_root_volume, isolate_secrets, native_app_path};
+use crate::test_support::{TestDir, capture_logs, ensure_system_drive_root_volume, isolate_secrets, native_app_path};
 use crate::tools::resources::get_all_resources;
 use crate::tools::table_tools;
 use crate::tools::{Access, Caller, ToolCtx, agent_tool_declarations, execute_tool, tool_access, tool_schema};
+use crate::ui_state::PaneStateStore;
 
 /// A count no other number in an answer looks like.
 const VISITS: u32 = 48_211;
@@ -32,20 +34,38 @@ const OPENED_DAYS_AGO: u64 = 173;
 /// this test doesn't open, so the walk leaves it out.
 const NO_ANSWER: Duration = Duration::from_secs(2);
 
+/// What else there is to say about the visited folder. An answer names three reasons at most, so
+/// visits show in one of two ways, and each needs its own folder to catch.
+#[derive(Clone, Copy)]
+enum Reasons {
+    /// One reason besides visits: a reason about visits would be named.
+    One,
+    /// Three weak ones: a reason about visits would push one of them out.
+    Three,
+}
+
 /// The visited folder, with the file and the places the walk asks about.
 struct Fixture {
     scratch: TestDir,
     data_dir: TestDir,
+    reasons: Reasons,
 }
 
 impl Fixture {
-    fn new() -> Self {
+    fn new(reasons: Reasons) -> Self {
         let data_dir = isolate_secrets();
-        ensure_scratch_root_volume();
-        let scratch = TestDir::new("visits-stay-home");
+        // `cmdr://importance?path=` answers for the boot disk, which on a Windows CI runner isn't where
+        // the temp folder is.
+        ensure_system_drive_root_volume();
+        let scratch = TestDir::on_system_drive("visits-stay-home");
         std::fs::create_dir(scratch.join("ledger")).expect("make the folder");
+        std::fs::create_dir(scratch.join("atlas")).expect("make the other folder");
         std::fs::write(scratch.join("ledger/notes.txt"), "hello").expect("write the file");
-        Self { scratch, data_dir }
+        Self {
+            scratch,
+            data_dir,
+            reasons,
+        }
     }
 
     fn app_path(&self, relative: &str) -> String {
@@ -56,18 +76,37 @@ impl Fixture {
     /// ranking may leave: what's under test is everything else.
     fn store(&self, visited: bool) {
         let now = now_secs();
-        // One reason besides the two about visits: an answer names three at most, so a stronger
-        // signal more would hide a leak.
+        const DAY: u64 = 86_400;
         let mut signals = FolderSignals::neutral();
         signals.path_class = PathClass::UserContent;
         let mut busy = signals.clone();
+        let opened_days_ago = match self.reasons {
+            Reasons::One => OPENED_DAYS_AGO,
+            Reasons::Three => {
+                // Changed long ago and nearly all one type: both weigh less than the two about visits.
+                signals.mtime_secs = Some(now - 60 * DAY - DAY / 2);
+                signals.file_count = 9;
+                signals.distinct_extension_count = 1;
+                busy = signals.clone();
+                1
+            }
+        };
         busy.visit_count = Some(VISITS);
-        busy.last_used_secs = Some(now - OPENED_DAYS_AGO * 86_400);
+        busy.last_used_secs = Some(now - opened_days_ago * DAY);
         let score: Score = cmdr_index::importance::score(&busy, &SignalSet::all(), &Weights::default(), now);
         let stored = if visited { &busy } else { &signals };
 
-        let folder = self.app_path("ledger");
-        let store_path = crate::location::store_path::to_store_path(&folder, &fs_root(&folder)).expect("on the disk");
+        let in_store = |relative: &str| {
+            let folder = self.app_path(relative);
+            crate::location::store_path::to_store_path(&folder, &fs_root(&folder)).expect("on the disk")
+        };
+        let store_path = in_store("ledger");
+        // Never visited, and level with it: a tie broken by visits would put it second.
+        let level = WeightRow {
+            path: in_store("atlas"),
+            score: score.value(),
+            signals_json: serde_json::to_string(&signals).expect("signals serialize"),
+        };
         let data_dir: &Path = self.data_dir.as_ref();
         let writer = ImportanceWriter::spawn(
             &importance_db_path(data_dir, "root"),
@@ -82,11 +121,14 @@ impl Fixture {
         writer
             .write_weights(
                 1,
-                vec![WeightRow {
-                    path: store_path,
-                    score: score.value(),
-                    signals_json: serde_json::to_string(stored).expect("signals serialize"),
-                }],
+                vec![
+                    WeightRow {
+                        path: store_path,
+                        score: score.value(),
+                        signals_json: serde_json::to_string(stored).expect("signals serialize"),
+                    },
+                    level,
+                ],
             )
             .expect("write");
         writer.flush_blocking().expect("flush");
@@ -307,7 +349,16 @@ fn answers_of<'a>(walked: &'a BTreeMap<String, String>, call: &str) -> Vec<&'a S
 
 #[test]
 fn no_answer_an_agent_gets_depends_on_how_often_or_when_a_folder_was_visited() {
-    let fixture = Fixture::new();
+    walk_both_ways(Reasons::One);
+}
+
+#[test]
+fn no_answer_an_agent_gets_misses_a_reason_that_visits_pushed_out() {
+    walk_both_ways(Reasons::Three);
+}
+
+fn walk_both_ways(reasons: Reasons) {
+    let fixture = Fixture::new(reasons);
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()
@@ -315,6 +366,7 @@ fn no_answer_an_agent_gets_depends_on_how_often_or_when_a_folder_was_visited() {
 
     let ((never, leaks, visited), logs) = capture_logs(|| {
         let app = tauri::test::mock_app();
+        app.manage(PaneStateStore::new());
         fixture.store(false);
         let calls = runtime.block_on(answering(app.handle(), every_call(&fixture)));
         let never = runtime.block_on(walk(app.handle(), &calls));
@@ -389,12 +441,12 @@ fn no_tool_or_view_description_offers_visits() {
 
 /// The app's own code that names the stored visit signal, with why no agent, log, or report gets it
 /// from there. A new file here is a new way out to think through, ❌ never a line to add in passing.
-const READS_THE_VISIT_SIGNAL: [(&str, &str); 3] = [
+const READS_THE_VISIT_SIGNAL: [(&str, &str); 2] = [
     (
         "about/index.rs",
-        "the card's Importance row, for the person and the card's own AI take, whose consent line names it",
+        "the card's Importance row, for the person and the card's own AI take, whose consent line names it, \
+         and the reasons an agent's lookup gets instead, picked without either signal",
     ),
-    ("about/model.rs", "leaves both signals out of an agent's lookup"),
     (
         "tools/resources/importance.rs",
         "the match that leaves the two signals out of a folder's reasons",

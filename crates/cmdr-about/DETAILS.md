@@ -427,9 +427,10 @@ the JSON is the cheapest nudge there is; the agent tool's description asks for i
   it can't carry the download host the row dropped. `contentsStayHome` names the reason; `unresolved` is the host's gate
   failing closed (it couldn't follow the path's links in time).
 
-**An agent's lookup leaves the visits out** (the app's `about::model::for_agent`, which clears them before this
-projection): no count, and no `visitActivity` or `lastUsed` among the reasons. The verdict keeps them, because its
-consent line names them. The promise: `docs/security.md` § Folder-importance visit signal.
+**An agent's lookup leaves the visits out** (the app's `about::model::for_agent`, before this projection): no count, and
+`Importance::reasons_besides_visits` in place of `reasons`. ❗ That list is picked without `visitActivity` and
+`lastUsed`, ❌ never filtered after the cut to three: a list that came out short said they had been on it. The verdict
+keeps both, because its consent line names them. The promise: `docs/security.md` § Folder-importance visit signal.
 
 How a silent widening is made impossible (each one a compile error, not a review):
 

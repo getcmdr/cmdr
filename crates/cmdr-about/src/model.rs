@@ -660,6 +660,8 @@ impl ModelImportance {
             band,
             stale,
             reasons,
+            // An agent's list, which its lookup puts in `reasons` itself.
+            reasons_besides_visits: _,
             visits,
         } = importance;
         Self {
