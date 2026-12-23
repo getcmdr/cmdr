@@ -588,7 +588,7 @@ where
     F: Fn(&str, &str) -> Option<Result<T, E>> + Send + 'static,
 {
     // With no window there's no frontend to answer, and an emit would go nowhere.
-    if crate::background::is_windowless() {
+    if crate::main_window_visibility::is_windowless() {
         return Err(crate::tools::ask::no_window());
     }
     let request_id = uuid::Uuid::new_v4().to_string();

@@ -86,7 +86,7 @@ pub(crate) fn open_settings_link(app: &AppHandle<Wry>, raw: &str) {
         }
     };
     let ready = PARK.accept(link, crate::background::windows_sent_away());
-    if (ready.is_some() || crate::background::is_windowless())
+    if (ready.is_some() || crate::main_window_visibility::is_windowless())
         && let Err(err) = crate::background::open_main_window(app)
     {
         log::warn!(target: LOG_TARGET, "Couldn't open the main window for a settings link: {err}");
