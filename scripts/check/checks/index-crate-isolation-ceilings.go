@@ -833,11 +833,16 @@ var surfaceGuardedCrates = []struct {
 		// `write-conflict-compared` payloads `EngineEvents` takes). The first comparison has
 		// no verb: the engine starts it. Stopping it with its clash takes the conflict slot,
 		// which only the engine holds.
+		//
+		// Raised to 70 methods on 2026-12-23 for `operation_left_the_list` (#2342): resolves
+		// once the engine let go of an operation. Its end is announced a moment before, so an
+		// agent that takes it back right away has to wait, and only the engine knows when the
+		// record goes. A caller polling `list_operations` would be the alternative.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   125,
-			HandleMethods:  69,
+			HandleMethods:  70,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},

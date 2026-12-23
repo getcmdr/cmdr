@@ -15,6 +15,11 @@
 //! **A running operation refuses `stillRunning`**: `queue` cancel stops it and keeps what it
 //! wrote, and then it can be rolled back. The window's own rollback dialog stays the window's.
 //!
+//! **One that just ended is waited for.** Its end is journaled and announced a moment before the
+//! engine takes it off its list, and `operation_status` calls it over from then on. So a rollback
+//! asked for in that moment waits up to [`LETTING_GO`] for the engine to let go, ❌ and never starts
+//! before it has: the operation may still hold its place in the queue.
+//!
 //! **The wait is bounded.** The undo runs on the host's runtime; the call waits up to
 //! [`WAIT`] for its tally, then answers `rollingBack` and lets it finish (`operation_status`
 //! reads where it stands), so a long reversal never outlives a client's call timeout.
@@ -24,12 +29,12 @@ use std::time::Duration;
 use cmdr_fs::rt;
 use cmdr_operation_log::query;
 use cmdr_operation_log::rollback::RollbackRefusal;
-use cmdr_operation_log::store::open_read_connection;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{
     ArchiveSubkind, ExecutionStatus, Initiator, NotRollbackableReason, OpKind, OperationId, RollbackState, RowRole,
     SkipReason,
 };
-use cmdr_operations::LifecycleStatus;
+use cmdr_operations::{LifecycleStatus, Operations};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -44,6 +49,9 @@ use crate::tool::{Failure, Tool, WireRefusal};
 /// How long one call waits for the undo's tally before answering `rollingBack`: under the minute
 /// an MCP client's own call timeout commonly allows.
 const WAIT: Duration = Duration::from_secs(50);
+
+/// How long an operation that has ended gets to leave the engine's list. It takes milliseconds.
+const LETTING_GO: Duration = Duration::from_secs(1);
 
 /// `operations_rollback`'s request.
 #[derive(Deserialize, JsonSchema, Debug)]
@@ -241,11 +249,18 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
     let engine = host.engine().ok_or(Failure::Unavailable("engine"))?;
     // A running or queued operation has no ending to take back; its journal row may not even exist
     // yet. A retained failure is over.
-    let running = engine
-        .list_operations()
-        .iter()
-        .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed);
-    if running {
+    let running = || {
+        engine
+            .list_operations()
+            .iter()
+            .any(|op| op.operation_id == operation_id && op.status != LifecycleStatus::Failed)
+    };
+    if running() && has_ended(host, engine, operation_id).await? {
+        let id = OperationId::from_wire(operation_id);
+        // Out of time is no answer of its own: the list is asked again right below.
+        let _ = rt::time::timeout(LETTING_GO, engine.operation_left_the_list(&id)).await;
+    }
+    if running() {
         return Err(Failure::Tool(RollbackToolRefusal::StillRunning {
             operation_id: operation_id.to_string(),
         }));
@@ -265,6 +280,34 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
         cautions,
         items: row.items_done,
     })
+}
+
+/// Whether an operation that's still on the engine's list is over by every other account: the
+/// host's settled record, or the journal's row.
+async fn has_ended(host: &Host, engine: &Operations, operation_id: &str) -> Result<bool, Failure<RollbackToolRefusal>> {
+    if host
+        .settled_ops()
+        .is_some_and(|settled| settled.settled(operation_id).is_some())
+    {
+        return Ok(true);
+    }
+    let Some(writer) = engine.operation_log().writer() else {
+        return Ok(false);
+    };
+    let (db, id) = (writer.db_path().to_path_buf(), operation_id.to_string());
+    host.runtime()
+        .spawn_blocking(move || {
+            let conn = open_read_connection(&db).map_err(|e| e.to_string())?;
+            let row = read_operation(&conn, &id).map_err(|e| e.to_string())?;
+            Ok::<_, String>(
+                row.is_some_and(|row| {
+                    !matches!(row.execution_status, ExecutionStatus::Queued | ExecutionStatus::Running)
+                }),
+            )
+        })
+        .await
+        .map_err(Failure::internal)?
+        .map_err(Failure::internal)
 }
 
 /// The protected ground a rollback's restores would land in. A rollback is a write: a restore puts an
