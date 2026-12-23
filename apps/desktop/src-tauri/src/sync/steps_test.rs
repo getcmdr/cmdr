@@ -595,3 +595,73 @@ async fn a_cancel_before_the_source_check_binds_nothing() {
     let bound = bind_sources(drafts, &local, &local.clone(), routes, "x", &runtime, &cancel).await;
     assert!(bound.is_none());
 }
+
+/// One source of a replacement changed since the comparison: the whole replacement is left out,
+/// and so is the removal of the entry it would have replaced. Everything else runs.
+#[tokio::test]
+async fn a_replacement_with_a_changed_source_keeps_the_old_entry() {
+    let dir = crate::test_support::TestDir::new("sync-steps-changed-source");
+    for name in ["d/same", "d/changed", "beside"] {
+        let file = dir.join(name);
+        std::fs::create_dir_all(file.parent().expect("a folder")).expect("mkdir");
+        std::fs::write(file, b"now").expect("a source");
+    }
+    let volume = cmdr_local::LocalVolume::local_folder(
+        "Disk",
+        dir.to_str().expect("utf-8"),
+        cmdr_fs::volume::host::VolumeHost::detached(),
+    );
+    let local = Side {
+        volume_id: "sync-steps-local".to_string(),
+        root: crate::test_support::native_app_path(&dir),
+        volume: std::sync::Arc::new(volume),
+        route: None,
+    };
+    let copy = |rel_path: &str, size: u64, replacement: Option<&str>| CopyDraft {
+        from: cmdr_sync::model::SyncSide::Left,
+        rel_path: rel_path.to_string(),
+        landing_rel_path: rel_path.to_string(),
+        overwrite: false,
+        seen: super::steps::Seen {
+            kind: NodeKind::File,
+            size: Some(size),
+            mtime: None,
+        },
+        target: TargetExpectation::Absent,
+        size_hint: None,
+        replacement: replacement.map(str::to_string),
+    };
+    let drafts = Drafts {
+        // The comparison saw another size for one of the two.
+        copies: vec![
+            copy("d/same", 3, Some("d")),
+            copy("d/changed", 9, Some("d")),
+            copy("beside", 3, None),
+        ],
+        deletes: vec![DeleteDraft {
+            side: cmdr_sync::model::SyncSide::Right,
+            rel_path: "d".to_string(),
+            target: TargetExpectation::File {
+                size: Some(1),
+                modified: None,
+            },
+            size_hint: None,
+            replacement: Some("d".to_string()),
+        }],
+        ..Drafts::default()
+    };
+    let routes = SyncDeleteRoutes {
+        left: SyncDeleteVia::Permanent,
+        right: SyncDeleteVia::Permanent,
+    };
+    #[allow(clippy::disallowed_methods, reason = "the test's own runtime")]
+    let runtime = tokio::runtime::Handle::current();
+    let cancel = CancellationToken::new();
+
+    let bound = bind_sources(drafts, &local, &local.clone(), routes, "x", &runtime, &cancel).await;
+
+    let (steps, left_out) = bound.expect("not cancelled");
+    let kept: Vec<&str> = steps.iter().map(SyncStep::rel_path).collect();
+    assert_eq!(kept, ["beside"]);
+    assert_eq!(left_out, 2);
+}
