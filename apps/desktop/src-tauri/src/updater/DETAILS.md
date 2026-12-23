@@ -401,8 +401,8 @@ Optional data that's bad is dropped with a warn and never blocks an update.
 - `reqwest`: HTTP client for manifest + tarball download, through `server_request::send` (`Egress::UpdateCheck`,
   `Egress::UpdateDownload`).
 - `cmdr-update-manifest`: the `latest.json` reader, shared with the release gate.
-- `platform/macos/installer.rs`'s `running_bundle()` is crate-visible: `dock/`, `cli/`, and `install_location` ask it
-  where the running bundle is.
+- `crate::install_location::running_bundle()` (macOS): where the running bundle is, shared with `dock/`, `cli/`, and
+  `analytics/`.
 - `minisign-verify`: signature verification.
 - `tauri-plugin-updater` (off macOS): the installer hand-off only.
 - `cmdr-update-trust`: tarball extraction, the bundle's version, and the Apple code-signature check.
