@@ -109,8 +109,9 @@ export async function mediaIndexFolderCoverage(volumeId: string, folderPaths: st
 }
 
 /**
- * Mint a `cmdr-media://` token for a local image `path`, or `null` when the path isn't a
- * renderable image. The grid builds the thumbnail URL from the token via `mediaUrl`.
+ * What a picture tile can show for the local file at `path`: a `cmdr-media://` token for its
+ * picture, `onlineOnly` when its bytes are only in the cloud (asking never downloads them), or
+ * `noPicture`. `PictureTile.svelte` draws it.
  * Every minted token MUST later be dropped via {@link mediaIndexDropThumbnailTokens}, or
  * the backend token map leaks path mappings (unlike a viewer session, the grid has no
  * window-close choke point).

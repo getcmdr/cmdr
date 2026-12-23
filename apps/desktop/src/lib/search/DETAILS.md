@@ -228,6 +228,9 @@ are subscribed individually, so a flip applies live with no restart. Keep the tw
 rather than repeated at each site: a render gate that outlives its work gate is how a hidden surface keeps costing IPC.
 `ImageSearchResults.gating.test.ts` pins all of it (no section, zero IPC, tokens released on a live flip).
 
+A tile is a `PictureTile` (`../file-explorer/selection/DETAILS.md` § "`PictureTile.svelte`"): a photo that's only in the
+cloud shows its type icon with the cloud badge, so looking at a grid of results downloads nothing.
+
 **Decision / why `showInSearch` defaults OFF.** David's call (2026-09-06): image match quality isn't good enough yet to
 take that much room above the file results unasked. Two consequences are accepted, not overlooked: a user who already
 had image indexing on loses the grid on upgrade, and a new user who turns indexing on sees nothing in Search until they

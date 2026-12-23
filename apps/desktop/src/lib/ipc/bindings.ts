@@ -4936,19 +4936,19 @@ export const commands = {
   mediaIndexVolumeState: (volumeId: string) =>
     typedError<MediaIndexVolumeState, string>(__TAURI_INVOKE('media_index_volume_state', { volumeId })),
   /**
-   *  Mint a `cmdr-media://` token so the search-results grid can render an image's
-   *  thumbnail through the EXISTING viewer preview scheme (media_index Decision 5 — reuse the
-   *  preview path, never a media_index-produced thumbnail file). Returns `None` when the
-   *  path isn't a renderable image (the grid then falls back to a plain tile).
+   *  Mint a `cmdr-media://` token so a picture tile can render an image through the
+   *  EXISTING viewer preview scheme (media_index Decision 5 — reuse the preview path, never
+   *  a media_index-produced thumbnail file). Answers why there's none when there's nothing
+   *  to show, and never downloads a file that's only in the cloud.
    *
    *  Token lifetime is the CALLER's here: a viewer session drops its token at the
-   *  window-close choke point, but the grid has none, so the frontend MUST drop every
+   *  window-close choke point, but a tile has none, so the frontend MUST drop every
    *  token via [`media_index_drop_thumbnail_tokens`] when it re-renders or closes, or the
    *  token map leaks path mappings. Runs off the IPC thread (a small header read + magic-
    *  byte classification).
    */
   mediaIndexThumbnailToken: (path: string) =>
-    typedError<string | null, string>(__TAURI_INVOKE('media_index_thumbnail_token', { path })),
+    typedError<ImageThumbnail, string>(__TAURI_INVOKE('media_index_thumbnail_token', { path })),
   /**
    *  Drop `cmdr-media://` tokens the grid minted via [`media_index_thumbnail_token`], once
    *  they're no longer displayed. Idempotent; an unknown token is a no-op. Sync + trivial
@@ -15363,6 +15363,22 @@ export type ImageContents = {
   // More recognized text follows what `text_lines` holds.
   moreText: boolean
 }
+
+// What a picture tile can show for a file.
+export type ImageThumbnail =
+  // The picture, at the `cmdr-media://` URL this token names.
+  | {
+      type: 'picture'
+      // The token to build the URL from, and to drop when the tile goes.
+      token: string
+    }
+  /**
+   *  The file's bytes are only in the cloud, so the tile shows its type icon with the cloud
+   *  badge instead of downloading it.
+   */
+  | { type: 'onlineOnly' }
+  // Nothing to show: not a picture, unreadable, or nothing could tell where its bytes are.
+  | { type: 'noPicture' }
 
 // How much a folder matters, by Cmdr's own scoring.
 export type Importance = {

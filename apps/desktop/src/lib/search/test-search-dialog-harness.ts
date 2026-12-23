@@ -217,7 +217,7 @@ export function tauriCommandsMock(): Record<string, unknown> {
     mediaIndexSearchOcr: mediaSearchOcrMock,
     mediaIndexSearchSemantic: mediaSearchSemanticMock,
     mediaIndexVolumeState: mediaVolumeStateMock,
-    mediaIndexThumbnailToken: vi.fn(() => Promise.resolve(null)),
+    mediaIndexThumbnailToken: vi.fn(() => Promise.resolve({ type: 'noPicture' })),
     mediaIndexDropThumbnailTokens: vi.fn(() => Promise.resolve()),
   }
 }

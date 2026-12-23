@@ -403,7 +403,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
 - **`media_index/`**: the media-index IPC surface, one module per family: `search.rs` (OCR, tag, semantic,
   find-similar, dedup), `state.rs` (per-volume state + covered-count preview), `reclaim.rs` (preview + prune),
   `file_status.rs` (per-file overlay + per-folder badge), `clip_model.rs` (install state, download, delete),
-  `thumbnail.rs` (grid tokens), and `policy.rs` (the coverage-CHANGING setters). `mod.rs` keeps the hit-limit clamp and
+  `thumbnail.rs` (picture tiles' tokens, which never download a cloud-only file), and `policy.rs` (the coverage-CHANGING setters). `mod.rs` keeps the hit-limit clamp and
   the ONE enabled-volume rule, and glob-re-exports the rest so `generate_handler!` can resolve each command's hidden
   `__cmd__*` macros through the same path. The subsystem itself is reached through `media_index::read` / `gate` /
   `network::config`. Behavior rationale: `media_index/DETAILS.md` § "The IPC surface".

@@ -89,7 +89,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   mediaIndexSearchOcr: vi.fn(() => Promise.resolve([])),
   mediaIndexSearchSemantic: vi.fn(() => Promise.resolve([])),
   mediaIndexVolumeState: vi.fn(() => Promise.resolve({ enabled: false })),
-  mediaIndexThumbnailToken: vi.fn(() => Promise.resolve(null)),
+  mediaIndexThumbnailToken: vi.fn(() => Promise.resolve({ type: 'noPicture' })),
   mediaIndexDropThumbnailTokens: vi.fn(() => Promise.resolve()),
 }))
 
