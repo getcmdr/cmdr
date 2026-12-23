@@ -154,8 +154,14 @@ enum Meanwhile {
 }
 
 /// These archives are small, so nobody is ever asked about one.
-fn asker(operation_id: &str, events: &Arc<CollectorEventSink>, state: &Arc<WriteOperationState>) -> Asker {
+fn asker(
+    engine: &TestOperations,
+    operation_id: &str,
+    events: &Arc<CollectorEventSink>,
+    state: &Arc<WriteOperationState>,
+) -> Asker {
     Asker {
+        manager: Arc::clone(engine.manager()),
         events: Arc::clone(events) as Arc<dyn crate::OperationEventSink>,
         state: Arc::clone(state),
         operation_id: operation_id.to_owned(),
@@ -264,7 +270,7 @@ async fn compress(direct: bool, atomic: bool, replace: bool, cut: Cut, meanwhile
             ConflictResolution::Stop,
             hooks,
             CompressSettings::default(),
-            &asker("op-compress-outage", &events, &state),
+            &asker(&engine, "op-compress-outage", &events, &state),
         ),
     )
     .await
@@ -447,7 +453,7 @@ async fn a_refused_upload_fails_at_once() {
         ConflictResolution::Stop,
         hooks,
         CompressSettings::default(),
-        &asker("op-refused", &events, &state),
+        &asker(&engine, "op-refused", &events, &state),
     )
     .await;
     assert!(

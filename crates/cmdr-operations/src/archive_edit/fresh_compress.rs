@@ -242,6 +242,7 @@ pub(super) async fn start(
                 Duration::from_millis(progress_interval_ms),
             ));
             let asker = Asker {
+                manager: Arc::clone(ops.manager()),
                 events: Arc::clone(&events),
                 state: Arc::clone(&state),
                 operation_id: op_id.to_string(),

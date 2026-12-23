@@ -20,7 +20,9 @@ use cmdr_fs::volume::Volume;
 use tokio_util::sync::CancellationToken;
 
 use super::super::OperationEventSink;
+use super::super::manager::OperationManager;
 use super::super::state::WriteOperationState;
+use super::super::summary::volume_location;
 use super::super::types::{
     ArchiveReadLimit, AskedAboutArchive, CompressFormat, CompressSettings, UnopenableArchiveAnswer,
     WriteOperationError, WriteOperationType, WriteUnopenableArchiveEvent,
@@ -65,6 +67,8 @@ pub(super) async fn off_thread<T: Send + 'static>(
 
 /// Who a compress asks about its archive, and as which operation.
 pub(super) struct Asker {
+    /// Whose row follows a change of archive.
+    pub(super) manager: Arc<OperationManager>,
     pub(super) events: Arc<dyn OperationEventSink>,
     pub(super) state: Arc<WriteOperationState>,
     pub(super) operation_id: String,
@@ -222,6 +226,11 @@ pub(super) async fn settle(
             Some(UnopenableArchiveAnswer::MakeZip) => {
                 target.archive_path = free_zip_beside(&target.volume, &target.archive_path).await?;
                 target.replace_existing = false;
+                asker.manager.now_goes_to(
+                    &asker.operation_id,
+                    failed_path_text(&target.archive_path),
+                    volume_location(target.volume.as_ref(), &target.archive_path),
+                );
                 settings.format = CompressFormat::Zip;
                 asked = Some(AskedAboutArchive::MadeZip {
                     path: failed_path_text(&target.archive_path),
