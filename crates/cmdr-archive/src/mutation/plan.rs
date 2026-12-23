@@ -161,7 +161,9 @@ pub(super) fn plan_retained(
                 name: entry.name.to_string(),
             });
         }
-        kept.push(KeptName {
+        // A refused name has no place in the tree, so nothing the edit writes clashes with it.
+        let refused = entry.refused;
+        let kept_name = KeptName {
             name: match &new_name {
                 Some(new_name) => cleaned_entry_name(new_name).into_owned(),
                 None => entry.cleaned.into_owned(),
@@ -175,7 +177,10 @@ pub(super) fn plan_retained(
             ),
             renamed: new_name.is_some(),
             shows: entry.shown_at.is_some(),
-        });
+        };
+        if !refused {
+            kept.push(kept_name);
+        }
         plan.entries.push(RetainedEntry {
             index,
             new_name,

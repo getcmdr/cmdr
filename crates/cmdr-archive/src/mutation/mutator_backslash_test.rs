@@ -444,12 +444,12 @@ fn a_rename_that_would_merge_two_spellings_is_refused() {
 
 // ---- What the list hides beneath a folder -------------------------------------
 
-/// `dir\..\x` never lists (it climbs), and a delete of its folder still takes
-/// it; a move out, which never extracted it, leaves it.
+/// `dir\..\x` never lists (it climbs), and it isn't inside `dir`, so neither a
+/// delete of that folder nor a move out takes it (#2240).
 #[test]
-fn a_folder_delete_takes_what_climbs_out_of_it_and_a_move_out_leaves_it() {
+fn a_folder_that_goes_leaves_what_climbs_out_of_it() {
     let mut results = Results::new();
-    for (move_out, left) in [(false, vec![]), (true, vec![(r"dir\..\x", "climbs")])] {
+    for move_out in [false, true] {
         let tmp = tempfile::tempdir().expect("tempdir");
         let path = zip_of(tmp.path(), &[stored(r"dir\a.txt", "a"), stored(r"dir\..\x", "climbs")]);
         results.edit(
@@ -459,7 +459,11 @@ fn a_folder_delete_takes_what_climbs_out_of_it_and_a_move_out_leaves_it() {
                 ..deleting("dir")
             },
         );
-        assert_eq!(entries(&path), holding(&left), "a move out: {move_out}");
+        assert_eq!(
+            entries(&path),
+            holding(&[(r"dir\..\x", "climbs")]),
+            "a move out: {move_out}"
+        );
     }
     results.assert_other_readers_accept();
 }

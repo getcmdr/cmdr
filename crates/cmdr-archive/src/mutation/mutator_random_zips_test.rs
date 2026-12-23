@@ -76,6 +76,12 @@ fn cleaned(name: &str) -> String {
     parts.collect::<Vec<_>>().join("/")
 }
 
+/// Whether a reader refuses the name, so nobody ever sees it and no edit touches it (#2240).
+fn is_refused(name: &str) -> bool {
+    let path = cleaned(name);
+    path.is_empty() || path.split('/').any(|part| part == "..")
+}
+
 fn is_sidecar(name: &str) -> bool {
     cleaned(name).split('/').next() == Some("__MACOSX")
 }
@@ -91,7 +97,7 @@ fn shown(entries: &[Entry]) -> (BTreeMap<String, String>, BTreeSet<String>) {
     let mut folders = BTreeSet::new();
     for (name, body) in entries.iter().filter(|(name, _)| !is_sidecar(name)) {
         let path = cleaned(name);
-        if path.is_empty() || path.split('/').any(|part| part == "..") {
+        if is_refused(name) {
             continue;
         }
         let mut parents: Vec<&str> = path.match_indices('/').map(|(at, _)| &path[..at]).collect();
@@ -257,7 +263,7 @@ fn check(edit: &Edit, before: &[Entry], after: &[Entry]) -> Result<(), String> {
     // Of the items, exactly what was picked goes.
     let goes = |(name, body): &Entry| -> bool {
         let path = cleaned(name);
-        let in_folder = path == picked || is_under(&path, picked);
+        let in_folder = !is_refused(name) && (path == picked || is_under(&path, picked));
         let shows = files.get(&path) == Some(body) || (name.ends_with('/') && folders.contains(&path));
         match edit {
             Edit::Delete(_) if is_folder => in_folder,

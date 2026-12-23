@@ -12,8 +12,8 @@ use std::path::Path;
 use super::changeset::{Changeset, MutationError};
 use crate::apple_double;
 use crate::read::{
-    ArchiveError, ArchiveIndex, LocalFileSource, ZipListing, cleaned_entry_name, renamed_entry_name, zip_listing,
-    zip_names,
+    ArchiveError, ArchiveIndex, LocalFileSource, SanitizedName, ZipListing, cleaned_entry_name, renamed_entry_name,
+    sanitize_entry_name, zip_listing, zip_names,
 };
 
 /// A zip as the reader lists it.
@@ -224,6 +224,11 @@ impl Picks {
             self.unmet.remove(path);
         }
         let shown_at = entry.shown_at.unwrap_or(&*entry.cleaned);
+        // A name the reader refuses is in no folder a person can see, whatever it
+        // starts with: `dir/../x` isn't inside `dir`.
+        if entry.refused {
+            return Fate::Stays;
+        }
         // An item goes with a folder by where the tree shows it, and one the
         // tree hides by its name, unless the edit spares those. A sidecar isn't
         // in the tree at all; it goes with its item.
@@ -285,6 +290,9 @@ pub(super) struct Seen<'a> {
     pub(super) shown_at: Option<&'a str>,
     /// Whether it's under `__MACOSX`: metadata, never an item the user counts.
     pub(super) is_sidecar: bool,
+    /// Whether the reader refuses the name (a `..`, no name at all, 257 folders deep),
+    /// so it's in no folder and at no path.
+    pub(super) refused: bool,
 }
 
 impl<'a> Seen<'a> {
@@ -292,6 +300,7 @@ impl<'a> Seen<'a> {
         let cleaned = cleaned_entry_name(name);
         Self {
             name,
+            refused: matches!(sanitize_entry_name(name), SanitizedName::Quarantined(_)),
             is_sidecar: apple_double::is_in_macosx_folder(&cleaned),
             cleaned,
             shown_at,

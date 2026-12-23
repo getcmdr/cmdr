@@ -211,7 +211,12 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
 - **`Changeset::deletes_spare_hidden` (a move out) takes only what the reader's TREE shows.** An entry the tree hides
   (quarantined for `..` or depth, a file under a file, a file at a folder's path, the earlier of two files at one path)
   never extracted, so it stays. Without the flag (F8, a folder an Overwrite replaces) a FOLDER delete takes hidden
-  entries too, by their cleaned names.
+  entries too, by their cleaned names, less what the next rule keeps.
+- **Decision: no edit ever deletes, replaces, or renames an entry whose name the reader refuses** (`..`, no name, 257
+  folders deep; `pick.rs`'s `Seen::refused`). **Why**: `dir/../x` isn't inside `dir`, whatever it starts with, and a
+  person who deletes `dir` never saw it, so matching the cleaned name's start lost files nobody asked for gone (#2240).
+  It keeps its stored name and bytes, stays refused, and never counts as a clash (`EntryUnderFile`). Pinned by
+  `every_edit_keeps_the_entries_whose_names_the_reader_refuses`.
 - **Decision: a delete or Overwrite of a FILE takes that entry alone, ❌ never what's stored beneath it.** A file holds
   nothing, so an entry named under one is one every reader hides (a hand-made or damaged zip), and a raw-subtree delete
   would remove it without anyone having seen it. `Picks::find` asks the reader's tree whether each `deletes` target is a
@@ -235,8 +240,8 @@ as if all went well and changed nothing, an Overwrite left the old file behind t
 - **The lookup is the reader's own tree** (`pick.rs`, over `read::zip_listing`: one parse, the tree plus every entry
   with the path it shows at). A picked FILE is one entry, by its place in the central directory (`ZipHandle::ordinal`).
   A picked FOLDER is every entry shown at or under it, plus, unless `deletes_spare_hidden`, the hidden ones whose
-  cleaned name (`read::cleaned_entry_name`: the sanitizer's cleaning, `..` kept) is. Where the tree puts an entry is the
-  index's business alone, so a change there (a numbered row for a clash, say) needs none here.
+  cleaned name (`read::cleaned_entry_name`) is, less the ones whose name the reader refuses. Where the tree puts an
+  entry is the index's business alone, so a change there (a numbered row for a clash, say) needs none here.
 - **The `zip` crate's entries pair with the reader's by local header offset** (`ByHeaderOffset`), the one thing both
   agree on even behind an SFX stub; the ordinal alone shifts when `zip` folds a duplicate name. Entries sharing an
   offset (a hostile zip can point two central records at one local header) pair in directory order: by offset alone both
