@@ -747,6 +747,26 @@ fn a_drive_that_left_takes_what_was_read_of_it_along() {
 
 // ── Which folders are inside which ───────────────────────────────────
 
+/// The folders above are in the arena to spell paths with, and a search for all of a read scans past them.
+#[test]
+fn the_folders_above_a_read_are_never_found() {
+    let _bench = Bench::with(&drive_of(&[("s/b/deep/three.txt", 3), ("s/b/two.txt", 2)]));
+    enter("s/b/deep", "*");
+    assert_eq!(
+        found(&typed(query("s/b/deep", "*"))),
+        ["s/b/deep", "s/b/deep/three.txt"]
+    );
+    let mut counting = query("s/b/deep", "*");
+    counting.count_only = true;
+    assert_eq!(typed(counting).total_count, 2);
+    // Part of what a read holds is still only that part.
+    enter("s", "*");
+    assert_eq!(
+        found(&typed(query("s/b/deep", "*"))),
+        ["s/b/deep", "s/b/deep/three.txt"]
+    );
+}
+
 #[test]
 fn a_folder_inside_another_is_read_with_it() {
     let outer = |roots: &[&str]| outermost(&roots.iter().map(|root| root.to_string()).collect::<Vec<_>>());

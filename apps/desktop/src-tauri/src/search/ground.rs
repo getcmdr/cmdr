@@ -361,6 +361,26 @@ impl Ground {
             .unwrap_or_default()
     }
 
+    /// The rows of `arena` a search for everything in `roots` has to leave out, or `None` when that isn't
+    /// all this read holds. The folders above the roots come first, so they're quick to find.
+    fn all_but(&self, arena: &SearchIndex, roots: &[usize]) -> Option<Vec<usize>> {
+        let row_of = |root| rows::row_at(arena, &rows::index_path(root, self.mount_root.as_deref())?);
+        // One the read hasn't got to has nothing here either.
+        if !self
+            .roots
+            .iter()
+            .filter_map(|root| row_of(root))
+            .all(|row| roots.contains(&row))
+        {
+            return None;
+        }
+        let state = self.state.lock_ignore_poison();
+        let held = state.rows.as_ref()?;
+        let above =
+            |row: &usize| arena.id(*row) == cmdr_search::ARENA_ROOT_ID || held.is_above_the_roots(arena.id(*row));
+        Some((0..arena.len()).take_while(above).collect())
+    }
+
     /// What each folder of `arena` holds, by row.
     fn folder_sizes(&self, arena: &SearchIndex) -> Arc<FolderSizes> {
         // Off the lock: summing a big drive takes a while, and the read has entries to put in.

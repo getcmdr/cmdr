@@ -219,8 +219,15 @@ impl Part {
     fn answer(&self, query: &SearchQuery, ctx: &SearchContext<'_>) -> Result<CoveredHalf, SearchError> {
         let root = self.ground.mount_root.clone();
         let prefix = root.as_deref().unwrap_or("");
-        let folders: Vec<(String, String)> = self
-            .roots
+        // Everything the read holds is the usual question (the same folder again), and scanning it all is
+        // cheaper than collecting the rows below its roots first.
+        let mut left_out = self.left_out.clone();
+        let above = self.ground.all_but(&self.arena, &self.roots);
+        for &row in above.iter().flatten() {
+            left_out.insert(row);
+        }
+        let roots = if above.is_some() { &[][..] } else { &self.roots };
+        let folders: Vec<(String, String)> = roots
             .iter()
             .map(|&row| {
                 let below = reconstruct_path_from_index(&self.arena, self.arena.id(row));
@@ -234,6 +241,7 @@ impl Part {
         let source = GroundSource {
             prefix,
             sizes: OnceCell::new(),
+            left_out,
             part: self,
         };
         let mut half = search_covered(&source, &source, query, &folders, ctx)?;
@@ -252,6 +260,7 @@ impl Part {
 /// A read's rows as a search source.
 struct GroundSource<'a> {
     part: &'a Part,
+    left_out: RowSet,
     prefix: &'a str,
     sizes: OnceCell<Arc<FolderSizes>>,
 }
@@ -290,7 +299,7 @@ impl SearchRows for GroundSource<'_> {
     }
 
     fn left_out(&self) -> Option<&RowSet> {
-        Some(&self.part.left_out)
+        Some(&self.left_out)
     }
 }
 
