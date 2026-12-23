@@ -497,6 +497,7 @@ pub(super) fn importance(band: ImportanceBand, visits: Option<u64>) -> AboutFact
         band,
         stale: false,
         reasons: Vec::new(),
+        reasons_besides_visits: Vec::new(),
         visits,
     }))
 }

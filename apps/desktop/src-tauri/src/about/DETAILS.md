@@ -286,8 +286,9 @@ test's fixed answers); the rules are in `crates/cmdr-about/DETAILS.md` § The ow
   `Unknown(NotIndexed)`.
 - **Importance** (folders): `tools::resources::importance::snapshot_path_on` with the store path from
   `location::store_path::to_store_path`. A score's band is `ImportanceBand::of_score`, `stale` when it predates the
-  volume's latest recompute, the top three positive signals as tokens, and the visit count from the stored signals; a
-  floored folder is `Floored` with its floor reason; unscored is `Unknown(NotIndexed)`.
+  volume's latest recompute, the top three positive signals as tokens (and the top three besides visits, for an agent's
+  lookup: `crates/cmdr-about/DETAILS.md` § The model's projection), and the visit count from the stored signals; a floored
+  folder is `Floored` with its floor reason; unscored is `Unknown(NotIndexed)`.
 
 ## What a picture shows
 

@@ -170,6 +170,7 @@ fn project_folder() -> AboutCard {
             band: ImportanceBand::High,
             stale: false,
             reasons: vec!["projectMarker".to_owned()],
+            reasons_besides_visits: vec!["extensionDiversity".to_owned()],
             visits: Some(41),
         })),
         git: Some(Fact::Known(GitContext {
