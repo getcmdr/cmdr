@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} elemento ha cambiado después de la revisión.} many {{countText} elementos han cambiado después de la revisión.} other {{countText} elementos han cambiado después de la revisión.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr no ha podido comprobar {countText} elemento.} many {Cmdr no ha podido comprobar {countText} elementos.} other {Cmdr no ha podido comprobar {countText} elementos.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} carpeta aún contiene elementos.} many {{countText} carpetas aún contienen elementos.} other {{countText} carpetas aún contienen elementos.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {Se ha omitido {countText} elemento por un nombre que el destino no puede guardar.} many {Se han omitido {countText} elementos por nombres que el destino no puede guardar.} other {Se han omitido {countText} elementos por nombres que el destino no puede guardar.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

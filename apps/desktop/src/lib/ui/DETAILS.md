@@ -1909,8 +1909,9 @@ every toast body keeps this contract:
   rules in `ToastItem`). A row that sets its own `margin-top` sets its whole distance from the row above, so the
   `ToastActions` row says `--spacing-md`. Rows below the first can be flex (a buttons row, the downloads lesson); keep
   the first row plain text with any glyph inline, so its lines wrap around the corner.
-- **A string toast keeps its line breaks** (`white-space: pre-line`): a message that lists several things puts each on a
-  line of its own. A screen reader hears them as running text.
+- **A string toast's line breaks are rows**: a message that lists several things puts each after a `\n`, and the frame
+  stacks them `--spacing-xs` apart, so a wrapped line reads as part of its own item. The first line stays inline beside
+  the corner.
 - **The corner counts toward a toast's width only beside inline text.** A toast sizes to its content, and browsers leave
   a float out of a BLOCK sibling's max-content width, so a short string in a block row got a box as narrow as its text
   and broke mid-word around the corner ("Copie / d 1 / file.", verified in Playwright WebKit 26.6 and Chromium,

@@ -147,12 +147,13 @@ impl ExpectedTargets {
         self.skipped.lock_ignore_poison().get(landing).copied()
     }
 
-    /// Whether this binding skipped a clash inside the folder at `landing`.
-    pub(crate) fn skipped_inside(&self, landing: &AppPath) -> bool {
-        self.skipped
-            .lock_ignore_poison()
+    /// How many clashes this binding skipped inside the folder at `landing`.
+    pub(crate) fn skipped_inside(&self, landing: &AppPath) -> usize {
+        let skipped = self.skipped.lock_ignore_poison();
+        let inside = skipped
             .keys()
-            .any(|clash| clash.starts_with(landing))
+            .filter(|clash| ***clash != *landing && clash.starts_with(landing));
+        inside.count()
     }
 
     /// The cross-volume resolver's gate: the resolution a clash at `landing`

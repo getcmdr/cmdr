@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {Od posouzení se změnila {countText} položka.} few {Od posouzení se změnily {countText} položky.} many {Od posouzení se změnilo {countText} položky.} other {Od posouzení se změnilo {countText} položek.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr nemohl ověřit {countText} položku.} few {Cmdr nemohl ověřit {countText} položky.} many {Cmdr nemohl ověřit {countText} položky.} other {Cmdr nemohl ověřit {countText} položek.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} složka ještě obsahuje položky.} few {{countText} složky ještě obsahují položky.} many {{countText} složky ještě obsahuje položky.} other {{countText} složek ještě obsahuje položky.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli názvu, který cíl nedokáže uložit.} few {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} many {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} other {Cmdr přeskočil {countText} položek kvůli názvům, které cíl nedokáže uložit.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

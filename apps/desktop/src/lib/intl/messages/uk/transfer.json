@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} елемент змінився після перевірки.} few {{countText} елементи змінилися після перевірки.} many {{countText} елементів змінилися після перевірки.} other {{countText} елемента змінилися після перевірки.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr не вдалося перевірити {countText} елемент.} few {Cmdr не вдалося перевірити {countText} елементи.} many {Cmdr не вдалося перевірити {countText} елементів.} other {Cmdr не вдалося перевірити {countText} елемента.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {У {countText} папці ще є елементи.} few {У {countText} папках ще є елементи.} many {У {countText} папках ще є елементи.} other {У {countText} папки ще є елементи.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr пропустив {countText} елемент через назву, яку місце призначення не може зберегти.} few {Cmdr пропустив {countText} елементи через назви, які місце призначення не може зберегти.} many {Cmdr пропустив {countText} елементів через назви, які місце призначення не може зберегти.} other {Cmdr пропустив {countText} елемента через назви, які місце призначення не може зберегти.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

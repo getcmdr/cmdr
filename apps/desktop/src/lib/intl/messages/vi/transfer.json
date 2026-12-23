@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, other {{countText} mục đã thay đổi kể từ lúc bạn xem lại.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, other {Cmdr không kiểm tra được {countText} mục.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, other {{countText} thư mục vẫn còn mục bên trong.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, other {Đã bỏ qua {countText} mục vì tên mà đích không lưu được.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

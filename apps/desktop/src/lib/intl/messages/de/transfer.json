@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} Objekt hat sich seit deiner Prüfung geändert.} other {{countText} Objekte haben sich seit deiner Prüfung geändert.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr konnte {countText} Objekt nicht prüfen.} other {Cmdr konnte {countText} Objekte nicht prüfen.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} Ordner enthält noch Objekte.} other {{countText} Ordner enthalten noch Objekte.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {{countText} Objekt wegen eines Namens übersprungen, den das Ziel nicht speichern kann.} other {{countText} Objekte wegen Namen übersprungen, die das Ziel nicht speichern kann.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

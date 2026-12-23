@@ -98,7 +98,7 @@ export interface TransferCompleteToastInput {
  * Composes the copy/move/trash/delete completion toast from catalog keys.
  *
  * The sentences about the outcome run together. Each reason something was skipped takes a line
- * of its own below them (`ToastItem` keeps line breaks), so five at once still read as a short
+ * of its own below them (`ToastItem` stacks a string's lines), so five at once still read as a short
  * list, ❌ never as one paragraph.
  */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
@@ -340,7 +340,8 @@ function composeCompressOutcome(
 
 /**
  * A synchronize run copies and deletes both ways, and a zip edit rewrites one file: neither is the copy or
- * move the other wordings know, and neither skips only what's "already at the target".
+ * move the other wordings know, and neither skips only what's "already at the target". The total
+ * stands here, and each reason's own line follows it.
  */
 function composeRunOutcome(type: 'sync' | 'archive_edit', filesProcessed: number, filesSkipped: number): string {
   const count = Math.max(0, filesProcessed - filesSkipped)

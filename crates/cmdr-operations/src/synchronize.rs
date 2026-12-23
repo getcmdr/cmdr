@@ -19,6 +19,7 @@
 //! - `parts.rs`: each kind of work as an operation of its own in the journal,
 //!   which is what keeps undo's eligibility rules unchanged.
 //! - `part_sink.rs`: the sink a part's driver speaks into.
+//! - `tally.rs`: what the finished run counted, its skips per reason included.
 //!
 //! DETAILS § "Synchronize" holds the decisions and their why.
 
@@ -33,6 +34,7 @@ mod parts;
 mod retry;
 mod run;
 mod start;
+mod tally;
 
 /// One of the two folders a run synchronizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]

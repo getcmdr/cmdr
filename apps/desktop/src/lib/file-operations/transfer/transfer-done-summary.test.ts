@@ -54,6 +54,18 @@ describe('doneSkippedLines', () => {
     expect(doneSkippedLines(event({ operationType: 'sync', filesSkipped: 2 }))).toEqual(['2 skipped'])
   })
 
+  it('says why a synchronize run skipped each, a line per reason', () => {
+    const skipReasons: SkipReasonCount[] = [
+      { reason: 'dirNotEmpty', count: 2 },
+      { reason: 'drift', count: 1 },
+    ]
+    expect(doneSkippedLines(event({ operationType: 'sync', filesSkipped: 3, skipReasons }))).toEqual([
+      '3 skipped',
+      '1 item changed since the review.',
+      '2 folders still hold items.',
+    ])
+  })
+
   it('says nothing about skips that didn’t happen', () => {
     expect(doneSkippedLines(event({ filesSkipped: 0 }))).toEqual([])
   })

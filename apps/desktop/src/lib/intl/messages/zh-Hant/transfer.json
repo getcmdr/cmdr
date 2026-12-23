@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, other {{countText} 個項目在你檢視之後有過更動。}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, other {Cmdr 無法檢查 {countText} 個項目。}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, other {{countText} 個資料夾裡還有項目。}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, other {已略過 {countText} 個項目：有名稱是目標位置存不下的。}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

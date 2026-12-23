@@ -27,6 +27,54 @@ describe('composeTransferCompleteToast', () => {
     expect(composeTransferCompleteToast({ ...run, filesSkipped: 4 })).toBe('Nothing synchronized, 4 skipped')
   })
 
+  describe('why a synchronize run skipped things (#2289)', () => {
+    const run = { operationType: 'sync' as const, filesProcessed: 5 }
+
+    it('gives each reason a counted line under the total', () => {
+      const skipReasons: SkipReasonCount[] = [
+        { reason: 'nameRefused', count: 1 },
+        { reason: 'targetChanged', count: 1 },
+      ]
+      expect(composeTransferCompleteToast({ ...run, filesSkipped: 2, skipReasons })).toBe(
+        [
+          'Synchronized 3 files, 2 skipped',
+          '1 item changed since the review.',
+          'Skipped 1 item because of a name the destination can’t store.',
+        ].join('\n'),
+      )
+    })
+
+    it('counts a change on either side as one reason, since the person hears the same thing', () => {
+      const skipReasons: SkipReasonCount[] = [
+        { reason: 'drift', count: 1 },
+        { reason: 'targetChanged', count: 2 },
+      ]
+      expect(composeTransferCompleteToast({ ...run, filesSkipped: 3, skipReasons })).toBe(
+        'Synchronized 2 files, 3 skipped\n3 items changed since the review.',
+      )
+    })
+
+    it('stays a short list with every reason at once', () => {
+      const skipReasons: SkipReasonCount[] = [
+        { reason: 'noContent', count: 2 },
+        { reason: 'dirNotEmpty', count: 1 },
+        { reason: 'targetChanged', count: 1_200 },
+        { reason: 'nameRefused', count: 2 },
+        { reason: 'drift', count: 34 },
+        { reason: 'unverifiablePrecondition', count: 2 },
+      ]
+      const toast = composeTransferCompleteToast({ ...run, filesProcessed: 1_244, filesSkipped: 1_241, skipReasons })
+      expect(toast.split('\n')).toEqual([
+        'Synchronized 3 files, 1,241 skipped',
+        '1,234 items changed since the review.',
+        'Cmdr couldn’t check 2 items.',
+        '1 folder still holds items.',
+        'Skipped 2 items because of names the destination can’t store.',
+        'Skipped 2 items because of symbolic links or special files with no contents to copy.',
+      ])
+    })
+  })
+
   it('says a zip edit is done, and never that it moved files', () => {
     expect(composeTransferCompleteToast({ operationType: 'archive_edit', filesProcessed: 4, filesSkipped: 0 })).toBe(
       'Done',

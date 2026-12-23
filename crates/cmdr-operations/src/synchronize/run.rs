@@ -50,6 +50,7 @@ use super::super::types::{
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase};
 use super::parts::{PartKind, PartVolumes, Parts, policy};
+use super::tally::Tally;
 use super::{SyncRun, SyncSide};
 
 /// A run's steps, resolved under their roots and put in run order.
@@ -200,7 +201,7 @@ pub(super) async fn drive(op: Admitted) {
         left_out_folders: Vec::new(),
     };
     let ending = runner.run(&plan).await;
-    let Runner { parts, tally, .. } = runner;
+    let Runner { parts, mut tally, .. } = runner;
     parts.finalize(match &ending {
         Ending::Completed => ExecutionStatus::Done,
         Ending::Cancelled => ExecutionStatus::Canceled,
@@ -212,18 +213,18 @@ pub(super) async fn drive(op: Admitted) {
         Ending::Completed => events.emit_complete(WriteCompleteEvent {
             operation_id: id,
             operation_type: WriteOperationType::Sync,
-            files_processed: tally.done + tally.skipped + tally.failed,
+            files_processed: tally.steps(),
             files_skipped: tally.skipped,
             bytes_processed: tally.bytes,
             appeared_during_move: None,
             top_level_skipped: None,
-            refused: tally.refused,
+            refused: tally.refused.take(),
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
-            skip_reasons: Vec::new(),
+            skip_reasons: tally.take_reasons(),
         }),
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
@@ -239,17 +240,6 @@ pub(super) async fn drive(op: Admitted) {
     }
     task_guard.disarm();
     ops.manager().on_settled(&operation_id);
-}
-
-/// What the run counted, for its terminal event.
-// DEFAULT-OK: a run that has reported nothing yet has counted nothing.
-#[derive(Default)]
-struct Tally {
-    done: usize,
-    skipped: usize,
-    failed: usize,
-    bytes: u64,
-    refused: Option<TrashRefusedItems>,
 }
 
 struct Runner {
@@ -350,11 +340,7 @@ impl Runner {
 
     /// Reports one step's verdict on `source_item_done`.
     fn report(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
-        match outcome {
-            SourceItemOutcome::Done => self.tally.done += 1,
-            SourceItemOutcome::Skipped => self.tally.skipped += 1,
-            SourceItemOutcome::Failed => self.tally.failed += 1,
-        }
+        self.tally.note(outcome, reason);
         self.events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: self.id.clone(),
             source_path: failed_path_text(path),
@@ -578,12 +564,14 @@ impl Runner {
     /// binding skipped a clash inside it: it may also hold children left out for
     /// several reasons, and nothing at its landing changed then.
     fn clashed(&self, item: &CopyItem) -> bool {
-        !item.fingerprint.is_directory()
-            || self
-                .state
-                .expected_targets
-                .as_deref()
-                .is_some_and(|targets| targets.skipped_inside(&item.landing))
+        !item.fingerprint.is_directory() || self.clashes_inside(item) > 0
+    }
+
+    /// How many files met something new inside the folder `item` lands as, a place
+    /// the review saw empty.
+    fn clashes_inside(&self, item: &CopyItem) -> usize {
+        let targets = self.state.expected_targets.as_deref();
+        targets.map_or(0, |targets| targets.skipped_inside(&item.landing))
     }
 
     /// One copy batch: re-check each item, then one call into the copy engine.
@@ -703,7 +691,14 @@ impl Runner {
             return self.ask_about_refused_folder(&part, &sink, batch, &kept, folder).await;
         }
         let reports = sink.take_reports();
-        let skipped_before = self.tally.skipped;
+        let before = self.tally.before_batch();
+        // Why the engine left out what it did, a file at a time. A clash is the binding's
+        // to say: the engine skips one with no reason of its own.
+        let mut left_out = sink.skip_reasons();
+        for item in &kept {
+            left_out.add(self.skip_reason_at(&item.landing), 1);
+            left_out.add(Some(SkipReason::TargetChanged), self.clashes_inside(item));
+        }
         for item in kept {
             let reason = self.skip_reason_at(&item.landing);
             let report = report_of(&reports, &item.source);
@@ -732,8 +727,7 @@ impl Runner {
         }
         // A folder is one step, whatever stayed behind inside it, and one that landed in part
         // reads as done: the engine counted the files left out.
-        let steps_skipped = self.tally.skipped - skipped_before;
-        self.tally.skipped += sink.files_skipped().saturating_sub(steps_skipped);
+        self.tally.add_left_inside(&before, sink.files_skipped(), left_out);
         match result {
             Ok(()) => {
                 self.tick(phase);

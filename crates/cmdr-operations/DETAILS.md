@@ -1886,8 +1886,9 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A volume copy
-  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`); the rest of
-  `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
+  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`), and a synchronize run
+  does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never
+  word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -2959,6 +2960,10 @@ the completion carries `refused`.
 
 **What the completion counts.** One per step, plus the files the copy engine left out inside a folder that copied as one
 step: that folder reads as `Done` when anything landed, so without them a skipped file would be in no count at all.
+**Why each was skipped is counted the same way** (`skip_reasons`, `src/synchronize/tally.rs`, #2289): a step's typed
+reason, plus the engine's own reasons for files inside a folder that copied as one step, ❌ never both for one item. A
+clash inside such a folder counts as `TargetChanged` (`clashes_inside`), since the review saw nothing there. What's left
+without a reason is in `files_skipped` alone (a link back up its own path). WHICH items is #261's.
 
 **The start's refusals are the engine's last line of defence** (the app's `cmdr-sync` guards run first): an unregistered
 volume; roots where one is or holds the other on the same storage (the same volume, or two with a `local_path()`),

@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} объект изменился после проверки плана.} few {{countText} объекта изменились после проверки плана.} many {{countText} объектов изменились после проверки плана.} other {{countText} объекта изменились после проверки плана.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr не удалось проверить {countText} объект.} few {Cmdr не удалось проверить {countText} объекта.} many {Cmdr не удалось проверить {countText} объектов.} other {Cmdr не удалось проверить {countText} объекта.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {В {countText} папке еще есть объекты.} few {В {countText} папках еще есть объекты.} many {В {countText} папках еще есть объекты.} other {В {countText} папки еще есть объекты.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr пропустил {countText} объект из-за имени, которое место назначения не может хранить.} few {Cmdr пропустил {countText} объекта из-за имен, которые место назначения не может хранить.} many {Cmdr пропустил {countText} объектов из-за имен, которые место назначения не может хранить.} other {Cmdr пропустил {countText} объекта из-за имен, которые место назначения не может хранить.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

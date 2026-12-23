@@ -8,7 +8,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{Initiator, OpKind, RollbackState, SkipReason};
 
-use super::test_support::{Rig, in_memory, in_replacement, verdict_for, verdicts};
+use super::test_support::{Rig, in_memory, in_replacement, reasons, verdict_for, verdicts};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::target_binding::TargetExpectation;
@@ -881,4 +881,35 @@ async fn an_overwrite_across_alphabets_replaces_the_one_entry_the_plan_saw() {
             "changed: {changed}"
         );
     }
+}
+
+/// The finished run counts what it left out per reason, one it decided itself and one
+/// it met after the other (#2289).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_finished_run_counts_its_skips_per_reason() {
+    let rig = Rig::mem_mem().await;
+    rig.file(Left, "edited.txt", b"abc").await;
+    rig.file(Left, "edited-too.txt", b"abc").await;
+    rig.file(Left, "fine.txt", b"fine").await;
+    rig.file(Right, "old/reviewed.txt", b"r").await;
+    let steps = vec![
+        rig.copy(Left, "edited.txt", false).await,
+        rig.copy(Left, "edited-too.txt", false).await,
+        rig.copy(Left, "fine.txt", false).await,
+        rig.delete(Right, "old/reviewed.txt", SyncDeleteHow::Permanent).await,
+        rig.delete(Right, "old", SyncDeleteHow::Permanent).await,
+    ];
+    rig.file(Left, "edited.txt", b"abc, and more").await;
+    rig.file(Left, "edited-too.txt", b"abc, and more").await;
+    rig.file(Right, "old/new.txt", b"appeared since").await;
+
+    let (events, _) = rig.run(steps).await;
+
+    completed_once(&events);
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 3);
+    assert_eq!(
+        reasons(&events),
+        [(SkipReason::DirNotEmpty, 1), (SkipReason::Drift, 2)],
+        "in the order they came up"
+    );
 }

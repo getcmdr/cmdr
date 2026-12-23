@@ -12,7 +12,7 @@ use cmdr_operation_log::store::{open_read_connection, read_operation_items};
 use cmdr_operation_log::types::{Initiator, ItemOutcome, OperationId, SkipReason};
 
 use super::SyncSide::{Left, Right};
-use super::test_support::{Rig, WAIT, in_memory, settled, verdict_for};
+use super::test_support::{Rig, WAIT, in_memory, reasons, settled, verdict_for};
 use super::{SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::transfer::volume::{FaultyOp, FaultyVolume};
@@ -295,6 +295,9 @@ async fn a_changed_target_beside_a_refused_name_still_says_it_changed() {
         verdict_for(&events, &rig.path(Left, "fine.txt")),
         Some((SourceItemOutcome::Done, None))
     );
+    let mut counted = reasons(&events);
+    counted.sort_by_key(|(_, count)| *count);
+    assert_eq!(counted, [(SkipReason::TargetChanged, 1), (SkipReason::NameRefused, 2)]);
 }
 
 /// A new folder copies whole, so when its every file is left out for its name, that's
@@ -415,6 +418,11 @@ async fn a_folder_left_out_for_several_reasons_never_says_it_changed() {
         verdict_for(&events, &rig.path(Left, "album")),
         Some((SourceItemOutcome::Skipped, None))
     );
+    // The folder has no one reason, and what's in it still counts under its own.
+    let mut counted = reasons(&events);
+    counted.sort_by_key(|(reason, _)| *reason == SkipReason::NoContent);
+    assert_eq!(counted, [(SkipReason::NameRefused, 1), (SkipReason::NoContent, 1)]);
+    assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 2);
 }
 
 /// But a folder that met something new inside its landing still says it changed.
@@ -439,6 +447,10 @@ async fn a_folder_something_appeared_in_says_it_changed() {
     assert_eq!(
         verdict_for(&events, &rig.path(Left, "album")),
         Some((SourceItemOutcome::Skipped, Some(SkipReason::TargetChanged)))
+    );
+    assert_eq!(
+        reasons(&events),
+        [(SkipReason::NameRefused, 1), (SkipReason::TargetChanged, 1)]
     );
 }
 

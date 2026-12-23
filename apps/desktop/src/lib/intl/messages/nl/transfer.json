@@ -79,6 +79,18 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {Aan {countText} onderdeel is iets gewijzigd sinds je beoordeling.} other {Aan {countText} onderdelen is iets gewijzigd sinds je beoordeling.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr kon {countText} onderdeel niet controleren.} other {Cmdr kon {countText} onderdelen niet controleren.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {In {countText} map staan nog onderdelen.} other {In {countText} mappen staan nog onderdelen.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
   "transfer.skipReason.nameRefused": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een naam die de bestemming niet kan opslaan.} other {{countText} onderdelen overgeslagen vanwege namen die de bestemming niet kan opslaan.}}",
   "@transfer.skipReason.nameRefused": {
     "sourceHash": "54da75a"

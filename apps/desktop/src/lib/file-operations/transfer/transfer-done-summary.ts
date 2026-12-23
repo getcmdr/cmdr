@@ -53,7 +53,8 @@ function countedSkips(event: WriteCompleteEvent): string | null {
       countText: formatInteger(event.filesSkipped),
     })
   }
-  // A synchronize run skips for many reasons, and a file that was there already isn't one of them.
+  // A synchronize run skips for many reasons, and a file that was there already isn't one of them:
+  // the total here, then a line per reason.
   if (event.operationType === 'sync') {
     return tString('fileOperations.transferTree.skippedCount', {
       count: event.filesSkipped,

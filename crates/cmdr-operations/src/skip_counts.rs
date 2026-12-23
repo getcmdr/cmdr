@@ -19,7 +19,7 @@ use super::types::{SkipReasonCount, TopLevelSkipped};
 
 /// Items per typed reason, in the order each reason first came up.
 // DEFAULT-OK: nothing counted yet, which is every operation's start.
-#[derive(Debug, Default)]
+#[derive(Debug, Clone, Default)]
 pub(crate) struct ReasonCounts(Vec<SkipReasonCount>);
 
 impl ReasonCounts {
@@ -32,6 +32,14 @@ impl ReasonCounts {
             Some(counted) => counted.count += items,
             None => self.0.push(SkipReasonCount { reason, count: items }),
         }
+    }
+
+    /// How many items `reason` counts so far.
+    pub(crate) fn of(&self, reason: SkipReason) -> usize {
+        self.0
+            .iter()
+            .find(|counted| counted.reason == reason)
+            .map_or(0, |counted| counted.count)
     }
 
     pub(crate) fn into_counts(self) -> Vec<SkipReasonCount> {

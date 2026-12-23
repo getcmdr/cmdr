@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex};
 use cmdr_fs::ignore_poison::IgnorePoison;
 
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
+use super::super::skip_counts::ReasonCounts;
 use super::super::state::WriteOperationState;
 use super::super::types::{
     WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationPhase, WriteOperationType,
@@ -150,6 +151,17 @@ impl PartSink {
             .lock_ignore_poison()
             .as_ref()
             .map_or(0, |c| c.files_skipped)
+    }
+
+    /// The files the driver's completion counted under a typed reason.
+    pub(super) fn skip_reasons(&self) -> ReasonCounts {
+        let mut counts = ReasonCounts::default();
+        if let Some(completed) = self.completed.lock_ignore_poison().as_ref() {
+            for counted in &completed.skip_reasons {
+                counts.add(Some(counted.reason), counted.count);
+            }
+        }
+        counts
     }
 }
 

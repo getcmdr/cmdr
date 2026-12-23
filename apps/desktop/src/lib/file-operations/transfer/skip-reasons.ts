@@ -13,23 +13,28 @@ import type { MessageKey } from '#lib/intl/keys.gen.js'
 import type { SkipReason, SkipReasonCount } from '#lib/ipc/bindings.js'
 
 /** What a person hears, which is coarser than the engine's reasons. */
-type SkipSentence = 'nameRefused' | 'noContent'
+type SkipSentence = 'changed' | 'unverifiable' | 'folderNotEmpty' | 'nameRefused' | 'noContent'
 
-/** Each sentence, in the order they're said. */
+/** Each sentence, in the order they're said: what the person may want to look at again first, then
+ *  what stays the same however often they try. */
 const SENTENCE_KEYS: Record<SkipSentence, MessageKey> = {
+  changed: 'transfer.skipReason.changed',
+  unverifiable: 'transfer.skipReason.unverifiable',
+  folderNotEmpty: 'transfer.skipReason.folderNotEmpty',
   nameRefused: 'transfer.skipReason.nameRefused',
   noContent: 'transfer.skipReason.noContent',
 }
 
-/** The sentence for each reason, or `null` for one no finished copy or move reports. Exhaustive,
- *  so a new reason can't go unsaid by accident. */
+/** The sentence for each reason, or `null` for one no finished copy, move, or synchronize run
+ *  reports. Exhaustive, so a new reason can't go unsaid by accident. */
 const SENTENCE_FOR: Record<SkipReason, SkipSentence | null> = {
+  // The source changed, or the other side did: either way, not what the person reviewed.
+  drift: 'changed',
+  targetChanged: 'changed',
+  unverifiablePrecondition: 'unverifiable',
+  dirNotEmpty: 'folderNotEmpty',
   nameRefused: 'nameRefused',
   noContent: 'noContent',
-  drift: null,
-  targetChanged: null,
-  unverifiablePrecondition: null,
-  dirNotEmpty: null,
   // Only an undo reports these, in its own words (`operationLog.skipReason.*`).
   restoreTargetOccupied: null,
   alreadyGone: null,

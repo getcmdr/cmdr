@@ -56,6 +56,20 @@ afterEach(() => {
   for (const container of mountedContainers.splice(0)) void unmount(container)
 })
 
+describe('ToastItem string message', () => {
+  it('gives each line of the message a row of its own, spoken as separate sentences', async () => {
+    const onSpeak = vi.fn()
+    const target = mountItem({ content: 'Synchronized 3 files\n1 folder still holds items.', onSpeak })
+    await tick()
+
+    const rows = [...target.querySelectorAll('.toast-message')].map((row) => row.textContent)
+    expect(rows).toEqual(['Synchronized 3 files', '1 folder still holds items.'])
+    expect(onSpeak).toHaveBeenLastCalledWith(
+      expect.objectContaining({ text: 'Synchronized 3 files 1 folder still holds items.' }),
+    )
+  })
+})
+
 describe('ToastItem close button', () => {
   beforeEach(() => {
     document.body.innerHTML = ''

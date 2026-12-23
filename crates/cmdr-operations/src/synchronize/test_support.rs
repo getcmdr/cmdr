@@ -265,6 +265,13 @@ pub(super) fn verdicts(events: &CollectorEventSink) -> Vec<(String, SourceItemOu
         .collect()
 }
 
+/// How many items the finished run says it left out, per reason, in the order they came up.
+pub(super) fn reasons(events: &CollectorEventSink) -> Vec<(SkipReason, usize)> {
+    let complete = events.complete.lock_ignore_poison();
+    let counted = complete.first().expect("it completed").skip_reasons.iter();
+    counted.map(|counted| (counted.reason, counted.count)).collect()
+}
+
 /// The verdict reported for `path`.
 pub(super) fn verdict_for(
     events: &CollectorEventSink,

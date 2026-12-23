@@ -6,7 +6,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::symlink;
 use cmdr_operation_log::types::SkipReason;
 
-use super::test_support::{Rig, in_replacement, verdict_for, verdicts};
+use super::test_support::{Rig, in_replacement, reasons, verdict_for, verdicts};
 use super::{SyncDeleteHow, SyncSide, SyncStep};
 use crate::event_sinks::CollectorEventSink;
 use crate::source_binding::SourceFingerprint;
@@ -77,6 +77,9 @@ async fn a_broken_link_is_left_out_and_every_later_folder_still_copies() {
     let (events, _) = rig.run(steps).await;
 
     assert_eq!(completed(&events).1, 3, "each link is one skipped item");
+    // The one deep in a folder that copied as a single step counts too, though that
+    // step reads as done.
+    assert_eq!(reasons(&events), [(SkipReason::NoContent, 3)]);
     for (rel, bytes) in [
         ("a.txt", "a"),
         ("one/two/b.txt", "b"),
@@ -88,6 +91,22 @@ async fn a_broken_link_is_left_out_and_every_later_folder_still_copies() {
     left_out(&events, &rig.path(Left, "gone"));
     left_out(&events, &rig.path(Left, "one/two/gone"));
     assert_eq!(rig.expect(Right, "gone").await, TargetExpectation::Absent);
+}
+
+/// A folder that holds nothing but broken links is one skipped step, and each link in it
+/// counts once: ❌ never the folder on top of them.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_of_broken_links_counts_each_link_once() {
+    let rig = Rig::local_mem().await;
+    broken_link(&rig, "links/one").await;
+    broken_link(&rig, "links/two").await;
+    let steps = vec![rig.copy(Left, "links", false).await];
+
+    let (events, _) = rig.run(steps).await;
+
+    assert_eq!(completed(&events).1, 2);
+    left_out(&events, &rig.path(Left, "links"));
+    assert_eq!(reasons(&events), [(SkipReason::NoContent, 2)]);
 }
 
 /// What a sync once copied off the link's target stays when the target is gone.
