@@ -179,6 +179,10 @@
   "@fileOperations.transferProgress.queueTooltip": {
     "sourceHash": "69a623d"
   },
+  "fileOperations.transferProgress.rowsNeverReadyToast": "La lista de esta carpeta no se preparó a tiempo, así que no empezó nada. Vuelve a abrir la carpeta e inténtalo de nuevo.",
+  "@fileOperations.transferProgress.rowsNeverReadyToast": {
+    "sourceHash": "00cd307"
+  },
   "fileOperations.rollbackConfirm.bodyUndoByDeleting": "Esto elimina los archivos y carpetas que creó la operación. Cmdr omite todo aquello de lo que no está seguro, así que puede que quede alguno.",
   "@fileOperations.rollbackConfirm.bodyUndoByDeleting": {
     "sourceHash": "3f13d21"

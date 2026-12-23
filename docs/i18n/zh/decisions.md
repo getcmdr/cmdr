@@ -401,6 +401,11 @@ autostart); not `上层文件夹` (a command name; tentative).
 
 Kind `种类` (Finder); `menu.context.selection` the noun `选择`, same as the menu.
 
+## A press that left the selection alone (`fileExplorer.selection.stillUpdatingToast` / `fileExplorer.selection.neverReadyToast`)
+
+`选中状态没有变化`, ❌ not `选中的项目没有变化`: that also reads as "the selected files themselves didn't change". The
+rest matches `fileOperations.transferProgress.rowsStillSettlingToast` and its sibling.
+
 ## The title-bar full-disk-access badge (`onboarding.fdaBadge.*`)
 
 `没有` over `无` (must equal `onboarding.stepAi.bannerTitle.denied`; the aria opens with it); no feature name.

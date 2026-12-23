@@ -1571,11 +1571,11 @@
   "@fileExplorer.git.repoChip.tooltip.dirty": {
     "sourceHash": "360c5e5"
   },
-  "fileExplorer.selection.stillUpdatingToast": "这里的列表还在更新，所以选中的项目没有变化。请稍后再试。",
+  "fileExplorer.selection.stillUpdatingToast": "这里的列表还在更新，所以选中状态没有变化。请稍后再试。",
   "@fileExplorer.selection.stillUpdatingToast": {
     "sourceHash": "19b8141"
   },
-  "fileExplorer.selection.neverReadyToast": "这个文件夹的列表没能及时准备好，所以选中的项目没有变化。请重新打开这个文件夹，然后再试一次。",
+  "fileExplorer.selection.neverReadyToast": "这个文件夹的列表没能及时准备好，所以选中状态没有变化。请重新打开这个文件夹，然后再试一次。",
   "@fileExplorer.selection.neverReadyToast": {
     "sourceHash": "3588508"
   },
