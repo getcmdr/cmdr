@@ -5,6 +5,7 @@ use std::cell::RefCell;
 
 use rusqlite::Connection;
 
+use super::selector::mount_root_to_join;
 use super::*;
 use crate::agent::store::proposals::{
     AcceptanceOutcome, ClaimOutcome, GroupIntent, NewSweep, get_group, page_ops, record_acceptance,
@@ -773,6 +774,84 @@ fn the_drive_index_resolves_a_selector_over_a_real_index() {
     );
     assert_eq!(found[1].size, Some(5_000), "the index's own facts ride along");
     assert_eq!(found[1].modified_at, Some(1_000));
+}
+
+/// A selector can end in a delete, so a root off this disk, or spelled any way but the app's
+/// one way, never answers with this disk's files. The path door (`tools/agent_path.rs`) turns
+/// `c:\\Users` into `C:/Users` before a selector is made; past it, only that spelling counts.
+/// The `C:` rows bite on Windows, where the index starts at that drive.
+#[test]
+fn a_root_off_the_disk_or_misspelled_never_answers_with_the_disks_files() {
+    let _pool_guard = cmdr_index::test_read_pool_lock();
+    let dir = tempfile::tempdir().expect("temp dir");
+    let index_path = dir.path().join("index-root.db");
+    build_index(&index_path, &[row("/Users/someone/Downloads", "one.dmg", 1, 1)]);
+    cmdr_index::test_install_root_read_pool(index_path).expect("install the read pool");
+
+    let resolve = |path: &str| {
+        DriveIndex.resolve(&OpSelector {
+            root: Location {
+                volume_id: cmdr_index::ROOT_VOLUME_ID.to_string(),
+                path: path.to_string(),
+            },
+            ..downloads_dmgs()
+        })
+    };
+    let mut wrong = vec![
+        "D:/Users/someone/Downloads",
+        "CC:/Users/someone/Downloads",
+        "//testnas/Users/someone/Downloads",
+        "//testnas/c$/Users/someone/Downloads",
+        "//?/C:/Users/someone/Downloads",
+        "c:/Users/someone/Downloads",
+        "C:\\Users\\someone\\Downloads",
+        "C:/Users\\someone/Downloads",
+        "C:Users/someone/Downloads",
+        "C:/Users/someone/Documents/../Downloads",
+    ];
+    if cmdr_fs::app_path::PathFlavor::HOST == cmdr_fs::app_path::PathFlavor::Windows {
+        // Whichever drive the process sits on, so no file of `C:`'s.
+        wrong.push("/Users/someone/Downloads");
+    }
+    let answers: Vec<_> = wrong.iter().map(|path| (path, resolve(path))).collect();
+    let right = resolve(&on_boot_disk("/Users/someone/Downloads"));
+    cmdr_index::test_uninstall_root_read_pool();
+
+    assert_eq!(
+        right.expect("the root is indexed").len(),
+        1,
+        "test setup: the file matches"
+    );
+    for (path, answer) in answers {
+        assert!(answer.is_err(), "{path}: {answer:?}");
+    }
+}
+
+/// A drive that went away while its selector resolved has no root to join its matches onto.
+/// Without one, `/Downloads/a.dmg` on that drive would name the boot disk's file.
+#[test]
+fn a_volume_with_no_root_refuses_rather_than_naming_the_boot_disks_files() {
+    let on = |volume_id: &str| OpSelector {
+        root: Location {
+            volume_id: volume_id.to_string(),
+            path: "/Volumes/backup/Downloads".to_string(),
+        },
+        ..downloads_dmgs()
+    };
+    assert_eq!(
+        mount_root_to_join(&on("drive-backup"), None),
+        Err(SelectorRefusal::NotOnVolume {
+            volume_id: "drive-backup".to_string(),
+            path: "/Volumes/backup/Downloads".to_string(),
+        })
+    );
+    let mounted = Some("/Volumes/backup".to_string());
+    assert_eq!(mount_root_to_join(&on("drive-backup"), mounted.clone()), Ok(mounted));
+    assert_eq!(
+        mount_root_to_join(&on(cmdr_index::ROOT_VOLUME_ID), None),
+        Ok(None),
+        "the boot disk's rows are whole paths where it's rooted at `/`"
+    );
 }
 
 /// A root the index has never heard of refuses with `RootNotFound`, which is a different

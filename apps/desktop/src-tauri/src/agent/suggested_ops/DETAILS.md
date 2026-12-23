@@ -42,6 +42,9 @@ mount-rooted too (`C:/`, `search::volumes::boot_mount_root`): without it a selec
 drive. Resolution sorts by path, so the same
 selector over the same index freezes the same op sequence twice running.
 
+A volume that went away while its selector resolved has no mount root left, so `mount_root_to_join` refuses with
+`NotOnVolume`: a match named `/Downloads/a.dmg`, with no drive, would be the boot disk's file.
+
 A volume with no live index can still be answered by a sleeping share member's index on disk:
 `SelectorIndex::resolve_stored` reads it through `Index::list_children` (read-only, app paths in, listed folders only),
 and `resolve_over_share` re-addresses each match onto the root's volume. Only `NotIndexed` falls back. The contract:
