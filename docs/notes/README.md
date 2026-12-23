@@ -105,6 +105,9 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Load-bearing for a decision that hasn't been made yet:**
 
+- `architecture-ranking-2026-12.md`: which architectural work is worth the most, ranked, with what #2051 and #417 are
+  worth beside it. Measured on 2026-12-23: two weeks of CI runs, rebuild times per crate, module tangles, and the bugs
+  of six weeks sorted by cause. Read it before starting a big refactor.
 - `self-move-to-applications-2026-08-25.md` — whether Cmdr could move itself to Applications instead of only telling the
   user to, measured on macOS 26.5.2 rather than reasoned. **The FDA worry is answered: nothing in TCC records a path**,
   so a moved bundle keeps its grant, and the note carries the four measurements plus the one 30-second check that closes
