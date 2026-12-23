@@ -456,9 +456,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Буде змінено теги Finder у {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Буде змінено теги у {countText} {count, plural, one {елемента} few {елементів} many {елементів} other {елемента}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr перевірить це, коли ви дозволите.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

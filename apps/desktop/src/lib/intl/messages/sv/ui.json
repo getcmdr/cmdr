@@ -456,9 +456,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "Det här ändrar Finder-taggarna på {countText} {count, plural, one {objekt} other {objekt}}.",
+  "ui.toolAsk.lightWrite.tag.body": "Det här ändrar taggarna på {countText} {count, plural, one {objekt} other {objekt}}.",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr kontrollerar det här när du tillåter det.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

@@ -456,9 +456,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "{count, plural, one {Damit werden die Finder-Tags von {countText} Objekt geändert.} other {Damit werden die Finder-Tags von {countText} Objekten geändert.}}",
+  "ui.toolAsk.lightWrite.tag.body": "{count, plural, one {Damit werden die Tags von {countText} Objekt geändert.} other {Damit werden die Tags von {countText} Objekten geändert.}}",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "Cmdr prüft das, wenn du es erlaubst.",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

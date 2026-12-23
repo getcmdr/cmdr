@@ -455,9 +455,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "這會更改 {countText} 個{count, plural, other {項目}}的 Finder 標籤。",
+  "ui.toolAsk.lightWrite.tag.body": "這會更改 {countText} 個{count, plural, other {項目}}的標籤。",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "你允許之後，Cmdr 才會檢查。",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {

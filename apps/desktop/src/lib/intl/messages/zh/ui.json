@@ -455,9 +455,9 @@
   "@ui.toolAsk.lightWrite.tag.title": {
     "sourceHash": "23f877d"
   },
-  "ui.toolAsk.lightWrite.tag.body": "这会更改 {countText} {count, plural, other {个项目}}的 Finder 标签。",
+  "ui.toolAsk.lightWrite.tag.body": "这会更改 {countText} {count, plural, other {个项目}}的标签。",
   "@ui.toolAsk.lightWrite.tag.body": {
-    "sourceHash": "7f4b933"
+    "sourceHash": "0a0dd19"
   },
   "ui.toolAsk.lightWrite.checkedAfterYes": "你允许之后，Cmdr 才会检查。",
   "@ui.toolAsk.lightWrite.checkedAfterYes": {
