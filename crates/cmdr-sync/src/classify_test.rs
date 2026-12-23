@@ -333,6 +333,38 @@ fn an_item_no_path_reaches_pairs_with_nothing_and_is_never_deleted() {
     }
 }
 
+/// The other side's file of that name may be the copy of the one no path reaches, so a mirror can't
+/// tell it's extra: both stay.
+#[test]
+fn the_other_sides_copy_of_an_item_no_path_reaches_is_never_deleted() {
+    let row = "cafe\u{301}.txt";
+    let writes = |action| !matches!(action, PlanAction::Nothing | PlanAction::Undecided | PlanAction::Skip);
+    // Alone under its name, beside the one its name opens, and against a folder.
+    let cases = [
+        (vec![unreached(f(row, 1, 1))], vec![f("caf\u{e9}.txt", 1, 1)]),
+        (
+            vec![f(row, 1, 1), unreached(f(row, 1, 1))],
+            vec![f(row, 1, 1), f("caf\u{e9}.txt", 1, 1)],
+        ),
+        (
+            vec![unreached(f(row, 1, 1))],
+            vec![f(row, 1, 1), f("caf\u{e9}.txt", 1, 1)],
+        ),
+        (vec![unreached(f(row, 1, 1))], vec![d(row, vec![f("inside", 1, 1)])]),
+    ];
+    for (at, (share, there)) in cases.into_iter().enumerate() {
+        let (share, there) = (tree(share), tree(there));
+        for (left, right) in [(&share, &there), (&there, &share)] {
+            for mode in [SyncMode::BothWays, SyncMode::MirrorRight] {
+                let mut pairs = classify(left, right, &CompareOptions::default());
+                plan(&mut pairs, mode);
+                let written: Vec<_> = pairs.iter().filter(|(_, row)| writes(row.action)).collect();
+                assert!(written.is_empty(), "case {at}, {mode:?}: {written:?}");
+            }
+        }
+    }
+}
+
 #[test]
 fn hidden_names_leave_with_their_subtree_unless_included() {
     let left = tree(vec![f(".env", 1, 1), d(".git", vec![f("HEAD", 1, 1)]), f("a", 1, 1)]);

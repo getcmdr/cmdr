@@ -254,7 +254,8 @@ and rows and answers a window of `SyncRow`s at a time.
   second row of one non-ASCII name, or a file the listing couldn't look up. A mounted share lists both
   (`crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name"). It's never entered, its row is `Unknown`, and it
   pairs with nothing. **Why**: paired by name, the row left over read as an extra, and a mirror's delete of that path
-  took the file the other row had paired (#2283).
+  took the file the other row had paired (#2283). A row the OTHER side has left under that name (any case, any Unicode
+  form) is `Unknown` too: it may be the unreachable item's only copy, and a mirror deleted it as an extra.
 - **Junk**: `OsJunkFiles::Skip` on every listed name, which also covers `._` sidecars (any `._x` file), so
   `list_directory_as_source` isn't needed. A FOLDER with a junk-shaped name is the person's.
 - **Symlinks are leaves** (`EntryKind::of`, ❌ never `is_directory`, which a listing sets on a link to a folder). Samba

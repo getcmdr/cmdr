@@ -31,7 +31,7 @@
 
 use std::borrow::Cow;
 use std::cmp::Ordering;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::app_path::{Namer, respelled_text};
 use cmdr_fs::entry::is_hidden_by_name;
@@ -282,13 +282,21 @@ fn wildcard_match(pattern: &[char], name: &[char]) -> bool {
 struct Frame {
     /// The folder pair's row; `None` at the roots.
     owner: Option<ItemId>,
-    pairs: Vec<(Option<NodeId>, Option<NodeId>)>,
+    pairs: Vec<FramePair>,
     next: usize,
     /// Every pair here is `Unknown` (a side's folder wasn't read).
     unknown: bool,
     /// Something under here is unknown or was left out, so replacing the owner
     /// (a type conflict) would delete what nobody saw.
     incomplete: bool,
+}
+
+struct FramePair {
+    left: Option<NodeId>,
+    right: Option<NodeId>,
+    /// The side without a row may hold this very item where no path reaches it, so the row isn't
+    /// known to be extra.
+    unsure: bool,
 }
 
 struct Classifier<'a> {
@@ -326,12 +334,17 @@ impl Classifier<'_> {
             self.left.child_state(root) != ChildState::Read || self.right.child_state(root) != ChildState::Read;
         let mut stack = vec![self.frame(None, Some(root), Some(root), unknown)];
         while let Some(frame) = stack.last_mut() {
-            let Some(&(l, r)) = frame.pairs.get(frame.next) else {
+            let Some(&FramePair {
+                left: l,
+                right: r,
+                unsure,
+            }) = frame.pairs.get(frame.next)
+            else {
                 self.close(&mut stack);
                 continue;
             };
             frame.next += 1;
-            let (owner, unknown) = (frame.owner, frame.unknown);
+            let (owner, unknown) = (frame.owner, frame.unknown || unsure);
             let descend_into = match self.emit(owner, l, r, unknown) {
                 Emitted::LeftOut => {
                     frame.incomplete = true;
@@ -390,18 +403,39 @@ impl Classifier<'_> {
         let left_ids = listed(self.left, l);
         let right_ids = listed(self.right, r);
         // An item no path reaches pairs with nothing, ❌ not even in the folded pass: counted there,
-        // it would leave the file its name does open unpaired, for a mirror to delete.
+        // it would leave the file its name does open unpaired, for a mirror to delete. What the
+        // other side has left under its name may be its copy, so that isn't known to be extra.
         let (left_ids, left_unreached): (Vec<_>, Vec<_>) =
             left_ids.into_iter().partition(|&id| !self.left.unreached(id));
         let (right_ids, right_unreached): (Vec<_>, Vec<_>) =
             right_ids.into_iter().partition(|&id| !self.right.unreached(id));
         let left_names: Vec<&str> = left_ids.iter().map(|&id| self.left.node(id).name.as_str()).collect();
         let right_names: Vec<&str> = right_ids.iter().map(|&id| self.right.node(id).name.as_str()).collect();
+        let (left_keys, right_keys) = (
+            unreached_keys(self.left, &left_unreached),
+            unreached_keys(self.right, &right_unreached),
+        );
         let pairs = pair_names(&left_names, &right_names)
             .into_iter()
-            .map(|(li, ri)| (li.map(|i| left_ids[i]), ri.map(|i| right_ids[i])))
-            .chain(left_unreached.into_iter().map(|id| (Some(id), None)))
-            .chain(right_unreached.into_iter().map(|id| (None, Some(id))))
+            .map(|(li, ri)| FramePair {
+                left: li.map(|i| left_ids[i]),
+                right: ri.map(|i| right_ids[i]),
+                unsure: match (li, ri) {
+                    (Some(li), None) => holds_name(&right_keys, left_names[li]),
+                    (None, Some(ri)) => holds_name(&left_keys, right_names[ri]),
+                    _ => false,
+                },
+            })
+            .chain(left_unreached.into_iter().map(|id| FramePair {
+                left: Some(id),
+                right: None,
+                unsure: true,
+            }))
+            .chain(right_unreached.into_iter().map(|id| FramePair {
+                left: None,
+                right: Some(id),
+                unsure: true,
+            }))
             .collect();
         // A folder holding entries the walk left out holds more than its rows: a
         // conflict over it can't be replaced as a whole.
@@ -456,7 +490,7 @@ impl Classifier<'_> {
     /// A pair's verdict when the folders above it were read on both sides.
     fn verdict(&self, l: Option<NodeId>, r: Option<NodeId>) -> Verdict {
         let read = |tree: &SyncTree, id: NodeId| {
-            !tree.unreached(id) && (tree.node(id).kind != NodeKind::Dir || tree.child_state(id) == ChildState::Read)
+            tree.node(id).kind != NodeKind::Dir || tree.child_state(id) == ChildState::Read
         };
         let verdict = match (l, r) {
             (Some(l), Some(r)) => compare_files(self.left.node(l), self.right.node(r), self.options),
@@ -467,6 +501,21 @@ impl Classifier<'_> {
         let both_read = l.is_none_or(|id| read(self.left, id)) && r.is_none_or(|id| read(self.right, id));
         if both_read { verdict } else { Verdict::Unknown }
     }
+}
+
+/// The names of `ids` as [`holds_name`] looks them up. Nothing, for the ordinary folder.
+fn unreached_keys(tree: &SyncTree, ids: &[NodeId]) -> HashSet<String> {
+    (ids.iter()).map(|&id| one_key(&tree.node(id).name)).collect()
+}
+
+/// Whether `name` could be one of `keys`, in any case and Unicode form.
+fn holds_name(keys: &HashSet<String>, name: &str) -> bool {
+    !keys.is_empty() && keys.contains(&one_key(name))
+}
+
+/// `name`'s folded key, whichever alphabet its volume spells names in.
+fn one_key(name: &str) -> String {
+    fold_name(&respelled_text(name, Namer::Bytes)).into_owned()
 }
 
 enum Emitted {
