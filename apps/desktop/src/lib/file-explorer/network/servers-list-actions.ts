@@ -46,7 +46,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import type { ServerRow } from './server-row-of-entry'
 import { shareListServerLabel } from './share-list-label'
 import type { NetworkHost, VolumeInfo } from '../types'
-import type { VolumeContextActionKind } from '#lib/ipc/bindings.js'
+import type { ServerDisconnect, VolumeContextActionKind } from '#lib/ipc/bindings.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 
 const log = getAppLogger('servers')
@@ -233,12 +233,14 @@ export function createServerRowActions(deps: ServerRowActionDeps): ServerRowActi
 
   /**
    * Unmounts every share of `host`, for a Forget that would otherwise see it come right
-   * back. Answers whether none is left; one that stayed (a file open on it) says so.
+   * back. Answers whether none is left; one that stayed (a file open on it) says so, and why
+   * where the backend can tell.
    */
   async function unmountAllOf(host: NetworkHost, label: string): Promise<boolean> {
     try {
-      await disconnectNetworkHost(host)
+      const { kept } = await disconnectNetworkHost(host)
       if (!(await smbHostHasMounts(host))) return true
+      sayWhatStayed(kept)
     } catch (e) {
       log.warn('Unmounting the shares of {host} before forgetting it broke down: {error}', {
         host: host.name,
@@ -427,6 +429,17 @@ export async function forgetSavedShare(volumeId: string, name: string): Promise<
   }
 }
 
+/** One toast per share a server's Disconnect left mounted, in the words that share's own Unmount would use. */
+function sayWhatStayed(kept: ServerDisconnect['kept']): void {
+  for (const { name, error } of kept) {
+    const refusal = new EjectFailure(error)
+    addToast(
+      tString('fileExplorer.pane.detachShareFailedToast', { volumeName: name, message: wordEjectRefusal(refusal) }),
+      { level: 'error', report: ejectRefusalReport(refusal) },
+    )
+  }
+}
+
 /**
  * An SMB server's Disconnect, from its Servers row or the palette: it UNMOUNTS the server's
  * shares, ❌ not a session the way a place's does. Zero unmounted is a normal answer, not a
@@ -439,13 +452,7 @@ export async function forgetSavedShare(volumeId: string, name: string): Promise<
 export async function disconnectSmbHost(host: NetworkHost, label: string): Promise<void> {
   try {
     const { unmounted, kept } = await disconnectNetworkHost(host)
-    for (const { name, error } of kept) {
-      const refusal = new EjectFailure(error)
-      addToast(
-        tString('fileExplorer.pane.detachShareFailedToast', { volumeName: name, message: wordEjectRefusal(refusal) }),
-        { level: 'error', report: ejectRefusalReport(refusal) },
-      )
-    }
+    sayWhatStayed(kept)
     if (kept.length > 0) return
     if (unmounted.length > 0) {
       addToast(tString('fileExplorer.network.browser.disconnected', { hostName: label }), { level: 'success' })

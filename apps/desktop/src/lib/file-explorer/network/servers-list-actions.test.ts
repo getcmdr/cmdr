@@ -364,6 +364,21 @@ describe('forget', () => {
     )
   })
 
+  /** ❗ "Close what's using them" is no help with a share only an administrator can unmount. */
+  it('says which share kept a host, and why, where the system can tell', async () => {
+    smbHostHasMounts.mockResolvedValue(true)
+    disconnectNetworkHost.mockResolvedValueOnce({
+      unmounted: [],
+      kept: [{ name: 'media', error: { type: 'needsAdministrator', detail: 'umount: must be superuser to unmount' } }],
+    })
+    await actions().forget(savedHostRow)
+    expect(forgetSavedSmbHost).not.toHaveBeenCalled()
+    const said = addToast.mock.calls.map(([text]) => String(text))
+    expect(said).toHaveLength(2)
+    expect(said[0]).toMatch(/media: .*administrator/)
+    expect(said[1]).toMatch(/so Cmdr kept it/)
+  })
+
   it('unmounts nothing for a host nothing is mounted from, or when the person says no', async () => {
     await actions().forget(savedHostRow)
     expect(disconnectNetworkHost).not.toHaveBeenCalled()
