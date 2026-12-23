@@ -100,7 +100,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   `all` / `problems` filter, with counts over every row. `dryRun: false` stages ONLY the ready rows as one rename group
   on the suggested-ops spine (`agent::suggested_ops::propose`, no conversation), each op carrying its listing size,
   mtime, and inode for the bridge's drift check; nothing ready or more than 10,000 ready is a typed refusal
-  (`data.refusal`). Paging params beside a proposal are refused, since they'd read as proposing a slice. It never
+  (`data.refusal`). It flushes the pane state first, like `tag`, so an older push can't stand in for the selection.
+  Paging params beside a proposal are refused, since they'd read as proposing a slice. It never
   renames: the user approves the group in the suggested-ops dialog. Its media fields refuse an outside client off direct
   mode.
 - **`cpu.rs`**: `cpu_diagnostics`, `memory_diagnostics`' CPU sibling, over `cmdr_fs::process_cpu` (the FFI and the
@@ -183,7 +184,8 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
 - `select` (5 s, all modes): the FE applies the selection (names mode maps names → indices via the `findFileIndices`
   batch IPC first), then flushes the state push before replying, so a follow-up `copy` reads fresh selection state.
   Missing names come back as the round-trip error.
-- **Rows that never hold still are an error, ❌ never OK** (`select` and `move_cursor` by name). The window looks the names up again within its budget, then
+- **Rows that never hold still are an error, ❌ never OK** (`select`, `move_cursor` by name, and every `flush_pane_state`
+  before a tool resolves a selection or cursor to files). The window looks the names up again within its budget, then
   says so with nothing changed. Mechanism: `src/lib/file-explorer/pane/DETAILS.md` § Compare directories.
 - **A stalled folder answers early, wherever a tool waits on a LISTING.** `nav_to_path` and `select_volume` (above), and
   `await`'s row conditions (`has_item`, `not_has_item`, `item_count_*`), which answer `folderStalled` the moment the

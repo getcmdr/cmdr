@@ -12,6 +12,7 @@ import type { CursorItemDescription, ToolOpenAnswer, ToolOpenGate } from './open
 import { routeTypingKey } from './type-to-jump/type-to-jump-keys'
 import { readPressedRows } from './listing/pressed-rows'
 import { applyOnceRowsHold } from './listing/settled-rows'
+import { flushPaneForTool } from './mcp/pane-flush'
 import { capabilitiesForPane } from './volume/volume-capabilities'
 import {
   readSelectedPathsForCopy as readSelectedPathsForCopyFrom,
@@ -606,7 +607,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     }
     // Push the new selection to the backend's PaneStateStore BEFORE the round-trip
     // replies ok, so a follow-up tool call (select → copy) reads fresh state.
-    await paneRef.syncStateToMcpNow()
+    await flushPaneForTool(paneRef, pane)
   }
 
   /**
@@ -651,7 +652,7 @@ export function createPaneCommands(access: PaneAccess, dialogs: DialogState) {
     // Push the new selection to the backend's PaneStateStore BEFORE the round-trip
     // replies ok. Without this, select → copy reads stale (empty) selection in the
     // backend pre-check and the copy is wrongly rejected.
-    await paneRef.syncStateToMcpNow()
+    await flushPaneForTool(paneRef, pane)
   }
 
   /** What the focused pane's person typed, for quick find. Empty string when there's no pane or nothing typed. */

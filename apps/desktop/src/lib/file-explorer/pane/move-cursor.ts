@@ -6,6 +6,7 @@
  */
 import { pluralize } from '#lib/utils/pluralize.js'
 import type { PaneMoveBy } from './active-pane-focus'
+import { flushPaneForTool } from './mcp/pane-flush'
 import type { FilePaneAPI } from './types'
 
 export interface MoveCursorDeps {
@@ -72,5 +73,7 @@ export async function moveCursorToTarget(
   // flushes for the same reason (see pane-commands.ts handleMcpSelect*). Not a
   // per-keystroke path — keyboard cursor moves use `setCursorIndex` directly via
   // handleKeyDown, never this exported MCP/search entry.
-  await paneRef.syncStateToMcpNow()
+  // A person's reveal has nobody to tell: their cursor is where they asked.
+  if (by === 'tool') await flushPaneForTool(paneRef, pane)
+  else await paneRef.syncStateToMcpNow()
 }

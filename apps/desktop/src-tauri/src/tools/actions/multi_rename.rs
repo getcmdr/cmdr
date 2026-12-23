@@ -25,7 +25,9 @@ use serde::Serialize;
 use serde_json::{Value, json};
 use tauri::{AppHandle, Manager, Runtime};
 
-use super::{ToolError, ToolResult, fit_to_result_budget, resolve_pane_target_paths, target_pane_state};
+use super::{
+    ToolError, ToolResult, fit_to_result_budget, flush_pane_state, resolve_pane_target_paths, target_pane_state,
+};
 use crate::agent::AgentDb;
 use crate::agent::store::proposals::{GroupIntent, NewGroup, NewRename, NewSweep, OpSnapshot};
 use crate::commands::wire_path::read_on_volume;
@@ -549,7 +551,11 @@ fn preview(
 
 pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx, params: &Value) -> ToolResult {
     let request = parse_request(params)?;
-    let (_pane, state) = target_pane_state(app, params)?;
+    // Freshly pushed, and refused when the pane can't pair its selection with its rows: a proposal
+    // built on an older push would rename files nobody selected.
+    let (pane, _) = target_pane_state(app, params)?;
+    flush_pane_state(app, &pane).await?;
+    let (_, state) = target_pane_state(app, &json!({ "pane": pane }))?;
     let volume_id = state
         .volume_id
         .clone()

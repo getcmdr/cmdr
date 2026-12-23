@@ -34,6 +34,38 @@ fn preview_of(params: Value, folder: &[FileEntry], batch: &[&str]) -> Vec<Previe
     )
 }
 
+/// Stands in for the window: answers a push of `pane`'s state with OK, or with `refusal`.
+fn answer_state_pushes(app: &tauri::App<tauri::test::MockRuntime>, pane: &'static str, refusal: Option<&'static str>) {
+    use tauri::{Emitter, Listener};
+    let handle = app.handle().clone();
+    app.listen_any("mcp-sync-state", move |event| {
+        let asked: Value = serde_json::from_str(event.payload()).expect("a payload");
+        assert_eq!(asked["pane"], pane);
+        let answer = json!({ "requestId": asked["requestId"], "ok": refusal.is_none(), "error": refusal });
+        handle.emit("mcp-response", answer).expect("the answer goes out");
+    });
+}
+
+/// The files come off the pane's pushed state, so the tool asks for a fresh push first, and a pane
+/// that can't vouch for its rows (#2260) ends the call before anything is previewed or proposed.
+#[tokio::test]
+async fn a_pane_that_cannot_vouch_for_its_rows_ends_the_call() {
+    let app = tauri::test::mock_app();
+    app.manage(crate::ui_state::PaneStateStore::new());
+    answer_state_pushes(&app, "right", Some("The rows kept changing."));
+    let ctx = ToolCtx {
+        caller: Caller::External { direct: false },
+        cancel: tokio_util::sync::CancellationToken::new(),
+        conversation_id: None,
+        asked: None,
+        agent: None,
+    };
+    let error = execute_multi_rename(app.handle(), &ctx, &json!({ "pane": "right" }))
+        .await
+        .expect_err("no preview off rows nobody can vouch for");
+    assert_eq!(error.message, "The rows kept changing.");
+}
+
 // ── Params ────────────────────────────────────────────────────────────────────
 
 /// A bare call is a dry run of the sheet's blank settings, which renames nothing.
@@ -832,6 +864,7 @@ mod media {
         });
         store.set_focused_pane("left".to_string());
         app.manage(store);
+        answer_state_pushes(&app, "left", None);
         let heard = Arc::new(Mutex::new(0_usize));
         app.listen_any("multi-rename-media-progress", {
             let heard = Arc::clone(&heard);

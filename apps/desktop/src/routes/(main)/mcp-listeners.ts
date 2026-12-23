@@ -52,6 +52,7 @@ import {
   type PaneRest,
 } from './mcp-nav-landing'
 import { listenForOpenUnderCursor } from './mcp-open-under-cursor'
+import { rowsKeptChangingMessage } from '#lib/file-explorer/pane/mcp/pane-flush.js'
 
 const log = getAppLogger('mcpListeners')
 
@@ -571,7 +572,9 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
         return
       }
       try {
-        await getExplorer()?.syncPaneStateToMcp(pane)
+        // `false`: the push couldn't pair the pane's row numbers with their rows, and the tool
+        // reads files off them next.
+        if ((await getExplorer()?.syncPaneStateToMcp(pane)) === false) throw new Error(rowsKeptChangingMessage(pane))
         await emit('mcp-response', { requestId, ok: true })
       } catch (e) {
         const error = e instanceof Error ? e.message : String(e)

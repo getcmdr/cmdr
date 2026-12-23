@@ -299,7 +299,7 @@ export interface ExplorerAPI {
    * `moveCursor` push as a side effect). Name-resolving MCP tools (`tag`) call
    * this so a bare `nav` doesn't leave them resolving against stale state.
    */
-  syncPaneStateToMcp: (pane: 'left' | 'right') => Promise<void>
+  syncPaneStateToMcp: (pane: 'left' | 'right') => Promise<boolean>
   /**
    * Per-pane tab action from the MCP `tab` tool. Targets a SPECIFIC pane (and
    * optionally a specific tab), unlike the focused-pane `newTab`/`cycleTab`/etc.

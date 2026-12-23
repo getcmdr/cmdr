@@ -262,8 +262,11 @@ export interface FilePaneAPI {
   getCursorRowCount(): number
   /** The trailing action row's index when `name` names it (MCP `move_cursor`), else `null`. */
   trailingRowIndexNamed(name: string): number | null
-  /** Awaitable, immediate MCP state push (skips the debounce). See FilePane.svelte. */
-  syncStateToMcpNow(): Promise<void>
+  /**
+   * Awaitable, immediate MCP state push (skips the debounce). `false`: the rows never held still, so
+   * the mirror's row numbers may name other files. A tool goes through `mcp/pane-flush.ts`.
+   */
+  syncStateToMcpNow(): Promise<boolean>
   /**
    * Queues a "land the cursor on this filename once the next directory-diff
    * applies" intent. Used by mkdir/mkfile/rename to defeat the structural

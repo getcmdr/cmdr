@@ -9,7 +9,7 @@ function makePaneRefStub(overrides: Partial<Record<string, ReturnType<typeof vi.
   const whenLoadSettles = overrides.whenLoadSettles ?? vi.fn().mockResolvedValue(undefined)
   const getCursorRowCount = overrides.getCursorRowCount ?? vi.fn().mockReturnValue(10)
   const setCursorIndex = overrides.setCursorIndex ?? vi.fn().mockResolvedValue(undefined)
-  const syncStateToMcpNow = overrides.syncStateToMcpNow ?? vi.fn().mockResolvedValue(undefined)
+  const syncStateToMcpNow = overrides.syncStateToMcpNow ?? vi.fn().mockResolvedValue(true)
   const ref = {
     whenLoadSettles,
     getCursorRowCount,
@@ -111,5 +111,12 @@ describe('moveCursorToTarget', () => {
     await moveCursorToTarget('left', 0, 'tool', deps)
     expect(settleFocus).toHaveBeenCalled()
     expect(pane.syncStateToMcpNow).toHaveBeenCalled()
+  })
+
+  it('answers a tool with an error when the mirror could not be trusted, and lets a person be', async () => {
+    const pane = makePaneRefStub({ syncStateToMcpNow: vi.fn().mockResolvedValue(false) })
+    const { deps } = makeDeps(pane.ref)
+    await expect(moveCursorToTarget('left', 0, 'tool', deps)).rejects.toThrow()
+    await expect(moveCursorToTarget('left', 0, 'person', deps)).resolves.toBeUndefined()
   })
 })

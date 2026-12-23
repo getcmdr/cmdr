@@ -110,7 +110,7 @@ describe('who moved the panes', () => {
       isInNetworkView: () => false,
       getCursorRowCount: () => 3,
       setCursorIndex,
-      syncStateToMcpNow: () => Promise.resolve(),
+      syncStateToMcpNow: () => Promise.resolve(true),
     } as unknown as FilePaneAPI
     const deps = {
       getPaneRef: () => pane,

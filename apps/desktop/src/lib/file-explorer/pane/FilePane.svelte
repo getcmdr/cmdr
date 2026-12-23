@@ -1047,9 +1047,10 @@
      * round-trips that mutate pane state (by-name selection) call this before
      * replying, so the backend's `PaneStateStore` is fresh when the tool returns
      * OK — otherwise a follow-up tool call (select → copy) reads stale state.
+     * `false`: the rows never held still, so a tool mustn't trust the mirror's row numbers.
      */
-    export async function syncStateToMcpNow(): Promise<void> {
-        await syncPaneStateToMcp()
+    export function syncStateToMcpNow(): Promise<boolean> {
+        return mcpSync.flushPaneStateToMcp()
     }
 
     /** Rename and create share a cursor target that overrides the next diff's structural shift. */
@@ -1556,6 +1557,7 @@
     // pass reactive reads via getters so the factory lives in a plain `.svelte.ts`.
     const mcpSync = createPaneMcpSync({
         paneId,
+        rowState,
         // The network skip folds into the kind's `syncsToMcp` capability, read off
         // the pane's derived `caps` rather than a `volumeId ===` derived.
         getSyncsToMcp: () => caps.syncsToMcp,
@@ -1577,7 +1579,6 @@
         getVisibleRangeStart: () => visibleRangeStart,
         getVisibleRangeEnd: () => visibleRangeEnd,
         getCanonicalPath: () => canonicalPath,
-        getIncludeHidden: () => includeHidden,
         getCurrentPath: () => currentPath,
         getVolumeId: () => volumeId,
         getVolumeName: () => volumeName,

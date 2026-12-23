@@ -103,6 +103,12 @@ describe('select by name in a changing folder', () => {
     },
   )
 
+  it('answers with an error when the mirror a follow-up tool reads could not be trusted', async () => {
+    const { commands, syncStateToMcpNow } = setup()
+    syncStateToMcpNow.mockResolvedValue(false)
+    await expect(finishing(commands.handleMcpSelectNames('left', ['list.txt'], 'replace'))).rejects.toThrow()
+  })
+
   it('names a file that went away meanwhile as missing', async () => {
     const { folder, commands } = setup({ selected: ['kept.txt'] })
     folder.changeDuring([{ remove: 'list.txt' }])

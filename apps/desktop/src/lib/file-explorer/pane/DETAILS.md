@@ -796,14 +796,18 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   are in no column's order (the snapshot pane's ranked state): every header stays clickable, none is active, no caret
   draws, and no column claims the caret allowance in the measured tracks (`measure-column-widths::chromeFor`). Where a
   snapshot pane's click goes and why: `../../search/DETAILS.md` § "The snapshot pane's row order".
-- **MCP sync** (`pane-mcp-sync.svelte.ts`): gated on `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()`
-  accessor (FilePane supplies it from its derived caps); every kind mirrors today. A search-results pane DOES mirror
-  even with no backend listing: its rows come off the frontend snapshot through `snapshot-mcp-rows.ts` (basename in
-  `name`, absolute path in `path`, no recursive fields), its `totalFiles` is the snapshot's own count, and
-  `hasParentRow: false` tells the backend gate that one counted row is one real file. ❌ Don't turn that push back off:
-  MCP's copy/move/delete pre-check reasons on this store, so a pane that pushes nothing leaves it describing whatever
-  directory the pane came FROM, and an old cursor parked on that directory's `..` refused a delete over rows the user
-  could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` § "Empty-operation fast-fail".
+- **MCP sync** (`pane-mcp-sync.svelte.ts`): its rows, selection, and cursor are one revision's, since `tag`,
+  `multi_rename`, and `rename` turn the mirror's row numbers back into files. A folder that never holds still gets an
+  unchecked push after `BACKGROUND_SETTLE_MS`, so `cmdr://state` never freezes, while the push a tool waits on
+  (`flushPaneStateToMcp`) answers `false`, which `mcp/pane-flush.ts` turns into the tool's error. It's gated on
+  `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()` accessor (FilePane supplies it from its derived
+  caps); every kind mirrors today. A search-results pane DOES mirror even with no backend listing: its rows come off the
+  frontend snapshot through `snapshot-mcp-rows.ts` (basename in `name`, absolute path in `path`, no recursive fields),
+  its `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is
+  one real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane
+  that pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
+  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` §
+  "Empty-operation fast-fail".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
   (`aggregating || under a walk || this dir's own pending writes`), resolved once per push and asked per row, so a row
