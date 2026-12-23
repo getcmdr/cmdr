@@ -69,32 +69,6 @@ pub(super) fn remove_staging_tree_in_background(path: PathBuf) {
     });
 }
 
-/// Test seam: what each staging tree still held when it was handed to its background removal, so
-/// a test can see that nothing else was left to delete there. Thread-local, like
-/// `durability::test_hook`, so it only hears the engine the test drives on its own thread.
-#[cfg(test)]
-pub(super) mod staging_handover {
-    use std::cell::RefCell;
-    use std::ffi::OsString;
-    use std::path::Path;
-
-    thread_local! {
-        static HANDED_OVER: RefCell<Vec<Vec<OsString>>> = const { RefCell::new(Vec::new()) };
-    }
-
-    pub(super) fn note(tree: &Path) {
-        let held = cmdr_fs::dir_read::read_dir(tree)
-            .map(|entries| entries.flatten().map(|entry| entry.file_name()).collect())
-            .unwrap_or_default();
-        HANDED_OVER.with_borrow_mut(|trees| trees.push(held));
-    }
-
-    /// The top-level names each tree held, in hand-over order, since the last call.
-    pub(crate) fn take() -> Vec<Vec<OsString>> {
-        HANDED_OVER.take()
-    }
-}
-
 // ============================================================================
 // Cancellation-aware execution
 // ============================================================================
@@ -185,5 +159,31 @@ fn await_worker_result<T>(
                 });
             }
         }
+    }
+}
+
+/// Test seam: what each staging tree still held when it was handed to its background removal, so
+/// a test can see that nothing else was left to delete there. Thread-local, like
+/// `durability::test_hook`, so it only hears the engine the test drives on its own thread.
+#[cfg(test)]
+pub(super) mod staging_handover {
+    use std::cell::RefCell;
+    use std::ffi::OsString;
+    use std::path::Path;
+
+    thread_local! {
+        static HANDED_OVER: RefCell<Vec<Vec<OsString>>> = const { RefCell::new(Vec::new()) };
+    }
+
+    pub(super) fn note(tree: &Path) {
+        let held = cmdr_fs::dir_read::read_dir(tree)
+            .map(|entries| entries.flatten().map(|entry| entry.file_name()).collect())
+            .unwrap_or_default();
+        HANDED_OVER.with_borrow_mut(|trees| trees.push(held));
+    }
+
+    /// The top-level names each tree held, in hand-over order, since the last call.
+    pub(crate) fn take() -> Vec<Vec<OsString>> {
+        HANDED_OVER.take()
     }
 }
