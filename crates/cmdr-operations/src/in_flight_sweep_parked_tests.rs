@@ -138,6 +138,44 @@ async fn it_waits_while_its_folder_isnt_there() {
     assert_eq!(fixture.told(), []);
 }
 
+/// ❗ The same on a drive that can leave: another one may be there under its id (an id made from the
+/// place it's mounted at), and then "not there" would drop the only trace of the item.
+#[tokio::test]
+async fn it_waits_when_the_drive_with_its_id_has_no_such_folder() {
+    let mut fixture = Fixture::new();
+    let volumes = fixture.engine.volumes();
+    volumes.register("path-stick", crate::host::testing::scratch_disk_root());
+    fixture.item.home = ItemHome::Mount {
+        volume_id: "path-stick".to_string(),
+    };
+    fixture.item.path = RecordPath::Native(fixture.dir.join("not on this one").join(&fixture.private));
+
+    assert_eq!(fixture.settle().await, Outcome::Deferred);
+    assert_eq!(fixture.told(), []);
+}
+
+/// ❗ On a disk that takes two spellings for one name, a look-alike made meanwhile holds both of
+/// the item's names, and stays as it is.
+#[cfg(target_os = "macos")] // The disk has to ignore case and accent forms, as APFS does.
+#[tokio::test]
+async fn a_look_alike_made_meanwhile_is_never_replaced() {
+    for (before, onward, newcomer) in [
+        ("Photos", "photos", "PHOTOS"),
+        ("caf\u{e9}", "CAF\u{e9}", "cafe\u{301}"),
+    ] {
+        let mut fixture = Fixture::new().holding(newcomer);
+        fixture.item.kind = ItemKind::Parked {
+            destination: RecordPath::Native(fixture.dir.join(before)),
+            onward: RecordPath::Native(fixture.dir.join(onward)),
+        };
+
+        assert_eq!(fixture.settle().await, Outcome::Recovered, "{newcomer}");
+
+        assert!(fixture.untouched(newcomer), "{newcomer}");
+        assert!(fixture.has_the_photo(&format!("{before} (recovered)")), "{newcomer}");
+    }
+}
+
 /// ❗ A record may only ever move what a batch rename parked: a damaged one, or one written by
 /// hand, touches nothing else.
 #[tokio::test]

@@ -14,7 +14,7 @@ use std::borrow::Borrow;
 use cmdr_operation_log::writer::BackFromPrivateName;
 
 use super::surface::{Renaming, Standing, Surface};
-use super::{At, ItemHome, Ledger, Located, Outcome, Rescued, TrackedItem, keep_beside, locate, name_matches_kind};
+use super::{At, Ledger, Located, Outcome, Rescued, TrackedItem, keep_beside, locate, name_matches_kind};
 use crate::host::EngineHost;
 use crate::types::RenamedItemBack;
 use cmdr_fs::log_private::{LogKind, LogPrivate};
@@ -22,9 +22,9 @@ use cmdr_fs::log_private::{LogKind, LogPrivate};
 /// Gives `item` its name back.
 pub(super) async fn settle(ledger: &Ledger, host: &EngineHost, item: &TrackedItem) -> Outcome {
     match locate(host, item).await {
-        // A drive under a path of the startup disk's own (`/Volumes/USB`) leaves no folder
-        // behind, and then "not there" says nothing about the item.
-        Located::Local(at) if item.home == ItemHome::Local && !folder_is_there(&at.path) => Outcome::Deferred,
+        // Without its folder, "not there" says nothing about the item: a drive under a path of
+        // the startup disk's own (`/Volumes/USB`) isn't in, or another one is in under its id.
+        Located::Local(at) if !folder_is_there(&at.path) => Outcome::Deferred,
         Located::Local(at) => settle_at(ledger, host, item, at).await,
         Located::Volume(at) => settle_at(ledger, host, item, at).await,
         Located::Unreachable => Outcome::Deferred,
