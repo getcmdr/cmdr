@@ -240,11 +240,16 @@ pub(super) async fn drive(op: Admitted) {
             operation_type: WriteOperationType::Sync,
             files_processed: tally.done,
             // What a run did stays: its parts are undone from History.
-            rollback: CancelRollback::none().with_may_be_deleted(tally.may_be_deleted.take()),
+            rollback: CancelRollback::none()
+                .with_recovered(std::mem::take(&mut tally.recovered))
+                .with_may_be_deleted(tally.may_be_deleted.take()),
         }),
         Ending::Failed(error) => {
             log::warn!(target: "sync", "sync {operation_id} stopped: detail={:?}", error.log_detail());
-            events.emit_error(WriteErrorEvent::new(id, WriteOperationType::Sync, error));
+            events.emit_error(
+                WriteErrorEvent::new(id, WriteOperationType::Sync, error)
+                    .with_may_be_deleted(tally.may_be_deleted.take()),
+            );
         }
     }
     task_guard.disarm();
@@ -481,6 +486,7 @@ impl Runner {
         self.rebase.lock_ignore_poison().end();
         self.tally.bytes += sink.bytes_completed();
         MayBeDeletedItems::add(&mut self.tally.may_be_deleted, sink.take_may_be_deleted());
+        self.tally.recovered.extend(sink.take_recovered());
         let reports = sink.take_reports();
         let said = verdict_of(&reports, &item.path);
         // Whether the item is gone is the driver's answer where it gave one (a
@@ -722,6 +728,7 @@ impl Runner {
         .await;
         self.rebase.lock_ignore_poison().end();
         self.tally.bytes += sink.bytes_completed();
+        self.tally.recovered.extend(sink.take_recovered());
         if let Err(failure) = &result
             && let Some(folder) = refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await
         {

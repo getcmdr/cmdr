@@ -485,10 +485,11 @@ both, since "close it there" and "raise the limit" are about different items.
 
 **An item may also be gone without a trace in the trash** (`TrashLanding::MayBeDeleted`, only Windows): the Shell
 answered "done" and named no Recycle Bin item, which is how it reports a delete for good. It counts as trashed, ❌ never
-as refused or failed, since it's gone from its folder. `may_be_deleted` on the ending (`WriteCompleteEvent`, and
-`CancelRollback` for a stopped batch) names up to five and counts the rest, once, and the op is noted
-`MayBeDeletedForGood`, so nothing offers an undo that can't work. A rename that trashes what it replaces answers the
-same through its reply. (Linux's missing location is `Unreported`: the item IS in the trash there.)
+as refused or failed, since it's gone from its folder. `may_be_deleted` on the ending (`WriteCompleteEvent`,
+`CancelRollback` for a stopped batch, and `WriteErrorEvent` for a synchronize run that couldn't go on) names up to five
+and counts the rest, once, and the op is noted `MayBeDeletedForGood`, so nothing offers an undo that can't work. A
+rename that trashes what it replaces answers the same through its reply. (Linux's missing location is `Unreported`: the
+item IS in the trash there.)
 
 **A permission refusal is narrowed by the item, at the refusal** (`trash/platform/macos.rs::refine_permission_refusal`).
 Each of these comes back as the same 513 a TCC-protected spot does, so the `NSError` can't tell them apart, but the item

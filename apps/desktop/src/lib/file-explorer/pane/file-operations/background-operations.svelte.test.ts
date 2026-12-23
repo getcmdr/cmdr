@@ -40,6 +40,8 @@ import { listeners, settle, snapshot } from '#lib/file-operations/transfer/test-
 import { copyBetweenVolumes, listOperations, trashFiles, deleteFiles } from '#lib/tauri-commands/index.js'
 import { openQueueWindow } from '#lib/file-operations/queue/queue-window.js'
 import QueueHandoffToastContent from '#lib/file-operations/queue/QueueHandoffToastContent.svelte'
+import CancelRollbackToastContent from '#lib/file-operations/transfer/CancelRollbackToastContent.svelte'
+import type { CancelRollback, WriteCancelledEvent } from '#lib/ipc/bindings.js'
 import { addToast } from '#lib/ui/toast/index.js'
 import { getForegroundOperationId, isForegroundClaimPending } from '#lib/file-operations/foreground-operation.svelte.js'
 import {
@@ -238,5 +240,68 @@ describe('watching a background job', () => {
 
     expect(deps.onNeedsPassword).not.toHaveBeenCalled()
     expect(deps.onStartRefused).not.toHaveBeenCalled()
+  })
+
+  /** One op-1 stopped from the queue window, which left `kept` behind. */
+  function cancelled(kept: Partial<CancelRollback>): WriteCancelledEvent {
+    return {
+      operationId: 'op-1',
+      operationType: 'copy',
+      filesProcessed: 1,
+      rollback: {
+        outcome: 'notRolledBack',
+        reversed: 0,
+        skips: [],
+        stagedLeftovers: [],
+        originalsStillInPlace: null,
+        recovered: [],
+        ...kept,
+      },
+    }
+  }
+
+  it('says where an original is that a job stopped from the queue couldn’t put back', async () => {
+    const { background } = makeBackground()
+    await background.start(copyProps())
+    await settle()
+    vi.mocked(addToast).mockClear()
+
+    const recovered = [
+      { path: '/Users/me/backup/a.jpg', keptAt: '/Users/me/backup/a.jpg.cmdr-temp-1', reason: 'inUse' as const },
+    ]
+    listeners.cancelled?.(cancelled({ recovered }))
+    await settle()
+
+    expect(addToast).toHaveBeenCalledExactlyOnceWith(
+      CancelRollbackToastContent,
+      expect.objectContaining({ id: 'cancel-rollback' }),
+    )
+  })
+
+  it('names what a stopped trash may have deleted for good', async () => {
+    const { background } = makeBackground()
+    await background.start(copyProps({ operationType: 'trash', destinationPath: undefined, itemSizes: [10] }))
+    await settle()
+    vi.mocked(addToast).mockClear()
+
+    listeners.cancelled?.(cancelled({ mayBeDeleted: { itemCount: 1, paths: ['/Users/me/photos/a.jpg'] } }))
+    await settle()
+
+    expect(addToast).toHaveBeenCalledExactlyOnceWith(
+      expect.any(String),
+      expect.objectContaining({ level: 'warn', dismissal: 'persistent' }),
+    )
+  })
+
+  it('stays quiet about a stop that left nothing out of sight', async () => {
+    const { background } = makeBackground()
+    await background.start(copyProps())
+    await settle()
+    vi.mocked(addToast).mockClear()
+
+    listeners.cancelled?.(cancelled({}))
+    await settle()
+
+    expect(addToast).not.toHaveBeenCalled()
   })
 })

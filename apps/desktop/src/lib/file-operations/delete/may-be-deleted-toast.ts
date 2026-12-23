@@ -23,8 +23,13 @@ export function composeMayBeDeletedMessage({ itemCount, paths }: MayBeDeletedIte
   return tString('fileOperations.trash.mayBeGone', { names: formatConjunctionList(names), count: itemCount })
 }
 
-/** Raises the warning, or nothing for the ordinary ending. */
+/** Raises the warning, or nothing for the ordinary ending. Two views can hear one ending (a
+ *  background trash someone opened from the queue), so the items are the toast's id. */
 export function raiseMayBeDeletedToast(items: MayBeDeletedItems | null): void {
   if (items === null || items.itemCount <= 0) return
-  addToast(composeMayBeDeletedMessage(items), { level: 'warn', dismissal: 'persistent' })
+  addToast(composeMayBeDeletedMessage(items), {
+    level: 'warn',
+    dismissal: 'persistent',
+    id: `may-be-deleted:${String(items.itemCount)}:${items.paths.join('|')}`,
+  })
 }

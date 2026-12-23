@@ -9,7 +9,9 @@
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::skip_counts::ReasonCounts;
-use super::super::types::{MayBeDeletedItems, SkipReasonCount, SourceItemOutcome, TrashRefusedItems};
+use super::super::types::{
+    MayBeDeletedItems, RecoveredOriginal, SkipReasonCount, SourceItemOutcome, TrashRefusedItems,
+};
 
 // DEFAULT-OK: a run that has reported nothing yet has counted nothing.
 #[derive(Default)]
@@ -20,6 +22,8 @@ pub(super) struct Tally {
     pub(super) bytes: u64,
     pub(super) refused: Option<TrashRefusedItems>,
     pub(super) may_be_deleted: Option<MayBeDeletedItems>,
+    /// The originals a stop left under another name, for the run's cancel report.
+    pub(super) recovered: Vec<RecoveredOriginal>,
     reasons: ReasonCounts,
 }
 

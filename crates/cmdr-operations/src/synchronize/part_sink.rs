@@ -19,8 +19,9 @@ use super::super::skip_counts::ReasonCounts;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume::failed_path_text;
 use super::super::types::{
-    MayBeDeletedItems, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent,
-    WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSettledEvent, WriteSourceItemDoneEvent,
+    CancelRollback, MayBeDeletedItems, RecoveredOriginal, SourceItemOutcome, WriteCancelledEvent, WriteCompleteEvent,
+    WriteErrorEvent, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSettledEvent,
+    WriteSourceItemDoneEvent,
 };
 
 /// The run's progress counters: what finished parts and skipped steps counted,
@@ -114,6 +115,8 @@ pub(super) struct PartSink {
     rebase: Arc<Mutex<Rebase>>,
     reports: Mutex<Vec<WriteSourceItemDoneEvent>>,
     completed: Mutex<Option<WriteCompleteEvent>>,
+    /// What the driver's own cancel report says: the run says it in its one ending.
+    stopped: Mutex<Option<CancelRollback>>,
 }
 
 impl PartSink {
@@ -130,6 +133,7 @@ impl PartSink {
             rebase,
             reports: Mutex::new(Vec::new()),
             completed: Mutex::new(None),
+            stopped: Mutex::new(None),
         }
     }
 
@@ -146,9 +150,24 @@ impl PartSink {
             .map_or(0, |c| c.bytes_processed)
     }
 
-    /// What the driver's completion said may be deleted for good, once.
+    /// What the driver said may be deleted for good, once, whether it completed or was stopped.
     pub(super) fn take_may_be_deleted(&self) -> Option<MayBeDeletedItems> {
-        self.completed.lock_ignore_poison().as_mut()?.may_be_deleted.take()
+        let mut items = None;
+        if let Some(completed) = self.completed.lock_ignore_poison().as_mut() {
+            MayBeDeletedItems::add(&mut items, completed.may_be_deleted.take());
+        }
+        if let Some(stopped) = self.stopped.lock_ignore_poison().as_mut() {
+            MayBeDeletedItems::add(&mut items, stopped.may_be_deleted.take());
+        }
+        items
+    }
+
+    /// The originals a stopped driver couldn't put back at their names, once.
+    pub(super) fn take_recovered(&self) -> Vec<RecoveredOriginal> {
+        self.stopped
+            .lock_ignore_poison()
+            .as_mut()
+            .map_or_else(Vec::new, |stopped| std::mem::take(&mut stopped.recovered))
     }
 
     /// The files the driver's completion said it left out, one by one inside a folder too, if
@@ -183,7 +202,9 @@ impl SinkDecorator for PartSink {
     fn emit_complete(&self, event: WriteCompleteEvent) {
         *self.completed.lock_ignore_poison() = Some(event);
     }
-    fn emit_cancelled(&self, _event: WriteCancelledEvent) {}
+    fn emit_cancelled(&self, event: WriteCancelledEvent) {
+        *self.stopped.lock_ignore_poison() = Some(event.rollback);
+    }
     fn emit_error(&self, _event: WriteErrorEvent) {}
     fn emit_settled(&self, _event: WriteSettledEvent) {}
     fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
@@ -207,3 +228,7 @@ pub(super) fn report_of<'a>(
 pub(super) fn verdict_of(reports: &[WriteSourceItemDoneEvent], path: &AppPath) -> Option<SourceItemOutcome> {
     report_of(reports, path).map(|r| r.outcome)
 }
+
+#[cfg(test)]
+#[path = "part_sink_tests.rs"]
+mod tests;

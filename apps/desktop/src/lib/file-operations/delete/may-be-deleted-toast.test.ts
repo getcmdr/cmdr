@@ -34,6 +34,10 @@ describe('an item Windows may have deleted for good', () => {
     expect(addToast).not.toHaveBeenCalled()
 
     raiseMayBeDeletedToast({ itemCount: 1, paths: ['/C:/a.txt'] })
-    expect(addToast).toHaveBeenCalledExactlyOnceWith(expect.any(String), { level: 'warn', dismissal: 'persistent' })
+    expect(addToast).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      level: 'warn',
+      dismissal: 'persistent',
+      id: 'may-be-deleted:1:/C:/a.txt',
+    })
   })
 })

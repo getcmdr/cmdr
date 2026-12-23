@@ -163,6 +163,7 @@ fn clause_1_a_byte_only_under_a_scratch_name_counts_as_lost_unless_reported() {
             message: cmdr_fs::error_detail::ErrorDetail::path("/dest/keep.txt"),
         },
         progress_at_stop: None,
+        may_be_deleted: None,
     };
     judge(&before, &after, &act, Outcome::Failed(&kept));
 }
@@ -640,6 +641,7 @@ fn clause_8_a_session_that_stayed_away_or_a_refused_delete_keeps_its_temps() {
         operation_type: WriteOperationType::Copy,
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
+        may_be_deleted: None,
     };
     trips(TEMP_UNREPORTED, || {
         judge(&before, &after, &act, Outcome::Failed(&failed));
@@ -709,6 +711,7 @@ fn clauses_1_and_8_count_the_files_inside_a_folder_the_outcome_kept_aside() {
         operation_type: WriteOperationType::Delete,
         error: WriteOperationError::Cancelled { message: "test".into() },
         progress_at_stop: None,
+        may_be_deleted: None,
     };
     trips(USER_BYTES_LOST, || {
         judge(&before, &after, &act, Outcome::Failed(&unnamed));

@@ -198,7 +198,8 @@ counting bar and a time left (`../scan-progress.ts`), never a write-phase-sized 
   own sentence (`trashRefusedReasons`, off `byReason`).
 - **An item that may be deleted for good** (Windows' Shell said "done" and named no Recycle Bin item): its own `warn`
   toast (`may-be-deleted-toast.ts`) names it once and stays until closed, from every ending a trash has (dialog, queue,
-  cancel, the rename dialog). That trash offers no Undo (`TrashedItems.canBePutBack`), and the operation log says why.
+  cancel, the rename dialog, a synchronize run that stopped with an error). That trash offers no Undo
+  (`TrashedItems.canBePutBack`), and the operation log says why.
 - **A cloud drive refused the trash** (cmdr-reports#164; backend `delete/DETAILS.md` § "A cloud drive refuses the
   trash"): OneDrive refuses Cmdr's trash for files Cmdr didn't create, and the backend tries its own fallback first.
   What still stays comes back with `finderMayTrash` (the error's, or the partial completion's `refused`). Where the

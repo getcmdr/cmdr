@@ -191,10 +191,10 @@ describe('a completed trash', () => {
 
     expect(raisedToast().options.props).toMatchObject({ operationId: 'op-1', undoable: false })
     expect(rememberTrashForUndo).not.toHaveBeenCalled()
-    expect(addToast).toHaveBeenCalledWith(expect.stringContaining('photo.jpg'), {
-      level: 'warn',
-      dismissal: 'persistent',
-    })
+    expect(addToast).toHaveBeenCalledWith(
+      expect.stringContaining('photo.jpg'),
+      expect.objectContaining({ level: 'warn', dismissal: 'persistent' }),
+    )
   })
 
   it('gives the user longer to reach the buttons than a plain toast gets', () => {

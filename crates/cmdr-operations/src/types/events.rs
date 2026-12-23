@@ -408,6 +408,10 @@ pub struct WriteErrorEvent {
     /// before it unregisters. `None` when nothing was measured yet, or for a
     /// refusal that happened before any work started.
     pub progress_at_stop: Option<ProgressAtStop>,
+    /// What a synchronize run had already trashed that may be deleted for good, as
+    /// `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+    #[serde(default)]
+    pub may_be_deleted: Option<MayBeDeletedItems>,
 }
 
 /// What an operation had done at the moment it stopped, so the copy can say how

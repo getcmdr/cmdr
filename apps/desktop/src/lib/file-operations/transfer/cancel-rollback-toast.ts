@@ -437,3 +437,13 @@ export function raiseCancelRollbackToast(event: WriteCancelledEvent): void {
     props: { readout, tryAgain: tryAgainLine(event.operationId, event.rollback.skips) },
   })
 }
+
+/**
+ * What a cancel owes the person even when nobody watched the operation (one stopped from the queue
+ * window): the originals that couldn't go back to their names, and what may be deleted for good.
+ * Everything else about it is on the row they stopped it from.
+ */
+export function raiseCancelKeptToast(event: WriteCancelledEvent): void {
+  if (event.rollback.recovered.length > 0) raiseCancelRollbackToast(event)
+  else raiseMayBeDeletedToast(event.rollback.mayBeDeleted ?? null)
+}

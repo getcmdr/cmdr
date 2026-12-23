@@ -1797,6 +1797,9 @@ change, but it holds the slot until the id lands and can flash a frame.
   (`#lib/status-corner/operation-failure-watch.svelte.ts`, which speaks for any failure no foreground slot claims, so a
   background start is covered without a second toast), and the corner chip. The two `write-error`s the backend doesn't
   retain are a cancel (the person did it) and the password stop (above).
+- **A cancel from the queue window** stays quiet but for a file the person can't see anymore (`raiseCancelKeptToast`):
+  an original that couldn't go back to its name, at its hidden scratch name or beside it, and what a trash may have
+  deleted for good. While a dialog here shows the job, that dialog says it.
 - **A trash's completion toast, Undo and "Go to trash" included**: raised when a background trash completes, through the
   same `announceCompletion` the progress dialog uses (`onCompleted` from the background module). Trash is offered here
   because it's the reversible delete, and that toast is how it's reversed. It replaces the job's handoff toast rather

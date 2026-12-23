@@ -32565,6 +32565,11 @@ export type WriteErrorEvent = {
    *  refusal that happened before any work started.
    */
   progressAtStop: ProgressAtStop | null
+  /**
+   *  What a synchronize run had already trashed that may be deleted for good, as
+   *  `WriteCompleteEvent::may_be_deleted` says for one that ran through.
+   */
+  mayBeDeleted?: MayBeDeletedItems | null
 }
 
 /**

@@ -117,7 +117,14 @@ impl WriteErrorEvent {
             operation_type,
             error,
             progress_at_stop: None,
+            may_be_deleted: None,
         }
+    }
+
+    /// Names what the operation had trashed that may be deleted for good.
+    pub(super) fn with_may_be_deleted(mut self, items: Option<super::types::MayBeDeletedItems>) -> Self {
+        self.may_be_deleted = items;
+        self
     }
 
     /// Attaches how far the operation had got. Built by

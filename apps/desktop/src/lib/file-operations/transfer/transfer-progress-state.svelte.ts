@@ -82,6 +82,7 @@ import type { BytesPerSecond, Seconds } from '#lib/units/index.js'
 import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
 import type { OperationOutcome, ScanReadout } from '../operation-session/operation-session.svelte'
 import { startTransferOperation, type TransferStartConfig, type TransferStartResult } from './transfer-dispatch'
+import { raiseMayBeDeletedToast } from '../delete/may-be-deleted-toast'
 import { raiseCancelRollbackToast } from './cancel-rollback-toast'
 import { logLevelFor } from './transfer-error-log-level'
 import { writeErrorForLog } from './write-error-for-log'
@@ -534,6 +535,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
             log.error('{op} error: op={operationId} {error}', fields)
           }
         }
+        raiseMayBeDeletedToast(settled.event.mayBeDeleted ?? null)
         // No floor: the error dialog takes this dialog's place, so there is
         // nothing that could flash.
         close(() => {
