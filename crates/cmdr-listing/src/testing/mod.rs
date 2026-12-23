@@ -17,8 +17,8 @@ mod volumes;
 #[cfg(test)]
 pub(crate) use engine::replace_entries;
 pub use engine::{
-    FakeMountTable, FakeVolumes, FixedLocale, RecordingLeases, TestEngine, TestEngineBuilder, app_text, collator_for,
-    decorate, full_refresh, hold_diffs, pending_changes, publish_replacement, read_to_end, request,
+    FakeMountTable, FakeVolumes, FixedLocale, RecordingLeases, RouteCheck, TestEngine, TestEngineBuilder, app_text,
+    collator_for, decorate, full_refresh, hold_diffs, pending_changes, publish_replacement, read_to_end, request,
 };
 pub use events::RecordingEvents;
 pub use listing::{ListingAt, TestListing, TestListingGuard};

@@ -85,7 +85,8 @@ enum ArchiveConfirm {
     /// doesn't match): the parent serves the path.
     NotAnArchive,
     /// The local disk didn't answer inside the routing deadline (a hung OS
-    /// mount), so it's neither confirmed nor ruled out.
+    /// mount), or a connected parent's connection failed under the question, so
+    /// it's neither confirmed nor ruled out.
     Undecided,
 }
 
@@ -134,8 +135,9 @@ impl VolumeManager {
     /// parent confirms with a `stat` and sniff on the blocking pool under the
     /// routing deadline (`routing_disk.rs`; a local parent can be an OS-mounted
     /// share), a remote one (direct SMB / MTP) through its own I/O. A local
-    /// confirm that outruns the deadline answers [`ResolvedVolume::undecided`]:
-    /// reads go to the parent, a write refuses.
+    /// confirm that outruns the deadline answers [`ResolvedVolume::undecided`], and
+    /// so does a remote one whose connection fails: reads go to the parent, a write
+    /// refuses.
     pub(super) async fn resolve_archive(&self, volume_id: &str, path: &AppPath) -> ResolvedVolume {
         // Pure string pre-filter: no archive-extension component ⇒ zero I/O on
         // the hot listing path (neither disk nor network is touched here). One table
@@ -212,13 +214,17 @@ impl VolumeManager {
         if !parent.supports_local_fs_access() {
             let runtime = crate::volume_host::host().runtime();
             return match confirmer.confirm_on_parent(parent.as_ref(), path, &runtime).await {
-                Some((zip_path, inner, format)) => ArchiveConfirm::Confirmed(ConfirmedArchive {
+                Ok(Some((zip_path, inner, format))) => ArchiveConfirm::Confirmed(ConfirmedArchive {
                     archive_id: archive_volume_id_over(VolumeRoute::Archive, &zip_path, |_| None),
                     zip_path,
                     inner,
                     format,
                 }),
-                None => ArchiveConfirm::NotAnArchive,
+                Ok(None) => ArchiveConfirm::NotAnArchive,
+                Err(fault) => {
+                    log::debug!("archive routing: the parent couldn't say what's there: {fault:?}");
+                    ArchiveConfirm::Undecided
+                }
             };
         }
         let path = path.to_owned();

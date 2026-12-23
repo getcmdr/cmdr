@@ -65,6 +65,7 @@ mod quick_filter;
 mod read_generation;
 mod refresh;
 mod reread;
+mod route_question;
 mod rt;
 mod search_rows;
 mod selection_remap;
@@ -348,6 +349,8 @@ mod read_generation_test;
 mod reread_gone_test;
 #[cfg(test)]
 mod reread_patch_race_test;
+#[cfg(test)]
+mod route_question_test;
 #[cfg(test)]
 mod row_beside_test;
 #[cfg(test)]

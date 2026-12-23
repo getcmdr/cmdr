@@ -987,6 +987,7 @@ async fn entry_paths_keep_a_url_rooted_archive_path_spelled_exactly() {
     )
     .confirm_on_parent(parent.as_ref(), pane_path, &tokio::runtime::Handle::current())
     .await
+    .expect("the parent answers")
     .expect("boundary");
     assert!(inner.is_empty(), "the pane sits at the archive root");
     let volume = ArchiveVolume::new_at(

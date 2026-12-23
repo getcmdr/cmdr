@@ -10,6 +10,7 @@ use cmdr_fs::app_path;
 use cmdr_fs::app_path::RelativeAppPath;
 use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::testing::test_volume_id;
+use cmdr_fs::volume::VolumeError;
 
 const ZIP_MAGIC: &[u8] = b"PK\x03\x04not-a-real-archive-body";
 
@@ -40,6 +41,23 @@ async fn remote_parent_with_zip(zip_path: &AppPath) -> InMemoryVolume {
     let parent = InMemoryVolume::new("Remote");
     parent.create_file(zip_path, ZIP_MAGIC).await.expect("seed remote zip");
     parent
+}
+
+/// A connection that dropped under the question leaves it open: a read may ask again, and a
+/// write refuses rather than land beside what may be an archive.
+#[tokio::test]
+async fn a_remote_zip_whose_connection_failed_resolves_undecided() {
+    let zip = app_path!("/share/bundle.zip");
+    let parent = remote_parent_with_zip(zip).await;
+    parent.set_stat_answering(zip, VolumeError::DeviceDisconnected("the session dropped".into()));
+    let manager = VolumeManager::new();
+    manager.register(&test_volume_id("nas"), Arc::new(parent));
+
+    let resolved = manager.resolve("nas", app_path!("/share/bundle.zip/docs")).await;
+
+    assert!(!resolved.is_routed());
+    assert_eq!(resolved.unconfirmed, Some(RoutedKind::Archive));
+    assert_eq!(resolved.volume.expect("the drive").name(), "Remote");
 }
 
 #[tokio::test]
