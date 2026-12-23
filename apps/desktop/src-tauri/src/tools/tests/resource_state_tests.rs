@@ -12,7 +12,8 @@ use crate::tools::resources::{
 use crate::ui_state::listing_errors::RecentListingError;
 use crate::ui_state::pane_state::{DisplayedDate, MountErrorInfo, PaneFileEntry, PaneListing, PaneState, TabInfo};
 use cmdr_fs::app_path::AppPath;
-use cmdr_listing::{ListingId, ListingSummary};
+use cmdr_listing::ListingSummary;
+use cmdr_listing::testing::test_listing_id;
 
 /// 2024-01-15 12:00 UTC.
 const JAN_15_NOON: u64 = 1_705_320_000;
@@ -64,7 +65,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
     let errors = [
         RecentListingError {
             at_unix_ms: 1_789_000_000_001,
-            listing_id: "listing-private-server".to_string(),
+            listing_id: test_listing_id("listing-private-server"),
             volume_id: "smb-nas-private-445-client-0123456789abcdef".to_string(),
             path: "sftp://test_user_1:secret@files.example.test:2222/home/test_user_1/report.pdf?token=secret#customer".to_string(),
             message: r#"host="Client Nimbus" share="Private Vault" source=https://10.24.8.3/acme?owner=test_user_1@example.test#customer"#.to_string(),
@@ -73,7 +74,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
         },
         RecentListingError {
             at_unix_ms: 1_789_000_000_002,
-            listing_id: "listing-webdav".to_string(),
+            listing_id: test_listing_id("listing-webdav"),
             volume_id: "manual-192-168-40-9-1445".to_string(),
             path: "webdav://testnas.local/dav/test_user_1/report.json?owner=test_user_1@example.test#customer".to_string(),
             message: r"Could not list \\testnas.local\Finance\Downloads\report.pdf".to_string(),
@@ -105,7 +106,7 @@ fn recent_listing_errors_redact_remote_references_and_identities_with_bare_token
 fn a_recent_error_names_no_folder_someone_opened() {
     let errors = [RecentListingError {
         at_unix_ms: 1_789_000_000_001,
-        listing_id: "a-listing".to_string(),
+        listing_id: test_listing_id("a-listing"),
         volume_id: "root".to_string(),
         path: "/Users/test_user_8/Documents".to_string(),
         message: "Permission denied: /Users/test_user_8/Documents (os error 13)".to_string(),
@@ -123,7 +124,7 @@ fn a_recent_error_names_no_folder_someone_opened() {
 #[test]
 fn an_open_listing_doesnt_say_when_it_was_opened() {
     let opened = |id: &str, path: &str, age_ms: u128| ListingSummary {
-        listing_id: ListingId::new(id.to_string()),
+        listing_id: test_listing_id(id),
         volume_id: cmdr_fs::testing::test_volume_id("root"),
         path: AppPath::from_normalized(path).expect("an app path").to_owned(),
         entry_count: 3,

@@ -156,7 +156,7 @@ pub struct ListingStalledEvent {
 /// The wire's `listing-stalled` for the engine's report, the cloud-only file's provider named
 /// off the folder it sits in under `home` (no I/O).
 pub(crate) fn stalled_event(
-    listing_id: &str,
+    listing_id: &ListingId,
     stalled_on: StalledOn,
     cloud_file: Option<&OnlineOnlyFile>,
     home: Option<&std::path::Path>,
@@ -198,19 +198,19 @@ pub struct ListingRespelledEvent {
 /// Sends the listing wire events. Production: the `AppHandle`. Tests: a
 /// collector that keeps them for assertion.
 pub(crate) trait ListingWire: Send + Sync {
-    fn emit_opening(&self, listing_id: &str);
+    fn emit_opening(&self, listing_id: &ListingId);
     fn emit_stalled(&self, event: ListingStalledEvent);
-    fn emit_progress(&self, listing_id: &str, loaded_count: usize, phase: Option<ListingPhase>);
-    fn emit_read_complete(&self, listing_id: &str, total_count: usize);
+    fn emit_progress(&self, listing_id: &ListingId, loaded_count: usize, phase: Option<ListingPhase>);
+    fn emit_read_complete(&self, listing_id: &ListingId, total_count: usize);
     fn emit_complete(&self, event: ListingCompleteEvent);
     fn emit_error(&self, event: ListingErrorEvent);
-    fn emit_cancelled(&self, listing_id: &str);
-    fn emit_diff(&self, listing_id: &str, batches: Vec<DirectoryDiffBatch>);
-    fn emit_respelled(&self, listing_id: &str, path: &AppPath);
+    fn emit_cancelled(&self, listing_id: &ListingId);
+    fn emit_diff(&self, listing_id: &ListingId, batches: Vec<DirectoryDiffBatch>);
+    fn emit_respelled(&self, listing_id: &ListingId, path: &AppPath);
 }
 
 impl ListingWire for tauri::AppHandle {
-    fn emit_opening(&self, listing_id: &str) {
+    fn emit_opening(&self, listing_id: &ListingId) {
         let _ = ListingOpeningEvent {
             listing_id: listing_id.to_string(),
         }
@@ -221,7 +221,7 @@ impl ListingWire for tauri::AppHandle {
         let _ = event.emit(self);
     }
 
-    fn emit_progress(&self, listing_id: &str, loaded_count: usize, phase: Option<ListingPhase>) {
+    fn emit_progress(&self, listing_id: &ListingId, loaded_count: usize, phase: Option<ListingPhase>) {
         let _ = ListingProgressEvent {
             listing_id: listing_id.to_string(),
             loaded_count,
@@ -230,7 +230,7 @@ impl ListingWire for tauri::AppHandle {
         .emit(self);
     }
 
-    fn emit_read_complete(&self, listing_id: &str, total_count: usize) {
+    fn emit_read_complete(&self, listing_id: &ListingId, total_count: usize) {
         let _ = ListingReadCompleteEvent {
             listing_id: listing_id.to_string(),
             total_count,
@@ -251,14 +251,14 @@ impl ListingWire for tauri::AppHandle {
         let _ = event.emit(self);
     }
 
-    fn emit_cancelled(&self, listing_id: &str) {
+    fn emit_cancelled(&self, listing_id: &ListingId) {
         let _ = ListingCancelledEvent {
             listing_id: listing_id.to_string(),
         }
         .emit(self);
     }
 
-    fn emit_diff(&self, listing_id: &str, batches: Vec<DirectoryDiffBatch>) {
+    fn emit_diff(&self, listing_id: &ListingId, batches: Vec<DirectoryDiffBatch>) {
         let diff = DirectoryDiff {
             listing_id: listing_id.to_string(),
             batches,
@@ -269,7 +269,7 @@ impl ListingWire for tauri::AppHandle {
         }
     }
 
-    fn emit_respelled(&self, listing_id: &str, path: &AppPath) {
+    fn emit_respelled(&self, listing_id: &ListingId, path: &AppPath) {
         let event = ListingRespelledEvent {
             listing_id: listing_id.to_string(),
             path: path.wire().into_owned(),
@@ -301,7 +301,7 @@ pub(crate) trait ListingEndEffects: Send + Sync {
     /// Records a failed listing into the MCP recent-errors ring.
     fn record_recent_error(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         volume_id: &VolumeId,
         path: &AppPath,
         message: &str,
@@ -340,7 +340,7 @@ pub(crate) struct AppListingEndEffects;
 impl ListingEndEffects for AppListingEndEffects {
     fn record_recent_error(
         &self,
-        listing_id: &str,
+        listing_id: &ListingId,
         volume_id: &VolumeId,
         path: &AppPath,
         message: &str,
@@ -418,7 +418,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
 
     /// A listing that landed in the cache: `listing-complete`, or the
     /// restricted-empty-root hint in its place.
-    fn complete(&self, listing_id: &str, end: Completed<'_>) {
+    fn complete(&self, listing_id: &ListingId, end: Completed<'_>) {
         // Restricted-empty hint: if the listing succeeded but the read found nothing AT
         // the volume root (a root holding only hidden items doesn't count: the read saw
         // it, so the pane says how many it hides), and the volume is one we know is commonly hidden by macOS TCC
@@ -469,7 +469,7 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
 
     /// A failed read: classified into a `listing-error`, with the app bookkeeping
     /// around it.
-    fn failed(&self, listing_id: &str, volume_id: &VolumeId, path: &AppPath, e: VolumeError) {
+    fn failed(&self, listing_id: &ListingId, volume_id: &VolumeId, path: &AppPath, e: VolumeError) {
         // A failed `.zip` browse gets the dedicated "this archive can't be
         // opened" copy only when the archive itself is the problem
         // ([`reads_as_unreadable_archive`]). A faulted read (a timeout, a cloud
@@ -587,25 +587,24 @@ struct Completed<'a> {
 
 impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<W, E> {
     fn opening(&self, id: &ListingId) {
-        self.wire.emit_opening(id.as_str());
+        self.wire.emit_opening(id);
     }
 
     fn stalled(&self, id: &ListingId, on: StalledOn, cloud_file: Option<&OnlineOnlyFile>) {
         let home = cloud_file.and_then(|_| dirs::home_dir());
         self.wire
-            .emit_stalled(stalled_event(id.as_str(), on, cloud_file, home.as_deref()));
+            .emit_stalled(stalled_event(id, on, cloud_file, home.as_deref()));
     }
 
     fn progress(&self, id: &ListingId, progress: ListingProgress) {
-        self.wire.emit_progress(id.as_str(), progress.entries(), progress.phase);
+        self.wire.emit_progress(id, progress.entries(), progress.phase);
     }
 
     fn read_complete(&self, id: &ListingId, total: usize) {
-        self.wire.emit_read_complete(id.as_str(), total);
+        self.wire.emit_read_complete(id, total);
     }
 
     fn finished(&self, id: &ListingId, end: ListingEnd) {
-        let listing_id = id.as_str();
         match end {
             ListingEnd::Complete {
                 volume_id,
@@ -620,7 +619,7 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
             } => {
                 let listed_path = stored_path.as_deref().unwrap_or(&path).to_owned();
                 self.complete(
-                    listing_id,
+                    id,
                     Completed {
                         volume_id: &volume_id,
                         listed_path: &listed_path,
@@ -639,21 +638,21 @@ impl<W: ListingWire, E: ListingEndEffects> ListingEvents for TauriListingEvents<
                 self.effects.clear_restricted(&path);
             }
             ListingEnd::Cancelled { path, .. } => {
-                self.wire.emit_cancelled(listing_id);
+                self.wire.emit_cancelled(id);
                 // A cancel clears the path from the restricted set exactly as a
                 // success does.
                 self.effects.clear_restricted(&path);
             }
-            ListingEnd::Failed { volume_id, path, error } => self.failed(listing_id, &volume_id, &path, error),
+            ListingEnd::Failed { volume_id, path, error } => self.failed(id, &volume_id, &path, error),
         }
     }
 
     fn diff(&self, id: &ListingId, batches: Vec<DirectoryDiffBatch>) {
-        self.wire.emit_diff(id.as_str(), batches);
+        self.wire.emit_diff(id, batches);
     }
 
     fn respelled(&self, id: &ListingId, path: &AppPath) {
-        self.wire.emit_respelled(id.as_str(), path);
+        self.wire.emit_respelled(id, path);
     }
 }
 
@@ -694,7 +693,7 @@ impl WireCollector {
 
 #[cfg(test)]
 impl ListingWire for std::sync::Arc<WireCollector> {
-    fn emit_opening(&self, _listing_id: &str) {
+    fn emit_opening(&self, _listing_id: &ListingId) {
         self.note("opening");
     }
     fn emit_stalled(&self, event: ListingStalledEvent) {
@@ -702,12 +701,12 @@ impl ListingWire for std::sync::Arc<WireCollector> {
         self.note("stalled");
         self.stalls.lock_ignore_poison().push(event);
     }
-    fn emit_progress(&self, _listing_id: &str, loaded_count: usize, phase: Option<ListingPhase>) {
+    fn emit_progress(&self, _listing_id: &ListingId, loaded_count: usize, phase: Option<ListingPhase>) {
         use cmdr_fs::ignore_poison::IgnorePoison;
         self.note("progress");
         self.progress.lock_ignore_poison().push((loaded_count, phase));
     }
-    fn emit_read_complete(&self, _listing_id: &str, _total_count: usize) {
+    fn emit_read_complete(&self, _listing_id: &ListingId, _total_count: usize) {
         self.note("read_complete");
     }
     fn emit_complete(&self, event: ListingCompleteEvent) {
@@ -726,13 +725,13 @@ impl ListingWire for std::sync::Arc<WireCollector> {
             .push((event.listing_id.clone(), event.error));
         self.error_parents.lock_ignore_poison().push(event.top_folder_parent);
     }
-    fn emit_cancelled(&self, _listing_id: &str) {
+    fn emit_cancelled(&self, _listing_id: &ListingId) {
         self.note("cancelled");
     }
-    fn emit_diff(&self, _listing_id: &str, _batches: Vec<DirectoryDiffBatch>) {
+    fn emit_diff(&self, _listing_id: &ListingId, _batches: Vec<DirectoryDiffBatch>) {
         self.note("diff");
     }
-    fn emit_respelled(&self, _listing_id: &str, _path: &AppPath) {
+    fn emit_respelled(&self, _listing_id: &ListingId, _path: &AppPath) {
         self.note("respelled");
     }
 }

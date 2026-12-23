@@ -15,7 +15,7 @@ use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::testing::unique_test_id;
-use cmdr_listing::testing::{TestListing, TestListingGuard};
+use cmdr_listing::testing::{TestListing, TestListingGuard, unique_listing_id};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
@@ -219,7 +219,7 @@ async fn a_read_slower_than_the_wait_still_finishes() {
     get_volume_manager().register(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
     let listing = insert_listing("refresh-listing-slow-read", &vid, path);
 
-    let result = refresh_listing_within(listing.id().to_string(), false, Duration::from_millis(50)).await;
+    let result = refresh_listing_within(listing.id().clone(), false, Duration::from_millis(50)).await;
 
     assert!(result.timed_out, "a read still running past the wait reports timed_out");
     assert_eq!(vol.completed_reads(), 0, "the read is still stalled at this point");
@@ -238,9 +238,9 @@ async fn a_read_slower_than_the_wait_still_finishes() {
 /// suppress that path or panic; we just assert the call completes cleanly.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn refresh_listing_falls_through_on_missing_listing() {
-    let lid = unique_test_id("refresh-listing-missing");
+    let lid = unique_listing_id("refresh-listing-missing");
     // No insert_listing call; no register call.
-    let result = refresh_listing(lid, false).await;
+    let result = refresh_listing(lid.to_string(), false).await;
     assert!(
         !result.timed_out,
         "missing listing should resolve quickly without timeout"

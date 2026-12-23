@@ -26,7 +26,7 @@ use cmdr_smb::volume::ConnectionState;
 #[ignore = "Requires Docker SMB containers (./apps/desktop/test/smb-servers/start.sh)"]
 async fn smb_integration_pane_close_does_not_kill_index_watcher() {
     use crate::listing_host::listings;
-    use cmdr_listing::ListingId;
+    use cmdr_listing::testing::test_listing_id;
 
     let vol = make_docker_volume().await;
     assert_eq!(vol.session_state(), ConnectionState::Direct);
@@ -39,8 +39,8 @@ async fn smb_integration_pane_close_does_not_kill_index_watcher() {
     // Simulate a pane closing its listing. Even for listing ids that were never
     // registered, this exercises the close path; the point is that NOTHING in it
     // cancels the volume-scoped SMB watcher.
-    listings().end(&ListingId::new("some-pane-listing-id"));
-    listings().end(&ListingId::new("another-pane-listing-id"));
+    listings().end(&test_listing_id("some-pane-listing-id"));
+    listings().end(&test_listing_id("another-pane-listing-id"));
 
     assert_eq!(
         vol.listing_watch_coverage(app_path!("/")),

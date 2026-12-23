@@ -326,7 +326,7 @@ async fn folder_size_counting_skips_the_row_unless_asked_for_it() {
         .overlay_rows(added)
         .insert(crate::listing_host::listings(), "restic_count_plan");
 
-    let planned: Vec<String> = plan(listing.id().as_str(), true, None, |_| false)
+    let planned: Vec<String> = plan(listing.id(), true, None, |_| false)
         .expect("cached")
         .folders
         .into_iter()
@@ -335,6 +335,6 @@ async fn folder_size_counting_skips_the_row_unless_asked_for_it() {
     assert!(planned.iter().any(|path| path.ends_with("/snapshots")), "{planned:?}");
     assert!(!planned.contains(&row), "{planned:?}");
 
-    let asked = plan(listing.id().as_str(), true, Some(std::slice::from_ref(&row)), |_| false).expect("cached");
+    let asked = plan(listing.id(), true, Some(std::slice::from_ref(&row)), |_| false).expect("cached");
     assert_eq!(asked.folders.len(), 1, "Space on the row counts it");
 }

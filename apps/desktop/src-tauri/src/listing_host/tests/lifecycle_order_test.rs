@@ -43,7 +43,7 @@ async fn stream(listing_id: &ListingId, volume_id: &str, path: &Path) {
 }
 
 /// Whether a watch is registered for `listing_id`.
-fn is_watching(listing_id: &str) -> bool {
+fn is_watching(listing_id: &ListingId) -> bool {
     WATCHER_MANAGER.read_ignore_poison().watches.contains_key(listing_id)
 }
 
@@ -76,7 +76,7 @@ async fn a_streamed_listing_arms_its_watch_in_the_test_binary() {
     stream(listing.id(), &volume_id, &scratch).await;
 
     wait_until_async(ARMS_WITHIN, "the streamed listing to arm its watch", || {
-        is_watching(listing.id().as_str())
+        is_watching(listing.id())
     })
     .await;
     drop(listing);
@@ -93,21 +93,21 @@ async fn the_watch_disarms_after_the_listing_left_the_cache() {
     let listing = TestListingGuard::adopt(listings(), unique_listing_id("disarm-order"));
     stream(listing.id(), &volume_id, &scratch).await;
     wait_until_async(ARMS_WITHIN, "the streamed listing to arm its watch", || {
-        is_watching(listing.id().as_str())
+        is_watching(listing.id())
     })
     .await;
-    record_lifecycle_of(listing.id().as_str());
-    record_disarms_of(listing.id().as_str());
+    record_lifecycle_of(listing.id());
+    record_disarms_of(listing.id());
 
     listings().end(listing.id());
 
     assert_eq!(
-        disarms_of(listing.id().as_str()),
+        disarms_of(listing.id()),
         [false],
         "the disarm saw the listing gone from the cache"
     );
     assert_eq!(
-        heard(listing.id().as_str()),
+        heard(listing.id()),
         [Heard::Closed {
             cached: false,
             watching: false

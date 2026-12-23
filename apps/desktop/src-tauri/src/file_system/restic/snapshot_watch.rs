@@ -109,7 +109,7 @@ enum Stream {
 struct State {
     /// The repo each open root listing holds, keyed by listing id so a close
     /// gives back exactly what its open took.
-    holds: HashMap<String, RepoKey>,
+    holds: HashMap<ListingId, RepoKey>,
     watches: HashMap<RepoKey, Watch>,
     next_epoch: u64,
 }
@@ -134,7 +134,7 @@ impl ListingObserver for SnapshotWatch {
             return;
         };
         hold(
-            opened.id.as_str(),
+            opened.id,
             RepoKey {
                 volume_id: opened.volume_id.clone(),
                 repo_root,
@@ -143,12 +143,12 @@ impl ListingObserver for SnapshotWatch {
         // A close can race the open and reach every observer first; then
         // nobody would ever give this hold back.
         if !opened.still_open() {
-            release(opened.id.as_str());
+            release(opened.id);
         }
     }
 
     fn listing_closed(&self, id: &ListingId) {
-        release(id.as_str());
+        release(id);
     }
 }
 
@@ -207,12 +207,12 @@ pub(crate) fn directory_changed(volume_id: &VolumeId, parent_path: &AppPath, cha
 }
 
 /// Takes a hold on `key` for `listing_id`, arming the watch with the first.
-fn hold(listing_id: &str, key: RepoKey) {
+fn hold(listing_id: &ListingId, key: RepoKey) {
     let arm = {
         let mut state = STATE.lock_ignore_poison();
         // A listing id is a fresh UUID per open, so a second hold under one
         // isn't something that happens; giving it back keeps the count honest.
-        if let Some(previous) = state.holds.insert(listing_id.to_string(), key.clone()) {
+        if let Some(previous) = state.holds.insert(listing_id.clone(), key.clone()) {
             drop_hold(&mut state, &previous);
         }
         if let Some(watch) = state.watches.get_mut(&key) {
@@ -245,7 +245,7 @@ fn hold(listing_id: &str, key: RepoKey) {
 
 /// Gives back what `listing_id` held. Idempotent: the open's reconcile and the
 /// close both call it, and the map removal decides which one releases.
-fn release(listing_id: &str) {
+fn release(listing_id: &ListingId) {
     let gone = {
         let mut state = STATE.lock_ignore_poison();
         let Some(key) = state.holds.remove(listing_id) else {

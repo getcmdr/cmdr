@@ -112,8 +112,8 @@ pub struct FactsRequest {
     pub can_share: bool,
     /// Whether the menu shows the tag colors, so their applied state is worth reading.
     pub can_tag: bool,
-    /// The pane's listing, whose volume stores the rows' tags. Empty for a search hit.
-    pub listing_id: String,
+    /// The pane's listing, whose volume stores the rows' tags. `None` for a search hit.
+    pub listing_id: Option<cmdr_listing::ListingId>,
 }
 
 impl FactsRequest {
@@ -543,7 +543,7 @@ mod tests {
             is_icloud_drive,
             can_share: rows_are_os_paths,
             can_tag: rows_are_os_paths,
-            listing_id: String::new(),
+            listing_id: None,
         };
         // A folder inside an archive: no Open with, no Share, no tag colors, no eviction pair.
         assert_eq!(

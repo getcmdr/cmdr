@@ -22,12 +22,11 @@ const MAX_SUGGESTIONS: usize = 5;
 const SUGGESTION_SYSTEM_PROMPT: &str = "You are a pattern-matching assistant. Carefully observe the style, language, and formatting of existing items, then generate new items that match exactly. Output only what is requested, no formatting or explanation.";
 
 /// Gets filenames from the listing cache (up to MAX_CONTEXT_ENTRIES).
-fn get_file_names(listing_id: &str, include_hidden: bool) -> Vec<String> {
+fn get_file_names(listing_id: &ListingId, include_hidden: bool) -> Vec<String> {
     let mut names = Vec::new();
     let listings = crate::listing_host::listings();
-    let id = ListingId::new(listing_id);
     for i in 0..MAX_CONTEXT_ENTRIES {
-        match listings.file_at(&id, i, include_hidden) {
+        match listings.file_at(listing_id, i, include_hidden) {
             Ok(Some(entry)) => names.push(entry.listed_name().into_owned()),
             _ => break,
         }
@@ -221,7 +220,7 @@ pub async fn stream_folder_suggestions(
         return Ok(());
     };
 
-    let file_names = get_file_names(&listing_id, include_hidden);
+    let file_names = get_file_names(&ListingId::from_wire(listing_id), include_hidden);
     let prompt = build_prompt(&current_path, &file_names);
     log::debug!(
         "AI suggestions stream: opening stream with {} files in context",

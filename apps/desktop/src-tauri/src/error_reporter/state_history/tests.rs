@@ -1,6 +1,7 @@
 //! Ring, throttle, and report-transform tests for the state history.
 use super::*;
 use crate::redact::RedactionContext;
+use cmdr_listing::testing::test_listing_id;
 use cmdr_operations::{LifecycleStatus, WriteOperationPhase, WriteOperationType};
 use jiff::Timestamp;
 use std::time::{Duration, Instant};
@@ -232,7 +233,7 @@ fn report_transform_tokenizes_volumes_and_listing_failures_and_keeps_typed_facts
 fn a_captured_listing_failure_keeps_the_variant_and_drops_the_message_and_path_fields() {
     let failure = RecentListingError {
         at_unix_ms: 1_800_000_000_000,
-        listing_id: "listing-1".to_string(),
+        listing_id: test_listing_id("listing-1"),
         volume_id: "not-a-registered-volume".to_string(),
         path: RAW_PATH.to_string(),
         message: "PRIVATE-OS-PROSE".to_string(),
@@ -256,7 +257,7 @@ fn report_times_keep_their_bytes() {
     let failure_at = |at_unix_ms: u64| {
         capture_listing_failure(&RecentListingError {
             at_unix_ms,
-            listing_id: "listing-1".to_string(),
+            listing_id: test_listing_id("listing-1"),
             volume_id: "not-a-registered-volume".to_string(),
             path: RAW_PATH.to_string(),
             message: String::new(),
