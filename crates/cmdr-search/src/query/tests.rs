@@ -459,6 +459,21 @@ fn a_windows_scope_reads_as_app_paths() {
     assert_eq!(scope.exclude_patterns, ["D:/src/target", "node_modules", "*.tmp"]);
 }
 
+/// Spaces, a drive letter alone, a share alone, and a quoted share, each one part of its own. A
+/// drive or share root keeps its separator, as the grammar spells a root.
+#[test]
+fn a_windows_scope_reads_drives_shares_and_spaces() {
+    assert_eq!(windows_includes("C:, d:, E:/"), ["C:/", "D:/", "E:/"]);
+    assert_eq!(
+        windows_includes(r"  C:\Program Files\My App  "),
+        ["C:/Program Files/My App"]
+    );
+    assert_eq!(
+        windows_includes(r#"\\testnas.local\share, "\\testnas.local\my share\a, b\""#),
+        ["//testnas.local/share/", "//testnas.local/my share/a, b"]
+    );
+}
+
 /// A `..` isn't the parser's to fold: past a link it names another folder, so whoever asks the
 /// disk (the MCP path door, `realpath`) has to see it.
 #[test]
@@ -489,6 +504,16 @@ fn a_plain_windows_value_needs_no_escaping() {
 /// macOS and Linux keep `\` as the escape it always was.
 #[test]
 fn a_posix_scope_still_escapes_with_a_backslash() {
+    // Text that would be a path on Windows is what it always was here.
+    let drives = parse_scope(
+        r#"C:/a, "/tmp/it's\b", //nas/x/, /tmp/a/../b/"#,
+        None,
+        PathFlavor::Posix,
+    );
+    assert_eq!(
+        drives.include_paths,
+        ["C:/a", r"/tmp/it's\b", "//nas/x/", "/tmp/a/../b/"]
+    );
     let scope = parse_scope(r"/tmp/My\ Folder, /tmp/a\\b", None, PathFlavor::Posix);
     assert_eq!(scope.include_paths, ["/tmp/My Folder", r"/tmp/a\b"]);
 }

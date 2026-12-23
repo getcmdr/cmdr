@@ -308,6 +308,8 @@ describe('the folder several items go into', () => {
     onTestFinished(withPlatform('macos'))
     expect(folder('/tmp/a\\b/')).toEqual({ volumeId: 'root', path: '/tmp/a\\b/' })
     expect(folder('/Volumes/USB/x')).toEqual({ volumeId: 'root', path: '/Volumes/USB/x' })
+    expect(folder('C:/x')).toEqual({ volumeId: 'root', path: 'C:/x' })
+    expect(folder('//nas/share')).toEqual({ volumeId: 'root', path: '//nas/share' })
   })
 })
 
