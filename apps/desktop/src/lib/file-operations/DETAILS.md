@@ -251,9 +251,10 @@ catalog keys.
 - **A speed describes a transfer that's moving; a time left describes the work that's left**, and the OPERATION'S
   SESSION decides both (`operation-session/DETAILS.md` § "Read surface"): a caller feeds the readout
   `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`. The two rates go `null` while a person is
-  deciding (a pause, an unanswered clash) and those cells empty rather than freezing a stale number; the ETA stays,
-  because the backend keeps human-wait time out of its rate window. ❌ Don't reinstate the judgement per surface: the
-  dialog once counted down "58s left" over a paused copy whose queue row showed nothing.
+  deciding (a pause, an unanswered clash) or a dropped server is on its way back, and those cells empty rather than
+  freezing a stale number; the ETA stays, because the backend keeps human-wait time out of its rate window. ❌ Don't
+  reinstate the judgement per surface: the dialog once counted down "58s left" over a paused copy whose queue row showed
+  nothing.
 - **A compression phase boundary starts a new estimate.** Source compression and remote transfer have unrelated byte
   totals, and finalization has no denominator. The operation session resets its smoother on every phase change;
   finishing phases render a spinner plus phase copy and retain neither bars nor a stale ETA.

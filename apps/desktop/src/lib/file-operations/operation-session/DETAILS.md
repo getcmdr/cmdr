@@ -281,10 +281,10 @@ alone cannot tell you.
   has written nothing, so Rollback makes no sense for it).
 - `bytesPerSecondDisplay` / `filesPerSecondDisplay` / `etaSecondsDisplay`: the numbers a view is allowed to print. The
   backend's rates, and its ETA through this session's smoother. The two RATES answer `null` while a person is deciding
-  something, because a parked operation emits no further ticks and its last measured speed sits there describing a
-  transfer that has stopped: "1905 files/s" over a frozen copy is a number nobody can stand behind (`AGENTS.md`
-  principle 2: honest progress and ETA). The ETA is a different claim and STAYS: "58s left" is what remains once the
-  person is done, which is exactly what they want while they decide, and the backend keeps it true by excluding
+  something, or a dropped server is on its way back (`waitingOn: 'reconnecting'`), because the last measured speed sits
+  there describing a transfer that has stopped: "1905 files/s" over a frozen copy is a number nobody can stand behind
+  (`AGENTS.md` principle 2: honest progress and ETA). The ETA is a different claim and STAYS: "58s left" is what remains
+  once the person is done, which is exactly what they want while they decide, and the backend keeps it true by excluding
   human-wait time from the rate window (`crates/cmdr-operations/src/human_wait.rs`). Deciding all this here rather than
   per-surface is what keeps the dialog, the queue row, and the corner chip saying the same thing: they showed different
   answers to the same paused copy once. Every view renders these three, never `progress.bytesPerSecond` /

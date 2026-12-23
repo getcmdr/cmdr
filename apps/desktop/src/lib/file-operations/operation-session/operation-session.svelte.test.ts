@@ -560,6 +560,54 @@ describe('derived read state', () => {
     dispose()
   })
 
+  it('drops the speed but keeps the countdown while a dropped server is on its way back', () => {
+    const { fanout, session, dispose } = harness()
+
+    // The backend ticks through this wait with its last measured rate, so "Waiting for trips to come
+    // back…" stood beside "99 MB/s" for as long as the server was away.
+    fanout._testEmit({ kind: 'snapshot', operations: [snapshot('a', 'running')] })
+    fanout._testEmit({
+      kind: 'progress',
+      event: progress('a', {
+        bytesPerSecond: 4096,
+        filesPerSecond: 1905,
+        etaSeconds: 58,
+        activity: {
+          inFlight: 1,
+          stillForSeconds: 0,
+          waitingOn: 'reconnecting',
+          openingSource: false,
+          sourceInboundBytesPerSecond: null,
+          reconnectingVolume: 'trips',
+        },
+      }),
+    })
+
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    expect(session.filesPerSecondDisplay).toBeNull()
+    expect(session.etaSecondsDisplay).toBe(58)
+
+    // Canceled while it waits: the "Canceling…" window has no speed to show either.
+    fanout._testEmit({
+      kind: 'cancelled',
+      event: {
+        operationId: 'a',
+        operationType: 'copy',
+        filesProcessed: 0,
+        rollback: {
+          outcome: 'notRolledBack',
+          reversed: 0,
+          skips: [],
+          stagedLeftovers: [],
+          originalsStillInPlace: null,
+          recovered: [],
+        },
+      },
+    })
+    expect(session.bytesPerSecondDisplay).toBeNull()
+    dispose()
+  })
+
   it('keeps showing the speed through a wait on a slow device, which IS the transfer', () => {
     const { fanout, session, dispose } = harness()
 

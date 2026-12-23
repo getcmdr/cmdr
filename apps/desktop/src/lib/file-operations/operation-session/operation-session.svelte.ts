@@ -96,8 +96,8 @@ export interface OperationSession extends OperationSessionCommands {
   /** The latest tick's numbers, branded. `null` before the first tick. */
   readonly readout: TransferReadout | null
   /** The speed to DISPLAY: the backend's byte rate, or `null` while a person is
-   *  deciding something (a pause, an unanswered clash), where the last measured
-   *  rate describes a transfer that has stopped. Every view renders this, never
+   *  deciding something (a pause, an unanswered clash) or a dropped server is on
+   *  its way back, where the last measured rate describes a transfer that has stopped. Every view renders this, never
    *  `progress.bytesPerSecond`. */
   readonly bytesPerSecondDisplay: BytesPerSecond | null
   /** The file rate to DISPLAY, on the same terms as
@@ -250,6 +250,13 @@ export function createOperationSession(operationId: string, fanout: OperationEve
    *  render normally rather than blanking a running transfer. */
   function awaitingHuman(): boolean {
     return snapshot?.status === 'paused' || awaitingAnswer()
+  }
+
+  /** Whether nothing can move right now: a person is deciding, or a server that dropped is on
+   *  its way back. A SLOW device isn't this: its waits are part of the transfer. Canceling
+   *  such a wait sends no further tick, so an ended operation still has no speed. */
+  function standingStill(): boolean {
+    return awaitingHuman() || progress?.activity?.waitingOn === 'reconnecting'
   }
 
   /** The narrower half of `awaitingHuman`: the operation is parked on a clash
@@ -427,10 +434,10 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       return readout
     },
     get bytesPerSecondDisplay(): BytesPerSecond | null {
-      return awaitingHuman() ? null : (readout?.bytesPerSecond ?? null)
+      return standingStill() ? null : (readout?.bytesPerSecond ?? null)
     },
     get filesPerSecondDisplay(): number | null {
-      return awaitingHuman() ? null : (progress?.filesPerSecond ?? null)
+      return standingStill() ? null : (progress?.filesPerSecond ?? null)
     },
     get etaSecondsDisplay(): Seconds | null {
       return etaSecondsDisplay
