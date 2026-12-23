@@ -66,7 +66,7 @@ export async function makeZipInstead(): Promise<void> {
 }
 
 /** Ends the compress through the ordinary cancel, which also drops its parked question on the
- *  backend. Nothing was packed yet. */
+ *  backend, and with it anything already packed (it can ask partway). */
 export async function cancelUnopenableArchivePrompt(): Promise<void> {
   await host.answer('cancel', cancelOperation)
 }

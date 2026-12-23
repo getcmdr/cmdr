@@ -1781,7 +1781,7 @@
   },
   "fileOperations.unopenableArchive.title": "Make this archive anyway?",
   "@fileOperations.unopenableArchive.title": {
-    "description": "Title of a question that appears after the user starts a compress (making a zip or a 7z) and Cmdr finds that the archive would be too big for Cmdr itself to open later. Another app may well open it, so the user decides. Nothing has been compressed yet. The button that says yes is fileOperations.unopenableArchive.makeAnyway: keep the two consistent."
+    "description": "Title of a question that appears after the user starts a compress (making a zip or a 7z) and Cmdr finds that the archive would be too big for Cmdr itself to open later. Another app may well open it, so the user decides. It nearly always appears before anything is compressed, and rarely partway through. The button that says yes is fileOperations.unopenableArchive.makeAnyway: keep the two consistent."
   },
   "fileOperations.unopenableArchive.message": "Cmdr couldn’t open this archive afterwards, though other apps may.",
   "@fileOperations.unopenableArchive.message": {

@@ -37,7 +37,7 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
       }
     // The limit itself, so the person can tell how far over they are and split
     // the selection to fit. Only the item count isn't a size, and the sizes are
-    // round ones, rounded down in either kind of unit so "more than" stays true.
+    // round ones, which round down in either kind of unit, so "more than" stays true.
     case 'archive_too_big_to_open':
       return {
         title: w('archiveTooBigToOpen.title'),

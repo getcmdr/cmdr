@@ -1,12 +1,12 @@
 <script lang="ts">
     /**
-     * The question a compress asks, before it packs anything, when Cmdr couldn't open its archive
-     * afterwards: "Make this archive anyway?", with Make it anyway and Cancel, and for a 7z whose
+     * The question a compress asks when Cmdr couldn't open its archive afterwards, before it packs
+     * anything (or partway, when files gained tags meanwhile): "Make this archive anyway?", with Make it anyway and Cancel, and for a 7z whose
      * items fit a zip, Make a zip.
      *
      * Presentational: `unopenable-archive.svelte.ts` owns the question and the answers, and
      * `UnopenableArchivePrompt.svelte` binds the two. Return and Escape both take the safe way
-     * out, which costs nothing: no file was packed yet.
+     * out: every original stays, and at most the packing so far is lost.
      */
     import ModalDialog from '#lib/ui/ModalDialog.svelte'
     import Button from '#lib/ui/Button.svelte'
