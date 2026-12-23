@@ -121,6 +121,11 @@ CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no deskto
 - A file and a folder with a named stream, moved into an existing zip, and compressed with "Move into the archive" where
   the Recycle Bin is off: both stay, their neighbors go, and the toast counts two (#2311, #2320). On a FAT32 stick,
   plain files still go.
+- Which streams ordinary files hold: `Get-ChildItem -Recurse | Get-Item -Stream *` over Downloads, a OneDrive folder, a
+  Dropbox folder, a folder of photos, and a few plain folders. Any name on most files that isn't in
+  `cmdr_fs::extra_streams::is_windows_own` leaves most originals behind on a move into a zip or onto a stick. Dropbox's
+  `com.dropbox.attributes` is one to look for.
+- The line on screen for less than a second when Enter comes: the original stays. After a second it goes.
 - `notes.` beside `notes`, `spaced ` (trailing space), and `aux.txt`, made through `\\?\`: copy, move, rename, delete,
   and undo in the running app, on `C:` and on an SMB share. To a stick, Cmdr asks (Skip, Skip all, or Stop).
 - The Recycle Bin on `notes.`: it stays, `notes` stays, and the dialog offers renaming or a permanent delete.
