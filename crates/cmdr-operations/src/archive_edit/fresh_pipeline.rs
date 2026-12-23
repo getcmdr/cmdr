@@ -19,7 +19,9 @@ use super::fresh_7z::{SevenZOptions, produce_7z};
 use super::fresh_plan::{FreshPlan, RemoteFeed};
 use super::fresh_rows::CompressRows;
 use super::fresh_validate::ReadBack;
-use super::fresh_zip::{FreshZipCancellation, FreshZipError, FreshZipProgressObserver, spawn_fresh_zip_with_progress};
+use super::fresh_zip::{
+    FreshZipCancellation, FreshZipError, FreshZipProgressObserver, HeldXattrs, spawn_fresh_zip_with_progress,
+};
 use super::outage_wait::StepError;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{StreamLength, StreamWriteProgress, Volume, VolumeError, WriteMode};
@@ -40,6 +42,10 @@ pub(super) struct PipelineEnd {
 /// joins every participant: the writer, the producer thread, and the remote
 /// feed task. The feed and the producer's join run on `runtime` (the
 /// engine's). The plan stays the caller's, for another run.
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one run of the pipeline: its plan, both ends, and what every run shares"
+)]
 pub(super) async fn produce_into(
     runtime: &Handle,
     plan: &FreshPlan,
@@ -48,10 +54,11 @@ pub(super) async fn produce_into(
     settings: &CompressSettings,
     progress: FreshZipProgressObserver,
     cancellation: FreshZipCancellation,
+    held: Option<HeldXattrs>,
 ) -> PipelineEnd {
     let source_volume = Arc::clone(&plan.source_volume);
     let (entries, remote_feeds) = plan.bridged();
-    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone()) {
+    let output = match spawn_fresh_zip_with_progress(entries, settings, Some(progress), cancellation.clone(), held) {
         Ok(output) => output,
         Err(error) => {
             return PipelineEnd {
@@ -251,6 +258,9 @@ pub(super) struct ProducerRuns {
     /// The level and password every run writes with. The password is shared,
     /// ❌ never moved out: a run a dropped share cut off runs again.
     pub(super) settings: CompressSettings,
+    /// Where a zip's producer notes the xattrs its sidecars hold, when the compress moves its
+    /// sources.
+    pub(super) held: Option<HeldXattrs>,
 }
 
 impl ProducerRuns {
@@ -343,6 +353,7 @@ impl ProducerRuns {
             &self.settings,
             progress,
             cancellation,
+            self.held.clone(),
         )
         .await
     }
@@ -351,19 +362,30 @@ impl ProducerRuns {
 /// A pipeline run that didn't finish, as a step's failure: its causal failure
 /// (`prefer_pipeline_error`), carrying the volume error behind it when there
 /// is one, the remote source's own or the destination write's, for the
-/// compress's outage wait.
-pub(super) fn pipeline_failure(end: PipelineEnd, path: &AppPath, state: &WriteOperationState) -> StepError {
+/// compress's outage wait. `path` is the archive being written; a failure that
+/// is a source's own names that source, out of `plan`.
+pub(super) fn pipeline_failure(
+    end: PipelineEnd,
+    plan: &FreshPlan,
+    path: &AppPath,
+    state: &WriteOperationState,
+) -> StepError {
     let PipelineEnd {
         written,
         produced,
         source_fault,
     } = end;
     let fault = match (&produced, &written) {
-        (Err(error), _) if !is_derivative(error) => source_fault,
+        (Err(error), _) if !is_derivative(error) => source_fault.clone(),
         (_, Err(error)) if !matches!(error, VolumeError::Cancelled(_)) => Some(error.clone()),
         _ => None,
     };
-    let otherwise = prefer_pipeline_error(written, produced, path, operation_cancelled(state));
+    let produced = produced.map_err(|error| ProducerFailure {
+        // Read off the volume's typed error: the producer's only words it.
+        source_changed: matches!(source_fault, Some(VolumeError::SourceChanged(_))),
+        error,
+    });
+    let otherwise = prefer_pipeline_error(written, produced, plan, path, operation_cancelled(state));
     match fault {
         Some(error) => StepError::fault(error, otherwise),
         None => StepError::Ended(otherwise),
@@ -376,6 +398,13 @@ pub(super) fn operation_cancelled(state: &WriteOperationState) -> bool {
     state.intent().is_cancelled()
 }
 
+/// Why the producer stopped, and whether its source volume says that's because
+/// the file changed.
+struct ProducerFailure {
+    error: FreshZipError,
+    source_changed: bool,
+}
+
 /// Names the CAUSAL failure of a pipeline that didn't finish. A genuine producer
 /// failure (source read, ZIP, count drift) wins, then a genuine destination
 /// failure. What's left is derivative: one side stopped because the other did.
@@ -383,12 +412,13 @@ pub(super) fn operation_cancelled(state: &WriteOperationState) -> bool {
 /// that quit early on its own is a write failure, never a silent user cancel.
 fn prefer_pipeline_error(
     writer: Result<u64, VolumeError>,
-    producer: Result<u64, FreshZipError>,
+    producer: Result<u64, ProducerFailure>,
+    plan: &FreshPlan,
     path: &AppPath,
     operation_cancelled: bool,
 ) -> EditError {
     match (writer, producer) {
-        (_, Err(error)) if !is_derivative(&error) => fresh_error(path, error),
+        (_, Err(failure)) if !is_derivative(&failure.error) => fresh_error(plan, path, failure),
         (Err(error), _) if !matches!(error, VolumeError::Cancelled(_)) => volume_write_error(path, error),
         _ if operation_cancelled => EditError::Cancelled,
         _ => EditError::Op(WriteOperationError::WriteError {
@@ -403,17 +433,44 @@ fn is_derivative(error: &FreshZipError) -> bool {
     matches!(error, FreshZipError::Cancelled | FreshZipError::OutputClosed)
 }
 
-fn fresh_error(path: &AppPath, error: FreshZipError) -> EditError {
-    match error {
-        FreshZipError::Source { entry, message } => EditError::Op(WriteOperationError::ReadError {
-            path: entry,
+/// The producer's own failure, on the item it's about: the source file for one
+/// that changed or couldn't be read, the archive for everything else.
+fn fresh_error(plan: &FreshPlan, path: &AppPath, failure: ProducerFailure) -> EditError {
+    EditError::Op(match failure.error {
+        FreshZipError::CountMismatch { entry, .. } => WriteOperationError::SourceChanged {
+            path: source_path_text(plan, entry),
+        },
+        FreshZipError::Source { entry, .. } if failure.source_changed => WriteOperationError::SourceChanged {
+            path: source_path_text(plan, entry),
+        },
+        FreshZipError::Source { entry, message } => WriteOperationError::ReadError {
+            path: source_path_text(plan, entry),
             message: message.into(),
-        }),
-        other => EditError::Op(WriteOperationError::WriteError {
+        },
+        // Cmdr's own machinery gave up, so neither end is to blame.
+        error @ (FreshZipError::SourceChannelClosed
+        | FreshZipError::WorkerStart(_)
+        | FreshZipError::ProducerPanicked) => WriteOperationError::IoError {
             path: failed_path_text(path),
-            message: format!("{other:?}").into(),
-        }),
-    }
+            message: format!("{error:?}").into(),
+        },
+        // `Cancelled` and `OutputClosed` are derivative, so they never get here.
+        error @ (FreshZipError::Zip(_) | FreshZipError::OutputClosed | FreshZipError::Cancelled) => {
+            WriteOperationError::WriteError {
+                path: failed_path_text(path),
+                message: format!("{error:?}").into(),
+            }
+        }
+    })
+}
+
+/// Where the source packed as `entry` lives. The producer knows an entry only by
+/// its name inside the archive, which is no place a person can look.
+fn source_path_text(plan: &FreshPlan, entry: String) -> String {
+    plan.entries
+        .iter()
+        .find(|planned| planned.name == entry)
+        .map_or(entry, |planned| failed_path_text(&planned.original))
 }
 
 pub(super) fn volume_write_error(path: &AppPath, error: VolumeError) -> EditError {

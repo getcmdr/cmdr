@@ -117,7 +117,7 @@ fn parse_in(source: &dyn ArchiveByteSource, local_zone: &TimeZone) -> Result<Vec
                 mode: recorded_permission_bits(&entry),
                 // A zip's xattrs live in `__MACOSX` sidecars, read on demand.
                 xattrs: Vec::new(),
-                sidecar_bytes: None,
+                sidecar_xattrs: None,
             };
             (raw, ZipHandle { entry })
         })

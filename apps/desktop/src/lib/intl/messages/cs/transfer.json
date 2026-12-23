@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Přesunuto do koše: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}} other {Přesunuto do koše: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
+  "transfer.trash": "{platform, select, windows {Přesunuto do koše: {countText} {count, plural, one {položka} few {položky} many {položky} other {položek}}} other {Přesunuto do koše: {countText} {count, plural, one {položka} few {položky} many {položky} other {položek}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Přesunuto do koše: {phrase}} other {Přesunuto do koše: {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Mazání dokončeno: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Zkomprimováno: {countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{count, plural, one {{countText} položka není} few {{countText} položky nejsou} many {{countText} položky není} other {{countText} položek není}} v archivu: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{countText} {count, plural, one {další} few {další} many {další} other {dalších}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr odkazy do archivů neukládá.} special {Cmdr speciální soubory do archivů neukládá.} other {Cmdr odkazy ani speciální soubory do archivů neukládá.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}} a {foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} foldersOnly {{foldersText} {folders, plural, one {složka} few {složky} many {složky} other {složek}}} other {{filesText} {files, plural, one {soubor} few {soubory} many {souboru} other {souborů}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: Cmdr nemohl zjistit, jestli se {count, plural, one {položka během přesunu změnila} few {položky během přesunu změnily} many {položky během přesunu změnily} other {položky během přesunu změnily}}.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} položka zůstává} few {{countText} položky zůstávají} many {{countText} položky zůstává} other {{countText} položek zůstává}} {scope, select, manyFolders {ve složce {folderName} a dalších zdrojových složkách} other {ve složce {folderName}}}: v archivu nejsou {count, plural, one {její} few {jejich} many {jejich} other {jejich}} značky nebo jiné atributy.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr nedostal potvrzení, že jsou kopie v umístění {volumeName} úplně zapsané. Pokud byl disk odpojen nebo selhává, zkontrolujte je, než se na ně budete spoléhat.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {Od posouzení se změnila {countText} položka.} few {Od posouzení se změnily {countText} položky.} many {Od posouzení se změnilo {countText} položky.} other {Od posouzení se změnilo {countText} položek.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr nemohl ověřit {countText} položku.} few {Cmdr nemohl ověřit {countText} položky.} many {Cmdr nemohl ověřit {countText} položky.} other {Cmdr nemohl ověřit {countText} položek.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} složka ještě obsahuje položky.} few {{countText} složky ještě obsahují položky.} many {{countText} složky ještě obsahuje položky.} other {{countText} složek ještě obsahuje položky.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli názvu, který cíl nedokáže uložit.} few {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} many {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} other {Cmdr přeskočil {countText} položek kvůli názvům, které cíl nedokáže uložit.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli symbolickému odkazu nebo speciálnímu souboru bez obsahu ke zkopírování.} few {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.} many {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.} other {Cmdr přeskočil {countText} položek kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli nefunkčnímu symbolickému odkazu.} few {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} many {Cmdr přeskočil {countText} položky kvůli nefunkčním symbolickým odkazům.} other {Cmdr přeskočil {countText} položek kvůli nefunkčním symbolickým odkazům.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "data vytvoření",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "data složek",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "další data z jiných aplikací (alternativní datové proudy)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

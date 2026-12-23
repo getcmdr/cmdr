@@ -1,4 +1,5 @@
 use super::*;
+use crate::testing::test_volume_id;
 use crate::volume::{VolumeScheme, smb_volume_id};
 
 /// The GUID paths, `subst` target, and share Windows 10 22H2 reported on the builder
@@ -18,10 +19,10 @@ fn share(unc: &str) -> WindowsVolumeIdentity {
 
 #[test]
 fn the_system_drive_is_root_whatever_its_guid() {
-    assert_eq!(windows_volume_id("C:/", &local(C_GUID), "C:/"), DEFAULT_VOLUME_ID);
+    assert_eq!(windows_volume_id("C:/", &local(C_GUID), "C:/"), root_volume_id());
     assert_eq!(
         windows_volume_id("c:/", &WindowsVolumeIdentity::Unnamed, "C:/"),
-        DEFAULT_VOLUME_ID
+        root_volume_id()
     );
 }
 
@@ -30,7 +31,7 @@ fn a_local_drive_keys_on_its_guid_so_another_letter_keeps_its_id() {
     let on_d = windows_volume_id("D:/", &local(D_GUID), "C:/");
     let on_f = windows_volume_id("F:/", &local(D_GUID), "C:/");
     assert_eq!(on_d, on_f, "the same disk on another letter is the same volume");
-    assert_eq!(VolumeScheme::of(&on_d), VolumeScheme::Local);
+    assert_eq!(VolumeScheme::of(on_d.as_str()), VolumeScheme::Local);
     assert_eq!(
         on_d,
         local_volume_id(Some("caa3226d-b12e-447b-acbe-74d20a3f2a83"), "D:/")
@@ -61,7 +62,7 @@ fn a_mapped_drive_its_unc_root_and_the_direct_share_are_one_volume() {
     let unc = windows_volume_id("//testnas.local/media/", &share("//testnas.local/media/"), "C:/");
     assert_eq!(mapped, unc);
     assert_eq!(mapped, smb_volume_id("testnas.local", 445, "media"));
-    assert_eq!(VolumeScheme::of(&mapped), VolumeScheme::Smb);
+    assert_eq!(VolumeScheme::of(mapped.as_str()), VolumeScheme::Smb);
 }
 
 /// #1481: `net use W: \\localhost\C$\Users\Admin\w1481` maps a folder below the share, so `W:/`
@@ -73,7 +74,7 @@ fn a_mapped_folder_below_a_share_is_a_volume_of_its_own() {
     let whole = windows_volume_id("Z:/", &share(r"\\testnas.local\Media"), "C:/");
     let folder = windows_volume_id("W:/", &share(r"\\testnas.local\Media\photos\2026"), "C:/");
     assert_ne!(folder, whole, "a folder below the share isn't the share");
-    assert_eq!(VolumeScheme::of(&folder), VolumeScheme::Smb);
+    assert_eq!(VolumeScheme::of(folder.as_str()), VolumeScheme::Smb);
     assert_eq!(
         folder,
         smb_folder_volume_id("testnas.local", 445, "media", "photos/2026")
@@ -253,7 +254,7 @@ fn a_subst_target_reads_as_an_app_path() {
 fn drive(root: &str, kind: WindowsDriveKind, label: Option<&str>) -> WindowsDrive {
     WindowsDrive {
         root: root.to_string(),
-        id: format!("id-{root}"),
+        id: test_volume_id(&format!("id-{root}")),
         kind,
         label: label.map(str::to_string),
         share_root: None,

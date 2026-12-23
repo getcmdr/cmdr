@@ -59,6 +59,14 @@ describe('barFraction', () => {
     expect(barFraction(file(), 'files')).toBeCloseTo(0.25)
   })
 
+  it('holds short of full while the row is at work, like the bars above the tree', () => {
+    const nearlyThere = { bytesDone: 7_400_000, bytesTotal: 7_415_000, filesDone: 4, filesTotal: 13 }
+    expect(barFraction(folder(nearlyThere), 'bytes')).toBe(0.99)
+    expect(barFraction(folder({ ...nearlyThere, state: 'done' }), 'bytes')).toBeCloseTo(0.998)
+    // Every byte copied, but the file isn't in place yet.
+    expect(barFraction(file({ bytesDone: 4_000_000 }), 'bytes')).toBe(0.99)
+  })
+
   it('reads an empty total as done once the row settled, and as nothing before', () => {
     expect(barFraction(file({ bytesDone: 0, bytesTotal: 0, state: 'done' }), 'bytes')).toBe(1)
     expect(barFraction(file({ bytesDone: 0, bytesTotal: 0, state: 'active' }), 'bytes')).toBe(0)

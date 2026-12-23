@@ -41,6 +41,9 @@ pub struct RollbackUnit<P = AppPathBuf> {
     pub size: Option<i64>,
     /// The mtime snapshot the reversal verifies against.
     pub mtime: Option<i64>,
+    /// The original's own mtime as the copy read it, when that was recorded. Undoing a copy
+    /// checks the original against it before it deletes the copy.
+    pub source_mtime: Option<i64>,
     /// Whether landing it replaced an existing entry.
     pub overwrote: bool,
     /// What happened to the item.
@@ -79,6 +82,7 @@ impl<P> RollbackUnit<P> {
             dest_path,
             size,
             mtime,
+            source_mtime,
             overwrote,
             outcome,
             rollback_skip_reason,
@@ -95,6 +99,7 @@ impl<P> RollbackUnit<P> {
             dest_path: dest_path.map(f),
             size,
             mtime,
+            source_mtime,
             overwrote,
             outcome,
             rollback_skip_reason,
@@ -115,6 +120,7 @@ impl<P> RollbackUnit<P> {
             dest_path,
             size: self.size,
             mtime: self.mtime,
+            source_mtime: self.source_mtime,
             overwrote: self.overwrote,
             outcome: self.outcome,
             rollback_skip_reason: self.rollback_skip_reason,
@@ -196,6 +202,7 @@ impl<'a> UnitReader<'a> {
             dest_path: None,
             size: item.size,
             mtime: item.mtime,
+            source_mtime: item.source_mtime,
             overwrote: item.overwrote,
             outcome: item.outcome,
             rollback_skip_reason: item.rollback_skip_reason,

@@ -88,6 +88,8 @@ const WATCHDOG_INTERVAL: Duration = Duration::from_secs(1);
 #[cfg(test)]
 mod convergence_tests;
 #[cfg(test)]
+mod dotted_names_tests;
+#[cfg(test)]
 mod heartbeat_tests;
 #[cfg(test)]
 mod live_emit_tests;
@@ -275,7 +277,8 @@ impl WalkPolicy {
 /// which is what makes the difference from its parent's the boundary signal.
 /// `None` where the OS can't name a device, so no walk ever cuts at a boundary there.
 fn device_of(path: &Path) -> Option<u64> {
-    std::fs::symlink_metadata(path)
+    cmdr_fs::dir_read::as_listed(path)
+        .symlink_metadata()
         .ok()
         .as_ref()
         .and_then(cmdr_fs::file_identity::device_of)

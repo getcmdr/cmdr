@@ -13,8 +13,8 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::tls::CertificatePrompt;
+use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_webdav::{UnattendedReconnect, WebdavConnectError, WebdavConnectionParams, WebdavVolume};
 
 use super::connect_wiring::{self, AttemptTable};
@@ -33,7 +33,7 @@ pub enum WebdavConnection {
     /// A live volume, registered under `volume_id`.
     Connected {
         /// The id every listing, tab, and index entry is filed under.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The server answered 401 to the credential offered. ❗ Retrying with the
     /// same secret can lock the account, so only a freshly typed one moves this
@@ -84,7 +84,7 @@ pub fn cancel_connect(attempt_id: &str) -> bool {
 
 /// Calls off every connect dialing `place`, for a move that took it to a new
 /// address (`server_move.rs`). Answers how many were running.
-pub fn cancel_dials_to(place: &str) -> usize {
+pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
@@ -264,7 +264,7 @@ pub async fn save_without_connecting(server: KnownWebdavServer) -> SavedServerOu
     let connected = server.endpoint().and_then(|(host, port)| {
         let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, &server.username);
         let live = manager
-            .get(&volume_id)
+            .get(volume_id.as_str())
             .filter(|volume| volume.as_any().is::<WebdavVolume>())?;
         Some((
             volume_id,
@@ -332,7 +332,7 @@ pub fn apply_auto_reconnect(url: &str, username: &str, on: bool) -> bool {
     };
     let volume_id = cmdr_fs::volume::webdav_volume_id(&host, port, username);
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    if let Some(live) = manager.get(&volume_id)
+    if let Some(live) = manager.get(volume_id.as_str())
         && let Some(webdav) = live.as_any().downcast_ref::<WebdavVolume>()
     {
         webdav.set_auto_reconnect(on);

@@ -5,7 +5,8 @@
 //! name lands as itself, which only Windows can't open. Verified on kernel 7.2.12
 //! (OrbStack), loop-mounting the `hdiutil` images in an Alpine container,
 //! 2026-11-18 (`docs/notes/windows-port/name-rules-on-a-mac-2026-11-18.md`).
-//! NTFS (`ntfs3`) is held to the same rules: untested, and refusing is the safe side.
+//! NTFS (`ntfs3`) is held to the same rules for an item's name, though that driver keeps a
+//! trailing period (`docs/notes/fat-folder-names-on-linux-2026-12-23.md`).
 
 use super::super::{LengthLimit, LengthUnit, NameTier, WindowsFormatTiers};
 

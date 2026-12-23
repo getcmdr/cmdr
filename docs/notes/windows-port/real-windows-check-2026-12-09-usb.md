@@ -56,7 +56,8 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - Pass: `tree` (three levels), a 64 MiB random file, a hidden + read-only file, and small files: "Copy complete: 9 files
   (0 skipped, 0 refused, 67.11 MB)" through `WindowsCopyFileEx`, about 3 MB/s on this stick. SHA-256 of the 64 MiB file
   equal; Hidden and ReadOnly kept; folder dates kept.
-- Fail: `ads.txt`, with a named stream `extra`, arrives with its main stream only, and nothing says so. #1841.
+- Fail: `ads.txt`, with a named stream `extra`, arrives with its main stream only, and nothing says so. #1841 (says so
+  since, before the copy and after it; not yet rechecked on a stick).
 - Seen: the copy dialog's destination field read `/t1` for a multi-item copy and `D:/t1/jlink` for one item, neither in
   Windows' own spelling (`D:\t1`).
 
@@ -72,7 +73,7 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - Pass (the naming dialog): "Folder names here can't end with a space or a period" for `trail.`, and ""CON" is reserved
   by Windows, so it can't be a folder name here" for `CON`, OK disabled.
 - Fail (a source named with a trailing period): `trailing-dot.` on NTFS (made through `\\?\`) lists fine but its copy
-  fails as `source_not_found`, "Couldn't find the file". #1842.
+  fails as `source_not_found`, "Couldn't find the file". #1842 (fixed since; not yet rechecked on a stick).
 - Seen: the New folder dialog, opened over MCP, came up with no focus in its field (three Tabs reached it); the eject
   question's ✕ crowds its two-line title. Both possibly from driving the window from a background task, not filed.
 
@@ -106,3 +107,17 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - FAT32: the stick wasn't reformatted (4 GiB file limit, FAT32's own name and time rules). It stays as it was: GPT, an
   APFS-type partition plus `CMDRX (D:)` exFAT, with the test files under `D:\t1` (not `CMDRTEST`).
 - A copy from the stick to `C:` (only moves went that way), and delete on the stick (no Recycle Bin there).
+
+## To recheck on a stick, since #1841 and #1842
+
+CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no desktop, and no share, so these are open:
+
+- A file with a named stream, and a downloaded one (`Zone.Identifier` only), to a real FAT32 and a real exFAT stick: the
+  dialog's yellow line names the first and stays away for the second; the completion note does the same. Then a move:
+  the line says that moving loses the extra data.
+- `notes.` beside `notes`, `spaced ` (trailing space), and `aux.txt`, made through `\\?\`: copy, move, rename, delete,
+  and undo in the running app, on `C:` and on an SMB share. To a stick, Cmdr asks (Skip, Skip all, or Stop).
+- The Recycle Bin on `notes.`: it stays, `notes` stays, and the dialog offers renaming or a permanent delete.
+- "Move into the archive" with `notes.` picked, saved again before saying yes: it stays.
+- An item whose path is past 259 characters, picked itself: copy, move, rename, and delete.
+- The same on ReFS (a Dev Drive), where nothing has run yet.

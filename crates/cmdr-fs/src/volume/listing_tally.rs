@@ -61,6 +61,17 @@ pub enum ListingPhase {
         /// The archive's size, when the outer archive records it.
         total_bytes: Option<u64>,
     },
+    /// Reading an archive's contents list, which every folder inside it needs first. For a
+    /// compressed tar that means the whole file.
+    ReadingArchive {
+        /// Bytes of the archive read so far.
+        done_bytes: u64,
+        /// The archive's size where the read goes through all of it (a compressed tar), so
+        /// it's where `done_bytes` ends. `None` for a format that reads its headers or its
+        /// own contents list alone, a sliver nobody can size ahead: "12 MB of 40 GB" would
+        /// promise a wait that never comes.
+        total_bytes: Option<u64>,
+    },
     /// Reading every row's Finder tags, which a pane sorted by Tags needs before it can
     /// show its rows in order. Counts rows, read so far and in all.
     ReadingTags {

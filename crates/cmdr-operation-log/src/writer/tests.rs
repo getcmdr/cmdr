@@ -40,6 +40,7 @@ fn file_item(seq: i64, src_dir: &str, name: &str, dst_dir: &str) -> JournalItem 
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -55,6 +56,7 @@ fn open_record_finalize_round_trips_one_operation() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op-1"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: Some("vol-1".to_string()),
@@ -84,6 +86,7 @@ fn open_record_finalize_round_trips_one_operation() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     writer
         .record_items(
@@ -182,6 +185,7 @@ fn finalize_counts_split_by_row_role() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op-trash"),
             kind: OpKind::Trash,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -209,6 +213,7 @@ fn finalize_counts_split_by_row_role() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     let leaf = |seq: i64, name: &str| JournalItem {
         seq,
@@ -227,6 +232,7 @@ fn finalize_counts_split_by_row_role() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     writer
         .record_items(
@@ -273,6 +279,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Move,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: Some("vol-2".to_string()),
@@ -301,6 +308,7 @@ fn rollback_units_page_streams_reverse_and_excludes_search_leaves() {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     };
     let leaf = JournalItem {
         row_role: RowRole::SearchOnly,
@@ -358,6 +366,7 @@ fn rollback_unit_keeps_the_exact_spelling_of_a_case_twin_folder() {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind: OpKind::Copy,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some("vol-1".to_string()),
                 dest_volume_id: Some("vol-1".to_string()),
@@ -397,6 +406,7 @@ fn set_rollback_state_and_item_outcomes_persist() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: Some("vol-1".to_string()),
@@ -497,6 +507,7 @@ fn reconcile_reads_find_rolling_back_ops_and_their_inverse() {
     let open = |op_id: &str, rolls_back: Option<String>| OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
@@ -545,6 +556,7 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Trash,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -562,6 +574,7 @@ fn a_recorded_dest_identity_round_trips_through_the_journal() {
         dest_identity: Some(landed),
         tags: None,
         attributes: None,
+        source_mtime: None,
         ..file_item(0, "/work", "a.pdf", "/.Trash")
     };
     writer
@@ -588,6 +601,7 @@ fn an_attributes_change_round_trips_and_a_damaged_one_reads_as_none() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Attributes,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -652,6 +666,7 @@ fn open_copy(writer: &OperationLogWriter, op_id: &str) {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: Some("vol-1".to_string()),

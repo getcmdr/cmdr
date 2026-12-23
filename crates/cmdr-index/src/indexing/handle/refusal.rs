@@ -29,6 +29,10 @@ pub enum DriveIndexRefusal {
     /// sign in (the FE reconnect/credentials flow) before indexing can start.
     #[error("a direct smb2 connection needs credentials")]
     CredentialsNeeded,
+    /// Indexing a share takes Cmdr's own direct connection, and a person switched
+    /// that off, for this share or for all of them. Nothing was dialed.
+    #[error("direct connections are switched off for the share")]
+    DirectConnectionOff,
     /// The share is registered but its smb2 session is `Disconnected`.
     /// Reconnect first.
     #[error("the smb2 session is disconnected")]

@@ -123,7 +123,7 @@ type verdict struct {
 	SelfSkipped []testID
 	// Flaky are unlisted tests that failed a try and passed on a retry: named loudly, never red, so a timing cell on a
 	// busy runner can't block a landing. Listed `fails` entries among them still count as failing.
-	Flaky []testID
+	Flaky []failure
 	// Ran and Failed count the run, for the summary.
 	Ran, Failed int
 	// OutOfScope counts the `fails` and `flaky` entries the run didn't cover, so it says nothing about them.
@@ -157,10 +157,10 @@ func judge(entries []listEntry, r report) verdict {
 			v.Regressions = append(v.Regressions, f)
 		}
 	}
-	for _, id := range r.Flaky {
-		failing[id] = true
-		if _, ok := listed[id]; !ok {
-			v.Flaky = append(v.Flaky, id)
+	for _, f := range r.Flaky {
+		failing[f.ID] = true
+		if _, ok := listed[f.ID]; !ok {
+			v.Flaky = append(v.Flaky, f)
 		}
 	}
 	v.judgeListed(entries, r, failing)
@@ -169,18 +169,34 @@ func judge(entries []listEntry, r report) verdict {
 			v.SelfSkipped = append(v.SelfSkipped, id)
 		}
 	}
-	sort.Slice(v.Regressions, func(i, j int) bool {
-		a, b := v.Regressions[i].ID, v.Regressions[j].ID
+	sortFailures(v.Regressions)
+	sortFailures(v.Flaky)
+	sortIDs(v.NowPassing)
+	sortIDs(v.Stale)
+	sortIDs(v.SelfSkipped)
+	return v
+}
+
+func sortFailures(failures []failure) {
+	sort.Slice(failures, func(i, j int) bool {
+		a, b := failures[i].ID, failures[j].ID
 		if a.Crate != b.Crate {
 			return a.Crate < b.Crate
 		}
 		return a.Test < b.Test
 	})
-	sortIDs(v.NowPassing)
-	sortIDs(v.Stale)
-	sortIDs(v.SelfSkipped)
-	sortIDs(v.Flaky)
-	return v
+}
+
+// causeOf is what went wrong, as `: <its first panic line>`, or nextest's own word for a failure with no panic.
+func causeOf(f failure) string {
+	line := firstPanic(f.Text)
+	if line == "" {
+		line = f.Said
+	}
+	if line == "" {
+		return ""
+	}
+	return ": " + line
 }
 
 // judgeListed sorts the listed tests the runner can cover: fixed, gone, or out of the run's scope.
@@ -270,29 +286,30 @@ func writeVerdict(w io.Writer, entries []listEntry, v verdict) {
 		}
 		fmt.Fprintln(w)
 	}
-	section("Passed on a retry", "Green, but each failed a try first: a race or a timing cap a busy runner reaches. Fix it, or list it as `flaky` with why it flips.", v.Flaky)
+	if len(v.Flaky) > 0 {
+		fmt.Fprintf(w, "### Passed on a retry (%d)\n\nGreen, but each failed a try first: a race or a timing cap a busy runner reaches. Fix it, or list it as `flaky` with why it flips.\n\n", len(v.Flaky))
+		writeFailures(w, v.Flaky)
+	}
 	if v.clean() {
 		fmt.Fprintln(w, "Every failure is on the list, and every listed failure still fails.")
 		return
 	}
 	if len(v.Regressions) > 0 {
 		fmt.Fprintf(w, "### Newly failing (%d)\n\nFix them, or list them with a reason (`ratchet -write -add REASON`).\n\n", len(v.Regressions))
-		for _, f := range v.Regressions {
-			line := firstPanic(f.Text)
-			if line == "" && strings.Contains(f.Text, "timeout") {
-				line = "timed out"
-			}
-			if line != "" {
-				line = ": " + line
-			}
-			fmt.Fprintf(w, "- %s `%s`%s\n", f.ID.Crate, f.ID.Test, line)
-		}
-		fmt.Fprintln(w)
+		writeFailures(w, v.Regressions)
 	}
 	section("Listed as failing, passing now", "Tighten the list: `ratchet -write` drops them.", v.NowPassing)
 	section("Listed but didn't run", "Renamed, removed, or gated off: `ratchet -write` drops them.", v.Stale)
 	section("Passed by skipping themselves", "CI doesn't cover them; list them as `builder` with the missing capability as the reason.", v.SelfSkipped)
 	fmt.Fprintf(w, "**The fix**: `%s`, then commit `scripts/windows-test-baseline/ci-known-failures.tsv` and push. %s (`docs/tooling/ci.md` § Windows lane).\n", rewriteCommand(v), rewriteHint(v))
+}
+
+// writeFailures lists tests as Markdown, each with what its failure said.
+func writeFailures(w io.Writer, failures []failure) {
+	for _, f := range failures {
+		fmt.Fprintf(w, "- %s `%s`%s\n", f.ID.Crate, f.ID.Test, causeOf(f))
+	}
+	fmt.Fprintln(w)
 }
 
 // rewriteCommand is the one line that rewrites the list from this run: the run's own ID in CI, a placeholder elsewhere.
@@ -318,8 +335,8 @@ func rewriteHint(v verdict) string {
 // annotate prints the verdict's headline as GitHub workflow commands, so it shows on the run's page and in
 // `gh run view` without opening the log.
 func annotate(w io.Writer, v verdict, strict bool) {
-	for _, id := range v.Flaky {
-		fmt.Fprintf(w, "::warning title=Windows test passed on a retry::%s %s\n", id.Crate, id.Test)
+	for _, f := range v.Flaky {
+		fmt.Fprintf(w, "::warning title=Windows test passed on a retry::%s %s%s\n", f.ID.Crate, f.ID.Test, causeOf(f))
 	}
 	if v.clean() {
 		return

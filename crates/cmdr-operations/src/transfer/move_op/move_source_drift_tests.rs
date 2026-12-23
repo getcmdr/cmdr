@@ -12,6 +12,7 @@
 //! opening tick, which the engine emits after the flush and before its first
 //! delete.
 
+use std::fs;
 use std::sync::Mutex;
 
 use super::cross_fs::move_with_staging;

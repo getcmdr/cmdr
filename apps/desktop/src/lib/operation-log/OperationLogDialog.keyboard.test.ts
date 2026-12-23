@@ -78,6 +78,7 @@ function opRow(opId: string): OperationRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: null,
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: null,
     startedAt: 1_700_000_000,
@@ -106,10 +107,10 @@ function folderCopy(selection: RollbackSelection | null): OperationTreeView {
   )
 }
 
-/** Mount over `entries` without waiting for any tree. */
-async function mountList(entries: OperationRow[]): Promise<HTMLElement> {
+/** Mount over `entries` without waiting for any tree. `loading`: the first page is still on its way. */
+async function mountList(entries: OperationRow[], { loading = false } = {}): Promise<HTMLElement> {
   operationLogState.entries = entries
-  operationLogState.loading = false
+  operationLogState.loading = loading
   operationLogState.loadError = false
   operationLogState.hasMore = false
   operationLogState.open = true
@@ -189,6 +190,82 @@ beforeEach(() => {
 })
 
 afterEach(() => {})
+
+/** The dialog's Close button, a stop someone can reach while the first page still loads. */
+function footerButton(): HTMLElement {
+  const button = document.querySelector<HTMLElement>('.modal-footer-actions button')
+  if (button === null) throw new Error('no footer button')
+  return button
+}
+
+/** Past `ModalDialog`'s own opening focus, which waits a tick. */
+async function settleOpeningFocus(): Promise<void> {
+  await vi.waitFor(() => {
+    expect(document.activeElement?.closest('.modal-overlay')).not.toBeNull()
+  })
+  await tick()
+}
+
+describe('opening', () => {
+  it('puts focus on the operation list, so the arrow keys work at once', async () => {
+    await mountList([opRow('op-1'), opRow('op-2')])
+    await settleOpeningFocus()
+    expect(document.activeElement).toBe(opList())
+
+    press(opList(), 'ArrowDown')
+    await tick()
+    expect(opList().querySelector('[aria-selected="true"] [data-op-id]')?.getAttribute('data-op-id')).toBe('op-2')
+
+    press(opList(), 'Escape')
+    expect(operationLogState.open).toBe(false)
+  })
+
+  it('leaves focus on the dialog when there are no operations, and Escape closes it', async () => {
+    await mountList([])
+    await settleOpeningFocus()
+    const overlay = document.querySelector<HTMLElement>('.modal-overlay')
+    if (overlay === null) throw new Error('no dialog')
+    expect(document.activeElement).toBe(overlay)
+
+    press(overlay, 'Escape')
+    expect(operationLogState.open).toBe(false)
+  })
+
+  it('moves focus to the list once a slow load brings the operations', async () => {
+    await mountList([], { loading: true })
+    await settleOpeningFocus()
+    expect(document.activeElement).toBe(document.querySelector('.modal-overlay'))
+
+    operationLogState.entries = [opRow('op-1')]
+    operationLogState.loading = false
+    await tick()
+    expect(document.activeElement).toBe(opList())
+  })
+
+  it('leaves focus where someone moved it during a slow load', async () => {
+    await mountList([], { loading: true })
+    await settleOpeningFocus()
+    footerButton().focus()
+
+    operationLogState.entries = [opRow('op-1')]
+    operationLogState.loading = false
+    await tick()
+    expect(opList()).not.toBeNull()
+    expect(document.activeElement).toBe(footerButton())
+  })
+
+  it('takes focus once: a list that grows later leaves it alone', async () => {
+    await mountList([opRow('op-1')])
+    await settleOpeningFocus()
+    expect(document.activeElement).toBe(opList())
+    const overlay = document.querySelector<HTMLElement>('.modal-overlay')
+    overlay?.focus()
+
+    operationLogState.entries = [...operationLogState.entries, opRow('op-2')]
+    await tick()
+    expect(document.activeElement).toBe(overlay)
+  })
+})
 
 describe('the operation list', () => {
   it('goes into the picked operation’s items on → and on Enter', async () => {

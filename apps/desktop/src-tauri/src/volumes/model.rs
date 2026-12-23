@@ -5,7 +5,7 @@
 use cmdr_fs::volume::published_locations::PublishedLocation;
 use serde::{Deserialize, Serialize};
 
-use cmdr_fs::volume::ConnectionState;
+use cmdr_fs::volume::{ConnectionState, VolumeId, stored_volume_id};
 
 /// Category of a location item.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
@@ -29,7 +29,12 @@ pub enum LocationCategory {
 #[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct LocationInfo {
-    pub id: String,
+    // Text on the wire. The attribute pair is what lets the event payload round-trip: a
+    // `VolumeId` has no `Deserialize`, and a field with a serde codec has to name its wire
+    // type for specta. (Not a doc comment: that would land in `bindings.ts`.)
+    #[serde(with = "stored_volume_id")]
+    #[specta(type = String)]
+    pub id: VolumeId,
     pub name: String,
     pub path: String,
     pub category: LocationCategory,
@@ -153,7 +158,7 @@ pub struct LocationInfo {
 /// location (`cmdr_fs::volume::canonical_root`).
 impl cmdr_fs::volume::canonical_root::MountRootCandidate for LocationInfo {
     fn volume_id(&self) -> &str {
-        &self.id
+        self.id.as_str()
     }
 
     fn mount_root(&self) -> &str {
@@ -163,7 +168,7 @@ impl cmdr_fs::volume::canonical_root::MountRootCandidate for LocationInfo {
 
 impl PublishedLocation for LocationInfo {
     fn location_id(&self) -> &str {
-        &self.id
+        self.id.as_str()
     }
 
     fn location_path(&self) -> &str {
@@ -232,3 +237,7 @@ pub(crate) struct NetworkMount {
     /// What the switcher calls it, from the table alone (an SMB share reads "share on server").
     pub name: String,
 }
+
+#[cfg(test)]
+#[path = "model_test.rs"]
+mod tests;

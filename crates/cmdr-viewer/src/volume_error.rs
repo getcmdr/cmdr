@@ -80,6 +80,7 @@ pub fn map_volume_error(err: VolumeError, routed: Option<RoutedKind>, path: &App
                 ViewerError::Archive {
                     failure: match other {
                         VolumeError::NotSupported => ArchiveFailureKind::Unsupported,
+                        VolumeError::ArchiveTooLarge(_) => ArchiveFailureKind::TooLarge,
                         _ => ArchiveFailureKind::Unreadable,
                     },
                     message: ErrorDetail::of(other),

@@ -25,7 +25,7 @@ fn opens_a_file_out_of_a_git_snapshot_and_reads_its_lines() {
     fixture.commit_file("notes.txt", b"first line\nsecond line\n", "initial");
     // (nextest isolates the process-global manager per test.)
     get_volume_manager().register(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),

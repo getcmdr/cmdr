@@ -27,25 +27,51 @@ pub(super) struct CopyIntoPlan {
     pub(super) skipped_count: usize,
 }
 
+/// What to plan: the sources, where they go, who hears how far the walk got, and what stops it.
+#[derive(Clone, Copy)]
+pub(super) struct CopyInto<'a> {
+    /// The archive to plan against: the real one, or a remote one's pulled copy.
+    pub(super) archive_path: &'a Path,
+    pub(super) absolute_sources: &'a [PathBuf],
+    pub(super) dest_inner: &'a str,
+    pub(super) leaves: &'a TransferLeaves,
+    /// Told of every item right before it's planned, so an operation that asks about one has a
+    /// `write-progress` to say it waits with (`WriteOperationState::announce_human_wait`).
+    pub(super) on_walked: &'a dyn Fn(Walked),
+    /// Asked before every item, and once more after the last: parks a paused operation, and
+    /// `true` ends the plan as cancelled (`WriteOperationState::stop_or_park_sync`).
+    pub(super) stop_or_park: &'a dyn Fn() -> bool,
+}
+
+/// What the planning walk has found so far, the item in hand included.
+// DEFAULT-OK: nothing found is the truthful start of a walk.
+#[derive(Debug, Clone, Copy, Default)]
+pub(super) struct Walked {
+    pub(super) files: usize,
+    pub(super) dirs: usize,
+    pub(super) bytes: u64,
+}
+
+impl Walked {
+    fn file(&mut self, bytes: u64) -> Self {
+        self.files += 1;
+        self.bytes += bytes;
+        *self
+    }
+
+    fn dir(&mut self) -> Self {
+        self.dirs += 1;
+        *self
+    }
+}
+
 /// Walks the local sources and builds the `{ add + delete + mkdir }` changeset
 /// under a pre-resolved policy (no prompting). Blocking — call from `spawn_blocking`.
 pub(super) fn build_copy_into_changeset(
-    archive_path: &Path,
-    absolute_sources: &[PathBuf],
-    dest_inner: &str,
-    leaves: &TransferLeaves,
+    request: CopyInto<'_>,
     conflict: ConflictResolution,
-) -> Result<CopyIntoPlan, WriteOperationError> {
-    let mut mode = ConflictMode::Policy(conflict);
-    build_copy_into_changeset_inner(archive_path, absolute_sources, dest_inner, leaves, &mut mode).map_err(
-        |e| match e {
-            EditError::Op(w) => w,
-            // A pre-resolved policy never prompts, so it can't be cancelled here.
-            EditError::Cancelled => WriteOperationError::Cancelled {
-                message: "the archive copy was cancelled".into(),
-            },
-        },
-    )
+) -> Result<CopyIntoPlan, EditError> {
+    build_copy_into_changeset_inner(request, &mut ConflictMode::Policy(conflict))
 }
 
 /// Walks the local sources and builds the changeset with INTERACTIVE per-file
@@ -53,10 +79,7 @@ pub(super) fn build_copy_into_changeset(
 /// blocks on each prompt's oneshot) — call from `spawn_blocking` inside the managed
 /// op so `resolve_write_conflict(operation_id)` can answer.
 pub(super) fn build_copy_into_changeset_interactive(
-    archive_path: &Path,
-    absolute_sources: &[PathBuf],
-    dest_inner: &str,
-    leaves: &TransferLeaves,
+    request: CopyInto<'_>,
     events: &dyn OperationEventSink,
     operation_id: &str,
     state: &Arc<WriteOperationState>,
@@ -68,7 +91,7 @@ pub(super) fn build_copy_into_changeset_interactive(
         state,
         apply_to_all: &mut latch,
     };
-    build_copy_into_changeset_inner(archive_path, absolute_sources, dest_inner, leaves, &mut mode)
+    build_copy_into_changeset_inner(request, &mut mode)
 }
 
 /// The shared copy-into walk. Resolves each FILE collision, and each folder
@@ -76,12 +99,17 @@ pub(super) fn build_copy_into_changeset_interactive(
 /// the archive; folder-over-folder merges silently (an existing folder is never
 /// re-added and never prompts, the app-wide rule).
 fn build_copy_into_changeset_inner(
-    archive_path: &Path,
-    absolute_sources: &[PathBuf],
-    dest_inner: &str,
-    leaves: &TransferLeaves,
+    request: CopyInto<'_>,
     mode: &mut ConflictMode<'_>,
 ) -> Result<CopyIntoPlan, EditError> {
+    let CopyInto {
+        archive_path,
+        absolute_sources,
+        dest_inner,
+        leaves,
+        on_walked,
+        stop_or_park,
+    } = request;
     let source = LocalFileSource::open(archive_path).map_err(|e| {
         EditError::Op(WriteOperationError::WriteError {
             path: crate::wire_paths::engine_text(archive_path),
@@ -98,8 +126,12 @@ fn build_copy_into_changeset_inner(
     };
 
     let mut plan = Planned::default();
+    let mut walked = Walked::default();
 
     for src in absolute_sources {
+        if stop_or_park() {
+            return Err(EditError::Cancelled);
+        }
         // The name the item lands as, as entry text. One with none (`caf\xE9.txt`) is
         // refused and counted, so a move keeps it (`routing::entry_name_text`).
         let landing = match leaves.chosen_for(src) {
@@ -118,7 +150,7 @@ fn build_copy_into_changeset_inner(
             plan.skipped_count += 1;
             continue;
         }
-        let meta = std::fs::symlink_metadata(src).map_err(|e| {
+        let meta = cmdr_fs::disk::symlink_metadata(src).map_err(|e| {
             EditError::Op(WriteOperationError::ReadError {
                 path: crate::wire_paths::engine_text(src),
                 message: cmdr_fs::error_detail::ErrorDetail::from_io(&e),
@@ -131,6 +163,9 @@ fn build_copy_into_changeset_inner(
             let mut landed_dirs: HashMap<PathBuf, String> = HashMap::new();
             let mut walk = cmdr_fs::dir_read::walk(src);
             while let Some(entry) = walk.next() {
+                if stop_or_park() {
+                    return Err(EditError::Cancelled);
+                }
                 let Ok(entry) = entry else {
                     // An unreadable folder or entry never reaches the zip, so
                     // it counts as skipped: a move then keeps its source.
@@ -164,6 +199,7 @@ fn build_copy_into_changeset_inner(
                     src_path: entry.path(),
                 };
                 if file_type.is_dir() {
+                    on_walked(walked.dir());
                     match plan_dir(at, archive_path, &mut index, mode, &mut plan)? {
                         Some(landed) => {
                             landed_dirs.insert(entry.path().to_path_buf(), landed);
@@ -174,6 +210,8 @@ fn build_copy_into_changeset_inner(
                         }
                     }
                 } else if file_type.is_file() {
+                    // Only the tally reads the size, so a file that won't say counts none.
+                    on_walked(walked.file(entry.metadata().map_or(0, |meta| meta.len())));
                     plan_file_add(at, archive_path, index.current(), mode, &mut plan)?;
                 } else {
                     // A symlink or special file (fifo/socket/device) inside the
@@ -185,7 +223,11 @@ fn build_copy_into_changeset_inner(
                     plan.skipped_count += 1;
                 }
             }
+            // A link back up its own path, on a share that lists it as a folder:
+            // left out like any link, so a move keeps its source.
+            plan.skipped_count += walk.loops_left_out();
         } else if meta.is_file() {
+            on_walked(walked.file(meta.len()));
             let at = Arriving {
                 inner: base_inner,
                 src_path: src,
@@ -197,6 +239,11 @@ fn build_copy_into_changeset_inner(
             // move by falling through with an empty changeset).
             plan.skipped_count += 1;
         }
+    }
+
+    // A cancel on the last item: ❌ never a rewrite of a zip nobody wants changed any more.
+    if stop_or_park() {
+        return Err(EditError::Cancelled);
     }
 
     Ok(CopyIntoPlan {

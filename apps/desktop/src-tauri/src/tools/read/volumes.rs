@@ -246,7 +246,7 @@ fn share_recency() -> Vec<ShareRecency> {
     crate::network::known_shares::saved_shares()
         .into_iter()
         .map(|row| ShareRecency {
-            volume_id: crate::network::known_shares::place_id(&row),
+            volume_id: crate::network::known_shares::place_id(&row).into_unswept(),
             share_name: row.share_name,
             last_connected_at: row.last_connected_at,
         })

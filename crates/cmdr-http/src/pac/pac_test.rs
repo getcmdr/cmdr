@@ -60,6 +60,17 @@ fn an_answer_is_cached_per_host() {
     assert_eq!(evaluator.evaluations.load(Ordering::SeqCst), 2);
 }
 
+/// A refusal blocks every connection to its host, so it's asked again as soon as a failure is.
+#[test]
+fn a_refusal_is_kept_no_longer_than_a_failure() {
+    assert_eq!(good_for(Some(&[Entry::Direct])), ANSWER_TTL);
+    assert_eq!(good_for(None), FAILURE_TTL);
+    assert_eq!(
+        good_for(Some(&[Entry::Refused(crate::Refusal::DroppedVersionedSocks)])),
+        FAILURE_TTL
+    );
+}
+
 /// The network this test's evaluator lives on, moved by hand where Windows' change
 /// notification moves the real one.
 static TEST_NETWORK: AtomicU64 = AtomicU64::new(0);

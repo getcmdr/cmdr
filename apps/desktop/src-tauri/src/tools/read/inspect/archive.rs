@@ -6,7 +6,8 @@
 //! LRU), so the agent and the pane see one tree, and a mislabeled `.zip` falls through to
 //! the plain pipeline as text or binary. A directory (the archive root, or one inside it)
 //! is listed from the archive's cached index, which is where `encrypted` lives (`FileEntry`
-//! can't carry it). A file is streamed to the viewer's bounded temp
+//! can't carry it); with `find`, the entries below it whose names match take the listing's
+//! place (`archive_entries.rs`). A file is streamed to the viewer's bounded temp
 //! (`file_viewer::materialize`, the same 256 MiB refuse-before-extract cap) and read by
 //! the normal per-kind pipeline, and [`TempCleanup`] removes the temp however the read ends.
 //! An encrypted file is refused before any byte is extracted: the tool has no password path.
@@ -19,22 +20,18 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 
 use serde::Serialize;
 
+use super::archive_entries::{ArchiveEntries, listing, name_matches, unix_secs};
 use super::photo_dates::{self, PhotoDates};
 use super::spreadsheet;
-use super::{Ask, Content, FileRow, ReadFailure, UnreadableReason, ok_row, spoken_modified, status_for};
+use super::{Ask, Content, FileRow, ReadFailure, TextAsk, UnreadableReason, ok_row, status_for};
 use crate::file_system::volume::RoutedKind;
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::file_system::volume::{Volume, VolumeError};
 use crate::file_viewer::ViewerError;
 use crate::file_viewer::materialize::MaterializedFile;
-use crate::search::format_size;
 use cmdr_archive::ArchiveNode;
 use cmdr_archive::ArchiveVolume;
 use cmdr_fs::archive_format::{ArchiveFormat, archive_boundary_candidate_at};
-
-/// Immediate children one archive row lists. Past it the row says `truncated` and the
-/// model asks about a subfolder; paging an archive's children is a follow-up.
-pub(crate) const MAX_ARCHIVE_ENTRIES: usize = 200;
 
 /// The extract step, as a value so a test can shrink the cap and point the temp at its own
 /// dir. Production passes `materialize::extract_if_routed_for_inspect`.
@@ -43,45 +40,16 @@ pub(crate) type ExtractFn<'a> =
 
 // ── Result DTOs ─────────────────────────────────────────────────────────────
 
-/// One immediate child of the listed directory.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct ArchiveEntry {
-    pub name: String,
-    pub is_dir: bool,
-    /// Uncompressed bytes. Absent for a directory.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub size: Option<u64>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub size_human: Option<String>,
-    /// RFC 3339 seconds in the user's zone with its offset, when the archive recorded
-    /// one (a directory implied by a deeper entry's path has none).
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub modified: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub modified_human: Option<String>,
-    /// `true` when the entry needs a password to extract; the tool has none, so such a
-    /// path answers `unreadable { encrypted }`.
-    #[serde(skip_serializing_if = "super::super::is_false")]
-    pub encrypted: bool,
-}
-
-/// An archive, or a directory inside one: its immediate children.
+/// An archive, or a directory inside one.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ArchiveContent {
     /// `ArchiveFormat::label()`: `zip`, `tar.gz`, `7z`, ...
     pub format: String,
-    /// `""` for the archive root, else the inner directory listed (`/`-separated).
+    /// `""` for the archive root, else the inner directory asked about (`/`-separated).
     pub inner: String,
-    /// Directories first, then names case-insensitively, as the pane lists them.
-    pub entries: Vec<ArchiveEntry>,
-    /// Immediate children in the directory.
-    pub total: usize,
-    /// Of them, how many `entries` holds.
-    pub returned: usize,
-    /// `returned < total`.
-    pub truncated: bool,
+    #[serde(flatten)]
+    pub entries: ArchiveEntries,
     /// Whether any entry anywhere in the archive is encrypted.
     pub has_encrypted_entries: bool,
     /// When the photos and videos under it were taken, when the call asked
@@ -244,24 +212,23 @@ fn inspect_archive_path(
         // The format the archive was registered with: its name's, or for a name the
         // person added, the one its bytes were confirmed as.
         let format = archive.format().label();
-        let children = index.list(inner).unwrap_or_default();
-        let mut content = listing(
-            format,
-            inner,
-            &children,
-            index.has_encrypted_entries(),
-            MAX_ARCHIVE_ENTRIES,
-        );
-        if ask.media.photo_dates {
-            content.photo_dates = Some(photo_dates::summarize(
-                archive,
-                &index,
-                inner,
-                ask.media,
-                cancel,
-                photo_dates::Limits::DEFAULT,
-            ));
-        }
+        let entries = match &ask.text {
+            TextAsk::Find(matcher) => ArchiveEntries::Matching {
+                name_matches: name_matches(&index, inner, matcher, ask.offset, cancel),
+            },
+            TextAsk::Window(_) => ArchiveEntries::Listing(listing(&index.list(inner).unwrap_or_default(), ask.offset)),
+        };
+        let photo_dates = ask
+            .media
+            .photo_dates
+            .then(|| photo_dates::summarize(archive, &index, inner, ask.media, cancel, photo_dates::Limits::DEFAULT));
+        let content = ArchiveContent {
+            format: format.to_string(),
+            inner: inner.to_string(),
+            entries,
+            has_encrypted_entries: index.has_encrypted_entries(),
+            photo_dates,
+        };
         return ok_row(owned, at, size, modified, Content::Archive(content));
     }
 
@@ -321,10 +288,10 @@ impl Drop for TempCleanup {
 }
 
 /// The typed status for an archive that couldn't be read. The archive layer types a
-/// failed parse two ways: `ArchiveDamaged` for a structurally damaged file (`corrupt`), and
-/// `NotSupported` for what it can't or won't serve (an unsupported codec, a non-archive,
-/// a tree past its DoS cap: `unsupported`). An unsupported codec is not a damaged file,
-/// and the model relays the word it gets.
+/// failed parse three ways: `ArchiveDamaged` for a structurally damaged file (`corrupt`),
+/// `NotSupported` for what it can't serve (an unsupported codec, a non-archive:
+/// `unsupported`), and `ArchiveTooLarge` for one past its limits (`tooLargeToBrowse`).
+/// Only the first is a damaged file, and the model relays the word it gets.
 pub(super) fn status_for_volume(path: String, err: VolumeError) -> FileRow {
     let reason = match err {
         VolumeError::NotFound(_) => return FileRow::Missing { path },
@@ -332,48 +299,8 @@ pub(super) fn status_for_volume(path: String, err: VolumeError) -> FileRow {
         VolumeError::NeedsPassword { .. } => UnreadableReason::Encrypted,
         VolumeError::ArchiveDamaged(_) => UnreadableReason::Corrupt,
         VolumeError::NotSupported => UnreadableReason::Unsupported,
+        VolumeError::ArchiveTooLarge(_) => UnreadableReason::TooLargeToBrowse,
         _ => UnreadableReason::Io,
     };
     FileRow::Unreadable { path, reason }
-}
-
-/// A node's mtime as Unix seconds; a pre-1970 stamp is dropped rather than wrapped, as
-/// the pane's `FileEntry` does.
-fn unix_secs(modified: Option<i64>) -> Option<u64> {
-    modified.and_then(|secs| u64::try_from(secs).ok())
-}
-
-/// Shape a directory's children into the model-facing listing, cut at `max`. Pure.
-pub(crate) fn listing(
-    format: &str,
-    inner: &str,
-    children: &[ArchiveNode],
-    has_encrypted_entries: bool,
-    max: usize,
-) -> ArchiveContent {
-    let entries: Vec<ArchiveEntry> = children.iter().take(max).map(entry_of).collect();
-    ArchiveContent {
-        format: format.to_string(),
-        inner: inner.to_string(),
-        total: children.len(),
-        returned: entries.len(),
-        truncated: entries.len() < children.len(),
-        has_encrypted_entries,
-        entries,
-        photo_dates: None,
-    }
-}
-
-fn entry_of(node: &ArchiveNode) -> ArchiveEntry {
-    let size = if node.is_dir { None } else { node.size };
-    let (modified, modified_human) = spoken_modified(unix_secs(node.modified));
-    ArchiveEntry {
-        name: node.name.clone(),
-        is_dir: node.is_dir,
-        size,
-        size_human: size.map(format_size),
-        modified,
-        modified_human,
-        encrypted: node.encrypted,
-    }
 }

@@ -87,6 +87,27 @@ describe('LoadingIcon: a backup index load', () => {
   })
 })
 
+describe('LoadingIcon: reading an archive’s contents list', () => {
+  it('says how much of the archive has been read, with a bar', () => {
+    const { target } = mountLive({ phase: { kind: 'readingArchive', doneBytes: 48 * MB, totalBytes: 312 * MB } })
+
+    expect(text(target)).toBe('Reading the archive: 48 MB of 312 MB')
+    expect(bar(target)?.getAttribute('aria-valuenow')).toBe('15')
+    expect(bar(target)?.getAttribute('aria-valuetext')).toBe('48 MB of 312 MB')
+    expect(bar(target)?.getAttribute('aria-label')).toBe('Reading the archive')
+    expect(target.querySelector('.cancel-hint')).not.toBeNull()
+  })
+})
+
+describe('LoadingIcon: reading a contents list that is a sliver of its archive', () => {
+  it('says how much has been read and moves the bar without a fraction, since nobody knows how much there is', () => {
+    const { target } = mountLive({ phase: { kind: 'readingArchive', doneBytes: 12 * MB, totalBytes: null } })
+
+    expect(text(target)).toBe('Reading the archive: 12 MB')
+    expect(bar(target)?.hasAttribute('aria-valuenow')).toBe(false)
+  })
+})
+
 describe('LoadingIcon: unpacking an archive inside an archive', () => {
   it('says how much has been unpacked, with a bar', () => {
     const { target } = mountLive({ phase: { kind: 'unpackingArchive', doneBytes: 48 * MB, totalBytes: 312 * MB } })

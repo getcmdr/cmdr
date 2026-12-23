@@ -306,7 +306,7 @@ impl SftpVolume {
             Ok(Err(e)) => return Err(e),
             // The producer's task went away without answering, which only a
             // runtime shutdown does.
-            Err(_) => return Err(VolumeError::DeviceDisconnected(self.inner.volume_id.clone().into())),
+            Err(_) => return Err(VolumeError::DeviceDisconnected(self.inner.volume_id.to_string().into())),
         };
 
         let stream = ChannelReadStream::new(chunk_rx, cancel_tx, opened.length())

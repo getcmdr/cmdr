@@ -36,7 +36,9 @@
 
 use cmdr_fs::app_path::AppPath;
 use std::cell::Cell;
+use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::LazyLock;
 use std::sync::atomic::{AtomicI64, AtomicU64, AtomicUsize, Ordering};
 
 pub(crate) use cmdr_fs::testing::{
@@ -51,7 +53,7 @@ use cmdr_fs::entry::FileEntry;
 /// `from_native`, so a Windows scratch dir reads `C:/…`. Panics on a name that
 /// isn't Unicode, which no fixture makes.
 #[track_caller]
-pub(crate) fn native_app_path(path: impl AsRef<std::path::Path>) -> cmdr_fs::app_path::AppPathBuf {
+pub(crate) fn native_app_path(path: impl AsRef<Path>) -> cmdr_fs::app_path::AppPathBuf {
     cmdr_fs::app_path::AppPathBuf::from_native(path.as_ref()).expect("a fixture path is Unicode")
 }
 
@@ -69,14 +71,14 @@ pub(crate) fn ensure_system_drive_root_volume() {
     register_root_over(&cmdr_fs::testing::system_drive_scratch_root());
 }
 
-fn register_root_over(scratch: &std::path::Path) {
+fn register_root_over(scratch: &Path) {
     let fs_root = scratch
         .ancestors()
         .last()
         .expect("an absolute path has a root")
         .to_path_buf();
     crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             fs_root,
@@ -114,6 +116,57 @@ pub(crate) fn isolate_secrets() -> TestDir {
         std::env::set_var("CMDR_SECRET_STORE", "file");
     }
     dir
+}
+
+/// This test process's own scratch folder, removed when the process exits: where code under test
+/// lands when it writes to a place no test handed it (`config::temp_root`). Not created here, so
+/// a test that never writes there makes nothing. A test that picks its own folder uses [`TestDir`].
+///
+/// The name is random, so exit removes only what this process wrote. A killed process skips its
+/// exit handlers; the check runner's sweep collects that one by age (`scripts/check/checks/tmp-sweep.go`).
+pub(crate) fn process_scratch_dir() -> &'static Path {
+    static DIR: LazyLock<PathBuf> = LazyLock::new(|| {
+        // SAFETY: `atexit` only stores the pointer, and `remove_process_scratch_dir` is a plain
+        // function that lives as long as the process.
+        let registered = unsafe { atexit(remove_process_scratch_dir) };
+        assert_eq!(registered, 0, "atexit has room for one more handler");
+        // allowed-fixed-temp-dir: named after this process plus a random suffix, so nothing shares it
+        std::env::temp_dir().join(format!(
+            "cmdr-unit-test-data-{}-{:016x}",
+            std::process::id(),
+            rand::random::<u64>()
+        ))
+    });
+    extern "C" fn remove_process_scratch_dir() {
+        use std::time::{Duration, Instant};
+
+        // Other threads run until the process is really gone, and one that's saving a store can
+        // refuse the removal or make the folder again. The favorites are the slow one, so their
+        // store is stopped first (without that, 9 of 1,440 busy processes left the folder, macOS,
+        // 2026-12-23). For any other, it's done once the folder has STAYED gone for longer than a
+        // save takes to start. Bounded, because there's nobody left to tell about a refusal that
+        // lasts.
+        const STAYS_GONE_FOR: Duration = Duration::from_millis(5);
+        const GIVE_UP_AFTER: Duration = Duration::from_millis(500);
+        crate::favorites::store::stop_disk_access_for_exit(GIVE_UP_AFTER);
+        let started = Instant::now();
+        let mut gone_since = started;
+        while gone_since.elapsed() < STAYS_GONE_FOR && started.elapsed() < GIVE_UP_AFTER {
+            match cmdr_fs::dir_read::remove_dir_all(&*DIR) {
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+                _ => gone_since = Instant::now(),
+            }
+            // allowed-test-sleep: no completion to wait on; these are whatever threads outlived the test
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+    &DIR
+}
+
+unsafe extern "C" {
+    /// C's exit hook. Declared here because the `libc` crate is a Unix-only dependency, while
+    /// every C runtime the app links has this one.
+    fn atexit(callback: extern "C" fn()) -> std::ffi::c_int;
 }
 
 /// One log record [`capture_logs`] saw.

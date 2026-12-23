@@ -12,7 +12,22 @@ import (
 func handleOneShotFlags(flags *cliFlags, rootDir string) bool {
 	return handlePrintRustTestScopeFlag(flags, rootDir) || handlePrintHostCargoArgsFlag(flags, rootDir) ||
 		handleEnsureE2EBinaryFlag(flags, rootDir) || handlePrintDesktopTestBinaryFlag(flags, rootDir) ||
-		handleInstallNextestFlag(flags)
+		handleInstallNextestFlag(flags) || handleModuleMapFlag(flags, rootDir)
+}
+
+// handleModuleMapFlag answers `--module-map`: the app crate's top-level module map, whose
+// two-way pairs the `module-pairs` check holds.
+func handleModuleMapFlag(flags *cliFlags, rootDir string) bool {
+	if !flags.moduleMap {
+		return false
+	}
+	moduleMap, err := checks.RenderAppModuleMap(rootDir)
+	if err != nil {
+		printError("Error: %v", err)
+		os.Exit(1)
+	}
+	fmt.Print(moduleMap)
+	return true
 }
 
 // handleInstallNextestFlag answers `--install-nextest`, for a CI step that runs nextest itself

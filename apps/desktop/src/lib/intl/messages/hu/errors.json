@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Ez az archívum túl nagy a böngészéshez",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "Annyi elem van benne, vagy annyi memória kell az olvasásához, hogy a Cmdr leállt, mielőtt lelassíthatta volna a számítógépedet. Maga az archívum ettől még rendben lehet.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Próbáld megnyitni egy másik appban, vagy csomagold ki egy mappába, és böngészd azt.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Ez az archívum túl mélyen van beágyazva",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Ez az archívum túl nagy ahhoz, hogy itt megnyíljon",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Egy másik archívumba van csomagolva, ezért a Cmdr kicsomagolja, mielőtt megmutatná a tartalmát, és nagyobb annál a helynél, amelyet a Cmdr erre a célra fenntart a lemezeden.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Egy szükséges fájl vagy mappa már nem létezik.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "A fájl vagy mappa, amelyet másolni próbáltál, már nem létezik.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "A fájl vagy mappa, amelyet tömöríteni próbáltál, már nem létezik.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Már áthelyezve",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "A célmappa már nem létezik, így nem volt hová tenni a fájljaidat.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "A mappa, amelybe másolsz, már nem létezik, így nem volt hová tenni a fájljaidat. Az eredetiek érintetlenek.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Lehet, hogy átnevezték vagy eltávolították, vagy a meghajtó lecsatlakozott. Válassz másik célt, vagy nyisd meg újra a mappát, és próbáld újra.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "A mappa, amelybe az archívumot mented, már nem létezik, így nem volt hová tenni. Az eredetiek érintetlenek.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Egy fájl útban van",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "A telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.} other {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért semmi sem változott.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Csatlakoztasd ismét a telefont, vagy nyisd meg a szervert a kötetválasztóban, majd próbáld újra.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Csatlakoztasd újra a meghajtót, a telefont vagy a szervert, majd próbáld újra.} other {Csatlakoztasd újra a meghajtót, a telefont vagy a szervert, majd próbáld újra.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "A fájl már létezik",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Az archívum nem menthető olyan mappába, amely maga is belekerül",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Az archívumot az egyik olyan mappába próbálod menteni, amelyet épp tömörítesz.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Válassz olyan célt, amely a tömörítendő mappán kívül van.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Linkhurok észlelve",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "A mappaszerkezet körkörös hivatkozásokat tartalmaz. Lehet, hogy el kell távolítanod néhány szimbolikus linket.",
+  "errors.write.symlinkLoop.suggestion": "Az egyik szimbolikus link egy olyan mappára mutat, amelyben maga is benne van. Először ezt a linket töröld. Hálózati megosztáson ezt lehet, hogy magán a szerveren kell megtenned.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "A másolás megszakítva",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {A Lomtárba helyezés megszakítva} other {A Kukába helyezés megszakítva}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "A műveletet megszakítottad, mielőtt befejeződött volna.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "A másolási műveletet megszakítottad.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "A tömörítés megszakítva",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "A tömörítési műveletet megszakítottad.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Az eszköz leválasztva",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Az eszközt leválasztották, mielőtt a művelet befejeződött volna.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Az eszközt leválasztották a másolás közben.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Győződj meg róla, hogy az eszköz megfelelően csatlakozik, majd próbáld újra.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Az eszközt leválasztották a tömörítés közben.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {{volumeName} leválasztódott, miután a Cmdr # fájlból {done} darabot átmásolt a meghajtóra. Az eredeti fájl érintetlenül a helyén van, így semmi sem veszett el.} other {{volumeName} leválasztódott, miután a Cmdr # fájlból {done} darabot átmásolt a meghajtóra. Az eredetiek érintetlenül a helyükön vannak, így semmi sem veszett el.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Nem sikerült a tömörítés",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Nem sikerült a másolás",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Nem sikerült a tömörítés",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "A név túl hosszú",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Ez a név nem kerülhet zip archívumba",
+  "errors.write.archiveEntryNameRefused.title": "Ez a név nem kerülhet archívumba",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} neve kimutat az archívumból, ha a fordított perjel mappaelválasztónak számít, márpedig a zipkezelő programok így olvassák. A zip megnyitásakor az elem rejtve maradna, és egyes programok azon a mappán kívülre tennék, ahová kicsomagolnak.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} neve kimutat az archívumból, ha a fordított perjel mappaelválasztónak számít, márpedig az archívumkezelő programok így olvassák. Az archívum megnyitásakor az elem rejtve maradna, és egyes programok azon a mappán kívülre tennék, ahová kicsomagolnak.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} több mappa mélyén van, mint amennyit egy zip biztonságosan kezelni tud, ezért a zip megnyitásakor az elem rejtve maradna.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} több mappa mélyén van, mint amennyit egy archívum biztonságosan kezelni tud, ezért az archívum megnyitásakor az elem rejtve maradna.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} neve a zipben semmivé válik, ezért a zip megnyitásakor az elem rejtve maradna.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} útvonala hosszabb, mint amennyit egy archívum tárolni tud.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} neve az archívumban semmivé válik, ezért az archívum megnyitásakor az elem rejtve maradna.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Nevezd át az elemet, vagy hagyd ki a kijelölésből, aztán tömöríts újra.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Két elemnek ugyanaz lenne a neve a zipben",
+  "errors.write.archiveEntryNamesCollide.title": "Két elemnek ugyanaz lenne a neve az archívumban",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} és {other} a zipben ugyanarra a helyre kerülne ({archivePath}), mert a zipkezelő programok a fordított perjelet mappaelválasztónak olvassák. A zip megnyitásakor csak az egyik elem látszana.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} és {other} az archívumban ugyanarra a helyre kerülne ({archivePath}), mert az archívumkezelő programok a fordított perjelet mappaelválasztónak olvassák. Az archívum megnyitásakor csak az egyik elem látszana.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Nevezd át az egyik elemet, vagy hagyd ki az egyiket a kijelölésből, aztán tömöríts újra.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Ez túl sok egyetlen archívumhoz",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "A Cmdr csak olyan archívumot tud megnyitni, amelyben {max} elemnél kevesebb van, a mappákat is beleszámítva, ezért ezt az elkészítése után nem tudná megnyitni.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "A kijelölt elemek és a mappáik neve együtt több helyet foglal, mint {max}, pedig a Cmdr legfeljebb ennyit tud megnyitni egy archívumban.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Ennek a 7z-archívumnak a listázásához több mint {max} memória kellene, pedig a Cmdr legfeljebb ennyit használ erre.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Jelölj ki egyszerre kevesebb elemet, és tömörítsd őket több archívumba.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Készíts helyette zipet, amelyre ez a korlát nem vonatkozik, vagy jelölj ki egyszerre kevesebb elemet.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "Ebben a zipben két azonos nevű elem van",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {A Lomtár a neve miatt nem tud befogadni # elemet, ezért a helyén maradt.} other {A Lomtár a nevük miatt nem tud befogadni # elemet, ezért a helyükön maradtak.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Egy másik appban meg van nyitva # elem, ezért a helyén maradt.} other {Egy másik appban meg van nyitva # elem, ezért a helyükön maradtak.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Néhány helyen nincs saját Lomtár, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.} other {Néhány helyen nincs saját Kuka, például a felhős mappákban és a legtöbb hálózati meghajtón. Az elemeket viszont törölheted a Végleges törlés paranccsal.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket véglegesen ezzel: {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "A Windows összetéveszti valami mással az olyan nevet, amely pontra vagy szóközre végződik, vagy foglalt, például „aux”. Előbb nevezd át az elemeket, vagy töröld őket a Végleges törlés paranccsal.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.} other {A felhőtárhelyed nem engedte, hogy a Cmdr a Kukába helyezzen # elemet.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "Váratlan probléma történt az egyik elemmel.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Nem sikerült a fájl másolása.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Nem sikerült a tömörítés",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Nem sikerült az archívum létrehozása.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Nem sikerült hozzáférni ehhez a helyhez",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "Ehhez itt nincs engedélyed.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "Nincs engedélyed ide fájlokat másolni.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {Ezt maga a macOS védi, úgyhogy a rendszergazdai jogosultság sem segít. Lehet, hogy zárolva van: jelöld ki a Finderben, válaszd az Infó megjelenítése parancsot, és vedd ki a „Zárolt” pipát.} windows {Ezt maga a Windows védi, úgyhogy a rendszergazdai jogosultság önmagában nem segít. A rendszerfájlok általában a Windowshoz tartoznak, és jobb békén hagyni őket.} other {Ezt maga a rendszer védi, úgyhogy a rendszergazdai jogosultság sem segít. Lehet, hogy védelmi jelölés van rajta, amit előbb el kell távolítani.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "Nincs engedélyed itt archívumot létrehozni.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Nincs engedélyed olvasni ezt az elemet, így nem másolható.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Ez az archívum túl nagy a beolvasáshoz",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "Annyi elem van benne, vagy annyi memória kell az olvasásához, hogy a Cmdr leállt, mielőtt lelassíthatta volna a számítógépedet. Maga az archívum ettől még rendben lehet.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Próbáld kicsomagolni egy másik appal.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Ez az archívum túl nagy ahhoz, hogy itt megnyíljon",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} egy másik archívumba van csomagolva, ezért a Cmdr kicsomagolja, mielőtt beolvasná a tartalmát, és nagyobb annál a helynél, amelyet a Cmdr erre a célra fenntart a lemezeden.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Másold ki a külső archívumból egy mappába, aztán másold ki a másolatból, amire szükséged van.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Sérült fájl van ebben az archívumban",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Töröld ezeket az elemeket a tárhelyszolgáltatód konzolján vagy egy másik S3-kezelő programmal, aztán próbáld újra.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Ez a szerver nem tudja megvédeni a meglévő fájlokat",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "A szerver nem tudja garantálni, hogy egy új fájl nem írja felül a meglévőt, ezért a Cmdr nem hozott létre fájlt itt: {path}. Ott semmi sem változott.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Válassz másik célt, vagy kérd meg azt, aki a szervert üzemelteti, hogy tegye elérhetővé a WebDAV MOVE metódusát az Overwrite fejléccel.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Lehet, hogy ez az a fájl, amit éppen másolsz",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Egy fájl megváltozott tömörítés közben",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Ez a fájl megváltozott, miközben a Cmdr tömörítette: {path}. A Cmdr ezért nem mentett archívumot, és a fájljaid ott maradnak, ahol voltak.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Ha egy másik app még ír a fájlba, például letöltés vagy naplózás közben, várd meg, amíg végez, vagy hagyd ki a fájlt. Aztán próbáld újra.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "A Cmdr nem cserélte le ezt a fájlt",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Helyezd át magad, vagy kérd meg újra az ágenst, és mondj igent, amikor a Cmdr rákérdez.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Két itteni elem neve egyezik",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "Ebben a mappában két „{name}” nevű elem van. A nevük egyformának látszik, de másképp vannak tárolva, és innen csak az egyik nyitható meg. A Cmdr nem tudja, melyiket választottad ki, ezért semmi sem változott.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Ha ez egy hálózati megosztás, kapcsolódj hozzá közvetlenül a Cmdrben, és mindkét elemet eléred, vagy nevezd át az egyiket a szerveren.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Az új fájlod más néven van meg",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "Váratlan probléma történt menet közben.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Váratlan probléma történt a másolás során.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Próbáld újra, vagy nézd meg lent a technikai részleteket a további információkért.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Nem sikerült a tömörítés",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Váratlan probléma történt a tömörítés során.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "Már nincs semmi itt: „{path}”.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Ez az archívum túl nagy, ezért a Cmdr nem tudja elolvasni. Próbáld kicsomagolni egy másik appal.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "„{path}” túl sok archívumba van csomagolva ahhoz, hogy a Cmdr megnyissa.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "„{path}” túl nagy ahhoz, hogy egy másik archívumon belül megnyíljon. Előbb másold ki, aztán próbáld újra.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Egy fájl van itt, ahol mappának kellene lennie: „{path}”.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "„{path}” üresnek látszik, de a tárhely olyan nevek alatt tárol benne elemeket, amelyeket a Cmdr nem tud megjeleníteni. Előbb töröld őket egy másik S3-kezelő programmal.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Ez a szerver nem tudja garantálni, hogy a meglévő fájlok érintetlenek maradnak, ezért a Cmdr nem hozott létre semmit.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "„{path}” megváltozott, miközben a Cmdr másolta, ezért a Cmdr nem mentett semmit. Próbáld újra az új változat másolásához.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.} windows {Ehhez rendszergazdai jogosultság kell. Kérj meg egy rendszergazdát, hogy adja ki a meghajtót, vagy jelentkezz be rendszergazdaként, és próbáld újra.} other {Ezt csak egy rendszergazda tudja leválasztani, például a sudo paranccsal egy terminálban.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.",
+  "errors.eject.timedOut": "{platform, select, macos {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} windows {A meghajtó még nem válaszolt, de a kiadás magától is befejeződhet.} other {Még nem érkezett válasz, de a művelet magától is befejeződhet.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "A meghajtó nem válaszol, ezért még csatlakoztatva van. Próbáld újra egy kicsit később.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Helyezd át őket egyesével, vagy nevezd át az egyiket.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Tömörítsd őket egyesével, vagy nevezd át az egyiket.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Egy elem nem másolható a saját archívumára",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

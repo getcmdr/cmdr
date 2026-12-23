@@ -25,6 +25,7 @@
 //!   what a local mutation means for the listing cache.
 //! - The no-replace rename, [`rename_local_exclusive`]: the one in the app.
 //! - [`space`] and `live_space`: how much room a local volume has.
+//! - [`TwinNames`]: the paths a mounted share can take to another file than their row's.
 //! - The mount probes: [`filesystem_kind`] (the filesystem behind a path), plus
 //!   `mount_table` and `statfs` on macOS and `linux_mounts` on Linux.
 //! - `nsurl` (macOS): reading one NSURL resource value.
@@ -78,11 +79,13 @@ mod platform;
 mod rename;
 mod streams;
 mod taken_names;
+mod twin_names;
 
 // This OS's local volume (`LocalPosixVolume` or `LocalWindowsVolume`) and the no-replace
 // rename; `platform/mod.rs` picks them.
 pub use platform::*;
 pub use rename::rename_volume_error;
+pub use twin_names::TwinNames;
 
 #[cfg(all(test, target_os = "macos"))]
 mod fat_attributes_hand_run;

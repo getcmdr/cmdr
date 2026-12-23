@@ -126,9 +126,15 @@ the model saw rows it didn't.
   match), `image_facts` (`snippet` = recognized text, `status: notIndexed`), important folders, volumes (`path` =
   `mountPath`, absent for a phone), suggestion groups' display names, a group's ops (`snippet` = the new name), a
   `multi_rename` dry run's rows (`name` = the old name, `snippet` = the new one).
-- `inspect_file`: one row per file, or one per `find` hit (`line` + `snippet`; a PDF hit's `line` counts within its
-  page, so it's dropped). A path that didn't read carries `status` (`missing`, `noVolumeAtPath`, `unreadable`,
-  `unreachable`, `unsupportedVolume`, `protected`); a folder is `kind: folder`. A location miss has no list, so no rows.
+- `inspect_file`: one row per file, or one per matching line (`line` + `snippet`; a PDF hit's `line` counts within its
+  page, so it's dropped). An archive searched by entry name stays ONE row, with the matching entries' paths in `matches`,
+  so "which of these zips?" reads off the rows, and a path the archive's maker wrote is never a link. Rows and matches
+  share the 20. A file searched to its end in vain says
+  `noMatches`, an archive by its names and any other by its text, never when the deadline stopped the search or a PDF has
+  no text layer to search. A path that
+  didn't read carries `status` (`missing`, `noVolumeAtPath`, `unreachable`, `unsupportedVolume`, `protected`), with an
+  unreadable file's `reason` as a status of its own (`tooLargeToBrowse`, `encrypted`, `corrupt`, ...; `unreadable` when
+  there's no more to say); a folder is `kind: folder`. A location miss has no list, so no rows.
 - No rows for tools with no list (`app_state`, `folder_importance`, `operations_*`, memory, propose, quiet,
   `connect_volume`). An
   operation row carries ids and tokens, nothing a person reads, so `operations_list` shows counts only.

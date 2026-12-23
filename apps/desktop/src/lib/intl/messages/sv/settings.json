@@ -968,9 +968,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Det här körs helt på din Mac med Apples inbyggda Vision-ramverk. Dina bilder lämnar aldrig din dator, och ingen AI-leverantör eller API-nyckel är inblandad.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Det här körs helt på din Mac med Apples inbyggda Vision-ramverk. Dina bilder lämnar aldrig din dator, och ingen AI-leverantör eller API-nyckel är inblandad.} windows {Det här körs helt på din dator. Dina bilder lämnar den aldrig, och ingen AI-leverantör eller API-nyckel är inblandad.} other {Det här körs helt på din dator. Dina bilder lämnar den aldrig, och ingen AI-leverantör eller API-nyckel är inblandad.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Semantisk sökning",
   "@settings.mediaIndex.clip.title": {
@@ -3700,9 +3700,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Kör en liten språkmodell helt på din enhet. Maximal integritet: ingenting lämnar din dator. Fungerar offline. Använder ~2 GB diskutrymme och ~400 MB minne (varierar med kontextstorlek). Kräver Apple silicon (M1+) och macOS 14 eller senare.",
+  "settings.ai.tooltipLocal": "Kör en liten språkmodell helt på din enhet. Maximal integritet: ingenting lämnar din dator. Fungerar offline. Använder ~2 GB diskutrymme och ~7 GB minne (varierar med kontextstorlek). Kräver Apple silicon (M1+) och macOS 14 eller senare.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Lokal AI kräver Apple silicon (M1 eller senare). Använd Moln-AI i stället.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4419,9 +4419,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Överföringar och indexering fortsätter och Cmdr stannar i menyraden. Välj Avsluta där eller tryck på ⌘Q för att stänga av Cmdr helt.} windows {Överföringar och indexering fortsätter och Cmdr stannar i meddelandefältet. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.} other {Överföringar och indexering fortsätter och Cmdr stannar i systembrickan. Välj Avsluta där eller tryck på Ctrl+Q för att stänga av Cmdr helt.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Överföringar och indexering fortsätter och Cmdr stannar i menyraden. Välj Avsluta där eller tryck på ⌘Q för att stänga av Cmdr helt.} windows {Överföringar och indexering fortsätter och Cmdr stannar i meddelandefältet. Välj Avsluta där för att stänga av Cmdr helt.} other {Överföringar och indexering fortsätter och Cmdr stannar i systembrickan. Välj Avsluta där för att stänga av Cmdr helt.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "bakgrund, menyrad, systemfält, systembricka, meddelandefält, stäng fönster, fortsätt köra, håll öppen, igång, avsluta",
   "@settings.behavior.keepRunningInBackground.keywords": {

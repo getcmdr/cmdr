@@ -78,7 +78,9 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
     };
 
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(&volume_id).expect("a connect registers the volume it made");
+    let volume = manager
+        .get(volume_id.as_str())
+        .expect("a connect registers the volume it made");
     assert!(
         volume
             .exists(&cmdr_operations::testing::under_root(volume.as_ref(), "hello.txt"))
@@ -94,7 +96,7 @@ async fn sftp_integration_connecting_registers_the_volume_and_remembers_the_serv
     assert_eq!(remembered.remote_root, FIXTURE_ROOT);
     assert!(!remembered.use_agent);
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **A reconnect never puts an unpinned server back in the switcher.**
@@ -129,7 +131,7 @@ async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     unpinned.pinned = false;
     sftp_known_servers::forget(&params.host, params.port, &params.username);
     sftp_known_servers::remember(unpinned);
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 
     let again =
         sftp_volume_wiring::connect_and_register("Fixture server", None, params.clone(), "fixture-attempt-2", None)
@@ -139,7 +141,7 @@ async fn sftp_integration_reconnecting_leaves_an_unpinned_server_unpinned() {
     };
     assert!(!saved(&params).pinned, "the unpin survives the reconnect");
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **Disconnecting DROPS the session; it never closes it.**
@@ -159,15 +161,18 @@ async fn sftp_integration_disconnecting_drops_the_session_and_unregisters_the_vo
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(&volume_id).expect("just registered");
+    let volume = manager.get(volume_id.as_str()).expect("just registered");
 
-    let disconnected = tokio::time::timeout(Duration::from_secs(5), sftp_volume_wiring::disconnect(&volume_id))
-        .await
-        .expect("a hang here means someone reached for `Sftp::close()`");
+    let disconnected = tokio::time::timeout(
+        Duration::from_secs(5),
+        sftp_volume_wiring::disconnect(volume_id.as_str()),
+    )
+    .await
+    .expect("a hang here means someone reached for `Sftp::close()`");
 
     assert!(disconnected);
     assert!(
-        manager.get(&volume_id).is_none(),
+        manager.get(volume_id.as_str()).is_none(),
         "a disconnected server is out of the registry, not a dead entry in it"
     );
     assert!(
@@ -215,7 +220,7 @@ async fn sftp_integration_an_unapproved_server_asks_before_it_connects() {
     assert_eq!(prompt.kind, cmdr_sftp::transport::HostKeyPromptKind::Unknown);
     assert!(prompt.fingerprint.starts_with("SHA256:"));
 
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
             .get(&volume_id)
@@ -249,7 +254,7 @@ async fn cancelling_a_hanging_connect_ends_it_and_registers_nothing() {
     let _secrets = crate::test_support::isolate_secrets();
     const ATTEMPT: &str = "sftp-cancel-a-hanging-connect";
     let params = SftpConnectionParams::new("192.0.2.1", 22, "nobody", "/nowhere").without_agent();
-    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username);
+    let volume_id = cmdr_fs::volume::sftp_volume_id(&params.host, params.port, &params.username).into_unswept();
 
     let dialing = params.clone();
     let connecting =
@@ -347,7 +352,7 @@ async fn sftp_integration_a_one_shot_secret_connects_and_leaves_the_store_empty(
         "❗ a one-shot secret is never written: that is the whole meaning of the switch"
     );
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// The other half of the switch: `remember: true` writes the secret first, so the
@@ -379,7 +384,7 @@ async fn sftp_integration_a_remembered_secret_is_in_the_store_after_the_dial() {
         "the switch means exactly one thing: the secret is in the store"
     );
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **Forgetting a server drops its session too.** Leaving the session up would
@@ -398,18 +403,18 @@ async fn sftp_integration_forgetting_a_server_drops_its_session_and_unregisters_
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    assert!(manager.get(&volume_id).is_some(), "just registered");
+    assert!(manager.get(volume_id.as_str()).is_some(), "just registered");
 
     let forgotten = tokio::time::timeout(
         Duration::from_secs(5),
-        crate::commands::servers::forget_server(volume_id.clone()),
+        crate::commands::servers::forget_server(volume_id.to_string()),
     )
     .await
     .expect("a hang here means someone reached for `Sftp::close()`");
 
     assert!(forgotten);
     assert!(
-        manager.get(&volume_id).is_none(),
+        manager.get(volume_id.as_str()).is_none(),
         "a forgotten server is out of the registry, not a live volume no store can name"
     );
     assert!(
@@ -442,7 +447,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(&volume_id).expect("just registered");
+    let volume = manager.get(volume_id.as_str()).expect("just registered");
     let sftp = volume.as_any().downcast_ref::<SftpVolume>().expect("an SFTP volume");
     let saved = || {
         sftp_known_servers::find(&params.host, params.port, &params.username)
@@ -453,7 +458,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
     assert_eq!(sftp.unattended_reconnect().await, UnattendedReconnect::Ready);
 
     assert!(crate::commands::servers::set_place_auto_reconnect(
-        volume_id.clone(),
+        volume_id.to_string(),
         false
     ));
     assert!(!saved(), "the saved entry is switched off");
@@ -464,7 +469,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
     );
 
     assert!(crate::commands::servers::set_place_auto_reconnect(
-        volume_id.clone(),
+        volume_id.to_string(),
         true
     ));
     assert!(saved(), "the saved entry is switched back on");
@@ -474,7 +479,7 @@ async fn sftp_integration_the_reconnect_switch_moves_the_saved_entry_and_the_liv
         "❗ and so is the live volume"
     );
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 // ── Editing a connected place ────────────────────────────────────────
@@ -526,7 +531,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
         panic!("a fixture with its key approved and its password stored must connect");
     };
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let narrow = manager.get(&volume_id).expect("just registered");
+    let narrow = manager.get(volume_id.as_str()).expect("just registered");
     let session_before = narrow
         .as_any()
         .downcast_ref::<SftpVolume>()
@@ -538,7 +543,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
     let outcome = sftp_volume_wiring::save_without_connecting(edited(&params, FIXTURE_ROOT)).await;
 
     assert_eq!(outcome, SavedServerOutcome::Saved);
-    let wide = manager.get(&volume_id).expect("still registered");
+    let wide = manager.get(volume_id.as_str()).expect("still registered");
     let wide_root = app_path(&params, FIXTURE_ROOT);
     assert_eq!(
         wide.root(),
@@ -596,7 +601,7 @@ async fn sftp_integration_widening_a_connected_root_applies_live_over_the_same_s
         "the redialed session serves the wider root"
     );
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }
 
 /// ❗ **A root the server doesn't have is refused over the live session, and
@@ -625,9 +630,9 @@ async fn sftp_integration_a_connected_root_the_server_lacks_is_refused_and_write
     );
     let manager = crate::file_system::volume::manager::get_volume_manager();
     assert_eq!(
-        manager.get(&volume_id).expect("still registered").root(),
+        manager.get(volume_id.as_str()).expect("still registered").root(),
         AppPath::from_normalized(&app_path(&params, FIXTURE_ROOT)).expect("a canonical app path")
     );
 
-    sftp_volume_wiring::disconnect(&volume_id).await;
+    sftp_volume_wiring::disconnect(volume_id.as_str()).await;
 }

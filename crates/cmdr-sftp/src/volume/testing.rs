@@ -73,7 +73,7 @@ pub fn offline_volume(name: &str, params: SftpConnectionParams, rung: AuthRungUs
             session: tokio::sync::RwLock::new(None),
             // A volume with no session behind it is one whose session went away,
             // which is what the reconnect cells are about.
-            connection: cmdr_fs::volume::ConnectionReporter::new(&volume_id, &host, ConnectionState::Connected),
+            connection: cmdr_fs::volume::ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
             me: me.clone(),
             reconnect_lock: tokio::sync::Mutex::new(()),
             unmounted: AtomicBool::new(false),

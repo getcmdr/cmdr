@@ -20,7 +20,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
@@ -65,6 +65,23 @@ impl TargetExpectation {
         match volume.get_metadata(path).await {
             Ok(entry) => Ok(Self::of_entry(&entry)),
             Err(VolumeError::NotFound(_)) => Ok(Self::Absent),
+            Err(_) => Err(SourceUnread::Unreadable),
+        }
+    }
+
+    /// [`Self::read`] for a landing something is about to be copied to: a name the volume can't
+    /// hold reads as [`Self::Absent`], since nothing can be there under it. The copy then runs
+    /// into the name itself and asks the person about it (`refused_name.rs`).
+    ///
+    /// ❌ Never for an item to delete, where absent means "already gone, all done".
+    ///
+    /// # Errors
+    ///
+    /// As [`Self::read`].
+    pub(crate) async fn read_landing(volume: &dyn Volume, path: &AppPath) -> Result<Self, SourceUnread> {
+        match volume.get_metadata(path).await {
+            Ok(entry) => Ok(Self::of_entry(&entry)),
+            Err(VolumeError::NotFound(_) | VolumeError::InvalidName(_)) => Ok(Self::Absent),
             Err(_) => Err(SourceUnread::Unreadable),
         }
     }
@@ -128,6 +145,15 @@ impl ExpectedTargets {
     /// The reason a clash at `landing` was skipped by this binding, if it was.
     pub(crate) fn skip_reason_for(&self, landing: &AppPath) -> Option<SkipReason> {
         self.skipped.lock_ignore_poison().get(landing).copied()
+    }
+
+    /// How many clashes this binding skipped inside the folder at `landing`.
+    pub(crate) fn skipped_inside(&self, landing: &AppPath) -> usize {
+        let skipped = self.skipped.lock_ignore_poison();
+        let inside = skipped
+            .keys()
+            .filter(|clash| ***clash != *landing && clash.starts_with(landing));
+        inside.count()
     }
 
     /// The cross-volume resolver's gate: the resolution a clash at `landing`

@@ -98,6 +98,11 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   - The read side takes a DOS-only entry as the writer's wall clock in the reader's zone (`../read/DETAILS.md` § "Entry
     times"). Entries an older Cmdr wrote (UTC DOS, no `UT`) therefore list off by the reader's offset, an accepted
     shift.
+- **The archive, its temp, and every local source open through `cmdr_fs::disk`**, ❌ never `std::fs` (`clippy.toml`
+  refuses it): the caller holds plain native paths, and Windows opens a plain `notes.` as its neighbor `notes`
+  (`crates/cmdr-fs/DETAILS.md` § "Names Win32 rewrites"). A move into a zip deletes its originals once the edit lands,
+  so packing the neighbor loses the file for good, and a zip in a folder `new.` would edit the one in `new`. Pinned by
+  `crates/cmdr-operations/src/archive_edit/windows_literal_name_tests.rs`.
 - **Compression level applies to ADDED entries only.** `add_entry_options` sets the deflate level from
   `Changeset::compression_level` on each newly added entry; retained entries are raw-copied and keep their original
   compression untouched. `None` (the default) means the `zip` crate default, level 6 — so an unset level is byte-stable
@@ -129,8 +134,12 @@ sink, pause gate, cancel intent via the `MutationHooks` seam, and the remote pul
   and either is written right after its item, dated like it. ONLY when the source carries an xattr worth keeping
   (David's call, so an ordinary zip stays clean for Windows users): provenance, quarantine, the last-used date
   (`com.apple.lastuseddate#PS`, on most opened files), and an all-zero FinderInfo aren't, and cost one name-only
-  `flistxattr`. A written sidecar carries the quarantine and the last-used date too. macOS only. The host's fresh-ZIP
+  `flistxattr`. A blank resource fork and Windows' mark of the web aren't either. A written sidecar carries the
+  quarantine and the last-used date too. What a DELETE of the original asks is narrower (`would_be_missed`,
+  `crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"). macOS only. The host's fresh-ZIP
   producer calls the same two functions. Never into a document (§ Documents).
+- **A resource fork is read through `cmdr_fs::metadata`'s strict readers**, ❌ never the `xattr` crate: that hands back
+  the first 4 KiB of a longer fork as if it were all of it, so every zip lost the rest (found 2026-12-23, macOS 27.2).
 - **Every delete and rename takes the item's sidecars along** (`plan.rs`: `with_sidecar_deletes` /
   `with_sidecar_renames`): its own and, for a folder, every one under `__MACOSX/<folder>/`. So F8, F2, and a move OUT of
   a zip leave no orphan. Every add and sourced mkdir also drops any sidecar already at its name: the new item writes its

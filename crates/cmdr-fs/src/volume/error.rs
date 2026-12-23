@@ -210,6 +210,15 @@ pub enum VolumeError {
     /// offers a Retry and counts toward an auto-sent error report, and reading
     /// the same bytes again decodes them the same way (cmdr-reports#142).
     ArchiveDamaged(ErrorDetail),
+    /// Reading the archive would take more memory than Cmdr spends on one: too many
+    /// items, paths that add up to too much, or a decoder that needs too large a
+    /// window. Carries which limit it met, for the technical-details panel and the
+    /// log.
+    ///
+    /// The archive may be perfectly fine, so ❌ never
+    /// [`ArchiveDamaged`](Self::ArchiveDamaged), which sends someone after a fresh
+    /// copy of it. ❌ Never a transport fault: the same archive meets the same limit.
+    ArchiveTooLarge(ErrorDetail),
     /// The destination can't hold this name, whatever it's asked to do with it.
     ///
     /// Distinct from [`NotFound`](Self::NotFound): the backend never got as far as
@@ -313,6 +322,15 @@ pub enum VolumeError {
     /// deleted for the person: those objects are real, and only another tool can
     /// name them.
     HoldsUnlistedItems(String),
+    /// The destination can't promise that something new leaves what already holds
+    /// its name alone, so nothing was put there. Carries the path that was asked for.
+    ///
+    /// A WebDAV server raises it when it performs a `MOVE` onto a taken name although
+    /// it was told not to replace anything, or has no `MOVE` and nothing else the
+    /// write could rely on (`cmdr-webdav` `new_file.rs`). A fact about the server, ❌
+    /// never a transport fault; and ❌ never [`NotSupported`](Self::NotSupported),
+    /// which a caller may answer by writing some other way.
+    NoOverwriteGuard(String),
     /// A reply on a signed session carried a bad or missing signature, so the backend refused
     /// it rather than trust what it said. Carries what the backend reported, for the
     /// technical-details panel.
@@ -443,6 +461,10 @@ impl ErrorLogText for VolumeError {
                 "Holds only items under names no path can address: ",
                 LogPrivate::dir_path(path),
             ),
+            Self::NoOverwriteGuard(path) => (
+                "The destination can't promise to leave a taken name alone: ",
+                LogPrivate::path(path),
+            ),
             Self::EncryptionRequired(path) => (
                 "SMB encryption is required and this connection can't encrypt: ",
                 LogPrivate::path(path),
@@ -466,6 +488,7 @@ impl ErrorLogText for VolumeError {
             Self::Cancelled(msg) => return detail_line(out, "Cancelled: ", msg),
             Self::InvalidName(msg) => return detail_line(out, "Name not usable at the destination: ", msg),
             Self::ArchiveDamaged(msg) => return detail_line(out, "Archive damaged: ", msg),
+            Self::ArchiveTooLarge(msg) => return detail_line(out, "Archive too large to read: ", msg),
             Self::SignatureInvalid(msg) => return detail_line(out, "Reply refused, its signature didn't hold: ", msg),
             Self::NegotiationInvalid(msg) => return detail_line(out, "Negotiation not confirmed: ", msg),
             Self::WriteNotConfirmed(msg) => {
@@ -517,6 +540,22 @@ impl From<super::NotAChildName> for VolumeError {
 }
 
 impl VolumeError {
+    /// Whether this says what an archive holds (too large, damaged, locked, a part
+    /// missing, nested too deep) rather than how reading it went. It stays true however
+    /// long the read took and whoever serves the file: asking again only reads it all
+    /// once more, and a cloud provider's advice can't help.
+    pub fn is_archive_verdict(&self) -> bool {
+        matches!(
+            self,
+            Self::ArchiveTooLarge(_)
+                | Self::ArchiveDamaged(_)
+                | Self::NestedArchive(_)
+                | Self::NestedArchiveTooLarge { .. }
+                | Self::MissingArchivePart(_)
+                | Self::NeedsPassword { .. }
+        )
+    }
+
     /// Classifies a [`std::io::Error`] that happened at a KNOWN path.
     ///
     /// ❗ **The path is the payload, not context.** [`NotFound`](Self::NotFound),
@@ -625,6 +664,15 @@ impl VolumeError {
     #[must_use]
     pub fn os_class(&self) -> Option<OsErrorClass> {
         self.raw_os_error().map(OsErrorClass::of_code)
+    }
+
+    /// Whether something else holds the item right now, so the same request may well go
+    /// through a moment later: a typed refusal ([`FileInUse`](Self::FileInUse),
+    /// [`DeletePending`](Self::DeletePending)) or a code whose class says so.
+    #[must_use]
+    pub fn is_in_use(&self) -> bool {
+        matches!(self, Self::FileInUse(_) | Self::DeletePending(_))
+            || self.os_class().is_some_and(OsErrorClass::is_in_use)
     }
 
     /// `, errno=13` for a log line when the variant carries an errno, and nothing otherwise.

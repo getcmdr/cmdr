@@ -324,3 +324,89 @@ describe.each([
     }
   })
 })
+
+describe('the technical details on a screen taller than its pane', () => {
+  it('come into view when the key opens them, and nothing scrolls before that', async () => {
+    const undoPlatform = withPlatform('macos')
+    const scrolled = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => {})
+    try {
+      const target = mountPane({ friendly: { ...base, category: 'transient', retryHint: true }, isFocused: true })
+      await tick()
+      expect(scrolled).not.toHaveBeenCalled()
+
+      document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'd', metaKey: true, bubbles: true }))
+      await tick()
+
+      expect(scrolled.mock.contexts).toEqual([target.querySelector('details.technical-details')])
+      target.remove()
+    } finally {
+      scrolled.mockRestore()
+      undoPlatform()
+    }
+  })
+})
+
+describe('scrolling a screen taller than its pane from the keyboard', () => {
+  /** A mounted screen whose text is 900 px tall in a 600 px pane. */
+  async function mountTall(): Promise<{
+    component: ErrorPaneAPI
+    pane: HTMLElement
+    press: (key: string, init?: KeyboardEventInit) => boolean
+  }> {
+    const target = document.createElement('div')
+    document.body.appendChild(target)
+    const props = { folderPath: '/Volumes/x/y', friendly: { ...base, category: 'transient', retryHint: true } }
+    const component = mount(ErrorPane, { target, props: props as never }) as unknown as ErrorPaneAPI
+    await tick()
+    const pane = target.querySelector<HTMLElement>('.error-pane')
+    if (!pane) throw new Error('no error screen')
+    Object.defineProperty(pane, 'scrollHeight', { value: 900 })
+    Object.defineProperty(pane, 'clientHeight', { value: 600 })
+    return {
+      component,
+      pane,
+      press: (key, init) => component.handleKeyDown(new KeyboardEvent('keydown', { key, cancelable: true, ...init })),
+    }
+  }
+
+  it('goes down and back up by a line, a page, and to either end', async () => {
+    const { pane, press } = await mountTall()
+    expect(press('ArrowDown')).toBe(true)
+    const line = pane.scrollTop
+    expect(line).toBeGreaterThan(0)
+    press('ArrowUp')
+    expect(pane.scrollTop).toBe(0)
+    press('PageDown')
+    expect(pane.scrollTop).toBeGreaterThan(line)
+    press('Home')
+    expect(pane.scrollTop).toBe(0)
+    press('End')
+    expect(pane.scrollTop).toBe(300)
+    press('PageUp')
+    expect(pane.scrollTop).toBe(0)
+  })
+
+  // Page, Home, and End are commands whose handler sends the key back to the pane, so one left
+  // to bubble scrolled two pages.
+  it('claims the keys it scrolls on, and no other', async () => {
+    const { component } = await mountTall()
+    const reachesDocument = (key: string): boolean => {
+      const event = new KeyboardEvent('keydown', { key, cancelable: true })
+      const stop = vi.spyOn(event, 'stopPropagation')
+      component.handleKeyDown(event)
+      return stop.mock.calls.length === 0
+    }
+    for (const key of ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp', 'Home', 'End']) {
+      expect(reachesDocument(key), key).toBe(false)
+    }
+    expect(reachesDocument('Backspace')).toBe(true)
+  })
+
+  it('leaves other keys, and an arrow with a modifier, to the pane (⌘↑ goes up a folder)', async () => {
+    const { pane, press } = await mountTall()
+    expect(press('Backspace')).toBe(false)
+    expect(press('ArrowDown', { metaKey: true })).toBe(false)
+    expect(press('ArrowDown', { shiftKey: true })).toBe(false)
+    expect(pane.scrollTop).toBe(0)
+  })
+})

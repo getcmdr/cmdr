@@ -195,6 +195,35 @@ async fn a_missing_part_is_named_at_browse_and_at_copy() {
     assert_eq!(missing_part(copy_out(&volume).await), Some(SET[2].to_string()));
 }
 
+/// A drive that leaves while its set is being read takes every part along. That's the drive's
+/// fault, ❌ never a missing part: "put it back beside the others" can't help.
+#[cfg(unix)] // Windows won't delete a file that's being read, so it can't play a drive that left.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_set_whose_drive_left_is_not_a_missing_part() {
+    let dir = AppTestDir::new("archive-rar-set-drive-left");
+    let folder = dir.native().to_path_buf();
+    let volume = local(&dir, &SET).with_read_hook(Arc::new(move || {
+        for part in SET {
+            // From the second read on they're gone already.
+            let _ = std::fs::remove_file(folder.join(part));
+        }
+    }));
+
+    let err = root_names(&volume).await.expect_err("the drive left");
+
+    assert!(
+        matches!(
+            &err,
+            VolumeError::IoError {
+                raw_os_error: Some(2),
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+    assert!(!err.is_archive_verdict());
+}
+
 /// The part a `MissingArchivePart` names, `None` for any other outcome.
 fn missing_part<T>(result: Result<T, VolumeError>) -> Option<String> {
     match result {

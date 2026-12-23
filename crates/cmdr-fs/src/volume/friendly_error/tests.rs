@@ -351,6 +351,14 @@ fn volume_error_variants_map_correctly() {
             |r| matches!(r, ListingErrorReason::ArchiveUnreadable),
         ),
         (
+            // Past what Cmdr spends on one archive, which may be fine: its own
+            // screen, ❌ never the damaged one, and asking again meets the same limit.
+            VolumeError::ArchiveTooLarge("its paths exceed the limit".into()),
+            ErrorCategory::NeedsAction,
+            false,
+            |r| matches!(r, ListingErrorReason::ArchiveTooLarge),
+        ),
+        (
             // The destination can't hold this name, so retrying it can only fail
             // again: NeedsAction with ❌ no retry hint. Renaming is the only fix.
             VolumeError::InvalidName("x".into()),

@@ -487,6 +487,12 @@ impl<W: ListingWire, E: ListingEndEffects> TauriListingEvents<W, E> {
             archive_needs_password_listing_error(container, wrong_attempt)
         } else if reads_as_unreadable_archive(&e, || targets_archive_file(path)) {
             archive_unreadable_listing_error()
+        } else if e.is_archive_verdict() {
+            // The archive itself: no cloud provider's advice (sync, sign in)
+            // makes it smaller, less nested, or whole, so it keeps its own
+            // suggestion. A read that failed on the way in isn't one, and does
+            // get the provider's.
+            listing_error_at(&e, path)
         } else {
             let mut generic = listing_error_at(&e, path);
             enrich_with_provider_at(&mut generic, path);

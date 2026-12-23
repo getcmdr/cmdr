@@ -10,14 +10,23 @@ use cmdr_fs::volume::host::VolumeHost;
 use super::super::WriteProbe;
 use super::LinkCopyFailure;
 
+/// Linux's FAT and exFAT drivers answer for `dir` when asked for `dir.`. macOS' keep every name,
+/// and its rules refuse none, so holding it to them changes nothing there.
+pub(crate) const HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES: bool = true;
+
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     use std::os::unix::fs::PermissionsExt;
     permissions.mode()
 }
 
+pub(crate) fn change_time(metadata: &std::fs::Metadata) -> Option<(i64, i64)> {
+    use std::os::unix::fs::MetadataExt;
+    (metadata.nlink() == 1).then(|| (metadata.ctime(), metadata.ctime_nsec()))
+}
+
 pub(crate) fn set_mode(path: &Path, mode: u32) -> std::io::Result<()> {
     use std::os::unix::fs::PermissionsExt;
-    std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+    cmdr_fs::disk::set_permissions(path, std::fs::Permissions::from_mode(mode))
 }
 
 pub(crate) fn create_dir_with_mode(dir: &Path, mode: u32) -> std::io::Result<()> {
@@ -31,7 +40,7 @@ pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, mode: u32) -> &mut s
 }
 
 pub(crate) fn copy_link(source: &Path, link: &Path) -> Result<(), LinkCopyFailure> {
-    let target = std::fs::read_link(source).map_err(LinkCopyFailure::Read)?;
+    let target = cmdr_fs::disk::read_link(source).map_err(LinkCopyFailure::Read)?;
     std::os::unix::fs::symlink(&target, link).map_err(LinkCopyFailure::Make)
 }
 

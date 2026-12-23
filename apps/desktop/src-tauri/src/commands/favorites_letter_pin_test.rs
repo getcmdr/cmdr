@@ -17,7 +17,7 @@ fn pinned(host: &str) -> bool {
 async fn a_letter_pins_a_saved_server_and_clearing_it_keeps_the_pin() {
     let host = "192.0.2.47";
     sftp_known_servers::remember(sftp_entry(host, false));
-    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
+    let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept();
 
     set_volume_shortcut(volume_id.clone(), Some("K".to_string()))
         .await

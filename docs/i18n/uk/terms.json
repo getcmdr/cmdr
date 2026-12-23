@@ -3045,7 +3045,10 @@
     "accept": ["шлях"],
     "forms": "Copy path → Скопіювати шлях (Finder: Скопіювати як шлях)",
     "confidence": "high",
-    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander"
+    "sources": "macOS AppKit Accessibility (path → шлях); Finder MenuBar TCC-xb-ldB (Copy as Pathname → Скопіювати як шлях); MS; Double Commander",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+    }
   },
   "pattern": {
     "chosen": "шаблон",
@@ -5348,5 +5351,11 @@
     "forms": "«Показати відмінності…»; «Перша відмінність»; the adjective Different → «Різний»",
     "confidence": "high",
     "sources": "DC uk (Відмінності в рядку); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "альтернативний потік даних",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["альтернативні потоки даних"]
   }
 }

@@ -640,6 +640,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "没有读取权限",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "需要密码",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "已损坏",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "采用了 Cmdr 无法读取的格式",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "太大，无法查看里面的内容",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "太大，无法解压",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "里面没有匹配的项目",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "无法访问",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1432,6 +1460,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "保留了 {countText} {count, plural, other {个项目}}：Cmdr 无法把原来的名称改回去。",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "保留了 {name}：它正在使用中，可能是另一个 App 在用。",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "保留了 {countText} {count, plural, other {个项目}}：它们正在使用中，可能是另一个 App 在用。",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr 无法撤销 {countText} {count, plural, other {批}}。详情请看操作日志。",
   "@askCmdr.renameUndo.refusedBatches": {

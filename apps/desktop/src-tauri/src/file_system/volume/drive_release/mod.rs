@@ -292,26 +292,6 @@ impl DriveRelease {
         }
     }
 
-    /// The gate's clock. A caller computing a deadline for [`Self::release`] reads the time here, so
-    /// a test moves the deadline and the gate together.
-    #[cfg_attr(
-        all(not(test), not(target_os = "macos")),
-        expect(dead_code, reason = "only the macOS unmount approver times itself by the gate")
-    )]
-    pub(crate) fn now(&self) -> Instant {
-        self.shared.clock.now()
-    }
-
-    /// Whether a start, a disable, or a late stop holds `volume_id`'s ticket right now. An ask with
-    /// no time left counts a ticket in flight as work it can't wait for.
-    #[cfg_attr(
-        all(not(test), not(target_os = "macos")),
-        expect(dead_code, reason = "only the macOS unmount approver asks without waiting")
-    )]
-    pub(crate) fn holds_ticket(&self, volume_id: &str) -> bool {
-        self.shared.gates.lock_ignore_poison().gate(volume_id).ticket.is_some()
-    }
-
     /// How many threads are parked at the gate: a test knows a waiter arrived before it acts.
     #[cfg(test)]
     pub(crate) fn parked(&self) -> usize {
@@ -491,6 +471,26 @@ impl DriveRelease {
         shared.gates.lock_ignore_poison().bump_epoch(volume_id);
         drop(ticket);
         answer
+    }
+}
+
+// What the macOS unmount approver alone asks for: it times itself by the gate, and asks without
+// waiting.
+#[cfg_attr(
+    all(not(test), any(target_os = "linux", target_os = "windows")),
+    expect(dead_code, reason = "only the macOS unmount approver asks for these")
+)]
+impl DriveRelease {
+    /// The gate's clock. A caller computing a deadline for [`Self::release`] reads the time here, so
+    /// a test moves the deadline and the gate together.
+    pub(crate) fn now(&self) -> Instant {
+        self.shared.clock.now()
+    }
+
+    /// Whether a start, a disable, or a late stop holds `volume_id`'s ticket right now. An ask with
+    /// no time left counts a ticket in flight as work it can't wait for.
+    pub(crate) fn holds_ticket(&self, volume_id: &str) -> bool {
+        self.shared.gates.lock_ignore_poison().gate(volume_id).ticket.is_some()
     }
 }
 

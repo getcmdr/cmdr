@@ -2,9 +2,10 @@
 //! in the cached result, and only a transfer's does.
 
 use crate::Operations;
-use crate::testing::TestOperations;
+use crate::testing::{TestOperations, app_path_of};
 use crate::transfer_tree::TreeOrder;
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::PathArithmetic;
 use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -92,11 +93,15 @@ const EXPECTED: [&str; 5] = [
 const TREE_ORDER: [&str; 3] = ["photos/2024/b.jpg", "photos/a.jpg", "notes.txt"];
 
 fn file_order(result: &ScanResult, dir: &TestDir) -> Vec<String> {
-    let src = dir.join("src");
+    let src = app_path_of(&dir.join("src"));
     result
         .files
         .iter()
-        .map(|file| file.path.strip_prefix(&src).unwrap_or(&file.path).display().to_string())
+        .map(|file| {
+            let path = app_path_of(&file.path);
+            let under_src = path.strip_prefix(&src).expect("a walked file sits under `src`");
+            under_src.names().collect::<Vec<_>>().join("/")
+        })
         .collect()
 }
 

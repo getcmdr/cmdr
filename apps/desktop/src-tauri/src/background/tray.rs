@@ -328,14 +328,14 @@ fn build_menu(
         None::<&str>,
     )?));
     items.push(Box::new(PredefinedMenuItem::separator(app)?));
-    // ⌘Q shows beside it as a reminder of the app's own shortcut; the item's menu only takes the
-    // key while it's open.
+    // Where Quit has a key, it shows beside the row as a reminder of the app's own shortcut; the
+    // item's menu only takes the key while it's open.
     items.push(Box::new(MenuItem::with_id(
         app,
         ID_QUIT,
         menu_t("menu.tray.quit"),
         true,
-        Some("CmdOrCtrl+Q"),
+        cmdr_menu::bar::TRAY_QUIT_ACCELERATOR.current(),
     )?));
 
     let refs: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item.as_ref()).collect();

@@ -52,7 +52,7 @@ fn an_accounts_buckets_list_as_places_under_one_row() {
         "an unnamed account reads as its key on its host"
     );
     let params = place(key, None, false).params().expect("valid");
-    assert_eq!(account.id, s3_known_places::account_id(&params));
+    assert_eq!(account.id, s3_known_places::account_id(&params).as_str());
 
     let mut places: Vec<(&str, bool)> = account
         .places
@@ -111,7 +111,7 @@ async fn renaming_the_account_relabels_its_row_and_an_empty_name_unnames_it() {
 
     let nobody = s3_known_places::account_id(&place("AKIANOBODY", None, false).params().expect("valid"));
     assert_eq!(
-        crate::server_move::edit_s3_account(&nobody, "Ghost", None).await,
+        crate::server_move::edit_s3_account(nobody.as_str(), "Ghost", None).await,
         SavedServerOutcome::Unreachable,
         "an account nothing saved has nothing to name"
     );

@@ -40,8 +40,8 @@
       "property": "fuzz:webdav_challenge",
       "why": "a realm that mentions Basic counts as an offer of it, so the password goes to a server that never asked",
       "file": "crates/cmdr-webdav/src/digest.rs",
-      "find": "if challenges.iter().any(|challenge| challenge.scheme == \"basic\") {",
-      "replace": "if challenges.iter().any(|challenge| challenge.scheme == \"basic\" || !challenge.params.is_empty()) {",
+      "find": "let basic = challenges.iter().any(|challenge| challenge.scheme == \"basic\");",
+      "replace": "let basic = challenges.iter().any(|challenge| challenge.scheme == \"basic\" || !challenge.params.is_empty());",
       "input": "fuzz/seeds/webdav_challenge/round-trip-plain.bin",
       "expect": "Basic was missed or made up"
     }

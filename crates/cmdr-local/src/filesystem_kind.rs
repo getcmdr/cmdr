@@ -29,7 +29,8 @@ pub struct MountProbe {
 /// Returns [`FilesystemKind::Other`] / [`MaxFileSize::Unknown`] when the type
 /// can't be resolved, so the write guard never blocks on a guess.
 ///
-/// macOS resolves via `statfs.f_fstypename`; other Unix via `/proc/mounts`.
+/// macOS resolves via `statfs.f_fstypename`; other Unix via `/proc/mounts`, at the path with its
+/// links resolved (`statfs` follows them itself).
 /// The single `statfs` is fast on local mounts (the only ones that reach the
 /// local-FS copy/move path); a hung network mount would already have stalled the
 /// preceding free-space query on the same destination.
@@ -55,7 +56,10 @@ pub fn probe_mount_for_path(path: &std::path::Path) -> MountProbe {
 /// [`detect_filesystem_for_path`] plus the mount's source, from the same single probe.
 #[cfg(target_os = "linux")]
 pub fn probe_mount_for_path(path: &std::path::Path) -> MountProbe {
-    let entry = super::linux_mounts::mount_entry_for_path(path);
+    // The table is matched by the path's text, so `~/stick` linking to `/media/me/STICK` would
+    // answer for the home folder's disk.
+    let resolved = path.canonicalize();
+    let entry = super::linux_mounts::mount_entry_for_path(resolved.as_deref().unwrap_or(path));
     let (raw, source) = match entry {
         Some(e) => (Some(e.fstype), Some(e.device)),
         None => (None, None),
@@ -136,7 +140,9 @@ pub fn probe_mount_for_path(path: &std::path::Path) -> MountProbe {
         Some((String::from_utf16_lossy(&name[..len]), drive_type == DRIVE_REMOVABLE))
     }
 
-    let local = local_filesystem_name(path);
+    let local = cmdr_fs::disk::openable(path)
+        .ok()
+        .and_then(|path| local_filesystem_name(&path));
     let on_removable_drive = local.as_ref().is_some_and(|(_, removable)| *removable);
     MountProbe {
         info: FilesystemInfo::from_raw_type(local.map(|(name, _)| name)),
@@ -180,4 +186,31 @@ pub fn path_is_on_network_mount(path: &std::path::Path) -> bool {
 /// the index's `mount_facts` questions.
 pub fn is_network(probe: &MountProbe) -> bool {
     !mount_is_local_disk(probe.source.as_deref(), probe.info.raw_type.as_deref())
+}
+
+#[cfg(all(test, target_os = "linux"))] // `/proc/mounts`, matched by the path's text.
+mod linux_tests {
+    use super::*;
+    use cmdr_fs::testing::TestDir;
+
+    #[test]
+    fn a_path_through_a_link_answers_for_the_disk_it_leads_to() {
+        let dir = TestDir::new("probe-through-a-link");
+        let link = dir.join("link");
+        std::os::unix::fs::symlink("/proc", &link).unwrap();
+        for path in [link.clone(), link.join("self")] {
+            assert_eq!(
+                detect_filesystem_for_path(&path).raw_type.as_deref(),
+                Some("proc"),
+                "{path:?}"
+            );
+        }
+        // One that leads nowhere answers for the disk the link is on.
+        let dangling = dir.join("dangling");
+        std::os::unix::fs::symlink("/nowhere/at/all", &dangling).unwrap();
+        assert_eq!(
+            detect_filesystem_for_path(&dangling).raw_type,
+            detect_filesystem_for_path(&dir).raw_type
+        );
+    }
 }

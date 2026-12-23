@@ -1,6 +1,7 @@
 //! Which server a remote path belongs to, and the one thing asking must never
 //! do: connect.
 
+use cmdr_fs::testing::test_volume_id;
 use std::time::Duration;
 
 use super::*;
@@ -132,7 +133,7 @@ async fn path_exists_on_a_saved_server_nobody_connected_answers_that_it_couldnt_
     sftp_known_servers::remember(saved_sftp(host, true));
 
     let answer = crate::commands::file_system::path_exists(
-        Some(cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1")),
+        Some(cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").to_string()),
         format!("sftp://test_user_1@{host}:2222/srv/data/photos"),
     )
     .await;
@@ -161,7 +162,7 @@ async fn listing_a_saved_server_nobody_connected_says_it_is_not_connected() {
         listings(),
         &request(
             listing.id(),
-            &cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
+            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").as_str(),
             &pane_path,
         ),
     )
@@ -190,7 +191,7 @@ async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected
     std::fs::write(dir.join("notes.txt"), b"notes").expect("seeding the local file");
     let source_id = format!("saved-server-copy-source-{}", uuid::Uuid::new_v4());
     get_volume_manager().register(
-        &source_id,
+        &test_volume_id(&source_id),
         std::sync::Arc::new(LocalVolume::local_folder("Local", &*dir, crate::volume_host::host())),
     );
 
@@ -199,7 +200,7 @@ async fn a_copy_onto_a_saved_server_nobody_connected_is_refused_as_not_connected
             std::sync::Arc::new(CollectorEventSink::new()),
             source_id.clone(),
             vec![cmdr_operations::testing::app_path_of(&dir.join("notes.txt"))],
-            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
+            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").to_string(),
             format!("sftp://test_user_1@{host}:2222/srv/data/photos"),
             VolumeCopyConfig::default(),
             Initiator::User,
@@ -350,7 +351,7 @@ fn a_row_for_a_live_session_nothing_saved_reports_no_pin() {
         .expect("a live volume has a row");
     assert_eq!(row.pinned, Some(false));
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 /// A pinned WebDAV server gets the same row, with its own `fs_type`.
@@ -418,7 +419,7 @@ fn a_registered_volume_gets_a_row_under_the_id_its_saved_row_carried() {
         .expect("a live session always has a row, pinned or not");
     assert_eq!(row.connection_state, Some(ConnectionState::Direct));
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 /// ❗ **The arm folds BEFORE enrichment**, so a live server reaches the frontend
@@ -453,7 +454,7 @@ async fn a_live_servers_row_comes_out_of_the_pipeline_enriched() {
     );
     assert_eq!(row.connection_state, Some(ConnectionState::Direct));
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 /// ❗ **A live session is never a ghost.** `forget_server` drops the saved entry
@@ -488,7 +489,7 @@ fn a_registered_volume_nothing_saved_still_gets_a_row() {
     assert_eq!(row.path, "sftp://test_user_1@198.51.100.46:2222/srv/data");
     assert_eq!(row.fs_type.as_deref(), Some("sftp"));
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 // -- Saved SMB shares --
@@ -516,7 +517,7 @@ fn saved_share(share: &str, volume_id: Option<&str>, pinned: bool) -> crate::net
 /// A mounted SMB share's row, as the mount table lists it.
 fn mount_row(id: &str) -> LocationInfo {
     let mut row = location_from_place(ServerPlace {
-        id: id.to_string(),
+        id: test_volume_id(id),
         name: "testshare on Testnas".to_string(),
         app_root: "/Volumes/testshare".to_string(),
         landing_path: None,
@@ -541,7 +542,7 @@ fn an_unmounted_saved_share_is_a_saved_row_carrying_its_pin() {
     );
 
     assert_eq!(volumes.len(), 1);
-    assert_eq!(volumes[0].id, "smb-n");
+    assert_eq!(volumes[0].id.as_str(), "smb-n");
     assert_eq!(volumes[0].path, "/Volumes/testshare");
     assert_eq!(volumes[0].name, "testshare on Testnas");
     assert_eq!(

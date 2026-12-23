@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Tento archiv je příliš velký na procházení",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "Obsahuje tolik položek nebo jeho čtení zabere tolik paměti, že se Cmdr zastavil dřív, než by mohl zpomalit váš počítač. Samotný archiv může být v pořádku.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Zkuste ho otevřít v jiné aplikaci, nebo ho rozbalte do složky a procházejte její obsah.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Tento archiv je vnořený příliš hluboko",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Je zabalený uvnitř jiného archivu, takže ho Cmdr musí před zobrazením obsahu rozbalit, a je větší než místo, které si na to Cmdr na vašem disku vyhrazuje.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Potřebný soubor nebo složka už neexistuje.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Soubor nebo složka, kterou se pokoušíte zkopírovat, už neexistuje.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Soubor nebo složka, kterou se pokoušíte zkomprimovat, už neexistuje.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Už přesunuto",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "Cílová složka už není k dispozici, takže soubory nebylo kam uložit.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "Složka, do které kopírujete, už není k dispozici, takže soubory nebylo kam uložit. Původní soubory zůstaly beze změny.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Složka mohla být přejmenována nebo smazána, nebo se mohl odpojit disk. Vyberte jiný cíl, nebo složku otevřete znovu a zkuste to ještě jednou.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "Složka, do které archiv ukládáte, už není k dispozici, takže ho nebylo kam uložit. Původní soubory zůstaly beze změny.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Překáží tu soubor",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Telefon nebo server, na kterém jsou tyto soubory, už není připojený, takže se nic nezměnilo.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Jednotka, telefon nebo server s těmito soubory už není připojený, takže se nic nezměnilo.} other {Disk, telefon nebo server s těmito soubory už není připojený, takže se nic nezměnilo.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Telefon znovu připojte kabelem, nebo otevřete server v přepínači svazků, a pak to zkuste znovu.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Znovu připojte jednotku, telefon nebo server a pak to zkuste znovu.} other {Znovu připojte disk, telefon nebo server a pak to zkuste znovu.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Soubor už existuje",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Archiv nelze uložit do složky, která se do něj balí",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Pokoušíte se uložit archiv do jedné ze složek, které komprimujete.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Vyberte cíl mimo složku, kterou komprimujete.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Nalezena smyčka odkazů",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Struktura složek obsahuje kruhové odkazy. Možná bude potřeba některé symbolické odkazy odstranit.",
+  "errors.write.symlinkLoop.suggestion": "Jeden ze symbolických odkazů vede do složky, ve které sám leží. Nejdřív ho smažte. U sdílené složky v síti to možná bude potřeba udělat přímo na serveru.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopírování zrušeno",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Přesun do koše zrušen} other {Přesun do koše zrušen}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "Operace byla zrušena dřív, než se dokončila.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Operace kopírování byla zrušena.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Komprimování zrušeno",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Operace komprimování byla zrušena.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Zařízení bylo odpojeno",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Zařízení bylo odpojeno dřív, než se operace dokončila.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Zařízení bylo odpojeno během kopírování.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Ověřte, že je zařízení správně připojené, a zkuste to znovu.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Zařízení bylo odpojeno během komprimování.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souboru. Váš původní soubor zůstal beze změny tam, kde byl, takže se nic neztratilo.} few {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souborů. Vaše původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.} many {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souboru. Vaše původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.} other {Disk {volumeName} se odpojil poté, co na něj Cmdr zkopíroval {done} z # souborů. Vaše původní soubory zůstaly beze změny tam, kde byly, takže se nic neztratilo.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Komprimování se nepodařilo",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Kopírování se nepodařilo",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Komprimování se nepodařilo",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Příliš dlouhý název",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Tento název nejde uložit do zipu",
+  "errors.write.archiveEntryNameRefused.title": "Tento název nejde uložit do archivu",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Položka {entry} má název, který vede mimo zip, když se zpětné lomítko čte jako oddělovač složek (tak ho nástroje pro zip čtou). Při otevření zipu by se položka skryla a některé nástroje by ji při rozbalování uložily mimo cílovou složku.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Položka {entry} má název, který vede mimo archiv, když se zpětné lomítko čte jako oddělovač složek (tak ho nástroje pro archivy čtou). Při otevření archivu by se položka skryla a některé nástroje by ji při rozbalování uložily mimo cílovou složku.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Položka {entry} je vnořená do více složek, než zip dokáže bezpečně pojmout, takže by se při otevření zipu skryla.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Položka {entry} je vnořená do více složek, než archiv dokáže bezpečně pojmout, takže by se při otevření archivu skryla.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Položka {entry} má název, ze kterého uvnitř zipu nic nezbude, takže by se při otevření zipu skryla.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Položka {entry} má delší cestu, než jakou archiv dokáže pojmout.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "Položka {entry} má název, ze kterého uvnitř archivu nic nezbude, takže by se při otevření archivu skryla.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Přejmenujte ji, nebo ji vynechte z výběru a pak komprimujte znovu.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Dvě položky by v zipu měly stejný název",
+  "errors.write.archiveEntryNamesCollide.title": "Dvě položky by v archivu měly stejný název",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Položky {entry} a {other} by v zipu obě obsadily cestu {archivePath}, protože nástroje pro zip čtou zpětné lomítko jako oddělovač složek. Při otevření zipu by se zobrazila jen jedna z nich.",
+  "errors.write.archiveEntryNamesCollide.message": "Položky {entry} a {other} by v archivu obě obsadily cestu {archivePath}, protože nástroje pro archivy čtou zpětné lomítko jako oddělovač složek. Při otevření archivu by se zobrazila jen jedna z nich.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Jednu z nich přejmenujte, nebo ji vynechte z výběru a pak komprimujte znovu.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Na jeden archiv je toho příliš",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr umí otevřít jen archivy, které obsahují méně než {max} položek včetně složek, takže tento by po vytvoření otevřít nedokázal.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Názvy vybraných položek a jejich složek zabírají dohromady více než {max}, což je nejvíc, kolik Cmdr dokáže v jednom archivu otevřít.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Načtení seznamu obsahu tohoto archivu 7z by zabralo více než {max} paměti, což je nejvíc, kolik na to Cmdr používá.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Vyberte najednou méně položek a komprimujte je do více archivů.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Vytvořte místo něj zip, který tento limit nemá, nebo vyberte najednou méně položek.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "Tento zip obsahuje dvě položky se stejným názvem",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Koš nemůže přijmout # položku kvůli jejímu názvu, takže zůstala na místě.} few {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} many {Koš nemůže přijmout # položky kvůli jejich názvům, takže zůstaly na místě.} other {Koš nemůže přijmout # položek kvůli jejich názvům, takže zůstaly na místě.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Jiná aplikace má otevřenou # položku, takže zůstala na místě.} few {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} many {Jiná aplikace má otevřené # položky, takže zůstaly na místě.} other {Jiná aplikace má otevřených # položek, takže zůstaly na místě.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.} other {Některá místa nemají vlastní koš, třeba cloudové složky a většina síťových disků. Pořád můžete položky smazat příkazem „Smazat trvale“.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je trvale smažte zkratkou {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Název, který končí tečkou nebo mezerou, nebo vyhrazený název, třeba „aux“, si systém Windows splete s něčím jiným. Položky nejdřív přejmenujte, nebo je smažte příkazem „Smazat trvale“.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položku do koše.} few {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} many {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položky do koše.} other {Vaše cloudové úložiště nedovolilo Cmdru přesunout # položek do koše.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "S jednou z položek se něco pokazilo.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Soubor se nepodařilo zkopírovat.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Komprimování se nepodařilo",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Archiv se nepodařilo vytvořit.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "K tomuto umístění se nepodařilo získat přístup",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "K tomu tady nemáte oprávnění.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "Nemáte oprávnění sem kopírovat soubory.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {Tuto položku chrání sám macOS, takže na ní nic nezmění ani oprávnění správce. Položka může být zamčená: vyberte ji ve Finderu, zvolte Informace a zrušte zaškrtnutí políčka Zamčeno.} windows {Tuto položku chrání sám systém Windows, takže na ní samotná oprávnění správce nic nezmění. Systémové soubory obvykle patří systému Windows a je nejlepší je nechat být.} other {Tuto položku chrání sám systém, takže na ní nic nezmění ani oprávnění správce. Položka může mít příznak ochrany, který je potřeba nejdřív zrušit.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "Nemáte oprávnění tady vytvořit archiv.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Nemáte oprávnění číst tuto položku, takže ji nelze zkopírovat.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Tento archiv je příliš velký na přečtení",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "Obsahuje tolik položek nebo jeho čtení zabere tolik paměti, že se Cmdr zastavil dřív, než by mohl zpomalit váš počítač. Samotný archiv může být v pořádku.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Zkuste ho rozbalit v jiné aplikaci.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Tento archiv je příliš velký, aby se tu dal otevřít",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Archiv {path} je zabalený uvnitř jiného archivu, takže ho Cmdr musí před čtením obsahu rozbalit, a je větší než místo, které si na to Cmdr na vašem disku vyhrazuje.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Zkopírujte ho z vnějšího archivu do složky a pak z této kopie zkopírujte, co potřebujete.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Jeden soubor v tomto archivu je poškozený",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Smažte tyto položky v konzoli svého poskytovatele úložiště nebo v jiném nástroji pro S3 a pak to zkuste znovu.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Tento server neumí ochránit existující soubory",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Server nedokáže zaručit, že nový soubor nenahradí ten existující, takže Cmdr do umístění {path} nic neuložil. Nic se tam nezměnilo.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Vyberte jiný cíl, nebo požádejte toho, kdo server spravuje, aby povolil metodu WebDAV MOVE s hlavičkou Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Může jít o soubor, který právě kopírujete",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Soubor se během komprimování změnil",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Soubor na cestě {path} se změnil, zatímco ho Cmdr komprimoval, takže Cmdr žádný archiv neuložil. Vaše soubory zůstávají tam, kde byly.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Pokud do souboru pořád zapisuje jiná aplikace, například při stahování nebo u protokolu, počkejte, až zápis dokončí, nebo soubor vynechte. Pak to zkuste znovu.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr tento soubor nenahradil",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Přesuňte to sami, nebo agenta požádejte znovu, a až se Cmdr zeptá, povolte to.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Dvě položky tu mají stejný název",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "V této složce jsou dvě položky s názvem „{name}“. Názvy vypadají stejně, ale jsou uložené jinak a odsud jde otevřít jen jednu z nich. Cmdr nedokáže poznat, kterou jste vybrali, takže se nic nezměnilo.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Pokud jde o sdílenou složku v síti, připojte se k ní v Cmdr přímo a dostanete se k oběma položkám. Nebo jednu z nich přejmenujte na serveru.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Váš nový soubor má jiný název",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "Něco se v průběhu pokazilo.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Něco se pokazilo při kopírování.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Zkuste to znovu, nebo pro víc informací zkontrolujte technické podrobnosti níže.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Komprimování se nepodařilo",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Něco se pokazilo při komprimování.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "Na cestě „{path}“ už nic není.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Tento archiv je příliš velký, takže ho Cmdr nedokáže přečíst. Zkuste ho rozbalit v jiné aplikaci.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "Archiv „{path}“ je vnořený v příliš mnoha archivech, takže ho Cmdr nemůže otevřít.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Archiv „{path}“ je příliš velký na to, aby se dal otevřít uvnitř jiného archivu. Nejdřív ho zkopírujte ven a pak to zkuste znovu.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Na cestě „{path}“ je soubor, ale má tam být složka.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "Složka „{path}“ vypadá jako prázdná, ale úložiště v ní uchovává položky s názvy, které Cmdr nedokáže zobrazit. Nejdřív je smažte v jiném nástroji pro S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Tento server nedokáže zaručit, že existující soubory zůstanou beze změny, takže Cmdr nic nevytvořil.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Soubor „{path}“ se změnil, zatímco ho Cmdr kopíroval, takže Cmdr nic neuložil. Zkuste to znovu a zkopíruje se nová verze.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.} windows {Vyžaduje to oprávnění správce. Požádejte správce, aby disk vysunul, nebo se přihlaste jako správce a zkuste to znovu.} other {Odpojit to může jen správce, třeba příkazem sudo v terminálu.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "Disk zatím neodpověděl, takže se může ještě vysunout sám.",
+  "errors.eject.timedOut": "{platform, select, macos {Disk zatím neodpověděl, takže se může ještě vysunout sám.} windows {Disk zatím neodpověděl, takže se může ještě vysunout sám.} other {Zatím nepřišla odpověď, takže se operace může ještě dokončit sama.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Disk nereaguje, takže zůstává připojený. Zkuste to za chvíli znovu.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Přesuňte je po jedné, nebo jednu z nich nejdřív přejmenujte.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Zkomprimujte je po jedné, nebo jednu z nich nejdřív přejmenujte.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Položku nelze zkopírovat přes její vlastní archiv",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

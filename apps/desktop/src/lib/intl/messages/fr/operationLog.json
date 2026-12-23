@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr a ignoré cet élément à cause d’un nom que la destination ne peut pas stocker.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr a ignoré cet élément à cause d’un lien symbolique ou d’un fichier spécial sans contenu à copier.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr a ignoré cet élément à cause d’un lien symbolique rompu.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Cet élément était déjà revenu à son état d’origine.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "L’original n’existe plus, Cmdr a donc conservé cette copie plutôt que de supprimer la seule qui reste.",
+  "operationLog.skipReason.originalGone": "L’original n’existe plus ou a changé depuis la copie. Cette copie est peut-être la seule qui reste, Cmdr l’a donc conservée.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} n’existe plus ou a changé depuis que Cmdr a créé cette archive. Elle contient peut-être la seule copie, Cmdr l’a donc conservée.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Cet élément est verrouillé et seul un compte administrateur peut le supprimer, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Cet élément était utilisé, peut-être par une autre app, Cmdr l’a donc laissé tel quel.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr n’a pas pu savoir d’après l’historique des opérations où se trouve exactement cet élément, Cmdr l’a donc laissé tel quel.",
   "@operationLog.skipReason.unreadablePath": {
@@ -368,6 +384,14 @@
   "operationLog.rollback.partiallyRolledBack": "Retour en arrière partiel",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Retour en arrière sans effet",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr a laissé de côté tout ce dont il n’était pas sûr, le retour en arrière n’a donc rien changé. Recommencer demande un nouveau passage, et Cmdr laisse de côté tout ce dont il n’est toujours pas sûr.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr est revenu en arrière sur ce qu’il a pu et a laissé le reste tel quel. Revenir en arrière sur le reste demande un nouveau passage, et Cmdr laisse de côté tout ce dont il n’est toujours pas sûr.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

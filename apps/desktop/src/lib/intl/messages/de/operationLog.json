@@ -227,6 +227,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr hat dieses Objekt wegen eines Namens übersprungen, den das Ziel nicht speichern kann.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr hat dieses Objekt wegen einer symbolischen Verknüpfung oder einer Spezialdatei übersprungen, die keinen eigenen Inhalt zum Kopieren hat.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr hat dieses Objekt wegen einer defekten symbolischen Verknüpfung übersprungen.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Das war schon wieder so wie vorher.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -235,9 +247,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Das Original ist weg, deshalb hat Cmdr diese Kopie behalten, statt die einzige verbliebene zu löschen.",
+  "operationLog.skipReason.originalGone": "Das Original ist weg oder hat sich seit dem Kopieren geändert. Diese Kopie ist vielleicht die einzige verbliebene, deshalb hat Cmdr sie behalten.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Seit dem Packen ist {path} verschwunden oder hat sich geändert. Dieses Archiv enthält vielleicht die einzige Kopie, deshalb hat Cmdr es behalten.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -254,6 +266,10 @@
   "operationLog.skipReason.locked": "Das Objekt ist geschützt und lässt sich nur mit Administratorrechten entfernen, deshalb hat Cmdr es behalten.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Das Objekt war gerade in Verwendung, vielleicht durch eine andere App, deshalb hat Cmdr es behalten.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr konnte aus dem Vorgangsprotokoll nicht genau erkennen, wo sich dieses Objekt befindet, und hat es deshalb unverändert gelassen.",
   "@operationLog.skipReason.unreadablePath": {
@@ -371,6 +387,14 @@
   "operationLog.rollback.partiallyRolledBack": "Teilweises Rollback",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Nichts rückgängig gemacht",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr hat alles übersprungen, bei dem es sich nicht sicher war, deshalb wurde nichts rückgängig gemacht. Bei einem neuen Rollback geht Cmdr alles noch einmal durch und überspringt alles, bei dem es sich immer noch nicht sicher ist.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr hat rückgängig gemacht, was möglich war, und den Rest so gelassen, wie er war. Wenn du den Rest rückgängig machst, geht Cmdr alles noch einmal durch und überspringt alles, bei dem es sich immer noch nicht sicher ist.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

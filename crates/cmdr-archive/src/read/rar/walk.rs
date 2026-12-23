@@ -15,6 +15,7 @@ use zeroize::Zeroizing;
 
 use super::super::error::ArchiveError;
 use super::super::name::{SanitizedName, sanitize_entry_name};
+use super::super::raw::{MAX_PATH_BYTES, PathBudget};
 use super::super::source::ArchiveByteSource;
 use super::super::zip_times::wall_clock_to_unix;
 use super::checksum::Expected;
@@ -572,6 +573,7 @@ struct Collector {
     /// without the solid bit.
     group_start: Option<usize>,
     max_entries: usize,
+    paths: PathBudget,
 }
 
 impl Collector {
@@ -581,6 +583,7 @@ impl Collector {
             by_name: HashMap::new(),
             group_start: None,
             max_entries,
+            paths: PathBudget::new(MAX_PATH_BYTES),
         }
     }
 
@@ -604,15 +607,13 @@ impl Collector {
         if self.split_pending() {
             return Err(corrupt("a file split into the next part that never continues there"));
         }
+        self.paths.take(entry.name.len())?;
         if let SanitizedName::Accepted(path) = sanitize_entry_name(&entry.name) {
             self.by_name.insert(path, self.entries.len());
         }
         self.entries.push(entry);
         if self.entries.len() > self.max_entries {
-            return Err(ArchiveError::TooLarge(format!(
-                "RAR exceeds the {}-entry limit",
-                self.max_entries
-            )));
+            return Err(ArchiveError::TooManyItems { max: self.max_entries });
         }
         Ok(())
     }

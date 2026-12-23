@@ -22,6 +22,32 @@ doesn't name `in-page` skips it. Its JSON report goes beside the suite's as `<re
 to the host like the suite's, so the suite's report keeps every result and the Go checker records both
 (`scripts/check/checks/desktop-svelte-e2e-linux.go` `linuxE2EReportPaths`); a failure there still fails the run.
 
+## The translator screenshots
+
+`e2e-linux.sh --i18n-shots` builds the app like a test run does, then runs `scripts/i18n-capture.ts` in a container
+instead of the suite: the Mac capture's own orchestrator, which finds its Linux half in `scripts/capture-host.ts`.
+`pnpm i18n:shots:linux` is that plus the host's two steps, which need the main clone and the host's `node_modules`: copy
+the pictures into the store and write the couplings. What the pictures are for, and which ones stay:
+`src/lib/intl/messages/DETAILS.md` § "Another system's pictures".
+
+- **An image of its own**, the `i18n-shots` target in `docker/Dockerfile`, over the test image: GNOME's interface font,
+  color emoji, and Tesseract. ❌ Not in `Dockerfile.base`: another default font would move every layout the specs
+  measure.
+- **The container is the clean machine**, and `scripts/e2e-linux-i18n-shots.sh` says what each flag keeps out: a fixed
+  host name, no USB devices of the host's, UTC, GNOME, a 2x display, and `CMDR_E2E_STEADY_FIXTURES=1` (the file tree at
+  one path, with one date).
+- **The app runs without the container's bind mounts** (`docker/launch-alone.sh`): its volume list showed `/app`,
+  `/target`, and Docker's `/etc/hosts` as drives. So the app can't write into the checkout either, and its raw shots go
+  through the temp folder (`stagingDir` in `i18n-capture-config.ts`).
+- **What no flag can hide, the harness pins**, for these runs only (`i18n-capture-steady.ts`): the host disk's size, and
+  a caret or a spinner mid-move. ❌ Don't mount a tmpfs on `/tmp` for a fixed disk size instead: the panes then sit on
+  no volume the app lists, and the drive badges and the staged error pane never show.
+- **Two runs write the same pictures**, byte for byte, unless the UI changed or the shutter met a pane whose folder
+  sizes were still being counted (two of 40 pictures differed that way on a 4-core cloud machine, 2026-12-23). The diff
+  is then a few hashes and sizes in `ocr-text.json`, and no coupling moves.
+- **The webview photographs itself** (WebKitGTK's `snapshot()`, through the Playwright plugin), so nothing on the
+  display, covered or not, reaches a picture, and the front-position rules of the Mac capture don't apply.
+
 ## CI: build once, test in three slices
 
 `e2e-linux-lane.yml` splits the script's two phases across jobs. `build` runs `--build-app-only` (images plus the
@@ -51,10 +77,12 @@ e2e-linux.sh
 
 Files:
 
+- `../../scripts/e2e-linux-i18n-shots.sh`: the translator capture's container run, sourced by `e2e-linux.sh`.
 - `../../scripts/e2e-linux-fixtures.sh`: the fixture stacks, sourced by `e2e-linux.sh`: one lease model for SMB, SFTP,
   and WebDAV, the published-port probes, and the `--network` and env args the E2E container gets.
 - `docker/Dockerfile.base`: Ubuntu 26.04 system layer (Tauri prereqs, Xvfb, Rust, Node, patchelf).
-- `docker/Dockerfile`: thin final layer (`FROM cmdr-e2e-base:<hash>` + entrypoint).
+- `docker/Dockerfile`: thin final layers over `cmdr-e2e-base:<hash>`: `test` (the entrypoint) and, over that,
+  `i18n-shots` (the translator capture's fonts and OCR).
 - `docker/entrypoint.sh`: Xvfb/dbus/GVFS/VNC setup for headless GUI.
 
 ## Build caching

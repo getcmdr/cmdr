@@ -968,9 +968,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Das läuft vollständig auf deinem Mac über Apples integriertes Vision-Framework. Deine Bilder verlassen deinen Computer nie, und es sind kein KI-Anbieter und kein API-Schlüssel beteiligt.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Das läuft vollständig auf deinem Mac über Apples integriertes Vision-Framework. Deine Bilder verlassen deinen Computer nie, und es sind kein KI-Anbieter und kein API-Schlüssel beteiligt.} windows {Das läuft vollständig auf deinem PC. Deine Bilder verlassen ihn nie, und es sind kein KI-Anbieter und kein API-Schlüssel beteiligt.} other {Das läuft vollständig auf deinem Computer. Deine Bilder verlassen ihn nie, und es sind kein KI-Anbieter und kein API-Schlüssel beteiligt.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Semantische Suche",
   "@settings.mediaIndex.clip.title": {
@@ -3700,9 +3700,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Führt ein kleines Sprachmodell vollständig auf deinem Gerät aus. Maximaler Datenschutz: nichts verlässt deinen Computer. Funktioniert offline. Nutzt ~2 GB Speicherplatz und ~400 MB Arbeitsspeicher (variiert mit der Kontextgröße). Erfordert Apple silicon (M1+) und macOS 14 oder neuer.",
+  "settings.ai.tooltipLocal": "Führt ein kleines Sprachmodell vollständig auf deinem Gerät aus. Maximaler Datenschutz: nichts verlässt deinen Computer. Funktioniert offline. Nutzt ~2 GB Speicherplatz und ~7 GB Arbeitsspeicher (variiert mit der Kontextgröße). Erfordert Apple silicon (M1+) und macOS 14 oder neuer.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Lokale KI erfordert Apple silicon (M1 oder neuer). Nutze stattdessen Cloud-KI.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4422,9 +4422,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt in der Menüleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Infobereich. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.} other {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Systemabschnitt der Kontrollleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke Strg+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt in der Menüleiste. Zum Beenden wähle dort „Cmdr beenden“ oder drücke ⌘Q.} windows {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Infobereich. Zum Beenden wähle dort „Cmdr beenden“.} other {Übertragungen und Indizierung laufen weiter, und Cmdr bleibt im Systemabschnitt der Kontrollleiste. Zum Beenden wähle dort „Cmdr beenden“.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "Hintergrund, Menüleiste, Infobereich, Systemabschnitt, Tray, Taskleiste, Statusleiste, Fenster schließen, weiterlaufen, offen lassen, beenden, aktiv bleiben",
   "@settings.behavior.keepRunningInBackground.keywords": {

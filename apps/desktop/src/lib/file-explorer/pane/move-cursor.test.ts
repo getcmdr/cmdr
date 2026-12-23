@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { moveCursorToTarget, type MoveCursorDeps } from './move-cursor'
 import type { FilePaneAPI } from './types'
+import { createBusyFolder } from './listing/busy-folder.test-fixtures'
 
 /** A FilePane stub whose mocks are returned as plain top-level properties
  *  (never read off `ref` itself), so assertions don't trip
@@ -9,8 +10,12 @@ function makePaneRefStub(overrides: Partial<Record<string, ReturnType<typeof vi.
   const whenLoadSettles = overrides.whenLoadSettles ?? vi.fn().mockResolvedValue(undefined)
   const getCursorRowCount = overrides.getCursorRowCount ?? vi.fn().mockReturnValue(10)
   const setCursorIndex = overrides.setCursorIndex ?? vi.fn().mockResolvedValue(undefined)
-  const syncStateToMcpNow = overrides.syncStateToMcpNow ?? vi.fn().mockResolvedValue(undefined)
+  const syncStateToMcpNow = overrides.syncStateToMcpNow ?? vi.fn().mockResolvedValue(true)
+  const setPendingCursorName = vi.fn()
+  const folder = createBusyFolder({ names: ['a.txt', 'b.txt', 'c.txt'] })
   const ref = {
+    getRowState: () => folder.rowState,
+    setPendingCursorName,
     whenLoadSettles,
     getCursorRowCount,
     setCursorIndex,
@@ -18,6 +23,8 @@ function makePaneRefStub(overrides: Partial<Record<string, ReturnType<typeof vi.
   } as unknown as FilePaneAPI
   return {
     ref,
+    folder,
+    setPendingCursorName,
     whenLoadSettles,
     getCursorRowCount,
     setCursorIndex,
@@ -92,7 +99,7 @@ describe('moveCursorToTarget', () => {
       const pane = makePaneRefStub()
       const { deps, moveCursorByName } = makeDeps(pane.ref)
       await moveCursorToTarget('left', 'report.pdf', 'tool', deps)
-      expect(moveCursorByName).toHaveBeenCalledWith(pane.ref, 'report.pdf')
+      expect(moveCursorByName).toHaveBeenCalledWith(pane.ref, 'report.pdf', expect.any(Number))
     })
 
     it('throws when the name is not found', async () => {
@@ -105,11 +112,41 @@ describe('moveCursorToTarget', () => {
     })
   })
 
+  describe('what could move the cursor again after a tool heard OK', () => {
+    it('waits out a re-sort, which lands with the cursor it was sent', async () => {
+      const pane = makePaneRefStub()
+      const { deps } = makeDeps(pane.ref)
+      pane.folder.resortFor(60)
+      const moved = moveCursorToTarget('left', 1, 'tool', deps)
+      await Promise.resolve()
+      expect(pane.setCursorIndex).not.toHaveBeenCalled()
+      await moved
+      expect(pane.folder.rowState.unsettledBy()).not.toContain('viewChange')
+      expect(pane.setCursorIndex).toHaveBeenCalledExactlyOnceWith(1)
+    })
+
+    it('drops a rename’s or new folder’s cursor still to come, and leaves it when a person reveals a file', async () => {
+      const pane = makePaneRefStub()
+      const { deps } = makeDeps(pane.ref)
+      await moveCursorToTarget('left', 'report.pdf', 'person', deps)
+      expect(pane.setPendingCursorName).not.toHaveBeenCalled()
+      await moveCursorToTarget('left', 'report.pdf', 'tool', deps)
+      expect(pane.setPendingCursorName).toHaveBeenCalledExactlyOnceWith(null)
+    })
+  })
+
   it('re-anchors DOM focus and flushes state to MCP after a successful move', async () => {
     const pane = makePaneRefStub()
     const { deps, settleFocus } = makeDeps(pane.ref)
     await moveCursorToTarget('left', 0, 'tool', deps)
     expect(settleFocus).toHaveBeenCalled()
     expect(pane.syncStateToMcpNow).toHaveBeenCalled()
+  })
+
+  it('answers a tool with an error when the mirror could not be trusted, and lets a person be', async () => {
+    const pane = makePaneRefStub({ syncStateToMcpNow: vi.fn().mockResolvedValue(false) })
+    const { deps } = makeDeps(pane.ref)
+    await expect(moveCursorToTarget('left', 0, 'tool', deps)).rejects.toThrow()
+    await expect(moveCursorToTarget('left', 0, 'person', deps)).resolves.toBeUndefined()
   })
 })

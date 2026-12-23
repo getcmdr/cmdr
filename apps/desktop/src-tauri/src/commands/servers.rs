@@ -121,7 +121,7 @@ pub async fn connect_saved_place(
 pub async fn saved_nfs_place_for_mount(
     mounted_from: cmdr_fs::volume::friendly_error::NfsMountSource,
 ) -> Option<String> {
-    nfs_known_places::saved_place_for_mount(&mounted_from).map(|place| place.volume_id())
+    nfs_known_places::saved_place_for_mount(&mounted_from).map(|place| place.volume_id().into_unswept())
 }
 
 /// Dials a server the user just typed, in add mode.
@@ -135,6 +135,7 @@ pub async fn connect_server(
     attempt_id: String,
     secret: Option<SecretOffer>,
 ) -> ServerConnectOutcome {
+    // Each dial is boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
     match target {
         ServerTarget::Sftp {
             display_name,
@@ -157,8 +158,14 @@ pub async fn connect_server(
             params.use_agent = use_agent;
             params.auto_reconnect = auto_reconnect;
             outcome_from_sftp(
-                sftp_volume_wiring::connect_and_register(&display_name, start_folder, params, &attempt_id, secret)
-                    .await,
+                Box::pin(sftp_volume_wiring::connect_and_register(
+                    &display_name,
+                    start_folder,
+                    params,
+                    &attempt_id,
+                    secret,
+                ))
+                .await,
             )
         }
         ServerTarget::Webdav {
@@ -178,8 +185,14 @@ pub async fn connect_server(
             };
             params.auto_reconnect = auto_reconnect;
             outcome_from_webdav(
-                webdav_volume_wiring::connect_and_register(&display_name, start_folder, params, &attempt_id, secret)
-                    .await,
+                Box::pin(webdav_volume_wiring::connect_and_register(
+                    &display_name,
+                    start_folder,
+                    params,
+                    &attempt_id,
+                    secret,
+                ))
+                .await,
             )
         }
         ServerTarget::S3 {
@@ -189,7 +202,7 @@ pub async fn connect_server(
             bucket,
             auto_reconnect,
         } => outcome_from_s3(
-            s3_volume_wiring::connect_and_register(
+            Box::pin(s3_volume_wiring::connect_and_register(
                 &display_name,
                 provider,
                 &access_key_id,
@@ -197,10 +210,10 @@ pub async fn connect_server(
                 auto_reconnect,
                 &attempt_id,
                 secret,
-            )
+            ))
             .await,
         ),
-        nfs @ ServerTarget::Nfs { .. } => nfs_places::connect(nfs, &attempt_id).await,
+        nfs @ ServerTarget::Nfs { .. } => Box::pin(nfs_places::connect(nfs, &attempt_id)).await,
     }
 }
 
@@ -511,7 +524,7 @@ pub async fn update_saved_server(server: ServerTarget, editing: Option<String>) 
 #[tauri::command]
 #[specta::specta]
 pub fn saved_server_id(server: ServerTarget) -> Option<String> {
-    target_ids::place_id(server)
+    target_ids::place_id(server).map(cmdr_fs::volume::VolumeId::into_unswept)
 }
 
 /// Names the saved S3 account the listing calls `id`, and moves it to `endpoint`
@@ -676,7 +689,7 @@ pub fn forget_saved_smb_host(id: String, app: tauri::AppHandle) -> bool {
                     .rows
                     .iter()
                     .filter(|row| row.is_share())
-                    .map(known_shares::place_id),
+                    .map(|row| known_shares::place_id(row).into_unswept()),
             )
             .collect();
         crate::favorites::store::forget_volume_letters(&gone);

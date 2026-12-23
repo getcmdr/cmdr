@@ -1,5 +1,5 @@
 //! The unmount tool an eject or an SMB disconnect runs (`diskutil` on macOS,
-//! `umount` on Linux, none on Windows yet; which, and how, is `platform/`), and what
+//! `umount` or `gio` on Linux, `WNetCancelConnection2W` on Windows; which, and how, is `platform/`), and what
 //! its run means.
 //!
 //! [`run`] reports HOW the tool ended as a [`ToolOutcome`], keeping the exit
@@ -27,7 +27,7 @@ use crate::ignore_poison::IgnorePoison;
 /// macOS 26.6.2, `diskutil eject` against a DMG held open, 2026-09-12). At 15 s two
 /// of those five read as a false `TimedOut`, skipped the retry, and lost the stderr
 /// naming the holder.
-const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Which teardown the tool performs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -59,6 +59,12 @@ pub(super) enum ToolOutcome {
         /// The exit code, or `None` when a signal ended the tool.
         code: Option<i32>,
         /// The tool's stderr, trimmed. Usually names the process holding the drive.
+        stderr: String,
+    },
+    /// The tool ran and may never do this for the account Cmdr runs under: nobody holds the mount,
+    /// and trying again changes nothing.
+    NeedsAdministrator {
+        /// The tool's stderr, trimmed.
         stderr: String,
     },
     /// The tool couldn't be started at all (not on `PATH`, say).
@@ -99,6 +105,7 @@ impl std::fmt::Display for ToolOutcome {
                 stderr,
             } => write!(f, "exit status {code}, stderr: {stderr}"),
             Self::Exited { code: None, stderr } => write!(f, "ended by a signal, stderr: {stderr}"),
+            Self::NeedsAdministrator { stderr } => write!(f, "needs root's rights, stderr: {stderr}"),
             Self::CouldNotStart { detail } => write!(f, "couldn't start: {detail}"),
             Self::TimedOut => write!(f, "no answer within {} s", TOOL_TIMEOUT.as_secs()),
             Self::TaskFailed { detail } => write!(f, "the task running it failed: {detail}"),
@@ -110,11 +117,16 @@ impl std::fmt::Display for ToolOutcome {
 pub(super) async fn run(verb: UnmountVerb, mount_path: &str) -> ToolOutcome {
     let path = mount_path.to_string();
     within_tool_timeout(async move {
-        tokio::task::spawn_blocking(move || super::platform::run_tool_blocking(verb, &path))
-            .await
-            .unwrap_or_else(|join_err| ToolOutcome::TaskFailed {
-                detail: join_err.to_string(),
-            })
+        tokio::task::spawn_blocking(move || match super::platform::run_tool_blocking(verb, &path) {
+            ToolOutcome::Exited { code: Some(_), stderr } if super::platform::only_root_may_unmount(&path) => {
+                ToolOutcome::NeedsAdministrator { stderr }
+            }
+            outcome => outcome,
+        })
+        .await
+        .unwrap_or_else(|join_err| ToolOutcome::TaskFailed {
+            detail: join_err.to_string(),
+        })
     })
     .await
 }
@@ -220,6 +232,9 @@ pub(super) fn settle(outcome: &ToolOutcome, verb: UnmountVerb, still_mounted: im
             holders: super::holders::HolderScan::not_scanned(),
             detail: format!("{verb}: {stderr}"),
         },
+        ToolOutcome::NeedsAdministrator { stderr } => EjectError::NeedsAdministrator {
+            detail: format!("{verb}: {stderr}"),
+        },
         ToolOutcome::TimedOut => EjectError::TimedOut,
         ToolOutcome::Exited { code: None, .. } | ToolOutcome::CouldNotStart { .. } | ToolOutcome::TaskFailed { .. } => {
             EjectError::Unexpected {
@@ -234,11 +249,11 @@ pub(super) fn settle(outcome: &ToolOutcome, verb: UnmountVerb, still_mounted: im
     }
 }
 
-/// Whether `mount_path` is still in the OS mount table, read without touching the
-/// mount itself. A table that can't be read answers "still mounted": reading it
-/// as gone would turn a real refusal into a silent success.
+/// Whether `mount_path` is still mounted, by the OS mount table (or, for a GVFS share, by GVFS's
+/// own list), read without touching the mount itself. One that can't be read answers "still
+/// mounted": reading it as gone would turn a real refusal into a silent success.
 pub(in crate::file_system::volume) fn is_still_mounted(mount_path: &str) -> bool {
-    cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path)).unwrap_or(true)
+    super::platform::is_mounted(mount_path).unwrap_or(true)
 }
 
 /// The pause before each retry of a refused unmount: at most three more runs,
@@ -395,6 +410,36 @@ mod tests {
             matches!(error, EjectError::UnmountRefused { ref detail, .. } if *detail == expected_detail),
             "got {error:?}"
         );
+    }
+
+    /// ❗ "Close any open files" would send someone looking for a file nobody has open. And it's
+    /// asked once, since no retry gains rights.
+    #[tokio::test(start_paused = true)]
+    async fn a_tool_without_the_rights_says_so_and_isnt_run_again() {
+        let runs = Cell::new(0);
+        let target = Target {
+            volume_id: "smb-test",
+            verb: UnmountVerb::Unmount,
+            mount_path: "/mnt/test-share",
+        };
+        let settled = settle_with_retries(
+            target,
+            || {
+                runs.set(runs.get() + 1);
+                async {
+                    ToolOutcome::NeedsAdministrator {
+                        stderr: "must be superuser to unmount".to_string(),
+                    }
+                }
+            },
+            still_mounted,
+        )
+        .await;
+        assert!(
+            matches!(settled, Err(EjectError::NeedsAdministrator { .. })),
+            "got {settled:?}"
+        );
+        assert_eq!(runs.get(), 1);
     }
 
     #[test]

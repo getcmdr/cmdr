@@ -22,6 +22,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id.clone()),
             kind: OpKind::Delete,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("vol-1".to_string()),
             dest_volume_id: None,
@@ -50,6 +51,7 @@ fn journal_bulk_op(writer: &OperationLogWriter, op_index: i64, item_count: i64) 
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         })
         .collect();
     writer
@@ -92,6 +94,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind: OpKind::Delete,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some("vol-1".to_string()),
                 dest_volume_id: None,
@@ -121,6 +124,7 @@ fn prune_removes_old_operation_and_gcs_its_dirs() {
                     dest_identity: None,
                     tags: None,
                     attributes: None,
+                    source_mtime: None,
                 }],
             )
             .expect("record");
@@ -215,6 +219,7 @@ fn a_compress_keeps_its_originals_until_its_pruned() {
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             })
             .collect();
         writer.record_originals(&op_id, 2, originals).expect("record");
@@ -271,6 +276,7 @@ fn age_prune_takes_an_originals_inverse_with_it() {
     let open = |op_id: &str, ended: i64, rolls_back: Option<String>| OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
@@ -450,6 +456,7 @@ fn size_prune_removes_a_rolled_back_pair_together() {
     let open = |op_id: &str, started: i64, rolls_back: Option<String>| OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: Some("vol-1".to_string()),
         dest_volume_id: Some("vol-1".to_string()),
@@ -493,6 +500,7 @@ fn size_prune_removes_a_rolled_back_pair_together() {
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         })
         .collect();
     writer

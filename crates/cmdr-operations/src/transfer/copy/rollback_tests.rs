@@ -7,6 +7,7 @@ use crate::ledger::WrittenFile;
 use crate::testing::TestOperations;
 use crate::types::{CancelRollback, CancelRollbackOutcome};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::RemovalRefusal;
 use cmdr_operation_log::types::SkipReason;
 use std::fs;
 use std::path::Path;
@@ -141,4 +142,215 @@ fn the_rollback_pace_holds_each_item_of_the_reversal() {
         "three items at 40 ms each, took {:?}",
         started.elapsed()
     );
+}
+
+// ── Something else holds an item ─────────────────────────────────────────────
+
+/// The real removals, but the item named `name` is busy for its first `tries` tries.
+/// `on_refusal` runs after each refusal, with how many there were.
+struct HeldBriefly<'a> {
+    name: &'static str,
+    tries: usize,
+    refused: std::cell::Cell<usize>,
+    on_refusal: &'a dyn Fn(&Path, usize),
+}
+
+impl<'a> HeldBriefly<'a> {
+    fn new(name: &'static str, tries: usize, on_refusal: &'a dyn Fn(&Path, usize)) -> Self {
+        Self {
+            name,
+            tries,
+            refused: std::cell::Cell::new(0),
+            on_refusal,
+        }
+    }
+
+    fn refusal(&self, path: &Path) -> Result<(), RemovalRefusal> {
+        if path.file_name().is_none_or(|name| name != self.name) || self.refused.get() >= self.tries {
+            return Ok(());
+        }
+        self.refused.set(self.refused.get() + 1);
+        (self.on_refusal)(path, self.refused.get());
+        let code = cmdr_fs::os_error::OsErrorClass::Busy
+            .host_code()
+            .expect("every OS has one");
+        Err(RemovalRefusal::Io(std::io::Error::from_raw_os_error(code)))
+    }
+}
+
+impl Removals for HeldBriefly<'_> {
+    fn file(&self, path: &Path) -> Result<(), RemovalRefusal> {
+        self.refusal(path)?;
+        OnDisk.file(path)
+    }
+
+    fn dir(&self, path: &Path) -> Result<(), RemovalRefusal> {
+        self.refusal(path)?;
+        OnDisk.dir(path)
+    }
+}
+
+/// A copied `album` holding `held.txt` and `free.txt`, reversed through `removals`.
+struct HeldAlbum {
+    engine: TestOperations,
+    tmp: tempfile::TempDir,
+}
+
+impl HeldAlbum {
+    fn new() -> Self {
+        let album = Self {
+            engine: TestOperations::new(),
+            tmp: tempfile::tempdir().unwrap(),
+        };
+        fs::create_dir(album.dir()).unwrap();
+        for name in ["free.txt", "held.txt"] {
+            fs::write(album.dir().join(name), b"copied").unwrap();
+        }
+        album
+    }
+
+    fn dir(&self) -> std::path::PathBuf {
+        self.tmp.path().join("album")
+    }
+
+    fn reverse(&self, removals: &dyn Removals) -> CancelRollback {
+        let guard = self.engine.register("held");
+        self.engine.cancel_write_operation(guard.id(), true);
+        let mut transaction = CopyTransaction::new();
+        // `held.txt` is newest, so it's tried first.
+        for name in ["free.txt", "held.txt"] {
+            transaction.record_file(WrittenFile::local(self.dir().join(name)));
+        }
+        transaction.record_dir(self.dir());
+        let tally = rollback_through(
+            removals,
+            &mut transaction,
+            &CollectorEventSink::new(),
+            guard.id().as_str(),
+            &WindDown::of(guard.state()),
+            WriteOperationType::Copy,
+            2,
+            12,
+            2,
+            12,
+        );
+        transaction.commit();
+        tally.into_cancel_rollback()
+    }
+}
+
+/// Held for a moment, whether the next try frees it or only the last one, after every
+/// other file: it goes, and so does the folder that held it.
+#[test]
+fn a_file_in_use_for_a_moment_still_goes_and_its_folder_with_it() {
+    for tries in [1, 4] {
+        let album = HeldAlbum::new();
+        let removals = HeldBriefly::new("held.txt", tries, &|_, _| {});
+
+        let report = album.reverse(&removals);
+
+        assert_eq!(removals.refused.get(), tries);
+        assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack, "{:?}", report.skips);
+        assert!(!album.dir().exists());
+    }
+}
+
+#[test]
+fn a_file_in_use_throughout_is_named_as_in_use() {
+    let album = HeldAlbum::new();
+    let removals = HeldBriefly::new("held.txt", usize::MAX, &|_, _| {});
+
+    let report = album.reverse(&removals);
+
+    assert_eq!(removals.refused.get(), 5, "four on the spot, one at the end");
+    assert_eq!(report.reversed, 1, "its neighbour goes");
+    let held = report.skips.iter().find(|s| s.reason == SkipReason::InUse).unwrap();
+    assert_eq!((held.count, held.example_name.as_str()), (1, "held.txt"));
+    assert!(report.skips.iter().all(|s| s.reason != SkipReason::Failed));
+    assert!(album.dir().join("held.txt").exists());
+}
+
+#[test]
+fn a_folder_in_use_is_tried_again_then_named() {
+    let album = HeldAlbum::new();
+    let report = album.reverse(&HeldBriefly::new("album", 1, &|_, _| {}));
+    assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack);
+    assert!(!album.dir().exists());
+
+    let album = HeldAlbum::new();
+    let report = album.reverse(&HeldBriefly::new("album", usize::MAX, &|_, _| {}));
+    assert_eq!(report.skips.len(), 1);
+    assert_eq!(report.skips[0].reason, SkipReason::InUse);
+    assert_eq!(report.skips[0].example_name, "album");
+}
+
+/// Whoever held the file saved over it before letting go, at the same size. It's checked
+/// again before every try, the last one included, so theirs stays.
+#[test]
+fn a_file_replaced_between_tries_stays() {
+    for replaced_at in [1, 4] {
+        let album = HeldAlbum::new();
+        let replace = |path: &Path, refused: usize| {
+            if refused == replaced_at {
+                let incoming = path.with_extension("incoming");
+                fs::write(&incoming, b"theirs").unwrap();
+                fs::rename(&incoming, path).unwrap();
+            }
+        };
+
+        let report = album.reverse(&HeldBriefly::new("held.txt", replaced_at, &replace));
+
+        assert!(
+            report.skips.iter().any(|s| s.reason == SkipReason::Drift),
+            "{:?}",
+            report.skips
+        );
+        assert_eq!(fs::read(album.dir().join("held.txt")).unwrap(), b"theirs");
+    }
+}
+
+/// Edited in place, at the same size: the same node, so only its date tells.
+#[test]
+fn a_file_edited_in_place_between_tries_stays() {
+    for edited_at in [1, 4] {
+        let album = HeldAlbum::new();
+        let held = fs::File::options()
+            .write(true)
+            .open(album.dir().join("held.txt"))
+            .unwrap();
+        held.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(1_500_000_000))
+            .unwrap();
+        let edit = |path: &Path, refused: usize| {
+            if refused == edited_at {
+                fs::write(path, b"theirs").unwrap();
+            }
+        };
+
+        let report = album.reverse(&HeldBriefly::new("held.txt", edited_at, &edit));
+
+        let drifted = report.skips.iter().any(|s| s.reason == SkipReason::Drift);
+        assert!(drifted, "{edited_at}: {:?}", report.skips);
+        assert_eq!(fs::read(album.dir().join("held.txt")).unwrap(), b"theirs");
+    }
+}
+
+/// The person stops the reversal while it waits: nothing more is tried, and the file is
+/// still reported as in use.
+#[test]
+fn a_stop_ends_the_tries() {
+    let album = HeldAlbum::new();
+    let stop = |_: &Path, _: usize| {
+        album
+            .engine
+            .cancel_write_operation(&cmdr_operation_log::types::OperationId::from_wire("held"), false);
+    };
+    let removals = HeldBriefly::new("held.txt", usize::MAX, &stop);
+
+    let report = album.reverse(&removals);
+
+    assert_eq!(removals.refused.get(), 1);
+    assert_eq!(report.outcome, CancelRollbackOutcome::PartiallyRolledBack);
+    assert_eq!(report.skips.len(), 1);
+    assert_eq!(report.skips[0].reason, SkipReason::InUse);
+    assert!(album.dir().join("free.txt").exists(), "the stop keeps the rest");
 }

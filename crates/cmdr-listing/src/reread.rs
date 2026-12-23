@@ -27,6 +27,7 @@ use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 use std::sync::{Arc, Weak};
+use std::time::Duration;
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
@@ -35,11 +36,16 @@ use cmdr_fs::volume::{DirectoryRead, VolumeError};
 
 use super::Inner;
 use super::listing_id::ListingId;
+use super::look_alike::RereadPace;
 use super::patch_log::Recheck;
 use super::pipeline::{OverlayRows, Prepared, ReadBy};
 use super::read_generation::ReadGeneration;
 use super::settle::Settled;
 use super::sorting::sort_entries;
+use crate::rt::time;
+
+/// How long a re-read for a look-alike waits after each failure before the next try.
+const LOOK_ALIKE_RETRIES: [Duration; 3] = [Duration::from_secs(2), Duration::from_secs(5), Duration::ZERO];
 
 /// Whether a re-read's failure says the folder itself isn't there any more: deleted
 /// (`NotFound`), or a file now where the folder was (`ENOTDIR`, typed or by errno).
@@ -275,7 +281,7 @@ impl Inner {
         generation: ReadGeneration,
     ) -> (RefreshOutcome, Recheck) {
         let indexed = prepared.indexed();
-        let (entries, overlay_rows, dates, tags) = prepared.into_parts();
+        let (entries, overlay_rows, facts) = prepared.into_parts();
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
@@ -294,7 +300,7 @@ impl Inner {
         let recheck = listing.patch_log.landing(generation);
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        let effective_moved = listing.set_listed_dates(dates, tags);
+        let effective_moved = listing.set_listed_facts(facts);
         let mut entries = entries;
         sort_entries(&collator, &mut entries, listing.effective());
         let changes = listing.replace_entries(entries, visibility);
@@ -316,7 +322,7 @@ impl Inner {
         (RefreshOutcome::Landed, recheck)
     }
 
-    pub(crate) fn observe_children(&self, id: &ListingId, children: Vec<(PathBuf, Option<FileEntry>)>) {
+    pub(crate) fn observe_children(self: &Arc<Self>, id: &ListingId, children: Vec<(PathBuf, Option<FileEntry>)>) {
         let listing_id = id.as_str();
         let Some((volume_id, _)) = self.get_listing_volume_id_and_path(listing_id) else {
             return;
@@ -327,15 +333,16 @@ impl Inner {
         let mut modifies: Vec<FileEntry> = Vec::new();
         let read_in_flight = self.listing_tracks_patches(listing_id);
         for (path, stat) in children {
-            let in_cache = self.has_entry(listing_id, &crate::mutate::row_text_of(&path));
+            let row_text = crate::mutate::row_text_of(&path);
+            let in_cache = self.has_entry(listing_id, &row_text);
             match (in_cache, stat) {
                 (true, Some(entry)) => modifies.push(entry),
                 (true, None) => removes.push(path),
                 // Gone from disk and not in the listing: nothing to do, unless a
                 // read in flight may have seen the child. Then it goes through
                 // the remove, which moves no row but notes the name for that
-                // read's landing.
-                (false, None) if read_in_flight => removes.push(path),
+                // read's landing. Or a row holds it under another Unicode spelling.
+                (false, None) if read_in_flight || self.has_look_alike(listing_id, &row_text) => removes.push(path),
                 (false, None) => {}
                 (false, Some(entry)) => adds.push(entry),
             }
@@ -371,6 +378,50 @@ impl Inner {
             self.carry_forward_deferred(listing_id, &mut entry);
             let _ = self.update_entry_sorted(listing_id, entry);
         }
+    }
+
+    /// Reads `listing_id`'s folder again soon, because a change named a file that looks like a
+    /// row's in another Unicode spelling and only the folder can say whether they're one
+    /// (`look_alike.rs`). Until it lands, the pane shows what it showed: no row merged and none
+    /// doubled. A read that fails is tried again a few times, since the change it stands for
+    /// isn't in the listing yet.
+    pub(crate) fn reread_for_look_alike(self: &Arc<Self>, listing_id: &str) {
+        let claimed = {
+            let mut cache = self.write_cache();
+            cache
+                .get_mut(listing_id)
+                .and_then(|(listing, _)| listing.look_alike_pace.claim(time::now()))
+        };
+        let Some(wait) = claimed else {
+            return;
+        };
+        // A strong handle: the re-read ends.
+        let (engine, id) = (Arc::clone(self), ListingId::new(listing_id));
+        self.runtime.spawn(async move {
+            let mut wait = Some(wait);
+            while let Some(rest) = wait {
+                time::sleep(rest).await;
+                engine.pace_look_alikes(&id, |pace| pace.start());
+                let started = time::now();
+                for retry_in in LOOK_ALIKE_RETRIES {
+                    if engine.refresh(&id).await != RefreshOutcome::Skipped {
+                        break;
+                    }
+                    time::sleep(retry_in).await;
+                }
+                // `None` too once the listing is closed, which ends this.
+                let ended = time::now();
+                wait = engine
+                    .pace_look_alikes(&id, |pace| pace.finish(ended, ended - started))
+                    .flatten();
+            }
+        });
+    }
+
+    fn pace_look_alikes<T>(&self, id: &ListingId, change: impl FnOnce(&mut RereadPace) -> T) -> Option<T> {
+        let mut cache = self.write_cache();
+        let (listing, _) = cache.get_mut(id.as_str())?;
+        Some(change(&mut listing.look_alike_pace))
     }
 
     /// Whether a read of `listing_id` is in flight, so its patches get noted.

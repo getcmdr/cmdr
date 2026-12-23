@@ -7,7 +7,7 @@ use cmdr_fs::testing::{AppTestDir, TestDir};
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{MountClass, Volume};
 
-use super::drive_bin;
+use super::{drive_bin, strictest_limit};
 use crate::LocalWindowsVolume;
 use crate::test_support::volume_at;
 
@@ -28,6 +28,21 @@ fn a_volume_on_a_fixed_drive_has_the_drives_recycle_bin() {
             .and_then(|bin| bin.limit_bytes())
             .is_some_and(|limit| limit > 0)
     );
+}
+
+/// The machine's `RecycleBinSize` counts beside the user's own: a file between the two would be
+/// deleted for good if the looser one won.
+#[test]
+fn the_strictest_limit_set_anywhere_is_the_one_a_file_is_held_to() {
+    const GIB: u64 = 1 << 30;
+    let limit = |max_capacity, percents: &[u32]| strictest_limit(100 * GIB, max_capacity, percents.iter().copied());
+
+    assert_eq!(limit(None, &[]), 5 * GIB, "nothing written yet");
+    assert_eq!(limit(Some(2048), &[]), 2 * GIB, "Explorer's own setting");
+    assert_eq!(limit(Some(2048), &[1]), GIB, "a policy below it");
+    assert_eq!(limit(Some(512), &[1]), GIB / 2, "a policy above it");
+    assert_eq!(limit(None, &[50, 1]), GIB, "the machine's policy below the user's");
+    assert_eq!(limit(None, &[1, 50]), GIB, "the user's below the machine's");
 }
 
 #[test]

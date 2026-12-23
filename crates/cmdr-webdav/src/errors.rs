@@ -7,8 +7,8 @@
 //! `reqwest::Error`'s typed predicates, or the `rustls::Error` under it.
 
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::tls::{CertificatePrompt, CertificatePromptKind};
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use log::debug;
 use reqwest::{Response, StatusCode};
 
@@ -62,14 +62,17 @@ pub enum WebdavConnectError {
 pub(crate) enum Attempted {
     /// Reading or removing something that should be there.
     Reaching,
-    /// Taking a name nothing was supposed to hold: `create_file`'s
-    /// `If-None-Match: *`, `create_directory`'s MKCOL, and a no-clobber MOVE's
-    /// `Overwrite: F`. Owes `AlreadyExists`.
+    /// Taking a name nothing was supposed to hold: `create_directory`'s MKCOL, and
+    /// a new file's PUT under `If-None-Match: *`. Owes `AlreadyExists`.
     TakingAName,
+    /// The same by a MOVE with `Overwrite: F`. Its 412 is the taken name; ❗ its
+    /// 405 is a server without MOVE (nginx, when `dav_methods` leaves it out),
+    /// where MKCOL's says the name is taken.
+    MovingToAFreeName,
 }
 
 /// Marks a 401 that turned down the Digest nonce and not the account, which
-/// `transport.rs` puts on the answer when it can't sign the request again itself.
+/// `transport/sign_in.rs` puts on the answer when it can't sign the request again itself.
 #[derive(Clone, Copy)]
 pub(crate) struct NonceRanOut;
 
@@ -121,7 +124,7 @@ fn map_status(status: StatusCode, path: &str, attempted: Attempted) -> VolumeErr
         // means the server doesn't do the method.
         StatusCode::METHOD_NOT_ALLOWED => match attempted {
             Attempted::TakingAName => VolumeError::AlreadyExists(path.to_string()),
-            Attempted::Reaching => VolumeError::NotSupported,
+            Attempted::Reaching | Attempted::MovingToAFreeName => VolumeError::NotSupported,
         },
         // A missing ancestor, on MKCOL, PUT, MOVE, and COPY alike (RFC 4918
         // § 9.3.1, § 9.8.5, § 9.9.4).
@@ -129,7 +132,7 @@ fn map_status(status: StatusCode, path: &str, attempted: Attempted) -> VolumeErr
         // The precondition this backend sets is always "nothing is there":
         // `If-None-Match: *` or `Overwrite: F`.
         StatusCode::PRECONDITION_FAILED => match attempted {
-            Attempted::TakingAName => VolumeError::AlreadyExists(path.to_string()),
+            Attempted::TakingAName | Attempted::MovingToAFreeName => VolumeError::AlreadyExists(path.to_string()),
             Attempted::Reaching => VolumeError::IoError {
                 message: format!("HTTP {status}").into(),
                 raw_os_error: None,
@@ -170,7 +173,7 @@ pub(crate) fn map_bare_status(status: StatusCode, path: &str, attempted: Attempt
 /// A connection that couldn't be made or was cut mid-flight is the volume
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant so the transfer layer can retry rather than remount.
-pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &str, path: &str) -> VolumeError {
+pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, path: &str) -> VolumeError {
     if err.is_timeout() {
         return VolumeError::ConnectionTimeout(path.to_string().into());
     }

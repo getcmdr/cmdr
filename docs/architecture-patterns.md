@@ -112,7 +112,7 @@ between entries, not during the syscall. Mitigation: I/O runs on a separate OS t
 ```
 Detection:
   macOS: FSEvents on /Volumes (non-recursive)
-  Linux: poll() on /proc/self/mounts (POLLPRI) + inotify on /run/user/<uid>/gvfs/
+  Linux: poll() on /proc/self/mounts (POLLPRI) + GVFS's mount tracker signals (D-Bus)
   MTP:   nusb USB hotplug stream (separate system, own events)
 
 -> State diff against KNOWN_VOLUMES (implicit debounce: multiple FSEvents, one diff)

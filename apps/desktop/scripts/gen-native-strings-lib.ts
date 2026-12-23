@@ -93,8 +93,8 @@ export const NATIVE_KEY_PREFIXES: readonly string[] = Object.freeze([
 export const PSEUDO_LOCALE = 'en-XA'
 
 /**
- * The catalog key holding the Finder menu item's name. The same text heads its settings card, so a
- * translator handles it once. ❗ The English value must equal `serviceName` in
+ * The catalog key holding the name of the "Open in Cmdr" item, in Finder's right-click menu and in
+ * Explorer's. The same text heads Finder's settings card, so a translator handles it once. ❗ The English value must equal `serviceName` in
  * `finder-extension/OpenInCmdr.swift`, which `NSPerformService` finds the service by.
  */
 export const FINDER_MENU_KEY = 'settings.finderExtension.card'

@@ -31,9 +31,13 @@ async fn find_mounted_share(volume_id: &str) -> Result<MountedShare, UpgradeResu
 /// `CredentialsNeeded`, which falls back to the sign-in sheet.
 pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str) -> UpgradeResult {
     use crate::network::smb_server_address::system_keychain_aliases;
-    use crate::secrets::system_keychain_smb;
+    use crate::secrets::system_keychain_smb::{self, SavedPassword};
 
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -49,11 +53,9 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
 
     // The read raises the consent dialog and blocks on the user: keep it off the
     // async worker pool.
-    let creds = tokio::task::spawn_blocking(move || system_keychain_smb::read_password(&candidates))
-        .await
-        .ok()
-        .flatten();
-    let Some(creds) = creds else {
+    let saved = tokio::task::spawn_blocking(move || system_keychain_smb::read_password(&candidates)).await;
+    // A no and a miss both lead to the sign-in sheet, which asks for the password itself.
+    let Ok(SavedPassword::Found(creds)) = saved else {
         let hint = info.username.clone();
         return credentials_needed(info, display_name, hint, CredentialsNeededReason::NoCredential);
     };
@@ -63,7 +65,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
         &mount_path,
         Some(&creds.username),
         Some(&creds.password),
-        volume_id,
+        &volume_id,
     )
     .await;
     match upgraded {

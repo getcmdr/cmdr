@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "немає прав доступу на читання",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "потрібен пароль",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "пошкоджено",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "у форматі, який Cmdr не може прочитати",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "завеликий, щоб зазирнути всередину",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "завеликий, щоб розпакувати",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "усередині немає збігів",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "поза досяжністю",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1433,6 +1461,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Залишено як є: {countText} елемент, стару назву якого Cmdr не вдалося повернути.} few {Залишено як є: {countText} елементи, старі назви яких Cmdr не вдалося повернути.} many {Залишено як є: {countText} елементів, старі назви яких Cmdr не вдалося повернути.} other {Залишено як є: {countText} елемента, старі назви яких Cmdr не вдалося повернути.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Залишено як є: {name}. Цей елемент зараз щось використовує, можливо, інша програма.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Залишено як є: {countText} елемент, який зараз щось використовує, можливо, інша програма.} few {Залишено як є: {countText} елементи, які зараз щось використовує, можливо, інша програма.} many {Залишено як є: {countText} елементів, які зараз щось використовує, можливо, інша програма.} other {Залишено як є: {countText} елемента, які зараз щось використовує, можливо, інша програма.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не вдалося відмінити {countText} {count, plural, one {пакет} few {пакети} many {пакетів} other {пакета}}. Деталі є в журналі операцій.",
   "@askCmdr.renameUndo.refusedBatches": {

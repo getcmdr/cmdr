@@ -39,6 +39,13 @@ fn local_folder(dir: &Path) -> Arc<dyn Volume> {
 /// Copies `/tree` onto `dest`, bounded so an endless walk fails the test instead
 /// of hanging it.
 async fn copy_tree(dir: &Path, dest: Arc<InMemoryVolume>) -> (Result<(), WriteFailure>, Arc<CollectorEventSink>) {
+    copy_tree_of(local_folder(dir), dest).await
+}
+
+async fn copy_tree_of(
+    source: Arc<dyn Volume>,
+    dest: Arc<InMemoryVolume>,
+) -> (Result<(), WriteFailure>, Arc<CollectorEventSink>) {
     let engine = TestOperations::new();
     let events = Arc::new(CollectorEventSink::new());
     let state = Arc::new(engine.new_operation_state(Duration::from_millis(50)));
@@ -52,7 +59,7 @@ async fn copy_tree(dir: &Path, dest: Arc<InMemoryVolume>) -> (Result<(), WriteFa
         events.clone(),
         "op-link-cycle",
         &state,
-        local_folder(dir),
+        source,
         &sources,
         dest,
         &dest_root,
@@ -231,4 +238,31 @@ async fn a_link_to_a_folder_elsewhere_is_still_followed() {
     assert!(result.is_ok(), "{result:?}");
     assert!(dest.exists(app_path!("/tree/Original Media/clips/c.mov")).await);
     assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 0);
+}
+
+/// #2224: the same off a share the OS mounted, whose listings call the link a folder, whether
+/// or not its folder ids can tell.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_link_back_up_that_lists_as_a_folder_is_a_counted_skip_too() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let dir = TestDir::new("link-cycle-hidden");
+        std::fs::create_dir_all(dir.join("tree/sub")).unwrap();
+        std::fs::write(dir.join("tree/sub/a.txt"), b"aaa").unwrap();
+        symlink("..", dir.join("tree/sub/up")).unwrap();
+        let _hidden = hide_links_under(&dir, ids);
+        let dest = no_links();
+
+        let (result, events) = copy_tree_of(crate::hidden_loop_tests::mounted_share(&dir), dest.clone()).await;
+
+        assert!(result.is_ok(), "{ids:?}: {result:?}");
+        assert!(dest.exists(app_path!("/tree/sub/a.txt")).await);
+        assert!(
+            !dest.exists(app_path!("/tree/sub/up")).await,
+            "{ids:?}: the loop isn't walked"
+        );
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+        never_past_the_total(&events);
+    }
 }

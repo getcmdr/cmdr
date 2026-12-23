@@ -189,10 +189,10 @@ it today), "next step" chaining, and editing names in an editor.
 - Apply captures a `SourceFingerprint` per ready row where the host's `rename_place` says the rename lands: locally on
   `root` (on the engine's runtime's blocking pool), through the volume elsewhere, eight at a time under one deadline
   (`REMOTE_FINGERPRINT_TIMEOUT`, stretched by the host's `io_budget` on a live-session volume). It calls
-  `start_renames(.., Initiator::User)` on the host's write engine, on both hosts: the executor orders chains, swaps
-  through temp names, rechecks fingerprints, journals every hop (so the operation log's roll back reverses it), and runs
-  a copying rename (S3) as one move, which can't swap names: those rows come back as `swapsLeftOut` and get their own
-  toast (`multiRename.swapsSkipped`).
+  `start_renames(.., Initiator::User, None)` on the host's write engine, on both hosts: the executor orders chains,
+  swaps through temp names, rechecks fingerprints, journals every hop (so the operation log's roll back reverses it),
+  and runs a copying rename (S3) as one move, which can't swap names: those rows come back as `swapsLeftOut` and get
+  their own toast (`multiRename.swapsSkipped`). A folder whose new name another folder took since stays where it is.
 - `plan::preview_names` is the preview BY FILE NAME (a gone name is `Missing` in place; the counter numbers only the
   files still there). The session and the desktop's MCP `multi_rename` tool
   (`apps/desktop/src-tauri/src/tools/actions/multi_rename.rs`) both call it, so an agent's dry run shows exactly the

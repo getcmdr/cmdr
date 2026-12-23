@@ -27,7 +27,7 @@
 //! and stops inside itself. A failed part ends the run with that part's error;
 //! a refused trash fails only its item, as a trash batch does.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -50,6 +50,7 @@ use super::super::types::{
 use super::super::wire_paths::{start_key, start_native};
 use super::part_sink::{PartSink, Rebase};
 use super::parts::{PartKind, PartVolumes, Parts, policy};
+use super::tally::Tally;
 use super::{SyncRun, SyncSide};
 
 /// A run's steps, resolved under their roots and put in run order.
@@ -197,9 +198,10 @@ pub(super) async fn drive(op: Admitted) {
         initiator,
         rebase: Arc::new(Mutex::new(Rebase::planned(plan.items(), plan.bytes()))),
         tally: Tally::default(),
+        left_out_folders: Vec::new(),
     };
     let ending = runner.run(&plan).await;
-    let Runner { parts, tally, .. } = runner;
+    let Runner { parts, mut tally, .. } = runner;
     parts.finalize(match &ending {
         Ending::Completed => ExecutionStatus::Done,
         Ending::Cancelled => ExecutionStatus::Canceled,
@@ -211,17 +213,19 @@ pub(super) async fn drive(op: Admitted) {
         Ending::Completed => events.emit_complete(WriteCompleteEvent {
             operation_id: id,
             operation_type: WriteOperationType::Sync,
-            files_processed: tally.done + tally.skipped + tally.failed,
+            files_processed: tally.steps(),
             files_skipped: tally.skipped,
             bytes_processed: tally.bytes,
             appeared_during_move: None,
             top_level_skipped: None,
-            refused: tally.refused,
+            refused: tally.refused.take(),
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
+            left_out: None,
+            skip_reasons: tally.take_reasons(),
         }),
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
@@ -239,17 +243,6 @@ pub(super) async fn drive(op: Admitted) {
     ops.manager().on_settled(&operation_id);
 }
 
-/// What the run counted, for its terminal event.
-// DEFAULT-OK: a run that has reported nothing yet has counted nothing.
-#[derive(Default)]
-struct Tally {
-    done: usize,
-    skipped: usize,
-    failed: usize,
-    bytes: u64,
-    refused: Option<TrashRefusedItems>,
-}
-
 struct Runner {
     events: Arc<dyn OperationEventSink>,
     id: String,
@@ -264,6 +257,9 @@ struct Runner {
     initiator: Initiator,
     rebase: Arc<Mutex<Rebase>>,
     tally: Tally,
+    /// The folders a person left out because the destination can't store their name, each
+    /// with the side it would have landed on (`run_refused_folder.rs`).
+    left_out_folders: Vec<(SyncSide, AppPathBuf)>,
 }
 
 impl Runner {
@@ -274,22 +270,24 @@ impl Runner {
             WriteOperationPhase::Deleting
         };
         self.tick(first_phase);
-        // A replacement is one unit: when none of its copies still has the source
-        // the plan saw, nothing of the old entry goes.
+        // A replacement is one unit: when none of its copies would land anything
+        // (each source changed, or holds nothing but links whose target is gone),
+        // nothing of the old entry goes. One that can't be read ends the run here,
+        // ❌ never after the old entry went.
         let held = match self.replacements_held_back(plan).await {
-            Some(held) => held,
-            None => return Ending::Cancelled,
+            Ok(held) => held,
+            Err(ending) => return ending,
         };
         for item in &plan.deletes {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
             }
-            if item.replacement.as_ref().is_some_and(|unit| held.contains(unit)) {
+            if let Some(why) = item.replacement.as_ref().and_then(|unit| held.get(unit)) {
                 self.settle_unrun(
                     &item.path,
                     SourceItemOutcome::Skipped,
                     false,
-                    Some(SkipReason::Drift),
+                    Some(*why),
                     item.size,
                     phase_of(item),
                 );
@@ -306,7 +304,7 @@ impl Runner {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
             }
-            if let Some(ending) = self.copy(batch, &cleared).await {
+            if let Some(ending) = self.copy(batch, &cleared, &held).await {
                 return ending;
             }
         }
@@ -344,11 +342,7 @@ impl Runner {
 
     /// Reports one step's verdict on `source_item_done`.
     fn report(&mut self, path: &AppPath, outcome: SourceItemOutcome, source_removed: bool, reason: Option<SkipReason>) {
-        match outcome {
-            SourceItemOutcome::Done => self.tally.done += 1,
-            SourceItemOutcome::Skipped => self.tally.skipped += 1,
-            SourceItemOutcome::Failed => self.tally.failed += 1,
-        }
+        self.tally.note(outcome, reason);
         self.events.emit_source_item_done(WriteSourceItemDoneEvent {
             operation_id: self.id.clone(),
             source_path: failed_path_text(path),
@@ -567,42 +561,76 @@ impl Runner {
             .and_then(|targets| targets.skip_reason_for(landing))
     }
 
+    /// Whether `item`, skipped by the copy engine with no reason of its own, was
+    /// skipped for a clash. A file always was. A folder was only if the target
+    /// binding skipped a clash inside it: it may also hold children left out for
+    /// several reasons, and nothing at its landing changed then.
+    fn clashed(&self, item: &CopyItem) -> bool {
+        !item.fingerprint.is_directory() || self.clashes_inside(item) > 0
+    }
+
+    /// How many files met something new inside the folder `item` lands as, a place
+    /// the review saw empty.
+    fn clashes_inside(&self, item: &CopyItem) -> usize {
+        let targets = self.state.expected_targets.as_deref();
+        targets.map_or(0, |targets| targets.skipped_inside(&item.landing))
+    }
+
     /// One copy batch: re-check each item, then one call into the copy engine.
-    async fn copy(&mut self, batch: &CopyBatch, cleared: &HashSet<AppPathBuf>) -> Option<Ending> {
+    async fn copy(
+        &mut self,
+        batch: &CopyBatch,
+        cleared: &HashSet<AppPathBuf>,
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
         let phase = WriteOperationPhase::Copying;
+        if self.left_out_with_its_folder(batch) {
+            return None;
+        }
         let source_volume = Arc::clone(self.volume(batch.from));
         let dest_volume = Arc::clone(self.volume(batch.from.other()));
+        // Asked before anything looks at the landings: a drive that drops the period of `dir.`
+        // would answer for `dir`.
+        let (names, refused) = self.refused_by_name(batch).await;
         let mut kept: Vec<&CopyItem> = Vec::with_capacity(batch.items.len());
         for item in &batch.items {
             if self.state.stop_or_park_async().await {
                 return Some(Ending::Cancelled);
             }
             if !item.source_holds(&*source_volume).await {
-                // "Changed" and "gone" read differently: `source_removed` says which.
-                let gone = !source_volume.exists(&item.source).await;
+                let (gone, reason) = no_longer_held(&*source_volume, &item.source).await;
                 self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
                     gone,
-                    Some(SkipReason::Drift),
+                    Some(reason),
                     item.size,
                     phase,
                 );
                 continue;
             }
-            // Part of a replacement whose old entry is still there: held back.
-            if item.replacement.as_ref().is_some_and(|unit| !cleared.contains(unit)) {
+            // Part of a replacement whose old entry is still there: held back. When the
+            // run kept that entry because these would land nothing, that's why.
+            if let Some(unit) = item.replacement.as_ref().filter(|unit| !cleared.contains(*unit)) {
+                let reason = match held.get(unit) {
+                    Some(why @ (SkipReason::NoContent | SkipReason::BrokenLink)) => *why,
+                    _ => SkipReason::TargetChanged,
+                };
                 self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
                     false,
-                    Some(SkipReason::TargetChanged),
+                    Some(reason),
                     item.size,
                     phase,
                 );
                 continue;
             }
-            match TargetExpectation::read(&*dest_volume, &item.landing).await {
+            if refused.is_some() || refuses_the_name_of(&names, &item.landing) {
+                kept.push(item);
+                continue;
+            }
+            match TargetExpectation::read_landing(&*dest_volume, &item.landing).await {
                 Ok(live) if item.target.is_met_by(&live) => kept.push(item),
                 Ok(_) => self.settle_unrun(
                     &item.source,
@@ -624,6 +652,9 @@ impl Runner {
         }
         if kept.is_empty() {
             return None;
+        }
+        if let Some(folder) = refused {
+            return self.ask_before_the_copy(batch, &kept, folder).await;
         }
 
         let kind = PartKind::Copy {
@@ -652,29 +683,41 @@ impl Runner {
             &part,
             source_volume,
             &sources,
-            dest_volume,
+            Arc::clone(&dest_volume),
             &batch.dest_parent,
             &config,
         )
         .await;
         self.rebase.lock_ignore_poison().end();
         self.tally.bytes += sink.bytes_completed();
+        if let Err(failure) = &result
+            && let Some(folder) = refused_folder(&*dest_volume, &batch.dest_parent, &failure.error).await
+        {
+            return self.ask_about_refused_folder(&part, &sink, batch, &kept, folder).await;
+        }
         let reports = sink.take_reports();
+        let before = self.tally.before_batch();
+        // Why the engine left out what it did, a file at a time. A clash is the binding's
+        // to say: the engine skips one with no reason of its own.
+        let mut left_out = sink.skip_reasons();
+        for item in &kept {
+            left_out.add(self.skip_reason_at(&item.landing), 1);
+            left_out.add(Some(SkipReason::TargetChanged), self.clashes_inside(item));
+        }
         for item in kept {
             let reason = self.skip_reason_at(&item.landing);
-            match (reason, verdict_of(&reports, &item.source)) {
+            let report = report_of(&reports, &item.source);
+            match (reason, report.map(|r| r.outcome)) {
                 (Some(reason), _) => self.report(&item.source, SourceItemOutcome::Skipped, false, Some(reason)),
                 (None, Some(SourceItemOutcome::Failed)) => {
                     self.report(&item.source, SourceItemOutcome::Failed, false, None);
                 }
-                // In a run, the copy engine skips a top-level item only for what's
-                // at its landing.
-                (None, Some(SourceItemOutcome::Skipped)) => self.report(
-                    &item.source,
-                    SourceItemOutcome::Skipped,
-                    false,
-                    Some(SkipReason::TargetChanged),
-                ),
+                (None, Some(SourceItemOutcome::Skipped)) => {
+                    let reason = report
+                        .and_then(|r| r.skip_reason)
+                        .or_else(|| self.clashed(item).then_some(SkipReason::TargetChanged));
+                    self.report(&item.source, SourceItemOutcome::Skipped, false, reason);
+                }
                 (None, Some(SourceItemOutcome::Done)) => {
                     self.parts.note_done(kind, 1);
                     self.report(&item.source, SourceItemOutcome::Done, false, None);
@@ -687,6 +730,9 @@ impl Runner {
                 (None, None) => {}
             }
         }
+        // A folder is one step, whatever stayed behind inside it, and one that landed in part
+        // reads as done: the engine counted the files left out.
+        self.tally.add_left_inside(&before, sink.files_skipped(), left_out);
         match result {
             Ok(()) => {
                 self.tick(phase);
@@ -698,8 +744,13 @@ impl Runner {
     }
 }
 
+#[path = "run_refused_folder.rs"]
+mod refused_folder;
 #[path = "run_removal.rs"]
 mod removal;
+
+use refused_folder::{refused_folder, refuses_the_name_of};
+use removal::{no_longer_held, trash_one};
 
 /// The phase a delete reports under.
 fn phase_of(item: &DeleteItem) -> WriteOperationPhase {
@@ -721,49 +772,4 @@ fn report_of<'a>(reports: &'a [WriteSourceItemDoneEvent], path: &AppPath) -> Opt
 /// [`report_of`]'s outcome.
 fn verdict_of(reports: &[WriteSourceItemDoneEvent], path: &AppPath) -> Option<SourceItemOutcome> {
     report_of(reports, path).map(|r| r.outcome)
-}
-
-/// One item to the OS trash, on the blocking pool (`trashItemAtURL` blocks).
-#[cfg(not(target_family = "wasm"))]
-async fn trash_one(
-    part: &Arc<WriteOperationState>,
-    sink: Arc<PartSink>,
-    operation_id: &str,
-    path: std::path::PathBuf,
-) -> Result<(), WriteOperationError> {
-    let runtime = part.scope().host().runtime();
-    let state = Arc::clone(part);
-    let operation_id = operation_id.to_string();
-    let shown = crate::wire_paths::engine_text(&path);
-    runtime
-        .spawn_blocking(move || {
-            crate::delete::trash::trash_files_with_progress(
-                &*sink,
-                &operation_id,
-                &state,
-                &[path],
-                None,
-                crate::delete::trash::FinderFallback::Off,
-            )
-        })
-        .await
-        .unwrap_or_else(|_| {
-            Err(WriteOperationError::IoError {
-                path: shown,
-                message: "the trash stopped before it answered".into(),
-            })
-        })
-}
-
-/// The browser build has no OS trash; the start refused any trash step.
-#[cfg(target_family = "wasm")]
-async fn trash_one(
-    _part: &Arc<WriteOperationState>,
-    _sink: Arc<PartSink>,
-    _operation_id: &str,
-    path: std::path::PathBuf,
-) -> Result<(), WriteOperationError> {
-    Err(WriteOperationError::TrashNotSupported {
-        path: crate::wire_paths::engine_text(&path),
-    })
 }

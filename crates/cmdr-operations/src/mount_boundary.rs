@@ -41,11 +41,11 @@ pub(crate) fn is_mount_boundary(path: &Path, dev: Option<DeviceId>) -> bool {
     // Following: the parent may be spelled through a link (`/tmp`), and what
     // holds `path` is the link's target.
     // A device the OS can't name skips the shortcut, like an unreadable parent.
-    if dev.is_some() && std::fs::metadata(parent).is_ok_and(|parent_meta| device_of(&parent_meta) == dev) {
+    if dev.is_some() && cmdr_fs::disk::metadata(parent).is_ok_and(|parent_meta| device_of(&parent_meta) == dev) {
         return false;
     }
     // The table spells a mount point with its links resolved (`/private/tmp/…`).
-    let resolved = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+    let resolved = cmdr_fs::disk::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     super::transfer_sides::root_is_listed(&resolved).unwrap_or(true)
 }
 
@@ -60,9 +60,9 @@ pub(crate) fn is_mount_boundary(path: &Path, dev: Option<DeviceId>) -> bool {
 pub(crate) fn mount_at_or_under<'a>(dirs: impl IntoIterator<Item = &'a Path>) -> Option<PathBuf> {
     let dirs: Vec<(&Path, PathBuf)> = dirs
         .into_iter()
-        .filter(|dir| std::fs::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
+        .filter(|dir| cmdr_fs::disk::symlink_metadata(dir).is_ok_and(|meta| meta.is_dir()))
         // The table spells mount points with links resolved.
-        .filter_map(|dir| dir.canonicalize().ok().map(|resolved| (dir, resolved)))
+        .filter_map(|dir| cmdr_fs::disk::canonicalize(dir).ok().map(|resolved| (dir, resolved)))
         .collect();
     let (first, _) = dirs.first()?;
     let Some(mount_points) = crate::local_disk::mount_points() else {
@@ -150,7 +150,7 @@ async fn volume_mount_point_at(
         let on_disk = on_disk.into_iter().next()?;
         // A path that can't be stat'd isn't a mount here: the listing that
         // follows reports it.
-        let dev = device_of(&std::fs::symlink_metadata(&on_disk).ok()?);
+        let dev = device_of(&cmdr_fs::disk::symlink_metadata(&on_disk).ok()?);
         is_mount_boundary(&on_disk, dev).then_some(on_disk)
     })
     .await

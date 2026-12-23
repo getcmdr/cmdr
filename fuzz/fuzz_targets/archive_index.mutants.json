@@ -4,8 +4,8 @@
       "property": "fuzz:archive_index",
       "why": "the index builder skips the sanitizer, so a traversal name becomes a browsable node",
       "file": "crates/cmdr-archive/src/read/index.rs",
-      "find": "match sanitize_entry_name(&raw.name) {",
-      "replace": "match SanitizedName::Accepted(raw.name.clone()) {",
+      "find": "match sanitize_entry_name(&name) {",
+      "replace": "match SanitizedName::Accepted(name.clone()) {",
       "input": "fuzz/seeds/archive_index/traversal.tar.bin",
       "expect": "the tree lists an unsafe path"
     },
@@ -17,6 +17,15 @@
       "replace": "path.split('/').next().unwrap_or(path)",
       "input": "fuzz/seeds/archive_index/nested.tar.bin",
       "expect": "a node's path disagrees with where the tree lists it"
+    },
+    {
+      "property": "fuzz:archive_index",
+      "why": "an entry's path has no length limit, so each folder on its way stores a copy of a path as long as it likes",
+      "file": "crates/cmdr-archive/src/read/name.rs",
+      "find": "if raw.len() > MAX_ENTRY_PATH_BYTES {",
+      "replace": "if raw.len() == usize::MAX {",
+      "input": "fuzz/large-seeds/archive_index/long-names.tar.bin.gz",
+      "expect": "the tree lists a path past the length limit"
     }
   ]
 }

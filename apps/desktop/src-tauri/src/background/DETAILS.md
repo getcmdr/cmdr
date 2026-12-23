@@ -64,6 +64,8 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
   when the rows change. A redraw that keeps the menu's shape retitles the live items, so an open menu updates in place.
 - The agent rows and the attention dot are #1994's: they go between the transfers and Open Cmdr, and the dot is a
   second template image swapped in with `set_icon_with_as_template`.
+- The Quit row shows a key only where `app.quit` has one, macOS's ⌘Q (`cmdr_menu::bar::TRAY_QUIT_ACCELERATOR`, held to
+  the registry's default keys in `crates/cmdr-menu/src/bar_parity_test.rs`).
 - Tauri delivers a tray menu's clicks to the app-wide menu handler too; `menu_handlers::handle_menu_event` drops every
   `cmdr-background.` id.
 
@@ -151,7 +153,7 @@ reads lower on the Rust side, and its WebContent is what the destroy frees.
 - Windows and Linux: the tray, the Run key, and the autostart entry compile (`clippy-windows`) but weren't run. Linux
   shows the menu on any click and reports no click events (libayatana-appindicator); packaging must ship the
   appindicator library. The Store's packaged Windows build may need a manifest `StartupTask` instead of the Run key.
-- The MCP `quit` tool asks a person, so with no window it refuses with `noWindow`; the menu bar item's Quit (or ⌘Q
-  once the window is back) is the way out. An agent-side quit with no window is open.
+- The MCP `quit` tool asks a person, so with no window it refuses with `noWindow`; the menu bar item's Quit (or,
+  on macOS, ⌘Q once the window is back) is the way out. An agent-side quit with no window is open.
 - Full Disk Access with no window follows the process's code identity (`no-window-cost.md` § Full Disk Access); only a
   signed build can confirm it end to end.

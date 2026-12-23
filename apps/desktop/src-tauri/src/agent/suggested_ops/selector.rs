@@ -227,13 +227,16 @@ impl SelectorIndex for DriveIndex {
                     volume_id: volume_id.to_string(),
                     path: selector.root.path.clone(),
                 })?;
-        // Only a non-root volume needs one: the boot volume's index stores absolute paths
-        // already. Same rule the search module's volume loader follows, and it keeps the
+        // The boot volume's needs one only where its root is a drive (`C:/` on Windows).
+        // Same rule the search module's volume loader follows, and it keeps the
         // volume-manager lookup off the common path.
-        let mount_root = (volume_id != cmdr_index::ROOT_VOLUME_ID)
-            .then(|| crate::search::volumes::registry_mount_root(volume_id))
-            .flatten();
+        let mount_root = if volume_id == cmdr_index::ROOT_VOLUME_ID {
+            crate::search::volumes::boot_mount_root()
+        } else {
+            crate::search::volumes::registry_mount_root(volume_id)
+        };
         let compiled = selector.compile()?;
+        let mount_root = mount_root_to_join(selector, mount_root)?;
 
         pool.with_conn(|conn| walk(conn, selector, &compiled, &read_root, mount_root.as_deref()))
             .map_err(|detail| SelectorRefusal::IndexUnavailable { detail })?
@@ -337,6 +340,23 @@ fn walk(
     // twice running — which is what makes a resolution reviewable and a test deterministic.
     found.sort_by(|a, b| a.path.cmp(&b.path));
     Ok(found)
+}
+
+/// The root every match is joined onto, or a refusal when the volume has none any more (it
+/// went away since `read_path` answered): its rows start at its own root, so an unjoined
+/// `/Documents/a.dmg` would name a file on the boot disk. Only `root` may have none, where
+/// its rows are whole paths already.
+pub(super) fn mount_root_to_join(
+    selector: &OpSelector,
+    mount_root: Option<String>,
+) -> Result<Option<String>, SelectorRefusal> {
+    if mount_root.is_none() && selector.root.volume_id != cmdr_index::ROOT_VOLUME_ID {
+        return Err(SelectorRefusal::NotOnVolume {
+            volume_id: selector.root.volume_id.clone(),
+            path: selector.root.path.clone(),
+        });
+    }
+    Ok(mount_root)
 }
 
 /// Put a mount-relative index path back into the absolute form an executor takes.

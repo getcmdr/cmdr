@@ -11,6 +11,7 @@ use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::name_fold::{differ_only_in_form, fold_name};
 
 use crate::read_generation::ReadGeneration;
 
@@ -125,6 +126,13 @@ impl PatchLog {
         self.names.get(name).is_some_and(|noted| noted.stamp >= since)
     }
 
+    /// [`Self::patched_since`] for a patch that spelled `name` in another Unicode form.
+    pub(crate) fn look_alike_patched_since(&self, name: &str, since: ReadGeneration) -> bool {
+        self.names
+            .iter()
+            .any(|(patched, noted)| noted.stamp >= since && differ_only_in_form(patched, name))
+    }
+
     /// What a read with `generation` owes, as it lands. Forgets every name only
     /// that read or an older one could undo; a newer read still in flight keeps
     /// the ones stamped after it started.
@@ -150,10 +158,10 @@ impl PatchLog {
     }
 }
 
-/// Whether two owed names differ only in case: a case-only rename on a
-/// case-insensitive volume, where a stat of either spelling finds the item and
-/// checking them one by one would leave two rows.
+/// Whether two owed names differ only in case or Unicode form: a rename that only respells
+/// a name, on a volume where a stat of either spelling finds the item and checking them
+/// one by one would leave two rows.
 fn spells_one_name_twice(owed: &[Owed]) -> bool {
     let mut folded = HashSet::with_capacity(owed.len());
-    owed.iter().any(|owed| !folded.insert(owed.name.to_lowercase()))
+    owed.iter().any(|owed| !folded.insert(fold_name(&owed.name)))
 }

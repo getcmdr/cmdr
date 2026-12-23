@@ -26,8 +26,14 @@ pub struct CompareVolumes {
     reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
 )]
 pub enum ConflictCompareVerdict {
-    /// Every byte matched.
+    /// Every byte matched. Where Cmdr could tell, so do the tags and other
+    /// metadata; where it couldn't, nothing is claimed about them.
     Same,
+    /// Every byte matched, and the Finder tags are all that differs.
+    SameExceptTags,
+    /// Every byte matched, and metadata other than the tags differs (a comment,
+    /// a custom icon, an app's own attribute). The tags may differ too.
+    SameExceptMetadata,
     /// A byte or the length differs.
     Differs,
     /// This side couldn't be read, so nothing is known about the bytes. ❌
@@ -83,6 +89,14 @@ mod tests {
         };
         for (verdict, wire) in [
             (ConflictCompareVerdict::Same, serde_json::json!({ "type": "same" })),
+            (
+                ConflictCompareVerdict::SameExceptTags,
+                serde_json::json!({ "type": "sameExceptTags" }),
+            ),
+            (
+                ConflictCompareVerdict::SameExceptMetadata,
+                serde_json::json!({ "type": "sameExceptMetadata" }),
+            ),
             (
                 ConflictCompareVerdict::Differs,
                 serde_json::json!({ "type": "differs" }),

@@ -112,3 +112,102 @@ fn glob_characters_in_a_name_are_literal() {
     assert_eq!(status(&dir, "star[1-9].txt", false), PathStatus::Changed);
     cleanup(&dir);
 }
+
+/// `status.showUntrackedFiles=no` keeps untracked files out of lists, but a card tells a person
+/// git can bring a `Clean` folder back, so for that one word the folder is looked through anyway.
+#[test]
+fn a_folder_in_a_repo_that_hides_untracked_files_is_clean_only_when_git_holds_all_of_it() {
+    let dir = repo("hides_untracked_folder");
+    git_cli(&dir, &["config", "status.showUntrackedFiles", "no"]);
+    assert_eq!(status(&dir, "src", true), PathStatus::Clean);
+    assert_eq!(status(&dir, "", true), PathStatus::Clean);
+
+    // The only copy of something, two folders down. Not `Changed`: its owner asked not to hear
+    // about untracked files.
+    write(&dir, "src/deep/er/only-copy.rs", "x\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::TrackedInPart);
+    assert_eq!(status(&dir, "", true), PathStatus::TrackedInPart);
+    cmdr_fs::dir_read::remove_dir_all(dir.join("src/deep")).expect("remove");
+
+    // An ignored file is no more in git than an untracked one.
+    write(&dir, "src/trace.log", "x\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::TrackedInPart);
+    std::fs::remove_file(dir.join("src/trace.log")).expect("remove");
+
+    // A neighbour's files say nothing about this folder.
+    write(&dir, "src-old/a.rs", "x\n");
+    write(&dir, "notes.txt", "x\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::Clean);
+
+    // What git does track still shows its changes.
+    write(&dir, "src/lib.rs", "fn b() {}\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::Changed);
+    cleanup(&dir);
+}
+
+/// A folder nobody may open could hold anything, so it rules `Clean` out as well.
+#[cfg(unix)]
+#[test]
+fn an_unreadable_folder_keeps_a_repo_that_hides_untracked_files_from_vouching() {
+    use std::os::unix::fs::PermissionsExt as _;
+    let dir = repo("hides_unreadable");
+    git_cli(&dir, &["config", "status.showUntrackedFiles", "no"]);
+    write(&dir, "src/locked/only-copy.rs", "x\n");
+    let locked = dir.join("src/locked");
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o000)).expect("lock");
+    let answer = status(&dir, "src", true);
+    std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).expect("unlock");
+    // Root reads it anyway, and finds the file: the same answer.
+    assert_eq!(answer, PathStatus::TrackedInPart);
+    cleanup(&dir);
+}
+
+/// Asked about one item, git's index and ignore rules answer without looking for untracked
+/// files, so hiding those changes nothing.
+#[test]
+fn a_single_item_reads_the_same_while_the_repo_hides_untracked_files() {
+    let dir = repo("hides_untracked_item");
+    git_cli(&dir, &["config", "status.showUntrackedFiles", "no"]);
+    write(&dir, "notes.txt", "x\n");
+    write(&dir, "scratch/a.txt", "x\n");
+    write(&dir, "debug.log", "x\n");
+    assert_eq!(status(&dir, "README.md", false), PathStatus::Clean);
+    assert_eq!(status(&dir, "notes.txt", false), PathStatus::Untracked);
+    assert_eq!(status(&dir, "scratch", true), PathStatus::Untracked);
+    assert_eq!(status(&dir, "debug.log", false), PathStatus::Ignored);
+    write(&dir, "README.md", "edited\n");
+    assert_eq!(status(&dir, "README.md", false), PathStatus::Changed);
+    cleanup(&dir);
+}
+
+// ── Started from inside the repo ────────────────────────────────────────────
+
+const CHILD_REPO: &str = "CMDR_GIT_PATH_STATUS_CHILD_REPO";
+
+/// The child half of the cell below. Does nothing unless a parent set its variable.
+#[test]
+fn the_child_started_in_a_subfolder() {
+    let Some(dir) = cmdr_fs::native_text::env_path(CHILD_REPO) else {
+        return;
+    };
+    assert_eq!(status(&dir, "src/lib.rs", false), PathStatus::Changed);
+    assert_eq!(status(&dir, "src", true), PathStatus::Changed);
+    assert_eq!(status(&dir, "README.md", false), PathStatus::Clean);
+}
+
+/// gix reads a pathspec from the process's own folder, like git does. Cmdr started from a
+/// terminal inside the repo then asked about `src/src/lib.rs`, found no change there, and
+/// called an edited file one git can restore.
+#[test]
+fn a_path_is_read_from_the_worktree_root_wherever_cmdr_was_started() {
+    let dir = repo("started_inside");
+    write(&dir, "src/lib.rs", "fn b() {}\n");
+    let output = std::process::Command::new(std::env::current_exe().expect("the test binary"))
+        .args(["path_status::tests::the_child_started_in_a_subfolder", "--exact"])
+        .current_dir(dir.join("src"))
+        .env(CHILD_REPO, &dir)
+        .output()
+        .expect("the child runs");
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stdout));
+    cleanup(&dir);
+}

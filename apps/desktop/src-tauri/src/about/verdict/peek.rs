@@ -14,7 +14,7 @@ use serde::Serialize;
 
 use super::super::event::VerdictContents;
 use crate::security_log::ContentTool;
-use crate::tools::read::inspect::{Content, FileRow, TextAsk, WindowOpts};
+use crate::tools::read::inspect::{ArchiveEntries, Content, FileRow, TextAsk, WindowOpts};
 use crate::tools::sensitive;
 
 /// Lines of a text file, or rows of a spreadsheet, the look reads.
@@ -193,10 +193,14 @@ pub(crate) fn shape(row: FileRow) -> (VerdictContents, Option<Peek>) {
             )
         }
         Content::Archive(archive) => {
-            if archive.entries.is_empty() {
+            // The look asks for a listing, never a `find`.
+            let ArchiveEntries::Listing(listing) = archive.entries else {
+                return (VerdictContents::None, None);
+            };
+            if listing.entries.is_empty() {
                 return (VerdictContents::None, None);
             }
-            let names = archive
+            let names = listing
                 .entries
                 .iter()
                 .take(PEEK_ENTRIES)
@@ -207,7 +211,7 @@ pub(crate) fn shape(row: FileRow) -> (VerdictContents, Option<Peek>) {
                 Some(Peek::EntryNames {
                     format: archive.format,
                     names,
-                    total: archive.total,
+                    total: listing.total,
                 }),
             )
         }

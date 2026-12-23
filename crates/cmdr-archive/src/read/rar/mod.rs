@@ -19,7 +19,7 @@ use zeroize::Zeroizing;
 
 use super::error::ArchiveError;
 use super::extract::{SubtreeMember, SubtreeTx};
-use super::raw::{MAX_TREE_NODES, RawEntry};
+use super::raw::{MAX_TREE_NODES, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, StoredTap};
 use super::source::ArchiveByteSource;
 
@@ -84,7 +84,7 @@ pub(super) struct RarStore {
     entries: Arc<Vec<Entry>>,
     volumes: Arc<Vec<String>>,
     later_parts: Vec<PartStamp>,
-    files: HashMap<String, usize>,
+    files: HashMap<Arc<str>, usize>,
 }
 
 /// What a parse found, opaque outside this module: the store's half of a
@@ -207,7 +207,7 @@ fn raw_entry(entry: &Entry) -> RawEntry {
     // listed length, and a mismatch fails the whole copy `SourceChanged`.
     let empty = is_dir || is_symlink;
     RawEntry {
-        name: entry.name.clone(),
+        name: held_name(&entry.name).to_string(),
         is_dir,
         is_symlink,
         // An unknown size (RAR 5 file flag 0x8) lists as unknown, ❌ never a
@@ -218,7 +218,7 @@ fn raw_entry(entry: &Entry) -> RawEntry {
         encrypted: entry.encryption.is_some(),
         mode: entry.mode,
         xattrs: Vec::new(),
-        sidecar_bytes: None,
+        sidecar_xattrs: None,
     }
 }
 
@@ -285,7 +285,7 @@ impl RarStore {
     }
 
     /// The store over a parse's entries and the tree's path → entry index map.
-    pub(super) fn new(parsed: ParsedEntries, files: HashMap<String, usize>) -> Self {
+    pub(super) fn new(parsed: ParsedEntries, files: HashMap<Arc<str>, usize>) -> Self {
         Self {
             entries: parsed.entries,
             volumes: parsed.volumes,
@@ -363,7 +363,7 @@ impl RarStore {
     ) {
         let members: Result<Vec<(usize, SubtreeMember)>, ArchiveError> = wanted
             .into_iter()
-            .map(|(path, member)| match self.files.get(&path) {
+            .map(|(path, member)| match self.files.get(path.as_str()) {
                 Some(index) => Ok((*index, member)),
                 None => Err(ArchiveError::NotFound(path)),
             })

@@ -138,7 +138,9 @@ impl crate::Operations {
                 let existed = self
                     .host()
                     .runtime()
-                    .spawn_blocking(move || probe_path.is_some_and(|path| std::fs::symlink_metadata(path).is_ok()))
+                    .spawn_blocking(move || {
+                        probe_path.is_some_and(|path| cmdr_fs::disk::symlink_metadata(path).is_ok())
+                    })
                     .await
                     .map_err(|error| WriteOperationError::IoError {
                         path: failed_path_text(&dest_zip_full_path),

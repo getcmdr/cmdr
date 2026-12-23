@@ -3,7 +3,7 @@
  * surface offering "…and trash the old one" has to ask first.
  *
  * Two facts decide it, and both are per-PANE rather than per-volume: the volume's
- * own `supportsTrash` (a network mount, a FAT stick, and a phone all answer no),
+ * own `supportsTrash` (a network mount and a phone answer no; a FAT stick has one),
  * and whether the path sits at or inside an archive, where the backend refuses to
  * trash and there is no `.Trash` to refuse into. The archive half is
  * `pathCrossesArchiveBoundary`, the PANE-path predicate (`pane/CLAUDE.md`).

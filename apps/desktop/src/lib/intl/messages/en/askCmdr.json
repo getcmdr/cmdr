@@ -49,11 +49,15 @@
   },
   "askCmdr.copyMessage.prompt": "Copy your message as Markdown",
   "@askCmdr.copyMessage.prompt": {
-    "description": "Accessible name and hover hint of a small copy icon button on one of the user's own messages in the Ask Cmdr chat. It copies the message text exactly as the user typed it. Keep \"Markdown\" as is (a text format)."
+    "description": "Accessible name and hover hint of a small copy icon button on one of the user's own messages in the Ask Cmdr chat. It copies the message text exactly as the user typed it. Keep \"Markdown\" as is (a text format).",
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.copyMessage.reply": "Copy this reply as Markdown",
   "@askCmdr.copyMessage.reply": {
-    "description": "Accessible name and hover hint of a small copy icon button below one of the AI's replies in the Ask Cmdr chat. It copies the reply's text, without the tool steps. Keep \"Markdown\" as is (a text format)."
+    "description": "Accessible name and hover hint of a small copy icon button below one of the AI's replies in the Ask Cmdr chat. It copies the reply's text, without the tool steps. Keep \"Markdown\" as is (a text format).",
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.stalled": "This is taking longer than usual. You can keep waiting or stop.",
   "@askCmdr.stalled": {
@@ -1058,7 +1062,49 @@
   },
   "askCmdr.tool.preview.status.unreadable": "couldn’t be read",
   "@askCmdr.tool.preview.status.unreadable": {
-    "description": "Beside a file in an opened Ask Cmdr tool line: the file exists but Cmdr couldn’t open it (permissions, a damaged file). Lowercase where your language allows. It describes the file.",
+    "description": "Beside a file in an opened Ask Cmdr tool line: the file exists but Cmdr couldn’t read it, and there’s no more to say about why (a disk that didn’t deliver it, for example). The reasons Cmdr knows have words of their own: see the keys next to this one. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.permission": "no permission to read it",
+  "@askCmdr.tool.preview.status.permission": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: macOS, Windows, or Linux didn’t let Cmdr read this file (its permissions, or a privacy setting). Lowercase where your language allows. “It” is the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.encrypted": "needs a password",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive (like a .zip or .7z), or a file inside one, that’s locked with a password the assistant doesn’t have. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.corrupt": "damaged",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive (like a .zip or .7z) whose data is damaged, so Cmdr couldn’t look inside. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.unsupported": "in a format Cmdr can’t read",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive packed in a way Cmdr doesn’t support. The file itself isn’t damaged. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "too large to look inside",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s an archive with so many items, or that takes so much memory to read, that Cmdr didn’t open it. The archive may be fine. Shorter twin of errors.listing.archiveTooLarge.title. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "too large to unpack",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: it’s a file inside an archive, and too big for Cmdr to unpack (extract) for the assistant to look at. Lowercase where your language allows. It describes the file.",
+    "screenshot": "ask-cmdr-tools.png",
+    "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
+  },
+  "askCmdr.tool.preview.status.noMatches": "nothing in it matched",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "description": "Beside a file in an opened Ask Cmdr tool line: the assistant searched this file and found nothing: all of its text, or, for an archive (like a .zip or .7z), the names of everything inside. A calm fact, not a problem. “It” is the file. Lowercase where your language allows.",
     "screenshot": "ask-cmdr-tools.png",
     "screenshotNote": "An Ask Cmdr tool line, one of the rows pictured here: what the assistant is doing or did, the note after it saying how that went, or the preview it opens. This shows other tools, so yours has its own words in the same place."
   },
@@ -1243,7 +1289,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-errors.png"
+    "screenshot": "ask-cmdr-errors.png",
+    "screenshotLinux": "linux/ask-cmdr-errors.png"
   },
   "askCmdr.error.askCmdrOff": "Ask Cmdr is off.",
   "@askCmdr.error.askCmdrOff": {
@@ -1288,7 +1335,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-errors.png"
+    "screenshot": "ask-cmdr-errors.png",
+    "screenshotLinux": "linux/ask-cmdr-errors.png"
   },
   "askCmdr.error.rateLimited": "The provider is busy or you’re out of quota. Try again in a bit.",
   "@askCmdr.error.rateLimited": {
@@ -1528,11 +1576,15 @@
   },
   "askCmdr.activity.open": "AI activity",
   "@askCmdr.activity.open": {
-    "description": "Accessible label and tooltip for the Ask Cmdr panel’s header button that opens the AI activity window, which lists what the assistant and outside AI apps read, suggested, and changed. Same words as the window’s title (activity.windowTitle)."
+    "description": "Accessible label and tooltip for the Ask Cmdr panel’s header button that opens the AI activity window, which lists what the assistant and outside AI apps read, suggested, and changed. Same words as the window’s title (activity.windowTitle).",
+    "screenshot": "ask-cmdr-gate-off.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.wake.activity": "AI activity",
   "@askCmdr.wake.activity": {
-    "description": "Accessible label and tooltip for a small history icon in the top-right status corner, shown while the assistant is checking recently changed folders on its own. Opens the AI activity window, where what it read and decided lands. Same words as the window’s title (activity.windowTitle)."
+    "description": "Accessible label and tooltip for a small history icon in the top-right status corner, shown while the assistant is checking recently changed folders on its own. Opens the AI activity window, where what it read and decided lands. Same words as the window’s title (activity.windowTitle).",
+    "screenshot": "ask-cmdr-wake-digest.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "askCmdr.threads.open": "Chats",
   "@askCmdr.threads.open": {
@@ -1693,7 +1745,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "ask-cmdr-provider-off.png"
+    "screenshot": "ask-cmdr-provider-off.png",
+    "screenshotLinux": "linux/ask-cmdr-provider-off.png"
   },
   "askCmdr.providerNotice.cloudNeedsKey": "{platform, select, windows {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.} linuxGnome {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Preferences.} linuxKde {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Configure Cmdr.} other {Your cloud AI provider needs an API key before Ask Cmdr can chat. Add it in Settings.}}",
   "@askCmdr.providerNotice.cloudNeedsKey": {
@@ -2360,6 +2413,25 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Left {countText} item alone: Cmdr couldn’t put its old name back.} other {Left {countText} items alone: Cmdr couldn’t put their old names back.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "description": "One line of a partial undo result in the Ask Cmdr chat thread, saying which of the renamed items (files or folders: a rename run can include folders, so use a word for “item” that covers both) kept their new names and why. This version is used when the reason applies to two or more items, so the line counts them instead of naming them. This reason: the drive refused to rename the items back (they're disconnected, read-only, or it reported a problem). Unlike the other reasons this one is not a deliberate choice, so it may be worth trying again. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "countText": "How many items this reason applies to, ready to drop into the sentence (e.g. 1,234). Two or more in English, but keep the one branch: languages like Russian use their “one” form for 21, 101, and so on.",
+      "count": "The same number of items (decides whether the noun is singular or plural)."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Left {name} alone: it’s in use, maybe by another app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, saying which of the renamed items (files or folders: a rename run can include folders, so use a word for “item” that covers both) kept their new names and why. This version is used when the reason applies to exactly ONE item, so the line names it. This reason: something else is using the item right now (another app has it open, or the server or system is still busy with it), and still was after Cmdr tried several times. Cmdr can’t tell who, hence “maybe”. Sentence case; the apostrophe is U+2019.",
+    "placeholders": {
+      "name": "The file’s or folder’s own name, e.g. invoice-2026.pdf. Never translate it: it is the real name on disk."
+    },
+    "screenshot": "ask-cmdr-chat.png",
+    "screenshotNote": "A line in the Ask Cmdr thread, under a reply like the one pictured here, saying how a rename went and offering to undo it. This screenshot doesn’t show that line."
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Left {countText} item alone: it’s in use, maybe by another app.} other {Left {countText} items alone: they’re in use, maybe by another app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "description": "One line of a partial undo result in the Ask Cmdr chat thread, saying which of the renamed items (files or folders: a rename run can include folders, so use a word for “item” that covers both) kept their new names and why. This version is used when the reason applies to two or more items, so the line counts them instead of naming them. This reason: something else is using the items right now (another app has them open, or the server or system is still busy with them), and still was after Cmdr tried several times. Cmdr can’t tell who, hence “maybe”. Sentence case; the apostrophe is U+2019.",
     "placeholders": {
       "countText": "How many items this reason applies to, ready to drop into the sentence (e.g. 1,234). Two or more in English, but keep the one branch: languages like Russian use their “one” form for 21, 101, and so on.",
       "count": "The same number of items (decides whether the noun is singular or plural)."

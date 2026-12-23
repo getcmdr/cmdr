@@ -4,7 +4,7 @@
  * `getUserFriendlyMessage` pulls its title/message/suggestion from the
  * `errors.write.*` catalog (via `getMessage`, raw lookup, no ICU) instead of
  * inline literals. Verb-dependent fields select a per-operation key variant
- * (`<field>.copy` / `.move` / `.delete` / `.trash`), so each language phrases
+ * (`<field>.copy` / `.move` / `.compress` / `.delete` / `.trash`), so each language phrases
  * each operation naturally. This test pins the FULL rendered output — every
  * variant, with each verb-dependent field exercised across its operations, plus
  * the platform/op branches — to the exact English. `TransferErrorDialog` /
@@ -37,6 +37,9 @@ const FAT_MAX = 4294967295
 const BIG_FILE = 5368709120
 const fatMaxSize = colorizeSize(formatByteSizeTiered(FAT_MAX))
 const bigFileSize = colorizeSize(formatByteSizeTiered(BIG_FILE))
+
+// archive_too_big_to_open too, for the two limits that are sizes.
+const sizeSpan = (bytes: number) => colorizeSize(formatByteSizeTiered(bytes))
 
 // server_connection_lost interpolates the wait, formatted by the one duration
 // formatter: derived like the sizes above, since only the template is copy.
@@ -229,7 +232,8 @@ const cases: Case[] = [
     expected: {
       title: 'Link loop detected',
       message: 'This folder contains symbolic links that create an infinite loop.',
-      suggestion: 'The folder structure contains circular references. You may need to remove some symbolic links.',
+      suggestion:
+        'One of the symbolic links leads to a folder that holds it. Delete that one first. On a network share, you may need to do that on the server itself.',
     },
   },
   {
@@ -388,9 +392,9 @@ const cases: Case[] = [
     error: { type: 'archive_entry_name_refused', entry: 'docs/..\\notes.txt', reason: 'parentTraversal' },
     op: 'compress',
     expected: {
-      title: 'This name can’t go in a zip',
+      title: 'This name can’t go in an archive',
       message:
-        'docs/..\\notes.txt has a name that points outside the zip once a backslash counts as a folder separator, which is how zip tools read it. Opening the zip would hide it, and some tools would put it outside the folder they extract to.',
+        'docs/..\\notes.txt has a name that points outside the archive once a backslash counts as a folder separator, which is how archive tools read it. Opening the archive would hide it, and some tools would put it outside the folder they extract to.',
       suggestion: 'Rename it, or leave it out of the selection, then compress again.',
     },
   },
@@ -399,8 +403,19 @@ const cases: Case[] = [
     error: { type: 'archive_entry_name_refused', entry: 'a/<b>.txt', reason: 'tooDeep' },
     op: 'compress',
     expected: {
-      title: 'This name can’t go in a zip',
-      message: 'a/&lt;b&gt;.txt sits inside more folders than a zip can safely hold, so opening the zip would hide it.',
+      title: 'This name can’t go in an archive',
+      message:
+        'a/&lt;b&gt;.txt sits inside more folders than an archive can safely hold, so opening the archive would hide it.',
+      suggestion: 'Rename it, or leave it out of the selection, then compress again.',
+    },
+  },
+  {
+    name: 'archive_entry_name_refused (tooLong)',
+    error: { type: 'archive_entry_name_refused', entry: 'a/b.txt', reason: 'tooLong' },
+    op: 'compress',
+    expected: {
+      title: 'This name can’t go in an archive',
+      message: 'a/b.txt has a longer path than an archive can hold.',
       suggestion: 'Rename it, or leave it out of the selection, then compress again.',
     },
   },
@@ -414,10 +429,67 @@ const cases: Case[] = [
     },
     op: 'compress',
     expected: {
-      title: 'Two items would share one name in the zip',
+      title: 'Two items would share one name in the archive',
       message:
-        'a\\b.txt and a/b.txt would both claim a/b.txt inside the zip, because zip tools read a backslash as a folder separator. Opening the zip would show only one of them.',
+        'a\\b.txt and a/b.txt would both claim a/b.txt inside the archive, because archive tools read a backslash as a folder separator. Opening the archive would show only one of them.',
       suggestion: 'Rename one of them, or leave one out of the selection, then compress again.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (items)',
+    error: { type: 'archive_too_big_to_open', limit: 'items', max: 2_000_000 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message:
+        'Cmdr can only open archives that hold fewer than 2,000,000 items, folders included, so it couldn’t open this one.',
+      suggestion: 'Select fewer items at a time, and make more than one archive.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (pathBytes)',
+    error: { type: 'archive_too_big_to_open', limit: 'pathBytes', max: 268_435_456 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message: `The paths of the selected items (their folders and names) add up to more than ${sizeSpan(268_435_456)}, the most Cmdr can open in one archive.`,
+      suggestion: 'Select fewer items at a time, and make more than one archive.',
+    },
+  },
+  {
+    name: 'archive_too_big_to_open (listMemory)',
+    error: { type: 'archive_too_big_to_open', limit: 'listMemory', max: 1_073_741_824 },
+    op: 'compress',
+    expected: {
+      title: 'This is too much for one archive',
+      message: `Listing what’s in this 7z would take more than ${sizeSpan(1_073_741_824)} of memory, the most Cmdr uses for that.`,
+      suggestion: 'Make a zip instead, which doesn’t have this limit, or select fewer items at a time.',
+    },
+  },
+  {
+    name: 'archive_too_large',
+    error: {
+      type: 'archive_too_large',
+      path: '/tmp/backup.7z/notes.txt',
+      message: 'archive exceeds the 2000000-item limit',
+    },
+    op: 'copy',
+    expected: {
+      title: 'This archive is too large to read',
+      message:
+        'It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.',
+      suggestion: 'Try unpacking it with another app.',
+    },
+  },
+  {
+    name: 'nested_archive_too_large (escapes HTML)',
+    error: { type: 'nested_archive_too_large', path: '/tmp/outer.zip/a&b.zip' },
+    op: 'copy',
+    expected: {
+      title: 'This archive is too large to open here',
+      message:
+        '/tmp/outer.zip/a&amp;b.zip is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.',
+      suggestion: 'Copy it out of the outer archive to a folder, then copy what you need from that copy.',
     },
   },
   {
@@ -880,6 +952,18 @@ const cases: Case[] = [
     },
   },
   {
+    // Says nothing changed, and the two ways to reach the one they meant.
+    name: 'shares_its_name',
+    error: { type: 'shares_its_name', path: '/Volumes/archive/letters/caf\u00e9.txt' },
+    expected: {
+      title: 'Two items here have the same name',
+      message:
+        'This folder has two items called “caf\u00e9.txt”. The names look the same but are stored differently, and only one of the two opens from here. Cmdr can’t tell which one you picked, so nothing changed.',
+      suggestion:
+        'If this is a network share, connect to it directly in Cmdr to reach both items, or rename one of them on the server.',
+    },
+  },
+  {
     // Says the file at the destination stays: an Overwrite put it at stake.
     name: 'links_not_supported',
     error: { type: 'links_not_supported', path: '/Volumes/USB/notes.txt' },
@@ -926,6 +1010,19 @@ const cases: Case[] = [
         'The file at /Volumes/archive/photos/a.pdf is open somewhere else: in another app, on another computer, or on the server itself.',
       suggestion:
         'Close it there and try again. If nothing seems to have it open, wait a moment: the server may be busy with it.',
+    },
+  },
+
+  {
+    // Names the file that was left out: the ones before it may have landed.
+    name: 'no_overwrite_guard',
+    error: { type: 'no_overwrite_guard', path: '/webdav/docs/notes.txt' },
+    expected: {
+      title: 'This server can’t protect existing files',
+      message:
+        'The server can’t promise that a new file leaves an existing one alone, so Cmdr didn’t put one at /webdav/docs/notes.txt. Nothing there changed.',
+      suggestion:
+        'Pick another destination, or ask whoever runs the server to support the WebDAV MOVE method with its Overwrite header.',
     },
   },
 
@@ -1117,6 +1214,20 @@ const cases: Case[] = [
       message:
         'The file at s3://AKIA@nbg1.your-objectstorage.com:443/docs/report.pdf changed while Cmdr was copying it, so Cmdr saved nothing. The file stays where it was.',
       suggestion: 'Try again to copy the version that’s there now.',
+    },
+  },
+  {
+    // A log still being written while it's packed: the file is the news, not the
+    // destination, and there's no archive to look for (#2261).
+    name: 'source_changed (compress)',
+    error: { type: 'source_changed', path: '/Users/test_user_1/logs/live.log' },
+    op: 'compress',
+    expected: {
+      title: 'A file changed during the compress',
+      message:
+        'The file at /Users/test_user_1/logs/live.log changed while Cmdr was compressing it, so Cmdr saved no archive. Your files stay where they were.',
+      suggestion:
+        'If another app is still writing to the file, as with a download or a log, wait until that app is done, or leave the file out. Then try again.',
     },
   },
 
@@ -1561,4 +1672,17 @@ describe('write-error copy parity (getUserFriendlyMessage renders the English ca
       expect(actual.suggestion, `${c.name} suggestion`).toBe(c.expected.suggestion)
     })
   }
+})
+
+/**
+ * A per-operation key nobody wrote falls through `getMessage()` as the key itself, so the
+ * person reads `errors.write.writeError.title.compress`. Every failure but
+ * `lands_on_its_own_archive`, which only a copy or move out of an archive can meet.
+ */
+describe('a failed compress reads as sentences', () => {
+  const reachable = cases.filter(({ error }) => error.type !== 'lands_on_its_own_archive')
+  it.each(reachable.map(({ name, error }) => ({ name, error })))('$name', ({ error }) => {
+    const { title, message, suggestion } = getUserFriendlyMessage(error, 'compress')
+    expect([title, message, suggestion].filter((text) => text.includes('errors.write.'))).toEqual([])
+  })
 })

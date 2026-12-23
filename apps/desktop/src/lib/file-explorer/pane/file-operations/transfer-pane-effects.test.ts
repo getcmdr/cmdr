@@ -12,13 +12,14 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { createTransferPaneEffects } from './transfer-pane-effects'
 import { refreshListing } from '#lib/tauri-commands/index.js'
 import type { FilePaneAPI } from '../types'
+import type { OperationHold } from './operation-hold.svelte'
 import type { TransferProgressPropsData } from '../dialogs/dialog-props'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({ refreshListing: vi.fn(() => Promise.resolve()) }))
 
 const BIRTH_FOLDER = '/Users/me/photos'
 
-function makePaneRef(currentPath: string, listingId: string, snapshot: string[] | 'all' | null = null) {
+function makePaneRef(currentPath: string, listingId: string, snapshot: OperationHold = null) {
   const spies = {
     clearSelection: vi.fn(),
     selectAll: vi.fn(),
@@ -47,7 +48,7 @@ function moveProps(): TransferProgressPropsData {
   }
 }
 
-function makeEffects(sourcePaneAt: string, snapshot: string[] | 'all' | null = null) {
+function makeEffects(sourcePaneAt: string, snapshot: OperationHold = null) {
   const right = makePaneRef(sourcePaneAt, 'listing-right', snapshot)
   const left = makePaneRef('/Users/me/backup', 'listing-left')
   let props: TransferProgressPropsData | null = moveProps()
@@ -96,6 +97,20 @@ describe('the source pane still shows the folder the operation was born in', () 
 
     expect(right.spies.selectAll).not.toHaveBeenCalled()
     expect(right.spies.clearSelection).not.toHaveBeenCalled()
+  })
+})
+
+describe('a tool selected something else in the source pane meanwhile', () => {
+  // Clearing it left the pane's cursor as the next tool's target: a `delete` of a file nobody named.
+  it.each(['settles', 'is cancelled'])('leaves that selection alone when the transfer %s', (how) => {
+    const { effects, right } = makeEffects(BIRTH_FOLDER, 'released')
+
+    if (how === 'settles') effects.clearSourcePaneAfterTransfer()
+    else effects.adjustSelectionAfterCancel('move')
+
+    expect(right.spies.clearOperationSnapshot).toHaveBeenCalledOnce()
+    expect(right.spies.clearSelection).not.toHaveBeenCalled()
+    expect(right.spies.selectAll).not.toHaveBeenCalled()
   })
 })
 

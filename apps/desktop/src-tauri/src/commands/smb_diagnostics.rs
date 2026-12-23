@@ -361,10 +361,9 @@ impl From<smb2::DfsCacheEntry> for DfsCacheEntryDto {
 #[specta::specta]
 pub async fn list_smb_volumes() -> Vec<SmbVolumeRef> {
     let manager = get_volume_manager();
-    let ids: Vec<(String, String)> = manager.list_volumes();
     let mut out = Vec::new();
-    for (id, name) in ids {
-        let Some(vol) = manager.get(&id) else { continue };
+    for (id, name) in manager.list_volumes() {
+        let Some(vol) = manager.get(id.as_str()) else { continue };
         // Hold the Arc<dyn Volume> across the await — downcast is sync,
         // returns a borrow tied to `vol`, so the await stays inside the
         // borrow's scope.
@@ -389,7 +388,7 @@ pub async fn list_smb_volumes() -> Vec<SmbVolumeRef> {
             continue;
         }
         out.push(SmbVolumeRef {
-            volume_id: id,
+            volume_id: id.into_unswept(),
             name,
             server,
             disconnected,

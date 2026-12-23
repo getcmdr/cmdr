@@ -31,9 +31,8 @@ pub fn listing_error_for_restricted_empty_root_at(
 }
 
 fn restricted_empty_root(volume_id: &str, path_display: &str) -> Option<ListingError> {
-    // Match the literal volume ID: the constant lives in the app
-    // (`apps/desktop/src-tauri/src/volumes/mod.rs`), which this crate sits below and
-    // can't import from. Kept in sync with `volumes::ICLOUD_VOLUME_ID`.
+    // The ID `CloudProvider::ICloudDrive` answers, spelled out because `cloud_provider`
+    // is macOS-only and this isn't. A test in each pins the text.
     if volume_id == "cloud-icloud" {
         Some(ListingError {
             category: ErrorCategory::NeedsAction,

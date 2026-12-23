@@ -656,13 +656,19 @@ var surfaceGuardedCrates = []struct {
 		// initiators started. `recent_operations` pages by offset (a page shifts when
 		// an op lands) and `search_operations` takes one initiator and orders by end
 		// time; the keyset over the table's own columns belongs beside the schema.
+		//
+		// Raised 98 -> 99 on 2026-12-23 for an item something else holds (#2230): in
+		// `rollback`, `InUseWaits`, how long a reversal waits before it tries such an item
+		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
+		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
+		// points on the same file.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 98,
+			SubsystemItems: 99,
 		},
 	},
 	{
@@ -821,11 +827,17 @@ var surfaceGuardedCrates = []struct {
 		// `write-conflict-compared` payloads `EngineEvents` takes). The first comparison has
 		// no verb: the engine starts it. Stopping it with its clash takes the conflict slot,
 		// which only the engine holds.
+		//
+		// Raised to 70 methods on 2026-12-23 for the transfer dialog's word about extra data
+		// streams a FAT or exFAT stick can't hold, before a move loses them (#1841):
+		// `find_stream_left_behind` looks through the finished preview's items, which only the
+		// engine holds, and the look has to end when an operation takes them. No existing verb
+		// reads a preview's paths, and `naming_in_folder` answers for a folder alone.
 		Name:       "cmdr-operations",
 		HandleType: "Operations",
 		Ceilings: surfaceCeilings{
 			RootPromises:   125,
-			HandleMethods:  69,
+			HandleMethods:  70,
 			PublicModules:  1,
 			SubsystemItems: 27,
 		},
@@ -901,6 +913,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-23, at creation, and set to exactly what the crate exposes, with
+		// no headroom.
+		//
+		// Four root promises: `command_line` and `label_for`, public only so the pure half
+		// isn't dead code off Windows, and `OPEN_FLAG` and `MAX_PATHS`, which the app's tests
+		// hold to its own. The crate is a DLL Explorer loads, so nothing links it to use it: a
+		// new item is argued in `crates/cmdr-explorer-command/DETAILS.md` first.
+		Name: "cmdr-explorer-command",
+		Ceilings: surfaceCeilings{
+			RootPromises:   4,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-11-11, at creation, and set to exactly what the crate exposes,
 		// with no headroom.
 		//
@@ -932,6 +959,21 @@ var surfaceGuardedCrates = []struct {
 		},
 	},
 	{
+		// Measured 2026-12-23, at creation, and set to exactly what the crate exposes,
+		// with no headroom.
+		//
+		// The scope text's reader and its typed problems, the rules, the compiled
+		// matcher with what a caller hands it (names, volumes, sets), and the one glob
+		// translation search's name pattern shares. Flat, with no public module. A new
+		// item is argued in `crates/cmdr-scope/DETAILS.md` first.
+		Name: "cmdr-scope",
+		Ceilings: surfaceCeilings{
+			RootPromises:   16,
+			PublicModules:  0,
+			SubsystemItems: 0,
+		},
+	},
+	{
 		// Measured 2026-12-20, at the extraction, and set to exactly what the crate
 		// exposes, with no headroom.
 		//
@@ -942,7 +984,7 @@ var surfaceGuardedCrates = []struct {
 		// `crates/cmdr-grants/DETAILS.md` first.
 		Name: "cmdr-grants",
 		Ceilings: surfaceCeilings{
-			RootPromises:   66,
+			RootPromises:   65,
 			PublicModules:  0,
 			SubsystemItems: 0,
 		},

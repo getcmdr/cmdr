@@ -488,6 +488,13 @@ export const getPathLimits = forwardIpc(() => commands.getPathLimits)
 export const getNameRules = forwardIpc(() => commands.getNameRules)
 
 /**
+ * The name of one item of a finished scan preview whose extra data (Windows' alternate data
+ * streams) the destination's drive can't store, or `null` when nothing would stay behind. Takes the
+ * scan's id, the destination's volume, and its folder.
+ */
+export const findStreamLeftBehind = forwardIpc(() => commands.findStreamLeftBehind)
+
+/**
  * Checks if a path exists.
  * @param path - Path to check.
  * @param volumeId - Optional volume ID. Defaults to "root" for local filesystem.
@@ -516,6 +523,14 @@ export async function pathExistsChecked(path: string, volumeId?: string): Promis
  */
 export async function destinationExists(path: string, volumeId?: string): Promise<TimedOut<boolean>> {
   return commands.destinationExists(volumeId ?? null, path)
+}
+
+/**
+ * The archive at `path`, or a numbered name beside it (`w (1).zip`) when that one is taken, as
+ * the Compress dialog suggests it. `null` when the volume couldn't say.
+ */
+export async function freeArchivePath(path: string, volumeId: string): Promise<string | null> {
+  return commands.freeArchivePath(volumeId, path)
 }
 
 /**
@@ -692,7 +707,7 @@ export const onListingComplete = listenEvent(() => events.listingComplete)
  */
 export const onListingRespelled = listenEvent(() => events.listingRespelled)
 
-/** Emitted when the listing fails (carries an optional `FriendlyError`). */
+/** Emitted when the listing fails (carries an optional typed `ListingError`). */
 export const onListingError = listenEvent(() => events.listingError)
 
 /** Emitted when the listing is cancelled (ESC, navigation away). */

@@ -80,7 +80,7 @@ pub(super) async fn eject_on_disk(
                     .root()
                     .to_native_row()
                     .is_ok_and(|root| root == path)
-                    .then_some(id)
+                    .then(|| id.into_unswept())
             }),
             // Only the volume asked about lets go: its siblings stay mounted and keep working.
             DiskReach::ThisVolume => vec![Sibling {

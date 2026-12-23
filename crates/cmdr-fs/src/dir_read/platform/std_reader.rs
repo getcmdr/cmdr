@@ -6,6 +6,7 @@ use std::io;
 use std::path::Path;
 
 use super::super::Kind;
+use crate::file_identity::DeviceId;
 
 pub(crate) struct Stream(Option<std::fs::ReadDir>);
 
@@ -15,7 +16,7 @@ impl Stream {
         reason = "the one door to `std`'s reader, on targets whose drop doesn't panic"
     )]
     pub(crate) fn open(path: &Path) -> io::Result<Self> {
-        Ok(Self(Some(std::fs::read_dir(path)?)))
+        Ok(Self(Some(std::fs::read_dir(crate::disk::openable(path)?)?)))
     }
 
     pub(crate) fn next_raw(&mut self) -> Option<io::Result<RawEntry>> {
@@ -30,6 +31,11 @@ impl Stream {
             kind,
             inner: entry,
         }))
+    }
+
+    /// `std` hands out no handle to ask.
+    pub(crate) fn device(&self) -> Option<DeviceId> {
+        None
     }
 
     /// Releases the stream. `std` swallows the OS's answer here, so this always succeeds.
@@ -57,5 +63,5 @@ impl RawEntry {
     reason = "the one door to `std`'s remover, on targets whose folder stream doesn't panic on close"
 )]
 pub(crate) fn remove_dir_all(path: &Path) -> io::Result<()> {
-    std::fs::remove_dir_all(path)
+    std::fs::remove_dir_all(crate::disk::openable(path)?)
 }

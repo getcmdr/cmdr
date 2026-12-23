@@ -252,7 +252,7 @@ impl<'a> ScanBoundary<'a> {
     }
 
     /// The stop on its own, for a walk that runs where it can't `.await` — the
-    /// local backend's `dir_read::walk` loop inside `spawn_blocking` is the one in the
+    /// local backend's `dir_read::walk_sizes` loop inside `spawn_blocking` is the one in the
     /// tree. The clone is an `Arc` bump, paid once per scan.
     pub fn stop(&self) -> ScanStop {
         self.stop.clone()

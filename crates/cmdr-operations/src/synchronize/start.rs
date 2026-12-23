@@ -13,7 +13,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf, RelativeAppPath};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, RelativeAppPath, respelled_text};
 use cmdr_fs::volume::{Volume, WriteAccess};
 use cmdr_operation_log::types::Initiator;
 
@@ -22,6 +22,7 @@ use super::super::manager::{OperationDescriptor, OperationSummaryText};
 use super::super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::super::target_binding::ExpectedTargets;
 use super::super::transfer::volume::{PathRole, failed_path_text, unregistered_volume_error};
+use super::super::twin_names::refuse_shared_source_names;
 use super::super::types::{HomeFolderAction, ReadOnlySide, RollbackSupport, WriteOperationError, WriteOperationType};
 use super::parts::{PartKind, Parts};
 use super::run::{CopyBatch, CopyItem, DeleteItem, DeleteVia, Plan, drive};
@@ -70,7 +71,10 @@ impl crate::Operations {
         let left = self.sync_volume(&run, SyncSide::Left).await?;
         let right = self.sync_volume(&run, SyncSide::Right).await?;
         refuse_overlapping_roots(&run, &left, &right)?;
-        let plan = plan_of(&run)?;
+        let plan = plan_of(&run, |side| match side {
+            SyncSide::Left => left.namer(),
+            SyncSide::Right => right.namer(),
+        })?;
         self.refuse_unsafe_sides(&run, &plan, [&left, &right]).await?;
 
         let operation_id = cmdr_operation_log::new_operation_id();
@@ -163,6 +167,10 @@ impl crate::Operations {
             if let Some((routed, _)) = first_routed(self.host(), volume_id, std::slice::from_ref(root)).await {
                 return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
             }
+            // Never the other of two files one name shows (`twin_names.rs`): the compare pairs one
+            // of the rows, and a delete of the row left over would take the paired file.
+            let touched: Vec<AppPathBuf> = (plan.removed_on(side).chain(plan.copied_from(side))).cloned().collect();
+            refuse_shared_source_names(self.host(), volume_id, &touched).await?;
             if !plan.writes_on(side) {
                 continue;
             }
@@ -194,7 +202,7 @@ impl crate::Operations {
 ///
 /// [`WriteOperationError::InvalidName`] for a step path (or set-aside folder)
 /// that isn't plain names: empty, `.`, `..`, absolute, or not canonical.
-fn plan_of(run: &SyncRun) -> Result<Plan, WriteOperationError> {
+fn plan_of(run: &SyncRun, namer_of: impl Fn(SyncSide) -> Namer) -> Result<Plan, WriteOperationError> {
     let mut deletes = Vec::new();
     let mut batches: Vec<CopyBatch> = Vec::new();
     for step in &run.steps {
@@ -241,14 +249,16 @@ fn plan_of(run: &SyncRun) -> Result<Plan, WriteOperationError> {
                 ..
             } => {
                 let to = from.other();
-                let landing_rel = landing_of(rel, landing_rel_path.as_deref())?;
+                // As the side it lands on spells its names, which is where the copy puts it
+                // and where the target's check looks.
+                let landing_rel = landing_of(rel, landing_rel_path.as_deref())?.respelled_for(namer_of(to));
                 let dest_parent = match landing_rel.parent() {
                     Some(parent) => joined(root_of(run, to), parent)?,
                     None => root_of(run, to).clone(),
                 };
                 let item = CopyItem {
                     source: joined(root_of(run, *from), rel)?,
-                    landing: joined(root_of(run, to), landing_rel)?,
+                    landing: joined(root_of(run, to), &landing_rel)?,
                     fingerprint: source.clone(),
                     target: target.clone(),
                     size: step.size_hint(),
@@ -326,8 +336,8 @@ fn plain_rel_path(text: &str) -> Result<&RelativeAppPath, WriteOperationError> {
 }
 
 /// Where a copy at `rel` lands: `landing` when given, held to name the same place
-/// (the same names, folded), else `rel`. A landing that folds to anything else
-/// would steer a copy somewhere the person never reviewed, so it refuses the run.
+/// (the same names, folded, in either side's alphabet), else `rel`. A landing that folds to
+/// anything else would steer a copy somewhere the person never reviewed, so it refuses the run.
 fn landing_of<'a>(
     rel: &'a RelativeAppPath,
     landing: Option<&'a str>,
@@ -341,7 +351,7 @@ fn landing_of<'a>(
         && landing
             .names()
             .zip(rel.names())
-            .all(|(a, b)| fold_name(a) == fold_name(b));
+            .all(|(a, b)| fold_name(&respelled_text(a, Namer::Bytes)) == fold_name(&respelled_text(b, Namer::Bytes)));
     if same_place {
         Ok(landing)
     } else {
@@ -406,6 +416,11 @@ impl Plan {
         self.deletes
             .iter()
             .any(|d| d.side == side && matches!(d.via, DeleteVia::Trash))
+    }
+
+    /// The paths the run copies off `side`.
+    fn copied_from(&self, side: SyncSide) -> impl Iterator<Item = &AppPathBuf> {
+        (self.batches.iter().filter(move |b| b.from == side)).flat_map(|b| b.items.iter().map(|item| &item.source))
     }
 
     /// The paths the run removes from `side`.

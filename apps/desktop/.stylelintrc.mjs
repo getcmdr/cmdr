@@ -100,7 +100,8 @@ export default {
       opacity: ['/^(0|0\\.3|0\\.4|0\\.5|0\\.6|0\\.7|0\\.8|1|inherit)$/'],
     },
     // `pane-` holds the pane-tint mix shares (`--pane-tint-*-pct`): percentages, so no other namespace fits.
-    'custom-property-pattern': '^(color|spacing|font|radius|shadow|transition|z|sheet|titlebar|glass|pane)-.+',
+    // `tier-` holds the App color tiers' readable floors (`--tier-floor*`), percentages too.
+    'custom-property-pattern': '^(color|spacing|font|radius|shadow|transition|z|sheet|titlebar|glass|pane|tier)-.+',
     // `@import './x.css'`, the plain string form; the standard config wants `url()`.
     'import-notation': 'string',
     'declaration-block-no-duplicate-custom-properties': true,

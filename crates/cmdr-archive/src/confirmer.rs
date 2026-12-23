@@ -104,7 +104,7 @@ impl ArchiveConfirmer {
     pub fn confirm_on_disk(&self, path: &AppPath) -> Option<(AppPathBuf, RelativeAppPathBuf, ArchiveFormat)> {
         for (archive, inner) in archive_boundary_candidates_at_in(&self.table, path) {
             let native = native_of(&archive).ok()?;
-            let meta = std::fs::metadata(&native).ok()?;
+            let meta = cmdr_fs::disk::metadata(&native).ok()?;
             if meta.is_dir() {
                 continue;
             }

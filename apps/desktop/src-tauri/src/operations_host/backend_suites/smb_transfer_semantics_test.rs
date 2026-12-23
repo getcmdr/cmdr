@@ -295,7 +295,7 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     // What the running operation holds: an `Arc` taken before the swap.
     let dest_vol: Arc<dyn Volume> = smb_vol.clone();
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    manager.register(&volume_id, Arc::clone(&dest_vol));
+    manager.register(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::clone(&dest_vol));
 
     let state = Arc::new(new_operation_state(app_engine(), Duration::from_millis(200)));
     let events = Arc::new(CollectorEventSink::new());
@@ -354,13 +354,17 @@ async fn smb_integration_a_running_copy_survives_the_volume_being_replaced() {
     let successor = connect_smb_volume(
         "public",
         MountAnchor::at_share_root("/tmp/smb-test-mount"),
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         docker_guest_params(),
         crate::volume_host::host(),
     )
     .await
     .expect("second connection to the Docker SMB container");
-    crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, Arc::new(successor)).await;
+    crate::network::smb_upgrade::register_replacing_predecessor(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::new(successor),
+    )
+    .await;
 
     assert!(
         in_flight_at_swap < FILE_COUNT,

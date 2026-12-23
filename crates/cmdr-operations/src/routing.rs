@@ -26,10 +26,10 @@ use super::archive_edit::refuse_landing_on_its_own_archive;
 use super::event_sinks::OperationEventSink;
 use super::host;
 use super::leaf_validation::{refuse_per_source_leaves_here, validate_transfer_leaves, validate_transfer_leaves_at};
-use super::routed_writes::{first_routed, routed_transfer_refusal};
 use super::source_binding::ExpectedSources;
-use super::target_names::{NotAName, TargetNames};
+use super::target_names::TargetNames;
 use super::transfer::volume::{PathRole, failed_path_text, native_roots, on_local_root, unregistered_volume_error};
+use super::twin_names::{refuse_shared_source_names, refuse_twin_transfer};
 use super::types::{
     CompressEncryption, CompressSettings, HomeFolderAction, ReadOnlySide, VolumeCopyConfig, WriteOperationError,
     WriteOperationStartResult,
@@ -415,6 +415,8 @@ impl crate::Operations {
             &dest_app,
             into_zip,
         )?;
+        let lands_in = (!into_zip).then_some((dest_volume.as_ref(), &*dest_app));
+        refuse_twin_transfer(self.host(), &source_volume_id, &typed_sources, lands_in, &config.leaves).await?;
         refuse_landing_on_its_own_archive(
             &source_volume,
             source_route,
@@ -533,8 +535,10 @@ impl crate::Operations {
             into_zip,
         )?;
 
+        let lands_in = (!into_zip).then_some((dest_volume.as_ref(), &*dest_app));
+        refuse_twin_transfer(self.host(), &source_volume_id, &typed_sources, lands_in, &config.leaves).await?;
         #[cfg(not(target_family = "wasm"))]
-        clock.lap("the home-folder guard, the volumes, and the leaves");
+        clock.lap("the home-folder guard, the volumes, the leaves, and the names");
         if out_of_zip || into_zip {
             refuse_zip_edit_when_rollbackable(config.answers.as_ref(), &dest_app)?;
         }
@@ -701,94 +705,6 @@ impl crate::Operations {
         Ok(started)
     }
 
-    /// Starts renames that run as a move on one volume: each source moves into
-    /// `dest_path` under its new NAME. The route for an entry whose rename isn't
-    /// one call (`Volume::rename_work`): F2's background move and its Move dialog,
-    /// the MCP rename, and a bulk rename on an object store all start here, so
-    /// each one gets the transfer engine's progress, pause, cancel, conflicts, and
-    /// journaling.
-    ///
-    /// A name that isn't one plain component is refused before anything starts.
-    #[allow(
-        clippy::too_many_arguments,
-        reason = "the move's whole request: its sink, volume, renames, destination folder, config, initiator, and source binding"
-    )]
-    pub async fn start_rename_by_move(
-        &self,
-        events: Arc<dyn OperationEventSink>,
-        volume_id: String,
-        renames: Vec<(AppPathBuf, String)>,
-        dest_path: String,
-        config: VolumeCopyConfig,
-        initiator: Initiator,
-        expected_sources: Option<ExpectedSources>,
-    ) -> Result<WriteOperationStartResult, WriteOperationError> {
-        let (typed_sources, names): (Vec<AppPathBuf>, Vec<String>) = renames.into_iter().unzip();
-        let dest_path = text_without_trailing_separators(dest_path);
-        // Keyed by the source as the drivers carry it (`start_key`: `x/link/` names the
-        // link, so its trailing `/` goes, its canonical twin), each
-        // name read as ONE name by the app path's rules (a POSIX server's `a\b` too). A raw
-        // `/a/x/` keyed as sent missed the driver's `/a/x`, landed under its own name, and
-        // reported done having renamed nothing.
-        let target_names = TargetNames::new(
-            typed_sources
-                .iter()
-                .map(|source| start_key(source))
-                .zip(names.iter().cloned()),
-        )
-        .map_err(|NotAName(name)| WriteOperationError::InvalidName {
-            path: name,
-            message: "a new name is one name, not a path".into(),
-        })?;
-        // Never the person's own home folder, nor a folder holding it (`home_folder.rs`).
-        if let Some(refusal) = self.home_folder_guard(&volume_id, &typed_sources, HomeFolderAction::Rename) {
-            return Err(refusal);
-        }
-        // Plain `get`: the route gates below refuse an in-zip or `.git` source or target.
-        let Some(volume) = self.host().volumes().get(&volume_id) else {
-            return Err(source_volume_missing(self.host(), &volume_id, &typed_sources).await);
-        };
-        let dest_app = resolve_dest_path(&volume, &dest_path).map_err(|_| no_such_destination(&dest_path))?;
-        // A rename runs on the drive itself, and a route (inside a `.zip`, or a repo's
-        // `.git/<category>/` trees) serves these paths read-only (`routed_writes.rs`).
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &typed_sources).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Source));
-        }
-        // Each target by the TYPED join under the destination, ❌ never `Path::join`: on
-        // Windows that joins a POSIX volume's `/repo/a.zip` and `x` as `/repo/a.zip\x`, one
-        // name the route gate below can't see inside the zip, so the move went in unrefused.
-        let under = cmdr_fs::app_path::ListedFolder::new(&dest_app);
-        let targets: Vec<AppPathBuf> = names
-            .iter()
-            .map(|name| {
-                cmdr_fs::app_path::AppName::from_listed_text(name)
-                    .ok()
-                    .and_then(|app_name| under.join(&app_name).ok())
-                    .ok_or_else(|| WriteOperationError::InvalidName {
-                        path: name.clone(),
-                        message: "a new name is one name, not a path".into(),
-                    })
-            })
-            .collect::<Result<_, _>>()?;
-        if let Some((routed, _)) = first_routed(self.host(), &volume_id, &targets).await {
-            return Err(routed_transfer_refusal(&routed, ReadOnlySide::Destination));
-        }
-        self.move_between_volumes(
-            events,
-            volume_id.clone(),
-            Arc::clone(&volume),
-            typed_sources,
-            volume_id,
-            volume,
-            dest_app,
-            config,
-            target_names,
-            initiator,
-            expected_sources,
-        )
-        .await
-    }
-
     /// Compresses `source_paths` into a fresh ZIP at `dest_zip_path` on
     /// `dest_volume_id`. The destination may be local or remote.
     ///
@@ -819,6 +735,7 @@ impl crate::Operations {
         // Route a routed source batch to its read-only volume, so compressing reads
         // through it: from inside a `.zip`, or from a repo's snapshots.
         let (source_volume, _source_route) = self.one_source_volume(&source_volume_id, &source_paths).await?;
+        refuse_shared_source_names(self.host(), &source_volume_id, &source_paths).await?;
 
         // A new `.zip` resolves to its PARENT drive (nothing routes through an archive
         // that does not exist). `compress_start` owns staging and publication there.
@@ -851,6 +768,7 @@ impl crate::Operations {
             CompressSettings {
                 level: config.compression_level,
                 encryption,
+                remember_originals_on: config.remember_originals.then_some(source_volume_id),
                 // `compress_start_leaving_out` sets it from the destination's name.
                 ..CompressSettings::default()
             },
@@ -880,6 +798,7 @@ fn refuse_zip_edit_when_rollbackable(
 }
 
 mod destination;
+mod renames;
 mod retry;
 #[cfg(test)]
 mod tests;

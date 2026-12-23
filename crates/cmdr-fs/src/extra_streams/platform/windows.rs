@@ -1,0 +1,115 @@
+//! Windows: `GetFileInformationByHandleEx(FileStreamInfo)` on a handle, and the volume's own
+//! `FILE_NAMED_STREAMS` flag.
+
+use std::fs::{File, OpenOptions};
+use std::mem::offset_of;
+use std::os::windows::fs::OpenOptionsExt as _;
+use std::os::windows::io::AsRawHandle as _;
+use std::path::Path;
+
+use windows_sys::Win32::Foundation::ERROR_MORE_DATA;
+use windows_sys::Win32::Storage::FileSystem::{
+    FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT, FILE_READ_ATTRIBUTES, FILE_SHARE_DELETE, FILE_SHARE_READ,
+    FILE_SHARE_WRITE, FILE_STREAM_INFO, FileStreamInfo, GetFileInformationByHandleEx, GetVolumeInformationByHandleW,
+};
+
+use super::records;
+
+const _: () = {
+    assert!(offset_of!(FILE_STREAM_INFO, NextEntryOffset) == records::NEXT_ENTRY_OFFSET);
+    assert!(offset_of!(FILE_STREAM_INFO, StreamNameLength) == records::STREAM_NAME_LENGTH);
+    assert!(offset_of!(FILE_STREAM_INFO, StreamName) == records::STREAM_NAME);
+};
+
+/// The first buffer, in 8-byte words since the records are 8-byte aligned: 1 KiB, a dozen streams.
+const FIRST_WORDS: usize = 128;
+/// Where a growing buffer stops. NTFS keeps an item's stream list within 256 KiB.
+const MOST_WORDS: usize = 64 * 1024;
+
+/// See the re-export in `../mod.rs`.
+pub fn holds_extra_stream(file: &File) -> bool {
+    let mut words = FIRST_WORDS;
+    while words <= MOST_WORDS {
+        let mut buffer = vec![0u64; words];
+        let size = u32::try_from(size_of_val(buffer.as_slice())).expect("at most 512 KiB");
+        // SAFETY: `file` owns the open handle for this whole call, and `buffer` is writable, 8-byte
+        // aligned, and exactly `size` bytes, which the call never writes past.
+        let ok = unsafe {
+            GetFileInformationByHandleEx(file.as_raw_handle(), FileStreamInfo, buffer.as_mut_ptr().cast(), size)
+        };
+        if ok != 0 {
+            // SAFETY: the same `size` bytes, initialized (zeroed, then written by the call), read as
+            // `u8`, which any bytes are, while `buffer` stays borrowed.
+            let bytes = unsafe { std::slice::from_raw_parts(buffer.as_ptr().cast::<u8>(), size as usize) };
+            return records::names_an_extra_stream(bytes);
+        }
+        let code = std::io::Error::last_os_error()
+            .raw_os_error()
+            .and_then(|code| u32::try_from(code).ok());
+        if code != Some(ERROR_MORE_DATA) {
+            // `ERROR_HANDLE_EOF` is a folder with no stream; anything else is a filesystem without them.
+            return false;
+        }
+        words *= 4;
+    }
+    // A list this long holds more than the file's bytes and a download mark.
+    true
+}
+
+/// See the re-export in `../mod.rs`.
+pub fn holds_extra_stream_at(path: &Path) -> bool {
+    open_item_itself(path).is_ok_and(|item| holds_extra_stream(&item))
+}
+
+pub(crate) fn keeps_extra_streams(path: &Path) -> Option<bool> {
+    volume_of_open_keeps_extra_streams(&open_where_it_leads(path).ok()?)
+}
+
+/// `FILE_NAMED_STREAMS`: the volume keeps alternate data streams (NTFS, ReFS, most SMB servers;
+/// not FAT or exFAT). `winnt.h`'s value; `windows-sys` files it under a feature this crate doesn't
+/// need.
+const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
+
+/// See the re-export in `../mod.rs`.
+pub fn volume_of_open_keeps_extra_streams(file: &File) -> Option<bool> {
+    let mut flags: u32 = 0;
+    // SAFETY: `file` owns the open handle for this whole call; every buffer argument is null with a
+    // zero length, and `flags` is a live out-param.
+    let ok = unsafe {
+        GetVolumeInformationByHandleW(
+            file.as_raw_handle(),
+            std::ptr::null_mut(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &raw mut flags,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    (ok != 0).then_some(flags & FILE_NAMED_STREAMS != 0)
+}
+
+/// The item itself (a folder too, a link as the link), shared with everyone, its bytes unread.
+fn open_item_itself(path: &Path) -> std::io::Result<File> {
+    open_for_attributes(path, FILE_FLAG_OPEN_REPARSE_POINT)
+}
+
+/// What `path` leads to, links followed: ❗ a junction or a volume's folder mount (`C:\mnt\stick`)
+/// sits on one volume and holds another's files, and only the other can say what they keep.
+fn open_where_it_leads(path: &Path) -> std::io::Result<File> {
+    open_for_attributes(path, 0)
+}
+
+fn open_for_attributes(path: &Path, links: u32) -> std::io::Result<File> {
+    let mut options = OpenOptions::new();
+    options
+        .access_mode(FILE_READ_ATTRIBUTES)
+        .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | links);
+    crate::disk::open_with(&options, path)
+}
+
+#[cfg(test)]
+#[path = "windows_tests.rs"]
+mod tests;

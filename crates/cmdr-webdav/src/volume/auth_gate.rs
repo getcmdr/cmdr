@@ -41,6 +41,32 @@ pub(super) enum Offers {
     DigestOnceRefused,
 }
 
+/// How a server gets a Digest sign-in wrong that Basic would have got through.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Breaks {
+    /// Turns the right password down with a 401 and a new nonce: an account the
+    /// server's Digest list doesn't have.
+    Refuses,
+    /// The same, handing back the nonce the request was signed with.
+    RefusesTheSameNonce,
+    /// A 400: a proxy rewrote the path, so the signed `uri` isn't the target.
+    BadRequest,
+    /// `stale=true`, every time.
+    SaysStale,
+    /// Closes the connection, with no answer.
+    Drops,
+}
+
+/// Which signed requests a [`Breaks`] is for.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct BrokenDigest {
+    pub how: Breaks,
+    /// Only this method, or every one.
+    pub method: Option<&'static str>,
+    /// Only targets that start with this.
+    pub within: &'static str,
+}
+
 /// What the gate does right now.
 pub(super) struct Rules {
     pub offers: Offers,
@@ -49,14 +75,26 @@ pub(super) struct Rules {
     /// unread: what Apache does with a `Require` inside
     /// `<LimitExcept GET HEAD OPTIONS PROPFIND>`.
     pub guests_may_look: bool,
-    /// A folder (as a request target) this account may not touch, refused the
+    /// A folder or file (as a request target) this account may not touch, refused the
     /// way Apache refuses it: a 401 with a new nonce, and no `stale`.
     pub closed: Option<&'static str>,
+    /// A Basic sign-in the gate turns down gets this instead of its 401: a proxy that
+    /// limits how often one may be tried, which judged no password.
+    pub refuses_basic_with: Option<(u16, &'static str)>,
     /// A folder inside the `closed` one that this account may touch after all.
     pub open: Option<&'static str>,
+    /// A folder that offers something else than the rest.
+    pub offers_in: Option<(&'static str, Offers)>,
+    /// Signed requests that get a wrong answer.
+    pub broken: Option<BrokenDigest>,
+    /// The body of a PROPFIND's 207 to a signed request is no `multistatus`.
+    pub garbles_signed_listings: bool,
     /// How many more signed requests are refused with `stale=true`, whatever
     /// nonce and ❗ whatever password they were signed with.
     pub stale_answers: usize,
+    /// A signed upload is refused with `stale=true`, but not the empty `PUT` that only
+    /// asks: a server that judges the nonce once the body is in, by when it ran out.
+    pub uploads_outlive_nonces: bool,
     /// The next request with this method gets a 503, its sign-in unread. Once.
     pub breaks_at: Option<&'static str>,
     /// A `PUT` that names no length gets a 411, its sign-in unread: a proxy in
@@ -148,8 +186,13 @@ impl AuthGate {
             password: super::testing::FIXTURE_PASSWORD.to_string(),
             guests_may_look: false,
             closed: None,
+            refuses_basic_with: None,
             open: None,
+            offers_in: None,
+            broken: None,
+            garbles_signed_listings: false,
             stale_answers: 0,
+            uploads_outlive_nonces: false,
             breaks_at: None,
             wants_lengths: false,
             refuses_off_the_head: false,
@@ -269,7 +312,7 @@ fn head_end(bytes: &[u8]) -> Option<usize> {
 
 /// Where the whole request ends: past the length it names, or the last chunk of
 /// a body that names none.
-fn request_end(bytes: &[u8]) -> Option<usize> {
+pub(super) fn request_end(bytes: &[u8]) -> Option<usize> {
     let body = head_end(bytes)?;
     let head = String::from_utf8_lossy(&bytes[..body]).to_ascii_lowercase();
     let header = |name: &str| {
@@ -313,10 +356,16 @@ impl Rules {
             Err((503, status(503, "Service Unavailable", "")))
         } else if self.wants_lengths && request.lengthless {
             Err((411, status(411, "Length Required", "")))
+        } else if self.uploads_outlive_nonces && method == "PUT" && request.condition.is_none() && request.is_signed() {
+            Err(self.challenge(self.offers, REALM, true))
         } else {
             self.sign_in(method, target, request.authorization.as_deref())
         };
+        let signed = request.is_signed();
         let judged = match judged {
+            Ok(_) if self.garbles_signed_listings && method == "PROPFIND" && signed => {
+                Err((207, status(207, "Multi-Status", "")))
+            }
             Ok(_) if self.redirects_slashless && method == "PROPFIND" && !target.ends_with('/') => Err((
                 301,
                 status(301, "Moved Permanently", &format!("Location: {target}/\r\n")),
@@ -336,13 +385,19 @@ impl Rules {
             Some((folder, realm)) if target.starts_with(folder) => realm,
             _ => REALM,
         };
+        let offers = match self.offers_in {
+            Some((folder, offers)) if target.starts_with(folder) => offers,
+            _ => self.offers,
+        };
+        let within = |folder: Option<&str>| folder.is_some_and(|folder| target.starts_with(folder));
+        let closed = within(self.closed) && !within(self.open);
         let Some(authorization) = authorization else {
             // A session opened for nobody, which must not ride a signed request.
             let cookie = "Set-Cookie: session=nobody; Path=/\r\n";
-            if self.offers == Offers::DigestOnceRefused {
+            if offers == Offers::DigestOnceRefused {
                 return Err((401, status(401, "Unauthorized", cookie)));
             }
-            let (code, reply) = self.challenge(realm, false);
+            let (code, reply) = self.challenge(offers, realm, false);
             return Err((code, reply.replacen("\r\n", &format!("\r\n{cookie}"), 1)));
         };
         if authorization.starts_with("Basic ") {
@@ -354,20 +409,22 @@ impl Rules {
                 .build()
                 .expect("a request built from constants");
             let takes_basic = matches!(
-                self.offers,
+                offers,
                 Offers::Basic | Offers::DigestAndBasic | Offers::BasicUnsaid(_) | Offers::Unnamed
             );
-            return if takes_basic && expected.headers()["authorization"] == authorization {
+            return if takes_basic && !closed && expected.headers()["authorization"] == authorization {
                 Ok(String::new())
+            } else if let Some((code, reason)) = self.refuses_basic_with {
+                Err((code, status(code, reason, "")))
             } else {
-                Err(self.challenge(realm, false))
+                Err(self.challenge(offers, realm, false))
             };
         }
         if !matches!(
-            self.offers,
+            offers,
             Offers::Digest | Offers::DigestAndBasic | Offers::DigestOnceRefused
         ) {
-            return Err(self.challenge(realm, false));
+            return Err(self.challenge(offers, realm, false));
         }
         let answer = parse_challenges([authorization.as_bytes()]).remove(0);
         let field = |name: &str| {
@@ -387,7 +444,20 @@ impl Rules {
         }
         if self.stale_answers > 0 {
             self.stale_answers -= 1;
-            return Err(self.challenge(realm, true));
+            return Err(self.challenge(offers, realm, true));
+        }
+        let broken = self
+            .broken
+            .filter(|broken| broken.method.is_none_or(|only| only == method) && target.starts_with(broken.within));
+        match broken.map(|broken| broken.how) {
+            Some(Breaks::Refuses) => return Err(self.challenge(offers, realm, false)),
+            Some(Breaks::RefusesTheSameNonce) => {
+                return Err(challenge_with(offers, realm, &field("nonce"), false));
+            }
+            Some(Breaks::BadRequest) => return bad("a proxy rewrote the path"),
+            Some(Breaks::Drops) => return Err((0, String::new())),
+            Some(Breaks::SaysStale) => return Err(self.challenge(offers, realm, true)),
+            None => {}
         }
         let hash = |text: String| {
             md5::Md5::digest(text.as_bytes())
@@ -405,15 +475,14 @@ impl Rules {
         ));
         if field("username") != super::testing::FIXTURE_USER || field("realm") != realm || field("response") != expected
         {
-            return Err(self.challenge(realm, false));
+            return Err(self.challenge(offers, realm, false));
         }
-        let within = |folder: Option<&str>| folder.is_some_and(|folder| target.starts_with(folder));
-        if within(self.closed) && !within(self.open) {
-            return Err(self.challenge(realm, false));
+        if closed {
+            return Err(self.challenge(offers, realm, false));
         }
         if !self.is_good(&field("nonce")) {
             let says_stale = self.says_stale;
-            return Err(self.challenge(realm, says_stale));
+            return Err(self.challenge(offers, realm, says_stale));
         }
         if !self.hands_out_next {
             return Ok(String::new());
@@ -425,23 +494,30 @@ impl Rules {
         ))
     }
 
-    fn challenge(&mut self, realm: &str, stale: bool) -> (u16, String) {
-        let digest = format!(
-            "Digest realm=\"{}\", nonce=\"{}\", algorithm=MD5, qop=\"auth\"{}",
-            realm.replace('"', "\\\""),
-            self.issue(),
-            if stale { ", stale=true" } else { "" }
-        );
-        let offered = match self.offers {
-            Offers::Basic => "Basic realm=\"gate\"".to_string(),
-            Offers::Digest | Offers::DigestOnceRefused => digest,
-            Offers::DigestAndBasic => format!("{digest}, Basic realm=\"gate\""),
-            Offers::Only(header) | Offers::BasicUnsaid(header) => header.to_string(),
-            Offers::Unnamed => return (401, status(401, "Unauthorized", "")),
-        };
-        (
-            401,
-            status(401, "Unauthorized", &format!("WWW-Authenticate: {offered}\r\n")),
-        )
+    /// A 401 with a nonce of its own.
+    fn challenge(&mut self, offers: Offers, realm: &str, stale: bool) -> (u16, String) {
+        let nonce = self.issue();
+        challenge_with(offers, realm, &nonce, stale)
     }
+}
+
+/// The 401 a server offering `offers` answers.
+fn challenge_with(offers: Offers, realm: &str, nonce: &str, stale: bool) -> (u16, String) {
+    let digest = format!(
+        "Digest realm=\"{}\", nonce=\"{}\", algorithm=MD5, qop=\"auth\"{}",
+        realm.replace('"', "\\\""),
+        nonce,
+        if stale { ", stale=true" } else { "" }
+    );
+    let offered = match offers {
+        Offers::Basic => "Basic realm=\"gate\"".to_string(),
+        Offers::Digest | Offers::DigestOnceRefused => digest,
+        Offers::DigestAndBasic => format!("{digest}, Basic realm=\"gate\""),
+        Offers::Only(header) | Offers::BasicUnsaid(header) => header.to_string(),
+        Offers::Unnamed => return (401, status(401, "Unauthorized", "")),
+    };
+    (
+        401,
+        status(401, "Unauthorized", &format!("WWW-Authenticate: {offered}\r\n")),
+    )
 }

@@ -59,6 +59,7 @@ mod fresh_publish;
 mod fresh_rows;
 mod fresh_validate;
 mod fresh_zip;
+mod left_out;
 mod move_out;
 mod outage_wait;
 mod own_archive;
@@ -84,7 +85,11 @@ mod compress_encrypted_tests;
 #[cfg(test)]
 mod compress_remote_tests;
 #[cfg(test)]
+mod compress_source_changed_tests;
+#[cfg(test)]
 mod compress_tests;
+#[cfg(test)]
+mod compress_too_big_tests;
 #[cfg(test)]
 mod compress_undo_tests;
 #[cfg(test)]
@@ -96,7 +101,11 @@ mod copy_into_interactive_tests;
 #[cfg(test)]
 mod copy_into_remote_tests;
 #[cfg(test)]
+mod copy_into_stop_tests;
+#[cfg(test)]
 mod copy_into_tests;
+#[cfg(test)]
+mod copy_into_unchanged_tests;
 #[cfg(test)]
 mod driver_tests;
 #[cfg(test)]
@@ -107,3 +116,5 @@ mod move_out_tests;
 mod own_archive_tests;
 #[cfg(test)]
 mod routing_tests;
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod windows_literal_name_tests;

@@ -19,14 +19,15 @@ direct one is an `SmbVolume` returning `Some(Direct)`. `ensure_direct_smb` there
 outright (❗ SFTP, WebDAV, and a dialed phone report a healthy `connection_state()` too, and walking an `sftp://` root
 over smb2 is what the kind check prevents), then: `Direct` → index now; anything else on an `SmbVolume` → refuse
 (reconnect first); a `Local` volume on an `smbfs` mount → trigger/await the host's `ensure_direct_smb` (the app's
-"Connect directly" upgrade), then re-check.
+"Connect directly" upgrade, unless a person switched direct connections off: `DirectConnectionOff`), then re-check.
 
 Every refusal is a TYPED `DriveIndexRefusal` (`NotConnected` / `NotIndexable` / `UpgradeFailed` / `CredentialsNeeded` /
-`Disconnected` / `IndexingDisabled`) that crosses IPC as a snake_case tag, never a message substring. It's
-transport-neutral (`handle/refusal.rs`): a phone that isn't connected answers `NotConnected` too. FDA-independent: SMB
-paths aren't TCC-protected, so `start_indexing_for_smb` never routes through `should_auto_start_indexing`. Volume access
-goes through the host seam (`host::volumes::current()`, a `LazyLock`, no `AppHandle` needed). `smb_volume_id_for_path`
-probes the mount (`get_smb_mount_info`) and keys by `(server, port, share)`.
+`DirectConnectionOff` / `Disconnected` / `IndexingDisabled`) that crosses IPC as a snake_case tag, never a message
+substring. It's transport-neutral (`handle/refusal.rs`): a phone that isn't connected answers `NotConnected` too.
+FDA-independent: SMB paths aren't TCC-protected, so `start_indexing_for_smb` never routes through
+`should_auto_start_indexing`. Volume access goes through the host seam (`host::volumes::current()`, a `LazyLock`, no
+`AppHandle` needed). `smb_volume_id_for_path` probes the mount (`get_smb_mount_info`) and keys by
+`(server, port, share)`.
 
 ### Auto-resume on (re)connect (`smb/index.rs`)
 

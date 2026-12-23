@@ -755,17 +755,29 @@
   "@errors.listing.isADirectory.suggestion": {
     "sourceHash": "fcf6f9d"
   },
-  "errors.listing.archiveUnreadable.title": "無法開啟這個壓縮檔",
+  "errors.listing.archiveUnreadable.title": "無法開啟這個封存檔",
   "@errors.listing.archiveUnreadable.title": {
     "sourceHash": "939ba84"
   },
-  "errors.listing.archiveUnreadable.explanation": "這個檔案看起來是壓縮檔，但 Cmdr 讀不到裡面的內容。它可能已經損壞、加了密，或是 Cmdr 還無法開啟的壓縮格式。",
+  "errors.listing.archiveUnreadable.explanation": "這個檔案看起來是封存檔，但 Cmdr 讀不到裡面的內容。它可能已經損壞、加了密，或是 Cmdr 還無法開啟的封存檔格式。",
   "@errors.listing.archiveUnreadable.explanation": {
     "sourceHash": "b1e7d8b"
   },
   "errors.listing.archiveUnreadable.suggestion": "試試用別的 App 開啟它，或向寄給你的人要一份新的檔案。",
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
+  },
+  "errors.listing.archiveTooLarge.title": "這個封存檔太大，無法瀏覽",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "它包含的項目太多，或是讀取時需要的記憶體太多，所以 Cmdr 在拖慢你的電腦之前就停了下來。封存檔本身可能沒有問題。",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "試試用別的 App 開啟它，或把它解壓縮到一個資料夾，再瀏覽那個資料夾。",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
   },
   "errors.listing.nestedArchive.title": "這個封存檔的巢狀層級太深",
   "@errors.listing.nestedArchive.title": {
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "它包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能顯示裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -803,11 +815,11 @@
   "@errors.listing.missingArchivePart.suggestion": {
     "sourceHash": "4aee6a5"
   },
-  "errors.listing.archiveNeedsPassword.title": "這個壓縮檔需要密碼",
+  "errors.listing.archiveNeedsPassword.title": "這個封存檔需要密碼",
   "@errors.listing.archiveNeedsPassword.title": {
     "sourceHash": "d6d0ad4"
   },
-  "errors.listing.archiveNeedsPassword.explanation": "這個壓縮檔受到保護，在你解鎖之前，裡面的內容會一直鎖著。",
+  "errors.listing.archiveNeedsPassword.explanation": "這個封存檔受到保護，在你解鎖之前，裡面的內容會一直鎖著。",
   "@errors.listing.archiveNeedsPassword.explanation": {
     "sourceHash": "f566496"
   },
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "需要用到的某個檔案或資料夾已經不在了。",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "你想複製的檔案或資料夾已經不在了。",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "你想壓縮的檔案或資料夾已經不在了。",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "已經移動過了",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "目標資料夾已經不在了，所以沒有地方放你的檔案。",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "你要複製過去的資料夾已經不在了，所以沒有地方放你的檔案。原本的檔案完全沒有被動過。",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "它可能被重新命名或移除了，也可能是磁碟機斷線了。換一個目標位置，或者重新開啟那個資料夾再試一次。",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "你要用來儲存封存檔的資料夾已經不在了，所以沒有地方放這個封存檔。原本的檔案完全沒有被動過。",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "有個檔案占了位置",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "存放這些檔案的手機或伺服器已經中斷連線了，所以什麼都沒有改變。",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {存放這些檔案的磁碟機、手機或伺服器已經中斷連線了，所以什麼都沒有改變。} other {存放這些檔案的磁碟機、手機或伺服器已經中斷連線了，所以什麼都沒有改變。}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "把手機重新插上，或從卷宗切換器開啟伺服器，然後再試一次。",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {請重新連接磁碟機、手機或伺服器，然後再試一次。} other {請重新連接磁碟機、手機或伺服器，然後再試一次。}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "檔案已經存在",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "無法把封存檔儲存到它要打包的資料夾裡",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "你正想把封存檔儲存到你要壓縮的某個資料夾裡。",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "選一個在你要壓縮的資料夾之外的目標位置。",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "偵測到連結繞成了圈",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "資料夾結構裡有循環參照。你可能得移除一些符號連結。",
+  "errors.write.symlinkLoop.suggestion": "其中一個符號連結指向了它自己所在的上層資料夾。請先刪除這個連結。如果是網路上的共享資料夾，可能需要直接在伺服器上刪除。",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "已取消複製",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {已取消移到資源回收筒} other {已取消移至垃圾桶}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "這次操作還沒完成就取消了。",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "這次複製操作已經取消。",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "已取消壓縮",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "這次壓縮操作已經取消。",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "裝置已中斷連線",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "這次操作還沒完成，裝置就斷線了。",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "複製到一半時，裝置斷線了。",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "確認裝置有正確接上，然後再試一次。",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "壓縮到一半時，裝置斷線了。",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, =1 {{volumeName} 斷線了，當時 Cmdr 已把 # 個檔案中的 {done} 個複製過去。你原本的檔案還在原處，完全沒有被動過，什麼都沒被丟掉。} other {{volumeName} 斷線了，當時 Cmdr 已把 # 個檔案中的 {done} 個複製過去。你原本的檔案都還在原處，完全沒有被動過，什麼都沒被丟掉。}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "無法壓縮",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "無法複製",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "無法壓縮",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "名稱太長",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "這個名稱不能放進 zip",
+  "errors.write.archiveEntryNameRefused.title": "這個名稱不能放進封存檔",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名稱一旦把反斜線當作資料夾分隔符號，就會指向 zip 之外，而 zip 工具正是這樣讀取的。開啟這個 zip 時，這個項目會被隱藏，有些工具還會把這個項目放到解壓縮目標資料夾之外。",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名稱一旦把反斜線當作資料夾分隔符號，就會指向封存檔之外，而壓縮工具正是這樣讀取的。開啟這個封存檔時，這個項目會被隱藏，有些工具還會把這個項目放到解壓縮目標資料夾之外。",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的資料夾層級超過 zip 能安全容納的深度，所以開啟這個 zip 時，這個項目會被隱藏。",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的資料夾層級超過封存檔能安全容納的深度，所以開啟這個封存檔時，這個項目會被隱藏。",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名稱在 zip 裡會變成空的，所以開啟這個 zip 時，這個項目會被隱藏。",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} 的路徑太長，超過了封存檔能容納的長度。",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名稱在封存檔裡會變成空的，所以開啟這個封存檔時，這個項目會被隱藏。",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "幫這個項目改名，或者取消選取它，然後重新壓縮。",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "兩個項目在 zip 裡會重名",
+  "errors.write.archiveEntryNamesCollide.title": "兩個項目在封存檔裡會重名",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在 zip 裡都會佔用 {archivePath}，因為 zip 工具會把反斜線讀作資料夾分隔符號。開啟這個 zip 時只會顯示其中一個。",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在封存檔裡都會佔用 {archivePath}，因為壓縮工具會把反斜線讀作資料夾分隔符號。開啟這個封存檔時只會顯示其中一個。",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "幫其中一個改名，或者取消選取其中一個，然後重新壓縮。",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "內容太多，一個封存檔放不下",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr 只能開啟項目少於 {max} 個的封存檔（資料夾也算在內），所以就算製作了這個封存檔，Cmdr 也無法開啟它。",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "所選項目的名稱和資料夾路徑加起來，超過了 Cmdr 開啟一個封存檔時的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "列出這個 7z 裡的內容所需的記憶體，會超過 Cmdr 為此使用的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "每次少選取一些項目，分別壓縮成多個封存檔。",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "可以改為製作 zip，它沒有這個上限；也可以每次少選取一些項目。",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "這個 zip 裡有兩個同名項目",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {資源回收筒因為名稱的關係收不下 # 個項目，所以它們留在原處。}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 個項目正被另一個 App 開著，所以留在原處。}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {有些位置沒有自己的資源回收筒，像是雲端資料夾和大多數網路磁碟機。你還是可以用「永久刪除」指令把這些項目刪除。} other {有些位置沒有自己的垃圾桶，像是雲端資料夾和大多數網路磁碟機。你還是可以用「永久刪除」指令把這些項目刪除。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows 會把以句點或空格結尾的名稱，或是「aux」這類保留名稱，當成別的東西。請先重新命名這些項目，或用 {deletePermanentlyKey} 把它們永久刪除。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 會把以句點或空格結尾的名稱，或是「aux」這類保留名稱，當成別的東西。請先重新命名這些項目，或用「永久刪除」指令把它們刪除。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的雲端硬碟不讓 Cmdr 把 # 個項目移至垃圾桶。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "處理其中一個項目的時候出了點狀況。",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "無法複製這個檔案。",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "無法壓縮",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "無法建立封存檔。",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "無法存取這個位置",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "你沒有權限在這裡進行這項操作。",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "你沒有權限在這裡複製檔案。",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {這是 macOS 自己保護的，管理者權限也改不了。它可能被鎖定了：在 Finder 裡選取它，選擇「取得資訊」，然後取消勾選「已鎖定」。} windows {這是 Windows 自己保護的，光有管理者權限也改不了。系統檔案通常屬於 Windows，最好別動它們。} other {這是系統自己保護的，管理者權限也改不了。它可能帶著一個必須先清除的保護標記。}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "你沒有權限在這裡建立封存檔。",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "你沒有權限讀取這個項目，所以無法複製它。",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "這個封存檔太大，無法讀取",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "它包含的項目太多，或是讀取時需要的記憶體太多，所以 Cmdr 在拖慢你的電腦之前就停了下來。封存檔本身可能沒有問題。",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "試試用別的 App 解壓縮它。",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "這個封存檔太大，無法在這裡開啟",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} 包在另一個封存檔裡，所以 Cmdr 要先把它解壓縮出來才能讀取裡面的內容，但它比 Cmdr 在你的磁碟上為此保留的空間還大。",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "先把它從外層的封存檔複製到一個資料夾，再從這份副本裡複製你需要的內容。",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "這個封存檔裡有個檔案已損壞",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "請到儲存服務提供者的主控台或用其他 S3 工具刪除這些項目，再試一次。",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "這個伺服器無法保護已有的檔案",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "伺服器無法保證新檔案不會取代已有的檔案，所以 Cmdr 沒有把檔案放到 {path}。那裡什麼都沒變。",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "換一個目標位置，或請管理這個伺服器的人啟用 WebDAV 的 MOVE 方法並支援 Overwrite 標頭。",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "這可能就是你正在複製的檔案",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "有檔案在壓縮時變動了",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "位於 {path} 的檔案在 Cmdr 壓縮時變動了，所以 Cmdr 沒有儲存封存檔。你的檔案仍留在原本的位置。",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "如果還有其他 App 在寫入這個檔案（例如正在下載，或在寫記錄檔），請等那個 App 完成寫入，或者壓縮時不要包含這個檔案。然後再試一次。",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr 沒有取代這個檔案",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "請自己移動它，或是再請代理程式移動一次，並在 Cmdr 詢問時選擇允許。",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "這裡有兩個項目重名",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "這個資料夾裡有兩個名為「{name}」的項目。兩個名稱看起來一樣，但儲存方式不同，從這裡只能打開其中一個。Cmdr 無法判斷你選的是哪一個，所以什麼都沒有更改。",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "如果這是網路上的共享資料夾，請在 Cmdr 中直接連接到它，這樣兩個項目都能存取；或者在伺服器上幫其中一項改名。",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "你的新檔案換了個名字",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "過程中出了點狀況。",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "複製的時候出了點狀況。",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "再試一次，或看看下方的技術詳細資訊了解更多。",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "無法壓縮",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "壓縮的時候出了點狀況。",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "「{path}」已經不在了。",
   "@errors.mutation.notFound": {
@@ -2433,7 +2633,7 @@
   "@errors.mutation.volumeGone": {
     "sourceHash": "2d24729"
   },
-  "errors.mutation.archiveNotEditable": "Cmdr 現在無法開啟這個壓縮檔來編輯。",
+  "errors.mutation.archiveNotEditable": "Cmdr 現在無法開啟這個封存檔來編輯。",
   "@errors.mutation.archiveNotEditable": {
     "sourceHash": "47c44dd"
   },
@@ -2441,19 +2641,19 @@
   "@errors.mutation.archiveReadOnly": {
     "sourceHash": "a636f2a"
   },
-  "errors.mutation.renameOutOfArchive": "重新命名沒辦法把項目搬出壓縮檔。請改用「移動」。",
+  "errors.mutation.renameOutOfArchive": "重新命名沒辦法把項目搬出封存檔。請改用「移動」。",
   "@errors.mutation.renameOutOfArchive": {
     "sourceHash": "5e82283"
   },
-  "errors.mutation.renameAcrossArchives": "重新命名沒辦法把項目從一個壓縮檔搬到另一個。請改用「移動」。",
+  "errors.mutation.renameAcrossArchives": "重新命名沒辦法把項目從一個封存檔搬到另一個。請改用「移動」。",
   "@errors.mutation.renameAcrossArchives": {
     "sourceHash": "89b3231"
   },
-  "errors.mutation.archiveEditNotReady": "Cmdr 還在啟動，所以壓縮檔編輯還沒準備好。",
+  "errors.mutation.archiveEditNotReady": "Cmdr 還在啟動，所以封存檔編輯還沒準備好。",
   "@errors.mutation.archiveEditNotReady": {
     "sourceHash": "1a71ae7"
   },
-  "errors.mutation.archiveEditCouldntStart": "這次壓縮檔編輯沒能開始。",
+  "errors.mutation.archiveEditCouldntStart": "這次封存檔編輯沒能開始。",
   "@errors.mutation.archiveEditCouldntStart": {
     "sourceHash": "c67e249"
   },
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "這個封存檔太大，Cmdr 無法讀取。試試用別的 App 解壓縮它。",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "「{path}」包在太多層封存檔裡，Cmdr 無法開啟。",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "「{path}」太大，無法在另一個封存檔裡開啟。請先把它複製出來，再試一次。",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "「{path}」是個檔案，但那裡需要一個資料夾。",
   "@errors.volume.notADirectory": {
@@ -2565,6 +2769,10 @@
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
   },
+  "errors.volume.noOverwriteGuard": "這個伺服器無法保證不動已有的檔案，所以 Cmdr 什麼都沒建立。",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
+  },
   "errors.volume.sourceChanged": "「{path}」在 Cmdr 複製時變動了，所以 Cmdr 什麼都沒儲存。再試一次，就能複製新的版本。",
   "@errors.volume.sourceChanged": {
     "sourceHash": "18062cb"
@@ -2593,7 +2801,7 @@
   "@errors.volume.ioError": {
     "sourceHash": "59e7d6a"
   },
-  "errors.volume.needsPassword": "這個壓縮檔有密碼保護。",
+  "errors.volume.needsPassword": "這個封存檔有密碼保護。",
   "@errors.volume.needsPassword": {
     "sourceHash": "8d9f648"
   },
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "這需要管理者權限。請管理者幫你退出這個磁碟機，或用管理者帳號登入後再試一次。",
+  "errors.eject.needsAdministrator": "{platform, select, macos {這需要管理者權限。請管理者幫你退出這個磁碟機，或用管理者帳號登入後再試一次。} windows {這需要管理者權限。請管理者幫你退出這個磁碟機，或用管理者帳號登入後再試一次。} other {只有管理者可以卸載它，例如在終端機裡用 sudo。}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "這個磁碟機還沒回應，過一會兒它可能會自己退出。",
+  "errors.eject.timedOut": "{platform, select, macos {這個磁碟機還沒回應，過一會兒它可能會自己退出。} windows {這個磁碟機還沒回應，過一會兒它可能會自己退出。} other {還沒收到回應，操作過一會兒可能會自己完成。}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "這個磁碟機沒有回應，所以仍保持連線。請稍後再試。",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "一個一個地移動，或者先幫其中一個改名。",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "一個一個地壓縮，或者先幫其中一個改名。",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "無法把項目複製到它所在的封存檔上",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

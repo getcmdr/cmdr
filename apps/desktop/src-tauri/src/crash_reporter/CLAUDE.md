@@ -9,10 +9,10 @@ reporter's Flow B. Everything else: `error_reporter/`.
   **`pending_delivery.rs`**: pending-file send and dismissal. **`contain.rs`**: parser exemption.
   **`panic_courier.rs`** / **`survival.rs`**: survived-panic delivery and amendments. **`signal_handler.rs`** /
   **`symbolicate.rs`** / **`os_crash_report.rs`** / **`objc_exception.rs`**: native crash evidence; `platform/` arms it (Windows: `exception_filter.rs` writes an
-  `exception_record.rs` record). Tests are siblings.
+  `exception_record.rs` record).
 - IPC: `commands/crash_reporter.rs`. Frontend: `src/lib/crash-reporter/`.
 
-## Must-knows (invariants and guardrails)
+## Must-knows
 
 - **On by default.** `updates.crashReports` is `true`. ❌ Never extend that default
   to `updates.errorReports` (an unbounded log bundle) or `updates.attachEmailToReports` (an identity).
@@ -44,14 +44,14 @@ reporter's Flow B. Everything else: `error_reporter/`.
 ## Gotchas
 
 - **The handler recovers a dead mapped page first**, so ❌ no `SA_RESETHAND`. DETAILS § A dead mapped page.
+- ❌ **No Unix test may die of a core-dumping signal** (#2205). DETAILS § A test that faults on purpose.
 - **No `.ips` match (Catalina): our own fault record fills `osException`/`osFrames`.**
 - **`std::backtrace` reads names from the FILE, which an update can replace mid-session.** DETAILS § Stale binary on disk.
-- **ASLR-randomized addresses mean nothing without the `image_base` shipped with them.** Resolve it at `install()` into
+- **ASLR-randomized addresses mean nothing without the shipped `image_base`.** Resolve it at `install()` into
   an atomic; ❌ never call dyld from the handler. DETAILS § Image base.
 - **What we lift from macOS's own crash report is an ALLOWLIST** (exception + the faulting thread's frames), so a
   future macOS field can't ship itself. ❌ Never widen it to `crashReporterKey`, `bootSessionUUID`, or the
   `parentProc` / `coalitionName` family: they name the machine and other apps. DETAILS § macOS crash reports.
 - **Windows: an image reaches disk as a file name only** (`write_module`). ❌ Never a minidump: it holds memory.
 
-Delivery paths, crash-file lifecycle, policy step, OS-report allowlists, and the send / never-send catalog:
-`DETAILS.md`. Read it before any non-trivial work here.
+Everything else: `DETAILS.md`. Read it before any non-trivial work.

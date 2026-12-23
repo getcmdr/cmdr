@@ -51,6 +51,11 @@ export const destinationExistsMock = vi.fn<
   (payload: { path: string; volumeId?: string }) => Promise<{ data: boolean; timedOut: boolean }>
 >(() => Promise.resolve({ data: true, timedOut: false }))
 
+// The free archive name (`free_archive_path`). Defaults to "it's free".
+export const freeArchivePathMock = vi.fn<(payload: { path: string; volumeId: string }) => Promise<string | null>>(
+  (payload) => Promise.resolve(payload.path),
+)
+
 // Whether the destination folder takes writes, behind the red "nothing can go
 // here" notice. Defaults to "can't tell" so most tests see no notice.
 type WriteAccessAnswer =
@@ -84,6 +89,12 @@ export const localMoveIsRenameMock = vi.fn<
   (payload: { sourceFolders: string[]; destination: string }) => Promise<boolean>
 >(() => Promise.resolve(false))
 
+// The scanned item whose extra data the destination can't store (#1841), asked on Windows once
+// the scan is done. Defaults to "nothing stays behind".
+export const findStreamLeftBehindMock = vi.fn<
+  (payload: { previewId: string; volumeId: string; path: string }) => Promise<string | null>
+>(() => Promise.resolve(null))
+
 // The home folder a `~` destination expands against, as the backend spells it (an app path).
 export const getHomeFolderMock = vi.fn<() => Promise<string>>(() => Promise.resolve('/Users/test'))
 
@@ -98,6 +109,8 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   getHomeFolder: () => getHomeFolderMock(),
   // The destination's name rules never answer here: the dialog keeps POSIX's.
   getNameRules: vi.fn(() => new Promise(() => {})),
+  findStreamLeftBehind: (previewId: string, volumeId: string, path: string) =>
+    findStreamLeftBehindMock({ previewId, volumeId, path }),
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
@@ -124,6 +137,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
     sourcePaths?: string[],
   ) => scanVolumeForConflictsMock({ volumeId, sourceItems, destPath, sourceVolumeId, sourcePaths }),
   destinationExists: (path: string, volumeId?: string) => destinationExistsMock({ path, volumeId }),
+  freeArchivePath: (path: string, volumeId: string) => freeArchivePathMock({ path, volumeId }),
   destinationWriteAccess: (volumeId: string, path: string) => destinationWriteAccessMock({ volumeId, path }),
   destinationRootEcho: (volumeId: string, path: string) => destinationRootEchoMock({ volumeId, path }),
   editedDestination: (prefill: string, edited: string, sourcePaths: string[]) =>
@@ -169,11 +183,20 @@ vi.mock('#lib/stores/volume-store.svelte.js', () => ({
     { id: 'root', name: 'Macintosh HD', path: '/', category: 'main_volume', isEjectable: false },
     { id: 'ext', name: 'External', path: '/Volumes/External', category: 'attached_volume', isEjectable: true },
     {
+      id: 'read-only-disk',
+      name: 'Installer',
+      path: '/Volumes/Installer',
+      category: 'attached_volume',
+      isEjectable: true,
+      mountIsReadOnly: true,
+    },
+    {
       id: 'mtp-336592896:65538',
       name: 'Virtual Pixel 9 - SD Card',
       path: '/mtp-20-5/65538',
       category: 'mobile_device',
       isEjectable: true,
+      supportsTrash: false,
     },
     {
       id: 'smb://testnas.local/public',
@@ -314,6 +337,8 @@ beforeEach(() => {
   scanVolumeForConflictsMock.mockResolvedValue([])
   destinationExistsMock.mockReset()
   destinationExistsMock.mockResolvedValue({ data: true, timedOut: false })
+  freeArchivePathMock.mockReset()
+  freeArchivePathMock.mockImplementation((payload) => Promise.resolve(payload.path))
   destinationWriteAccessMock.mockReset()
   destinationWriteAccessMock.mockResolvedValue({ kind: 'unknown' })
   destinationRootEchoMock.mockReset()
@@ -370,7 +395,7 @@ export function closeButton(target: HTMLElement): HTMLButtonElement {
 }
 
 /** Clicks the Copy/Move segmented toggle option by its label. */
-export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'zip' | '7z'): void {
+export function clickToggle(target: HTMLElement, label: 'Copy' | 'Move' | 'Compress' | 'zip' | '7z'): void {
   const buttons = Array.from(target.querySelectorAll<HTMLButtonElement>('.tg-root .tg-item'))
   const btn = buttons.find((b) => b.textContent.trim() === label)
   if (!btn) throw new Error(`toggle option "${label}" not found`)

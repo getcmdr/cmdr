@@ -222,7 +222,9 @@ fn header_bytes(bytes: &[u8]) -> Vec<u8> {
 fn sign_what_is_offered(headers: &[Vec<u8>]) {
     const USERNAME: &str = "a \"quoted\\\" name";
     const TARGET: &str = "/dav/a%20b?c=\"d\"";
-    let SignInOffer::Digest(offered) = SignInOffer::read(headers.iter().map(Vec::as_slice)) else {
+    let (SignInOffer::Digest(offered) | SignInOffer::BasicOrDigest(offered)) =
+        SignInOffer::read(headers.iter().map(Vec::as_slice))
+    else {
         return;
     };
     let now = Instant::now();
@@ -316,6 +318,6 @@ fn challenge_round_trip(data: &[u8]) {
         expected,
         "the challenges read back as others"
     );
-    let offered = matches!(SignInOffer::read(headers()), SignInOffer::Basic);
+    let offered = SignInOffer::read(headers()).names_basic();
     assert_eq!(offered, basic, "Basic was missed or made up");
 }

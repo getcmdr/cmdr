@@ -14,10 +14,12 @@ import type {
   AlreadyGone,
   AttributeChangeRequest,
   AttributeSkips,
+  LeftOutOfArchive,
   AppearedDuringMove,
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  SkipReasonCount,
   TopLevelSkipped,
   TrashRefusedItems,
   OpKind,
@@ -59,6 +61,8 @@ export interface TransferConfirmPayload {
   /** Compress only: a 7z's "Encrypt filenames" choice, set (`true`) only with a password on a 7z
    *  target. Not a secret, but it rides the password's path and never reaches a retry. */
   compressEncryptFilenames?: boolean
+  /** Compress only: "Move into the archive", sent only as `true`. */
+  compressMovesSources?: boolean
   /** Rename mode only: the leaf of the edited path, which the source moves under
    *  into `destination` (then the folder part alone). */
   newName?: string
@@ -173,6 +177,12 @@ export interface TransferCompletePayload {
   /** What a Change attributes run left as it was, per typed reason. `null` on every other ending
    *  and on a run that changed everything it reached. */
   attributeSkips: AttributeSkips | null
+  /** What a compress left out of its new archive. `null` on every other ending, and when all of
+   *  it went in. */
+  leftOut: LeftOutOfArchive | null
+  /** Why a copy, move, or synchronize run left items out, counted per typed reason. Empty when no
+   *  reason came up; the rest of `filesSkipped` were files that already existed. */
+  skipReasons: SkipReasonCount[]
 }
 
 /**
@@ -216,6 +226,12 @@ export interface TransferProgressPropsData {
   compressPassword?: string
   /** Compress only: the 7z's "Encrypt filenames" choice, handed to the dispatch with the password. */
   compressEncryptFilenames?: boolean
+  /** Compress only: "Move into the archive". The originals go through the ordinary delete
+   *  flow once the archive is written and checked (`compress-move-sources.ts`). */
+  compressMovesSources?: boolean
+  /** Set on the delete (or trash) of a moving compress's originals: that compress's operation
+   *  id. A permanent delete then keeps every original that changed since it was packed. */
+  packedBy?: string
   /** Top-level files the operation will transfer (for the completion toast's per-type
    *  split). Supplied by F5/F6 (real selection counts), drag-and-drop, and clipboard
    *  paste (each from a top-level kind probe). Absent only when the split is unknown
@@ -463,6 +479,13 @@ export interface DeleteDialogPropsData {
   initiator: Initiator
   /** It opened by itself, so it must arm before a keystroke can touch it (`ModalDialog`). */
   guard?: boolean
+  /** It follows work that finished on its own ("Move into the archive"), so it can land under
+   *  someone typing: the same arming as `guard`, naming nobody (`ModalDialog`). */
+  opensOnItsOwn?: boolean
+  /** The compress whose originals these are (`TransferProgressPropsData.packedBy`). */
+  packedBy?: string
+  /** The name of the archive that compress made: the dialog says that's where they are now. */
+  archiveName?: string
 }
 
 export interface DialogStateDeps {

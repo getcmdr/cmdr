@@ -16,18 +16,19 @@ use crate::Inner;
 use crate::diff_emitter::{CacheWrite, Publish};
 use crate::fact_sweep::{ListingWants, TagSweepState, TagsState};
 use crate::host::{ListingVolumes, ScratchVisibility};
+use crate::look_alike::{FormIndex, Incoming, LookAlike, RereadPace, proves_one_file};
 use crate::name_filter::NameFilter;
 use crate::patch_log::{Observed, PatchLog};
 use crate::path_index::PathIndexCache;
 pub(crate) use crate::pipeline::OverlayRows;
-use crate::pipeline::{ListedDates, ListedTags, Prepared};
+use crate::pipeline::{ListedDates, ListedFacts, ListedForms, ListedTags, Prepared};
 use crate::read_generation::ReadGeneration;
 use crate::sorting::{EffectiveSort, TagReads, sort_entries};
 use crate::visible_rows::{ScratchProjection, VisibleRows, VisibleRowsCache};
 use cmdr_collation::NameCollator;
 use cmdr_fs::entry::{FileEntry, TagRef};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
-use cmdr_fs::volume::SupportedDates;
+use cmdr_fs::volume::{SupportedDates, UnicodeForms};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 impl Inner {
@@ -142,6 +143,13 @@ pub(crate) struct CachedListing {
     /// Whether that volume can hold Finder tags; with the requested column it
     /// derives [`Self::effective`] too (a sort by Tags falls back to Name).
     tag_reads: TagReads,
+    /// What two names that differ only in Unicode form are in this directory, from the volume
+    /// that last read it: which row a patch spelled another way is about (`look_alike.rs`).
+    unicode_forms: UnicodeForms,
+    /// Which names could be another spelling of one (`look_alike.rs`).
+    form_index: FormIndex,
+    /// When the next re-read a look-alike calls for may start.
+    pub(crate) look_alike_pace: RereadPace,
     /// What the pane wants read for the rows, where the tag sweep stands, and who waits
     /// on it (`fact_sweep.rs`).
     pub(crate) tag_sweep: TagSweepState,
@@ -220,20 +228,24 @@ impl CachedListing {
         sort_order: SortOrder,
         directory_sort_mode: DirectorySortMode,
     ) -> Self {
-        let (entries, overlay_rows, dates, tags) = prepared.into_parts();
+        let (entries, overlay_rows, facts) = prepared.into_parts();
         // A new listing has no earlier count or dates for `Unchanged` to keep,
         // so it carries none: Modified is the date every volume records.
         let overlay_rows = match overlay_rows {
             OverlayRows::Recounted(count) => count,
             OverlayRows::Unchanged => 0,
         };
-        let supported_dates = match dates {
+        let supported_dates = match facts.dates {
             ListedDates::Claimed(dates) => dates,
             ListedDates::Unchanged => SupportedDates::NONE,
         };
-        let tag_reads = match tags {
+        let tag_reads = match facts.tags {
             ListedTags::Claimed(tags) => tags,
             ListedTags::Unchanged => TagReads::Unreadable,
+        };
+        let unicode_forms = match facts.forms {
+            ListedForms::Claimed(forms) => forms,
+            ListedForms::Unchanged => UnicodeForms::CantTell,
         };
         let scratch_projection =
             ScratchProjection::for_entries(&entries, &ScratchProjection::default(), engine.scratch_visibility());
@@ -251,6 +263,9 @@ impl CachedListing {
             directory_sort_mode,
             supported_dates,
             tag_reads,
+            unicode_forms,
+            form_index: FormIndex::default(),
+            look_alike_pace: RereadPace::default(),
             tag_sweep: TagSweepState::new(ListingWants::default(), TagsState::NotWanted),
             sequence: AtomicU64::new(0),
             created_at: crate::rt::now(),
@@ -288,11 +303,6 @@ impl CachedListing {
         if self.tracks_patches() {
             self.patch_log.note(name, now, observed());
         }
-    }
-
-    /// Whether a patch to `name` landed at or after `since` (`PatchLog::patched_since`).
-    pub(crate) fn patched_since(&self, name: &str, since: Option<ReadGeneration>) -> bool {
-        since.is_some_and(|since| self.patch_log.patched_since(name, since))
     }
 
     /// Whether a listing overlay contributed any of these rows.
@@ -337,16 +347,19 @@ impl CachedListing {
         self.directory_sort_mode = directory_sort_mode;
     }
 
-    /// Records the dates a re-read's volume records, unless nothing read through
-    /// a volume (`ListedDates::Unchanged`). Answers the effective column when
+    /// Records what a re-read's volume claims about the directory, keeping each answer
+    /// nothing read through a volume (`Unchanged`). Answers the effective column when
     /// that moved, so the re-read can tell the pane its displayed date changed.
-    pub(crate) fn set_listed_dates(&mut self, dates: ListedDates, tags: ListedTags) -> Option<SortColumn> {
+    pub(crate) fn set_listed_facts(&mut self, facts: ListedFacts) -> Option<SortColumn> {
         let before = self.effective().column();
-        if let ListedDates::Claimed(dates) = dates {
+        if let ListedDates::Claimed(dates) = facts.dates {
             self.supported_dates = dates;
         }
-        if let ListedTags::Claimed(tags) = tags {
+        if let ListedTags::Claimed(tags) = facts.tags {
             self.tag_reads = tags;
+        }
+        if let ListedForms::Claimed(forms) = facts.forms {
+            self.unicode_forms = forms;
         }
         let after = self.effective().column();
         (before != after).then_some(after)
@@ -389,6 +402,17 @@ impl CachedListing {
     /// `PathIndexCache::resolve_one`.
     pub(crate) fn index_of_path(&self, path: &str) -> Option<usize> {
         self.path_index.resolve_one(&self.entries, path)
+    }
+
+    /// The row a change to `name` is about when none is spelled exactly so (`look_alike.rs`).
+    /// ❗ Ask [`Self::index_of_path`] first: an exact row always wins.
+    pub(crate) fn look_alike(&self, name: &str, incoming: Incoming) -> LookAlike {
+        self.form_index.find(&self.entries, self.unicode_forms, name, incoming)
+    }
+
+    /// What two Unicode forms of one name are in this directory.
+    pub(crate) fn unicode_forms(&self) -> UnicodeForms {
+        self.unicode_forms
     }
 
     /// Where each of `paths` sits in `entries`, in the order given, `None` for the
@@ -504,7 +528,9 @@ impl CachedListing {
     }
 
     /// Pin a newly admitted entry before deriving its row or publication count.
+    /// ❗ Every row a patch writes comes through here first: `form_index` learns its name.
     pub(crate) fn admit_entry(&mut self, entry: &FileEntry, visibility: ScratchVisibility) {
+        self.form_index.admit(&entry.listed_name());
         self.scratch_projection.admit(entry, visibility);
     }
 
@@ -546,7 +572,7 @@ impl CachedListing {
                             .is_none_or(|filter| filter.matches(&e.listed_name()))
                 })
                 .collect();
-            super::diff::diff_rows(&old, &new)
+            super::diff::diff_rows(&old, &new, |_, _| false)
         };
         self.scratch_projection = next;
         self.publish_transition(publish, listing_id, changes, None);
@@ -571,9 +597,12 @@ impl CachedListing {
                             .is_none_or(|filter| filter.matches(&e.listed_name()))
                 })
                 .collect();
-            super::diff::diff_rows(&old, &new)
+            super::diff::diff_rows(&old, &new, |old, new| {
+                proves_one_file(self.unicode_forms, old.node_id, new.node_id)
+            })
         };
         self.scratch_projection = next;
+        self.form_index.invalidate();
         *self.entries_mut() = entries;
         changes
     }

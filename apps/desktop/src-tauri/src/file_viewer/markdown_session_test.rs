@@ -1,8 +1,7 @@
 //! A Markdown file through the viewer's public open path: it opens as a Markdown
 //! session, renders, and serves its images from wherever the document lives.
-#![cfg(unix)] // Windows: the cells spell a relative wire path, and an archive entry joins natively, #1899
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::io::Write as _;
 use std::path::Path;
@@ -11,7 +10,7 @@ use std::sync::Arc;
 use super::ViewerContentKind;
 use super::media::{MediaEntry, MediaSource};
 use crate::file_viewer::app_viewer as viewer;
-use crate::test_support::TestDir;
+use crate::test_support::{TestDir, ensure_scratch_root_volume};
 
 /// A PNG signature is all the classifier needs.
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n and the rest doesn't matter for classification";
@@ -40,13 +39,13 @@ fn fetch(token: &str) -> Option<MediaEntry> {
     }
 }
 
-fn a_local_document(dir: &Path) -> String {
+fn a_local_document(dir: &Path) -> AppPathBuf {
     std::fs::create_dir_all(dir.join("img")).unwrap();
     std::fs::write(dir.join("img/pic.png"), PNG).unwrap();
     std::fs::write(dir.join("secret.txt"), "not an image").unwrap();
     let path = dir.join("README.md");
     std::fs::write(&path, DOCUMENT).unwrap();
-    path.to_string_lossy().into_owned()
+    app_path_of_native(&path)
 }
 
 #[test]
@@ -54,7 +53,7 @@ fn a_markdown_file_opens_as_a_markdown_session_and_as_text_on_request() {
     let dir = TestDir::new("md_open");
     let path = a_local_document(&dir);
 
-    let rendered = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
+    let rendered = viewer().open_session(&path, "root").expect("opens");
     assert_eq!(rendered.kind, ViewerContentKind::Markdown);
     assert!(
         rendered.initial_lines.rows.is_empty(),
@@ -62,9 +61,7 @@ fn a_markdown_file_opens_as_a_markdown_session_and_as_text_on_request() {
     );
     assert!(rendered.media_token.is_none());
 
-    let text = viewer()
-        .open_session_as_text(&app_path_of_wire(&path), "root")
-        .expect("opens as text");
+    let text = viewer().open_session_as_text(&path, "root").expect("opens as text");
     assert_eq!(text.kind, ViewerContentKind::Text);
     assert_eq!(text.initial_lines.rows[0].text, "# Notes");
 
@@ -94,7 +91,7 @@ fn a_markdown_file_over_the_cap_opens_as_text() {
 fn rendering_serves_local_images_and_only_images_and_holds_remote_ones() {
     let dir = TestDir::new("md_render");
     let path = a_local_document(&dir);
-    let opened = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
+    let opened = viewer().open_session(&path, "root").expect("opens");
 
     let render = viewer().render_markdown_session(&opened.session_id).expect("renders");
     assert!(render.html.contains(r#"<h1 id="md-notes">"#), "{}", render.html);
@@ -105,7 +102,10 @@ fn rendering_serves_local_images_and_only_images_and_holds_remote_ones() {
 
     let picture = fetch(&local[0]).expect("the picture is served");
     assert_eq!(picture.mime, "image/png");
-    assert_eq!(picture.canonical_path, dir.join("img/pic.png"));
+    // Resolved on both sides: macOS' scratch folder sits behind a link (`/var`), and Windows' is
+    // spelled in more than one way.
+    let on_disk = |path: &Path| std::fs::canonicalize(path).expect("the picture is on the disk");
+    assert_eq!(on_disk(&picture.canonical_path), on_disk(&dir.join("img/pic.png")));
     assert!(fetch(&local[1]).is_none(), "a text file is never served as an image");
     assert!(fetch(&remote[0]).is_none(), "a web image waits for the user's say-so");
 
@@ -122,7 +122,7 @@ fn rendering_serves_local_images_and_only_images_and_holds_remote_ones() {
 fn a_second_render_replaces_the_first_ones_tokens() {
     let dir = TestDir::new("md_rerender");
     let path = a_local_document(&dir);
-    let opened = viewer().open_session(&app_path_of_wire(&path), "root").expect("opens");
+    let opened = viewer().open_session(&path, "root").expect("opens");
 
     let first = tokens(
         &viewer().render_markdown_session(&opened.session_id).unwrap().html,
@@ -178,7 +178,7 @@ fn a_document_on_a_phone(id: &str) -> String {
     })
     .expect("seed the phone");
     assert!(!volume.paths_are_os_visible());
-    get_volume_manager().register(id, Arc::new(volume));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), Arc::new(volume));
     document
 }
 
@@ -202,20 +202,10 @@ fn a_document_on_a_phone_renders_and_pulls_its_pictures_off_the_phone() {
     assert!(!picture.canonical_path.exists(), "the copy goes with the session");
 }
 
-/// Registers the local disk as `root` so a path inside a zip routes.
-fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalVolume;
-    get_volume_manager().register_if_absent(
-        "root",
-        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
-    );
-}
-
 #[test]
 fn a_document_inside_a_zip_renders_with_the_pictures_beside_it() {
     use zip::write::SimpleFileOptions;
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let dir = TestDir::new("md_zip");
     let archive = dir.join("docs.zip");
     let mut writer = zip::ZipWriter::new(std::fs::File::create(&archive).unwrap());

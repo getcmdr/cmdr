@@ -1151,6 +1151,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Soubor {fileName} se nepodařilo dostat z archivu a otevřít v aplikaci {appName}. Archiv je pro Cmdr příliš velký na přečtení, ale může být v pořádku: zkuste ho otevřít v jiné aplikaci.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem Macu. Zobrazíte ho v Cmdru klávesou {viewKey}.} windows {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru klávesou {viewKey}.} other {Aplikace {appName} tento soubor otevřít nedokáže, protože to není běžný soubor na vašem počítači. Zobrazíte ho v Cmdru klávesou {viewKey}.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2390,6 +2394,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr se nedokázal připojit přímo ke sdílené složce {name}, a to k jejímu indexování potřebuje. Zkontrolujte, že je sdílená složka dostupná, a zkuste to znovu.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "K indexování sdílené složky {name} potřebuje Cmdr přímé připojení, a to je vypnuté. V nabídce sdílené složky se připojte přímo a pak znovu zapněte indexování.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Umístění {name} teď není připojené. Připojte ho a pak zapněte indexování.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

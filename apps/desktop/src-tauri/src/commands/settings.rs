@@ -3,7 +3,7 @@
 use cmdr_listing::host::ScratchVisibility;
 use tauri::{AppHandle, Manager};
 
-use crate::file_system::{set_direct_smb_enabled, set_smb_concurrency, update_debounce_ms};
+use crate::file_system::{set_smb_concurrency, update_debounce_ms};
 use crate::ignore_poison::IgnorePoison;
 use crate::menu::{
     MenuState, command_id_to_menu_id, frontend_shortcut_to_accelerator, rebound_bar_key, rebuild_view_mode_items,
@@ -97,12 +97,13 @@ pub fn update_service_resolve_timeout(timeout_ms: u64) {
     update_resolve_timeout(timeout_ms);
 }
 
-/// Enable or disable automatic upgrade of SMB mounts to direct smb2 connections.
-/// Pushed live from the frontend whenever `network.directSmbConnection` changes.
+/// Let Cmdr open direct smb2 connections to SMB shares, or not. Off also hands the shares on
+/// one back to the system mount. Pushed live from the frontend whenever
+/// `network.directSmbConnection` changes.
 #[tauri::command]
 #[specta::specta]
 pub fn set_direct_smb_connection(enabled: bool) {
-    set_direct_smb_enabled(enabled);
+    crate::network::smb_direct_switch::set_direct_connections_enabled(enabled);
 }
 
 /// Show or hide other apps' macOS safe-save scratch (`*.sb-*`) on every drive

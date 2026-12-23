@@ -10,8 +10,15 @@ use cmdr_fs::volume::host::VolumeHost;
 use super::super::{WriteProbe, no_local_disk};
 use super::LinkCopyFailure;
 
+pub(crate) const HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES: bool = false;
+
 pub(crate) fn mode_of(permissions: &std::fs::Permissions) -> u32 {
     if permissions.readonly() { 0o444 } else { 0o644 }
+}
+
+/// `std` reads no change time here.
+pub(crate) fn change_time(_metadata: &std::fs::Metadata) -> Option<(i64, i64)> {
+    None
 }
 
 pub(crate) fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
@@ -19,7 +26,7 @@ pub(crate) fn set_mode(_path: &Path, _mode: u32) -> std::io::Result<()> {
 }
 
 pub(crate) fn create_dir_with_mode(dir: &Path, _mode: u32) -> std::io::Result<()> {
-    std::fs::create_dir(dir)
+    cmdr_fs::disk::create_dir(dir)
 }
 
 pub(crate) fn with_mode(options: &mut std::fs::OpenOptions, _mode: u32) -> &mut std::fs::OpenOptions {
@@ -62,6 +69,9 @@ pub(crate) const ASKS_ABOUT_LOCKS: bool = false;
 
 /// No local disk here.
 pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = false;
+
+/// No disk in the browser.
+pub(crate) const NTFS_KEEPS_NAMES_WIN32_REWRITES: bool = false;
 
 /// Unreachable there (archive edits refuse on a host with no local disk); an
 /// empty in-memory folder is the honest stand-in for "no disk here".

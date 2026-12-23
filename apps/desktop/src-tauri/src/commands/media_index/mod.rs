@@ -155,7 +155,7 @@ fn resolve_enabled_volumes(volume_ids: &[String]) -> (Vec<(String, String)>, boo
     let mounts: std::collections::HashMap<String, String> = crate::file_system::volume::manager::get_volume_manager()
         .list_volumes_with_handles()
         .into_iter()
-        .filter_map(|(id, vol)| Some((id, crate::volumes::mount_text_of(vol.root())?)))
+        .filter_map(|(id, vol)| Some((id.into_unswept(), crate::volumes::mount_text_of(vol.root())?)))
         .collect();
     let mut enabled = Vec::new();
     let mut pending = false;

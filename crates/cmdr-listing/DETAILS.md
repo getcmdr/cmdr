@@ -489,6 +489,48 @@ a trade to take without measuring first.
 **What is still O(entries), by path**: nothing. The single-path callers walk only on a listing that has no map yet,
 which is what the threshold deliberately buys.
 
+## One name in two Unicode forms (look_alike.rs)
+
+One file can reach a listing under two spellings: macOS lists a mounted share's names decomposed (NFD), while the copy
+that wrote the file reports it composed (NFC). Rows matched by exact spelling alone, so the file showed twice, and
+deleting the "duplicate" deleted the only copy (#2229). A byte-exact server really does hold both spellings as two
+files, and there a merge hides one of them.
+
+- **The exact row always wins.** Only when no row has the change's spelling does `CachedListing::look_alike` ask for one
+  that `cmdr_fs::name_fold::differ_only_in_form` calls the same name.
+- **A look-alike is the same file only on proof** (`proves_one_file`), from what the volume said about THIS directory
+  (`Volume::unicode_forms`, read with every listing and kept on the `CachedListing`): on `OneName` always, on
+  `FoundByEither` when both name one node (`FileEntry::node_id`: files on a mounted share, ❌ never `inode`, which only
+  hard-linked files carry), on `TwoNames` never, on `CantTell` never. Two rows that both match prove nothing: a server's
+  two look-alikes answer for one node. What each filesystem answers, and the evidence: `crates/cmdr-fs/DETAILS.md` §
+  "Two Unicode forms of one name".
+- **Proven**: an add or an update writes the row in place, keeping the row's own name and path (the folder read's, which
+  is what the volume lists) and its deferred facts; a removal takes the row.
+- **Not proven** (`Patched::Unsure`): the patch changes no row, and `reread_for_look_alike` re-reads the folder. Until
+  it lands the pane shows what it showed, one step behind, ❌ never a merged or a doubled row. The re-read goes through
+  `Inner::refresh`, so the patch is noted and checked again like any other (§ "Read generations").
+- **Re-reads are paced** (`RereadPace`): 100 ms to gather a burst, then one read at a time, then a rest four times as
+  long as it took (30 s at most). ❗ A change that comes DURING a read waits for its end and that rest, ❌ never starts
+  a second read beside it. Why: overwriting thousands of accented files on a slow share gives each a new node, so each
+  asks, and reads of a 100,000-file folder would pile up and take the share from the copy.
+- **A folder read that respells a row reports a modify** (`diff.rs`'s `pair_look_alikes`), so the cursor and the
+  selection stay on the file: after every copy to a mounted share, the read turns the copy's NFC row into the NFD one.
+  Only on the same proof. Without it the change is a remove plus an add, so the file leaves the selection: a selection
+  that carried over to a look-alike would put another file under F8.
+- **Two rows can share one PATH.** macOS spells a server's two files the same, so `diff_rows` tells such rows apart by
+  node (`pair_shared_paths`) and reports the second as an add. Keyed by path alone it reported nothing while the row
+  count grew, and every selected row below named its neighbor.
+- **It costs a big folder nothing.** An ASCII name never asks (but for `K`, `;`, and `` ` ``, which characters outside
+  ASCII compose to). Any other first asks `FormIndex`, the hashes of the listing's composed names, built once per read
+  and kept up by `admit_entry`; only a hit walks the rows. Patches on 100,000 ASCII, accented, and Japanese rows took
+  the same time before and after, about 20 ms each under load, and a full re-read landed in 145–154 ms against 166–180
+  (M-series laptop, `e2e` profile, fastest of five interleaved runs, 2026-12-23).
+- **Known limit**: a rename outside Cmdr that only respells a name on APFS keeps the row's old spelling until the next
+  read. Either spelling opens the file there.
+- **Tests**: `look_alike_rows_test.rs` (each volume answer, both orders, both directions); a test whose change calls for
+  a re-read runs on `paused_engine`, so no real time passes between a change and its assertion. Hand-run over a real
+  `smbfs` mount: `apps/desktop/src-tauri/src/listing_host/tests/mounted_share_look_alike_test.rs`.
+
 ## Sorting
 
 `sorting.rs` holds the comparator every list in the app is ordered by. `entry_comparator(collator, EffectiveSort)` is
@@ -806,6 +848,7 @@ without full re-reads. Callers outside the crate reach them through `Listings`' 
   holding `\` in two on Windows and removed the wrong row.
 - `update_entry_sorted(listing_id, entry)`: updates an existing entry (remove + re-insert if sort position changed),
   returns the pane rows before and after; a pair that differs is a `Move`.
+- A name spelled in the other Unicode form reaches the row through all four: § "One name in two Unicode forms".
 - `has_entry(listing_id, path)`: whether a path exists in the cached listing (classifies watcher events add vs modify).
 - `Listings::location(id)`: a listing's volume id and directory (the watcher filters its events to direct children).
 
@@ -1189,16 +1232,24 @@ the stuck call answers when the server comes back differs by filesystem, so reco
 growth, since a local read stuck on one `stat` repeats the same number every progress tick. 8 s clears the 0.3–6 s a
 busy NAS holds a single request for (`listing_done_level`), so a slow answer never reads as a dead server. A tick whose
 `ListingProgress::phase` changed counts as movement too: a backup's index load (`cmdr-restic`) enumerates nothing for
-seconds, and its bytes arriving are the read answering. Each tick reaches the host whole (`ListingEvents::progress`), so
-the phase rides the `listing-progress` event for the pane to word. On a stall the listing emits `listing-stalled` and
-keeps waiting; the frontend swaps the spinner for the "still waiting" screen, and any later progress, complete, error,
-or cancelled event for the same listing replaces it. A read that resumes producing entries clears the stall, and a later
-silence reports it again.
+seconds, and its bytes arriving are the read answering. So does an archive's contents list, a read of the whole file for
+a compressed tar (`crates/cmdr-archive/src/volume_read_progress.rs`). Each tick reaches the host whole
+(`ListingEvents::progress`), so the phase rides the `listing-progress` event for the pane to word. On a stall the
+listing emits `listing-stalled` and keeps waiting; the frontend swaps the spinner for the "still waiting" screen, and
+any later progress, complete, error, or cancelled event for the same listing replaces it. A read that resumes producing
+entries clears the stall, and a later silence reports it again. So does a refusal the listing retries: the volume moved
+and then dropped, so nothing is reading, and a retry refused at once never goes silent. Without it the pane kept the
+last progress it heard ("Reading the archive: 48 MB of 312 MB") for as long as the volume was gone. Pinned by
+`stall_test.rs`' `a_listing_that_moved_and_then_only_gets_refusals_reports_the_stall_again`.
 
 **After a stall, the listing answers for itself** until the volume does, so the pane recovers with no help:
 
 - A STUCK read's refusal is stale (it spent the outage in the kernel, and the `ENOTCONN` above is exactly that), so the
   listing asks again at once.
+- An archive's own verdict (too large, damaged, needs a password, a missing part: `VolumeError::is_archive_verdict`) is
+  the answer even from a read that went quiet, since only a read that got through the archive gives one. A large archive
+  can take longer than 8 s to read with nothing stuck, and asking again read it all once more, forever, behind a screen
+  that blamed the drive. Pinned by `stall_test.rs`' `a_slow_archives_refusal_is_the_answer_and_never_reads_it_again`.
 - A PROMPT transient refusal (`ErrorCategory::Transient`, the same classification the error screen renders from) is
   retried after a backoff: 2 s doubling to 30 s.
 - A PROMPT lasting refusal is the answer and ends the listing (a folder gone once the server is back walks the pane up
@@ -1311,10 +1362,12 @@ identifies what a refresh re-reads — before doing anything. Holding it across 
 against other refreshes of that directory, which is the whole guarantee: a refresh that starts later reads later, so it
 cannot answer with a staler directory.
 
-**At most one runs and one waits.** A third arrival returns immediately rather than queueing: the refresh already queued
-starts its read after the running one finishes, so it will observe everything the third arrival would have. That turns a
-storm of N events into two reads instead of N, which matters most on the big directories where a refresh is expensive.
-Both properties are pinned by `a_slow_refresh_cannot_overwrite_the_listing_a_newer_one_already_wrote` and
+**At most one runs and one waits.** A third arrival adds its listings to the one waiting and returns rather than
+queueing: the refresh already queued starts its read after the running one finishes, so it will observe everything the
+third arrival would have. ❗ The listings go along because two panes on one folder can each ask for their own; dropped,
+one pane kept its old rows (`a_refresh_that_joins_the_waiting_one_brings_its_own_listing_along`). That turns a storm of
+N events into two reads instead of N, which matters most on the big directories where a refresh is expensive. Both
+properties are pinned by `a_slow_refresh_cannot_overwrite_the_listing_a_newer_one_already_wrote` and
 `a_storm_of_refreshes_costs_two_reads_of_the_directory_not_one_per_event`, which script a fake volume so the slow read
 is the one that started first (otherwise the interleaving is timing-dependent and the test is itself a flake).
 
@@ -1383,8 +1436,8 @@ carried the older state, and nothing corrected it: a 3,000-file `cmd` loop on Wi
   saw a newer disk than the stat did (a stat that found a file must not bring it back over a newer remove, nor the
   reverse). A held name is statted through its row's own path.
 - **Bounds.** At most `MAX_TRACKED_PATCHES` (32) names, since each is a round trip on a network volume; past it, or for
-  an unnamed patch, or two owed names that differ only in case (a case-only rename, where a stat finds both spellings),
-  the landing re-reads the folder once more instead. A volume whose stat lists the parent
+  an unnamed patch, or two owed names that differ only in case or Unicode form (a respelling rename, where a stat finds
+  both spellings), the landing re-reads the folder once more instead. A volume whose stat lists the parent
   (`Volume::stat_lists_the_parent`, MTP) always re-reads instead. The `FullRefresh` and the respell settle after
   releasing the folder's turn, and each stat pass waits at most 2 s on stats spawned on their own tasks (never dropped
   mid-call, so an MTP phone or SMB session isn't cut off).

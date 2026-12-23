@@ -8,12 +8,15 @@
 //! have passed downstream (verified against installed `zip-8.6.0/src/write.rs`
 //! and `types.rs::write_data_descriptor`, 2026-09-29).
 
+use std::collections::HashMap;
 use std::future::Future;
 use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::pin::Pin;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use cmdr_archive::mutator::AttributesPrint;
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::rt::Runtime as Handle;
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::sync::CancellationToken;
@@ -138,6 +141,10 @@ pub(super) struct FreshZipProgress {
     pub entries_done: usize,
     pub source_bytes_done: u64,
 }
+
+/// What each entry's sidecar holds of its original's xattrs, by the entry's index, as the last
+/// run wrote it. An entry that isn't here has none in the archive.
+pub(super) type HeldXattrs = Arc<Mutex<HashMap<usize, AttributesPrint>>>;
 
 /// Returns `true` when the producer must stop after reporting this boundary.
 pub(super) type FreshZipProgressObserver = Arc<dyn Fn(FreshZipProgress) -> bool + Send + Sync>;
@@ -356,7 +363,7 @@ pub(super) fn spawn_fresh_zip(
         level,
         ..CompressSettings::default()
     };
-    spawn_fresh_zip_with_progress(entries, &settings, None, FreshZipCancellation::new(None))
+    spawn_fresh_zip_with_progress(entries, &settings, None, FreshZipCancellation::new(None), None)
 }
 
 /// Starts the producer thread. It takes its own clone of the level and the
@@ -367,6 +374,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
     settings: &CompressSettings,
     progress: Option<FreshZipProgressObserver>,
     cancellation: FreshZipCancellation,
+    held: Option<HeldXattrs>,
 ) -> Result<FreshZipOutput, FreshZipError> {
     let level = settings.level;
     let password = settings.password().cloned();
@@ -383,6 +391,7 @@ pub(super) fn spawn_fresh_zip_with_progress(
                 output_tx,
                 &worker_cancellation,
                 progress.as_ref(),
+                held.as_deref(),
             );
             let _ = terminal_tx.send(result);
         })
@@ -458,7 +467,19 @@ fn produce(
     tx: mpsc::Sender<OutputMessage>,
     cancellation: &FreshZipCancellation,
     progress: Option<&FreshZipProgressObserver>,
+    held: Option<&Mutex<HashMap<usize, AttributesPrint>>>,
 ) -> Result<u64, FreshZipError> {
+    if let Some(held) = held {
+        // An earlier run's, whose archive a dropped share cut off.
+        held.lock_ignore_poison().clear();
+    }
+    let note_held = |index: usize, sidecar: &[u8]| {
+        if let Some(held) = held
+            && let Some(print) = cmdr_archive::mutator::sidecar_holds(sidecar)
+        {
+            held.lock_ignore_poison().insert(index, print);
+        }
+    };
     let output = ChannelWriter {
         tx,
         pending: Vec::with_capacity(CHUNK_BYTES),
@@ -468,7 +489,7 @@ fn produce(
     let mut zip = ZipWriter::new_stream(output);
     let mut source_bytes_done = 0;
     let mut entries_done = 0;
-    for mut entry in entries {
+    for (index, mut entry) in entries.into_iter().enumerate() {
         checkpoint(cancellation)?;
         let mut options = SimpleFileOptions::default()
             .compression_method(CompressionMethod::Deflated)
@@ -499,6 +520,7 @@ fn produce(
                 && let Some(sidecar) = cmdr_archive::mutator::local_folder_sidecar(path)
             {
                 write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
+                note_held(index, &sidecar);
             }
             entries_done += 1;
             report_progress(progress, entries_done, source_bytes_done)?;
@@ -513,7 +535,7 @@ fn produce(
         let carries_sidecar = matches!(entry.source, FreshZipSource::Local(_));
         let actual = match &mut entry.source {
             FreshZipSource::Local(path) | FreshZipSource::LocalWithoutSidecar(path) => {
-                let mut file = std::fs::File::open(&*path).map_err(|error| FreshZipError::Source {
+                let mut file = cmdr_fs::disk::open(&*path).map_err(|error| FreshZipError::Source {
                     entry: entry.name.clone(),
                     message: error.to_string(),
                 })?;
@@ -576,6 +598,7 @@ fn produce(
         }
         if let Some(sidecar) = sidecar {
             write_sidecar(&mut zip, &entry.name, &sidecar, options)?;
+            note_held(index, &sidecar);
         }
         entries_done += 1;
         report_progress(progress, entries_done, source_bytes_done)?;

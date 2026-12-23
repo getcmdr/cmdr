@@ -336,7 +336,8 @@ via `data-size-colors` / `data-date-colors` attributes on `<html>`. Settings app
 (`--color-size-*`, `--color-age-*`) live in `app.css`. Date coloring uses four tiers (`age-fresh`, `age-recent`,
 `age-aging`, `age-old`) applied per-component (year, month, day, time) by the helpers in
 `lib/settings/age-tier-utils.ts`. The setting value `app` (renamed from the older `accent`) refers to the user-facing
-"app color" (internally the underlying CSS token is still `--color-accent`).
+"app color" (internally the underlying CSS token is still `--color-accent`). Its tiers darken or fade until they're
+readable with the accent at hand: `docs/design-system.md` § App tiers.
 
 ### Per-window initialization (`window-settings.ts`)
 

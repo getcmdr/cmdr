@@ -7,8 +7,8 @@
 //! because the dry run has spoken for the operation.
 
 use crate::rt::Instant;
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -20,7 +20,8 @@ use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{ConflictInfo, ScanProgressEvent, WriteOperationError, WriteOperationType};
 use super::validation::is_symlink_loop;
-use cmdr_fs::file_identity::device_of;
+use cmdr_fs::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place};
+use cmdr_fs::file_identity::{NodeStat, device_of};
 use cmdr_fs::log_private::LogPrivate;
 // ============================================================================
 // Dry-run scanning (with conflict detection)
@@ -180,10 +181,11 @@ fn dry_run_scan_recursive(
         progress_interval,
         last_progress_time,
         visited,
+        guard: LoopGuard::default(),
         lands_on_itself,
     };
     let mut inside: Vec<ScannedDir> = Vec::new();
-    if let Some(dir) = scan.visit(path)? {
+    if let Some(dir) = scan.visit(path, None)? {
         inside.push(dir);
     }
     while let Some(dir) = inside.last_mut() {
@@ -194,7 +196,7 @@ fn dry_run_scan_recursive(
         });
         match next {
             Some(entry) => {
-                if let Some(child) = scan.visit(&entry)? {
+                if let Some(child) = scan.visit(&entry, dir.place.as_ref())? {
                     inside.push(child);
                 }
             }
@@ -221,6 +223,7 @@ struct DryRun<'d> {
     progress_interval: &'d Duration,
     last_progress_time: &'d mut Instant,
     visited: &'d mut HashSet<PathBuf>,
+    guard: LoopGuard,
     lands_on_itself: bool,
 }
 
@@ -228,6 +231,8 @@ struct DryRun<'d> {
 struct ScannedDir {
     path: PathBuf,
     device: Option<cmdr_fs::file_identity::DeviceId>,
+    /// Where it sits, on a mount that may list a link as a folder.
+    place: Option<Place>,
     /// Drained when the folder opens, so its handle closes before the scan goes
     /// deeper: ❌ never a `ReadDir` (or a Unix `DirEntry`, which holds one) per
     /// level, one file descriptor per level against a soft limit often 256.
@@ -236,8 +241,9 @@ struct ScannedDir {
 
 impl DryRun<'_> {
     /// Everything one path costs before anything below it. A folder comes back
-    /// to be walked; its tick waits for its end.
-    fn visit(&mut self, path: &Path) -> Result<Option<ScannedDir>, WriteOperationError> {
+    /// to be walked; its tick waits for its end. `above` is where the folder
+    /// listing it sits.
+    fn visit(&mut self, path: &Path, above: Option<&Place>) -> Result<Option<ScannedDir>, WriteOperationError> {
         // Check cancellation
         if self.state.intent().is_cancelled() {
             return Err(WriteOperationError::Cancelled {
@@ -245,8 +251,10 @@ impl DryRun<'_> {
             });
         }
 
-        // Use symlink_metadata to not follow symlinks
-        let metadata = fs::symlink_metadata(path).with_path(path)?;
+        // An `lstat`: a link is a leaf.
+        let stat = NodeStat::lstat(path).with_path(path)?;
+        let metadata = stat.metadata();
+        let device = device_of(metadata);
 
         // Calculate destination path
         let dest_path = calculate_dest_path(path, self.source_root, self.dest_root)?;
@@ -257,8 +265,8 @@ impl DryRun<'_> {
 
             // Check for conflict
             if !self.lands_on_itself
-                && (dest_path.exists() || fs::symlink_metadata(&dest_path).is_ok())
-                && let Some(conflict) = create_conflict_info(path, &dest_path, &metadata)?
+                && (fs::exists(&dest_path) || fs::symlink_metadata(&dest_path).is_ok())
+                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
             {
                 // Emit conflict event for streaming
                 self.events.emit_scan_conflict(conflict.clone());
@@ -272,16 +280,27 @@ impl DryRun<'_> {
                 });
             }
 
+            let place = match self.guard.enter(above, path, device, &FolderFacts::from(&stat)) {
+                Entering::Into(place) => place,
+                // The copy leaves it out too (`WalkContext::on_hidden_loop`).
+                Entering::LoopsBack => return Ok(None),
+                Entering::TooDeep => {
+                    return Err(WriteOperationError::SymlinkLoop {
+                        path: crate::wire_paths::engine_text(path),
+                    });
+                }
+            };
+
             // Track this directory
-            if let Ok(canonical) = path.canonicalize() {
+            if let Ok(canonical) = fs::canonicalize(path) {
                 self.visited.insert(canonical);
             }
 
             // Check if destination exists and is not a directory (type conflict)
             if !self.lands_on_itself
-                && dest_path.exists()
-                && !dest_path.is_dir()
-                && let Some(conflict) = create_conflict_info(path, &dest_path, &metadata)?
+                && fs::exists(&dest_path)
+                && !fs::is_dir(&dest_path)
+                && let Some(conflict) = create_conflict_info(path, &dest_path, metadata)?
             {
                 self.events.emit_scan_conflict(conflict.clone());
                 self.conflicts.push(conflict);
@@ -295,7 +314,8 @@ impl DryRun<'_> {
                 .collect();
             return Ok(Some(ScannedDir {
                 path: path.to_path_buf(),
-                device: device_of(&metadata),
+                device,
+                place,
                 entries: entries.into_iter(),
             }));
         } else {

@@ -1,3 +1,4 @@
+import { deflateSync } from 'node:zlib'
 import { describe, it, expect } from 'vitest'
 import {
   decodePng,
@@ -22,6 +23,27 @@ function solid(width: number, height: number, rgb: [number, number, number]): Bu
   return pixels
 }
 
+/** An 8-bit RGB PNG around already-filtered rows. Its CRCs are zeros, which the decoder doesn't read. */
+function rgbPng(width: number, height: number, filteredRows: Buffer): Buffer {
+  const chunk = (type: string, data: Buffer): Buffer => {
+    const length = Buffer.alloc(4)
+    length.writeUInt32BE(data.length)
+    return Buffer.concat([length, Buffer.from(type, 'ascii'), data, Buffer.alloc(4)])
+  }
+  const header = Buffer.alloc(13)
+  header.writeUInt32BE(width, 0)
+  header.writeUInt32BE(height, 4)
+  header[8] = 8 // bit depth
+  header[9] = 2 // color type: RGB
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+  return Buffer.concat([
+    signature,
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(filteredRows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ])
+}
+
 describe('decodePng', () => {
   it('round-trips pixels through every row filter', () => {
     const width = 9
@@ -39,6 +61,15 @@ describe('decodePng', () => {
       expect(decoded.height, `filter ${String(filterType)}`).toBe(height)
       expect(decoded.pixels.equals(pixels), `filter ${String(filterType)}`).toBe(true)
     }
+  })
+
+  it('reads an RGB file (what WebKitGTK writes for an opaque window) as opaque RGBA', () => {
+    // Two rows of two pixels: the first plain, the second filtered against its left neighbor (Sub),
+    // whose distance is the pixel size, three bytes here and not four.
+    const raw = Buffer.from([0, 10, 20, 30, 40, 50, 60, 1, 1, 2, 3, 4, 5, 6])
+    const { width, height, pixels } = decodePng(rgbPng(2, 2, raw))
+    expect([width, height]).toEqual([2, 2])
+    expect([...pixels]).toEqual([10, 20, 30, 255, 40, 50, 60, 255, 1, 2, 3, 255, 5, 7, 9, 255])
   })
 
   it('rejects a non-PNG buffer instead of returning garbage', () => {

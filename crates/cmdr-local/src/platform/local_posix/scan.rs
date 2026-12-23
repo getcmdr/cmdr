@@ -6,7 +6,7 @@
 //! lives here.
 
 use super::LocalPosixVolume;
-use cmdr_fs::app_path::{AppName, AppPath, shown_name};
+use cmdr_fs::app_path::{AppName, AppPath, Namer, respelled_text, shown_name};
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::file_identity::device_of;
@@ -98,10 +98,12 @@ impl LocalPosixVolume {
                         log::warn!("scan_for_conflicts: skipping a source name: {}", LogError(&refused));
                         continue;
                     }
-                    if !taken.may_hold(&item.name) {
+                    // As this disk spells it: a share's name comes in the other alphabet.
+                    let name = respelled_text(&item.name, Namer::HOST);
+                    if !taken.may_hold(&name) {
                         continue;
                     }
-                    let Some((dest_file_path, row)) = dest.named_child(&item.name) else {
+                    let Some((dest_file_path, row)) = dest.named_child(&name) else {
                         continue;
                     };
                     if dest_file_path.exists()

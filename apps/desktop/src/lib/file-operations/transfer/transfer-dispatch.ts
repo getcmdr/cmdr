@@ -74,6 +74,11 @@ export interface TransferDispatchConfig {
   compressPassword?: string
   /** Compress only: a 7z's header encryption (the filenames hide too). Only sent as `true`, with a password. */
   compressEncryptFilenames?: boolean
+  /** Compress only: the originals go once the archive is in place (`compress-move-sources.ts`). */
+  compressMovesSources?: boolean
+  /** Delete only: the compress whose originals these are. The backend keeps the ones that
+   *  changed since it packed them. */
+  packedBy?: string
   /** Per-item sizes for trash progress (from scan or drive index). */
   itemSizes?: number[]
   /** Who triggered this operation: `user` for a person's own action, `aiClient` or `agent` for a
@@ -219,7 +224,7 @@ function startInPlaceOperation(
   if (config.operationType === 'delete') {
     return deleteFiles(
       config.sourcePaths,
-      { progressIntervalMs, previewId: config.previewId, sourceKinds },
+      { progressIntervalMs, previewId: config.previewId, sourceKinds, packedBy: config.packedBy },
       config.sourceVolumeId,
       config.initiator,
     )
@@ -317,7 +322,9 @@ function dispatchCopy(
  * local and (later) remote sources; the backend seeds a valid empty archive then packs.
  * The inner-conflict policy is moot (a fresh zip has no entries and two sources
  * in one folder can't share a name), so `overwrite` is a safe constant; an
- * existing target FILE was already resolved in the dialog.
+ * existing target FILE was already resolved in the dialog. A compress that MOVES
+ * its sources asks for `rename` instead: two same-named sources (a search
+ * result's) then both go in, so no original it removes is missing from the archive.
  */
 function dispatchCompress(
   config: TransferDispatchConfig,
@@ -332,12 +339,13 @@ function dispatchCompress(
     config.destVolumeId ?? DEFAULT_VOLUME_ID,
     config.destinationPath ?? '',
     {
-      conflictResolution: 'overwrite',
+      conflictResolution: config.compressMovesSources ? 'rename' : 'overwrite',
       progressIntervalMs,
       maxConflictsToShow,
       previewId: config.previewId,
       compressionLevel,
       osJunkFiles,
+      rememberOriginals: config.compressMovesSources ?? false,
     },
     config.compressPassword
       ? { password: config.compressPassword, ...(config.compressEncryptFilenames ? { encryptFilenames: true } : {}) }

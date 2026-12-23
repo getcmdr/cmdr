@@ -2887,7 +2887,10 @@
     "accept": ["elérési út"],
     "forms": "a runtime path sits after a colon or in a neutral slot (A legközelebbi hely, ahová ugorhatsz: {dir}.), never suffixed",
     "confidence": "high",
-    "sources": "ms (path → útvonal)"
+    "sources": "ms (path → útvonal)",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
+    }
   },
   "pattern": {
     "chosen": "minta",
@@ -3485,7 +3488,19 @@
   },
   "save": {
     "chosen": "Mentés",
-    "accept": ["mentve", "mentett", "menteni", "mentés", "elment", "mentsd", "ments", "megmarad", "menti el"],
+    "accept": [
+      "mentve",
+      "mentett",
+      "menteni",
+      "mentés",
+      "elment",
+      "mentsd",
+      "ments",
+      "megmarad",
+      "menti el",
+      "menthető",
+      "mented"
+    ],
     "forms": "button Mentés, quoted in prose as a Mentés gombot; state Saved → Mentve; attributive Mentett",
     "confidence": "high",
     "sources": "macOS Finder (AL2 Mentés, 171×); Preview (SignatureSaved Mentve)",
@@ -5019,5 +5034,17 @@
     "forms": "Eltérések megjelenítése…; Első eltérés; the adjective Different → Eltérő",
     "confidence": "high",
     "sources": "DC hu (Első eltérés; also különbség in prose); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "metaadat",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "metaadatok (pl.), extra metaadatot"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternatív adatfolyam",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternatív adatfolyamok"]
   }
 }

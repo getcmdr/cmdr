@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
-import { doneFigures, doneSkippedLine, doneTitle } from './transfer-done-summary'
+import type { SkipReasonCount, WriteCompleteEvent } from '#lib/ipc/bindings.js'
+import { doneFigures, doneSkippedLines, doneTitle } from './transfer-done-summary'
 
 function event(over: Partial<WriteCompleteEvent> = {}): WriteCompleteEvent {
   return {
@@ -31,14 +31,67 @@ describe('doneTitle', () => {
   })
 })
 
-describe('doneSkippedLine', () => {
+describe('a compress that left items out', () => {
+  const done = event({
+    operationType: 'compress',
+    filesProcessed: 2,
+    filesSkipped: 2,
+    leftOut: { itemCount: 2, names: ['latest', 'pipe'], reason: 'linksAndSpecialFiles' },
+  })
+
+  it('counts what it packed, never less for what it left out', () => {
+    expect(doneTitle('compress', done)).toBe('Compressed 2 files')
+  })
+
+  it('names what the archive is missing, which never already existed', () => {
+    expect(doneSkippedLines(done)).toEqual([
+      '2 items aren’t in the archive: latest and pipe. Cmdr doesn’t put links or special files into archives.',
+    ])
+  })
+})
+
+it('a trash names the files and folders it took', () => {
+  const done = event({ operationType: 'trash', filesProcessed: 2, filesSkipped: 0 })
+  expect(doneTitle('trash', done, { fileCount: 1, folderCount: 1 })).toBe('Moved 1 file and 1 folder to trash')
+})
+
+describe('doneSkippedLines', () => {
   it('names why the skips happened', () => {
-    expect(doneSkippedLine(event({ filesSkipped: 12 }))).toBe('Skipped 12 files that already existed')
-    expect(doneSkippedLine(event({ filesSkipped: 1 }))).toBe('Skipped 1 file that already existed')
+    expect(doneSkippedLines(event({ filesSkipped: 12 }))).toEqual(['Skipped 12 files that already existed'])
+    expect(doneSkippedLines(event({ filesSkipped: 1 }))).toEqual(['Skipped 1 file that already existed'])
+  })
+
+  it('gives each reason a line, and calls only the rest files that already existed', () => {
+    const skipReasons: SkipReasonCount[] = [
+      { reason: 'noContent', count: 2 },
+      { reason: 'nameRefused', count: 1 },
+    ]
+    expect(doneSkippedLines(event({ filesSkipped: 12, skipReasons }))).toEqual([
+      'Skipped 9 files that already existed',
+      'Skipped 1 item because of a name the destination can’t store.',
+      'Skipped 2 items because of symbolic links or special files with no contents to copy.',
+    ])
+    expect(doneSkippedLines(event({ filesSkipped: 3, skipReasons }))).toHaveLength(2)
+  })
+
+  it('counts a synchronize run’s skips, never as files that already existed', () => {
+    expect(doneSkippedLines(event({ operationType: 'sync', filesSkipped: 2 }))).toEqual(['2 skipped'])
+  })
+
+  it('says why a synchronize run skipped each, a line per reason', () => {
+    const skipReasons: SkipReasonCount[] = [
+      { reason: 'dirNotEmpty', count: 2 },
+      { reason: 'drift', count: 1 },
+    ]
+    expect(doneSkippedLines(event({ operationType: 'sync', filesSkipped: 3, skipReasons }))).toEqual([
+      '3 skipped',
+      '1 item changed since the review.',
+      '2 folders still hold items.',
+    ])
   })
 
   it('says nothing about skips that didn’t happen', () => {
-    expect(doneSkippedLine(event({ filesSkipped: 0 }))).toBeNull()
+    expect(doneSkippedLines(event({ filesSkipped: 0 }))).toEqual([])
   })
 
   it('words a Change attributes run’s skips by reason, never as files that already existed', () => {
@@ -56,9 +109,9 @@ describe('doneSkippedLine', () => {
       other: 0,
     }
     const done = event({ operationType: 'attributes', filesProcessed: 5, filesSkipped: 2, attributeSkips: skips })
-    expect(doneSkippedLine(done)).toBe(
+    expect(doneSkippedLines(done)).toEqual([
       'You don’t own 2 of these, so they stayed as they were. Skipped 1 link: Cmdr never changes or follows a link.',
-    )
+    ])
   })
 })
 

@@ -1,9 +1,8 @@
 # Delete + trash
 
-A local-FS walker, a volume walker (every backend), and OS-native trash.
+Local and volume deletes, and OS-native trash.
 
-`../../CLAUDE.md` holds the shared `WriteOperationState`, `OperationIntent`, cancel, ETA, and settle contracts;
-`../transfer/CLAUDE.md` is the copy + move parallel. Frontend counterpart:
+Shared state, cancel, ETA, and settle contracts: `../../CLAUDE.md`. Copy + move: `../transfer/CLAUDE.md`. Frontend:
 `apps/desktop/src/lib/file-operations/delete/CLAUDE.md`.
 
 ## Files
@@ -18,6 +17,8 @@ A local-FS walker, a volume walker (every backend), and OS-native trash.
 - **`cloud_trash.rs`**: `routing_for_selection()` behind the `trash_routing_for_paths` command. DETAILS § "A trash of
   online-only cloud content becomes a delete".
 - **`volume_start.rs`**: a volume delete's managed `async` lifecycle. DETAILS § "The volume delete's own lifecycle".
+- **`packed_sweep.rs`**: a compress's originals (`packed_by`): only what its archive holds, tags too, ❌ no walker.
+  DETAILS.
 - **`already_gone.rs`**: an already-gone item is done, ❌ never `SourceNotFound`: top-level, past a preview
   (`MissingSource`), mid-walk (only a POSITIVE `NotFound`). DETAILS § "An item that's already gone is done".
 
@@ -52,6 +53,6 @@ A local-FS walker, a volume walker (every backend), and OS-native trash.
 - **A test that really trashes holds `testing::TrashCleanup`** (`docs/testing.md`).
 - **Delete and trash don't `fsync`; ❌ never a global `sync(2)`** (it stalled every app).
 - **A scan bailing with `Err(Cancelled)` emits no `write-cancelled`; its top-level caller does**
-  (`emit_cancelled_if_aborted`), or it fires once per frame.
+  (`emit_cancelled_if_aborted`).
 
 Depth: `DETAILS.md`.

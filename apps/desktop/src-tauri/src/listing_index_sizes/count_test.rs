@@ -187,10 +187,11 @@ async fn a_folder_the_disk_cant_read_goes_back_to_what_it_showed_and_is_reported
     std::fs::create_dir_all(dir.join("photos")).expect("mkdir");
     std::fs::write(dir.join("photos/a.jpg"), vec![0u8; 40]).expect("write");
     let root = dir.to_path_buf();
-    let ghost = root.join("ghost").to_string_lossy().to_string();
-    let photos = root.join("photos").to_string_lossy().to_string();
+    let app_text = |path: &std::path::Path| crate::test_support::native_app_path(path).wire().into_owned();
+    let ghost = app_text(&root.join("ghost"));
+    let photos = app_text(&root.join("photos"));
     let listing = TestListing::new()
-        .path(&*crate::test_support::native_app_path(&root).wire())
+        .path(app_text(&root))
         .include_hidden(false)
         .entries(vec![
             FileEntry {

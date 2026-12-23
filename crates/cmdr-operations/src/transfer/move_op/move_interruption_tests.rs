@@ -12,6 +12,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{WriteOperationPhase, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use std::fs;
 
 /// A Rollback the user clicks as the last item lands actually reverses the move.
 ///

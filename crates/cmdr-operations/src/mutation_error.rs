@@ -94,6 +94,12 @@ pub enum MutationError {
         /// The name the user asked for, which is what the message quotes.
         name: String,
     },
+    /// The folder lists two items under the source's one name, and a lookup reaches one of them,
+    /// whichever row was picked (`twin_names.rs`). Refused before anything changes.
+    SharesItsName {
+        /// The name both show.
+        name: String,
+    },
     /// This volume has no Trash to move anything into (a network mount, a FAT
     /// stick). Permanent delete is the only way through.
     TrashNotSupported,
@@ -183,6 +189,10 @@ impl ErrorLogText for MutationError {
             }
             Self::AlreadyExists { name } => {
                 out.write_str("already exists: ")?;
+                out.value(LogPrivate::name(name))
+            }
+            Self::SharesItsName { name } => {
+                out.write_str("two items are listed as: ")?;
                 out.value(LogPrivate::name(name))
             }
             Self::TrashNotSupported => out.write_str("this platform has no Trash"),

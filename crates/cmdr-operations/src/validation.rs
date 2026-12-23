@@ -4,10 +4,11 @@
 //! guard, writability and disk-space checks, same-file / same-filesystem inode
 //! comparisons, path/name length limits, and symlink-loop detection.
 
-use cmdr_fs::file_identity::{FileId, Follow, Sameness, same_device, same_device_at};
+use cmdr_fs::dir_read::hidden_loops::leads_back_to;
+use cmdr_fs::disk as fs;
+use cmdr_fs::file_identity::{FileId, Follow, NodeStat, Sameness, same_device, same_device_at};
 use std::collections::{HashMap, HashSet};
 use std::ffi::OsStr;
-use std::fs;
 use std::path::{Path, PathBuf};
 
 use super::source_entry::SourceEntry;
@@ -199,7 +200,7 @@ pub(crate) fn validate_destination_not_inside_sources<'e>(
                 levels.as_ref().is_some_and(|levels| levels.contains(&id))
             }
             None => {
-                let canonical_source = entry.path.canonicalize().map_err(|e| WriteOperationError::IoError {
+                let canonical_source = fs::canonicalize(&entry.path).map_err(|e| WriteOperationError::IoError {
                     path: crate::wire_paths::engine_text(&entry.path),
                     message: format!("Couldn't resolve source path: {e}").into(),
                 })?;
@@ -243,7 +244,7 @@ fn level_identities(destination: &Path) -> std::io::Result<Vec<FileId>> {
 /// op is about to create, even when several levels of it don't exist yet. Any
 /// non-NotFound I/O error propagates so the caller can fail closed.
 fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
-    match path.canonicalize() {
+    match fs::canonicalize(path) {
         Ok(canonical) => return Ok(canonical),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
@@ -261,7 +262,7 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
         let parent = current
             .parent()
             .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::NotFound))?;
-        match parent.canonicalize() {
+        match fs::canonicalize(parent) {
             Ok(canonical_parent) => {
                 let mut result = canonical_parent;
                 for seg in missing_tail.iter().rev() {
@@ -286,8 +287,8 @@ fn canonicalize_or_nearest_ancestor(path: &Path) -> std::io::Result<PathBuf> {
 ///
 /// ❗ It's a syscall, so on a hung network mount it blocks like every other one
 /// (`file_system/CLAUDE.md`). `None` also for a path the OS can't be handed at all (an
-/// interior NUL, which no path the OS produced has), and for a host with no probe
-/// (Windows today); the write itself then refuses it.
+/// interior NUL, which no path the OS produced has), and wherever the probe can't tell
+/// (`WriteProbe::Unknown`); the write itself then refuses it.
 pub(crate) fn folder_write_refusal(folder: &Path) -> Option<i32> {
     match crate::local_disk::write_probe(folder) {
         crate::local_disk::WriteProbe::Refused(errno) => Some(errno),
@@ -321,7 +322,7 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
         if dir.as_os_str().is_empty() {
             break;
         }
-        if dir.exists() {
+        if fs::exists(dir) {
             if folder_write_refusal(dir).is_some() {
                 return Some(crate::wire_paths::engine_text(dir));
             }
@@ -329,7 +330,7 @@ pub(crate) fn refusing_folder(path: &Path) -> Option<String> {
         }
         candidate = dir.parent();
     }
-    if path.is_dir() && folder_write_refusal(path).is_some() {
+    if fs::is_dir(path) && folder_write_refusal(path).is_some() {
         return Some(crate::wire_paths::engine_text(path));
     }
     None
@@ -521,15 +522,14 @@ pub(crate) fn path_exists_or_is_symlink(path: &Path) -> bool {
 /// Is `path` a directory in its own right, rather than a symlink pointing at
 /// one? This is the ONE question a move asks before merging two directories.
 ///
-/// `Path::is_dir()` is `fs::metadata`-based, so it says `true` for a link to a
-/// directory. A merge that believes it walks `read_dir` through the link and
-/// renames the TARGET's entries out of a folder the user never selected; a
-/// destination-side link is the mirror image, landing the user's files wherever
-/// it points. So a link is an opaque leaf to every move engine: it's renamed as
-/// a link, and a link meeting a directory is a type mismatch the conflict
-/// resolver decides. `transfer/DETAILS.md` § "Symlinks are opaque to a move".
+/// `Path::is_dir()` is `fs::metadata`-based, so it says `true` for a link to a directory. A merge that
+/// believes it walks `read_dir` through the link and renames the TARGET's entries out of a folder the
+/// user never selected; a destination-side link is the mirror image, landing the user's files wherever
+/// it points. So a link is an opaque leaf to every move engine: it's renamed as a link, and a link
+/// meeting a directory is a type mismatch the conflict resolver decides. `transfer/DETAILS.md` §
+/// "Symlinks are opaque to a move", a mounted share's too.
 pub(crate) fn is_real_directory(path: &Path) -> bool {
-    fs::symlink_metadata(path).map(|m| m.is_dir()).unwrap_or(false)
+    NodeStat::lstat(path).is_ok_and(|stat| stat.metadata().is_dir()) && leads_back_to(path).is_none()
 }
 
 #[path = "validation_path_length.rs"]
@@ -542,11 +542,7 @@ pub(crate) use path_length::{validate_path_length, validate_path_length_text};
 
 /// Checks if a path creates a symlink loop.
 pub(super) fn is_symlink_loop(path: &Path, visited: &HashSet<PathBuf>) -> bool {
-    if let Ok(canonical) = path.canonicalize() {
-        visited.contains(&canonical)
-    } else {
-        false
-    }
+    fs::canonicalize(path).is_ok_and(|canonical| visited.contains(&canonical))
 }
 
 // ============================================================================
@@ -598,7 +594,7 @@ mod refusing_folder_tests {
     //! rather than inferring it.
     use super::*;
     use crate::types::PermissionRefusal;
-    use std::os::unix::fs::PermissionsExt;
+    use std::{fs, os::unix::fs::PermissionsExt};
     use tempfile::TempDir;
 
     /// Whether this process can be refused by a folder's permission bits at all.
@@ -617,14 +613,30 @@ mod refusing_folder_tests {
         !cmdr_fs::testing::is_root()
     }
 
-    /// A folder nobody can write into, and the file sitting in it.
-    fn locked_folder_with_file(temp: &TempDir) -> (PathBuf, PathBuf) {
+    /// A folder nobody can write into until this drops, because `TempDir` can't remove one either.
+    struct LockedFolder(PathBuf);
+
+    impl std::ops::Deref for LockedFolder {
+        type Target = Path;
+        fn deref(&self) -> &Path {
+            &self.0
+        }
+    }
+
+    impl Drop for LockedFolder {
+        fn drop(&mut self) {
+            let _ = fs::set_permissions(&self.0, fs::Permissions::from_mode(0o755));
+        }
+    }
+
+    /// A locked folder, and the file sitting in it.
+    fn locked_folder_with_file(temp: &TempDir) -> (LockedFolder, PathBuf) {
         let folder = temp.path().join("locked");
         fs::create_dir(&folder).expect("create the folder");
         let file = folder.join("script.js");
         fs::write(&file, b"contents").expect("write the file");
         fs::set_permissions(&folder, fs::Permissions::from_mode(0o555)).expect("lock the folder");
-        (folder, file)
+        (LockedFolder(folder), file)
     }
 
     /// The report's own shape: the refusal happened on the FILE, and the folder it
@@ -744,6 +756,7 @@ mod path_exists_or_is_symlink_tests {
     //! ENOENT against the target's parent).
     use super::*;
     use cmdr_fs::testing::symlink;
+    use std::fs;
     use tempfile::TempDir;
 
     #[test]

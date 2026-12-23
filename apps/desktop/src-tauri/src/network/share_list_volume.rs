@@ -46,7 +46,7 @@ use crate::network::share_list_path::{KnownHosts, NetworkPath, ShareListAddress,
 pub(crate) use crate::network::share_list_sign_in::{Listed, ShareListAccount};
 
 /// The id the Servers list and every share list are registered under.
-pub(crate) const NETWORK_VOLUME_ID: &str = "network";
+pub(crate) use cmdr_fs::volume::NETWORK_VOLUME_ID;
 
 /// The `network` volume's root: the Servers list's path, which every share list sits under. The
 /// app-path grammar spells it `smb:///`.
@@ -517,7 +517,7 @@ impl ServerShares for AppServerShares {
         // Each saved place's standing in the registry, the switcher's own read.
         let volume_states = crate::server_volumes::server_places()
             .into_iter()
-            .map(|place| (place.id, place.state))
+            .map(|place| (place.id.into_unswept(), place.state))
             .collect();
         // The kernel's mount-table snapshot: no call per mount, so a dead share can't
         // stall the Servers list.
@@ -634,8 +634,10 @@ pub(crate) fn saved_server_of_share_list(app: &tauri::AppHandle, path: &str) -> 
 /// nothing until a pane shows the Servers list.
 pub(crate) fn register(app: &tauri::AppHandle) {
     let shares = Arc::new(AppServerShares { app: app.clone() });
-    crate::file_system::volume::manager::get_volume_manager()
-        .register(NETWORK_VOLUME_ID, Arc::new(SmbServerVolume::new(shares)));
+    crate::file_system::volume::manager::get_volume_manager().register(
+        &cmdr_fs::volume::network_volume_id(),
+        Arc::new(SmbServerVolume::new(shares)),
+    );
     crate::network::servers_relist::subscribe(app);
 }
 

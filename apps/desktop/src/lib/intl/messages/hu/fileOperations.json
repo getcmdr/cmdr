@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {fájl} other {fájl}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {mappa} other {mappa}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Most már itt van} other {Most már itt vannak}}: „{archiveName}”.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Ez az elem egy link. Csak a link törlődik, az nem, amire mutat.} other {Ez az elem egy szimbolikus link. Csak a link törlődik, a célja nem.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -345,6 +353,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Áthelyezés az archívumba",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Az archívum kiírása és ellenőrzése után az eredetiek a Lomtárba kerülnek.} other {Az archívum kiírása és ellenőrzése után az eredetiek a Kukába kerülnek.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Az archívum kiírása és ellenőrzése után a Cmdr rákérdez, mielőtt véglegesen törölné az eredetieket.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Védelem jelszóval",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -433,9 +453,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "A telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.} other {A meghajtó, telefon vagy szerver, amelyen ezek a fájlok vannak, már nincs csatlakoztatva, ezért a Cmdr nem tud róla másolni.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nem tudtuk megnézni, mi van már a célhelyen. Minden ütközésnél rákérdezünk.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -621,6 +641,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Ellenőrzés az archívum szerkesztése előtt…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Törlendő elemek számolása…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -676,6 +700,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {A létrehozottak törlése} one {A létrehozott fájl törlése} other {A létrehozott {countText} fájl törlése}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Annak ellenőrzése, hogy az eredetiek megvannak-e még…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Régi címkék visszaállítása} one {{countText} fájl régi címkéinek visszaállítása} other {{countText} fájl régi címkéinek visszaállítása}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -945,6 +973,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Azonos tartalom, eltérő címkék",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Azonos tartalom, eltérő metaadatok",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Eltérő tartalom",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1202,6 +1238,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Az eredetiek a helyükön maradtak: {countText} {count, plural, one {elem} other {elem}} nem kerülhetett be az archívumba.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Az eredetiek a helyükön maradtak: a Cmdr nem tudta ellenőrizni, hogy az archívum biztonságban van-e a lemezen.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "Háttérben",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1350,6 +1394,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Ezek a helyükön maradtak:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Ha később újra megpróbálnád, a műveletnaplóban visszagörgetheted ezt a műveletet.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "A Cmdr megtartotta az innen származó eredetit: {path}. Itt találod: {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1401,6 +1453,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} elem változatlan maradt: zárolva van, és a Cmdr nem tudja feloldani a zárolást.} other {{countText} elem változatlan maradt: zárolva vannak, és a Cmdr nem tudja feloldani a zárolást.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "„{name}” változatlan maradt: használatban van, talán egy másik app használja.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} elem változatlan maradt: használatban van, talán egy másik app használja.} other {{countText} elem változatlan maradt: használatban vannak, talán egy másik app használja őket.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Nem sikerült eltávolítani: „{name}”. Ez egy hiányos másolat, amely a célhelyen maradt. Nyugodtan törölheted, a Cmdr pedig újra megpróbálja, amikor legközelebb kapcsolódik oda.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1613,6 +1673,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} név itt nem fog működni Windowson és Linuxon: „{example}”} other {{countText} név itt nem fog működni Windowson: „{example}”}}} other {{alsoLinux, select, yes {{countText} név itt nem fog működni Windowson és Linuxon, például: „{example}”} other {{countText} név itt nem fog működni Windowson, például: „{example}”}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Ez a meghajtó nem tudja tárolni azokat a kiegészítő adatokat, amelyeket egyes appok a fájlok mellett tárolnak (alternatív adatfolyamok), például itt: „{example}”. Az áthelyezéssel ezek elvesznek.} other {Ez a meghajtó nem tudja tárolni azokat a kiegészítő adatokat, amelyeket egyes appok a fájlok mellett tárolnak (alternatív adatfolyamok), például itt: „{example}”. A másolatokban nem lesznek benne.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Fájlok ebben az átvitelben",
   "@fileOperations.transferTree.treeLabel": {

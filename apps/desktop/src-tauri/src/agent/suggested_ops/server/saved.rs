@@ -169,7 +169,10 @@ fn draft_of(entry: SavedEntry) -> Option<ServerDraft> {
         },
         SavedEntry::S3(place) => ServerDraft {
             display_name: named(&s3_known_places::account_name(&place)),
-            account_id: place.params().ok().map(|params| s3_known_places::account_id(&params)),
+            account_id: place
+                .params()
+                .ok()
+                .map(|params| s3_known_places::account_id(&params).into_unswept()),
             bucket: place.bucket,
             ..ServerDraft::new(DraftProtocol::S3)
         },

@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tokio::time::Instant;
 
 use super::jobs::{self, Joined};
-use super::measure::{Live, MeasureError, folder_on_volume, walk_local};
+use super::measure::{Live, MeasureError, folder_on_volume, start, walk_local};
 use crate::test_support::TestDir;
 
 fn fresh_job(tag: &str) -> Arc<jobs::Job> {
@@ -40,9 +40,89 @@ fn the_walk_counts_files_folders_and_bytes() {
     jobs::cancel("measure-count");
 }
 
+/// #2224: a link back up its own path, on a share the OS mounted, lists as the folder it leads
+/// to. It counts nothing, and the size isn't a lower bound for it.
+#[test]
+fn a_link_back_up_that_lists_as_a_folder_counts_nothing() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under, skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    let dir = TestDir::new("measure-hidden-loop");
+    std::fs::create_dir_all(dir.join("a/b")).expect("mkdir");
+    std::fs::write(dir.join("a/b/two.txt"), vec![0u8; 50]).expect("write");
+    symlink("..", dir.join("a").join("b").join("up")).expect("symlink");
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let _hidden = hide_links_under(&dir, ids);
+        let tag = format!("measure-hidden-loop-{ids:?}");
+        let measured = walk_local(&dir.join("a"), &fresh_job(&tag), &Live::default()).expect("readable");
+        assert_eq!(
+            (measured.progress.files, measured.progress.dirs, measured.progress.bytes),
+            (1, 1, 50),
+            "{ids:?}"
+        );
+        assert_eq!(measured.skipped, 0, "{ids:?}");
+        jobs::cancel(&tag);
+    }
+}
+
+/// #2225: on Windows, a folder `new.` beside `new` read as `new`, so the parent counted one twice.
+#[test]
+fn a_folder_ending_in_a_dot_counts_beside_its_sibling() {
+    let dir = TestDir::new("measure-dotted");
+    let exact = std::fs::canonicalize(&dir).expect("the exact form");
+    for (folder, size) in [("new", 1), ("new.", 20)] {
+        std::fs::create_dir(exact.join(folder)).expect("mkdir");
+        std::fs::write(exact.join(folder).join("same.txt"), vec![0u8; size]).expect("write");
+    }
+
+    let measured = walk_local(&dir, &fresh_job("measure-dotted"), &Live::default()).expect("readable");
+
+    assert_eq!((measured.progress.files, measured.progress.bytes), (2, 21));
+    jobs::cancel("measure-dotted");
+    for folder in ["new", "new."] {
+        cmdr_fs::dir_read::remove_dir_all(exact.join(folder)).expect("clean up");
+    }
+}
+
+/// Off the local disk the copy scan measures, which counts the scanned folder itself; a
+/// row's folder count is what it holds, as the local walk's is.
+#[tokio::test]
+async fn a_folder_off_the_local_disk_counts_only_what_it_holds() {
+    use crate::file_system::volume::{InMemoryVolume, Volume};
+    use cmdr_fs::app_path;
+
+    let volume = InMemoryVolume::new("Measured");
+    volume.create_directory(app_path!("/a")).await.expect("the folder");
+    volume.create_directory(app_path!("/a/b")).await.expect("a subfolder");
+    volume
+        .create_file(app_path!("/a/b/two.txt"), &[0; 50])
+        .await
+        .expect("a file");
+    let live = Arc::new(Live::default());
+
+    let measured = start(
+        Arc::new(volume),
+        "/a".to_string(),
+        fresh_job("measure-volume"),
+        Arc::clone(&live),
+    )
+    .await
+    .expect("the measurement ends")
+    .expect("readable");
+
+    assert_eq!((measured.progress.files, measured.progress.dirs), (1, 1));
+    assert_eq!(
+        live.snapshot(),
+        measured.progress,
+        "the running total ends at the total"
+    );
+    jobs::cancel("measure-volume");
+}
+
 /// A file with two names counts its bytes once on disk (`physical`), while the running
-/// total counts every name it met. On Windows the link count and node id come through a
-/// handle (`NodeStat`), since no `Metadata` carries them.
+/// total counts every name it met. On Windows the node id comes off the folder's bulk listing,
+/// and the link count through a handle on the repeated file alone.
 #[test]
 fn a_hard_linked_file_counts_its_bytes_once_on_disk() {
     let dir = TestDir::new("measure-hardlink");

@@ -22,10 +22,12 @@ use super::super::types::{
 };
 use super::super::{journal, scan_bridge};
 use super::already_gone::{self, AlreadyGoneSink};
+use super::packed_sweep::delete_packed_originals;
 use super::volume_walker::delete_volume_files_with_progress_probed;
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::volume::LaneKey;
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId};
+use journal::OriginalsGone;
 
 /// Registers a volume-aware delete with the manager and hands it a deferred
 /// async start.
@@ -137,7 +139,8 @@ async fn drive_volume_delete(op: DeferredDelete) {
         Arc::clone(&events),
         operation_id.to_string(),
         WriteOperationType::Delete,
-        Some(volume_id.clone()),
+        // The local disk's id is no volume to settle (a compress's originals can be on it).
+        (volume_id != cmdr_fs::volume::DEFAULT_VOLUME_ID).then(|| volume_id.clone()),
     );
 
     // Wait out the confirming dialog's scan before journaling or touching the
@@ -163,6 +166,7 @@ async fn drive_volume_delete(op: DeferredDelete) {
         sources.len() as u64,
     );
 
+    let mut originals_gone = None;
     let execution_status = run_volume_delete(
         &*events,
         operation_id.as_str(),
@@ -171,9 +175,13 @@ async fn drive_volume_delete(op: DeferredDelete) {
         sources,
         &config,
         expected_sources.as_ref(),
+        &mut originals_gone,
     )
     .await;
-    journal::finalize_op(state.scope(), OpKind::Delete, execution_status);
+    match originals_gone {
+        Some(gone) => journal::finalize_op_counting(state.scope(), OpKind::Delete, execution_status, gone),
+        None => journal::finalize_op(state.scope(), OpKind::Delete, execution_status),
+    }
 
     task_guard.disarm();
     ops.manager().on_settled(&operation_id);
@@ -181,7 +189,8 @@ async fn drive_volume_delete(op: DeferredDelete) {
 
 /// The op body: resolve the volume, hold it to the caller's source binding, walk.
 /// Returns the `ExecutionStatus` the journal finalizes with, and emits the
-/// terminal event for every outcome that owes one.
+/// terminal event for every outcome that owes one. `originals_gone` is set by a finished
+/// delete of a compress's originals, whose plan counts files that may well have stayed.
 #[allow(clippy::too_many_arguments, reason = "the op's own inputs plus its emit context")]
 async fn run_volume_delete(
     events: &dyn OperationEventSink,
@@ -191,6 +200,7 @@ async fn run_volume_delete(
     sources: Vec<AppPathBuf>,
     config: &WriteOperationConfig,
     expected_sources: Option<&ExpectedSources>,
+    originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
     // Plain `get`: `delete_files_start` sent an in-zip batch to the archive-edit driver.
     let Some(volume) = state.scope().host().volumes().get(volume_id) else {
@@ -228,15 +238,27 @@ async fn run_volume_delete(
         sources,
     )
     .await;
-    // The binding left nothing to delete. Each source went out as a `Skipped`
-    // item and the complete event with it, so the op is over and it didn't fail.
-    let Some(sources) = bound else {
-        return ExecutionStatus::Done;
+    // Nothing left to delete, or cancelled while the sources were checked: the terminal event
+    // is out either way, and the journal says which.
+    let sources = match bound {
+        Ok(sources) => sources,
+        Err(ended) => return journal::execution_status_from_error(ended.outcome().as_ref().err()),
     };
 
-    match delete_volume_files_with_progress_probed(volume, volume_id, events, op_id, state, &sources, config, &probed)
-        .await
-    {
+    let deleted = match &config.packed_by {
+        // A compress's originals: only what it packed, while it's still that. A dry
+        // run removes nothing, so it scans like any other.
+        Some(packed_by) if !config.dry_run => {
+            delete_packed_originals(&volume, volume_id, events, op_id, state, &sources, packed_by)
+                .await
+                .map(|gone| *originals_gone = Some(gone))
+        }
+        _ => {
+            delete_volume_files_with_progress_probed(volume, volume_id, events, op_id, state, &sources, config, &probed)
+                .await
+        }
+    };
+    match deleted {
         Ok(()) => ExecutionStatus::Done,
         Err(ref error) if matches!(error, WriteOperationError::Cancelled { .. }) => ExecutionStatus::Canceled,
         Err(error) => {

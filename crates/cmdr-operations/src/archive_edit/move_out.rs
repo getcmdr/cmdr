@@ -43,7 +43,7 @@ impl crate::Operations {
     ///
     /// **Partial-move policy: per-source convergence.** The copy engine reports
     /// (via `note_source_landed_clean`) each top-level source that extracted with
-    /// zero deep skips; the batch `{ delete }` drops exactly those. So:
+    /// nothing left out; the batch `{ delete }` drops exactly those. So:
     /// - A source with a deep-merge skip stays in the archive — deleting its subtree
     ///   would drop the un-landed child (the partial-merge-skip hazard). The DEEP
     ///   skip is what the copy engine now counts (`CreatedPaths::skipped_file_count`);
@@ -183,6 +183,7 @@ impl crate::Operations {
                 open_archive_op_between(
                     state.scope(),
                     &op_id,
+                    ArchiveSubkind::Edit,
                     initiator,
                     &journal_source_volume_id,
                     &journal_dest_volume_id,
@@ -213,6 +214,8 @@ impl crate::Operations {
                     let files_extracted = captured.as_ref().map(|c| c.files_processed).unwrap_or(0);
                     let bytes_extracted = captured.as_ref().map(|c| c.bytes_processed).unwrap_or(0);
                     let files_skipped = captured.as_ref().map(|c| c.files_skipped).unwrap_or(0);
+                    let top_level_skipped = captured.as_ref().and_then(|c| c.top_level_skipped);
+                    let skip_reasons = captured.as_ref().map(|c| c.skip_reasons.clone()).unwrap_or_default();
                     moved = PackedTotals {
                         entries: files_extracted as u64,
                         entries_done: files_extracted.saturating_sub(files_skipped) as u64,
@@ -246,7 +249,7 @@ impl crate::Operations {
                     // loss). This is the per-source refinement of the old all-or-nothing
                     // batch: still ONE O(archive) rewrite, but over the converged subset.
                     // `suppress` collected the top-level sources that extracted in FULL
-                    // (every file durably written, zero deep skips) via its
+                    // (every file durably written, nothing left out) via its
                     // `note_source_landed_clean` override.
                     // "Durably" is the destination's closing barrier, which a copy
                     // that stopped on an error never ran. So it runs here, for the
@@ -290,13 +293,15 @@ impl crate::Operations {
                                     files_skipped,
                                     bytes_processed: bytes_extracted,
                                     appeared_during_move: None,
-                                    top_level_skipped: None,
+                                    top_level_skipped,
                                     refused: None,
                                     metadata_left_behind: state.metadata_losses.left_behind(op_id.as_str()),
                                     durability_unconfirmed: unconfirmed,
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
+                                    left_out: None,
+                                    skip_reasons,
                                 });
                                 ExecutionStatus::Done
                             }
@@ -361,13 +366,15 @@ impl crate::Operations {
                                     files_skipped,
                                     bytes_processed: bytes_extracted,
                                     appeared_during_move: None,
-                                    top_level_skipped: None,
+                                    top_level_skipped,
                                     refused: None,
                                     metadata_left_behind: state.metadata_losses.left_behind(op_id.as_str()),
                                     durability_unconfirmed: None,
                                     locked_kept: None,
                                     already_gone: None,
                                     attribute_skips: None,
+                                    left_out: None,
+                                    skip_reasons,
                                 });
                                 ExecutionStatus::Done
                             }
@@ -442,7 +449,7 @@ pub(super) struct SuppressTerminalsSink {
     inner: Arc<dyn OperationEventSink>,
     captured_complete: Mutex<Option<WriteCompleteEvent>>,
     /// Top-level sources that extracted in FULL (every file durably written,
-    /// zero deep skips), collected via `note_source_landed_clean`. The compound
+    /// nothing left out), collected via `note_source_landed_clean`. The compound
     /// op deletes exactly these from the archive.
     landed_clean: Mutex<Vec<AppPathBuf>>,
 }

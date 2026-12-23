@@ -205,6 +205,32 @@ async fn undoing_a_copy_whose_row_names_no_node_removes_what_matches_its_snapsho
     assert!(!dest.join("report.pdf").exists());
 }
 
+/// A copied link is a new link, so it carries its own date, never its original's. Nobody
+/// touched it, so the undo takes it back like the file beside it.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn undoing_a_copy_removes_the_link_it_landed() {
+    let rig = UndoRig::new();
+    let work = tempfile::tempdir().expect("work");
+    let source = work.path().join("src/album");
+    write_old(&source.join("a.jpg"), b"photo");
+    std::os::unix::fs::symlink("a.jpg", source.join("cover.jpg")).expect("link");
+    let long_ago = std::process::Command::new("touch")
+        .args(["-h", "-t", "202001010000"])
+        .arg(source.join("cover.jpg"))
+        .status()
+        .expect("touch runs");
+    assert!(long_ago.success(), "the link itself is dated");
+    let dest = work.path().join("dst");
+    std::fs::create_dir_all(&dest).expect("mk dst");
+    rig.run(OpKind::Copy, Rows::WithNode, &source, &dest);
+
+    let report = rig.undo().await;
+
+    assert_eq!(report.skipped, 0, "{report:?}");
+    assert!(!dest.join("album").exists(), "the whole copy is gone");
+}
+
 /// A moved file saved over since stays where it is: undoing the move never carries
 /// a stranger back to the source.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

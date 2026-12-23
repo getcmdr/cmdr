@@ -20,6 +20,7 @@ use std::panic::AssertUnwindSafe;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::extra_streams::holds_extra_stream;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, LandedMetadata, MetadataClasses, StagedItem, StagedTimes, apply_staged};
 use windows_sys::Win32::Foundation::{
@@ -56,7 +57,11 @@ pub(super) const COPY_FLAGS: COPYFILE_FLAGS = COPY_FILE_FAIL_IF_EXISTS | COPY_FI
 pub(super) enum NativeCopy {
     /// The temp holds the whole file, flushed, dated, and without its read-only
     /// attribute (which comes back as `Locked` in [`Staged::landed`]).
-    Copied(Staged),
+    Copied {
+        staged: Staged,
+        /// The source holds extra data streams, and the temp's drive can't.
+        dropped_streams: bool,
+    },
     /// `CopyFileExW` can't copy this pair (the call answered "unsupported"), and
     /// nothing of the file is at the temp: the chunked loop copies it instead.
     CantApply(CantApply),
@@ -96,9 +101,9 @@ pub(super) fn copy_single_file_windows(
 ) -> Result<NativeCopy, WriteOperationError> {
     // One open answers the size, the dates, and the flags, as in the chunked arm,
     // and is closed again before the copy opens the source its own way.
-    let (carried, times, total, source_attributes) = {
+    let (carried, times, total, source_attributes, dropped_streams) = {
         use std::os::windows::fs::MetadataExt as _;
-        let src_file = std::fs::File::open(source).map_err(|e| classify_copy_io_error(&e, source, temp))?;
+        let src_file = cmdr_fs::disk::open(source).map_err(|e| classify_copy_io_error(&e, source, temp))?;
         let src_meta = src_file
             .metadata()
             .map_err(|e| classify_copy_io_error(&e, source, temp))?;
@@ -109,7 +114,15 @@ pub(super) fn copy_single_file_windows(
             modified: src_meta.modified().ok(),
             accessed: src_meta.accessed().ok(),
         };
-        (carried, times, src_meta.len(), src_meta.file_attributes())
+        // Asked before the copy, off the open handle, and only for a drive that drops them.
+        let dropped_streams = state.destination_streams.drops_at(temp) && holds_extra_stream(&src_file);
+        (
+            carried,
+            times,
+            src_meta.len(),
+            src_meta.file_attributes(),
+            dropped_streams,
+        )
     };
 
     let routine = Routine {
@@ -167,10 +180,13 @@ pub(super) fn copy_single_file_windows(
     }
     // The main stream's length: what the chunked arm counts too.
     let bytes = dst_file.metadata().map_or(routine.reported.get(), |meta| meta.len());
-    Ok(NativeCopy::Copied(Staged {
-        bytes,
-        landed: LandedMetadata::of_source_acl(source).with_flags(carried.flags),
-    }))
+    Ok(NativeCopy::Copied {
+        staged: Staged {
+            bytes,
+            landed: LandedMetadata::of_source_acl(source).with_flags(carried.flags),
+        },
+        dropped_streams,
+    })
 }
 
 /// One `CopyFileExW` with [`progress_routine`] driving `routine`. The error is
@@ -294,7 +310,7 @@ fn writable_temp(temp: &Path, source_attributes: u32) -> io::Result<std::fs::Fil
     use std::os::windows::fs::MetadataExt as _;
     use windows_sys::Win32::Storage::FileSystem::SetFileAttributesW;
 
-    let now = std::fs::metadata(temp)?.file_attributes() & SETTABLE;
+    let now = cmdr_fs::disk::metadata(temp)?.file_attributes() & SETTABLE;
     let wanted = (now & !READONLY) | (source_attributes & NOT_CONTENT_INDEXED);
     if wanted != now {
         let wide = wide(&verbatim(temp));
@@ -304,14 +320,14 @@ fn writable_temp(temp: &Path, source_attributes: u32) -> io::Result<std::fs::Fil
             return Err(io::Error::last_os_error());
         }
     }
-    std::fs::File::options().write(true).open(temp)
+    cmdr_fs::disk::open_with(std::fs::File::options().write(true), temp)
 }
 
 /// Removes whatever a refused `CopyFileExW` left at the temp (it normally deletes
 /// its own), so the chunked loop's create starts from nothing: a hidden leftover
 /// would refuse its truncating create.
 fn remove_leftover(temp: &Path) {
-    match std::fs::remove_file(temp) {
+    match cmdr_fs::disk::remove_file(temp) {
         Ok(()) => {}
         Err(e) if e.kind() == io::ErrorKind::NotFound => {}
         Err(e) => log::debug!(

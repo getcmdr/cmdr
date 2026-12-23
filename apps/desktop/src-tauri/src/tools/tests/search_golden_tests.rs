@@ -117,7 +117,7 @@ fn a_walkable_drive() -> Fixture {
     let root = format!("{MOUNT_PREFIX}/{DRIVE_ID}");
     let provider = FakeVolumeProvider::shared();
     provider.register(DRIVE_ID, drive(&root)).mark_network(&root);
-    get_volume_manager().register(DRIVE_ID, drive(&root));
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(DRIVE_ID), drive(&root));
     let (index, installed) = Index::builder()
         .data_dir(data.path())
         .volumes(Arc::clone(&provider) as Arc<_>)
@@ -172,7 +172,10 @@ fn a_connected_sftp_server(username: &str) -> Server {
                 .with_backend_kind(BackendKind::Sftp),
         ),
     );
-    Server { volume_id, root }
+    Server {
+        volume_id: volume_id.into_unswept(),
+        root,
+    }
 }
 
 impl Fixture {

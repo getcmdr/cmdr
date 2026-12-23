@@ -668,7 +668,8 @@
   "@errors.listing.couldntReadUnknown.suggestion": {
     "description": "Recovery suggestion for an unknown read problem. Markdown bullet list. The macOS branch names \"Disk Utility\" and its \"First Aid\" button, which macOS localizes: use the ones your language's macOS shows (check the reference pile or the app bundle). The Windows branch quotes File Explorer's **Properties** and its **Tools > Check**: use the labels your language's Windows shows. The Linux branch names no app. The screenshot shows the macOS wording.",
     "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is.",
+    "screenshotLinux": "linux/error-message-example.png"
   },
   "@errors.listing.couldntReadUnknown.title": {
     "description": "Title of the listing error panel for an unclassified read problem (serious). Plain text. Uses a contraction (\"Couldn't\").",
@@ -1163,6 +1164,24 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.listing.archiveTooLarge.title": "This archive is too large to browse",
+  "errors.listing.archiveTooLarge.explanation": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.listing.archiveTooLarge.suggestion": "Try opening it with another app, or unpack it to a folder and browse that.",
+  "@errors.listing.archiveTooLarge.title": {
+    "description": "Title of the listing error panel when someone opens an archive (like a .zip, .7z, or .tar.gz) that is past the limits Cmdr sets on one archive: too many items inside, or too much memory needed to read it. “Browse” = open it like a folder and look around inside. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.archiveTooLarge.explanation": {
+    "description": "Body of the listing error panel for an archive past Cmdr’s own limits. Markdown. It has two jobs: say why Cmdr stopped (the item count or the memory it needs), and say that the archive may not be damaged, so nobody goes looking for a fresh copy. The panel shows the file’s path right under the title, so this text doesn’t repeat it. \"Cmdr\" is the app name; do NOT translate.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "description": "Recovery suggestion for an archive too large for Cmdr to browse: another app may open it, or the person can unpack (extract) it with one and browse the resulting folder in Cmdr. Markdown.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.listing.nestedArchive.title": "This archive is nested too deeply",
   "errors.listing.nestedArchive.explanation": "This file is packed inside several other archives. Cmdr opens archives up to four levels deep, and this one is further in.",
   "errors.listing.nestedArchive.suggestion": "Copy it out of this archive to a folder, then open the copy.",
@@ -1181,7 +1200,7 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.listing.nestedArchiveTooLarge.title": "This archive is too big to open here",
+  "errors.listing.nestedArchiveTooLarge.title": "This archive is too large to open here",
   "errors.listing.nestedArchiveTooLarge.explanation": "It’s packed inside another archive, so Cmdr unpacks it before showing what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
   "errors.listing.nestedArchiveTooLarge.suggestion": "Copy it out of this archive to a folder, then open the copy.",
   "@errors.listing.nestedArchiveTooLarge.title": {
@@ -1792,6 +1811,12 @@
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.sourceNotFound.title": "Couldn’t find the file",
+  "errors.write.sourceNotFound.message.other": "A file or folder that was needed no longer exists.",
+  "@errors.write.sourceNotFound.message.other": {
+    "description": "Body of the error dialog when an item went missing under an operation. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.sourceNotFound.message.copy": "The file or folder you tried to copy no longer exists.",
   "errors.write.sourceNotFound.message.move": "The file or folder you tried to move no longer exists.",
   "errors.write.sourceNotFound.message.delete": "The file or folder you tried to delete no longer exists.",
@@ -1817,6 +1842,12 @@
   },
   "@errors.write.sourceNotFound.message.delete": {
     "description": "Body of the copy/move/delete error dialog when the source item is gone (delete variant). Plain text. This is a raw errors.* string (no ICU), so phrase the delete action naturally for this language.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.sourceNotFound.message.compress": "The file or folder you tried to compress no longer exists.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "description": "Body of the error dialog when an item to compress is gone. Plain text, a raw errors.* string (no ICU).",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -1848,6 +1879,12 @@
     "screenshot": "transfer-error-source_already_at_destination.png"
   },
   "errors.write.destinationNotFound.title": "Couldn’t find the destination folder",
+  "errors.write.destinationNotFound.message.other": "The destination folder isn’t there anymore, so there was nowhere to put your files.",
+  "@errors.write.destinationNotFound.message.other": {
+    "description": "Body of the error dialog when the destination folder disappeared before anything was written. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.destinationNotFound.message.copy": "The folder you’re copying into isn’t there anymore, so there was nowhere to put your files. The originals are untouched.",
   "errors.write.destinationNotFound.message.move": "The folder you’re moving into isn’t there anymore, so there was nowhere to put your files. The originals are untouched.",
   "errors.write.destinationNotFound.suggestion": "It may have been renamed or removed, or the drive may have disconnected. Pick another destination, or open the folder again and retry.",
@@ -1861,6 +1898,12 @@
   },
   "@errors.write.destinationNotFound.message.move": {
     "description": "Body of the move error dialog when the destination folder is missing (move variant). Plain text, a raw errors.* string (no ICU), so phrase the move action naturally for this language. The last sentence is load-bearing reassurance: nothing was moved and the originals are all still there, so keep that promise explicit.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.destinationNotFound.message.compress": "The folder you’re saving the archive in isn’t there anymore, so there was nowhere to put it. The originals are untouched.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "description": "Body of the compress error dialog when the folder the new archive (zip or 7z) goes into is missing. The last sentence is load-bearing reassurance: the user's own files were never at risk, so keep that promise explicit. Plain text, a raw errors.* string (no ICU).",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -1909,18 +1952,24 @@
     "screenshot": "transfer-error-source_not_connected.png"
   },
   "errors.write.noLongerConnected.title": "Not connected anymore",
-  "errors.write.noLongerConnected.message": "The phone or server holding these files isn’t connected anymore, so nothing has changed.",
-  "errors.write.noLongerConnected.suggestion": "Plug the phone back in, or open the server from the volume switcher, then try again.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected anymore, so nothing has changed.} other {The drive, phone, or server holding these files isn’t connected anymore, so nothing has changed.}}",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Reconnect the drive, phone, or server, then try again.} other {Reconnect the drive, phone, or server, then try again.}}",
   "@errors.write.noLongerConnected.title": {
-    "description": "Title of the copy, move, or delete error dialog when the phone or server holding the selected files was connected earlier but isn't any more (a phone unplugged while its search results were still on screen), so the operation didn't start. Distinct from errors.write.notConnected.title (\"Not connected yet\", for one Cmdr never connected) and from \"Device disconnected\" (a connection that dropped mid-operation). Plain text.",
+    "description": "Title of the copy, move, or delete error dialog when the drive, phone, or server holding the selected files was connected earlier but isn't any more (a USB drive or phone unplugged while its files were still on screen), so the operation didn't start. Distinct from errors.write.notConnected.title (\"Not connected yet\", for one Cmdr never connected) and from \"Device disconnected\" (a connection that dropped mid-operation). Plain text.",
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "@errors.write.noLongerConnected.message": {
-    "description": "Body of the copy, move, or delete error dialog when the phone or server that holds the selected files is no longer connected. Cmdr refused before reading or changing anything, and the end of the sentence promises that. Plain text, a raw errors.* string (no ICU). It has to read right for copy, move, and delete alike, so don't name one action.",
+    "description": "Body of the copy, move, or delete error dialog when the drive, phone, or server that holds the selected files is no longer connected. By then Cmdr can't tell which of the three it was, so the sentence names them all. Cmdr refused before reading or changing anything, and the end of the sentence promises that. Plain text, a raw errors.* string (no ICU). It has to read right for copy, move, and delete alike, so don't name one action.",
+    "identicalBranches": {
+      "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
+    },
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "@errors.write.noLongerConnected.suggestion": {
-    "description": "Recovery suggestion in the same dialog. A phone comes back by plugging its cable in again; a server by choosing it in the \"volume switcher\", the dropdown at the top of each pane where a person picks a drive, phone, or server (use the same term as the commands.paneLeftVolumeChooser.label key). Plain text.",
+    "description": "Recovery suggestion in the same dialog. \"Reconnect\" has to fit all three: a drive or phone is plugged in again, a server is opened again. Plain text.",
+    "identicalBranches": {
+      "windows": "Windows calls a disk a drive in its own word, which can differ from the macOS one in a translation (fr lecteur, disque), so Windows needs its own branch to translate."
+    },
     "screenshot": "transfer-error-source_no_longer_connected.png"
   },
   "errors.write.destinationExists.title": "File already exists",
@@ -1953,6 +2002,12 @@
     "description": "Title of the copy/move error dialog when the destination is inside the folder being copied/moved (move variant). Plain text. Uses a contraction (\"Can't\"). This is a raw errors.* string (no ICU). Only copy and move reach this error (delete and trash have no destination).",
     "screenshot": "transfer-error-destination_inside_source.png"
   },
+  "errors.write.destinationInsideSource.title.compress": "Can’t save the archive inside a folder it packs",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "description": "Title of the compress error dialog when the new archive (zip or 7z) would land inside one of the folders being compressed, so it would have to contain itself. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.destinationInsideSource.message.copy": {
     "description": "Body of the copy/move error dialog when the destination is inside the source folder (copy variant). Plain text. Uses a contraction (\"You're\"). This is a raw errors.* string (no ICU). Only copy and move reach this error (delete and trash have no destination).",
     "screenshot": "error-message-example.png",
@@ -1961,6 +2016,12 @@
   "@errors.write.destinationInsideSource.message.move": {
     "description": "Body of the copy/move error dialog when the destination is inside the source folder (move variant). Plain text. Uses a contraction (\"You're\"). This is a raw errors.* string (no ICU). Only copy and move reach this error (delete and trash have no destination).",
     "screenshot": "transfer-error-destination_inside_source.png"
+  },
+  "errors.write.destinationInsideSource.message.compress": "You’re trying to save the archive in one of the folders you’re compressing.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "description": "Body of the compress error dialog when the new archive (zip or 7z) would land inside one of the folders being compressed. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "@errors.write.destinationInsideSource.suggestion.copy": {
     "description": "Recovery suggestion when the destination is inside the source folder (copy variant). Plain text. This is a raw errors.* string (no ICU). Only copy and move reach this error (delete and trash have no destination).",
@@ -1971,9 +2032,15 @@
     "description": "Recovery suggestion when the destination is inside the source folder (move variant). Plain text. This is a raw errors.* string (no ICU). Only copy and move reach this error (delete and trash have no destination).",
     "screenshot": "transfer-error-destination_inside_source.png"
   },
+  "errors.write.destinationInsideSource.suggestion.compress": "Choose a destination outside of the folder you are compressing.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "description": "Suggestion in the compress error dialog when the new archive would land inside one of the folders being compressed. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.symlinkLoop.title": "Link loop detected",
   "errors.write.symlinkLoop.message": "This folder contains symbolic links that create an infinite loop.",
-  "errors.write.symlinkLoop.suggestion": "The folder structure contains circular references. You may need to remove some symbolic links.",
+  "errors.write.symlinkLoop.suggestion": "One of the symbolic links leads to a folder that holds it. Delete that one first. On a network share, you may need to do that on the server itself.",
   "@errors.write.symlinkLoop.title": {
     "description": "Title of the copy/move error dialog when symbolic links form an infinite loop. Plain text.",
     "screenshot": "transfer-error-symlink_loop.png"
@@ -1983,7 +2050,7 @@
     "screenshot": "transfer-error-symlink_loop.png"
   },
   "@errors.write.symlinkLoop.suggestion": {
-    "description": "Recovery suggestion when symbolic links form an infinite loop. Plain text.",
+    "description": "Suggestion under errors.write.symlinkLoop.message, in the copy, move, or delete error dialog: a symbolic link inside the folder (or the selected item itself) leads up to a folder it sits in. \"holds\" means contains, at any depth. The last sentence is there because a shared folder can show such a link as an ordinary folder, and then Cmdr can't delete it from this computer. Plain text, a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-symlink_loop.png"
   },
   "errors.write.cancelled.title.copy": "Copy canceled",
@@ -1992,6 +2059,12 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Move to the Recycle Bin canceled} other {Move to trash canceled}}",
   "@errors.write.cancelled.title.trash": {
     "description": "Title of the copy/move/delete error dialog when the user canceled the operation (trash variant). Plain text. This is a raw errors.* string (no ICU), so phrase the move-to-trash action naturally for this language. The Windows branch names the Recycle Bin, Windows' own name for it. The screenshot shows the macOS wording.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.cancelled.message.other": "It was canceled before it finished.",
+  "@errors.write.cancelled.message.other": {
+    "description": "Body of the dialog for an operation somebody canceled. The title above it already names the operation or says it was canceled. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -2019,6 +2092,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.cancelled.title.compress": "Compress canceled",
+  "@errors.write.cancelled.title.compress": {
+    "description": "Title of the error dialog when the user canceled a compress (making a zip or 7z archive). Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.cancelled.message.copy": {
     "description": "Body of the copy/move/delete error dialog when the operation was canceled (copy variant). Plain text. This is a raw errors.* string (no ICU), so phrase the copy action naturally for this language.",
     "screenshot": "transfer-error-cancelled.png"
@@ -2033,11 +2112,23 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.cancelled.message.compress": "The compress operation was canceled.",
+  "@errors.write.cancelled.message.compress": {
+    "description": "Body of the error dialog when the user canceled a compress (making a zip or 7z archive). Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.cancelled.suggestion": {
     "description": "Recovery suggestion when the operation was canceled. Plain text.",
     "screenshot": "transfer-error-cancelled.png"
   },
   "errors.write.deviceDisconnected.title": "Device disconnected",
+  "errors.write.deviceDisconnected.message.other": "The device was disconnected before this could finish.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "description": "Body of the error dialog when a drive, phone, or server went away partway. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.deviceDisconnected.message.copy": "The device was disconnected during the copy.",
   "errors.write.deviceDisconnected.message.move": "The device was disconnected during the move.",
   "errors.write.deviceDisconnected.message.delete": "The device was disconnected during the delete.",
@@ -2064,6 +2155,12 @@
   },
   "@errors.write.deviceDisconnected.message.delete": {
     "description": "Body of the copy/move/delete error dialog when the device disconnected mid-operation (delete variant). Plain text. This is a raw errors.* string (no ICU). The action name reads as a noun here (\"during the delete\"), so phrase it naturally for this language.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.deviceDisconnected.message.compress": "The device was disconnected during the compress.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "description": "Body of the error dialog when the device disconnected while Cmdr was making a zip or 7z archive. The action name reads as a noun here (\"during the compress\"), so phrase it naturally for this language. Plain text, a raw errors.* string (no ICU).",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -2315,6 +2412,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.readError.title.compress": "Couldn’t compress",
+  "@errors.write.readError.title.compress": {
+    "description": "Title of the compress error dialog when reading an item to compress didn't work. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.readError.message": {
     "description": "Body of the copy/move/delete error dialog when reading the source failed. Plain text. Uses a contraction (\"Couldn't\").",
     "screenshot": "transfer-error-read_error.png"
@@ -2348,6 +2451,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.writeError.title.compress": "Couldn’t compress",
+  "@errors.write.writeError.title.compress": {
+    "description": "Title of the compress error dialog when writing the new archive (zip or 7z) didn't work. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.writeError.message": {
     "description": "Body of the copy/move/delete error dialog when writing to the destination failed. Plain text. Uses a contraction (\"Couldn't\").",
     "screenshot": "transfer-error-write_error.png"
@@ -2371,38 +2480,49 @@
     "description": "Recovery suggestion when the filename is too long for the destination. Plain text.",
     "screenshot": "transfer-error-name_too_long.png"
   },
-  "errors.write.archiveEntryNameRefused.title": "This name can’t go in a zip",
+  "errors.write.archiveEntryNameRefused.title": "This name can’t go in an archive",
   "@errors.write.archiveEntryNameRefused.title": {
-    "description": "Title of the compress error dialog when one of the selected files has a name that a zip can't hold safely. Cmdr refuses before compressing anything. Plain text. This is a raw errors.* string (no ICU).",
+    "description": "Title of the compress error dialog when one of the selected files has a name that an archive (the zip or 7z being made) can't hold safely. Cmdr refuses before compressing anything. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_name_refused.png"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} has a name that points outside the zip once a backslash counts as a folder separator, which is how zip tools read it. Opening the zip would hide it, and some tools would put it outside the folder they extract to.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} has a name that points outside the archive once a backslash counts as a folder separator, which is how archive tools read it. Opening the archive would hide it, and some tools would put it outside the folder they extract to.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "description": "Body of that dialog when the name contains '..' as a path part once backslashes read as separators (a macOS file named ..\\notes.txt reads as ../notes.txt inside a zip). Plain text, raw errors.* string (no ICU): keep {entry} spelled exactly.",
+    "description": "Body of that dialog when the name contains '..' as a path part once backslashes read as separators (a macOS file named ..\\notes.txt reads as ../notes.txt inside an archive). Plain text, raw errors.* string (no ICU): keep {entry} spelled exactly.",
     "placeholders": {
       "entry": {
-        "description": "The file's path inside the zip as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
+        "description": "The file's path inside the archive as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
       }
     },
     "screenshot": "transfer-error-archive_entry_name_refused.png"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} sits inside more folders than a zip can safely hold, so opening the zip would hide it.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} sits inside more folders than an archive can safely hold, so opening the archive would hide it.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
     "description": "Body of that dialog when the file is nested more than 256 folders deep. Plain text, raw errors.* string (no ICU): keep {entry} spelled exactly.",
     "placeholders": {
       "entry": {
-        "description": "The file's path inside the zip as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
+        "description": "The file's path inside the archive as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
       }
     },
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} has a name that turns into nothing inside a zip, so opening the zip would hide it.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} has a longer path than an archive can hold.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "description": "Body of that dialog when the file's path inside the archive (its folders plus its name) is over about 65,000 characters, which is all a zip can hold and all Cmdr reads from a 7z. Plain text, raw errors.* string (no ICU): keep {entry} spelled exactly.",
+    "placeholders": {
+      "entry": {
+        "description": "The file's path inside the archive as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} has a name that turns into nothing inside an archive, so opening the archive would hide it.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
     "description": "Body of that dialog when the name is made only of separators and dots once backslashes read as separators. Plain text, raw errors.* string (no ICU): keep {entry} spelled exactly.",
     "placeholders": {
       "entry": {
-        "description": "The file's path inside the zip as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
+        "description": "The file's path inside the archive as Cmdr would have written it, for example folder/..\\notes.txt. Inserted verbatim. Do not translate or reformat it."
       }
     },
     "screenshot": "error-message-example.png",
@@ -2413,23 +2533,23 @@
     "description": "Recovery suggestion for any of those three bodies. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_name_refused.png"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Two items would share one name in the zip",
+  "errors.write.archiveEntryNamesCollide.title": "Two items would share one name in the archive",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "description": "Title of the compress error dialog when two of the files being compressed would end up at the same place inside the zip, so one would hide the other. Cmdr refuses before compressing anything. Plain text. This is a raw errors.* string (no ICU).",
+    "description": "Title of the compress error dialog when two of the files being compressed would end up at the same place inside the archive (the zip or 7z being made), so one would hide the other. Cmdr refuses before compressing anything. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_names_collide.png"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} and {other} would both claim {archivePath} inside the zip, because zip tools read a backslash as a folder separator. Opening the zip would show only one of them.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} and {other} would both claim {archivePath} inside the archive, because archive tools read a backslash as a folder separator. Opening the archive would show only one of them.",
   "@errors.write.archiveEntryNamesCollide.message": {
     "description": "Body of that dialog. The usual cause is a macOS file whose name holds a backslash (a\\b.txt) next to a real folder path (a/b.txt). Plain text, raw errors.* string (no ICU): keep {entry}, {other}, and {archivePath} spelled exactly, and reorder them freely.",
     "placeholders": {
       "entry": {
-        "description": "One of the two files, as its path inside the zip. Inserted verbatim. Do not translate or reformat it."
+        "description": "One of the two files, as its path inside the archive. Inserted verbatim. Do not translate or reformat it."
       },
       "other": {
-        "description": "The other file, as its path inside the zip. Inserted verbatim. Do not translate or reformat it."
+        "description": "The other file, as its path inside the archive. Inserted verbatim. Do not translate or reformat it."
       },
       "archivePath": {
-        "description": "The one path inside the zip both would take. Inserted verbatim. Do not translate or reformat it."
+        "description": "The one path inside the archive both would take. Inserted verbatim. Do not translate or reformat it."
       }
     },
     "screenshot": "transfer-error-archive_entry_names_collide.png"
@@ -2438,6 +2558,54 @@
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "description": "Recovery suggestion for that dialog. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-archive_entry_names_collide.png"
+  },
+  "errors.write.archiveTooBigToOpen.title": "This is too much for one archive",
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr can only open archives that hold fewer than {max} items, folders included, so it couldn’t open this one.",
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "The paths of the selected items (their folders and names) add up to more than {max}, the most Cmdr can open in one archive.",
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Listing what’s in this 7z would take more than {max} of memory, the most Cmdr uses for that.",
+  "errors.write.archiveTooBigToOpen.suggestion": "Select fewer items at a time, and make more than one archive.",
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Make a zip instead, which doesn’t have this limit, or select fewer items at a time.",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "description": "Title of the compress error dialog when the selected items are too many for one archive (a zip or a 7z): Cmdr could make it, but couldn’t open it afterwards. Cmdr refuses before compressing anything. “Archive” covers both formats. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-archive_too_big_to_open.png"
+  },
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "description": "Body of that dialog when the selection holds too many items. Cmdr checks this before it starts, so the archive was never made. Plain text, raw errors.* string (no ICU): keep {max} spelled exactly.",
+    "placeholders": {
+      "max": {
+        "description": "The limit, a whole number already formatted for the reader’s language, always 2,000,000 today. The archive has to hold FEWER than this."
+      }
+    },
+    "screenshot": "transfer-error-archive_too_big_to_open.png"
+  },
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "description": "Body of that dialog when the text of all the items’ paths inside the archive (each item’s folders plus its name) is too much together. Rare: it takes very long names or very deep folders. It’s about the names, NOT the size of the files. Raw errors.* string (no ICU): keep {max} spelled exactly.",
+    "placeholders": {
+      "max": {
+        "description": "The limit, a size already formatted with its unit, for example 256 MB. May carry color markup. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "description": "Body of that dialog, for a 7z only, when reading the 7z’s list of files would take too much memory. 7z is a file format’s name: keep it. Raw errors.* string (no ICU): keep {max} spelled exactly.",
+    "placeholders": {
+      "max": {
+        "description": "The most memory Cmdr uses to read the list, already formatted with its unit, for example 1 GB. May carry color markup. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "description": "Recovery suggestion for the first two of those bodies (too many items, or too much path text): split the selection, and make several archives instead of one. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-archive_too_big_to_open.png"
+  },
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "description": "Recovery suggestion for errors.write.archiveTooBigToOpen.message.listMemory alone, the limit only a 7z has: the same items fit in a zip. Or the person selects fewer of them, as in errors.write.archiveTooBigToOpen.suggestion. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "errors.write.archiveDuplicateEntryName.title": "This zip holds two items with the same name",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -2553,7 +2721,8 @@
     "placeholders": {
       "count": "how many top-level items the OS turned down, a raw number that picks the plural branch and shows as # (for example 7)"
     },
-    "screenshot": "transfer-error-trash_refused.png"
+    "screenshot": "transfer-error-trash_refused.png",
+    "screenshotLinux": "linux/transfer-error-trash_refused.png"
   },
   "errors.write.trashRefused.message.locked": "{count, plural, one {macOS won’t move locked items, so # item stayed where it was.} other {macOS won’t move locked items, so # items stayed where they were.}}",
   "errors.write.trashRefused.message.folderNotWritable": "{count, plural, one {Cmdr isn’t allowed to change the folder holding # item, so it stayed where it was.} other {Cmdr isn’t allowed to change the folder holding # items, so they stayed where they were.}}",
@@ -2584,6 +2753,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {The Recycle Bin can’t take # item because of its name, so it stayed where it was.} other {The Recycle Bin can’t take # items because of their names, so they stayed where they were.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "description": "Explanation when Windows’ Recycle Bin can’t take the items because of how they’re named: Windows reads a name ending in a period or a space, or one it reserves for itself (“aux”, “con.txt”), as another file’s name, so Cmdr leaves the items alone. Only Windows shows it, so use Windows’ own name for the Recycle Bin in your language. Two surfaces share it: the error panel below, when nothing at all could go to the Recycle Bin, and a brief warning toast when some items went and these ones stayed behind. So it has to stand alone as one sentence. Plain text, raw errors.* string with a plural block. Each sentence is a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it for your language). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It has to read right whether all of the items stayed or only some, so it never says \"of the items you picked\" or \"the rest\".",
+    "placeholders": {
+      "count": "how many top-level items stayed, a raw number that picks the plural branch and shows as # (for example 7)"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Another app has # item open, so it stayed where it was.} other {Another app has # items open, so they stayed where they were.}}",
   "@errors.write.trashRefused.message.inUse": {
     "description": "Explanation when another program holds the items open in a way that stops them from moving to the trash (on Windows, the Recycle Bin), so they stayed where they were. Only Windows reports this today. Two surfaces share it: the error panel below, when nothing at all could go to the trash, and a brief warning toast when some items went and these ones stayed behind. So it has to stand alone as one sentence. Plain text, raw errors.* string with a plural block. Each sentence is a plural block on {count}: write one whole sentence per plural category your language uses, with # where the number goes (Cmdr formats it for your language). A CLDR \"one\" isn't \"exactly one\" in every language (Russian \"one\" also covers 21), so keep # in each branch. It has to read right whether the OS turned down all of the items or only some, so it never says \"of the items you picked\" or \"the rest\". \"app\" means any other program on this computer, not Cmdr.",
@@ -2605,7 +2783,8 @@
   "errors.write.trashRefused.suggestion.notPermitted": "{platform, select, macos {The items may sit somewhere macOS keeps to itself. Finder can sometimes still move them, since it can ask for your password.} windows {The items may sit somewhere Windows keeps to itself. File Explorer can sometimes still move them, since it can ask for administrator permission.} other {The items may sit somewhere only an administrator can change. Check the folder’s permissions, or ask whoever manages this computer.}}",
   "@errors.write.trashRefused.suggestion.notPermitted": {
     "description": "Recovery suggestion for a permission-shaped trash refusal that Cmdr couldn't pin on anything more specific (a Locked item, an unchangeable folder, and the other known causes have their own suggestions). Plain text. Deliberately does NOT say \"try again\": retrying cannot change a permission refusal. \"somewhere macOS keeps to itself\" (and Windows, in its branch) means a location behind the operating system's own protection; keep it plain rather than naming an OS feature. The second sentence points at the OS's file manager because it can ask for the user's password or for administrator permission to move an item, which Cmdr can't: Finder in the macOS branch (use whatever your locale's macOS calls it), File Explorer in the Windows branch (Windows' own name for it in your language). The Linux branch points at the folder's permissions instead. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-trash_refused.png"
+    "screenshot": "transfer-error-trash_refused.png",
+    "screenshotLinux": "linux/transfer-error-trash_refused.png"
   },
   "errors.write.trashRefused.suggestion.locked": "To move them, unlock them first in Finder: Get Info, then uncheck Locked.",
   "errors.write.trashRefused.suggestion.folderNotWritable": "{platform, select, macos {To move them, you need permission to change their folder. Finder shows who can in the folder’s Get Info, under Sharing & Permissions.} windows {To move them, you need permission to change their folder. File Explorer shows who can in the folder’s Properties, under Security.} other {To move them, you need permission to change their folder. Your file manager shows who can in the folder’s properties, under Permissions.}}",
@@ -2647,6 +2826,21 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Some places have no Recycle Bin of their own, including cloud folders and most network drives. You can still delete the items with the Delete permanently command.} other {Some places have no trash of their own, including cloud folders and most network drives. You can still delete the items with the Delete permanently command.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "description": "The keyless sibling of errors.write.trashRefused.suggestion.noTrashForVolumeWithKey, shown when no key runs Delete permanently (the user removed it), so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr’s command as the command palette and the menu show it (commands.fileDeletePermanently.label); use the same name. The Windows branch names the Recycle Bin, Windows' own name for it. The screenshot shows the macOS wording.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows takes a name that ends in a period or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them permanently with {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "description": "Recovery suggestion under errors.write.trashRefused.message.nameNotRecyclable, shown only on Windows. Plain text. The first sentence says why the name is the trouble: Windows reads such a name as a different one (“takes … for something else” means “mistakes it for”, never “accepts”). “aux” is one of the names Windows reserves; keep it as it is. Then it offers the two ways through: renaming, or deleting permanently by the key that does it. When no key runs Delete permanently, the suggestion reads \"errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey\" instead.",
+    "placeholders": {
+      "deletePermanentlyKey": "the key that runs Delete permanently right now, e.g. \"⇧F8\" on macOS or \"Shift+F8\" on Windows and Linux; do NOT translate the glyphs or key names"
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows takes a name that ends in a period or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them with the Delete permanently command.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "description": "The keyless sibling of errors.write.trashRefused.suggestion.nameNotRecyclableWithKey, shown on Windows when no key runs Delete permanently (the user removed it), so it names the command instead of a key; keep the two worded alike. Plain text. \"Delete permanently\" is the name of Cmdr’s command as the command palette and the menu show it (commands.fileDeletePermanently.label); use the same name.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -2737,6 +2931,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.ioError.message.other": "Something went wrong with one of the items.",
+  "@errors.write.ioError.message.other": {
+    "description": "Body of the error dialog for a generic read or write problem. An item can be a file, a folder, or a link. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.ioError.message.copy": "Couldn’t copy the file.",
   "errors.write.ioError.message.move": "Couldn’t move the file.",
   "errors.write.ioError.message.delete": "Couldn’t delete the file.",
@@ -2761,6 +2961,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.ioError.title.compress": "Couldn’t compress",
+  "@errors.write.ioError.title.compress": {
+    "description": "Title of the compress error dialog for a generic read or write problem. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.ioError.message.copy": {
     "description": "Body of the copy/move/delete error dialog for a generic I/O failure with a recognized variant (copy variant). Plain text. Uses a contraction (\"Couldn't\"). This is a raw errors.* string (no ICU), so phrase the copy action naturally for this language.",
     "screenshot": "transfer-error-io_error.png"
@@ -2775,11 +2981,23 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.ioError.message.compress": "Couldn’t create the archive.",
+  "@errors.write.ioError.message.compress": {
+    "description": "Body of the compress error dialog for a generic read or write problem. The archive is the new zip or 7z. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.ioError.suggestion": {
     "description": "Recovery suggestion for a generic I/O failure. Plain text. \"technical details below\" refers to an expandable section in the same dialog.",
     "screenshot": "transfer-error-io_error.png"
   },
   "errors.write.permissionDenied.title": "Couldn’t access this location",
+  "errors.write.permissionDenied.message.other": "You don’t have permission to do this here.",
+  "@errors.write.permissionDenied.message.other": {
+    "description": "Body of the error dialog when the system refused to let Cmdr read or change an item, so name neither. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags) and for a compress that couldn't read an item, so name no operation. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.permissionDenied.message.copy": "You don’t have permission to copy files here.",
   "errors.write.permissionDenied.message.move": "You don’t have permission to move files here.",
   "errors.write.permissionDenied.message.delete": "You don’t have permission to delete files here.",
@@ -2802,7 +3020,8 @@
   "errors.write.permissionDenied.suggestion.delete": "{platform, select, macos {Check that you have write access to the parent folder. The file may be locked. Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {Check that you have write access to the parent folder. The file may be read-only: in File Explorer, open its Properties, clear “Read-only”, and try again.} other {Check that you have write access to the parent folder. The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.permissionDenied.suggestion.delete": {
     "description": "Recovery suggestion for a permission failure during delete/trash. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write the menu path with your locale's Finder wording, and \"Finder\" as your locale's macOS calls it. The Windows branch quotes File Explorer's Properties and its \"Read-only\" attribute: use the names your language's Windows shows. The Linux branch keeps chmod, a command, as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-permission_denied.png"
+    "screenshot": "transfer-error-permission_denied.png",
+    "screenshotLinux": "linux/transfer-error-permission_denied.png"
   },
   "errors.write.permissionDenied.suggestion.default": "Check that you have write access to the destination folder. You may need to unlock the device or change folder permissions.",
   "errors.write.permissionDenied.message.named": "{platform, select, macos {Your macOS user can’t change {folder}.} windows {Your Windows account can’t change {folder}.} other {Your user account can’t change {folder}.}}",
@@ -2838,7 +3057,8 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS protects this one itself, so administrator rights won’t change it. The item may be locked: select it in Finder, choose Get Info, and uncheck Locked.} windows {Windows protects this one itself, so administrator rights alone won’t change it. System files usually belong to Windows and are best left alone.} other {The system protects this one itself, so administrator rights won’t change it. The item may carry a protection flag that has to be cleared first.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "description": "Recovery suggestion when the OS itself refused (EPERM; on macOS, System Integrity Protection, a privacy protection, or a locked item), so administrator rights would change nothing. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write them with your locale's Finder wording. \"macOS\" and \"Windows\" are product names and stay as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-source_not_removed.png"
+    "screenshot": "transfer-error-source_not_removed.png",
+    "screenshotLinux": "linux/transfer-error-source_not_removed.png"
   },
   "@errors.write.permissionDenied.title": {
     "description": "Title of the copy/move/delete error dialog when the user lacks permission at the target location. Plain text. Uses a contraction (\"Couldn't\").",
@@ -2857,6 +3077,12 @@
   "@errors.write.permissionDenied.message.delete": {
     "description": "Body of the copy/move/delete error dialog when the user lacks permission (delete variant). Plain text. Uses a contraction (\"don't\"). This is a raw errors.* string (no ICU), so phrase the delete action naturally for this language.",
     "screenshot": "transfer-error-permission_denied.png"
+  },
+  "errors.write.permissionDenied.message.compress": "You don’t have permission to create an archive here.",
+  "@errors.write.permissionDenied.message.compress": {
+    "description": "Body of the compress error dialog when the system refused access. The archive is the new zip or 7z. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
   "@errors.write.permissionDenied.suggestion.default": {
     "description": "Recovery suggestion for a permission failure during copy/move (the non-delete case). Plain text.",
@@ -3029,7 +3255,8 @@
   "errors.write.fileLocked.suggestion": "{platform, select, macos {Unlock it in Finder (Get Info > uncheck Locked) and try again.} windows {The file may be read-only. In File Explorer, open its Properties, clear “Read-only”, and try again.} other {The file may be protected. Check its permissions (e.g. via chmod or your file manager) and try again.}}",
   "@errors.write.fileLocked.suggestion": {
     "description": "Recovery suggestion for a locked or read-only file. Plain text. In the macOS branch, Apple localizes both \"Get Info\" (the Finder menu command) and \"Locked\" (the checkbox in its Info window), so write the menu path with your locale's Finder wording, and \"Finder\" as your locale's macOS calls it. The Windows branch quotes File Explorer's Properties and its \"Read-only\" attribute: use the names your language's Windows shows. The Linux branch keeps chmod, a command, as-is. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-file_locked.png"
+    "screenshot": "transfer-error-file_locked.png",
+    "screenshotLinux": "linux/transfer-error-file_locked.png"
   },
   "@errors.write.fileLocked.title": {
     "description": "Title of the delete error dialog when the file is locked. Plain text.",
@@ -3104,6 +3331,41 @@
     },
     "screenshot": "transfer-error-archive_missing_part.png"
   },
+  "errors.write.archiveTooLarge.title": "This archive is too large to read",
+  "errors.write.archiveTooLarge.message": "It holds so many items, or takes so much memory to read, that Cmdr stopped before it could slow your computer down. The archive itself may be fine.",
+  "errors.write.archiveTooLarge.suggestion": "Try unpacking it with another app.",
+  "@errors.write.archiveTooLarge.title": {
+    "description": "Title of the copy/move error dialog when files are being copied out of an archive (like a .zip, .7z, or .tar.gz) that is past the limits Cmdr sets on one archive. The copy’s twin of errors.listing.archiveTooLarge.title. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-archive_too_large.png"
+  },
+  "@errors.write.archiveTooLarge.message": {
+    "description": "Body of that dialog. The same words as errors.listing.archiveTooLarge.explanation: say why Cmdr stopped, and that the archive may not be damaged, so nobody goes looking for a fresh copy. “It” is the archive. Plain text, raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-archive_too_large.png"
+  },
+  "@errors.write.archiveTooLarge.suggestion": {
+    "description": "Recovery suggestion for that dialog: another app may be able to unpack (extract) the archive. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-archive_too_large.png"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "This archive is too large to open here",
+  "errors.write.nestedArchiveTooLarge.message": "{path} is packed inside another archive, so Cmdr unpacks it before reading what’s inside, and it’s bigger than the room Cmdr sets aside for that on your disk.",
+  "errors.write.nestedArchiveTooLarge.suggestion": "Copy it out of the outer archive to a folder, then copy what you need from that copy.",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "description": "Title of the copy/move error dialog when files are being copied out of an archive that is itself packed inside another archive, and it’s too large for Cmdr to unpack. The same words as errors.listing.nestedArchiveTooLarge.title. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-nested_archive_too_large.png"
+  },
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "description": "Body of that dialog. Close to errors.listing.nestedArchiveTooLarge.explanation, but it names the inner archive. Plain text, raw errors.* string (no ICU): keep {path} spelled exactly.",
+    "placeholders": {
+      "path": {
+        "description": "The inner archive’s full path, which runs through the outer one, for example /Users/me/outer.zip/inner.zip. Inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "transfer-error-nested_archive_too_large.png"
+  },
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "description": "Recovery suggestion for that dialog: first copy the inner archive itself out to an ordinary folder, then copy files out of that copy. Plain text. This is a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-nested_archive_too_large.png"
+  },
   "errors.write.archiveEntryDamaged.title": "A file in this archive is damaged",
   "errors.write.archiveEntryDamaged.message": "Cmdr couldn’t unpack “{path}”, because its data inside the archive is damaged.",
   "errors.write.archiveEntryDamaged.suggestion": "Trying again won’t change it. Get a fresh copy of the archive: download it again, or ask whoever sent it for a new one. A download that was cut short is the usual cause.",
@@ -3163,6 +3425,26 @@
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "description": "Recovery suggestion for the same dialog. Plain text. \"Storage provider’s console\" means the provider's website or admin tool (for example the AWS console). \"Another S3 tool\" means any other program that talks to S3-compatible storage (for example the AWS command-line tool), which can name those items where Cmdr can't. Keep \"S3\" as is.",
     "screenshot": "transfer-error-folder_holds_unlisted_items.png"
+  },
+  "errors.write.noOverwriteGuard.title": "This server can’t protect existing files",
+  "errors.write.noOverwriteGuard.message": "The server can’t promise that a new file leaves an existing one alone, so Cmdr didn’t put one at {path}. Nothing there changed.",
+  "errors.write.noOverwriteGuard.suggestion": "Pick another destination, or ask whoever runs the server to support the WebDAV MOVE method with its Overwrite header.",
+  "@errors.write.noOverwriteGuard.title": {
+    "description": "Title of the error dialog when a copy or move to a WebDAV server stopped because the server has no safe way to add a file: it can't be trusted to refuse when the name is already taken. Plain text. \"Protect\" means keep from being replaced, not encryption or permissions.",
+    "screenshot": "transfer-error-no_overwrite_guard.png"
+  },
+  "@errors.write.noOverwriteGuard.message": {
+    "description": "Body of the same dialog. Plain text. Says which file Cmdr left out and why: this server might replace a file that someone else saves under the same name at the same moment, so Cmdr stopped before that could happen. \"Nothing there changed\": whatever is at that path is as it was.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the new file would have had on the server, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "transfer-error-no_overwrite_guard.png"
+  },
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "description": "Recovery suggestion for the same dialog. Plain text. Two ways forward: copy or move to a different place, or have the server's administrator change its setup. \"MOVE\" is the name of a WebDAV request and \"Overwrite\" the name of its header: technical names the administrator searches for, so keep WebDAV, MOVE, and Overwrite exactly as they are.",
+    "screenshot": "transfer-error-no_overwrite_guard.png"
   },
   "errors.write.cantTellIfSameFile.title": "This might be the file you’re copying",
   "errors.write.cantTellIfSameFile.message": "{platform, select, windows {This drive doesn’t say whether {path} is the very file you’re copying, reached another way. Replacing it could have erased your original, so Cmdr stopped the copy here and left that file as it was.} other {This drive doesn’t say whether {path} is the very file you’re copying, reached another way. Replacing it could have erased your original, so Cmdr stopped the copy here and left that file as it was.}}",
@@ -3322,7 +3604,8 @@
   "errors.write.homeFolderMove.message.isHome": "{platform, select, macos {Hey, your home folder lives right where it is. Move it, and your Mac will look for you in the wrong place next time you log in.} windows {Hey, your user folder lives right where it is. Move it, and Windows will look for you in the wrong place next time you sign in.} other {Hey, your home folder lives right where it is. Move it, and your computer will look for you in the wrong place next time you log in.}}",
   "@errors.write.homeFolderMove.message.isHome": {
     "description": "First part of the message when the user tries to move their own home folder. Cmdr refuses, so nothing moved. Plain text. \"Hey\" opens the sentence as a greeting, addressing the user directly. \"Look for you\" means the OS looks for the user's account files at the old location, so logging in would break (the Windows branch says \"sign in\", as Windows does). \"Home folder\" (the macOS and Linux branches) is the user's personal folder, named as macOS and the Linux file managers name it (Finder shows it under the user's name); the Windows branch says \"user folder\", Windows' name for the same folder under C:\\Users, so use the word your language's Windows uses for it. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-move.png"
+    "screenshot": "transfer-error-home_folder-move.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-move.png"
   },
   "errors.write.homeFolderMove.message.holdsHome": "{platform, select, macos {You can’t move <code>{path}</code> because your home folder is in there, and your Mac expects to find it right where it is.} windows {You can’t move <code>{path}</code> because your user folder is in there, and Windows expects to find it right where it is.} other {You can’t move <code>{path}</code> because your home folder is in there, and your computer expects to find it right where it is.}}",
   "@errors.write.homeFolderMove.message.holdsHome": {
@@ -3338,7 +3621,8 @@
   "errors.write.homeFolderMove.suggestion.isHome": "{platform, select, macos {If you want your files somewhere else, go in there, pick what you need, and move that. Your Mac will thank you.} windows {If you want your files somewhere else, go in there, pick what you need, and move that. Your PC will thank you.} other {If you want your files somewhere else, go in there, pick what you need, and move that. Your computer will thank you.}}",
   "@errors.write.homeFolderMove.suggestion.isHome": {
     "description": "Second part of the message when the user tries to move their own home folder, right after errors.write.homeFolderMove.message.isHome. Plain text. Tells them to open the home folder and move the files they want from inside it instead. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-move.png"
+    "screenshot": "transfer-error-home_folder-move.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-move.png"
   },
   "errors.write.homeFolderMove.suggestion.holdsHome": "If you want to move some files, be a bit more specific and pick them from inside.",
   "errors.write.homeFolderRename.title": "{platform, select, windows {Please don’t rename your user folder} other {Please don’t rename your home folder}}",
@@ -3349,7 +3633,8 @@
   "errors.write.homeFolderRename.message.isHome": "{platform, select, macos {Hey, your Mac knows your home folder by this name. Rename it, and it won’t find you next time you log in.} windows {Hey, Windows knows your user folder by this name. Rename it, and it won’t find you next time you sign in.} other {Hey, your computer knows your home folder by this name. Rename it, and it won’t find you next time you log in.}}",
   "@errors.write.homeFolderRename.message.isHome": {
     "description": "First part of the message when the user tries to rename their own home folder. Cmdr refuses, so nothing changed. Plain text. \"Hey\" opens the sentence as a greeting, addressing the user directly. \"Won't find you\" means the OS looks for the user's account files under the old name, so logging in would break (the Windows branch says \"sign in\", as Windows does). \"Home folder\" (the macOS and Linux branches) is the user's personal folder, named as macOS and the Linux file managers name it (Finder shows it under the user's name); the Windows branch says \"user folder\", Windows' name for the same folder under C:\\Users, so use the word your language's Windows uses for it. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-home_folder-rename.png"
+    "screenshot": "transfer-error-home_folder-rename.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-rename.png"
   },
   "errors.write.homeFolderRename.message.holdsHome": "{platform, select, macos {You can’t rename <code>{path}</code> because your home folder is in there, and your Mac expects to find it at this exact path.} windows {You can’t rename <code>{path}</code> because your user folder is in there, and Windows expects to find it at this exact path.} other {You can’t rename <code>{path}</code> because your home folder is in there, and your computer expects to find it at this exact path.}}",
   "@errors.write.homeFolderRename.message.holdsHome": {
@@ -3368,7 +3653,8 @@
     "placeholders": {
       "renameKey": "the key that runs Cmdr’s rename command right now, e.g. \"F2\"; the user can rebind it. A key glyph or key name, never a word."
     },
-    "screenshot": "transfer-error-home_folder-rename.png"
+    "screenshot": "transfer-error-home_folder-rename.png",
+    "screenshotLinux": "linux/transfer-error-home_folder-rename.png"
   },
   "errors.write.homeFolderRename.suggestion.isHomeWithoutKey": "{platform, select, macos {If you really need a new name, macOS has a careful way to do it in Users & Groups. It’s not a quick rename, though.} windows {Windows has no safe built-in way to rename it, so it’s best left as it is.} other {If you really need a new name, an administrator can do it carefully with usermod, signed in as another user. It’s not a quick rename, though.}}",
   "@errors.write.homeFolderRename.suggestion.isHomeWithoutKey": {
@@ -3405,12 +3691,33 @@
     "description": "Recovery suggestion when the source file was replaced, or grew or shrank, mid-copy: running the copy again copies the version that is there now. Plain text.",
     "screenshot": "transfer-error-source_changed.png"
   },
+  "errors.write.sourceChangedInCompress.title": "A file changed during the compress",
+  "@errors.write.sourceChangedInCompress.title": {
+    "description": "Title of the compress error dialog when one of the files being packed into an archive (a zip or 7z file) grew, shrank, or was replaced while Cmdr was reading it, like a log still being written or a download still finishing. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-source_changed-compress.png"
+  },
+  "errors.write.sourceChangedInCompress.message": "The file at {path} changed while Cmdr was compressing it, so Cmdr saved no archive. Your files stay where they were.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "description": "Body of the same dialog. Names the one file that changed, out of possibly many being compressed. Cmdr stopped, so there's no new archive at the destination, and an older archive with that name is untouched. \"Your files stay where they were\" is about the files being compressed: it matters when the person asked Cmdr to move them into the archive, which would have removed them afterwards. \"Cmdr\" is the product name. Plain text, a raw errors.* string (no ICU).",
+    "placeholders": {
+      "path": {
+        "description": "The full path of the file that changed, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "transfer-error-source_changed-compress.png"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "If another app is still writing to the file, as with a download or a log, wait until that app is done, or leave the file out. Then try again.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "description": "Recovery suggestion for the same dialog. “That app is done” means it stopped writing to the file (the download is complete, say). \"Leave the file out\" means compressing the other files without this one, for a log that never stops growing. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "transfer-error-source_changed-compress.png"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr didn’t replace this file",
   "errors.write.landingNotRecorded.message": "Cmdr couldn’t save its note about replacing {path}, so it left the file where it was. Nothing there changed.",
   "errors.write.landingNotRecorded.suggestion": "{platform, select, macos {Try again. If it keeps happening, check that your Mac’s disk has free space, then restart Cmdr.} windows {Try again. If it keeps happening, check that your PC has free space, then restart Cmdr.} other {Try again. If it keeps happening, check that your computer’s disk has free space, then restart Cmdr.}}",
   "@errors.write.landingNotRecorded.suggestion": {
     "description": "Recovery suggestion when Cmdr couldn't save its note about a replace: try the same copy or move again, and if it keeps happening, free up space on this computer's disk (where the note is saved) and restart Cmdr. \"Cmdr\" is the product name. Plain text. The screenshot shows the macOS wording.",
-    "screenshot": "transfer-error-landing_not_recorded.png"
+    "screenshot": "transfer-error-landing_not_recorded.png",
+    "screenshotLinux": "linux/transfer-error-landing_not_recorded.png"
   },
   "@errors.write.landingNotRecorded.title": {
     "description": "Title of the copy/move error dialog when Cmdr was about to replace an existing file with the newly copied one and stopped first, because it couldn't save the small safety note it keeps on this computer (the note that lets it finish the replace after a crash). Nothing was replaced. Plain text.",
@@ -3443,7 +3750,8 @@
   },
   "@errors.write.linksNotSupported.suggestion": {
     "description": "Recovery suggestion when the destination can't store a symbolic link: copy to a drive whose file system holds links (APFS or Mac OS Extended on a Mac, a Linux file system like ext4 elsewhere), or leave the link out. On Windows the destination is a FAT or exFAT drive or a share, so it suggests an NTFS drive. \"APFS\", \"ext4\", and \"NTFS\" are file system names; keep them. \"Mac OS Extended\" is a format Apple localizes in Disk Utility (the `mac-os-extended` concept holds each language's name): use Apple's name in your language. \"Cmdr\" is the product name. Plain text.",
-    "screenshot": "transfer-error-links_not_supported.png"
+    "screenshot": "transfer-error-links_not_supported.png",
+    "screenshotLinux": "linux/transfer-error-links_not_supported.png"
   },
   "errors.write.linksNeedDeveloperMode.title": "Turn on Developer Mode to copy links",
   "errors.write.linksNeedDeveloperMode.message": "Windows lets apps make symbolic links only with Developer Mode on, so Cmdr didn’t put the link at {path}. Nothing there changed.",
@@ -3470,8 +3778,7 @@
   "errors.write.holdsProtected.suggestion": "Move it yourself, or ask the agent again and say yes when Cmdr asks.",
   "@errors.write.holdsProtected.title": {
     "description": "Title of the move error dialog when an AI agent's move was stopped before anything moved, because the folder holds private data (passwords, keys, a browser profile), and moving a folder on one drive carries everything inside it along. Only an agent's move can stop this way; a person's own move never does. Plain text.",
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-holds_protected.png"
   },
   "@errors.write.holdsProtected.message": {
     "description": "Body of the move error dialog when an AI agent's move stopped before anything moved, because it would carry private data (keys, saved logins, a browser profile) along with a folder. \"An agent\" is an AI assistant acting for the person; keep it generic. \"Your yes\" means the person approving the move when Cmdr asks. \"Cmdr\" is the product name. Plain text.",
@@ -3480,21 +3787,18 @@
         "description": "The full path of the private item inside the folder, or of where it would have landed, inserted verbatim. Do not translate or reformat it."
       }
     },
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-holds_protected.png"
   },
   "@errors.write.holdsProtected.suggestion": {
     "description": "Recovery suggestion when an AI agent's move was stopped because it would carry private data along: the person can move it themselves, or ask the agent again and approve the move when Cmdr asks. \"The agent\" is an AI assistant; \"Cmdr\" is the product name. Plain text.",
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-holds_protected.png"
   },
   "errors.write.landsProtected.title": "This move would put something where it shouldn’t go",
   "errors.write.landsProtected.message": "Moving this would put something in {path}, where programs start by themselves or private data sits. An agent can’t put it there without your yes, so nothing moved.",
   "errors.write.landsProtected.suggestion": "Move it yourself, or ask the agent again and say yes when Cmdr asks.",
   "@errors.write.landsProtected.title": {
     "description": "Title of the move error dialog when an AI agent's move was stopped before anything moved, because it would put something into a folder that's already there and that programs start from by themselves (like a Git repository's hooks or launch agents), or that holds private data, and nobody approved that. Only an agent's move can stop this way. Plain text.",
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-lands_protected.png"
   },
   "@errors.write.landsProtected.message": {
     "description": "Body of the move error dialog when an AI agent's move stopped before anything moved, because it would land something in a place programs start from by themselves, or among private data. \"An agent\" is an AI assistant acting for the person; keep it generic. \"Your yes\" means the person approving the move when Cmdr asks. \"Cmdr\" is the product name. Plain text.",
@@ -3503,13 +3807,31 @@
         "description": "The full path where something would have landed, inserted verbatim. Do not translate or reformat it."
       }
     },
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-lands_protected.png"
   },
   "@errors.write.landsProtected.suggestion": {
     "description": "Recovery suggestion when an AI agent's move was stopped because it would land something where programs start or private data sits: the person can move it themselves, or ask the agent again and approve the move when Cmdr asks. \"The agent\" is an AI assistant; \"Cmdr\" is the product name. Plain text.",
-    "screenshot": "error-message-example.png",
-    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+    "screenshot": "transfer-error-lands_protected.png"
+  },
+  "errors.write.sharesItsName.title": "Two items here have the same name",
+  "errors.write.sharesItsName.message": "This folder has two items called “{name}”. The names look the same but are stored differently, and only one of the two opens from here. Cmdr can’t tell which one you picked, so nothing changed.",
+  "errors.write.sharesItsName.suggestion": "If this is a network share, connect to it directly in Cmdr to reach both items, or rename one of them on the server.",
+  "@errors.write.sharesItsName.title": {
+    "description": "Title of the dialog shown when Cmdr stops a delete, trash, move, rename, copy, or compress before it starts, because the folder holds two items (files or folders) whose names look exactly alike. Plain text.",
+    "screenshot": "transfer-error-shares_its_name.png"
+  },
+  "@errors.write.sharesItsName.message": {
+    "description": "Body of the same dialog, also shown alone as one line under a name field or in a brief toast, so it has to make sense without the title. The two names use the same visible letters, but the computer stores an accented letter (or a Korean or Japanese one) in two ways, so they're two different items. macOS always opens the same one of them, whichever row the person picked, so Cmdr stopped. \"Opens from here\" means: over the connection or drive the person is using now. \"Nothing changed\": no item was deleted, moved, renamed, or copied. Plain text.",
+    "placeholders": {
+      "name": {
+        "description": "The name both items show, like café.txt, inserted verbatim. It can be a file or a folder. Keep it in your language's quotation marks."
+      }
+    },
+    "screenshot": "transfer-error-shares_its_name.png"
+  },
+  "@errors.write.sharesItsName.suggestion": {
+    "description": "Recovery suggestion for the same dialog. \"Connect to it directly\" is Cmdr's own feature that talks to a network share without macOS in between: use the wording of the “Connect directly to SMB shares” setting (settings.network.directSmbConnection.label). Over that connection both items can be reached. \"On the server\" means with the server's own tools, for example a NAS's web page. Plain text.",
+    "screenshot": "transfer-error-shares_its_name.png"
   },
   "errors.write.newDataKeptAt.title": "Your new file is under a different name",
   "errors.write.newDataKeptAt.message": "The new {path} is written and complete, but the destination wouldn’t let it take that name, and the file it was replacing is already gone. The new one is at {keptAt}.",
@@ -3712,6 +4034,12 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.fallback.message.other": "Something went wrong along the way.",
+  "@errors.write.fallback.message.other": {
+    "description": "Body of the error dialog when Cmdr has no better explanation. Used for the operations with no wording of their own (synchronizing folders, editing a zip, changing attributes or tags), so name none of them. Plain text.",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.fallback.message.copy": "Something went wrong while copying.",
   "errors.write.fallback.message.move": "Something went wrong while moving.",
   "errors.write.fallback.message.delete": "Something went wrong while deleting.",
@@ -3724,7 +4052,7 @@
   "errors.write.fallback.suggestion": "Try again, or check the technical details below for more information.",
   "@errors.write.fallback.title.copy": {
     "description": "Title of the copy/move/delete error dialog for an unrecognized failure, the catch-all (copy variant). Plain text. This is a raw errors.* string (no ICU), so phrase the copy action naturally for this language.",
-    "screenshot": "transfer-error-archive_needs_password.png"
+    "screenshot": "transfer-error-attributes_unavailable.png"
   },
   "@errors.write.fallback.title.move": {
     "description": "Title of the copy/move/delete error dialog for an unrecognized failure, the catch-all (move variant). Plain text. This is a raw errors.* string (no ICU), so phrase the move action naturally for this language.",
@@ -3736,9 +4064,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.fallback.title.compress": "Couldn’t compress",
+  "@errors.write.fallback.title.compress": {
+    "description": "Title of the compress error dialog for an unrecognized problem, the catch-all. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.fallback.message.copy": {
     "description": "Body of the copy/move/delete error dialog for an unrecognized failure (copy variant). Plain text. This is a raw errors.* string (no ICU), so phrase the copy action naturally for this language.",
-    "screenshot": "transfer-error-archive_needs_password.png"
+    "screenshot": "transfer-error-attributes_unavailable.png"
   },
   "@errors.write.fallback.message.move": {
     "description": "Body of the copy/move/delete error dialog for an unrecognized failure (move variant). Plain text. This is a raw errors.* string (no ICU), so phrase the move action naturally for this language.",
@@ -3750,9 +4084,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.fallback.message.compress": "Something went wrong while compressing.",
+  "@errors.write.fallback.message.compress": {
+    "description": "Body of the compress error dialog for an unrecognized problem, the catch-all. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "@errors.write.fallback.suggestion": {
     "description": "Recovery suggestion for an unrecognized failure. Plain text. \"technical details below\" refers to an expandable section in the same dialog.",
-    "screenshot": "transfer-error-archive_needs_password.png"
+    "screenshot": "transfer-error-attributes_unavailable.png"
   },
   "errors.mutation.notFound": "There’s nothing at “{path}” anymore.",
   "@errors.mutation.notFound": {
@@ -3955,6 +4295,12 @@
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
+  "errors.volume.archiveTooLarge": "This archive is too large for Cmdr to read. Try unpacking it with another app.",
+  "@errors.volume.archiveTooLarge": {
+    "description": "Shown when a file operation reads from an archive (like a .zip or .7z) that is past the limits Cmdr sets on one archive: too many items inside, or too much memory needed to read it. The archive may be perfectly fine, so don’t suggest it’s damaged. Inline one-line message or a brief toast. Plain text, one or two short sentences, no markdown. \"Cmdr\" is the app name; do NOT translate. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
   "errors.volume.nestedArchive": "“{path}” is packed inside too many archives for Cmdr to open.",
   "@errors.volume.nestedArchive": {
     "description": "Shown when something tries to open an archive (like a .zip or .tar.gz) packed inside more archives than Cmdr opens (four levels deep). Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
@@ -3964,7 +4310,7 @@
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
-  "errors.volume.nestedArchiveTooLarge": "“{path}” is too big to open inside another archive. Copy it out first, then try again.",
+  "errors.volume.nestedArchiveTooLarge": "“{path}” is too large to open inside another archive. Copy it out first, then try again.",
   "@errors.volume.nestedArchiveTooLarge": {
     "description": "Shown when a file operation (copy, move, extract) has to read an archive packed inside another archive, and that archive is too large for Cmdr to unpack. It's the operation's short failure message, shown in its toast or error dialog. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "placeholders": {
@@ -4018,6 +4364,12 @@
   "errors.volume.holdsUnlistedItems": "“{path}” looks empty, but the storage keeps items in it under names Cmdr can’t show. Remove them with another S3 tool first.",
   "@errors.volume.holdsUnlistedItems": {
     "description": "Shown when Cmdr was asked to delete a folder in cloud object storage (S3) that shows as empty in Cmdr, yet the storage still keeps items in it under names no file path can address (for example with a doubled slash, `photos//a.jpg`), so Cmdr can't show or remove them. The literal `{path}` is a do-not-translate placeholder replaced at runtime with the path. Inline one-line message in a brief toast. Plain text, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read. \"Another S3 tool\" means any other program that talks to S3-compatible storage (for example the AWS console or command-line tool); keep \"S3\" as is.",
+    "screenshot": "mkdir-confirmation-too-long.png",
+    "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
+  },
+  "errors.volume.noOverwriteGuard": "This server can’t promise to leave existing files alone, so Cmdr didn’t create anything.",
+  "@errors.volume.noOverwriteGuard": {
+    "description": "Shown when Cmdr was asked to create a new file (or paste the clipboard as a file) on a WebDAV server that can't be trusted to refuse when the name is already taken: a new file there might replace someone's existing one, so Cmdr created nothing. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -4083,7 +4435,7 @@
   },
   "errors.mutation.trashNotSupported": "{platform, select, windows {This volume has no Recycle Bin, so the only way is to delete permanently.} other {This volume has no Trash, so the only way is to delete permanently.}}",
   "@errors.mutation.trashNotSupported": {
-    "description": "Shown when someone tries to move an item to the trash from a drive or share that has none (a network mount, a FAT stick). \"Trash\" (the macOS and Linux branch) is the system trash: use your language's settled term for it. The Windows branch names the Recycle Bin, Windows' own name for it. \"Volume\" means a drive, disk, or network share. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read. The screenshot shows the macOS wording.",
+    "description": "Shown when someone tries to move an item to the trash from a drive or share that has none (a network mount, a phone). \"Trash\" (the macOS and Linux branch) is the system trash: use your language's settled term for it. The Windows branch names the Recycle Bin, Windows' own name for it. \"Volume\" means a drive, disk, or network share. Inline one-line message under the name field in Cmdr's Rename / New folder / New file flow, or in a brief toast. Plain text, one sentence, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read. The screenshot shows the macOS wording.",
     "screenshot": "mkdir-confirmation-too-long.png",
     "screenshotNote": "This one is NOT the error panel. Your string is the single red line under the name field in the Rename / New folder / New file box, exactly where the validation message sits in this screenshot (which shows a DIFFERENT message). One sentence, plain text, no markdown, and it has to fit a narrow dialog."
   },
@@ -4248,15 +4600,15 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.eject.needsAdministrator": "This needs an administrator’s rights. Ask an administrator to eject it, or sign in as one and try again.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {This needs an administrator’s rights. Ask an administrator to eject it, or sign in as one and try again.} windows {This needs an administrator’s rights. Ask an administrator to eject it, or sign in as one and try again.} other {Only an administrator can unmount this one, for example with sudo in a terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "description": "Shown when the operating system will only eject this drive for an administrator account (on Windows: detaching a mounted virtual hard disk, a .vhd or .vhdx file). Nothing is holding the drive, so never suggest closing apps or files. Surface: a brief error toast in the top-right of Cmdr's main window, shown after someone asks to eject a drive. Your string is dropped into \"Couldn't eject {volumeName}: …\", so it reads as the sentence AFTER a colon; every errors.eject.* string starts with a capital letter, as a full sentence; if your language lowercases after a colon, do it for the whole errors.eject.* family, never for one key alone. No surface shows it on its own (only Cmdr’s toasts read it). Use the word your OS uses for an administrator account. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when the operating system will only eject this drive for an administrator account (on Windows: detaching a mounted virtual hard disk, a .vhd or .vhdx file). Nothing is holding the drive, so never suggest closing apps or files. The Linux branch (other) is about a network share instead: someone mounted it with administrator rights (often at startup), so only an administrator can unmount it. It follows \"Couldn’t unmount {volumeName}: …\", so use the same verb for unmounting as fileExplorer.pane.detachShareFailedToast does there, and \"this one\" is that share. sudo is a command name: never translate it. Match errors.write.trashRefused.suggestion.ownedByAnotherUser, whose Linux branch mentions sudo the same way. Surface: a brief error toast in the top-right of Cmdr's main window, shown after someone asks to eject a drive. Your string is dropped into \"Couldn't eject {volumeName}: …\", so it reads as the sentence AFTER a colon; every errors.eject.* string starts with a capital letter, as a full sentence; if your language lowercases after a colon, do it for the whole errors.eject.* family, never for one key alone. No surface shows it on its own (only Cmdr’s toasts read it). Use the word your OS uses for an administrator account. Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
-  "errors.eject.timedOut": "The drive hasn’t answered yet, so it may still eject on its own.",
+  "errors.eject.timedOut": "{platform, select, macos {The drive hasn’t answered yet, so it may still eject on its own.} windows {The drive hasn’t answered yet, so it may still eject on its own.} other {There’s no answer yet, so it may still finish on its own.}}",
   "@errors.eject.timedOut": {
-    "description": "Shown when the drive didn't reply inside Cmdr's wait. IMPORTANT: the eject was NOT canceled and may still finish, so don't word this as a failure. Surface: a brief error toast in the top-right of Cmdr's main window, shown after someone asks to eject a drive or disconnect a network share. Your string is dropped into \"Couldn't eject {volumeName}: …\" or \"Couldn't disconnect: …\", so it reads as the sentence AFTER a colon; every errors.eject.* string starts with a capital letter, as a full sentence; if your language lowercases after a colon, do it for the whole errors.eject.* family, never for one key alone. No surface shows it on its own (only Cmdr’s toasts read it). Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
+    "description": "Shown when the drive didn't reply inside Cmdr's wait. IMPORTANT: the eject was NOT canceled and may still finish, so don't word this as a failure. The Linux branch (other) also follows \"Couldn’t unmount {volumeName}: …\" for a network share whose server is gone, so it names neither a drive nor an eject: it only says no answer came and the job may still complete. Surface: a brief error toast in the top-right of Cmdr's main window, shown after someone asks to eject a drive or disconnect a network share. Your string is dropped into \"Couldn't eject {volumeName}: …\" or \"Couldn't disconnect: …\", so it reads as the sentence AFTER a colon; every errors.eject.* string starts with a capital letter, as a full sentence; if your language lowercases after a colon, do it for the whole errors.eject.* family, never for one key alone. No surface shows it on its own (only Cmdr’s toasts read it). Plain text, one or two short sentences, no markdown. Cmdr never uses the words \"error\" or \"failed\" in messages people read.",
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
@@ -4612,6 +4964,12 @@
     "description": "Recovery suggestion for the same-name refusal, move variant. Plain text. This is a raw errors.* string (no ICU).",
     "screenshot": "transfer-error-duplicate_source_names.png"
   },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Compress them one at a time, or rename one first.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "description": "Suggestion in the compress error dialog when two of the selected items have the same name, so they can't both go into one archive. Plain text, a raw errors.* string (no ICU).",
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.landsOnItsOwnArchive.title.copy": "Can’t copy an item over its own archive",
   "@errors.write.landsOnItsOwnArchive.title.copy": {
     "description": "Title of the copy error dialog when the user copies an item out of a zip archive into the folder that holds the archive, and the item has the archive's own name, so it would replace the archive it comes from. Cmdr refuses before reading or writing anything. Plain text with a contraction (\"Can't\"). This is a raw errors.* string (no ICU). Only copy and move reach this error.",
@@ -4780,7 +5138,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "transfer-error-smb_encryption_required.png"
+    "screenshot": "transfer-error-smb_encryption_required.png",
+    "screenshotLinux": "linux/transfer-error-smb_encryption_required.png"
   },
   "errors.listing.smbNegotiationInvalid.title": "The server didn’t confirm this connection",
   "@errors.listing.smbNegotiationInvalid.title": {

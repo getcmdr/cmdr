@@ -15,8 +15,8 @@
 
 use std::collections::HashMap;
 
-use super::{RowKey, every_entry, rebound_row_key, registered_accelerators};
-use crate::accelerators::{same_chord, to_menu_text};
+use super::{RowKey, TRAY_QUIT_ACCELERATOR, every_entry, rebound_row_key, registered_accelerators};
+use crate::accelerators::{same_chord, to_accelerator, to_menu_text};
 use crate::ids::{
     EDIT_COPY_ID, EDIT_PASTE_MOVE_ID, EDIT_UNDO_ID, FILE_COPY_ID, FILE_MOVE_ID, GO_BACK_ID, GO_PARENT_ID,
     QUICK_LOOK_ID, SELECT_SAME_KIND_ID, SWITCH_PANE_ID, VIEW_MODE_BRIEF_LEFT_ID, VIEW_MODE_FULL_LEFT_ID,
@@ -193,6 +193,27 @@ fn every_bar_row_registers_its_commands_first_default_key() {
          `EXCEPTIONS` with its reason):\n  {}",
         drift.join("\n  ")
     );
+}
+
+/// The tray's Quit row isn't in the bar, but it makes the same promise: Windows and Linux once
+/// showed a `Ctrl+Q` there that did nothing (#2158).
+#[test]
+fn the_trays_quit_row_shows_only_a_key_that_quits() {
+    let keys = registry_keys();
+    for platform in Platform::ALL {
+        let bound = keys[&(platform.wire(), "app.quit")];
+        let shown = TRAY_QUIT_ACCELERATOR.on(platform);
+        let agrees = match (shown, to_accelerator(bound, platform)) {
+            (Some(shown), Some(bound)) => same_chord(shown, &bound),
+            (None, None) => true,
+            _ => false,
+        };
+        assert!(
+            agrees,
+            "{}: the row shows {shown:?}, the registry binds `{bound}`",
+            platform.wire()
+        );
+    }
 }
 
 /// An exception that no longer differs, or names a row the bar doesn't build there, is a stale

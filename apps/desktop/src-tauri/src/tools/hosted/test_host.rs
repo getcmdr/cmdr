@@ -114,7 +114,7 @@ impl Volumes {
     /// One volume, registered under `volume_id`.
     pub(crate) fn of(volume_id: &str, volume: Arc<dyn Volume>, route: Route) -> Self {
         let manager = Arc::new(VolumeManager::new());
-        manager.register(volume_id, Arc::clone(&volume));
+        manager.register(&cmdr_fs::testing::test_volume_id(volume_id), Arc::clone(&volume));
         Self {
             by_id: HashMap::from([(volume_id.to_string(), volume)]),
             manager,

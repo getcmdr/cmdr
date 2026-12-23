@@ -20,11 +20,13 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 1,
+            "leftOut": null,
             "lockedKept": null,
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "copy",
             "refused": null,
+            "skipReasons": [],
             "topLevelSkipped": {
               "files": 1,
               "folders": 0

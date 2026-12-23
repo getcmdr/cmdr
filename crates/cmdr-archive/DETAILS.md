@@ -75,7 +75,7 @@ decoded) enters an app path through `AppNameBuf::from_native_text(name, namer)` 
 stays literal, ❌ never read as a LIVE escape (a different name that an extract would write). A path holding a name with
 no text in that alphabet (a raw byte in a zip, an unpaired surrogate in a 7z) names no entry: `NotFound`, ❌ never a
 lossy look-alike. Pinned by `volume_escape_names_test.rs` (zip, tar, 7z). A tar or zip name the reading core decodes
-lossily (`tar.rs`'s `from_utf8_lossy`, a legacy code page) stays that text; the index keys on it.
+from a legacy code page (`src/read/DETAILS.md` § "Filename encoding") is that text from then on; the index keys on it.
 
 **The parent seam.** Two answers a read-only archive can't give itself come from the parent:
 
@@ -129,12 +129,24 @@ segment. Nothing calls the at-offset path with a non-zero offset today, so the c
 read, only for an entry that has one), and a tar's were read by the parse. `folder_metadata` answers a folder the same
 way, and costs no byte source for a folder with nothing to carry. The sidecars themselves never list, count, or open.
 
+**Reading the contents list is a listing phase** (`src/volume_read_progress.rs`, `ListingPhase::ReadingArchive`). A
+parse enumerates nothing until it's done, and a compressed tar's reads the whole file, so past 8 s the stall watch
+called a healthy drive silent (#2227). A listing's parse therefore reads through a `MeteredSource`, over the local
+`pread` and under a remote parent's tail cache alike, and the listing reports its count every 100 ms it moved, by time
+so a slow link still ticks. ❌ Only bytes that arrived are movement: a drive that stops partway still reaches the stall
+screen. The total is the file's size (raised to the count when a parse reads a stretch twice), and only for a compressed
+tar: every other format reads its contents list or its headers alone, so "12 MB of 40 GB" would promise a wait that
+never comes (`reads_whole_file`). A cached index reads nothing and reports nothing. Because one backend read says
+nothing until it's whole, a remote source's read-ahead only grows while the next one still fits in half the watch, 4 s
+(`volume_remote_source.rs::next_read_ahead`). A doubled read takes at most twice as long, so a link that's fast but far
+still gets the whole 4 MiB window. Pinned over the real watch by `crates/cmdr-listing/src/stall_archive_test.rs`.
+
 **`scan_for_copy`.** Counts and byte totals come straight from the central directory — no decompression during the scan.
 A single file is one entry at its uncompressed size; a directory walks the subtree via the index's per-dir child lists
-(the top-level dir isn't counted, matching `LocalPosixVolume`). `dedup_bytes == total_bytes`: a zip has no hardlinks.
-Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header records only a
-first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such a file's work
-as it opens it and a header size on top left the bar short of full.
+(the selected dir counts too, as in every backend: `CopyScanResult::dir_count`). `dedup_bytes == total_bytes`: a zip has
+no hardlinks. Sizes are the ones a read promises (`ArchiveIndex::copy_size`): a single compressed file whose header
+records only a first frame's size (`zstd -k`) lists it but counts as nothing, as a `.gz` does, since the copy adds such
+a file's work as it opens it and a header size on top left the bar short of full.
 
 **Capability flags (set explicitly, not inherited).** `local_path = None` and `supports_local_fs_access = false` (inner
 paths aren't reachable via `std::fs`, so no `copyfile` fast path and the legacy synthetic-diff path is skipped);
@@ -198,17 +210,22 @@ pinned for this phase. Raise it later if a real workload wants parallel extract.
 cmdr-reports#142), a faulted byte source (`Io → IoError`, with the OS's errno), the encryption pair
 (`Encrypted → NeedsPassword { container: Archive, wrong_attempt: false }`,
 `WrongPassword → NeedsPassword { container: Archive, wrong_attempt: true }` — the typed signal the frontend prompts on,
-see below), and the rejection family (`NotAnArchive` / `Unsupported` / the `TooLarge` DoS cap `→ NotSupported`). This is
-a **mid-browse backstop** (the archive was swapped or corrupted after navigation). The user-facing "damaged archive"
-copy is NOT produced here: the listing seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip`
-browse into `ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error
-(`NotSupported`, or `ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
+see below), an archive past one of our limits (`TooLarge`, `TooManyItems`, and `PathsTooLong` → `ArchiveTooLarge`), and
+the rejection family (`NotAnArchive` / `Unsupported` `→ NotSupported`). This is a **mid-browse backstop** (the archive
+was swapped or corrupted after navigation). The user-facing "damaged archive" copy is NOT produced here: the listing
+seam (`apps/desktop/src-tauri/src/listing_host/events.rs`) turns a failed `.zip` browse into
+`ListingErrorReason::ArchiveUnreadable`: `ArchiveDamaged` by its type, and from the PATH + the error (`NotSupported`, or
+`ENOTDIR` from a mislabeled file the sniff didn't route, on a path that targets a real archive file;
 `events.rs::reads_as_unreadable_archive`). Any other `IoError` is a read that failed, not the archive's fault, so it
-takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). A valid archive with a missing
-inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and keeps only the coarse
-family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported format") covers the whole
-family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering the fine `ArchiveError`
-distinction downstream isn't needed.
+takes the generic errno path with its Retry and cloud-provider hint (getcmdr/cmdr#1934). `ArchiveTooLarge` has its own
+reason and words, because that archive may be fine and nobody should go after a fresh copy of it, and the agent's
+`list_dir` and `inspect_file` say the same, as do a copy (`WriteOperationError::ArchiveTooLarge`) and the viewer
+(`ArchiveFailureKind::TooLarge`). In a cloud folder no error about the archive itself
+(`VolumeError::is_archive_verdict`) takes the provider's advice, which can't change what the archive holds. A valid
+archive with a missing inner path stays `NotFound` (not an integrity fault). This mapping stays message-string-free and
+keeps only the coarse family the FE needs, because a SINGLE combined message ("damaged, encrypted, or an unsupported
+format") covers the whole family — the same wording the viewer uses (`viewer.error.archiveUnreadable`), so recovering
+the fine `ArchiveError` distinction downstream isn't needed.
 
 The match is **exhaustive on purpose — no wildcard**. It's a compile-time tripwire (the repo convention, per
 `apps/desktop/src-tauri/src/analytics/mod.rs`): a new `ArchiveError` variant must fail to compile here and force a
@@ -247,9 +264,10 @@ at ~10 MB/s on a 3.5 ms link. Now each source:
   parent that answers `NotSupported` (every backend but SMB) gets `read_range` per backend read instead; any other open
   failure stays an error, and the next read tries again.
 - Keeps the last backend read as a window and serves reads inside it from memory. A read that carries on where the
-  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB); any other read (a seek: the tail, a 7z
-  header, a sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big
-  entry reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
+  window ends fetches twice the last fetch, up to `MAX_READ_AHEAD` (4 MiB) and only while a read that long fits half the
+  stall watch ("Reading the contents list is a listing phase" above); any other read (a seek: the tail, a 7z header, a
+  sidecar, a RAR walk's next header) fetches only what it asks. So random access pays for nothing extra, a big entry
+  reaches 4 MiB windows after four reads, and the bytes fetched past a small entry's end stay bounded by the ramp.
 - Holds at most one window: the old one goes before the next fetch.
 - Serializes its reads behind a tokio lock held across the backend call, so `close` waits out a read in flight and ❌
   never drops one (an MTP read dropped mid-transfer wedges the phone). Cancel stays between chunks: a dropped stream's
@@ -360,9 +378,9 @@ All four are machine-readable.
   central directory is only checked at the end) stops AT the cap. Both answer the typed
   `VolumeError::NestedArchiveTooLarge`. ❌ Never write past `ScratchDir::cap`. The per-level decoder caps are unchanged,
   and only one level decodes at a time.
-- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), so the pane shows the unpack moving and the stall
-  watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the OUTER archive, typed, through
-  the usual unlock prompt.
+- **Progress is a listing phase** (`ListingPhase::UnpackingArchive`), reported every 100 ms, so the pane shows the
+  unpack moving and the stall watch counts it as progress. An encrypted outer entry answers `NeedsPassword` for the
+  OUTER archive, typed, through the usual unlock prompt.
 - **Read-only, a nested zip too**: an edit would have to rewrite every archive around it. `RoutedKind::NestedArchive`
   takes no write and gives up no file, and the host's archive-edit gates (`path_is_inside_archive`,
   `path_crosses_archive_boundary`, a transfer's `resolve_folder`) answer false for a path inside one, so the write meets
@@ -617,7 +635,7 @@ local scratch dir first, then the ordinary local ingest runs against the pulled 
 ## `is_writable()` answers for the VOLUME, not for the zip
 
 `ArchiveVolume` declares `is_writable() == false`. ⚠️ That declaration never reaches the frontend: an `ArchiveVolume` is
-registered under `archive_volume_id()` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
+registered under a `routed_volume_id` (`archive-{16 hex}`), an id that never appears in the discovered `LocationInfo`
 list, so `enrich_from_volume_registry` never sees it and no `VolumeInfo.capabilities` is published for it. The
 declaration exists for the conformance assertion and for backend-side callers. That is NOT a claim that a zip can't be
 edited: a zip CAN, through the app's managed archive-edit flow, which rewrites the whole archive through a staged temp

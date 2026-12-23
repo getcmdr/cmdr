@@ -88,7 +88,7 @@ fn ensure_path_in_db(db_path: &Path, path: &Path, writer: &IndexWriter) -> i64 {
 fn insert_children_from_disk(writer: &IndexWriter, parent_id: i64, dir_path: &Path) {
     for entry in cmdr_fs::dir_read::read_dir(dir_path).unwrap().flatten() {
         let name = native_name(&entry.file_name()).into_owned();
-        let stat = NodeStat::lstat(&entry.path()).unwrap();
+        let stat = lstat_listed(&entry.path()).unwrap();
         let is_dir = stat.metadata().is_dir();
         let is_symlink = stat.metadata().is_symlink();
         let snap = extract_metadata(&stat, is_dir, is_symlink);

@@ -107,11 +107,15 @@ compcol = { version = "0.8.0", default-features = false, features = [
 # the inflate core flate2 already runs on (same version, no new crate) decodes
 # into one 32 KiB ring that every block's back-references reach into.
 miniz_oxide = "0.9.1"
-# LZH and cabinet names: Shift_JIS and Windows-1252 (`encoding_rs`) and CP437
+# LZH, cabinet, and tar names: Shift_JIS and Windows-1252 (`encoding_rs`) and CP437
 # (`oem_cp`), decoded best-effort the way rc-zip decodes a zip's. Both are
 # already in the graph through rc-zip, at these versions.
 encoding_rs = "0.8.44"
 oem_cp = "2.1.2"
+# Recognizes a tar's or a cabinet's Cyrillic, Chinese, Korean, or EUC-JP names (`src/read/name_detect.rs`).
+# rc-zip runs it on a zip's names, so stay on the version it locks: 1.0 would add a
+# second copy, and the acceptance rules around it were measured on 0.1.17.
+chardetng = "0.1.17"
 # 7z: metadata-only index, then per-block streaming. LZMA/LZMA2 decode is built in
 # (via `lzma-rust2`); `bzip2`/`deflate`/`ppmd` add the other common 7z codecs.
 # `aes256` decrypts a password-protected 7z. This crate reads 7z only; the

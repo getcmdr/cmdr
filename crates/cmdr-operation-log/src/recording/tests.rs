@@ -53,6 +53,7 @@ impl Rig {
         self.log.journal_open(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("root".to_string()),
             dest_volume_id: Some("root".to_string()),
@@ -98,6 +99,7 @@ fn record(journal: &OpJournal, name: &str) {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }]);
 }
 

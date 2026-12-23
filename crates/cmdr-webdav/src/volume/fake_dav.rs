@@ -22,13 +22,15 @@
 //! [`FakeDav::after`]: something that lands the moment a given request has been
 //! answered, which is the race a Docker server can't be timed into. What it does
 //! with an upload that names no length is a policy ([`FakeDav::lengthless_puts`],
-//! `fake_uploads.rs`).
+//! `fake_uploads.rs`). ❗ It ignores `If-None-Match` on a PUT, as nginx's DAV
+//! module and rclone do, so nothing but the volume's own care keeps a taken name;
+//! [`FakeDav::ignore_overwrite`] takes `Overwrite: F` away as well.
 //!
 //! Under `/remote.php/dav/` the same tree is a small Nextcloud, for
-//! [`FakeDav::connected_as_nextcloud`]: it names the account in `X-User-Id`, and
-//! a MOVE of an uploads collection's `.file` assembles its chunks.
+//! [`FakeDav::connected_as_nextcloud`]: it names the account in `X-User-Id`, its
+//! rows carry `nc:creation_time`, it honors `If-None-Match`, and a MOVE of an
+//! uploads collection's `.file` assembles its chunks.
 
-use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -39,11 +41,12 @@ use cmdr_fs::volume::host::events::{RecordingVolumeEvents, VolumeEventSink};
 use cmdr_fs::volume::liveness::Timings;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
-use tokio::sync::{OwnedRwLockReadGuard, RwLock, watch};
+use tokio::sync::{OwnedRwLockReadGuard, watch};
 use tokio_util::sync::CancellationToken;
 use url::Url;
 
-use super::fake_uploads::{BodyEnd, LengthlessPuts, Listings, Upload, drain, linger, multistatus, read_body, row};
+use super::fake_tree::{Landing, NEXTCLOUD_FILES, Node, TREE, Tree, in_the_tree, tree_key};
+use super::fake_uploads::{BodyEnd, LengthlessPuts, Listings, Upload, drain, linger, multistatus, read_body};
 use super::{WebdavVolume, connect_webdav_volume};
 use crate::params::WebdavConnectionParams;
 
@@ -84,12 +87,6 @@ pub(super) struct FakeDav {
     tree: Arc<Mutex<Tree>>,
 }
 
-/// The account's files on the small Nextcloud, where its volumes are rooted.
-const NEXTCLOUD_FILES: &str = "/remote.php/dav/files/test_user_1";
-
-/// The account's uploads home there.
-const NEXTCLOUD_UPLOADS: &str = "/remote.php/dav/uploads/test_user_1";
-
 impl FakeDav {
     pub(super) async fn start() -> Self {
         let listener = TcpListener::bind(("127.0.0.1", 0))
@@ -129,6 +126,44 @@ impl FakeDav {
 
     pub(super) fn set(&self, mode: Mode) {
         self.mode.send_replace(mode);
+    }
+
+    /// Puts a file holding `bytes` at `rel` under `/dav/tree/`.
+    pub(super) fn put_file(&self, rel: &str, bytes: &[u8]) {
+        self.tree().nodes.insert(tree_key(rel), Node::File(bytes.to_vec()));
+    }
+
+    /// The bytes of the file at `rel` under `/dav/tree/`, if there's one.
+    pub(super) fn file(&self, rel: &str) -> Option<Vec<u8>> {
+        self.stored(&tree_key(rel))
+    }
+
+    /// `Overwrite: F` counts for nothing from now on: a MOVE replaces.
+    pub(super) fn ignore_overwrite(&self) {
+        self.tree().ignores_overwrite = true;
+    }
+
+    /// `If-None-Match: *` counts from now on, as it does on httpd.
+    pub(super) fn honor_if_none_match(&self) {
+        self.tree().honors_if_none_match = true;
+    }
+
+    /// The account may add things and change nothing, from now on: every MOVE and
+    /// DELETE is answered `status`.
+    pub(super) fn only_add(&self, status: &'static str) {
+        self.refuse_moves_onto("", status);
+        self.tree().refuse_deletes = Some(status);
+    }
+
+    /// A `MKCOL` on a folder that's there answers 201 from now on, as rclone's does.
+    pub(super) fn make_folders_twice(&self) {
+        self.tree().makes_folders_twice = true;
+    }
+
+    /// Another client's doing: right before the server answers the next `MOVE`
+    /// onto `rel`, a file holding `bytes` lands there. Once.
+    pub(super) fn before_a_move_onto(&self, rel: &str, bytes: &[u8]) {
+        self.tree().before_move = Some((tree_key(rel), bytes.to_vec()));
     }
 
     /// Puts a node at `rel` under `/dav/tree/`, a collection when `collection`.
@@ -177,6 +212,11 @@ impl FakeDav {
     /// How many `method` requests the tree has answered.
     pub(super) fn requests(&self, method: &str) -> usize {
         self.tree().requests.iter().filter(|seen| *seen == method).count()
+    }
+
+    /// The method of every request the tree has answered, in order.
+    pub(super) fn methods(&self) -> Vec<String> {
+        self.tree().requests.clone()
     }
 
     /// The bytes of the file at `key` (a decoded URL path), if there's one.
@@ -307,7 +347,8 @@ impl FakeDav {
             .events(Arc::clone(&events) as Arc<dyn VolumeEventSink>)
             .credentials(credentials)
             .build();
-        let volume = connect_webdav_volume("fake", "webdav-fake", params, host, CancellationToken::new())
+        let id = cmdr_fs::testing::test_volume_id("webdav-fake");
+        let volume = connect_webdav_volume("fake", &id, params, host, CancellationToken::new())
             .await
             .expect("the fake server answers the connect probe");
         volume.set_silence_timings(SHORT);
@@ -316,17 +357,18 @@ impl FakeDav {
 }
 
 /// One request's line and the headers the fake reads.
-struct Request {
-    method: String,
-    path: String,
-    depth: Option<String>,
-    range_start: Option<usize>,
-    destination: Option<String>,
-    overwrite: Option<String>,
+pub(super) struct Request {
+    pub(super) method: String,
+    pub(super) path: String,
+    pub(super) depth: Option<String>,
+    pub(super) range_start: Option<usize>,
+    pub(super) destination: Option<String>,
+    pub(super) overwrite: Option<String>,
+    pub(super) if_none_match: Option<String>,
     /// A `PUT`'s body.
-    upload: Option<Upload>,
+    pub(super) upload: Option<Upload>,
     /// Held by a `PUT` until it's answered or cut off ([`Tree::bodies`]).
-    reading: Option<OwnedRwLockReadGuard<()>>,
+    pub(super) reading: Option<OwnedRwLockReadGuard<()>>,
 }
 
 /// What one connection's handler shares with the server.
@@ -504,6 +546,7 @@ async fn read_request(socket: &mut TcpStream, tree: &Mutex<Tree>) -> Option<Requ
         range_start,
         destination: header("destination"),
         overwrite: header("overwrite"),
+        if_none_match: header("if-none-match"),
         upload: (method == "PUT").then_some(upload),
         reading,
         method,
@@ -517,275 +560,4 @@ async fn respond(socket: &mut TcpStream, status: &str, body: &str) {
     );
     let _ = socket.write_all(reply.as_bytes()).await;
     let _ = socket.shutdown().await;
-}
-
-/// Where the writable tree lives, decoded and with no trailing slash.
-const TREE: &str = "/dav/tree";
-
-/// Where the small Nextcloud lives: its files, and its uploads home.
-const NEXTCLOUD: &str = "/remote.php/dav";
-
-/// Whether the tree answers for the request path `path`.
-fn in_the_tree(path: &str) -> bool {
-    let path = decoded(path);
-    path.starts_with(TREE) || path.starts_with(NEXTCLOUD)
-}
-
-/// `rel` under the tree, as a node key.
-fn tree_key(rel: &str) -> String {
-    format!("{TREE}/{}", rel.trim_matches('/'))
-}
-
-/// A request path as a node key: percent-decoded, trailing slash dropped.
-fn decoded(path: &str) -> String {
-    percent_encoding::percent_decode_str(path)
-        .decode_utf8_lossy()
-        .trim_end_matches('/')
-        .to_string()
-}
-
-/// What sits at one name.
-#[derive(Debug, Clone)]
-pub(super) enum Node {
-    Collection,
-    File(Vec<u8>),
-}
-
-impl Node {
-    fn empty(collection: bool) -> Self {
-        if collection {
-            Self::Collection
-        } else {
-            Self::File(Vec::new())
-        }
-    }
-
-    fn is_collection(&self) -> bool {
-        matches!(self, Self::Collection)
-    }
-}
-
-/// The writable tree: what's on the "disk", and what another client does to it.
-struct Tree {
-    /// Every node by key.
-    nodes: BTreeMap<String, Node>,
-    /// What lands after which request, each once.
-    after: Vec<Landing>,
-    /// `(onto, status)`: a MOVE whose destination contains `onto` is answered
-    /// `status` instead.
-    refuse_moves: Option<(&'static str, &'static str)>,
-    lengthless_puts: LengthlessPuts,
-    refuse_known_lengths: Option<&'static str>,
-    refuse_uploads_collections: Option<&'static str>,
-    refuse_empty_chunks: Option<&'static str>,
-    listings: Listings,
-    uploads: Vec<Upload>,
-    lengthless_bytes: usize,
-    /// Every `PUT` whose body is still being read holds this, and a DELETE waits
-    /// for them: so one sent after a cut-off upload finds what that one left,
-    /// ❌ never races it (a real server's late landing is
-    /// `cut_off_write_may_land_late`'s, not a cell's here).
-    bodies: Arc<RwLock<()>>,
-    /// The method of every request answered.
-    requests: Vec<String>,
-}
-
-/// Once the next `method` at the node `at` is answered, `lands` appear
-/// (`(key, collection)`).
-struct Landing {
-    method: String,
-    at: String,
-    lands: Vec<(String, bool)>,
-}
-
-impl Default for Tree {
-    fn default() -> Self {
-        let homes = [TREE, NEXTCLOUD_FILES, NEXTCLOUD_UPLOADS];
-        Self {
-            nodes: homes.map(|home| (home.to_string(), Node::Collection)).into(),
-            after: Vec::new(),
-            refuse_moves: None,
-            lengthless_puts: LengthlessPuts::Stores,
-            refuse_known_lengths: None,
-            refuse_uploads_collections: None,
-            refuse_empty_chunks: None,
-            listings: Listings::Whole,
-            uploads: Vec::new(),
-            lengthless_bytes: 0,
-            bodies: Arc::new(RwLock::new(())),
-            requests: Vec::new(),
-        }
-    }
-}
-
-impl Tree {
-    /// Answers `request`, then lets whatever was scripted to land after it land.
-    /// `None` for a connection that just closes.
-    fn answer(&mut self, request: &Request) -> Option<(&'static str, String)> {
-        let at = decoded(&request.path);
-        self.requests.push(request.method.clone());
-        let answered = match request.method.as_str() {
-            "PROPFIND" if self.listings == Listings::Dropped => return None,
-            "PROPFIND" => self.propfind(&at, request.depth.as_deref() == Some("1")),
-            "MKCOL" if self.nodes.contains_key(&at) => ("405 Method Not Allowed", String::new()),
-            "MKCOL" | "PUT" if !self.nodes.contains_key(parent(&at)) => ("409 Conflict", String::new()),
-            "MKCOL" if at.starts_with(NEXTCLOUD_UPLOADS) && self.refuse_uploads_collections.is_some() => {
-                (self.refuse_uploads_collections?, String::new())
-            }
-            "MKCOL" => {
-                self.nodes.insert(at.clone(), Node::Collection);
-                ("201 Created", String::new())
-            }
-            "PUT" => (self.put(&at, request)?, String::new()),
-            "DELETE" if self.take(&at).is_empty() => ("404 Not Found", String::new()),
-            "DELETE" => ("204 No Content", String::new()),
-            "MOVE" => (self.move_node(&at, request), String::new()),
-            _ => ("405 Method Not Allowed", String::new()),
-        };
-        if let Some(index) = self
-            .after
-            .iter()
-            .position(|landing| landing.method == request.method && landing.at == at)
-        {
-            let lands = self.after.remove(index).lands;
-            self.nodes.extend(
-                lands
-                    .into_iter()
-                    .map(|(key, collection)| (key, Node::empty(collection))),
-            );
-        }
-        Some(answered)
-    }
-
-    /// Stores a `PUT`'s body, as the policy has it for one without a length.
-    ///
-    /// ❗ A body the client cut off is kept as far as it came, unanswered: what
-    /// rclone and Nextcloud do, and the server that shows whether the volume
-    /// cleans up after itself.
-    fn put(&mut self, at: &str, request: &Request) -> Option<&'static str> {
-        let upload = request.upload.clone()?;
-        let (declared, end, mut bytes) = (upload.declared, upload.end, upload.bytes.clone());
-        self.uploads.push(upload);
-        if declared.is_none() {
-            match self.lengthless_puts {
-                LengthlessPuts::Refuses(status) => return Some(status),
-                LengthlessPuts::RefusesAndStaysOpen => return Some("411 Length Required"),
-                LengthlessPuts::Drops => return None,
-                LengthlessPuts::Keeps(most) => bytes.truncate(most),
-                LengthlessPuts::Stores | LengthlessPuts::AnswersEarly => {}
-            }
-        } else if let Some(status) = self.refuse_known_lengths {
-            return Some(status);
-        }
-        self.nodes.insert(at.to_string(), Node::File(bytes));
-        (end != BodyEnd::CutOff).then_some("201 Created")
-    }
-
-    fn propfind(&self, at: &str, with_children: bool) -> (&'static str, String) {
-        if let Listings::Refused(status) = self.listings {
-            return (status, String::new());
-        }
-        let hides_lengths = self.listings == Listings::WithoutLengths;
-        let Some(node) = self.nodes.get(at) else {
-            return ("404 Not Found", String::new());
-        };
-        let mut rows = vec![row(at, node, hides_lengths)];
-        if node.is_collection() && with_children {
-            let inside = format!("{at}/");
-            rows.extend(
-                self.nodes
-                    .iter()
-                    .filter(|(key, _)| key.strip_prefix(&inside).is_some_and(|rest| !rest.contains('/')))
-                    .map(|(key, node)| row(key, node, hides_lengths)),
-            );
-        }
-        let body = format!(
-            "<?xml version=\"1.0\" encoding=\"utf-8\"?><D:multistatus xmlns:D=\"DAV:\">{}</D:multistatus>",
-            rows.concat()
-        );
-        ("207 Multi-Status", body)
-    }
-
-    /// Removes `at` and everything under it, and hands them back.
-    fn take(&mut self, at: &str) -> Vec<(String, Node)> {
-        let inside = format!("{at}/");
-        let keys: Vec<String> = self
-            .nodes
-            .keys()
-            .filter(|key| *key == at || key.starts_with(&inside))
-            .cloned()
-            .collect();
-        keys.into_iter()
-            .filter_map(|key| self.nodes.remove(&key).map(|node| (key, node)))
-            .collect()
-    }
-
-    fn move_node(&mut self, at: &str, request: &Request) -> &'static str {
-        let Some(to) = request
-            .destination
-            .as_deref()
-            .and_then(|destination| Url::parse(destination).ok())
-            .map(|url| decoded(url.path()))
-        else {
-            return "400 Bad Request";
-        };
-        if let Some((onto, status)) = self.refuse_moves
-            && to.contains(onto)
-        {
-            return status;
-        }
-        if at.ends_with("/.file") {
-            return self.assemble(parent(at), &to);
-        }
-        if !self.nodes.contains_key(at) {
-            return "404 Not Found";
-        }
-        if !self.nodes.contains_key(parent(&to)) {
-            return "409 Conflict";
-        }
-        let replaced = self.nodes.contains_key(&to);
-        if replaced {
-            if request.overwrite.as_deref() == Some("F") {
-                return "412 Precondition Failed";
-            }
-            self.take(&to);
-        }
-        for (key, node) in self.take(at) {
-            self.nodes.insert(format!("{to}{}", &key[at.len()..]), node);
-        }
-        if replaced { "204 No Content" } else { "201 Created" }
-    }
-
-    /// Puts the chunks of the uploads collection `upload` together at `to`, in
-    /// name order, and drops the collection.
-    fn assemble(&mut self, upload: &str, to: &str) -> &'static str {
-        let inside = format!("{upload}/");
-        let chunks = self.nodes.iter().filter(|(key, _)| key.starts_with(&inside));
-        let empty: Vec<bool> = chunks
-            .map(|(_, node)| matches!(node, Node::File(bytes) if bytes.is_empty()))
-            .collect();
-        if let (Some(status), Some((_, all_but_the_last))) = (self.refuse_empty_chunks, empty.split_last())
-            && all_but_the_last.contains(&true)
-        {
-            return status;
-        }
-        let chunks = self.take(upload);
-        if chunks.is_empty() {
-            return "404 Not Found";
-        }
-        let bytes = chunks
-            .into_iter()
-            .filter_map(|(_, node)| match node {
-                Node::File(bytes) => Some(bytes),
-                Node::Collection => None,
-            })
-            .collect::<Vec<_>>()
-            .concat();
-        self.nodes.insert(to.to_string(), Node::File(bytes));
-        "201 Created"
-    }
-}
-
-fn parent(key: &str) -> &str {
-    key.rsplit_once('/').map_or("", |(parent, _)| parent)
 }

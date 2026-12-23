@@ -76,8 +76,8 @@ pub(super) struct LogWriter {
 /// Windows 10 22H2, the builder's nextest run, 2026-11-18), and a log that never
 /// empties replays every record it ever held at each launch.
 pub(super) fn open_emptied(path: &Path) -> std::io::Result<File> {
-    File::create(path)?;
-    File::options().append(true).open(path)
+    cmdr_fs::disk::create(path)?;
+    cmdr_fs::disk::open_with(File::options().append(true), path)
 }
 
 impl LogWriter {
@@ -189,11 +189,11 @@ fn swap_in(path: &Path, contents: &[u8]) -> std::io::Result<File> {
     let mut scratch_name = path.as_os_str().to_owned();
     scratch_name.push(".compacting");
     let scratch = cmdr_fs::native_text::os_path_buf(scratch_name);
-    let swapped = File::create(&scratch)
+    let swapped = cmdr_fs::disk::create(&scratch)
         .and_then(|mut fresh| fresh.write_all(contents).map(|()| fresh))
-        .and_then(|fresh| std::fs::rename(&scratch, path).map(|()| fresh));
+        .and_then(|fresh| cmdr_fs::disk::rename(&scratch, path).map(|()| fresh));
     if swapped.is_err() {
-        let _ = std::fs::remove_file(&scratch);
+        let _ = cmdr_fs::disk::remove_file(&scratch);
     }
     swapped
 }

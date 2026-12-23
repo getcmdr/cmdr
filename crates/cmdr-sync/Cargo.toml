@@ -52,5 +52,7 @@ proptest = "1.12.0"
 [target.'cfg(not(target_family = "wasm"))'.dev-dependencies]
 # `InMemoryVolume` and the other test doubles behind `testing`.
 cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }
+# `LocalVolume` over a folder that plays an OS-mounted share, for the walk's loop guard.
+cmdr-local = { path = "../cmdr-local", features = ["testing"] }
 # `#[tokio::test]`, and `start_paused` clocks that wait out a stall limit instantly.
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "test-util"] }

@@ -262,7 +262,7 @@ async fn index_statuses(rows: &[&crate::volume_listing::LocationInfo]) -> Vec<Op
             if by_path {
                 index().volume_status_for_path(&path)
             } else {
-                index().volume_status(&id)
+                index().volume_status(id.as_str())
             }
         }
     });
@@ -327,7 +327,7 @@ pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::Lo
         let is_mount_point = on_a_real_path(&loc.path);
         out.push(VolumeSummary {
             name: loc.name.clone(),
-            id: loc.id.clone(),
+            id: loc.id.to_string(),
             kind,
             device_readiness,
             filesystem: loc.fs_type.clone(),
@@ -339,14 +339,14 @@ pub(crate) async fn snapshot_volumes_from(locations: &[crate::volume_listing::Lo
             // `search` scope can take, and handing one over as `mountPath`
             // would read as one.
             mount_path: is_mount_point.then(|| loc.path.clone()),
-            space: space_summary(&loc.id),
+            space: space_summary(loc.id.as_str()),
         });
     }
     // The `Servers` row is a synthetic navigation target, not a device: no
     // filesystem, ejectability, or index.
     out.push(VolumeSummary {
         name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
-        id: "network".to_string(),
+        id: cmdr_fs::volume::network_volume_id().into_unswept(),
         kind: VolumeKind::Virtual,
         filesystem: None,
         read_only: None,

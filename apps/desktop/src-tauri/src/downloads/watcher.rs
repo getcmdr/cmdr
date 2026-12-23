@@ -303,7 +303,7 @@ impl DownloadsWatcher {
         log::info!(
             target: "downloads::watcher",
             "Started watching Downloads at {}",
-            watcher.downloads_root.display(),
+            cmdr_fs::log_private::LogPrivate::dir_path(&watcher.downloads_root),
         );
 
         watcher.debouncer = Some(debouncer);
@@ -378,7 +378,7 @@ impl DownloadsWatcher {
         log::info!(
             target: "downloads::watcher",
             "Stopped watching Downloads at {}",
-            self.downloads_root.display(),
+            cmdr_fs::log_private::LogPrivate::dir_path(&self.downloads_root),
         );
         // `self` drops here; debouncer drop releases the OS watch.
     }

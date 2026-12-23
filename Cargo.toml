@@ -8,6 +8,7 @@ members = [
   "crates/cmdr-brief-columns",
   "crates/cmdr-cli",
   "crates/cmdr-collation",
+  "crates/cmdr-explorer-command",
   "crates/cmdr-fs",
   "crates/cmdr-git",
   "crates/cmdr-grants",
@@ -30,6 +31,7 @@ members = [
   "crates/cmdr-restic",
   "crates/cmdr-s3",
   "crates/cmdr-search",
+  "crates/cmdr-scope",
   "crates/cmdr-sftp",
   "crates/cmdr-smb",
   "crates/cmdr-sort",
@@ -126,9 +128,9 @@ overflow-checks = false
 # build 285 s against 488 (run 51027457750; each pair on one CPU model, 2026-12-22). Dependencies keep
 # `release`'s level, since they come from the CI cache.
 #
-# ❌ Not `opt-level = 0`, though it compiles in a third of the time: unoptimized frames overflow the 1 MB
-# main-thread stack Windows gives the app, and the smoke's rename crashed it. A bigger stack in the test
-# build alone would hide that very bug in the shipped one.
+# ❌ Not `opt-level = 0`, though it compiles in a third of the time: the Windows smoke measures how deep the
+# app takes its 1 MB main-thread stack, and unoptimized frames say little about a release's. ❌ Nor a bigger
+# stack in the test build alone, which would hide an overflow in the shipped one.
 [profile.e2e-light]
 inherits = "e2e"
 opt-level = 1
@@ -206,6 +208,13 @@ opt-level = 3
 [profile.dev.package.compcol]
 opt-level = 3
 [profile.dev.package.aes]
+opt-level = 3
+# The gzip and zip codec under `flate2`, plus its checksum. Unoptimized, the archive tests that write and
+# read tens of megabytes to prove a memory limit took 3 s here, and ran past the 8 s cap on a busy Windows
+# CI runner (2026-12-23). Leaf crates too.
+[profile.dev.package.zlib-rs]
+opt-level = 3
+[profile.dev.package.crc32fast]
 opt-level = 3
 
 # The scrypt key derivation under restic repo unlocks, likewise: deliberately expensive, and unoptimized

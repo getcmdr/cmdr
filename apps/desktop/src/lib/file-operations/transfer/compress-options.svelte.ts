@@ -1,6 +1,6 @@
 /**
- * The Compress dialog's local choices: the archive format and "Protect with a password"
- * (password, confirmation, and a 7z's "Encrypt filenames").
+ * The Compress dialog's local choices: the archive format, "Move into the archive", and
+ * "Protect with a password" (password, confirmation, and a 7z's "Encrypt filenames").
  *
  * Held by `TransferDialog` ONLY: never a setting, a store, the MCP dialog mirror, or a log
  * line. The one exception is the FORMAT, which isn't a secret: it starts on
@@ -34,6 +34,9 @@ export class CompressOptions {
   expanded = $state(false)
   /** A 7z's header encryption (hides the filenames). Not a secret, but it rides the password's path. */
   encryptFilenames = $state(false)
+  /** "Move into the archive": the originals go once the archive is in place. Off on every open, ❌ never
+   *  remembered: a choice that removes files is made afresh each time. */
+  moveSources = $state(false)
 
   readonly input = $derived({
     enabled: this.protect,
@@ -59,6 +62,12 @@ export class CompressOptions {
     if (getSetting(FORMAT_SETTING) !== format) setSetting(FORMAT_SETTING, format)
   }
 
+  /** Leaving Compress: drops the move choice and the password section, so neither lingers behind a Copy or Move. */
+  leaveCompress(): void {
+    this.moveSources = false
+    this.resetPassword()
+  }
+
   /** Drops the password section with its secret, so it never lingers behind a Copy or Move. */
   resetPassword(): void {
     this.protect = false
@@ -69,15 +78,21 @@ export class CompressOptions {
   }
 
   /**
-   * The payload fields a confirm carries, taken at the gate: none for an unprotected compress or any other
-   * op, and `compressEncryptFilenames` only as `true`.
+   * The payload fields a confirm carries, taken at the gate: none for an unprotected, copying compress or
+   * any other op, and `compressEncryptFilenames` and `compressMovesSources` only as `true`.
    */
-  forConfirm(isCompress: boolean): { compressPassword?: string; compressEncryptFilenames?: true } {
+  forConfirm(isCompress: boolean): {
+    compressPassword?: string
+    compressEncryptFilenames?: true
+    compressMovesSources?: true
+  } {
+    const moves = isCompress && this.moveSources ? { compressMovesSources: true as const } : {}
     const encryption = compressEncryptionForConfirm(this.input, isCompress)
-    if (!encryption) return {}
+    if (!encryption) return moves
     return {
       compressPassword: encryption.password,
       ...(encryption.encryptFilenames ? { compressEncryptFilenames: true as const } : {}),
+      ...moves,
     }
   }
 }

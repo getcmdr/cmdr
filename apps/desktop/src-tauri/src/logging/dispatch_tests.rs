@@ -29,38 +29,13 @@ fn build_dispatch_for_test(rust_log: Option<&str>, file_chain_enabled: bool, col
     let stdout_buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
     let file_buf: Arc<Mutex<Vec<u8>>> = Arc::new(Mutex::new(Vec::new()));
 
-    // Mirror init()'s RUST_LOG parsing.
-    let mut stdout_default = log::LevelFilter::Info;
-    let mut stdout_overrides: Vec<(String, log::LevelFilter)> = Vec::new();
-    if let Some(rust_log) = rust_log {
-        for directive in rust_log.split(',') {
-            let directive = directive.trim();
-            if directive.is_empty() {
-                continue;
-            }
-            if let Some((module, level_str)) = directive.split_once('=') {
-                if let Some(level) = parse_level_filter(level_str) {
-                    stdout_overrides.push((module.to_string(), level));
-                }
-            } else if let Some(level) = parse_level_filter(directive) {
-                stdout_default = level;
-            }
-        }
-    }
+    let (stdout_default, stdout_overrides) = parse_rust_log(rust_log);
     set_stdout_threshold(stdout_default);
-
-    let mut stdout_chain = fern::Dispatch::new()
-        .format(move |out, message, record| write_terminal_line(out, message, record, color))
-        .level(log::LevelFilter::Trace)
-        .filter(|metadata| metadata.level() <= stdout_threshold())
-        .chain(Box::new(SharedBufferWriter(stdout_buf.clone())) as Box<dyn Write + Send>);
-
-    for (module, level) in default_noise_overrides() {
-        stdout_chain = stdout_chain.level_for(module, level);
-    }
-    for (module, level) in stdout_overrides {
-        stdout_chain = stdout_chain.level_for(module, level);
-    }
+    let stdout_chain = stdout_chain(
+        Box::new(SharedBufferWriter(stdout_buf.clone())),
+        stdout_overrides,
+        color,
+    );
 
     let mut chains = fern::Dispatch::new().chain(stdout_chain);
 
@@ -466,6 +441,35 @@ fn rust_log_module_override_applies_to_stdout_only() {
         "file chain ignores RUST_LOG and keeps Info: {:?}",
         buf_to_string(&d.file),
     );
+
+    // Restore for sibling tests.
+    set_stdout_threshold(log::LevelFilter::Info);
+}
+
+/// A module `RUST_LOG` names gets its own level on the terminal, also a more talkative one than the
+/// terminal's threshold, which is what `RUST_LOG=<module>=debug,info` is for. The rest stays at the
+/// threshold.
+#[test]
+fn rust_log_can_turn_one_module_up_past_the_threshold() {
+    let _g = test_lock();
+    let d = build_dispatch_for_test(Some("cmdr_lib::test=debug,info"), false, false);
+    dispatch(&*d.logger, log::Level::Debug, "cmdr_lib::test", "asked-for");
+    dispatch(
+        &*d.logger,
+        log::Level::Debug,
+        "cmdr_lib::test::inner",
+        "asked-for-inside",
+    );
+    dispatch(&*d.logger, log::Level::Trace, "cmdr_lib::test", "past-its-level");
+    dispatch(&*d.logger, log::Level::Debug, "cmdr_lib::tester", "a-longer-name");
+    dispatch(&*d.logger, log::Level::Debug, "cmdr_lib::other", "never-asked-for");
+
+    let stdout = buf_to_string(&d.stdout);
+    assert!(stdout.contains("asked-for\n"), "{stdout:?}");
+    assert!(stdout.contains("asked-for-inside"), "{stdout:?}");
+    assert!(!stdout.contains("past-its-level"), "{stdout:?}");
+    assert!(!stdout.contains("a-longer-name"), "{stdout:?}");
+    assert!(!stdout.contains("never-asked-for"), "{stdout:?}");
 
     // Restore for sibling tests.
     set_stdout_threshold(log::LevelFilter::Info);

@@ -52,7 +52,7 @@ pub(crate) fn volume_registrar() -> MtpVolumeRegistrar {
         },
         detach: |device_id, storage_id| {
             let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
-            get_volume_manager().unregister(&volume_id);
+            get_volume_manager().unregister(volume_id.as_str());
             debug!("Unregistered MTP volume: {volume_id}");
             crate::volume_broadcast::emit_volumes_changed();
         },
@@ -82,7 +82,7 @@ fn device_name(device: &MtpDeviceInfo) -> &str {
 /// phone takes its name (`name_serial_only_entries`).
 fn waiting_entry(device: &MtpDeviceInfo) -> DeviceVolumeEntry {
     DeviceVolumeEntry {
-        id: format!("{}:waiting", device.id),
+        id: cmdr_fs::volume::mtp_ids::mtp_waiting_volume_id(&device.id),
         name: device_name(device).to_string(),
         path: format!("mtp://{}/waiting", device.id),
         fs_type: "mtp",
@@ -128,7 +128,7 @@ impl DeviceVolumeProvider for MtpDeviceProvider {
                         device_name.to_string()
                     };
                     entries.push(DeviceVolumeEntry {
-                        id: format!("{}:{}", device.device.id, storage.id),
+                        id: cmdr_fs::volume::mtp_ids::mtp_volume_id(&device.device.id, storage.id),
                         name,
                         path: format!("mtp://{}/{}", device.device.id, storage.id),
                         fs_type: "mtp",
@@ -236,8 +236,8 @@ mod tests {
     #[test]
     fn a_waiting_row_is_not_a_storage() {
         let entry = waiting_entry(&phone());
-        assert_eq!(cmdr_fs::volume::mtp_ids::split_volume_id(&entry.id), None);
-        assert!(!cmdr_fs::volume::mtp_ids::is_mtp_volume_id(&entry.id));
+        assert_eq!(cmdr_fs::volume::mtp_ids::split_volume_id(entry.id.as_str()), None);
+        assert!(!cmdr_fs::volume::mtp_ids::is_mtp_volume_id(entry.id.as_str()));
     }
 
     /// `device_volume_for_path` answers with the row a path falls under. Over the phone's own

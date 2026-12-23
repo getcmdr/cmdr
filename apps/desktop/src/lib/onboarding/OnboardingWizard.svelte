@@ -394,7 +394,7 @@
 
     .wizard-panel:focus-visible {
         /* allowed-focus-ring: inset ring; the panel clips its overflow, so the shared outside offset would be cut off */
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent-ring);
         outline-offset: -2px;
     }
 

@@ -60,7 +60,7 @@ impl BulkRenameRecorder {
         let (size, mtime) = row.expected_fingerprint.journal_snapshot();
         super::super::super::journal::record_volume_leaf(
             &self.scope,
-            EntryType::File,
+            entry_type_of(row),
             &self.volume_id,
             from,
             Some((&self.volume_id, to)),
@@ -86,7 +86,7 @@ impl BulkRenameRecorder {
             let (size, mtime) = row.expected_fingerprint.journal_snapshot();
             super::super::super::journal::record_volume_leaf(
                 &self.scope,
-                EntryType::File,
+                entry_type_of(row),
                 &self.volume_id,
                 &row.source,
                 // The destination it was MEANT to reach, so the log can say what was
@@ -99,5 +99,16 @@ impl BulkRenameRecorder {
                 item_outcome,
             );
         }
+    }
+}
+
+/// What a row's item is, from the preflight's stat. ❗ A folder journals as one: it has no size
+/// or date to be held to, so undo reads a folder recorded as a file as one it can't verify and
+/// leaves it under its new name.
+fn entry_type_of(row: &BulkRenameRow) -> EntryType {
+    if row.expected_fingerprint.is_directory() {
+        EntryType::Dir
+    } else {
+        EntryType::File
     }
 }

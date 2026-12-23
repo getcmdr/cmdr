@@ -1,5 +1,5 @@
 {
-  "fileExplorer.archiveEnterMenu.ariaLabel": "開啟壓縮檔或套件",
+  "fileExplorer.archiveEnterMenu.ariaLabel": "開啟封存檔或套件",
   "@fileExplorer.archiveEnterMenu.ariaLabel": {
     "sourceHash": "df385c5"
   },
@@ -937,11 +937,11 @@
   "@fileExplorer.readOnly.deleteMessage": {
     "sourceHash": "a456b51"
   },
-  "fileExplorer.readOnly.archiveTitle": "唯讀壓縮檔",
+  "fileExplorer.readOnly.archiveTitle": "唯讀封存檔",
   "@fileExplorer.readOnly.archiveTitle": {
     "sourceHash": "56ff9e9"
   },
-  "fileExplorer.readOnly.archiveMessage": "Cmdr 可以瀏覽和解壓縮 tar 與 7z 壓縮檔，但只有 zip 壓縮檔可以編輯。",
+  "fileExplorer.readOnly.archiveMessage": "Cmdr 可以瀏覽和解壓縮 tar 與 7z 封存檔，但只有 zip 壓縮檔可以編輯。",
   "@fileExplorer.readOnly.archiveMessage": {
     "sourceHash": "32a03f0"
   },
@@ -1148,6 +1148,10 @@
   "fileExplorer.openWith.copyRefused.archiveUnreadable": "無法把「{fileName}」從封存檔裡取出來，所以沒辦法用 {appName} 開啟。這個封存檔可能已損壞，或用了 Cmdr 讀不了的格式。",
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
+  },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "無法把「{fileName}」從封存檔裡取出來，所以沒辦法用 {appName} 開啟。這個封存檔太大，Cmdr 無法讀取，但它本身可能沒有問題：試試用別的 App 開啟它。",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
   },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} 無法開啟這個檔案，因為它不是你 Mac 上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。} windows {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。} other {{appName} 無法開啟這個檔案，因為它不是你電腦上的一般檔案。請按 {viewKey} 在 Cmdr 中檢視。}}",
   "@fileExplorer.openWith.notOnThisMac": {
@@ -2382,6 +2386,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr 無法直接連線到 {name}，而為這個共享資料夾建立索引需要直接連線。請確認共享資料夾連得上，然後再試一次。",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr 需要直接連線才能為 {name} 建立索引，但直接連線已關閉。請在這個共享資料夾的選單中直接連線，然後再次開啟索引。",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} 目前沒有連線。請先連線，再開啟索引。",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

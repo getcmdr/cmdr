@@ -135,6 +135,8 @@ pub(crate) fn run_scan_preview(
     // here reaches the drivers as "unknown" and costs them a stat probe.
     let mut per_path: Vec<(PathBuf, CopyScanResult)> = Vec::new();
 
+    let loops_left_out = std::cell::RefCell::new(Vec::new());
+
     let result: Result<(), WriteOperationError> = (|| {
         // Cheap per-file hook: a channel push, so it never delays the walk. A
         // dropped receiver (worker gone) just drops the sample (best-effort). The
@@ -178,6 +180,7 @@ pub(crate) fn run_scan_preview(
             on_symlink_loop: &|path| WriteOperationError::SymlinkLoop {
                 path: crate::wire_paths::engine_text(path),
             },
+            on_hidden_loop: &|path| loops_left_out.borrow_mut().push(path.to_path_buf()),
             // A delete's preview stops where its delete would: the delete reuses
             // this walk's file list, so a list that crossed a mount would be
             // deleted as is.
@@ -317,6 +320,7 @@ pub(crate) fn run_scan_preview(
                         per_path,
                     )
                     .with_tree(tree)
+                    .noting_loops(loops_left_out.into_inner())
                     .leaving_out(state.os_junk),
                 ),
             );

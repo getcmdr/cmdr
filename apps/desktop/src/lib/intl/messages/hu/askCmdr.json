@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "nincs engedély az olvasásához",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "jelszó kell hozzá",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "sérült",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "olyan formátumú, amelyet a Cmdr nem tud elolvasni",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "túl nagy a belenézéshez",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "túl nagy a kicsomagoláshoz",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "nincs benne találat",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "nem érhető el",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1434,6 +1462,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {{countText} elem változatlan maradt: a Cmdr nem tudta visszaadni a régi nevét.} other {{countText} elem változatlan maradt: a Cmdr nem tudta visszaadni a régi nevüket.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "„{name}” változatlan maradt: használatban van, talán egy másik app használja.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} elem változatlan maradt: használatban van, talán egy másik app használja.} other {{countText} elem változatlan maradt: használatban vannak, talán egy másik app használja őket.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "A Cmdr {countText} {count, plural, one {csomagot} other {csomagot}} nem tudott visszavonni. A részletek a műveletnaplóban vannak.",
   "@askCmdr.renameUndo.refusedBatches": {

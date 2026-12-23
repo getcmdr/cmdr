@@ -11,12 +11,13 @@
 
 use std::future::Future;
 use std::sync::Arc;
+use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::rt::Runtime;
+use cmdr_fs::rt::{self, Runtime};
 use cmdr_fs::volume::{Volume, VolumeError, VolumeRandomReader};
 
 use super::paths::sibling_path;
@@ -26,6 +27,27 @@ use crate::ArchiveByteSource;
 /// what a source holds in memory at most. 4 MiB reached raw `smb2 get` speed on
 /// a 3.5 ms link; 1 MiB left ~25% on the table (the bench note above).
 pub(super) const MAX_READ_AHEAD: usize = 4 * 1024 * 1024;
+
+/// The longest a read-ahead may take: half the listing's 8 s stall watch. A read says
+/// nothing until it's whole, so on a slow link a 4 MiB one would outlast the watch and
+/// blame a drive that's answering (getcmdr/cmdr#2227).
+const LONGEST_READ: Duration = Duration::from_secs(4);
+
+/// How much a read carrying on where the window ends asks for, after one of
+/// `last` bytes that took `took`.
+///
+/// Twice the bytes take at most twice as long, whatever share of that was the round
+/// trip. So the window doubles as long as that fits, ❌ never by a guess that a read
+/// this long must be a slow link: with a long round trip, small reads are what's slow.
+fn next_read_ahead(last: usize, took: Duration) -> usize {
+    if took * 2 <= LONGEST_READ {
+        last.saturating_mul(2).min(MAX_READ_AHEAD)
+    } else if took <= LONGEST_READ {
+        last
+    } else {
+        last / 2
+    }
+}
 
 /// An [`ArchiveByteSource`] over a parent [`Volume`], for an archive with no
 /// local file to `pread`.
@@ -158,8 +180,10 @@ struct ReadState {
     window: Vec<u8>,
     window_start: u64,
     /// How much the last backend read asked for: a read that carries on where
-    /// the window ends asks twice that, up to [`MAX_READ_AHEAD`].
+    /// the window ends asks up to twice that ([`next_read_ahead`]).
     last_fetch: usize,
+    /// How long that read took.
+    last_took: Duration,
 }
 
 /// How the source reaches the parent's bytes.
@@ -179,7 +203,8 @@ impl RemoteReads {
     /// Fills `buf` from `offset` (a short read at the window's end, which the
     /// core's callers loop over). A read inside the window costs nothing; one
     /// that carries on where the window ends fetches a window twice as large
-    /// as the last, up to [`MAX_READ_AHEAD`]; any other read (a seek: the
+    /// as the last, up to [`MAX_READ_AHEAD`] and while the link keeps up
+    /// ([`next_read_ahead`]); any other read (a seek: the
     /// central directory, a 7z header, a sidecar) fetches only what it asks,
     /// so random access never pays for bytes nobody reads. The ramp also
     /// bounds the bytes fetched past a small entry's end.
@@ -189,14 +214,16 @@ impl RemoteReads {
         if offset < state.window_start || offset >= window_end {
             let want = buf.len().min(self.remaining(offset));
             let ask = if offset == window_end && !state.window.is_empty() {
-                want.max(state.last_fetch.saturating_mul(2).min(MAX_READ_AHEAD))
+                want.max(next_read_ahead(state.last_fetch, state.last_took))
             } else {
                 want
             }
             .min(self.remaining(offset));
             // Drop the old window first, so a source never holds two.
             state.window = Vec::new();
+            let started = rt::now();
             let fetched = self.fetch(&mut state.handle, offset, ask).await?;
+            state.last_took = rt::since(started);
             state.window = fetched;
             state.window_start = offset;
             state.last_fetch = ask;
@@ -275,4 +302,51 @@ fn block_on<T>(runtime: &Runtime, future: impl Future<Output = Result<T, VolumeE
 #[cfg(target_family = "wasm")]
 fn block_on<T>(_runtime: &Runtime, _future: impl Future<Output = Result<T, VolumeError>>) -> Result<T, VolumeError> {
     Err(VolumeError::NotSupported)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MIB: usize = 1024 * 1024;
+
+    /// What one decoder asks for at a time, the least a window can be.
+    const DECODER_ASK: usize = 256 * 1024;
+
+    #[test]
+    fn the_window_grows_only_while_the_link_keeps_up() {
+        let after = |last, millis| next_read_ahead(last, Duration::from_millis(millis));
+        assert_eq!(after(MIB, 40), 2 * MIB);
+        assert_eq!(after(MAX_READ_AHEAD, 40), MAX_READ_AHEAD);
+        assert_eq!(after(MIB, 2_000), 2 * MIB, "twice as long is still short enough");
+        assert_eq!(after(MIB, 3_000), MIB, "twice as long wouldn't be");
+        assert_eq!(after(2 * MIB, 5_000), MIB, "a link that got slower gets a smaller ask");
+    }
+
+    /// At any steady speed down to one decoder's ask in half the stall window, no read gets
+    /// near the window.
+    #[test]
+    fn no_read_ahead_outlasts_the_stall_watch_on_a_slow_link() {
+        for bytes_per_second in [64 * 1024, 100 * 1024, 512 * 1024, 3 * MIB] {
+            let took = |bytes: usize| Duration::from_secs_f64(bytes as f64 / bytes_per_second as f64);
+            let mut ask = DECODER_ASK;
+            for _ in 0..20 {
+                assert!(took(ask) <= LONGEST_READ, "an ask of {ask} at {bytes_per_second} B/s");
+                ask = next_read_ahead(ask, took(ask)).max(DECODER_ASK);
+            }
+        }
+    }
+
+    /// Where the wait is the round trip and not the bytes (a far server, a parent that opens
+    /// the file again for each read), small reads are what's slow: at 1.5 s each, a 1 GB
+    /// archive takes over an hour and a half in 256 KiB ones, and some seven minutes in 4 MiB ones.
+    #[test]
+    fn a_fast_link_with_a_long_round_trip_still_gets_the_whole_window() {
+        let took = |bytes: usize| Duration::from_secs_f64(1.5 + bytes as f64 / (50 * MIB) as f64);
+        let mut ask = DECODER_ASK;
+        for _ in 0..6 {
+            ask = next_read_ahead(ask, took(ask)).max(DECODER_ASK);
+        }
+        assert_eq!(ask, MAX_READ_AHEAD);
+    }
 }

@@ -152,9 +152,9 @@ impl RollbackStateFilter {
 #[derive(Deserialize, JsonSchema, Debug)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub(crate) struct OperationsListRequest {
-    /// Start time at or after this (Unix ms).
+    /// Start time at or after this (Unix seconds, as startedAt is).
     pub(crate) since: Option<i64>,
-    /// Start time at or before this (Unix ms).
+    /// Start time at or before this (Unix seconds, as startedAt is).
     pub(crate) until: Option<i64>,
     /// Item name to match (case- and Unicode-folded), exact or prefix per nameMatch; not a
     /// substring search.
@@ -283,9 +283,9 @@ fn shown_text(text: &str) -> String {
     cmdr_fs::app_path::shown_name(text).into()
 }
 
-/// Unix milliseconds as `2026-12-20 14:03` on the person's calendar.
-fn minute(days: &(dyn LocalDays + Send + Sync), at_ms: i64) -> String {
-    let at = days.local_at(u64::try_from(at_ms / 1000).unwrap_or(0));
+/// Unix seconds, the journal's clock, as `2026-12-20 14:03` on the person's calendar.
+fn minute(days: &(dyn LocalDays + Send + Sync), at_secs: i64) -> String {
+    let at = days.local_at(u64::try_from(at_secs).unwrap_or(0));
     format!("{} {:02}:{:02}", at.date(), at.hour(), at.minute())
 }
 

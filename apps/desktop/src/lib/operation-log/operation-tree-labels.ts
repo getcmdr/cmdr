@@ -159,36 +159,32 @@ function skipReasonText(row: OperationTreeRow, reason: SkipReason, kind: OpKind)
   return tString(skipReasonNotice(reason))
 }
 
+/** The sentence per reason a rollback held an item back for. Exhaustive, so a new reason has to bring one. */
+const SKIP_REASON_NOTICES: Record<SkipReason, MessageKey> = {
+  unverifiablePrecondition: 'operationLog.skipReason.unverifiablePrecondition',
+  drift: 'operationLog.skipReason.drift',
+  restoreTargetOccupied: 'operationLog.skipReason.restoreTargetOccupied',
+  dirNotEmpty: 'operationLog.skipReason.dirNotEmpty',
+  alreadyGone: 'operationLog.skipReason.alreadyGone',
+  vanished: 'operationLog.skipReason.vanished',
+  originalGone: 'operationLog.skipReason.originalGone',
+  failed: 'operationLog.skipReason.failed',
+  locked: 'operationLog.skipReason.locked',
+  inUse: 'operationLog.skipReason.inUse',
+  unreadablePath: 'operationLog.skipReason.unreadablePath',
+  targetChanged: 'operationLog.skipReason.targetChanged',
+  nameRefused: 'operationLog.skipReason.nameRefused',
+  noContent: 'operationLog.skipReason.noContent',
+  brokenLink: 'operationLog.skipReason.brokenLink',
+}
+
 /**
  * Why a rollback held this item back, one sentence per reason. ❌ Never "error" or
  * "failed": every one of these is Cmdr declining to touch something it couldn't
  * vouch for, which is the feature working.
  */
 export function skipReasonNotice(reason: SkipReason): MessageKey {
-  switch (reason) {
-    case 'unverifiablePrecondition':
-      return 'operationLog.skipReason.unverifiablePrecondition'
-    case 'drift':
-      return 'operationLog.skipReason.drift'
-    case 'restoreTargetOccupied':
-      return 'operationLog.skipReason.restoreTargetOccupied'
-    case 'dirNotEmpty':
-      return 'operationLog.skipReason.dirNotEmpty'
-    case 'alreadyGone':
-      return 'operationLog.skipReason.alreadyGone'
-    case 'vanished':
-      return 'operationLog.skipReason.vanished'
-    case 'originalGone':
-      return 'operationLog.skipReason.originalGone'
-    case 'failed':
-      return 'operationLog.skipReason.failed'
-    case 'locked':
-      return 'operationLog.skipReason.locked'
-    case 'unreadablePath':
-      return 'operationLog.skipReason.unreadablePath'
-    case 'targetChanged':
-      return 'operationLog.skipReason.targetChanged'
-  }
+  return SKIP_REASON_NOTICES[reason]
 }
 
 /**

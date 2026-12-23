@@ -39,6 +39,10 @@
   "@queue.row.reversalRestoringAttributes": {
     "sourceHash": "7dcf677"
   },
+  "queue.row.reversalCheckingOriginals": "Vérification des originaux",
+  "@queue.row.reversalCheckingOriginals": {
+    "sourceHash": "60bdeff"
+  },
   "queue.row.reversalInFolder": "dans {folder}",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

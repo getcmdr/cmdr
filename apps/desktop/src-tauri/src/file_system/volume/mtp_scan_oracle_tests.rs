@@ -19,6 +19,7 @@
 
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::Arc;
 
 use crate::file_system::volume::manager::get_volume_manager;
@@ -100,7 +101,7 @@ async fn mtp_scan_uses_oracle_on_hit_skips_list_directory() {
     let (vol, vid) = (Arc::clone(&fixture.volume), fixture.volume_id.clone());
     // Register the volume so the oracle's `VolumeManager::get(vid)` finds it
     // and the `listing_watch_coverage` gate reports coverage (device connected).
-    get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
+    get_volume_manager().register(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
 
     // Pre-populate the listing cache for the parent with sizes that don't match
     // any real file on the virtual device. If the oracle short-circuit fails
@@ -154,7 +155,7 @@ async fn mtp_scan_uses_oracle_on_hit_skips_list_directory() {
 async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
     let fixture = connect_virtual_device().await;
     let (vol, vid) = (Arc::clone(&fixture.volume), fixture.volume_id.clone());
-    get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
+    get_volume_manager().register(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
 
     // Walk root first so `/Documents` and `/DCIM` are in the path-handle cache
     // before the scan, keeping a heal listing out of what the cell measures.
@@ -242,7 +243,7 @@ async fn mtp_scan_cold_cache_still_uses_parent_grouping() {
 async fn mtp_batch_scan_stops_when_it_is_told_to() {
     let fixture = connect_virtual_device().await;
     let (vol, vid) = (Arc::clone(&fixture.volume), fixture.volume_id.clone());
-    get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
+    get_volume_manager().register(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
     // MTP resolves a path through a cache that browsing populates, so walk root
     // first or `/DCIM` isn't addressable yet.
     vol.list_directory(app_path!("/"), None).await.expect("listing /");
@@ -260,7 +261,7 @@ async fn mtp_batch_scan_stops_when_it_is_told_to() {
 async fn mtp_batch_scan_asks_its_boundary_inside_the_walk() {
     let fixture = connect_virtual_device().await;
     let (vol, vid) = (Arc::clone(&fixture.volume), fixture.volume_id.clone());
-    get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
+    get_volume_manager().register(&test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
     vol.list_directory(app_path!("/"), None).await.expect("listing /");
 
     cmdr_fs::volume::conformance::assert_batch_scan_asks_inside_the_walk(vol.as_ref(), cmdr_fs::app_path!("/DCIM"), 3)

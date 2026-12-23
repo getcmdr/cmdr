@@ -93,8 +93,16 @@ static DIRECT_SMB_ENABLED: AtomicBool = AtomicBool::new(true);
 static SMB_CONCURRENCY: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(10);
 
 /// Sets the direct SMB connection preference. Call from app setup after loading settings.
+///
+/// ❗ Only stores it. A person's flip goes through `smb_direct_switch::set_direct_connections_enabled`,
+/// which also hands the shares on a direct session back to the OS mount.
 pub fn set_direct_smb_enabled(enabled: bool) {
     DIRECT_SMB_ENABLED.store(enabled, Ordering::Relaxed);
+}
+
+/// [`set_direct_smb_enabled`], answering what the preference was.
+pub(crate) fn replace_direct_smb_enabled(enabled: bool) -> bool {
+    DIRECT_SMB_ENABLED.swap(enabled, Ordering::Relaxed)
 }
 
 /// Returns whether direct SMB connection is enabled.
@@ -143,7 +151,7 @@ pub fn smb_concurrency() -> usize {
 /// - Cloud drives (Dropbox, iCloud, Google Drive, etc.)
 pub fn init_volume_manager() {
     let manager = get_volume_manager();
-    manager.register("root", crate::volumes::root_volume());
+    manager.register(&cmdr_fs::volume::root_volume_id(), crate::volumes::root_volume());
     manager.set_default("root");
 
     // Attached volumes and cloud drives are discovered and registered OFF the main
@@ -187,12 +195,7 @@ fn register_discovered_volumes() {
         let attached = crate::volumes::get_attached_volumes();
         log::debug!("Registering {} attached volume(s)", attached.len());
         for location in attached {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
             get_volume_manager().register(&location.id, volume);
@@ -234,15 +237,16 @@ fn register_discovered_volumes() {
             .collect();
         log::debug!("Registering {} volume(s)", non_fav.len());
         for location in non_fav {
-            let mount = index_provider::mount_class_at(crate::volumes::os_mount_path(&location.path));
-            let Some(volume) = crate::network::smb_mount_gate::mount_volume(
-                &location.name,
-                crate::volumes::os_mount_path(&location.path),
-                mount,
-            ) else {
+            let Some(volume) = volume::mount_registration::volume_on_mount(&location.name, &location.path) else {
                 continue;
             };
-            get_volume_manager().register(&location.id, volume);
+            // A share's direct session may be up before this sweep gets here, and `register` would
+            // put the slow mount back over it.
+            if location.category == crate::volumes::LocationCategory::Network {
+                get_volume_manager().register_if_absent(&location.id, volume);
+            } else {
+                get_volume_manager().register(&location.id, volume);
+            }
             log::debug!(
                 "  Registered volume: {} -> {}",
                 location.id,

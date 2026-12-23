@@ -8,7 +8,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use cmdr_fs::volume::{MountClass, SpaceInfo, Volume};
+use cmdr_fs::volume::{MountClass, SpaceInfo, Volume, VolumeId};
 use tauri::AppHandle;
 
 use crate::volumes::{LocationInfo, NetworkMount, SmbMountInfo, VolumeInfo};
@@ -38,13 +38,15 @@ const _: fn(&str) -> Option<VolumeInfo> = resolve_path_volume_fast;
 const _: fn(&Path) -> Option<NetworkMount> = network_mount_under;
 const _: fn(&mut [LocationInfo]) = enrich_from_volume_registry;
 const _: fn(&str) -> Option<SmbMountInfo> = get_smb_mount_info;
+const _: fn(&str) = let_go_if_unmounted;
+const _: fn(fn()) = once_late_shares_are_known;
 const _: fn(&str) -> Option<SmbMountInfo> = smb_mount_info_at;
 const _: fn() -> SmbMounts = smb_mounts;
 const _: fn() -> MountRows = mount_rows;
 const _: fn() -> Option<Vec<String>> = registrable_mount_roots;
 const _: fn(&str) -> MountPointFacts = get_mount_point;
-const _: fn(&str) -> String = volume_id_for_mount;
-const _: fn(&str) -> String = local_volume_id_for_path;
+const _: fn(&str) -> VolumeId = volume_id_for_mount;
+const _: fn(&str) -> VolumeId = local_volume_id_for_path;
 const _: fn(&str) -> Option<u64> = mount_identity_at;
 const _: fn(u64) -> Option<bool> = has_mount_identity;
 const _: fn(&Path) -> Option<(String, String)> = mount_type_and_source_for;
@@ -133,6 +135,16 @@ pub(crate) use imp::smb_mount_info_at;
 /// Every SMB mount in the table, `None` when the table can't be read (❌ never read as "none").
 pub(crate) use imp::smb_mounts;
 
+/// Runs what startup does with every mounted share once more, when the shares the mount table
+/// doesn't list are known (Linux: GVFS's, whose first read startup can't wait for). Never runs it
+/// where the table lists them all.
+pub(crate) use imp::once_late_shares_are_known;
+
+/// Lets go of the share at `mount_path` if it unmounted while a direct connection to it was being
+/// made, where the unmount's own event can't be relied on to come after the connection (Linux:
+/// GVFS). Returns at once.
+pub(crate) use imp::let_go_if_unmounted;
+
 /// The whole mount table, another account's mounts included, `None` when it can't be read.
 pub(crate) use imp::mount_rows;
 
@@ -204,6 +216,10 @@ pub(crate) use imp::{
 pub(crate) fn let_go_of_share_root(root: &str) {
     lifecycle::handle_volume_unmounted(root);
 }
+
+// What only Linux has: GVFS's shares, which never reach the mount table.
+#[cfg(target_os = "linux")]
+pub(crate) use imp::{gvfs_shares, is_gvfs_share};
 
 /// Whether a row's `fs_type` names an SMB share, and whether it names a network filesystem that
 /// can hang. macOS reads `statfs` type names, Linux `/proc/mounts` ones; Windows tags every

@@ -184,6 +184,18 @@
   "@ui.loadingIcon.unpackingArchiveAria": {
     "sourceHash": "ebab91c"
   },
+  "ui.loadingIcon.readingArchive": "Archiv wird gelesen: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "sourceHash": "88da457"
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} von {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "sourceHash": "edce3be"
+  },
+  "ui.loadingIcon.readingArchiveAria": "Archiv wird gelesen",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "sourceHash": "b14c764"
+  },
   "ui.loadingIcon.openingFolder": "Ordner wird geöffnet …",
   "@ui.loadingIcon.openingFolder": {
     "sourceHash": "c3ab98e"

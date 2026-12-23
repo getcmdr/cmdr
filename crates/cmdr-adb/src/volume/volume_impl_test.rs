@@ -93,7 +93,7 @@ fn the_device_anchored_answers() {
         cmdr_fs::volume::adb_app_root(FIXTURE_SERIAL),
         "rooted at the device's app prefix, no trailing slash"
     );
-    assert_eq!(volume.volume_id(), adb_volume_id(FIXTURE_SERIAL));
+    assert_eq!(volume.volume_id(), &adb_volume_id(FIXTURE_SERIAL));
     assert_eq!(volume.lane_key(), LaneKey::new(format!("adb:{FIXTURE_SERIAL}")));
     assert!(volume.rerooted(app_path!("/other")).is_none());
     assert!(volume.supports_export());

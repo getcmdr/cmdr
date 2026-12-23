@@ -505,6 +505,54 @@ fn interactive_reads_stay_flat_as_the_journal_grows() {
     }
 }
 
+/// Every partly rolled back row of a history page asks whether anything came back. The
+/// answer must not read the operation's items, nor its inverse's: an undo of a million
+/// files that skipped them all would freeze the list. The page also holds what the tree
+/// summary can't answer for: an undo a crash cut off, and an operation from before the
+/// summary existed.
+#[test]
+fn whether_anything_came_back_stays_flat_as_the_operation_grows() {
+    let steps_for = |files: u64, then: &str| {
+        let seeded = seed(Shape::gate(files));
+        let conn = cmdr_fs::sqlite_util::open(&seeded.path).expect("write connection");
+        conn.execute_batch(&format!(
+            "UPDATE operations SET rollback_state = 'partially_rolled_back' WHERE op_id = 'copy';
+             INSERT INTO operations (op_id, kind, initiator, execution_status, rollback_state, started_at, ended_at, \
+                 rolls_back_op_id, items_done) \
+                 VALUES ('undo', 'delete', 'user', 'done', 'not_rollbackable', 3, 4, 'copy', 0);
+             INSERT INTO operation_items (op_id, seq, entry_type, row_role, source_dir_id, source_name, \
+                 source_name_folded, outcome) \
+                 SELECT 'undo', seq, entry_type, row_role, source_dir_id, source_name, source_name_folded, 'skipped' \
+                 FROM operation_items WHERE op_id = 'copy';
+             {then}"
+        ))
+        .expect("an undo that skipped every file");
+        drop(conn);
+        let mut conn = open_read_connection(&seeded.path).expect("read");
+        let read = Read {
+            name: "the operation's header",
+            run: Box::new(|conn| {
+                let row = crate::store::read_operation(conn, "copy").expect("read").expect("row");
+                u64::from(row.nothing_rolled_back)
+            }),
+        };
+        vm_steps(&mut conn, &read)
+    };
+    let crashed = "UPDATE operations SET execution_status = 'failed', search_coverage_reason = 'interrupted' \
+                   WHERE op_id = 'undo';";
+    let before_the_summary = "UPDATE operations SET tree_summary = NULL; DELETE FROM operation_tree_dirs;";
+    for (case, then) in [("finished", ""), ("crashed", crashed), ("older", before_the_summary)] {
+        let (small, large) = (steps_for(1_500, then), steps_for(9_000, then));
+        assert_eq!((small.1, large.1), (1, 1), "{case}: every file was skipped");
+        assert!(
+            large.0 <= small.0 * 2 + 100,
+            "{case}: {} VM steps at 1,500 files, {} at 9,000",
+            small.0,
+            large.0
+        );
+    }
+}
+
 /// A selective run reads each distinct folder's summary row once, not once per page:
 /// the copy's 20,000 rows span 40 pages, and every page shares folders with its
 /// neighbours and its ancestors with all of them. Regression: each page built a fresh

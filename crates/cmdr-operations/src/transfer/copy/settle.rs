@@ -6,7 +6,7 @@
 //! exit, kept apart from the copy flow so the two landing branches (a symlink
 //! carried as-is, a regular file) settle through one door and can't drift.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -217,7 +217,8 @@ fn journal_dest(remap: Option<JournalDestUnder<'_>>, written: &Path) -> PathBuf 
 /// It snapshots that node so a reversal (the in-flight one, and an undo from
 /// history) can tell it apart from anything that replaced it since: one `lstat`
 /// on a path just written, shared by the journal row and the ledger entry. A
-/// failed `lstat` leaves both without an identity; it never fails the op.
+/// failed `lstat` leaves both without an identity, and the row on the source's date; it
+/// never fails the op.
 #[allow(
     clippy::too_many_arguments,
     reason = "The per-file copy's accounting state, passed through from `copy_single_item`"
@@ -235,12 +236,24 @@ pub(super) fn settle_landed_leaf(
     bytes_done: &mut u64,
 ) {
     let landed_meta = fs::symlink_metadata(&actual_dest).ok();
+    // What the undo's stat will answer, or it would leave the copy behind. The landed file's
+    // OWN date, ❌ never the source's: FAT keeps even seconds, and a copied link is a new one.
+    // And no size for a link, which a volume lists none for.
+    let landed_mtime = landed_meta
+        .as_ref()
+        .and_then(crate::journal::mtime_secs)
+        .or(source_mtime);
+    let landed_size = match &landed_meta {
+        Some(meta) if meta.is_symlink() => None,
+        _ => Some(write_weight as i64),
+    };
     crate::journal::record_local_leaf(
         ctx.state.scope(),
         cmdr_operation_log::types::EntryType::File,
         source,
         Some(&journal_dest(journal_dest_under, &actual_dest)),
-        Some(write_weight as i64),
+        landed_size,
+        landed_mtime,
         source_mtime,
         overwrote,
         cmdr_operation_log::types::ItemOutcome::Done,

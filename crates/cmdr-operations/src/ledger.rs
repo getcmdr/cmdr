@@ -47,6 +47,11 @@ pub(crate) struct WrittenFile<P = PathBuf> {
     /// reversal's: that one rechecks [`Self::identity`] alone (see
     /// [`WrittenIdentity`] for why no mtime goes there).
     pub(crate) landed_modified: LandedModified,
+    /// The original's own modified time as the copy read it (Unix seconds), which the
+    /// operation log records for the copy's undo. `None` when nothing told it, and on a
+    /// local entry, whose row takes it from the stat the copy made. ❗ The journal's, like
+    /// [`Self::landed_modified`].
+    pub(crate) source_modified: Option<u64>,
 }
 
 impl WrittenFile {
@@ -61,6 +66,7 @@ impl WrittenFile {
             path,
             identity,
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -74,6 +80,7 @@ impl WrittenFile {
             identity: WrittenIdentity::of_stat(&path, meta),
             path,
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -92,6 +99,7 @@ impl<P> WrittenFile<P> {
             path,
             identity: WrittenIdentity::VolumeFile { size },
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -101,6 +109,7 @@ impl<P> WrittenFile<P> {
             path,
             identity: WrittenIdentity::VolumeLink { target },
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -108,6 +117,13 @@ impl<P> WrittenFile<P> {
     #[must_use]
     pub(crate) fn landed_at(mut self, landed: LandedModified) -> Self {
         self.landed_modified = landed;
+        self
+    }
+
+    /// The same file, copied from an original last modified at `modified`.
+    #[must_use]
+    pub(crate) fn copied_from(mut self, modified: Option<u64>) -> Self {
+        self.source_modified = modified;
         self
     }
 }
@@ -174,7 +190,7 @@ impl WrittenIdentity {
     /// must stat the same way, or a copied link that dangles reads as absent.
     #[cfg(test)]
     pub(crate) fn at_local_path(path: &Path) -> Self {
-        Self::of_stat(path, std::fs::symlink_metadata(path).ok().as_ref())
+        Self::of_stat(path, cmdr_fs::disk::symlink_metadata(path).ok().as_ref())
     }
 
     /// The node id this entry was recorded with, if it carries one. `None`

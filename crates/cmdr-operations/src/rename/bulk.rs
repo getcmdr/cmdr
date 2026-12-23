@@ -333,6 +333,8 @@ impl crate::Operations {
                         locked_kept: None,
                         already_gone: None,
                         attribute_skips: None,
+                        left_out: None,
+                        skip_reasons: Vec::new(),
                     });
                     super::super::journal::finalize_op(state_for_task.scope(), OpKind::Rename, ExecutionStatus::Done);
                 }
@@ -626,7 +628,7 @@ fn temporary_beside(source: &AppPath, row_id: &str) -> Option<AppPathBuf> {
 fn unique_temporary_path(source: &AppPath, row_id: &str) -> Option<Temporary> {
     for _ in 0..16 {
         let candidate = Temporary::candidate(source, row_id)?;
-        if std::fs::symlink_metadata(&candidate.path).is_err() {
+        if cmdr_fs::disk::symlink_metadata(&candidate.path).is_err() {
             return Some(candidate);
         }
     }

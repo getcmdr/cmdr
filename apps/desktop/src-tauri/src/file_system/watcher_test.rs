@@ -181,7 +181,7 @@ async fn test_handle_directory_change_refreshes_from_volume() {
     ));
 
     // Register in VolumeManager
-    get_volume_manager().register(&volume_id, volume);
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), volume);
 
     // Insert stale cache with only X
     let listing = TestListing::new()
@@ -221,7 +221,7 @@ async fn test_handle_directory_change_detects_new_entries() {
         vec![make_entry_in("a.txt", "/testdir", Some(100))],
     ));
 
-    get_volume_manager().register(&volume_id, volume.clone());
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), volume.clone());
 
     // Cache reflects current state (A only)
     let listing = TestListing::new()

@@ -125,7 +125,7 @@ impl WebdavVolume {
                     client,
                     (from, *from_is_collection),
                     remote,
-                    (remote, Attempted::TakingAName),
+                    (remote, Attempted::MovingToAFreeName),
                 )
                 .await
             {
@@ -155,7 +155,7 @@ impl WebdavVolume {
         why: VolumeError,
     ) -> VolumeError {
         let back = self
-            .move_without_replacing(client, (aside, true), remote, (remote, Attempted::TakingAName))
+            .move_without_replacing(client, (aside, true), remote, (remote, Attempted::MovingToAFreeName))
             .await;
         let taken = match back {
             Ok(()) => return why,
@@ -166,7 +166,7 @@ impl WebdavVolume {
             for attempt in 1..=KEEP_TRIES {
                 let kept = kept_name(remote, attempt);
                 match self
-                    .move_without_replacing(client, (aside, true), &kept, (&kept, Attempted::TakingAName))
+                    .move_without_replacing(client, (aside, true), &kept, (&kept, Attempted::MovingToAFreeName))
                     .await
                 {
                     Ok(()) => return noted(why, &format!("a new {remote} took its name, so it's kept as {kept}")),
@@ -179,7 +179,8 @@ impl WebdavVolume {
     }
 
     /// A MOVE of `from` (with whether it's a collection) that never replaces
-    /// anything (`Overwrite: F`), its refusal judged against `named`.
+    /// anything (`Overwrite: F`), its refusal judged against `named`. ❗ Onto a name
+    /// others know too, it looks first (`refuse_if_taken`); a fresh aside's needs none.
     async fn move_without_replacing(
         &self,
         client: &WebdavClient,
@@ -187,6 +188,9 @@ impl WebdavVolume {
         to: &str,
         (named, attempted): (&str, Attempted),
     ) -> Result<(), VolumeError> {
+        if attempted == Attempted::MovingToAFreeName {
+            self.refuse_if_taken(client, to).await?;
+        }
         let request = client
             .request(method("MOVE"), client.url_for(from, collection))
             .header("Destination", client.url_for(to, collection).as_str())

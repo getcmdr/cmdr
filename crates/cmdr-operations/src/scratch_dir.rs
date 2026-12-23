@@ -18,7 +18,7 @@ impl ScratchDir {
     pub(super) fn new(prefix: &str) -> std::io::Result<Self> {
         // allowed-std-join: the OS temp dir
         let dir = std::env::temp_dir().join(format!("{prefix}-{}", Uuid::new_v4()));
-        std::fs::create_dir_all(&dir)?;
+        cmdr_fs::disk::create_dir_all(&dir)?;
         Ok(Self(dir))
     }
 

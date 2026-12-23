@@ -93,19 +93,24 @@ pub fn install(raw_crash_path: &Path) {
     // ❌ No `SA_RESETHAND`: a recovered SIGBUS returns, and the next dead page has to
     // find this handler still in place. The crash path restores the default itself.
     for sig in [libc::SIGSEGV, libc::SIGBUS, libc::SIGABRT] {
-        // SAFETY: `action` is zeroed before use, so every field starts in a valid state;
-        // `sigemptyset` then empties `sa_mask`. `sa_sigaction` points at `signal_handler`,
-        // a valid `extern "C"` SA_SIGINFO handler with the matching signature. `&action` is
-        // a live, fully-initialized `sigaction`, and the null `oldact` pointer is allowed.
-        unsafe {
-            let mut action: libc::sigaction = std::mem::zeroed();
-            action.sa_sigaction = signal_handler as *const () as usize;
-            // `SIGNAL_STACK_FLAG` is `SA_ONSTACK` on macOS, so a stack overflow's fault is
-            // handled on std's alternate stack instead of the overflowed one.
-            action.sa_flags = libc::SA_SIGINFO | super::platform::SIGNAL_STACK_FLAG;
-            libc::sigemptyset(&mut action.sa_mask);
-            libc::sigaction(sig, &action, std::ptr::null_mut());
-        }
+        register(sig);
+    }
+}
+
+/// Puts [`signal_handler`] on `sig`.
+pub(super) fn register(sig: libc::c_int) {
+    // SAFETY: `action` is zeroed before use, so every field starts in a valid state;
+    // `sigemptyset` then empties `sa_mask`. `sa_sigaction` points at `signal_handler`,
+    // a valid `extern "C"` SA_SIGINFO handler with the matching signature. `&action` is
+    // a live, fully-initialized `sigaction`, and the null `oldact` pointer is allowed.
+    unsafe {
+        let mut action: libc::sigaction = std::mem::zeroed();
+        action.sa_sigaction = signal_handler as *const () as usize;
+        // `SIGNAL_STACK_FLAG` is `SA_ONSTACK` on macOS, so a stack overflow's fault is
+        // handled on std's alternate stack instead of the overflowed one.
+        action.sa_flags = libc::SA_SIGINFO | super::platform::SIGNAL_STACK_FLAG;
+        libc::sigemptyset(&mut action.sa_mask);
+        libc::sigaction(sig, &action, std::ptr::null_mut());
     }
 }
 
@@ -125,6 +130,10 @@ fn restore_default_action(sig: libc::c_int) {
     // value to install; the null `oldact` pointer is allowed.
     unsafe {
         let action: libc::sigaction = std::mem::zeroed();
+        // Test builds only: a child that faults on purpose exits here instead, so macOS files no
+        // report. DETAILS.md § "A test that faults on purpose exits instead of dying".
+        #[cfg(test)]
+        let action = super::signal_handler_tests::exit_action().unwrap_or(action);
         libc::sigaction(sig, &action, std::ptr::null_mut());
     }
 }

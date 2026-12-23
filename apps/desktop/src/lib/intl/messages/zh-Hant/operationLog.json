@@ -223,6 +223,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "有個名稱是目標位置存不下的，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "有個符號連結或特殊檔案沒有內容可以複製，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "有個符號連結已失效，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "這個項目已經回到原本的樣子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -231,9 +243,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "原本的檔案已經不在了，所以 Cmdr 保留這個副本，而不是把僅剩的一份刪掉。",
+  "operationLog.skipReason.originalGone": "原本的檔案已經不在了，或是在拷貝之後有了變動。這個副本可能是僅剩的一份，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Cmdr 打包之後，{path} 已經不在了，或是有了變動。這個封存檔裡可能有僅存的副本，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -250,6 +262,10 @@
   "operationLog.skipReason.locked": "這個項目被鎖定了，只有管理者能刪除它，所以 Cmdr 沒有動它。",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "這個項目當時正在使用中，可能是另一個 App 在用，所以 Cmdr 沒有動它。",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr 無法從操作記錄確定這個項目的確切位置，所以讓它維持原樣。",
   "@operationLog.skipReason.unreadablePath": {
@@ -366,6 +382,14 @@
   "operationLog.rollback.partiallyRolledBack": "已部分復原",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "沒有復原任何項目",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr 略過了所有沒有把握的部分，所以什麼都沒有復原。再次復原會再走一遍，仍然會略過沒有把握的部分。",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr 能復原的都復原了，其餘的維持原樣。復原其餘項目會再走一遍，仍然會略過沒有把握的部分。",
   "@operationLog.rollback.partiallyRolledBackNotice": {

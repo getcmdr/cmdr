@@ -42,7 +42,7 @@
         onVolumeContextAction,
         onVolumeUnmounted,
     } from '#lib/tauri-commands/index.js'
-    import type { SortColumn, WriteOperationError, FriendlyError, FileEntry } from '../types'
+    import type { SortColumn, WriteOperationError, FileEntry } from '../types'
     import { ensureFontMetricsLoaded } from '#lib/font-metrics/index.js'
     import { determineNavigationPath } from '../navigation/path-navigation'
     import { createVolumeRootFollow } from './navigate/volume-root-follow'
@@ -125,7 +125,7 @@
     import { createEdgeFlowHandlers } from './navigate/edge-flow-handlers'
     import { createPaneMirror } from './pane-mirror'
     import type { SmbHandOff } from '#lib/servers/open-sign-in.js'
-    import type { AttributeChangeRequest, NfsMountSource } from '#lib/ipc/bindings.js'
+    import type { AttributeChangeRequest, ListingError, NfsMountSource } from '#lib/ipc/bindings.js'
     import { connectThroughServers } from '../network/nfs-mount-refusal'
     import { createKeyDispatch } from './input/key-dispatch'
     import {
@@ -536,7 +536,8 @@
     async function restoreCursorByFilename(pane: 'left' | 'right', filename: string) {
         const paneRef = getPaneRef(pane)
         if (!paneRef) return
-        await paneCommands.moveCursorByNameInFileListing(paneRef, filename)
+        // Nobody asked for this move, so a folder that never holds still keeps its cursor quietly.
+        await paneCommands.restoreCursorByName(paneRef, filename).catch(() => {})
     }
 
     // Re-sort both panes when directorySortMode setting changes
@@ -1276,7 +1277,7 @@
             setFocusedPane: (p) => {
                 explorerState.setFocusedPane(p)
             },
-            moveCursorByName: (paneRef, name) => paneCommands.moveCursorByName(paneRef, name),
+            moveCursorByName: paneCommands.moveCursorByName,
             settleFocus,
         })
     }
@@ -1318,9 +1319,9 @@
         await paneCommands.refreshPane()
     }
 
-    /** Debug only: inject a FriendlyError into the specified pane. */
-    export function injectError(pane: 'left' | 'right', friendly: FriendlyError) {
-        paneCommands.injectError(pane, friendly)
+    /** Debug only: inject a typed listing error into the specified pane. */
+    export function injectError(pane: 'left' | 'right', error: ListingError) {
+        paneCommands.injectError(pane, error)
     }
 
     /** Debug only: reset a pane's error state by re-navigating to its current path. */
@@ -1457,8 +1458,8 @@
     // the selection — the freshness `handleMcpSelect` / `moveCursor` get as a side
     // effect, exposed on its own so name-resolving tools (`tag`) can resolve
     // against the live listing right after a bare `nav`.
-    export async function syncPaneStateToMcp(pane: 'left' | 'right'): Promise<void> {
-        await getPaneRef(pane)?.syncStateToMcpNow()
+    export async function syncPaneStateToMcp(pane: 'left' | 'right'): Promise<boolean> {
+        return (await getPaneRef(pane)?.syncStateToMcpNow()) ?? true
     }
 
     // --- Tab bar handler functions (logic in tab-operations.ts) ---

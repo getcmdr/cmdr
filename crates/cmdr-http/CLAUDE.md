@@ -22,7 +22,8 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
 - ❗ **Loopback and link-local always go direct**, before the environment and the system: a proxy is another machine and
   can't reach this Mac's own `127.0.0.1` (the local llama-server, Ollama, LM Studio).
 - ❗ **Order**: local → `NO_PROXY` (direct, past every proxy) → `HTTP(S)_PROXY` / `ALL_PROXY` → macOS. Same variable
-  names and precedence as reqwest's own reader, so an env setup that worked before still works.
+  names and precedence as reqwest's own reader. ❗ A broken address in one is refused, ❌ never direct, and its value (a
+  password!) never logged.
 - **Adding `Proxy::custom` switches reqwest's own system-proxy reader off** (`ClientBuilder::proxy`), so this closure is
   the whole decision. Calling `.proxy()` or `.no_proxy()` again on top of `client_builder()` silently changes it.
 - **macOS answers via `CFNetworkCopyProxiesForURL`** (Safari's call), so the bypass list and "Exclude simple hostnames"
@@ -40,8 +41,9 @@ The one door every Cmdr HTTP client is built through: `client_builder()` is `req
 - ❗ **❌ Never the synchronous `WinHttpGetProxyForUrl`**: it reports a PAC's SOCKS as "no proxy" (direct). The async
   resolver keeps SOCKS and `HTTPS` typed.
 - ❗ **A SOCKS proxy from macOS (the manual setting or a PAC) becomes `socks5h://`**: the proxy resolves names, as
-  macOS's own stack does. An env var's `socks5://` (local DNS) vs `socks5h://` is kept as typed. FTP entries are
-  skipped. CFNetwork drops a PAC's `SOCKS5` / `SOCKS4` answers; Windows 10 keeps them, and `HTTPS` as a TLS proxy.
+  macOS's own stack does. An env var's `socks5://` (local DNS) vs `socks5h://` is kept as typed; GNOME's bare `socks://`
+  means `socks5h://`. FTP entries are skipped. CFNetwork drops a PAC's `SOCKS5` / `SOCKS4` answers; Windows 10 keeps
+  them, and `HTTPS` as a TLS proxy.
 - ❗ **Windows 26100+ drops a PAC's `SOCKS5` / `SOCKS4` too** (#1421): a direct answer from a PAC naming one is
   `Route::Refused` (`src/pac/versioned_socks.rs`). ❌ Never an unparseable proxy URL: reqwest reads it as direct.
 

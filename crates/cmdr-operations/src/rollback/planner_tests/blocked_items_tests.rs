@@ -5,7 +5,7 @@
 //! `delete_clearing_blockers`). macOS only: Linux has no flags to carry and no
 //! `deny` ACL entries.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_fs::testing::metadata_fixture::{LOCKED_FLAG, MetadataFixture, add_deny_delete_acl, set_flags, set_mode};
@@ -27,6 +27,12 @@ fn register_root(rig: &Rig) {
     );
 }
 
+/// The fixture's folder by its real path: macOS dates `/var`, the link its temp folder sits
+/// under, by the last OS update, so the undo would read it as made since the seeded copy.
+fn real_folder(fixture: &MetadataFixture) -> PathBuf {
+    fixture.join("").canonicalize().expect("the fixture's folder")
+}
+
 /// Writes the copy's bytes with the mtime its journal row snapshots.
 fn write_copy(path: &Path) {
     std::fs::write(path, b"COPY").expect("write");
@@ -43,15 +49,16 @@ fn write_copy(path: &Path) {
 async fn a_copy_rollback_removes_a_locked_and_a_deny_delete_copy() {
     let rig = Rig::new();
     let fixture = MetadataFixture::new("rollback_blocked");
-    let locked = fixture.join("locked.txt");
-    let acl = fixture.join("acl.txt");
+    let root = real_folder(&fixture);
+    let locked = root.join("locked.txt");
+    let acl = root.join("acl.txt");
     write_copy(&locked);
     write_copy(&acl);
     set_flags(&locked, LOCKED_FLAG);
     add_deny_delete_acl(&acl);
     register_root(&rig);
     let unit = |seq: i64, copy: &Path| {
-        let source = fixture.join("src").join(copy.file_name().expect("a name"));
+        let source = root.join("src").join(copy.file_name().expect("a name"));
         file_unit(
             seq,
             "root",
@@ -83,14 +90,15 @@ async fn a_copy_rollback_removes_a_locked_and_a_deny_delete_copy() {
 async fn a_copy_rollback_removes_a_locked_read_only_folder_and_its_child() {
     let rig = Rig::new();
     let fixture = MetadataFixture::new("rollback_blocked_folder");
-    let vault = fixture.join("vault");
+    let root = real_folder(&fixture);
+    let vault = root.join("vault");
     std::fs::create_dir(&vault).expect("mkdir");
     let copy = vault.join("a.txt");
     write_copy(&copy);
     set_mode(&vault, 0o500);
     set_flags(&vault, LOCKED_FLAG);
     register_root(&rig);
-    let source = fixture.join("src/vault/a.txt");
+    let source = root.join("src/vault/a.txt");
     rig.seed(
         "op",
         OpKind::Copy,

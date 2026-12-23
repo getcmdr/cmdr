@@ -20,20 +20,20 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   `not(target_family = "wasm")`. DETAILS § The browser build.
 - **`Volume::capabilities()` is a PURE FOLD of the trait's predicates, published over IPC.** ❌ Never override it: add a
   predicate instead (`src/volume/capabilities.rs`).
-- **`Volume::notify_mutation` defaults to a no-op**: a new mutable backend overrides it, or panes go stale after a copy.
-  DETAILS § What the app kept.
+- **`Volume::notify_mutation` defaults to a no-op**: a mutable backend overrides it, or panes go stale. DETAILS § What
+  the app kept.
 - **❌ Never gate BEHAVIOR on `cfg(test)` here; use `any(test, feature = "testing")`.** `cfg(test)` is off in a
   consumer's test build, so production behavior leaks into their suite.
-- **`InMemoryVolume` is the oracle for the data-safety `Volume` contracts**, and LIES on request to test defenses. ❌
-  Never relax a contract to green a test. Cross-backend promises: `volume::conformance`.
+- **`InMemoryVolume` is the oracle for the data-safety `Volume` contracts**, and LIES on request. ❌ Never relax a
+  contract to green a test. Cross-backend promises: `volume::conformance`.
 - **Stream length is explicit** (`StreamLength::Known` for real files); a backend not opted into `Unknown` rejects
   before opening anything.
 - **`supports_atomic_replace_rename` means force-rename is ONE replacement step**; delete-then-rename backends keep the
   default.
 - **An app path is an `AppPath`, ❌ never `std::path` arithmetic on one**, and ❌ no `From`/`AsRef`/`Deref` between
   them: cross at `to_native` / `from_native`, ❌ never app text into a `Path` constructor. DETAILS § App paths.
-- **❌ Never build a volume ID by hand, or by stripping characters.** `volume::ids` is the one funnel: a lossy ID hands
-  two disks one identity and sends deletes to the wrong one.
+- **A volume ID is a `VolumeId`, which only `volume::ids` mints**: two disks on one ID send deletes to the wrong one. ❌
+  Never `from_wire` on text that isn't already an ID. DETAILS § `VolumeId`.
 - **❌ Never open SQLite outside `sqlite_util`'s factories.** They install the process-wide page-cache slab, which only
   the first connection can (`desktop-rust-sqlite-open-direct`). ❌ Nor unlink a database by hand: `delete_database`
   closes the cached connections first.
@@ -41,8 +41,9 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
   every word, and `FileEntry.git_meta` / `restic_meta` state FACTS, ❌ never a sentence. DETAILS § The one place prose
   is produced here.
 - **A removable-volume test uses `testing::disk_images` (macOS)**, ❌ never its own `hdiutil` / `diskutil`.
-- **List, walk, and delete folders through `dir_read`**: `std`'s and `walkdir`'s panic when a drive leaves, so clippy
-  refuses them. DETAILS § "Reading a folder whose drive can leave".
+- **List, walk, and delete folders through `dir_read`, open files through `disk`**, ❌ never `std::fs`: its listing
+  panics when a drive leaves, and Windows opens a plain `notes.` as `notes`. DETAILS § "Names Win32 rewrites". Size
+  totals: `walk_sizes`; own walks ask `dir_read::hidden_loops::LoopGuard`.
 - **A secret-holding file comes from `private_file`**, ❌ never `OpenOptions` + a mode (Windows ignores modes).
 - **Log a user value as `LogPrivate`, a path-carrying error as `LogError(&e)`.** ❌ Never a `String` of either, ❌ no
   marking `Display`.
@@ -51,4 +52,4 @@ paths (`crate::file_system::volume::VolumeError`); other crates use `cmdr_fs::�
 - **A stat-and-listing backend implements `ScanSource`, `MakesDirectories`, `PatchSource`, ❌ never its own walk**
   (DETAILS § Bodies a backend gets for free). `secret_store.rs` is its only door to the credential store.
 
-Rationale, boundary decisions, and what stayed in the app: `DETAILS.md`. Read it before any non-trivial work here.
+Rationale: `DETAILS.md`. Read it before any non-trivial work.

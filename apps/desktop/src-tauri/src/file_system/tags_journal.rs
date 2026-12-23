@@ -105,6 +105,7 @@ impl TagWrites {
                     dest_identity: None,
                     tags: Some(file.change),
                     attributes: None,
+                    source_mtime: None,
                 }
             })
             .collect()
@@ -125,6 +126,7 @@ impl TagWrites {
         let journal = log.journal_open(OpenOperation {
             op_id: op_id.clone(),
             kind: OpKind::Tag,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some(first.source_volume_id.clone()),
             dest_volume_id: None,

@@ -1300,7 +1300,8 @@
     "confidence": "high",
     "sources": "macOS Finder/AppKit (Cesta); Double Commander (Cesta:); Dolphin; MS (cesta); TC (cesta)",
     "exceptions": {
-      "servers.sheet.s3PathStyle": "path-style is the S3 addressing term, kept in English"
+      "servers.sheet.s3PathStyle": "path-style is the S3 addressing term, kept in English",
+      "errors.write.archiveTooBigToOpen.message.pathBytes": "the sentence names what a path is made of (the items' and their folders' names), so nobody reads it as the files' size"
     }
   },
   "pause": {
@@ -5117,5 +5118,11 @@
     "forms": "Zobrazit rozdíly…; První rozdíl; the adjective Different → Rozdílný (obsah), Rozdílné",
     "confidence": "high",
     "sources": "DC cs (Zobrazit rozdíly v řádku); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativní datový proud",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternativní datové proudy"]
   }
 }

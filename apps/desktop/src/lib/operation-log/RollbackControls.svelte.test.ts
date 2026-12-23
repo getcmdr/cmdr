@@ -15,7 +15,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { mount, unmount, flushSync, tick } from 'svelte'
 import type { Initiator, OperationRow as JournalRow, OperationSnapshot, RollbackSelection } from '#lib/ipc/bindings.js'
-import type { OperationLogDetail } from '#lib/tauri-commands/index.js'
 
 const { commandMocks } = vi.hoisted(() => ({
   commandMocks: {
@@ -27,7 +26,6 @@ const { commandMocks } = vi.hoisted(() => ({
     rollbackOperation: vi.fn<
       (id: string, initiator: Initiator, selection: RollbackSelection | null) => Promise<{ inverseOpId: string }>
     >(() => Promise.resolve({ inverseOpId: 'inv-dispatched' })),
-    getOperationLogDetail: vi.fn<() => Promise<OperationLogDetail | null>>(() => Promise.resolve(null)),
   },
 }))
 
@@ -92,6 +90,7 @@ function journalRow(over: Partial<JournalRow> = {}): JournalRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: 'inv-1',
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: null,
     startedAt: 1_700_000_000,
@@ -179,7 +178,6 @@ beforeEach(async () => {
   await initOperationSessions()
   for (const mock of Object.values(commandMocks)) mock.mockClear()
   commandMocks.rollbackOperation.mockResolvedValue({ inverseOpId: 'inv-dispatched' })
-  commandMocks.getOperationLogDetail.mockResolvedValue(null)
 })
 
 afterEach(() => {
@@ -223,10 +221,9 @@ describe('a rolling-back row offers to pause and to stop', () => {
     await mountDialog([journalRow()])
     expect(control('Pause')).not.toBeNull()
 
-    // The reversal was stopped and wound down. The journal row this dialog read
-    // on open still says `rolling_back` (it re-reads on reopen, not on settle),
-    // so the live outcome is the only thing that can take a dead press away —
-    // and it comes from the terminal EVENT, never from leaving the snapshot.
+    // The reversal was stopped and wound down. The journal row still says
+    // `rolling_back` until its re-read answers, so the live outcome is what takes
+    // a dead press away.
     getOperationSessions()?._testEmit({
       kind: 'cancelled',
       event: {
@@ -263,29 +260,6 @@ describe('a rolling-back row offers to pause and to stop', () => {
 
     expect(control('Pause')).toBeNull()
     expect(control('Cancel')).toBeNull()
-  })
-
-  it('re-reads the row once its reversal ends, so the badge stops saying "Rolling back"', async () => {
-    commandMocks.getOperationLogDetail.mockResolvedValue({
-      operation: journalRow({ rollbackState: 'rolledBack' }),
-      items: [],
-      totalItems: 0,
-    })
-    emitSnapshot([reversalSnapshot('inv-1')])
-    await mountDialog([journalRow()])
-
-    // Nothing is read while the reversal runs: the end is an event, never a poll.
-    expect(commandMocks.getOperationLogDetail).not.toHaveBeenCalled()
-
-    // The reversal's only word that it's over: it drops out of the registry.
-    emitSnapshot([])
-
-    await vi.waitFor(() => {
-      expect(target.querySelector('.op-badge-rollback')?.textContent.trim()).toBe('Rolled back')
-    })
-    // The header alone: the row's items aren't what drifted.
-    expect(commandMocks.getOperationLogDetail).toHaveBeenCalledTimes(1)
-    expect(commandMocks.getOperationLogDetail).toHaveBeenCalledWith('op-copy', 0, 0)
   })
 
   it('gives every control label its full width, whatever the row wants', async () => {

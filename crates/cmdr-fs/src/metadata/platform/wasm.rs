@@ -3,7 +3,7 @@
 //! this", and `Acl` wraps `Infallible`, so no code path can hold one.
 
 use std::ffi::OsString;
-use std::fs::{File, Metadata};
+use std::fs::Metadata;
 use std::path::Path;
 
 use super::super::{
@@ -34,19 +34,10 @@ pub(crate) fn carries_xattr(name: &OsString) -> bool {
     name.as_encoded_bytes().starts_with(b"user.")
 }
 
-pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
-
-pub(crate) fn local_xattrs(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn local_xattr_names(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn xattrs_at(_path: &Path) -> Vec<Xattr> {
-    Vec::new()
-}
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, measure_fork, read_fork_at, stream_fork};
+pub(crate) use super::no_xattr_reads::{
+    list_xattrs, list_xattrs_at, local_xattr_names, local_xattrs, read_xattr, read_xattr_at, xattrs_at,
+};
 
 pub(crate) fn write_xattrs(_item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutcome {
     if xattrs.is_empty() {

@@ -104,16 +104,28 @@ fn is_scratch_name(dest: &AppPath) -> bool {
         .is_some_and(|name| cmdr_fs::staging::is_staging_temp_name(&name.wire()))
 }
 
-/// Whether a compound write failed AFTER the server had created the file.
+/// Whether `result` PROVES the compound write's CREATE went through, so the
+/// file at the name is ours: new, or emptied by us.
 ///
-/// smb2 reports which command in the chain returned the non-success NTSTATUS. A
-/// `Create` failure means nothing of ours reached the destination path (and any
-/// file already sitting there is untouched, so it must NOT be deleted); anything
-/// later means the CREATE landed, truncating the name to whatever the server
-/// accepted. A transport error says nothing either way, so it counts as "not
-/// ours to clean up".
+/// smb2 names the command the server refused. A refused WRITE or FLUSH comes
+/// after a CREATE that landed, truncating the name to whatever the server
+/// accepted. A refused `Create` means nothing of ours reached the path, and any
+/// file already there is untouched. ❌ Only those two commands count, never
+/// "anything but `Create`": the caller deletes by name on a yes.
+///
+/// Everything else proves nothing, so it counts as "not ours to clean up": a
+/// transport error, and `InvalidData`, which is a WRITE the server cut short
+/// (smb2 0.45.0) but also a reply smb2 couldn't read, a refused CREATE's
+/// included, and only the message says which.
 fn create_succeeded_but_write_failed<T>(result: &Result<T, smb2::Error>) -> bool {
-    matches!(result, Err(smb2::Error::Protocol { command, .. }) if *command != smb2::types::Command::Create)
+    use smb2::types::Command;
+    matches!(
+        result,
+        Err(smb2::Error::Protocol {
+            command: Command::Write | Command::Flush,
+            ..
+        })
+    )
 }
 
 /// Opens the streaming writer `mode` asks for: `FileCreate` for a name that
@@ -329,8 +341,12 @@ impl SmbVolume {
         if let Some((parent, name)) = super::paths::parent_and_row_name(dest)
             && let Some(parent_display) = self.display_path_for(parent)
         {
-            self.notify_mutation(&self.inner.volume_id, &parent_display, MutationEvent::Created(name))
-                .await;
+            self.notify_mutation(
+                self.inner.volume_id.as_str(),
+                &parent_display,
+                MutationEvent::Created(name),
+            )
+            .await;
         }
         stamped(
             closed.confirmed,
@@ -505,7 +521,15 @@ impl SmbVolume {
                             // was created, and any existing file at that name
                             // is still untouched, so a delete there would be
                             // data loss.
-                            delete_partial().await;
+                            if through_link {
+                                // On the client that wrote it: a link can lead to
+                                // several servers, each client remembers its own
+                                // pick, and another server's file at this name
+                                // isn't ours.
+                                let _ = self.inner.link_delete_file(ran_on, &on, &tree, &smb_path).await;
+                            } else {
+                                delete_partial().await;
+                            }
                         }
                         let written =
                             self.handle_smb_result("write_from_stream(compound)", &smb_path, ran_on, write_result)?;

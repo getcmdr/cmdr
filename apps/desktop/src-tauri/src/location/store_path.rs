@@ -1,12 +1,13 @@
 //! Where an app path sits in a volume's importance store, and back.
 //!
 //! An importance store keeps its volume's index paths: volume-relative
-//! (`/documents` for `/Volumes/testshare-1/documents`), absolute only on the boot disk,
-//! whose root is `/`. A cloud drive's store is relative to the DRIVE's root,
-//! though `root`'s index walks it, so every caller passes the importance
-//! volume's own root (from [`super::resolve::volume_root`]), ❌ never the
-//! index's routing. Every path that crosses into or out of a store goes
-//! through here: the agent's importance tools and the visit recorder.
+//! (`/documents` for `/Volumes/testshare-1/documents`), absolute only on a boot disk
+//! whose root is `/`, which Windows' isn't (`/Users` for `C:/Users`). A cloud drive's
+//! store is relative to the DRIVE's root, though `root`'s index walks it, so every
+//! caller passes the importance volume's own root (from [`super::resolve::volume_root`],
+//! or the boot disk's), ❌ never the index's routing. Every path that crosses into or out
+//! of a store goes through here: the agent's importance tools, `cmdr://importance`, the
+//! wake loop, and the visit recorder.
 
 use cmdr_fs::volume::app_paths::rebase;
 

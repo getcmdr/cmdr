@@ -310,7 +310,8 @@ Copy-paste commands for common debugging scenarios. All include `info` as the ba
 - **MCP server**: `RUST_LOG=cmdr_lib::mcp=debug,info pnpm dev`. Explicit `target:` strings like `mcp::server` and
   `agent::tools` keep their names. A log call with no `target:` takes its module path.
 - **AI tools** (handlers and resources, for both callers): `RUST_LOG=cmdr_lib::tools=debug,info pnpm dev`
-- **All frontend logs**: `RUST_LOG=FE:=debug,info pnpm dev`
+- **All frontend logs**: turn on the verbose toggle (above), which lifts the backend too. No recipe covers only them: a
+  module name matches whole `::` segments, and every frontend target is one (`FE:fileExplorer`).
 - **Specific FE feature**: `RUST_LOG=FE:fileExplorer=debug,info pnpm dev`
 - **Everything (noisy deps suppressed)**: `RUST_LOG=debug,smb=warn,sspi=warn,mdns_sd=warn,hyper=warn pnpm dev`
 

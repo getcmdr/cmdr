@@ -166,6 +166,11 @@ where
         return Err(EditError::Cancelled);
     }
 
+    // An edit that changed nothing has nothing to upload: the original stays as it is.
+    if commit.landed.is_unchanged() {
+        return Ok(value);
+    }
+
     // 3+4) Upload the edited local copy under a remote TEMP name, then swap it into
     //       place — the only step that touches the original. See `place_local_file`.
     //       An edit that only added uploads just its tail over a server-side copy
@@ -209,7 +214,7 @@ async fn place_local_file(
     // Tried once, on the first attempt: a decline, a cut-off swap, or an
     // outage uploads the whole archive, with its outage waits.
     let mut lean = upload.lean.filter(|_| can_commit_lean(parent.as_ref()));
-    let size = std::fs::metadata(local_file)
+    let size = cmdr_fs::disk::metadata(local_file)
         .map_err(|e| io_op(&crate::wire_paths::engine_text(local_file), &e.to_string()))?
         .len();
     // The working copy as the local volume below addresses it: its native path, read at

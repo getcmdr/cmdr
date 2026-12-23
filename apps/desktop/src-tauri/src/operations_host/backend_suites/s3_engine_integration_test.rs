@@ -9,6 +9,7 @@
 //! runs the same bodies against real accounts. Multipart cells cut 5 MiB parts
 //! (`S3Volume::set_part_floor`), so a few megabytes make several parts.
 
+use cmdr_fs::testing::test_volume_id;
 use cmdr_operation_log::types::OperationId;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -62,7 +63,7 @@ async fn small_parts(target: &S3Target, label: &str) -> (Arc<S3Volume>, String, 
 /// for the entry points that take an id (a delete).
 fn register(volume: &Arc<S3Volume>, label: &str) -> String {
     let volume_id = format!("{}-{label}", volume.volume_id());
-    get_volume_manager().register(&volume_id, Arc::clone(volume) as Arc<dyn Volume>);
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::clone(volume) as Arc<dyn Volume>);
     volume_id
 }
 
@@ -282,8 +283,11 @@ pub(super) async fn a_finished_copy_onto_a_bucket_rolls_back(target: &S3Target) 
     let (local, files) = (Arc::clone(&tree.volume), &tree.files);
     let label = format!("s3-rollback-finished-{}", target.name());
     let vm = VolumeManager::new();
-    vm.register(&format!("{label}-source"), Arc::clone(&local));
-    vm.register(&format!("{label}-dest"), Arc::clone(&volume) as Arc<dyn Volume>);
+    vm.register(&test_volume_id(&format!("{label}-source")), Arc::clone(&local));
+    vm.register(
+        &test_volume_id(&format!("{label}-dest")),
+        Arc::clone(&volume) as Arc<dyn Volume>,
+    );
 
     let running = run_copy_on(
         &engine,
@@ -564,7 +568,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
         crate::volume_host::host(),
     ));
     let local_id = format!("cost-local-{}-{}", target.name(), std::process::id());
-    get_volume_manager().register(&local_id, Arc::clone(&local));
+    get_volume_manager().register(&test_volume_id(&local_id), Arc::clone(&local));
     // Destinations the person already has, as the dialogs' are.
     for folder in ["", "copied", "moved", "files"] {
         volume
@@ -684,7 +688,7 @@ pub(super) async fn requests_sent_against_the_estimate(target: &S3Target) -> Vec
         crate::volume_host::host(),
     ));
     let off_id = format!("cost-off-{}-{}", target.name(), std::process::id());
-    get_volume_manager().register(&off_id, Arc::clone(&off));
+    get_volume_manager().register(&test_volume_id(&off_id), Arc::clone(&off));
     let events = Arc::new(CollectorEventSink::new());
     app_engine()
         .start_volume_move(

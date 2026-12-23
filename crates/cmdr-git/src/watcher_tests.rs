@@ -205,6 +205,8 @@ fn only_the_paths_a_snapshot_reads_are_worth_a_recompute() {
         "ORIG_HEAD",
         "FETCH_HEAD",
         "config",
+        // One worktree's own settings, `status.showUntrackedFiles` among them.
+        "config.worktree",
     ] {
         assert!(matters(path), "{path} should decide a RepoInfo");
     }

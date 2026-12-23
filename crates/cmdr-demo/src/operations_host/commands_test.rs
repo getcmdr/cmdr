@@ -75,6 +75,10 @@ async fn left_the_queue(demo: &Demo, operation_id: &str) {
 
 const BIG: u64 = 64 * 1024 * 1024;
 
+/// When the files were saved. The page dates every file too, and an undo keeps the copy of
+/// an original with no date.
+const SAVED_MS: u64 = 1_600_000_000_000;
+
 fn demo() -> (Demo, Arc<Collector>) {
     let tree: DemoTree = serde_json::from_value(json!({
         "volumeId": "root",
@@ -83,11 +87,11 @@ fn demo() -> (Demo, Arc<Collector>) {
             { "path": "/Users", "kind": "dir" },
             { "path": "/Users/you", "kind": "dir" },
             { "path": "/Users/you/Documents", "kind": "dir" },
-            { "path": "/Users/you/Documents/b.txt", "kind": "file", "size": 7 },
-            { "path": "/Users/you/a.txt", "kind": "file", "size": 1_000 },
-            { "path": "/Users/you/b.txt", "kind": "file", "size": 2_000 },
-            { "path": "/Users/you/c.txt", "kind": "file", "size": 3_000 },
-            { "path": "/Users/you/big.bin", "kind": "file", "size": BIG },
+            { "path": "/Users/you/Documents/b.txt", "kind": "file", "size": 7, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/a.txt", "kind": "file", "size": 1_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/b.txt", "kind": "file", "size": 2_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/c.txt", "kind": "file", "size": 3_000, "modifiedMs": SAVED_MS },
+            { "path": "/Users/you/big.bin", "kind": "file", "size": BIG, "modifiedMs": SAVED_MS },
             { "path": "/Users/you/dated.txt", "kind": "file", "size": 10, "modifiedMs": 1_700_000_000_000u64 },
         ],
     }))
@@ -769,4 +773,28 @@ async fn an_old_op_backfills_its_tree_summary_and_says_so() {
         )
         .await;
     assert!(strict.is_err(), "an unknown field refuses loudly");
+}
+
+/// The journal goes with the last clone of its demo. Every test here opens one, so a
+/// kept file adds up to hundreds per run.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_dropped_demo_leaves_no_journal_behind() {
+    let (demo, events) = demo();
+    let db = demo.operations().log_db().to_path_buf();
+    let clone = demo.clone();
+    let op = copy(&demo, &["/Users/you/a.txt"], "/Users/you/Documents", "stop").await;
+    assert_eq!(events.settled(&op).await, "write-complete");
+    drop(demo);
+    assert!(db.exists(), "a clone still journals into it");
+
+    drop(clone);
+    let dir = db.parent().expect("a folder");
+    let name = db.file_name().expect("a name").to_string_lossy().into_owned();
+    let left: Vec<String> = cmdr_fs::dir_read::read_dir(dir)
+        .expect("the temp folder")
+        .flatten()
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|entry| entry.starts_with(&name))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
 }

@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { initAccentColor, cleanupAccentColor } from './accent-color'
 import type { SystemAccent } from '#lib/ipc/bindings.js'
-import { mixSrgb } from '#lib/utils/srgb-mix.js'
+import { contrastRatio, mixSrgb } from '#lib/utils/srgb-mix.js'
 import type { ThemeAccent, ThemeFieldColors } from '#lib/theme/theme.js'
 
 // `vi.mock` is hoisted above the imports, so its factory can only reach these through `vi.hoisted`.
@@ -15,6 +15,7 @@ interface MockState {
   themeAccent: ThemeAccent | null
   themeField: ThemeFieldColors | null
   painted?: () => void
+  displayOptionsApplied?: () => void
 }
 const state = vi.hoisted((): MockState => ({
   accent: { hex: '#0078d4', fill: null },
@@ -36,6 +37,14 @@ vi.mock('#lib/settings/index.js', () => ({
   onSpecificSettingChange: (_key: string, handler: () => void) => {
     state.settingListener = handler
     return () => {}
+  },
+}))
+vi.mock('#lib/display-accessibility.js', () => ({
+  onDisplayAccessibilityApplied: (listener: () => void) => {
+    state.displayOptionsApplied = listener
+    return () => {
+      state.displayOptionsApplied = undefined
+    }
   },
 }))
 vi.mock('#lib/icon-cache.js', () => ({ clearDirectoryIconCache: () => Promise.resolve() }))
@@ -125,6 +134,49 @@ describe('accent color', () => {
     expect(token('--color-accent')).toBe('')
     expect(token('--color-accent-fill')).toBe('')
     expect(token('--color-accent-fill-fg')).toBe('')
+  })
+
+  it('writes the focus ring as the accent shaded to 3:1, and repaints it with the accent and the scheme', async () => {
+    state.accent = { hex: '#ffc601', fill: null }
+    await initAccentColor()
+    expect(token('--color-accent')).toBe('#ffc601')
+    const light = token('--color-accent-ring')
+    expect(contrastRatio(light, '#e8e8e8')).toBeGreaterThanOrEqual(3)
+    switchScheme(true)
+    expect(token('--color-accent-ring')).toBe('#ffc601')
+    state.osListener?.({ accent: { hex: '#a54fa7', fill: null } })
+    expect(token('--color-accent-ring')).not.toBe('#a54fa7')
+    expect(contrastRatio(token('--color-accent-ring'), '#333333')).toBeGreaterThanOrEqual(3)
+  })
+
+  it("writes how far the App palette's tiers step to stay readable, per accent and scheme", async () => {
+    state.accent = { hex: '#ffc601', fill: null }
+    await initAccentColor()
+    const percent = (scope: string) => parseInt(token(`--tier-floor-${scope}`), 10)
+    // Light: the accent darkens until it reads, so nothing is left to step.
+    expect(contrastRatio(token('--color-tier-accent-window'), '#e8e8e8')).toBeGreaterThanOrEqual(4.5)
+    expect(contrastRatio(token('--color-tier-accent-pane'), '#ffffff')).toBeGreaterThanOrEqual(4.5)
+    expect(percent('window')).toBe(0)
+    switchScheme(true)
+    expect(token('--color-tier-accent-window')).toBe('#ffc601')
+    expect(percent('window')).toBe(0)
+    // Dark: a saturated accent stays, and its tiers step toward the muted text.
+    state.osListener?.({ accent: { hex: '#a54fa7', fill: null } })
+    expect(token('--color-tier-accent-window')).toBe('#a54fa7')
+    expect(percent('window')).toBeGreaterThan(50)
+  })
+
+  it('refits the ring and the tiers when a display option (Increase contrast) moves the colors', async () => {
+    await initAccentColor()
+    root.style.removeProperty('--color-accent-ring')
+    root.style.removeProperty('--color-tier-accent-window')
+    root.style.removeProperty('--tier-floor-window')
+    state.displayOptionsApplied?.()
+    expect(token('--color-accent-ring')).not.toBe('')
+    expect(token('--color-tier-accent-window')).not.toBe('')
+    expect(token('--tier-floor-window')).not.toBe('')
+    cleanupAccentColor()
+    expect(state.displayOptionsApplied).toBeUndefined()
   })
 
   describe('under a custom theme', () => {

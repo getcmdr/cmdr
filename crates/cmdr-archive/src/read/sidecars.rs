@@ -4,6 +4,7 @@
 //! `DETAILS.md` § "AppleDouble sidecars".
 
 use std::collections::{HashMap, HashSet};
+use std::sync::Arc;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::Xattr;
@@ -12,14 +13,6 @@ use super::raw::RawEntry;
 use super::reader::ArchiveEntryReader;
 use crate::apple_double::{self, MacosxEntry};
 
-/// The most xattr bytes (names plus values) one index holds from its parse: a
-/// tar's `SCHILY.xattr.*` pax records and its `._name` sidecars, which a forward
-/// scan can only read as it passes them. The backstop against a tar that pins
-/// memory in the cached index with metadata; past it the rest is dropped and
-/// logged, and those items land without their xattrs. Real archives hold
-/// kilobytes (a Finder tag is ~50 bytes). [`HeldXattrs::add`] enforces it.
-pub(super) const MAX_HELD_XATTR_BYTES: usize = 32 * 1024 * 1024;
-
 /// Where a format keeps its AppleDouble sidecars, which the index pairs with
 /// their items and hides (`crate::apple_double`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -27,7 +20,7 @@ pub(super) enum SidecarLayout {
     /// Under the root `__MACOSX/` (a Finder-made zip). Read on demand, per item.
     MacosxFolder,
     /// As a `._name` sibling (a macOS tar), and only when the sibling exists.
-    /// Read during the parse ([`RawEntry::sidecar_bytes`]).
+    /// Read during the parse ([`RawEntry::sidecar_xattrs`]).
     Siblings,
     /// No sidecars (7z): every entry is an item.
     None,
@@ -37,7 +30,7 @@ pub(super) enum SidecarLayout {
 #[derive(Debug, Clone)]
 pub(super) struct LazySidecar {
     /// The sidecar entry's own inner path, its read handle's key in the store.
-    pub(super) key: String,
+    pub(super) key: Arc<str>,
     /// The size the archive claims for it, checked against the cap before a read.
     pub(super) size: u64,
 }
@@ -55,32 +48,42 @@ pub(super) enum EntryRole {
     SiblingCandidate(String),
 }
 
-/// The xattrs an index holds from its parse, capped by
-/// [`MAX_HELD_XATTR_BYTES`].
+/// The xattrs an index holds from its parse, by the item they're for. The parser
+/// limited them as it read them (`raw::XattrBudget`).
 // DEFAULT-OK: an empty holding is an archive whose parse met no xattr.
 #[derive(Default)]
 pub(super) struct HeldXattrs {
-    pub(super) by_path: HashMap<String, Vec<Xattr>>,
-    bytes: usize,
-    pub(super) dropped: usize,
+    by_path: HashMap<String, Vec<Xattr>>,
 }
 
 impl HeldXattrs {
-    /// Adds `xattrs` to `path`'s set; a name already there takes the new value.
+    /// Adds `xattrs` to what's held for `path`.
     pub(super) fn add(&mut self, path: &str, xattrs: Vec<Xattr>) {
-        for xattr in xattrs {
-            let size = xattr.name.len() + xattr.value.len();
-            if self.bytes.saturating_add(size) > MAX_HELD_XATTR_BYTES {
-                self.dropped += 1;
-                continue;
-            }
-            self.bytes += size;
-            let set = self.by_path.entry(path.to_string()).or_default();
-            match set.iter_mut().find(|held| held.name == xattr.name) {
-                Some(held) => held.value = xattr.value,
-                None => set.push(xattr),
+        if xattrs.is_empty() {
+            return;
+        }
+        match self.by_path.get_mut(path) {
+            Some(held) => held.extend(xattrs),
+            None => {
+                self.by_path.insert(path.to_string(), xattrs);
             }
         }
+    }
+
+    /// Each item's xattrs, one per name: the last one added under it.
+    pub(super) fn into_by_path(mut self) -> HashMap<String, Vec<Xattr>> {
+        for held in self.by_path.values_mut() {
+            // A stable sort, so of one name's xattrs the last added stays last.
+            held.sort_by(|a, b| a.name.cmp(&b.name));
+            held.dedup_by(|later, kept| {
+                let same = later.name == kept.name;
+                if same {
+                    std::mem::swap(later, kept);
+                }
+                same
+            });
+        }
+        self.by_path
     }
 }
 
@@ -95,7 +98,7 @@ impl LazySidecar {
                 target: "archive",
                 "Skipped the {}-byte sidecar {}: past the {cap}-byte cap, so its item lands without its xattrs",
                 self.size,
-                LogPrivate::file_path(&self.key)
+                LogPrivate::file_path(&*self.key)
             );
             return false;
         }
@@ -113,11 +116,11 @@ impl LazySidecar {
                 // what's bounded.
                 Ok(chunk) if (bytes.len() + chunk.len()) as u64 <= cap => bytes.extend_from_slice(&chunk),
                 Ok(_) => {
-                    log::warn!(target: "archive", "Skipped the sidecar {}: it inflates past the {cap}-byte cap", LogPrivate::file_path(&self.key));
+                    log::warn!(target: "archive", "Skipped the sidecar {}: it inflates past the {cap}-byte cap", LogPrivate::file_path(&*self.key));
                     return None;
                 }
                 Err(e) => {
-                    log::debug!(target: "archive", "Couldn't read the sidecar {}: {e:?}", LogPrivate::file_path(&self.key));
+                    log::debug!(target: "archive", "Couldn't read the sidecar {}: {e:?}", LogPrivate::file_path(&*self.key));
                     return None;
                 }
             }
@@ -172,4 +175,25 @@ pub(super) fn present_siblings<'a>(entries: impl Iterator<Item = (&'a str, &'a E
         }
     }
     present
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_last_xattr_added_under_a_name_wins() {
+        let xattr = |name: &str, value: &[u8]| Xattr {
+            name: name.into(),
+            value: value.to_vec(),
+        };
+        let mut held = HeldXattrs::default();
+        held.add("a", vec![xattr("user.x", b"1"), xattr("user.y", b"only")]);
+        held.add("a", vec![xattr("user.x", b"2")]);
+        held.add("a", vec![xattr("user.x", b"3")]);
+        held.add("b", Vec::new());
+        let by_path = held.into_by_path();
+        assert_eq!(by_path["a"], [xattr("user.x", b"3"), xattr("user.y", b"only")]);
+        assert_eq!(by_path.len(), 1);
+    }
 }

@@ -24,7 +24,7 @@ use super::folder_metadata::FolderMetadata;
 use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, MergeProbe};
 use super::naming::take_back_reservation;
 use super::preflight::SourceFileFacts;
-use super::refused_item::{RefusalSubject, has_no_content, refused_here, skip_if_refused};
+use super::refused_item::{RefusalSubject, no_content_reason, refused_here, skip_if_refused};
 use super::rename_merge::merges_as_a_directory;
 use super::strategy::{Replaces, WriteStaging};
 use super::stream_pipe::{land_link, stream_pipe_file};
@@ -33,6 +33,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// What one leaf file's copy reports back to the walker.
 pub(super) type LeafResult = Result<LeafEnd, PathedVolumeError>;
@@ -269,9 +270,9 @@ impl<'a> LeafPool<'a> {
     /// Asks the person about every leaf whose name the destination refused,
     /// on the WALKER, with this walker's other leaves still moving (`drive`).
     ///
-    /// A Skip records the leaf exactly like a conflict Skip (`record_skip`,
-    /// which a move's source sweep spares, and out of the carried-source
-    /// ledger too) and credits the bars. Anything else is the walk's failure.
+    /// A Skip records the leaf like a conflict Skip (which a move's source
+    /// sweep spares, and out of the carried-source ledger too), with its reason,
+    /// and credits the bars. Anything else is the walk's failure.
     /// With no merge context there's nobody to ask through, so the refusal
     /// stands, as it did before the question existed.
     pub(super) async fn settle_refused(
@@ -294,8 +295,8 @@ impl<'a> LeafPool<'a> {
                 .await?;
             let bytes = refused.size.unwrap_or(0);
             created.forget_carried_source(&refused.source);
-            created.record_skip(refused.source, bytes);
-            progress.skip_leaf(bytes, refused.node);
+            created.record_skipped_subtree(refused.source, 1, bytes, Some(SkipReason::NameRefused));
+            progress.skip_leaves(1, bytes, refused.node, Some(SkipReason::NameRefused));
         }
         Ok(())
     }
@@ -367,7 +368,7 @@ pub(super) async fn copy_leaf<'a>(
     if replaces.overwrites() {
         created.record_overwrite();
     }
-    created.record_file(write_dest, bytes, piped.landed);
+    created.record_file(write_dest, piped);
     leaf.complete(bytes);
     Ok(LeafEnd::Landed(bytes))
 }
@@ -388,10 +389,10 @@ fn leaf_stopped_short(
     progress: &Arc<SourceProgress>,
     node: Option<NodeId>,
 ) -> LeafResult {
-    if has_no_content(&error) {
+    if let Some(reason) = no_content_reason(&error) {
         let bytes = size.unwrap_or(0);
-        created.record_skip(source, bytes);
-        progress.skip_leaf(bytes, node);
+        created.record_skipped_subtree(source, 1, bytes, Some(reason));
+        progress.skip_leaves(1, bytes, node, Some(reason));
         return Ok(LeafEnd::Landed(0));
     }
     let subject = RefusalSubject {
@@ -552,7 +553,7 @@ pub(super) async fn skip_if_folder_refused(
             (0, 0)
         }
     };
-    created.record_skipped_subtree(folder.source.to_owned(), files, bytes);
-    progress.skip_leaves(files, bytes, folder.node);
+    created.record_skipped_subtree(folder.source.to_owned(), files, bytes, Some(SkipReason::NameRefused));
+    progress.skip_leaves(files, bytes, folder.node, Some(SkipReason::NameRefused));
     Ok(())
 }

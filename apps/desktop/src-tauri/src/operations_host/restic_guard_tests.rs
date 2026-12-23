@@ -63,7 +63,10 @@ async fn drive(tag: &str) -> (String, Arc<InMemoryVolume>) {
         .expect("a real folder named like the row");
     drive.create_file(app_path!("/share/top.txt"), b"t").await.expect("top");
     let id = cmdr_fs::testing::unique_test_id(tag);
-    get_volume_manager().register(&id, Arc::clone(&drive) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::clone(&drive) as Arc<dyn Volume>,
+    );
     (id, drive)
 }
 
@@ -212,6 +215,7 @@ async fn a_bulk_rename_and_a_rename_as_move_in_the_view_refuse() {
             id.clone(),
             vec![row],
             Initiator::Agent,
+            None,
         )
         .await;
     assert!(
@@ -458,7 +462,7 @@ async fn a_write_refuses_when_the_route_cant_decide() {
     let (_, inner) = drive("restic-guard-undecided-backing").await;
     let id = cmdr_fs::testing::unique_test_id("restic-guard-undecided");
     get_volume_manager().register(
-        &id,
+        &cmdr_fs::testing::test_volume_id(&id),
         Arc::new(UndecidedDrive {
             inner: Arc::clone(&inner),
         }) as Arc<dyn Volume>,

@@ -45,10 +45,16 @@ async fn a_cancel_mid_probe_ends_the_dial_long_before_the_connect_budget() {
     let cancel = CancellationToken::new();
 
     let dialing = cancel.clone();
-    let connecting =
-        tokio::spawn(
-            async move { connect_webdav_volume("Nowhere", "webdav-cancel-probe", params, host, dialing).await },
-        );
+    let connecting = tokio::spawn(async move {
+        connect_webdav_volume(
+            "Nowhere",
+            &cmdr_fs::testing::test_volume_id("webdav-cancel-probe"),
+            params,
+            host,
+            dialing,
+        )
+        .await
+    });
     // The probe can't finish on its own at this address, so whenever the cancel
     // lands the `select!` has nothing else to answer with.
     cancel.cancel();
@@ -78,7 +84,13 @@ async fn a_cancel_that_landed_before_the_secret_was_read_is_still_honored() {
 
     let outcome = tokio::time::timeout(
         Duration::from_secs(5),
-        connect_webdav_volume("Nowhere", "webdav-cancel-before-read", params, host, cancel),
+        connect_webdav_volume(
+            "Nowhere",
+            &cmdr_fs::testing::test_volume_id("webdav-cancel-before-read"),
+            params,
+            host,
+            cancel,
+        ),
     )
     .await
     .expect("an already-cancelled dial answers at once");
@@ -105,7 +117,13 @@ async fn a_dial_with_nothing_in_the_store_asks_for_credentials_rather_than_diali
 
     let outcome = tokio::time::timeout(
         Duration::from_secs(5),
-        connect_webdav_volume("Nowhere", "webdav-no-secret", params, host, CancellationToken::new()),
+        connect_webdav_volume(
+            "Nowhere",
+            &cmdr_fs::testing::test_volume_id("webdav-no-secret"),
+            params,
+            host,
+            CancellationToken::new(),
+        ),
     )
     .await
     .expect("a dial with nothing to offer answers without touching the network");

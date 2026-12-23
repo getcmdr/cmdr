@@ -153,3 +153,25 @@ fn a_pac_that_cant_run_falls_back_to_the_next_entry() {
     assert_eq!(first_route(&entries, &url(), &pac), Route::Direct);
     assert_eq!(*pac.asked.borrow(), [PacSource::Script("broken".into())]);
 }
+
+/// A proxy whose address makes no URL is refused, ❌ never handed on: reqwest reads a proxy URL it
+/// can't parse as "no proxy" and goes direct, around the proxy the user set.
+#[test]
+fn a_proxy_that_makes_no_url_is_refused_not_direct() {
+    for host in ["999.1.1.1", "two words", ""] {
+        for entry in [
+            http(host, 8080),
+            Entry::Https {
+                host: host.into(),
+                port: 443,
+            },
+        ] {
+            assert_eq!(
+                walk(&[entry, Entry::Direct]),
+                Route::Refused(Refusal::UnreadableProxy),
+                "{host:?}"
+            );
+        }
+        assert_ne!(walk(&[socks(host, 1080), Entry::Direct]), Route::Direct, "{host:?}");
+    }
+}

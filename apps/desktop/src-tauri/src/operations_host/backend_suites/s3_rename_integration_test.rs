@@ -49,7 +49,10 @@ async fn registered(target: &S3Target, label: &str, part_floor: Option<u64>) -> 
     }
     let volume = Arc::new(volume);
     let volume_id = format!("{}-{label}", volume.volume_id());
-    get_volume_manager().register(&volume_id, Arc::clone(&volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        Arc::clone(&volume) as Arc<dyn Volume>,
+    );
     (volume_id, volume, target.prefix(label))
 }
 
@@ -282,7 +285,7 @@ pub(super) async fn a_batch_with_a_folder_renames_as_one_move(target: &S3Target)
     let events = Arc::new(CollectorEventSink::new());
 
     let started = app_engine()
-        .start_renames(events.clone(), volume_id, rows, Initiator::Agent)
+        .start_renames(events.clone(), volume_id, rows, Initiator::Agent, None)
         .await
         .expect("the batch starts");
     assert_eq!(

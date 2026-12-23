@@ -42,6 +42,13 @@
         "light": "#694e01ff"
       }
     },
+    "color-accent-ring": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#a07905ff"
+      }
+    },
     "color-accent-selection": {
       "switches": [],
       "values": {
@@ -114,10 +121,10 @@
         "dark+increase-contrast": "#e4d29aff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#dcc24aff",
-        "light": "#877749ff",
+        "light": "#6f6549ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#8a5a00ff",
-        "light+increase-contrast": "#776739ff",
+        "light+increase-contrast": "#5f5539ff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#8a5a00ff"
       }
@@ -130,7 +137,7 @@
         "dark+date-colors=wilting": "#5fd16aff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#5fd16aff",
-        "light": "#d4a006ff",
+        "light": "#836304ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#097309ff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
@@ -146,10 +153,10 @@
         "dark+increase-contrast": "#ddd7c4ff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#d49858ff",
-        "light": "#716c5cff",
+        "light": "#69665cff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#6e2a08ff",
-        "light+increase-contrast": "#5c5748ff",
+        "light+increase-contrast": "#545148ff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#6e2a08ff"
       }
@@ -163,10 +170,10 @@
         "dark+increase-contrast": "#eecc65ff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#a8d040ff",
-        "light": "#a38631ff",
+        "light": "#766430ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#7e7800ff",
-        "light+increase-contrast": "#987c27ff",
+        "light+increase-contrast": "#6c5a26ff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#7e7800ff"
       }
@@ -842,9 +849,9 @@
         "dark+size-colors=app": "#cdc4a8ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#097309ff",
-        "light+increase-contrast+size-colors=app": "#635b44ff",
+        "light+increase-contrast+size-colors=app": "#575244ff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#776f58ff",
+        "light+size-colors=app": "#6a6657ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -873,9 +880,9 @@
         "dark+size-colors=app": "#e7c352ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#c01e1eff",
-        "light+increase-contrast+size-colors=app": "#9f8023ff",
+        "light+increase-contrast+size-colors=app": "#6e5b22ff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#a8892cff",
+        "light+size-colors=app": "#77642bff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -904,9 +911,9 @@
         "dark+size-colors=app": "#d6c38bff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#806300ff",
-        "light+increase-contrast+size-colors=app": "#776739ff",
+        "light+increase-contrast+size-colors=app": "#5f5539ff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#877749ff",
+        "light+size-colors=app": "#6f6549ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -935,9 +942,9 @@
         "dark+size-colors=app": "#dfc36fff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#9a4800ff",
-        "light+increase-contrast+size-colors=app": "#8b732eff",
+        "light+increase-contrast+size-colors=app": "#66582dff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#98803bff",
+        "light+size-colors=app": "#73653aff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -966,9 +973,9 @@
         "dark+size-colors=app": "#ffc206ff",
         "dark+size-colors=none": "#c4c4c4ff",
         "light": "#7a30b0ff",
-        "light+increase-contrast+size-colors=app": "#d4a006ff",
+        "light+increase-contrast+size-colors=app": "#836304ff",
         "light+increase-contrast+size-colors=none": "#4f4f4fff",
-        "light+size-colors=app": "#d4a006ff",
+        "light+size-colors=app": "#836304ff",
         "light+size-colors=none": "#666666ff"
       }
     },
@@ -1061,6 +1068,50 @@
       "values": {
         "dark": "#aaaaaaff",
         "dark+increase-contrast": "#c8c8c8ff",
+        "light": "#666666ff",
+        "light+increase-contrast": "#4f4f4fff"
+      }
+    },
+    "color-tier-accent": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#836304ff"
+      }
+    },
+    "color-tier-accent-cursor": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#7b5d03ff"
+      }
+    },
+    "color-tier-accent-pane": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#8c6a04ff"
+      }
+    },
+    "color-tier-accent-pane-tinted": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#7f6004ff"
+      }
+    },
+    "color-tier-accent-window": {
+      "switches": [],
+      "values": {
+        "dark": "#ffc206ff",
+        "light": "#836304ff"
+      }
+    },
+    "color-tier-muted": {
+      "switches": ["increase-contrast"],
+      "values": {
+        "dark": "#c4c4c4ff",
+        "dark+increase-contrast": "#d9d9d9ff",
         "light": "#666666ff",
         "light+increase-contrast": "#4f4f4fff"
       }

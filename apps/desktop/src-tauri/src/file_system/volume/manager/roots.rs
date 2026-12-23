@@ -12,6 +12,7 @@ use super::{Volume, VolumeManager};
 use crate::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use cmdr_fs::os_error::OsErrorClass;
+use cmdr_fs::volume::VolumeId;
 use std::cmp::Ordering;
 use std::path::Path;
 use std::sync::Arc;
@@ -272,7 +273,7 @@ impl VolumeManager {
             // the set), so both remaining arms mean the entry has no roots left.
             Promotion::AlreadyBest | Promotion::NoRootsLeft => {
                 let entry = volumes.remove(&id).expect("found under this key a moment ago");
-                self.clear_default_if(&id);
+                self.clear_default_if(id.as_str());
                 super::retire(&entry.volume);
                 RootRemoval::Unregistered {
                     id,
@@ -332,7 +333,7 @@ impl VolumeManager {
     ///
     /// `path` is app text on any volume (`app_text::parse_on_volume`); text that names no
     /// place (relative, a `..`, which the typed-path door answers first) belongs to none.
-    pub fn mount_id_for_path(&self, path: &str) -> Option<String> {
+    pub fn mount_id_for_path(&self, path: &str) -> Option<VolumeId> {
         let target = crate::app_text::parse_on_volume(path).ok()?;
         self.volumes
             .read_ignore_poison()
@@ -368,18 +369,18 @@ pub enum RootRemoval {
     /// No registration claims this root.
     Unknown,
     /// A FALLBACK root went away; the active root and the volume are untouched.
-    SiblingDropped { id: String },
+    SiblingDropped { id: VolumeId },
     /// The active root went away and a surviving sibling took over.
-    Promoted { id: String, new_root: AppPathBuf },
+    Promoted { id: VolumeId, new_root: AppPathBuf },
     /// The active root went away, a sibling survives, but the backend can't be
     /// re-rooted, so the registration stays where it is. The volume keeps serving
     /// whoever holds it, which beats unregistering a filesystem that's still
     /// reachable. No shipping backend declines today (`LocalPosixVolume` and
     /// `SmbVolume` both re-root), so this is the safety net for the next one.
-    ActiveRootStranded { id: String },
+    ActiveRootStranded { id: VolumeId },
     /// The LAST root went away, so the registration is gone. The caller owns the
     /// teardown (`on_unmount`, index stop).
-    Unregistered { id: String, volume: Arc<dyn Volume> },
+    Unregistered { id: VolumeId, volume: Arc<dyn Volume> },
 }
 
 /// What marking a root stale did.

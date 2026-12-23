@@ -5,7 +5,6 @@
     import { dependOn } from '#lib/utils/reactivity.js'
     import type {
         FileEntry,
-        FriendlyError,
         NetworkHost,
         SelectPayload,
         SortColumn,
@@ -57,7 +56,8 @@
     import SmbLinkConsentDialog from '../network/SmbLinkConsentDialog.svelte'
     import ErrorPane from './alt-views/ErrorPane.svelte'
     import ListingStalledView from './alt-views/ListingStalledView.svelte'
-    import type { ListingPhase, NfsMountSource, PaneSelection } from '#lib/ipc/bindings.js'
+    import type { ListingError, ListingPhase, NfsMountSource, PaneSelection } from '#lib/ipc/bindings.js'
+    import { renderListingError } from '#lib/error-messages/listing-error.js'
     import VolumeUnreachableBanner from './alt-views/VolumeUnreachableBanner.svelte'
     import SearchResultsView from './search-results/SearchResultsView.svelte'
     import type {
@@ -86,6 +86,7 @@
     import { createPaneMcpSync, paneListingOf } from './mcp/pane-mcp-sync.svelte'
     import { initListingDiffSync } from './listing/listing-diff-sync.svelte'
     import { createPaneRowState } from './listing/pane-row-state'
+    import { createOperationHold, type OperationHold } from './file-operations/operation-hold.svelte'
     import { toBackendSelection, toFrontendSelection } from '../selection/backend-selection'
     import { createRenameState } from '../rename/rename-state.svelte'
     import { type ListingDirectorySortMode } from '#lib/settings/index.js'
@@ -104,7 +105,7 @@
     import { typingFilters } from './type-to-jump/type-to-jump-keys'
     import { createSearchPaneKeys } from './input/search-pane-keys'
     import { computeHasParent, effectiveVolumeRootFor, isRoutedKind } from './listing/has-parent'
-    import { overlayRowsToSkip } from './listing/overlay-rows'
+    import { applyBesideOverlayRows } from './listing/overlay-rows'
     import { firstSelectedIndex } from '../selection/first-selected-index'
     import { sameKindIndices, sameKindTargetFor } from '../selection/select-same-kind'
     import { cursorRowAnchor } from './input/context-menu-anchor'
@@ -322,9 +323,12 @@
     let effectiveSortBy = $state<SortColumn | null>(null)
     let loading = $state(true)
     let error = $state<string | null>(null)
-    let friendlyError = $state<FriendlyError | null>(null)
-    /** The volume `friendlyError` came from: `live-retry.svelte.ts` retries only that volume's. */
-    let friendlyErrorVolumeId = $state<string | null>(null)
+    /** The typed error the listing ended in, off the wire. */
+    let listingError = $state<ListingError | null>(null)
+    /** Its words, rendered where they're shown, ❌ never kept: an error screen follows a language switch. */
+    const friendlyError = $derived(listingError && renderListingError(listingError))
+    /** The volume `listingError` came from: `live-retry.svelte.ts` retries only that volume's. */
+    let listingErrorVolumeId = $state<string | null>(null)
     /** The sign-in the error screen's button is asking about, while its dialog is up. */
     let linkConsentPair = $state<{ server: string; target: string } | null>(null)
 
@@ -345,14 +349,14 @@
 
     // Operation snapshot: tracks which files were selected when an operation started,
     // so the diff handler can adjust selection as files disappear.
-    let operationSelectedNames = $state<string[] | 'all' | null>(null)
+    const operationHold = createOperationHold({ invalidateWork: () => { rowState.invalidateWork() } })
     const rowState = createPaneRowState({ getListingId: () => listingId, getLoading: () => loading,
-        getOperationActive: () => operationSelectedNames !== null || renameFlow.pendingCursorName !== null,
+        getOperationActive: () => operationHold.names !== null || renameFlow.pendingCursorName !== null,
         getIncludeHidden: () => includeHidden, onReconfigure: () => { renameFlow.pendingCursorName = null } })
     // The outside conditions `rowState.isReady` reads live here as `$state`, so a change to any
     // of them may settle the rows: tell row-state, which answers whoever waits (`whenReady`).
     $effect(() => {
-        dependOn(loading, listingId, operationSelectedNames, renameFlow.pendingCursorName, includeHidden)
+        dependOn(loading, listingId, operationHold.names, renameFlow.pendingCursorName, includeHidden)
         rowState.recheck()
     })
 
@@ -451,7 +455,7 @@
         getListingId: () => listingId,
         setListingId: (id) => {
             rowState.reset()
-            operationSelectedNames = null
+            operationHold.drop()
             listingId = id
             // Set as a listing starts or is adopted, both after the pane's volume moved.
             listingVolumeId = id ? volumeId : ''
@@ -480,10 +484,10 @@
         setError: (value) => {
             error = value
         },
-        setFriendlyError: (value) => {
-            friendlyError = value
+        setListingError: (value) => {
+            listingError = value
             // A late error of a superseded load never lands here (the loader drops it), so this is the load's volume.
-            friendlyErrorVolumeId = value ? volumeId : null
+            listingErrorVolumeId = value ? volumeId : null
         },
         setOpeningFolder: (value) => {
             openingFolder = value
@@ -802,7 +806,7 @@
     // A listing that failed lists again the moment its volume is live, by any route (`live-retry.svelte.ts`).
     createLiveRetry({
         getVolumeInfo: () => currentVolumeInfo,
-        getListingErrorVolumeId: () => (friendlyError !== null ? friendlyErrorVolumeId : null),
+        getListingErrorVolumeId: () => (listingError !== null ? listingErrorVolumeId : null),
         retry: () => void navigateToPath(currentPath),
     })
 
@@ -841,7 +845,7 @@
     // A server's share list: Enter mounts, a door's arrival lands, a sign-in refusal asks (`share-list-pane.svelte.ts`).
     const shareList = createShareListPane({
         getPaneId: () => paneId, getVolumeId: () => volumeId, getCurrentPath: () => currentPath,
-        getListingId: () => listingId, getIncludeHidden: () => includeHidden, getFriendlyError: () => friendlyError,
+        getRowState: () => rowState, getFriendlyError: () => friendlyError,
         getListingFailed: () => Boolean(friendlyError || error),
         moveCursorTo: (index) => { moveCursorTo(index) }, relist: () => void navigateToPath(currentPath),
         focusSignIn: () => void (shareMountViewRef ?? errorPaneRef)?.focusSignIn(), onVolumeChange: (change) => onVolumeChange?.(change),
@@ -1047,9 +1051,10 @@
      * round-trips that mutate pane state (by-name selection) call this before
      * replying, so the backend's `PaneStateStore` is fresh when the tool returns
      * OK — otherwise a follow-up tool call (select → copy) reads stale state.
+     * `false`: the rows never held still, so a tool mustn't trust the mirror's row numbers.
      */
-    export async function syncStateToMcpNow(): Promise<void> {
-        await syncPaneStateToMcp()
+    export function syncStateToMcpNow(): Promise<boolean> {
+        return mcpSync.flushPaneStateToMcp()
     }
 
     /** Rename and create share a cursor target that overrides the next diff's structural shift. */
@@ -1191,17 +1196,21 @@
     }
 
     // Both leave out the rows an overlay adds beside real files, like `..` (`overlay-rows.ts`).
-    const overlayRowsHere = () =>
-        overlayRowsToSkip({ listingId, includeHidden, panePath: currentPath, paneKind: caps.kind, hasParent })
+    const besideOverlayRows = (apply: (skip: Set<number>) => void, deadline?: number) =>
+        applyBesideOverlayRows(
+            rowState,
+            { listingId, includeHidden, panePath: currentPath, paneKind: caps.kind, hasParent },
+            apply,
+            deadline,
+        )
 
-    export async function selectAll(): Promise<void> {
-        const skip = await overlayRowsHere()
-        selection.selectAll(hasParent, effectiveTotalCount, skip)
+    /** `deadline`: a tool's, after which nothing is selected any more. */
+    export function selectAll(deadline?: number): Promise<boolean> {
+        return besideOverlayRows((skip) => { selection.selectAll(hasParent, effectiveTotalCount, skip) }, deadline)
     }
 
-    export async function invertSelection(): Promise<void> {
-        const skip = await overlayRowsHere()
-        selection.invertSelection(hasParent, effectiveTotalCount, skip)
+    export function invertSelection(): Promise<boolean> {
+        return besideOverlayRows((skip) => { selection.invertSelection(hasParent, effectiveTotalCount, skip) })
     }
 
     /**
@@ -1342,21 +1351,24 @@
 
     /** Snapshots the current selection as filenames for diff-driven adjustment during operations. */
     export async function snapshotSelectionForOperation(): Promise<void> {
+        operationHold.begin()
         const token = rowState.capture()
         const endWork = rowState.beginAsyncWork()
         try {
             const names = await fetchSelectedNames({ listingId, includeHidden, hasParent, expectedSequence: token.sequence,
                 isAllSelected: selection.isAllSelected(hasParent, effectiveTotalCount), selectedIndices: selection.getSelectedIndices() })
-            if (rowState.matches(token)) operationSelectedNames = names
+            if (rowState.matches(token)) operationHold.fill(names)
         } finally { endWork() }
     }
 
-    /** Clears the operation snapshot and invalidates in-flight findFileIndices callbacks. Returns the previous value. */
-    export function clearOperationSnapshot(): string[] | 'all' | null {
-        const prev = operationSelectedNames
-        operationSelectedNames = null
-        rowState.invalidateWork()
-        return prev
+    /** The operation ended: drops its hold on the selection and answers what it was (`operation-hold.svelte.ts`). */
+    export function clearOperationSnapshot(): OperationHold {
+        return operationHold.end()
+    }
+
+    /** A tool selects here: the selection stops being a running operation's to restore or clear. */
+    export function releaseSelectionFromOperation(): void {
+        operationHold.release()
     }
 
     // ==== Rename flow (logic in rename-flow.svelte.ts) ====
@@ -1554,6 +1566,7 @@
     // pass reactive reads via getters so the factory lives in a plain `.svelte.ts`.
     const mcpSync = createPaneMcpSync({
         paneId,
+        rowState,
         // The network skip folds into the kind's `syncsToMcp` capability, read off
         // the pane's derived `caps` rather than a `volumeId ===` derived.
         getSyncsToMcp: () => caps.syncsToMcp,
@@ -1575,7 +1588,6 @@
         getVisibleRangeStart: () => visibleRangeStart,
         getVisibleRangeEnd: () => visibleRangeEnd,
         getCanonicalPath: () => canonicalPath,
-        getIncludeHidden: () => includeHidden,
         getCurrentPath: () => currentPath,
         getVolumeId: () => volumeId,
         getVolumeName: () => volumeName,
@@ -1945,6 +1957,7 @@
     const keyRouter = createPaneKeyRouter({
         getRenameActive: () => rename.active,
         handleShareMountKeyDown: (e) => shareList.mount.handleKeyDown(e),
+        handleErrorScreenKeyDown: (e) => errorPaneRef?.handleKeyDown(e) ?? false,
         getIsSearchResultsView: () => isSearchResultsView,
         getViewMode: () => viewMode,
         getHasParent: () => hasParent,
@@ -1997,10 +2010,10 @@
         announcer?.announce(message)
     }
 
-    /** Debug only: inject a FriendlyError into this pane to preview the error state. */
-    export function injectError(friendly: FriendlyError) {
+    /** Debug only: inject a typed error into this pane to preview the error state. */
+    export function injectError(injected: ListingError) {
         error = null
-        friendlyError = friendly
+        listingError = injected
         loading = false
     }
 
@@ -2075,6 +2088,7 @@
                 break
             case 'sync-path':
                 currentPath = action.path
+                if (isSearchResultsView) untrack(() => { loader.leaveListing() })
                 break
             case 'none':
                 break
@@ -2167,7 +2181,7 @@
         },
         getVolumePath: () => volumePath,
         getVolumeId: () => volumeId,
-        getOperationSelectedNames: () => operationSelectedNames,
+        getOperationSelectedNames: () => operationHold.names,
         setTotalCount: (count: number) => {
             totalCount = count
         },
@@ -2444,7 +2458,7 @@
                 onGoUp={() => void navigateToParent()}
                 onGoHome={() => onOpenHome?.()}
                 onReviewLinkConsent={() => {
-                    linkConsentPair = friendlyError?.linkConsent ?? null
+                    linkConsentPair = friendlyError.linkConsent ?? null
                 }}
                 {onConnectThroughServers}
                 {isFocused}

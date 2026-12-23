@@ -21,10 +21,12 @@ use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, OnceLock, RwLock};
 use std::time::SystemTime;
 
+use gix::status::UntrackedFiles;
 use serde::{Deserialize, Serialize};
 
 use crate::fault_guard::GuardedRead;
 use crate::repo::RepoHandle;
+use crate::untracked::{hides_untracked_files, looking_for_untracked};
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 
@@ -176,6 +178,9 @@ pub fn list_status(repo: &RepoHandle, dir_in_worktree: &Path) -> Result<Vec<Entr
 /// by path; staged changes take precedence over worktree changes, matching
 /// git's XY column precedence in `--porcelain=v2` output.
 ///
+/// A repo whose git settings hide untracked files gets none listed, and none
+/// looked for (`untracked.rs`).
+///
 /// Error mapping is typed: no string parsing of stderr is performed. The walk
 /// stops when `stop` is set.
 fn run_full_repo_status(repo: &RepoHandle, stop: &Arc<AtomicBool>) -> Result<Vec<EntryStatus>, FriendlyGitError> {
@@ -188,8 +193,14 @@ fn run_full_repo_status(repo: &RepoHandle, stop: &Arc<AtomicBool>) -> Result<Vec
         .status(gix::progress::Discard)
         .map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?
         .should_interrupt_owned(Arc::clone(stop))
-        .untracked_files(gix::status::UntrackedFiles::Files)
         .index_worktree_submodules(crate::repo::submodule_status(false));
+    let untracked = if hides_untracked_files(&local) {
+        UntrackedFiles::None
+    } else {
+        UntrackedFiles::Files
+    };
+    let platform = looking_for_untracked(platform, &local, untracked)
+        .map_err(|e| FriendlyGitError::with_source(FriendlyGitErrorKind::CorruptRepo, e.to_string(), e))?;
 
     let iter = platform
         .into_iter(std::iter::empty::<gix::bstr::BString>())

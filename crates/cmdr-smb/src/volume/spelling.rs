@@ -315,7 +315,7 @@ impl SmbVolume {
             self.inner
                 .host()
                 .listings()
-                .authoritative_listing(&self.inner.volume_id, &shown)
+                .authoritative_listing(self.inner.volume_id.as_str(), &shown)
         }) {
             return Ok(entries.into_iter().map(|e| e.name.wire().into_owned()).collect());
         }

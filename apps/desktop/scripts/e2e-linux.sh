@@ -15,6 +15,7 @@
 #   ./scripts/e2e-linux.sh --vnc         # Interactive VNC mode with hot reload
 #   ./scripts/e2e-linux.sh --clean       # Clean Linux build cache
 #   ./scripts/e2e-linux.sh --grep "X" --repeat-each 10  # Chase a flake
+#   ./scripts/e2e-linux.sh --i18n-shots  # Photograph the app for translators (pnpm i18n:shots:linux)
 
 set -e
 
@@ -29,6 +30,10 @@ BASE_IMAGE_REPO="cmdr-e2e-base"
 # env args the E2E container needs (start_fixture_stacks, release_fixture_leases).
 # shellcheck source=e2e-linux-fixtures.sh
 source "$SCRIPT_DIR/e2e-linux-fixtures.sh"
+
+# The translator capture's container run (photograph_for_translators).
+# shellcheck source=e2e-linux-i18n-shots.sh
+source "$SCRIPT_DIR/e2e-linux-i18n-shots.sh"
 
 # ── Consolidated host-side cleanup (installed ONCE, before any branch) ────────
 # This script has several conditional concerns that each need teardown:
@@ -189,6 +194,7 @@ VNC_MODE=false
 CLEAN=false
 GREP_FILTER=""
 REPEAT_EACH=""
+I18N_SHOTS=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -236,6 +242,10 @@ while [[ $# -gt 0 ]]; do
             REPEAT_EACH="$2"
             shift 2
             ;;
+        --i18n-shots)
+            I18N_SHOTS=true
+            shift
+            ;;
         --help)
             echo "Usage: $0 [OPTIONS]"
             echo ""
@@ -257,6 +267,8 @@ while [[ $# -gt 0 ]]; do
             echo "  --grep <pattern>  Filter tests by title pattern (passed to Playwright --grep)"
             echo "  --repeat-each <n> Run each selected test n times in a row (Playwright --repeat-each),"
             echo "                    for chasing a flake on the Linux harness"
+            echo "  --i18n-shots      Build the app, then photograph it for translators instead of testing it"
+            echo "                    (what pnpm i18n:shots:linux runs before it couples the pictures)"
             echo "  --help            Show this help message"
             exit 0
             ;;
@@ -394,7 +406,7 @@ if $BASE_ONLY; then
     exit 0
 fi
 
-docker build -t "$IMAGE_NAME" --build-arg BASE_IMAGE="$BASE_IMAGE" \
+docker build -t "$IMAGE_NAME" --target test --build-arg BASE_IMAGE="$BASE_IMAGE" \
     -f "$DOCKER_DIR/Dockerfile" "$DOCKER_DIR"
 
 if $BUILD_ONLY; then
@@ -556,6 +568,13 @@ fi
 # The binary path inside the container (target volume is mounted at /target)
 # The binary is named "Cmdr" (capital C) not "cmdr"
 DOCKER_TAURI_BINARY="/target/$LINUX_TARGET/e2e-light/Cmdr"
+
+# The translator screenshots instead of the tests (e2e-linux-i18n-shots.sh).
+if $I18N_SHOTS; then
+    photograph_for_translators
+    log_info "Done!"
+    exit 0
+fi
 
 # SMB, SFTP, and WebDAV, leased and probed; sets FIXTURE_DOCKER_ARGS and
 # FIXTURE_ENV_ARGS for the `docker run`s below (e2e-linux-fixtures.sh).

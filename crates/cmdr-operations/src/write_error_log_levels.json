@@ -45,6 +45,29 @@
     {
       "level": "warn",
       "error": {
+        "type": "archive_too_big_to_open",
+        "limit": "items",
+        "max": 2000000
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "archive_too_large",
+        "path": "/Users/test_user_11/Downloads/test-backup.7z/notes.txt",
+        "message": "archive exceeds the 2000000-item limit"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "nested_archive_too_large",
+        "path": "/Users/test_user_11/Downloads/outer.zip/inner.zip"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "archive_entry_under_file",
         "path": "/Users/test_user_11/Downloads/project.zip",
         "entry": "notes/a.txt",
@@ -295,6 +318,13 @@
     {
       "level": "warn",
       "error": {
+        "type": "shares_its_name",
+        "path": "/Volumes/archive/café.txt"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
         "type": "landing_not_recorded",
         "path": "/Volumes/archive/documents/reports/2026-annual-report.pdf"
       }
@@ -472,6 +502,13 @@
       "error": {
         "type": "folder_holds_unlisted_items",
         "path": "s3://AKIAIOSFODNN7EXAMPLE@s3.eu-west-1.amazonaws.com:443/family-photos/2019/exports"
+      }
+    },
+    {
+      "level": "warn",
+      "error": {
+        "type": "no_overwrite_guard",
+        "path": "webdav://test_user_1@testnas.local:443/docs/notes.txt"
       }
     },
     {

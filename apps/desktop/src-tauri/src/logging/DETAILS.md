@@ -12,7 +12,7 @@ root Dispatch (level Trace: pure ceiling, per-chain filters do real gating)
     │     .level(Info)                       // default; AtomicU8 below can bump to Debug
     │     .level_for("nusb", Warn) ...        // noise overrides (stdout only)
     │     .level_for(<from RUST_LOG>, ...)    // per-module overrides (stdout only)
-    │     .filter(stdout-threshold AtomicU8)  // verbose-toggle gate, no rebuild
+    │     .filter(stdout-threshold AtomicU8)  // verbose-toggle gate, no rebuild; skips what RUST_LOG names
     │     .chain(io::stderr())
     └── file chain (always installed; writes nothing while advanced.maxLogStorageMb = 0)
           .level(Debug)                      // always, regardless of RUST_LOG/verbose
@@ -264,6 +264,10 @@ AtomicU8 packed with `log::LevelFilter`'s integer value; fern reads it via a `.f
 the toggle takes effect mid-stream without rebuilding the dispatch (no records lost during the swap). The file chain
 ignores it (stays Debug whenever log storage is enabled). `RUST_LOG` sets the startup stdout threshold; the toggle takes
 over at runtime if clicked.
+
+A module `RUST_LOG` names keeps its own level whatever the threshold says. fern drops a record that fails the level OR
+the filter, so the filter has to let named modules through (`stdout_chain`), or `RUST_LOG=<module>=debug,info` prints no
+debug line at all.
 
 ## Cap = 0 (log storage disabled)
 

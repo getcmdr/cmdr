@@ -9,8 +9,8 @@
 use super::tags_io::{TagWrites, clear_tags, toggle_color};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::TagRef;
-use cmdr_fs::volume::Volume;
 use cmdr_fs::volume::host::VolumeHost;
+use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_listing::testing::TestListing;
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, SmbVolume, connect_smb_volume};
 use std::path::Path;
@@ -21,7 +21,7 @@ const NO_MOUNT: &str = "/Volumes/cmdr-tags-no-such-mount";
 const TAGS: &str = "com.apple.metadata:_kMDItemUserTags";
 const EMPTY_PLIST: &str = "62706c6973743030a0080000000000000101000000000000000100000000000000000000000000000009";
 
-async fn connect() -> (String, Arc<SmbVolume>) {
+async fn connect() -> (VolumeId, Arc<SmbVolume>) {
     let var = |name: &str| std::env::var(format!("CMDR_TAGS_NAS_{name}")).ok();
     let port = if var("HOST").is_some() {
         445
@@ -81,7 +81,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     let entries = volume.list_directory(&folder, None).await.unwrap();
     let listings = crate::listing_host::listings();
     let listing = TestListing::new()
-        .volume(&id)
+        .volume(id.as_str())
         .path(&*folder.wire())
         .entries(entries)
         .insert(listings, "smb-tags-no-mount");
@@ -96,9 +96,14 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     };
 
     // Toggling a color lands, and the sweep's read path shows it in the listing.
-    let outcome = toggle_color(Some(&id), vec![path_of("red.txt")], 6, &mut TagWrites::default())
-        .await
-        .unwrap();
+    let outcome = toggle_color(
+        Some(id.as_str()),
+        vec![path_of("red.txt")],
+        6,
+        &mut TagWrites::default(),
+    )
+    .await
+    .unwrap();
     assert_eq!(outcome.updates, vec![(path_of("red.txt"), vec![tag("Red", 6)])]);
     let answer =
         super::tags_io::enrich_listing(listing.id().to_string(), vec![path_of("red.txt"), path_of("plain.txt")]).await;
@@ -108,10 +113,15 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
 
     // Toggling it off, and clearing, leave macOS's empty array where a tag was, and no
     // attribute where none was.
-    toggle_color(Some(&id), vec![path_of("red.txt")], 6, &mut TagWrites::default())
-        .await
-        .unwrap();
-    clear_tags(Some(&id), vec![path_of("plain.txt")], &mut TagWrites::default())
+    toggle_color(
+        Some(id.as_str()),
+        vec![path_of("red.txt")],
+        6,
+        &mut TagWrites::default(),
+    )
+    .await
+    .unwrap();
+    clear_tags(Some(id.as_str()), vec![path_of("plain.txt")], &mut TagWrites::default())
         .await
         .unwrap();
     let paths = [child(&folder, "red.txt"), child(&folder, "plain.txt")];
@@ -126,7 +136,7 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     assert_eq!(raw[1].as_ref().unwrap(), &None);
 
     drop(listing);
-    manager.unregister(&id);
+    manager.unregister(id.as_str());
     for name in ["red.txt", "plain.txt"] {
         volume.delete(&child(&folder, name)).await.unwrap();
     }
@@ -150,7 +160,7 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     let entries = volume.list_directory(&folder, None).await.unwrap();
     let paths: Vec<String> = entries.iter().map(|entry| entry.path.wire().into_owned()).collect();
     let listing = TestListing::new()
-        .volume(&id)
+        .volume(id.as_str())
         .path(&*folder.wire())
         .entries(entries)
         .insert(crate::listing_host::listings(), "nas-tags-no-mount");
@@ -162,15 +172,25 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     assert!(red > 50, "the seed's tagged rows show, got {red} of {}", shown.len());
 
     let path_of = |name: &str| child(&folder, name).wire().into_owned();
-    toggle_color(Some(&id), vec![path_of("file-00101.txt")], 4, &mut TagWrites::default())
-        .await
-        .unwrap();
-    toggle_color(Some(&id), vec![path_of("file-00120.txt")], 6, &mut TagWrites::default())
-        .await
-        .unwrap();
+    toggle_color(
+        Some(id.as_str()),
+        vec![path_of("file-00101.txt")],
+        4,
+        &mut TagWrites::default(),
+    )
+    .await
+    .unwrap();
+    toggle_color(
+        Some(id.as_str()),
+        vec![path_of("file-00120.txt")],
+        6,
+        &mut TagWrites::default(),
+    )
+    .await
+    .unwrap();
     let blue = listing_row(&volume, &folder, "file-00101.txt").await;
     assert_eq!(blue, vec![tag("Blue", 4)]);
-    manager.unregister(&id);
+    manager.unregister(id.as_str());
 }
 
 async fn listing_row(volume: &SmbVolume, folder: &AppPath, name: &str) -> Vec<TagRef> {

@@ -205,8 +205,9 @@ export type ErrorActionKind = 'open_privacy_settings' | 'open_smb_encryption_set
  * Rendered, displayable error copy for `ErrorPane`. The backend ships a typed,
  * word-free `ListingError`; `lib/error-messages/listing-error.ts::renderListingError`
  * composes this shape (picking the words from the FE factories, escaping runtime
- * params inside them). `explanation` / `suggestion` are trusted markdown rendered
- * through `renderErrorMarkdown` → `snarkdown`.
+ * params inside them), and `FilePane` derives it, so it follows the language.
+ * `explanation` / `suggestion` are trusted markdown rendered through
+ * `renderErrorMarkdown` → `snarkdown`.
  */
 export interface FriendlyError {
   category: 'transient' | 'needs_action' | 'serious'
@@ -218,7 +219,7 @@ export interface FriendlyError {
   retryHint: boolean
   actionKind?: ErrorActionKind | null
   /** The typed listing reason this was rendered from, which "Send error report…" names.
-   *  Unset on one that came from anywhere else (a debug injection). */
+   *  Unset only on one built by hand (a test). */
   listingReason?: ListingErrorReason['reason']
   /** Set on a folder behind a link to another server nobody allowed: the pair the error
    *  screen's button asks about. */

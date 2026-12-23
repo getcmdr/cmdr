@@ -58,6 +58,12 @@
     "screenshot": "queue.png",
     "screenshotNote": "The operations queue window, pictured here. Your string belongs to a row state this screenshot doesn’t show: an undo in progress, an operation waiting for your answer, or a paused one with its Resume button."
   },
+  "queue.row.reversalCheckingOriginals": "Checking the originals",
+  "@queue.row.reversalCheckingOriginals": {
+    "description": "Names an operation row that is UNDOING a compress, during its first step: before it deletes the archive, the app checks that every file and folder that went into it is still where it was, unchanged. Nothing is being deleted yet. \"The originals\" are those files and folders. The row turns to queue.row.reversalDeleting once the check is over. Also shown in the small progress chip in the window’s corner, so keep it short. Reads as a present-continuous action, like the other row labels, and count-free: the progress readout under the row already carries the numbers.",
+    "screenshot": "queue.png",
+    "screenshotNote": "The operations queue window, pictured here. Your string belongs to a row state this screenshot doesn’t show: an undo in progress, an operation waiting for your answer, or a paused one with its Resume button."
+  },
   "queue.row.reversalInFolder": "in {folder}",
   "@queue.row.reversalInFolder": {
     "description": "Names the folder a removal reversal is clearing, shown right after the row label \"Deleting what it created\". A reversal that only deletes has no destination to point an arrow at, so its one folder name would otherwise sit alone and read like the folder itself is about to go. The preposition is what says the deleting happens INSIDE that folder. Keep it to a few words: it shares one line with the label, and the full path is in the tooltip.",

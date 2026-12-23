@@ -295,6 +295,16 @@ impl Volume for SpelledVolume {
 pub struct ScriptedListVolume {
     inner: InMemoryVolume,
     script: std::sync::Mutex<std::collections::VecDeque<(std::time::Duration, Vec<FileEntry>)>>,
+    reads: std::sync::Mutex<Vec<ScriptedRead>>,
+}
+
+/// When one of a [`ScriptedListVolume`]'s reads ran, on the clock its latency sleeps on.
+#[derive(Debug, Clone, Copy)]
+pub struct ScriptedRead {
+    /// When it began.
+    pub started: crate::rt::time::Instant,
+    /// When it answered; `None` while it reads.
+    pub ended: Option<crate::rt::time::Instant>,
 }
 
 impl ScriptedListVolume {
@@ -304,6 +314,7 @@ impl ScriptedListVolume {
         Self {
             inner: InMemoryVolume::new(name),
             script: std::sync::Mutex::new(script.into_iter().collect()),
+            reads: std::sync::Mutex::new(Vec::new()),
         }
     }
 
@@ -311,6 +322,11 @@ impl ScriptedListVolume {
     /// times the directory was actually read.
     pub fn unread(&self) -> usize {
         self.script.lock_ignore_poison().len()
+    }
+
+    /// Every read so far, in the order they began.
+    pub fn reads(&self) -> Vec<ScriptedRead> {
+        self.reads.lock_ignore_poison().clone()
     }
 }
 
@@ -336,7 +352,15 @@ impl Volume for ScriptedListVolume {
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         let next = self.script.lock_ignore_poison().pop_front();
         Box::pin(async move {
-            match next {
+            let nth = {
+                let mut reads = self.reads.lock_ignore_poison();
+                reads.push(ScriptedRead {
+                    started: crate::rt::time::now(),
+                    ended: None,
+                });
+                reads.len() - 1
+            };
+            let answer = match next {
                 Some((delay, entries)) => {
                     // allowed-test-sleep: the scripted latency IS the subject — it is what makes the
                     // read that started first finish last, deterministically.
@@ -344,7 +368,9 @@ impl Volume for ScriptedListVolume {
                     Ok(entries)
                 }
                 None => Ok(Vec::new()),
-            }
+            };
+            self.reads.lock_ignore_poison()[nth].ended = Some(crate::rt::time::now());
+            answer
         })
     }
 }

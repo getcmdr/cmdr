@@ -22,7 +22,8 @@ in-memory test fixture. Callers never touch the filesystem directly; they call `
   `smb_volume_id`, `mtp_device_id`, `is_legacy_volume_id`). Which constructor a macOS mount goes through is
   `crate::volumes::ids`; the Linux twin is the Linux arm's `volume_id_for_mount`
 - **`manager.rs`** (+ `manager/roots.rs`): `VolumeManager`: thread-safe `RwLock<HashMap>` registry; supports a default
-  volume. Also holds the process-wide instance and its `get_volume_manager()` accessor. `roots.rs` holds the mount-root
+  volume. Registering takes a `VolumeId` and every answer names a volume by one; lookups take text, since they can only
+  find what was registered. Also holds the process-wide instance and its `get_volume_manager()` accessor. `roots.rs` holds the mount-root
   set each entry owns and the promotion rules over it
 - **`backends/`**: what a caller reaching a backend crate from the app still has to know, and no backend: every one is a crate, imported by crate name at its call sites. See `backends/CLAUDE.md`.
 - **`friendly_error/`**: User-facing error messages + provider detection. See `friendly_error/CLAUDE.md`.
@@ -337,6 +338,7 @@ Without these, the volume can't even appear in the UI:
 - [ ] Implement `get_metadata(path)`: per-entry stat.
 - [ ] Leave `exists(path)` and `is_directory(path)` on the trait default, which derives both from your `get_metadata`. Override one only for a cheaper protocol primitive, or for a truth `get_metadata` doesn't tell (a broken symlink, a probe that must not drive a reconnect).
 - [ ] Implement `get_space_info()`: for the volume usage bar and pre-copy space checks. Answer `SpaceInfo::Bounded` where the backend knows a capacity, `SpaceInfo::Unbounded { used_bytes }` where the storage has no ceiling but reports what it holds (a quota-less WebDAV account), and `VolumeError::NotSupported` where the protocol can't say at all. ❌ Never zeros: the pre-flight reads a zero `available` as "no room" and refuses every copy. A backend spanning several filesystems (ADB: a read-only system image at `/` beside the shared storage) also overrides `get_space_info_at(path)`, which the pre-flight asks about the destination folder. A volume over a parent (`ArchiveVolume`, `GitPortalVolume`) forwards `get_space_info_at` to the parent with its own path there. Answer `write_access_at(path)` too if your protocol can tell, without writing, that a folder takes no writes; otherwise leave the `Unknown` default, ❌ never a guess.
+- [ ] Mint its ID with a function in `cmdr_fs::volume::ids` (add one per kind of identity): registration takes a `VolumeId`, which nothing else can build.
 - [ ] Register the volume via `VolumeManager::register_if_absent` (not `register`; see "Key decisions" below).
 - [ ] Add unit tests using a fake/in-memory harness or real fixtures.
 
@@ -629,8 +631,20 @@ answer rides on `EjectError::UnmountRefused`, and the MCP `eject` tool repeats i
   lines in `holders/scan.rs`; ❌ no `libproc` crate for two functions. It sees SAME-UID processes only (`CHECK_SAME_USER`,
   `xnu/bsd/kern/proc_info.c:2196-2211`) and misses a memory-mapped-only holder, so a root-owned dissenter leaves a
   refusal naming nobody. That's the residual the deferred DA teardown would close.
+- **The walk costs what the machine has open, ❌ not what the drive has**, and one FILE costs more than a drive.
+  `libproc` asks every process for its folders, files, and threads, then about each open file. It then asks every process
+  about its mapped memory: one call each for a drive, but one call per memory region for a file (`check_process_text`
+  without `PATH_IS_VOLUME`), and a process can have thousands (read in full in `xnu`'s
+  `libsyscall/wrappers/libproc/proc_listpidspath.c`, `main`, 2026-12-23). So ❌ never read a file scan's time as what an
+  eject's scan costs.
+- **A busy CPU isn't what makes it slow.** With 941 processes of one person and no file open on a network share, a drive
+  takes 0.16 to 0.18 s and one file 0.23 to 0.26 s, and 32 busy loops at most double that (0.17 to 0.38 s, and 0.28 to
+  0.49 s). The scans of many seconds were on a Mac where apps held files on a mounted share (#2226). (Measured on macOS
+  27.2.1, an M3 Max with two SMB shares mounted, through `proc_listpidspath` alone, 2026-12-23.)
+- **How tests ask**: the default-lane tests ask about one process group (`scan::Among`); the walk over everyone is
+  pinned in the disk-image lane.
 - **Bounded and abandonable.** `proc_listpidspath` `stat`s its path before it walks the process list (142 ms to 9.4 s
-  under load, and forever on a wedged mount), so the walk runs on ONE plain std thread nobody joins, under
+  under load together, and forever on a wedged mount), so the walk runs on ONE plain std thread nobody joins, under
   `HOLDER_BUDGET` (1.5 s, injected so the real-image lane can give a loaded machine more room). ❌ Never
   `spawn_blocking`: a wedged scan would hold one of the pool's threads for as long as the mount stays wedged. Past the
   budget the thread is left to end on its own.
@@ -644,10 +658,13 @@ answer rides on `EjectError::UnmountRefused`, and the MCP `eject` tool repeats i
   different one that took its place mid-scan would have the scan name somebody else's drive's holders, which is worse
   than naming nobody. That `stat` is the ONE sanctioned probe of a mount root in the app, and it's sound only because it
   lives on the thread the budget abandons.
-- **Linux answers `Incomplete`**, having no walk at all: ❌ not an empty `Complete`, which would claim nothing holds the
-  drive.
+- **Linux walks `/proc`** (`eject/platform/open_files.rs`), and names every holder `Unclassified`, or `Cmdr`. A drive
+  nobody was found on answers `Incomplete`, since root or another account may hold it: ❌ not an empty `Complete`, which
+  would claim nothing holds the drive. A GVFS share answers `Complete`, since nobody else can open one.
+- **Windows asks the kernel and the Restart Manager** (`holders/platform/windows/`), § "Windows: who holds the drive"
+  below. The rules that follow are macOS's.
 
-**What KIND of holder each one is** (`holders/facts.rs`) is what picks the sentence: "macOS is still using something
+**What KIND of holder each one is** (macOS, `holders/facts.rs`) is what picks the sentence: "macOS is still using something
 there. Wait a minute…" and "Photos is still using something there. Close it…" are different actions. ❌ Never decided from a process name, a path
 prefix, or a message. The rules run in order and the first that answers wins:
 
@@ -700,6 +717,43 @@ prefix, or a message. The rules run in order and the first that answers wins:
   until the deferred DA teardown. And the private responsible-process symbol is allowed to be missing: that costs a
   WebKit helper its browser's name, never the eject.
 
+**Windows: who holds the drive** (`holders/platform/windows/`). The drive flight asks once, right after a veto and before
+its take-back, over every volume of the unit, on the same abandonable thread and `HOLDER_BUDGET` as macOS; an eject that
+goes through never asks. Nothing needs elevation.
+
+- **The walk** (`open_files.rs`): the system's handle table, then each file handle asked which volume it's on, through a
+  copy that closes at once. It covers files, folders, and a terminal's current folder, plus every program that runs from
+  the drive (a portable app keeps its file open with no handle). Decision/Why: Windows has no one call for it. The
+  Restart Manager takes file names, so it would need a walk of the whole drive, and the kernel's per-file list
+  (`FileProcessIdsUsingFileInformation`) asked on a volume answers only who opened the raw volume: it named the
+  link-tracking service and missed the holder (verified on GitHub's `windows-latest`, CI run 51234232370, 2026-12-23).
+- ❗ **Each handle gets one question, `FileVolumeNameInformation`**, which the I/O manager answers itself. ❌ Never one a
+  file system answers (`GetVolumeInformationByHandleW`, a path): it waits for as long as another program's own blocking
+  call on that handle does, and a folder watcher's may never end. That missed the watcher itself, cost 60 ms a handle,
+  and needed threads that stayed behind after each refused eject.
+- **What it costs**: 25 ms for 67,000 open handles, 165 ms for 241,000, 43,000 of them files (Windows 10 22H2, an
+  i3-6100U, 2026-12-23). The walk still stops at 900 ms, under the budget, and hands over who it found.
+- **What no elevation costs**: Cmdr can't look into a service's handles, or an administrator's or another account's
+  program's, so one of those is named only when it runs from the drive (verified with an elevated PowerShell on the same
+  laptop). ❌ Never ask for elevation to name one.
+- ❗ **The walk stays in the person's own session, elevated or not**: opening `lsass.exe`, in the services' session, for
+  its handles is what antivirus rules against password theft watch for. Otherwise it does what PowerToys' File Locksmith
+  does, only after a refused eject, and never reads another program's memory. Defender reported nothing (same laptop).
+- **The names**: one Toolhelp snapshot, which opens no process.
+- **The kinds**: the Restart Manager, asked by process, so it opens nothing on the drive. A program with a window is an
+  `App` and a console program a `Tool`, both under the name Windows shows for them ("Windows PowerShell"); a process
+  `IsProcessCritical` vouches for is `System`; a service or a background process is `Unclassified`, under its
+  executable's name. ❗ So is File Explorer: a window showing the drive lets go when Windows asks, so it's rarely what
+  refused, and must never outrank the real holder.
+- ❗ **`RmCritical` alone never reads as Windows.** It also covers a program the person's account may not shut down, like
+  an editor run as administrator from the drive, and "Wait a minute" never frees that one.
+- **Cmdr's own pid is `Cmdr`**: the flight let go before asking, so a handle still open is a bug worth a report. ❌ No
+  rule for what Cmdr started, since a terminal opened from Cmdr is its child process here.
+- ❗ **Nobody named is `Incomplete`**, ❌ never an empty `Complete`: Windows refused, so the scan missed the holder. The
+  toast then says "Something is still in use there. Close any open files and apps, then try again."
+- **Known gap**: a VHD or ISO stored on the drive and still mounted is held by the kernel, so it reads that unnamed
+  sentence rather than "eject that image first".
+
 **A slow refusal is still a refusal, and retries stop at a budget.** A refusal can take a long time to ARRIVE: after
 `unmount(2)` answers EBUSY, `diskarbitrationd` scans every process with `proc_listpidspath(PROC_ALL_PIDS,
 PATH_IS_VOLUME)` to name the dissenter before it answers (`DARequest.c`), and the scan's time follows system load.
@@ -735,8 +789,7 @@ kernel mount by path through `run_teardown`. Then:
 - A registered volume's force runs as its own eject flight (`in_flight::join_or_start`), so the switcher shows it
   ejecting, and it skips the index stop: the normal eject only reaches the tool, and so its timeout, after the stop let
   go. A volume gone from the registry by then answers `AlreadyGone` (the unmount the timeout didn't cancel landed).
-- Linux scope: `umount -f` covers a kernel CIFS mount. A GVFS share isn't a kernel mount, so neither verb reaches it;
-  its eject answers whatever Linux's eject answers for one today.
+- Linux scope: `umount -f` covers a kernel CIFS mount, `gio mount -u -f` a GVFS share (§ "Linux: a GVFS share").
 - Not verified against a real dead mount (one can't be staged in a test): the escalation rule is unit-pinned in
   `escalate.rs` with scripted answers, and the move's ordering in `server_move_smb_test.rs`.
 
@@ -878,10 +931,9 @@ tool", which is `WNetCancelConnection2W` on its drive letter (forced only for `F
    `drive-eject` thread under `REQUEST_DEADLINE` (30 s, `TOOL_TIMEOUT`'s budget).
 4. **Answers**: ejected → `DiskEjected`, and the drives leave through the watcher's own removal signals (panes fall back,
    `volume-unmounted`), nothing announced here. A veto (`request_verdict`: the veto type is read before the return code)
-   or a refused lock (retried over `REFUSAL_RETRY_BACKOFF` first) → `UnmountRefused` with `HolderScan::not_scanned()`,
-   so the toast reads macOS's own "Something is still in use there" (`errors.eject.unmountRefused`); Windows names a
-   device or a module, never a process Cmdr could word, and the Restart Manager scan that could isn't wired up. A denied
-   open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
+   or a refused lock (retried over `REFUSAL_RETRY_BACKOFF` first) → `UnmountRefused` with who holds the drive
+   (`DriveSide::holders`, § "Windows: who holds the drive"): the veto itself names a device or a module, never a program.
+   A denied open, lock, or detach (a VHD's volume opens for writing, an administrator's right) and `CR_ACCESS_DENIED` /
    `PNP_VetoInsufficientRights` → `NeedsAdministrator` (`errors.eject.needsAdministrator`), ❌ never a veto's "close
    your files". Anything else Windows turns down or Cmdr can't ask (no removable ancestor, a dismount refused, no image
    file named) → `OsDeclined` (`errors.eject.osDeclined`: try again, or eject it from File Explorer), ❌ never the
@@ -910,7 +962,7 @@ is one syscall under an open handle, which Windows' veto and macOS's dissent alr
 
 Tests: `eject/platform/drive_flight/tests.rs` drives the sequence on every OS with a scripted side and a fake index
 (eject, a two-partition unit letting go of both, a copy on partition 2 refusing partition 1, a veto with both indexes
-coming back, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
+coming back, a veto naming its holder, a denied detach, a refusal with nothing indexed, an index that won't let go, a timeout that lingers and
 ends refused); `in_flight/tests.rs` pins the hold past a timeout; `windows_eject`'s cells pin the route
 per kind and bus; `volumes/platform/windows/mod.rs` pins the unit grouping; the watcher's eject let-go is a Windows lane
 cell; `cmdr-operations`' `an_op_on_a_volume_being_ejected_waits_and_starts_once_the_eject_ends` pins the queue hold. A
@@ -940,7 +992,7 @@ reconnect view's Disconnect, a separate action.
 **A registered volume whose mount root already left the table is done before anything runs.** Once a flight lands,
 the control re-enables while the row lingers until `volumes-changed` arrives, and a click there would reach
 `resolve_is_ejectable`, which answers "not ejectable" for a path that's gone. So `eject_now` asks `is_already_unmounted`
-first, for every registered non-device volume, and answers `Ok` with an `info` line. It trusts "not listed" only for
+first, for every registered non-device volume, and answers `Ok` with an `info` line. It trusts "not mounted" only for
 an ID whose scheme names a mount (`cmdr_fs::volume::VolumeScheme::is_mount_backed`: `vol-`, `path-`, `smb-`): a cloud
 drive's root is a plain folder that was never in the table, so it keeps answering `NotEjectable`, and `root` is always
 mounted. It's the same non-probing read `settle` uses, so a hung mount can't block it and an unreadable table counts as
@@ -952,8 +1004,42 @@ lists on a network filesystem (`smbfs`, NFS, AFP, WebDAV; `platform::is_network_
 mounted that Cmdr hasn't moved onto its own connection yet: a `LocalPosixVolume` (`BackendKind::Local`) on an `smbfs`
 mount. NSURL calls every network mount not ejectable, so before this it answered `NotEjectable` ("This drive isn't
 removable") for the Eject its row offered. The listing marks network rows `is_ejectable` for the same reason, so the
-picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux and Windows answer `false`: a GVFS
-FUSE mount serves every share, so `umount` there takes more than the row.
+picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux answers `true` for a GVFS share alone,
+and Windows always `false`.
+
+**Linux: a GVFS share** (`eject/platform/gvfs_unmount.rs`). GVFS serves every share through one FUSE mount, so a share is
+never in the mount table: asking it read every mounted share as `AlreadyGone`, and Unmount said it worked with the share
+still there (#2270). So `platform::is_mounted` asks GVFS's own list (`volumes::gvfs_shares`), and `gio mount -u` does the
+unmounting, by path, since a share mounted as a guest and with an account is two mounts and only the path names one.
+
+- Decision: **Cmdr looks for holders before it asks `gio`** (`eject/platform/open_files.rs`, a `/proc` walk that never
+  touches the share), and refuses as `umount` would. Why: GVFS calls a share busy only while a request to its server is
+  running, so `gio` took a share with a file open between two writes, and one with a `cp` running, exited 0, and left
+  the writer with `EIO` (gvfs 1.54.4, Samba 4.19, 2026-12-23). The same walk names the holders in the refusal.
+- **Cmdr's own handles count only when they write.** A viewer window keeps its file open for as long as it's up, and a
+  listing stuck on a dead share never ends, so either would refuse the unmount for good, with a sentence blaming Cmdr.
+  Cutting a reader of ours off loses nothing. (A drive is different: `umount` itself refuses there, so the walk names us.)
+- **A sandbox has its own paths.** Bubblewrap (Flatpak's too) and rootless containers can mount the share, or a folder of
+  it, anywhere, and `/proc/<pid>/fd` then spells it their way. So a process in another mount namespace is matched by
+  where its own `mountinfo` puts GVFS's device (bubblewrap 0.9.0, `--bind … /run/host/gvfs`, 2026-12-23).
+- What the walk can't see: an app that talks to GVFS without FUSE (GNOME Files, or anything opening an `smb://` address)
+  has no open file in `/proc`. `gio` still refuses while such an app has a request running, but one between two writes is
+  cut off, as by any other unmount on that desktop (`gio save` fed slowly: "Broken pipe", the file cut short, same setup).
+  A process that opens a file after the walk and before the unmount, too, and one that hides from `/proc`
+  (`PR_SET_DUMPABLE`) or holds a file by a memory mapping alone.
+- ❗ **`gio`'s exit 0 counts only once the folder is gone** from the list, and a list that can't be read (a frozen
+  `gvfsd-fuse`) leaves `gio`'s word, which is `gvfsd`'s.
+- **A dead server costs 20 s**: GVFS waits that long for it, then unmounts anyway (same setup, `smbd` stopped). With a
+  request stuck on it, longer: past `TOOL_TIMEOUT` the answer is `TimedOut`, and the unmount still lands on its own, since
+  killing `gio` doesn't cancel it.
+- **Both kinds of Disconnect do the same.** One share's runs the teardown (`platform::disconnect_unmounts`). A server's
+  (`eject/platform/server_shares.rs`) runs one eject flight per share, all at once, with the busy check, and answers
+  which shares stayed and why (`ServerDisconnect::kept`), so the Servers list never says "Disconnected" or "No mounted
+  shares" over one that did. macOS and Windows log those instead and answer an empty `kept`.
+- A CIFS mount stays with `umount`, which only root may run. A share's Disconnect therefore only drops the direct session
+  there, and a server's names it as kept. `umount` exits 32 for a busy mount and a forbidden one alike, so
+  `eject/platform/rights.rs` tells them apart by who may unmount: a refusal to anyone but root, on a mount `/etc/fstab`
+  gives no `user` option, is `NeedsAdministrator`, which isn't retried and doesn't send anyone to close files.
 
 **An ID the registry no longer knows stays `VolumeNotFound`.** It could be a volume that finished unmounting a moment
 ago, or an ID that never existed (an MCP caller's typo), and with no mount root left there's nothing typed to ask, so
@@ -971,7 +1057,7 @@ never into the toast; who held the drive rides beside it as the typed `HolderSca
 drive").
 Returns once teardown is *initiated* — `volume-unmounted` / `mtp-device-disconnected` fire
 shortly after and panes rooted at the volume redirect to root. `disconnect_smb_volume` (in `commands::network`) is the
-same `diskutil unmount` pattern for the explicit SMB-disconnect path.
+same unmount for the explicit SMB-disconnect path.
 
 **Why the drive indexer stops before `diskutil unmount` runs.** Unmounting a local volume — especially FAT/exFAT via
 macOS's FSKit `msdos` service — while a process still holds it open (an FSEvents watcher or open file handle) can wedge

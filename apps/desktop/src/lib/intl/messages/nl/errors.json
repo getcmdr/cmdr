@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Dit archief is te groot om in te bladeren",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "Er zitten zoveel onderdelen in, of het lezen kost zoveel geheugen, dat Cmdr is gestopt voordat je computer er trager van kon worden. Met het archief zelf is misschien niets mis.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Probeer het met een andere app te openen, of pak het uit in een map en blader daarin.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Dit archief zit te diep genest",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Dit archief is te groot om hier te openen",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Het zit in een ander archief, dus Cmdr pakt het eerst uit voordat de inhoud wordt getoond, en het is groter dan de ruimte die Cmdr daarvoor op je schijf vrijhoudt.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Een bestand of map die nodig was bestaat niet meer.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Het bestand of de map die je wilde kopiëren bestaat niet meer.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Het bestand of de map die je wilde comprimeren bestaat niet meer.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Al verplaatst",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "De doelmap bestaat niet meer, dus er was nergens om je bestanden neer te zetten.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "De map waarnaar je kopieert bestaat niet meer, dus er was nergens om je bestanden neer te zetten. De originelen zijn onaangeroerd.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Hij is misschien van naam veranderd of verwijderd, of de schijf is losgekoppeld. Kies een andere bestemming, of open de map opnieuw en probeer het nog eens.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "De map waarin je het archief bewaart bestaat niet meer, dus er was nergens om het neer te zetten. De originelen zijn onaangeroerd.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Er staat een bestand in de weg",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "De telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.} other {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus er is niets veranderd.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Sluit de telefoon weer aan of open de server via de volumekiezer, en probeer het daarna opnieuw.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Verbind de schijf, telefoon of server opnieuw en probeer het daarna nog een keer.} other {Verbind de schijf, telefoon of server opnieuw en probeer het daarna nog een keer.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Bestand bestaat al",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Kan het archief niet bewaren in een map die er zelf in komt",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Je probeert het archief te bewaren in een van de mappen die je comprimeert.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Kies een bestemming buiten de map die je comprimeert.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Koppelingslus gevonden",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "De mapstructuur bevat cirkelvormige verwijzingen. Je moet misschien enkele symbolische koppelingen verwijderen.",
+  "errors.write.symlinkLoop.suggestion": "Een van de symbolische koppelingen leidt naar een map waar de koppeling zelf in staat. Verwijder die koppeling eerst. Op een netwerkshare moet je dat misschien op de server zelf doen.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopiëren geannuleerd",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Verplaatsen naar prullenbak geannuleerd} other {Verplaatsen naar prullenmand geannuleerd}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "De bewerking is geannuleerd voordat deze klaar was.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Het kopiëren is geannuleerd.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Comprimeren geannuleerd",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Het comprimeren is geannuleerd.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Apparaat losgekoppeld",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Het apparaat werd losgekoppeld voordat de bewerking klaar was.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Het apparaat werd losgekoppeld tijdens het kopiëren.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Zorg dat het apparaat goed is aangesloten en probeer het opnieuw.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Het apparaat werd losgekoppeld tijdens het comprimeren.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {{volumeName} werd losgekoppeld nadat Cmdr er {done} van # bestand naartoe had gekopieerd. Je origineel is onaangeroerd en staat nog waar het stond, dus er is niets verloren gegaan.} other {{volumeName} werd losgekoppeld nadat Cmdr er {done} van # bestanden naartoe had gekopieerd. Je originelen zijn onaangeroerd en staan nog waar ze stonden, dus er is niets verloren gegaan.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Comprimeren lukte niet",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Kopiëren lukte niet",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Comprimeren lukte niet",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Naam te lang",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Deze naam kan niet in een zip",
+  "errors.write.archiveEntryNameRefused.title": "Deze naam kan niet in een archief",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} heeft een naam die buiten de zip wijst zodra een backslash als mapscheidingsteken telt, en zo lezen zip-programma's hem. Bij het openen van de zip zou het onderdeel verborgen blijven, en sommige programma's zouden het buiten de map zetten waarin ze uitpakken.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} heeft een naam die buiten het archief wijst zodra een backslash als mapscheidingsteken telt, en zo lezen archiefprogramma's hem. Bij het openen van het archief zou het onderdeel verborgen blijven, en sommige programma's zouden het buiten de map zetten waarin ze uitpakken.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} zit in meer mappen dan een zip veilig aankan, dus bij het openen van de zip zou het onderdeel verborgen blijven.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} zit in meer mappen dan een archief veilig aankan, dus bij het openen van het archief zou het onderdeel verborgen blijven.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} heeft een naam die in een zip op niets uitkomt, dus bij het openen van de zip zou het onderdeel verborgen blijven.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} heeft een langer pad dan een archief aankan.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} heeft een naam die in een archief op niets uitkomt, dus bij het openen van het archief zou het onderdeel verborgen blijven.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Wijzig de naam van het onderdeel, of laat het weg uit de selectie, en comprimeer daarna opnieuw.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Twee onderdelen zouden in de zip dezelfde naam krijgen",
+  "errors.write.archiveEntryNamesCollide.title": "Twee onderdelen zouden in het archief dezelfde naam krijgen",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} en {other} zouden in de zip allebei op {archivePath} terechtkomen, omdat zip-programma's een backslash als mapscheidingsteken lezen. Bij het openen van de zip zou je maar één onderdeel zien.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} en {other} zouden in het archief allebei op {archivePath} terechtkomen, omdat archiefprogramma's een backslash als mapscheidingsteken lezen. Bij het openen van het archief zou je maar één onderdeel zien.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Wijzig de naam van een ervan, of laat er een weg uit de selectie, en comprimeer daarna opnieuw.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Dit is te veel voor één archief",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kan alleen archieven openen met minder dan {max} onderdelen, mappen inbegrepen, dus dit archief zou Cmdr niet kunnen openen.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "De paden van de geselecteerde onderdelen (hun mappen en namen) zijn samen langer dan {max}, het maximum dat Cmdr in één archief kan openen.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "De inhoud van dit 7z-archief op een rij zetten zou meer dan {max} geheugen kosten, het maximum dat Cmdr daarvoor gebruikt.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Selecteer minder onderdelen tegelijk en comprimeer ze in meer dan één archief.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Maak in plaats daarvan een zip, die deze limiet niet heeft, of selecteer minder onderdelen tegelijk.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "Deze zip bevat twee onderdelen met dezelfde naam",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {De prullenbak kan # onderdeel niet opnemen vanwege de naam, dus het bleef op zijn plek.} other {De prullenbak kan # onderdelen niet opnemen vanwege hun naam, dus ze bleven op hun plek.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Een andere app heeft # onderdeel open, dus het bleef op zijn plek.} other {Een andere app heeft # onderdelen open, dus ze bleven op hun plek.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Sommige plekken hebben geen eigen prullenbak, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.} other {Sommige plekken hebben geen eigen prullenmand, waaronder cloudmappen en de meeste netwerkschijven. Je kunt de onderdelen wel verwijderen met de opdracht ‘Verwijder definitief’.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows ziet een naam die eindigt op een punt of spatie, of een gereserveerde naam zoals ‘aux’, voor iets anders aan. Hernoem de onderdelen eerst of verwijder ze definitief met {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows ziet een naam die eindigt op een punt of spatie, of een gereserveerde naam zoals ‘aux’, voor iets anders aan. Hernoem de onderdelen eerst of verwijder ze met de opdracht ‘Verwijder definitief’.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Je clouddienst liet Cmdr # onderdeel niet naar de prullenmand verplaatsen.} other {Je clouddienst liet Cmdr # onderdelen niet naar de prullenmand verplaatsen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "Er is een onverwacht probleem opgetreden met een van de onderdelen.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Kon het bestand niet kopiëren.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Comprimeren lukte niet",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Kon het archief niet aanmaken.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Kon deze locatie niet benaderen",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "Je hebt geen bevoegdheid om dit hier te doen.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "Je hebt geen bevoegdheid om hier bestanden te kopiëren.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Het is misschien beveiligd: selecteer het in Finder, kies ‘Toon info’ en deselecteer ‘Beveiligd’.} windows {Windows beschermt dit onderdeel zelf, dus beheerdersrechten alleen veranderen daar niets aan. Systeembestanden horen meestal bij Windows en laat je het best met rust.} other {Het systeem beschermt dit onderdeel zelf, dus beheerdersrechten veranderen daar niets aan. Er staat misschien een beschermingsvlag op die er eerst af moet.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "Je hebt geen bevoegdheid om hier een archief aan te maken.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Je hebt geen bevoegdheid om dit onderdeel te lezen, dus het kan niet worden gekopieerd.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Dit archief is te groot om te lezen",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "Er zitten zoveel onderdelen in, of het lezen kost zoveel geheugen, dat Cmdr is gestopt voordat je computer er trager van kon worden. Met het archief zelf is misschien niets mis.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Probeer het met een andere app uit te pakken.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Dit archief is te groot om hier te openen",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Het archief {path} zit in een ander archief, dus Cmdr pakt het eerst uit voordat de inhoud wordt gelezen, en het is groter dan de ruimte die Cmdr daarvoor op je schijf vrijhoudt.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Kopieer het uit het archief eromheen naar een map en kopieer daarna uit die kopie wat je nodig hebt.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Een bestand in dit archief is beschadigd",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Verwijder die onderdelen in de console van je opslagaanbieder of met een ander S3-programma en probeer het dan opnieuw.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Deze server kan bestaande bestanden niet beschermen",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "De server kan niet garanderen dat een nieuw bestand een bestaand bestand met rust laat, dus Cmdr heeft er geen op {path} geplaatst. Daar is niets veranderd.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Kies een andere bestemming, of vraag wie de server beheert om de WebDAV-methode MOVE met de header Overwrite te ondersteunen.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Dit is misschien het bestand dat je kopieert",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Een bestand is tijdens het comprimeren gewijzigd",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Het bestand op {path} is gewijzigd terwijl Cmdr het comprimeerde, dus Cmdr heeft geen archief bewaard. Je bestanden staan nog waar ze stonden.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Als een andere app nog naar het bestand schrijft, bijvoorbeeld bij een download of een logbestand, wacht dan tot die app klaar is of laat het bestand weg. Probeer het daarna opnieuw.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr heeft dit bestand niet vervangen",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Verplaats het zelf, of vraag het de agent opnieuw en zeg ja als Cmdr het vraagt.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Twee onderdelen hier hebben dezelfde naam",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "Deze map bevat twee onderdelen met de naam ‘{name}’. De namen zien er hetzelfde uit, maar zijn anders opgeslagen, en vanaf hier is maar een van de twee te openen. Cmdr kan niet zien welk onderdeel je hebt gekozen, dus er is niets gewijzigd.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Is dit een netwerkshare? Maak er dan in Cmdr rechtstreeks verbinding mee om beide onderdelen te bereiken, of wijzig de naam van een van de twee op de server.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Je nieuwe bestand staat onder een andere naam",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "Er is onderweg een onverwacht probleem opgetreden.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Er is een onverwacht probleem opgetreden tijdens het kopiëren.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Probeer het opnieuw, of bekijk de technische details hieronder voor meer informatie.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Comprimeren lukte niet",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Er is een onverwacht probleem opgetreden tijdens het comprimeren.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "Er staat niets meer op ‘{path}’.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Dit archief is te groot, dus Cmdr kan het niet lezen. Probeer het met een andere app uit te pakken.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "‘{path}’ zit in te veel archieven om in Cmdr te openen.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Het archief ‘{path}’ is te groot om binnen een ander archief te openen. Kopieer het er eerst uit en probeer het daarna opnieuw.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Er staat een bestand op ‘{path}’, waar een map moet staan.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "‘{path}’ lijkt leeg, maar de opslag bewaart er onderdelen in onder namen die Cmdr niet kan tonen. Verwijder ze eerst met een ander S3-programma.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Deze server kan niet garanderen dat bestaande bestanden met rust worden gelaten, dus Cmdr heeft niets aangemaakt.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "‘{path}’ is tijdens het kopiëren gewijzigd, dus Cmdr heeft niets bewaard. Probeer het opnieuw om de nieuwe versie te kopiëren.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.} windows {Hiervoor zijn beheerdersrechten nodig. Vraag een beheerder om de schijf uit te werpen, of log in als beheerder en probeer het opnieuw.} other {Alleen een beheerder kan dit ontkoppelen, bijvoorbeeld met sudo in een terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.",
+  "errors.eject.timedOut": "{platform, select, macos {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} windows {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} other {Er is nog geen reactie, dus misschien lukt het toch nog.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "De schijf reageert niet en is dus nog verbonden. Probeer het zo nog eens.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Verplaats ze een voor een, of wijzig eerst de naam van een ervan.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Comprimeer ze een voor een, of wijzig eerst de naam van een ervan.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Kan een onderdeel niet over zijn eigen archief kopiëren",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

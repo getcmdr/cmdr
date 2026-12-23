@@ -84,10 +84,10 @@ pub enum WriteOperationError {
         path: String,
     },
     /// The volume holding the sources left the registry, and nothing lists or
-    /// saves it any more: a phone that was unplugged, or a server that went
-    /// away, typically under a search-results pane still showing its files.
-    /// Refused before anything is read. `path` is the first source as the
-    /// caller sent it.
+    /// saves it any more: a USB drive or phone that was unplugged, or a server
+    /// that went away, under a pane still showing its files. With the volume
+    /// gone, nothing here says which it was. Refused before anything is read.
+    /// `path` is the first source as the caller sent it.
     ///
     /// ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
     /// the volume switcher" would send the user looking for one. ❌ Never a bare
@@ -169,6 +169,13 @@ pub enum WriteOperationError {
         first: String,
         second: String,
     },
+    /// The folder holding `path` lists two items under that one name (a server's `café` composed
+    /// and decomposed, which macOS lists alike), and a lookup reaches one of them, whichever row
+    /// was picked. Refused before anything is read, moved, or removed (`twin_names.rs`): going
+    /// on took the other file (#2229).
+    SharesItsName {
+        path: String,
+    },
     /// The names a transfer gave its items one by one can't all be honoured,
     /// so it refused before anything was admitted or written. `reason` says
     /// which rule, and `path` is the item, landing path, or destination that
@@ -225,6 +232,15 @@ pub enum WriteOperationError {
         other: String,
         /// Where both would land inside the archive.
         archive_path: String,
+    },
+    /// A fresh archive would hold more than Cmdr's own reader takes, so it could
+    /// be made but never opened here. Refused from the plan, before a byte is
+    /// compressed: packing millions of files first only to fail the read-back
+    /// cost hours. `limit` is which of the reader's limits it runs into, `max`
+    /// that limit, in items or bytes.
+    ArchiveTooBigToOpen {
+        limit: ArchiveReadLimit,
+        max: u64,
     },
     /// The zip being edited holds two entries under one name. The rewrite
     /// copies through a library that keeps only the later one, so the earlier
@@ -480,6 +496,12 @@ pub enum WriteOperationError {
     FolderHoldsUnlistedItems {
         path: String,
     },
+    /// The destination can't promise to leave an existing file alone (a WebDAV server
+    /// that won't move a file onto a free name, or moves it onto a taken one), so
+    /// Cmdr put nothing at `path`. Not transient: the same server answers the same.
+    NoOverwriteGuard {
+        path: String,
+    },
     /// A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
     /// an existing archive) met an item the OS can't tell from its source
     /// (`Sameness::Unknown`, no file id). They might be one, so it refused first.
@@ -487,11 +509,11 @@ pub enum WriteOperationError {
     CantTellIfSameFile {
         path: String,
     },
-    /// The source changed while the copy read it (an S3 server-side copy saw
-    /// it replaced, or its stream delivered more or fewer bytes than its
-    /// declared length), so the copy landed nothing that could mix two
-    /// versions or miss a part. A move left the source in place. A retry
-    /// copies the version that's there now.
+    /// The source changed while the operation read it (an S3 server-side copy
+    /// saw it replaced, its stream delivered more or fewer bytes than its
+    /// declared length, or a compress met another size than it planned), so
+    /// nothing landed that could mix two versions or miss a part. A move left
+    /// the source in place. A retry reads the version that's there now.
     SourceChanged {
         path: String,
     },
@@ -539,6 +561,21 @@ pub enum WriteOperationError {
     ArchiveEntryDamaged {
         path: String,
         message: cmdr_fs::error_detail::ErrorDetail,
+    },
+    /// Reading a copy/move source needs an archive that's past what Cmdr spends on
+    /// one: too many items, or too much memory to read
+    /// (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+    /// open it. `path` is the source being read; `message` is which limit it met, for
+    /// the technical details. ❌ No Retry: the same archive meets the same limit.
+    ArchiveTooLarge {
+        path: String,
+        message: cmdr_fs::error_detail::ErrorDetail,
+    },
+    /// The same for `path`, an archive packed inside another one, which Cmdr unpacks
+    /// to a local copy before it can read it: it's bigger than the room set aside for
+    /// that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+    NestedArchiveTooLarge {
+        path: String,
     },
     /// A cross-volume Overwrite wrote the new file completely, then couldn't give
     /// it the destination's name, and the destination it was replacing is
@@ -701,6 +738,7 @@ macro_rules! item_path_of {
             | WriteOperationError::FileInUse { path }
             | WriteOperationError::SourceInColdStorage { path }
             | WriteOperationError::FolderHoldsUnlistedItems { path }
+            | WriteOperationError::NoOverwriteGuard { path }
             | WriteOperationError::CantTellIfSameFile { path }
             | WriteOperationError::SourceChanged { path }
             | WriteOperationError::LandingNotRecorded { path }
@@ -708,6 +746,7 @@ macro_rules! item_path_of {
             | WriteOperationError::LinksNeedDeveloperMode { path }
             | WriteOperationError::HoldsProtected { path }
             | WriteOperationError::LandsProtected { path }
+            | WriteOperationError::SharesItsName { path }
             | WriteOperationError::SymlinkLoop { path } => Some(path),
             _ => None,
         }

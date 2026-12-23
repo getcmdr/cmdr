@@ -3,7 +3,7 @@
 //! the destination wants new names.
 //!
 //! Every engine asks this for every name it's about to write, top level and deep,
-//! so the two rules live here once:
+//! so the three rules live here once:
 //!
 //! - **A look-alike is taken, never free.** A byte-exact destination misses a
 //!   name held in another Unicode form, and a write that believed it free would
@@ -13,6 +13,10 @@
 //!   walks into THAT folder, and the share ends with one.
 //! - **Only a free name gets respelled** ([`Volume::spell_new_name`]): an entry
 //!   that exists is only ever addressed by its stored bytes.
+//! - **Every name is asked about in the destination's own alphabet**
+//!   (`AppName::respelled_for`): a name holding an escape-range code point as text
+//!   is spelled one way by a byte-named volume and another by a UTF-16 one. A name
+//!   that isn't text keeps its escapes, and the destination refuses it.
 //!
 //! A listed name joins its folder as a typed app path ([`ListedName`], the
 //! app path's own join, in the leaf `listed_name.rs` beside the walk's
@@ -109,7 +113,7 @@ pub(super) fn top_level_precheck(
 /// What the destination holds at one TOP-LEVEL name: [`where_it_lands`] with no
 /// listing, for the path the driver would write.
 ///
-/// ❗ **Only `NotFound` means free.** A `ConnectionTimeout`, a
+/// ❗ **Only `NotFound` means free, or a name the destination can't hold.** A `ConnectionTimeout`, a
 /// `DeviceSessionReset`, a `PermissionDenied` (anything else) is the
 /// destination refusing to answer, and reading that as "nothing is there" is
 /// the whole bug: the item skips the resolver, the Skip/Stop policy is never
@@ -207,9 +211,10 @@ pub(super) async fn landing_at(
 ///
 /// `Err(AmbiguousName)` when the folder holds two look-alikes and neither is
 /// spelled as asked: which one the write means is a guess, and a guess that
-/// overwrites is data loss. Any other `Err` is a probe or listing that couldn't
-/// answer, and fails the item: ❌ never "nothing is there", which hands the
-/// name to a fresh write whose landing clears what the probe was asked about.
+/// overwrites is data loss. A name the volume can't hold is an answer: nothing is
+/// there. Any other `Err` is a probe or listing that couldn't answer, and fails the
+/// item: ❌ never "nothing is there", which hands the name to a fresh write whose
+/// landing clears what the probe was asked about.
 ///
 /// ❗ `name` is a [`ListedName`] because it usually comes off a SOURCE listing,
 /// which a hostile server or device writes: a raw `../x` or `/x` joined here
@@ -222,6 +227,9 @@ pub(super) async fn where_it_lands(
     folder: DestFolder<'_>,
     new_name: NewName,
 ) -> Result<Landing, VolumeError> {
+    // The destination's own alphabet, before anything is asked or joined: a name both sides
+    // hold as text is one name, however each spells it (#1244).
+    let name = &name.respelled_for(dest_volume.namer());
     let under = ListedFolder::new(dest_dir);
     let asked = join_under(&under, &name.app)?;
     let free = |asked: AppPathBuf| -> Result<Landing, VolumeError> {
@@ -271,6 +279,11 @@ pub(super) async fn where_it_lands(
                 LookAlike::Several => Err(ambiguous(&asked)),
             }
         }
+        // An answer, not a probe that couldn't: the volume can't hold this name, whatever it's
+        // asked, so nothing is there under it. The write meets the same refusal before anything
+        // lands, and its driver asks the person (`refused_item.rs`). `asked` is one plain name by
+        // here: a hostile one was refused above, by `join_under`.
+        Err(VolumeError::InvalidName(_)) => free(asked),
         Err(e) => Err(e),
     }
 }

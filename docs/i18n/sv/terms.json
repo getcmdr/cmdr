@@ -2381,7 +2381,8 @@
       "errors.write.cancelled.message.copy": "The verbal noun carries the operation: Kopieringen avbröts.",
       "errors.write.cancelled.message.delete": "The verbal noun carries the operation: Raderingen avbröts.",
       "errors.write.cancelled.message.move": "The verbal noun carries the operation: Flytten avbröts.",
-      "errors.write.cancelled.message.trash": "The verbal noun carries the operation: Flytten till papperskorgen avbröts."
+      "errors.write.cancelled.message.trash": "The verbal noun carries the operation: Flytten till papperskorgen avbröts.",
+      "errors.write.cancelled.message.compress": "The verbal noun carries the operation: Komprimeringen avbröts."
     },
     "forms": "en åtgärd, åtgärden, åtgärder; den här åtgärden",
     "sources": "macOS Finder (en annan åtgärd pågår), MS (operation → åtgärd)"
@@ -4003,7 +4004,7 @@
     "accept": ["zip-arkiv", "zip-arkivet", "zip-fil", "zip-filen", "zip-filer"],
     "confidence": "high",
     "forms": "a bare zip in prose → en zip; zip archive → zip-arkiv; the file itself → zip-filen; lowercase in running text (catalog: 17 zip-filen, four zip-arkiv) even though Finder writes Zip-arkiv",
-    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveEntryNameRefused.title Det här namnet kan inte ligga i en zip, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
+    "sources": "macOS Finder sv (Zip-arkiv, ZIP-fil in CompressWithOptions); catalog (errors.write.archiveDuplicateEntryName.title Den här zip-filen innehåller två objekt med samma namn, errors.write.namedLeavesRefused.message.routeCannotName zip-arkiv)"
   },
   "reasoning-effort": {
     "chosen": "Ansträngning för resonemang",
@@ -4575,5 +4576,11 @@
     "forms": "Visa skillnader…; Första skillnaden; the adjective Different → Olika",
     "confidence": "high",
     "sources": "TC sv 1314; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativ dataström",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternativa dataströmmar"]
   }
 }

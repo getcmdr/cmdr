@@ -29,7 +29,7 @@ use super::super::volume_outage::{self, OutageEnd, OutageFailure, StartedOn, los
 use super::folder_metadata::{FolderMetadata, SourceFolderDates};
 use super::merge::copy_directory_streaming;
 use super::merge_ctx::{CreatedPaths, MergeCtx};
-use super::piped_file::landed_at_final_name;
+use super::piped_file::{PipedFile, landed_at_final_name, unix_seconds};
 use super::strategy::{LandingName, Replaces, resolve_staging, staging_for};
 use super::transfer_error::{AtPath, PathedVolumeError, failed_path_text};
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -257,6 +257,7 @@ pub(super) async fn land_members(
         let (stream, source_reads) =
             super::source_reads::watch(extractor.current_stream(), member_path, length, state.byte_budget());
         let stream = super::extract_quarantine::quarantine_stream(state, source_volume, stream);
+        let source_modified = unix_seconds(stream.modified_at());
         let lost = super::super::super::metadata_losses::file_losses(&**source_volume, &**dest_volume, &*stream);
         // One decode pass means one member at a time, but this member still
         // takes a leaf handle of its own: it is what carries its bytes on the
@@ -292,7 +293,14 @@ pub(super) async fn land_members(
         if planned.replaces.overwrites() {
             created.record_overwrite();
         }
-        created.record_file(planned.dest_path, bytes, landed);
+        created.record_file(
+            planned.dest_path,
+            PipedFile {
+                bytes,
+                landed,
+                source_modified,
+            },
+        );
         total_bytes += bytes;
         leaf.complete(bytes);
     }

@@ -15,10 +15,12 @@ use crate::cached_listing::CachedListing;
 use crate::diff::{DiffChange, PaneRows};
 use crate::diff_emitter::Publish;
 use crate::host::ScratchVisibility;
+use crate::look_alike::{Incoming, LookAlike};
 use crate::patch_log::Observed;
 use crate::read_generation::ReadGeneration;
 use crate::sorting::{entry_comparator, sort_key_changed};
 use cmdr_fs::entry::{FileEntry, TagRef};
+use cmdr_fs::volume::UnicodeForms;
 
 /// A watcher's native child path as the text a row carries for it: the OS path's text, each
 /// name spelled losslessly (`AppPathBuf::from_native_row`, the local reader's own spelling), so
@@ -39,23 +41,96 @@ struct Locked<'l, 'p> {
     visibility: ScratchVisibility,
 }
 
+/// How one patch went.
+enum Patched<T> {
+    /// It changed a row.
+    Row(T),
+    /// Nothing to do: no such listing or row, or a newer patch already wrote the name.
+    Nothing,
+    /// A row looks like the patch's file and nothing proves it's the same one
+    /// (`look_alike.rs`), so only the folder itself can say: read it again.
+    Unsure,
+}
+
+/// `entry`, under the name `row` already has for the same file, with what the deferred passes
+/// learned about the row (`carry_deferred`). The row keeps the folder read's spelling: it's the
+/// one the volume lists.
+fn as_spelled_by(row: &FileEntry, entry: FileEntry) -> FileEntry {
+    let mut entry = FileEntry {
+        name: row.name.clone(),
+        path: row.path.clone(),
+        ..entry
+    };
+    carry_deferred(row, &mut entry);
+    entry
+}
+
+/// Restores onto `entry`, a re-stat of `cached`, what only the deferred passes read. The why:
+/// `Inner::carry_forward_deferred`.
+fn carry_deferred(cached: &FileEntry, entry: &mut FileEntry) {
+    if entry.tags.is_empty() && !cached.tags.is_empty() {
+        entry.tags = cached.tags.clone();
+    }
+    if cached.is_package && !entry.is_package && cached.listed_name() == entry.listed_name() {
+        entry.set_package(true);
+    }
+}
+
+/// Whether a check that started at `since` must leave `name` alone, since a newer patch wrote
+/// it. One that wrote its other Unicode form is the same file on a volume with one name for
+/// both, another file on one with two, and otherwise a question for the folder.
+fn overtaken<T>(listing: &CachedListing, name: &str, since: Option<ReadGeneration>) -> Option<Patched<T>> {
+    let since = since?;
+    if listing.patch_log.patched_since(name, since) {
+        return Some(Patched::Nothing);
+    }
+    if !listing.patch_log.look_alike_patched_since(name, since) {
+        return None;
+    }
+    match listing.unicode_forms() {
+        UnicodeForms::OneName => Some(Patched::Nothing),
+        UnicodeForms::TwoNames => None,
+        UnicodeForms::FoundByEither | UnicodeForms::CantTell => Some(Patched::Unsure),
+    }
+}
+
 impl Inner {
     /// [`Self::insert_entry_sorted_since`] for a patch: never skipped.
-    pub(crate) fn insert_entry_sorted(&self, listing_id: &str, entry: FileEntry) -> Option<PaneRows> {
+    pub(crate) fn insert_entry_sorted(self: &Arc<Self>, listing_id: &str, entry: FileEntry) -> Option<PaneRows> {
         self.insert_entry_sorted_since(listing_id, entry, None)
     }
 
     /// [`Self::update_entry_sorted_since`] for a patch: never skipped.
-    pub(crate) fn update_entry_sorted(&self, listing_id: &str, new_entry: FileEntry) -> Option<PaneRows> {
+    pub(crate) fn update_entry_sorted(self: &Arc<Self>, listing_id: &str, new_entry: FileEntry) -> Option<PaneRows> {
         self.update_entry_sorted_since(listing_id, new_entry, None)
     }
 
     /// [`Self::remove_entry_by_name_since`] for a patch: never skipped.
-    pub(crate) fn remove_entry_by_name(&self, listing_id: &str, name: &str) -> Option<(PaneRows, FileEntry)> {
+    pub(crate) fn remove_entry_by_name(
+        self: &Arc<Self>,
+        listing_id: &str,
+        name: &str,
+    ) -> Option<(PaneRows, FileEntry)> {
         self.remove_entry_by_name_since(listing_id, name, None)
     }
 
+    /// What a patch changed, once its lock is gone: a folder that has to be read again to tell
+    /// is on its way (`Self::reread_for_look_alike`).
+    fn settled<T>(self: &Arc<Self>, listing_id: &str, patched: Patched<T>) -> Option<T> {
+        match patched {
+            Patched::Row(row) => Some(row),
+            Patched::Nothing => None,
+            Patched::Unsure => {
+                self.reread_for_look_alike(listing_id);
+                None
+            }
+        }
+    }
+
     /// Inserts a `FileEntry` into a cached listing at the correct sorted position.
+    ///
+    /// A row that holds the same file under another Unicode spelling takes the entry's facts
+    /// instead, and keeps its own name (`look_alike.rs`).
     ///
     /// Uses `partition_point` with the listing's sort comparator to find the insertion index.
     /// Returns the row the pane shows it on (`after: None` when the pane doesn't show
@@ -70,29 +145,56 @@ impl Inner {
     /// it skips the patch (`None`) when the name was patched at or after that, since
     /// that patch saw a newer disk. Every other caller goes through the plain name.
     pub(crate) fn insert_entry_sorted_since(
-        &self,
+        self: &Arc<Self>,
         listing_id: &str,
         entry: FileEntry,
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
+        let patched = self.insert_entry(listing_id, entry, since);
+        self.settled(listing_id, patched)
+    }
+
+    fn insert_entry(&self, listing_id: &str, entry: FileEntry, since: Option<ReadGeneration>) -> Patched<PaneRows> {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
         let mut cache = self.write_cache();
-        let (listing, publish) = cache.get_mut(listing_id)?;
-        if listing.patched_since(&entry.listed_name(), since) {
-            return None;
+        let Some((listing, publish)) = cache.get_mut(listing_id) else {
+            return Patched::Nothing;
+        };
+        if let Some(overtaken) = overtaken(listing, &entry.listed_name(), since) {
+            return overtaken;
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        listing.note_patch(&entry.listed_name(), self.read_generation_now(), || {
-            Observed::Present(Box::new(entry.clone()))
-        });
 
         // Don't insert if an entry with this path already exists. Asked BEFORE
         // `entries_mut` drops the path map, so the guard rides one when it's there.
-        if listing.index_of_path(&entry.path.wire()).is_some() {
-            return None;
+        let is_held = listing.index_of_path(&entry.path.wire()).is_some();
+        let look_alike = if is_held {
+            LookAlike::None
+        } else {
+            listing.look_alike(&entry.listed_name(), Incoming::Present { node: entry.node_id })
+        };
+        if let LookAlike::SameFile(index) = look_alike {
+            let entry = as_spelled_by(&listing.entries()[index], entry);
+            let locked = Locked {
+                listing,
+                publish: &publish,
+                listing_id,
+                collator: &collator,
+                visibility,
+            };
+            return Patched::Row(self.update_locked(locked, index, entry));
+        }
+        listing.note_patch(&entry.listed_name(), self.read_generation_now(), || {
+            Observed::Present(Box::new(entry.clone()))
+        });
+        if is_held {
+            return Patched::Nothing;
+        }
+        if look_alike == LookAlike::Unsure {
+            return Patched::Unsure;
         }
 
         listing.admit_entry(&entry, visibility);
@@ -109,7 +211,7 @@ impl Inner {
             listing_id,
             DiffChange::for_pane(entry, rows).into_iter().collect(),
         );
-        Some(rows)
+        Patched::Row(rows)
     }
 
     /// Removes every entry `paths` names, returning `(pane rows, entry)` for the ones
@@ -123,17 +225,39 @@ impl Inner {
     /// removal speaks, and resolving plus removing under ONE write lock is what keeps
     /// them true — no other writer can move a row in between. Highest-first is the
     /// order that stops each removal shifting an entry a later one still points at.
-    pub(crate) fn remove_entries_by_paths(&self, listing_id: &str, paths: &[PathBuf]) -> Vec<(PaneRows, FileEntry)> {
+    pub(crate) fn remove_entries_by_paths(
+        self: &Arc<Self>,
+        listing_id: &str,
+        paths: &[PathBuf],
+    ) -> Vec<(PaneRows, FileEntry)> {
+        let (removed, unsure) = self.remove_paths(listing_id, paths);
+        if unsure {
+            self.reread_for_look_alike(listing_id);
+        }
+        removed
+    }
+
+    /// [`Self::remove_entries_by_paths`]' body, plus whether a path named a file that only looks
+    /// like a row's, which stays until the folder is read again.
+    fn remove_paths(&self, listing_id: &str, paths: &[PathBuf]) -> (Vec<(PaneRows, FileEntry)>, bool) {
         let visibility = self.scratch_visibility();
         let mut cache = self.write_cache();
         let Some((listing, publish)) = cache.get_mut(listing_id) else {
-            return Vec::new();
+            return (Vec::new(), false);
         };
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
 
         let path_strings: Vec<String> = paths.iter().map(|path| row_text_of(path)).collect();
-        let found = listing.indices_of_paths(path_strings.iter().map(String::as_str));
+        let mut found = listing.indices_of_paths(path_strings.iter().map(String::as_str));
+        let mut unsure = false;
+        for (path, found) in path_strings.iter().zip(&mut found).filter(|(_, found)| found.is_none()) {
+            match last_name(path).map_or(LookAlike::None, |name| listing.look_alike(name, Incoming::Gone)) {
+                LookAlike::SameFile(index) => *found = Some(index),
+                LookAlike::Unsure => unsure = true,
+                LookAlike::None => {}
+            }
+        }
         // Every path, held or not: a re-read in flight may have seen one this
         // listing never held, and its landing must check it again. A held one goes
         // by its row's own name and path. An unheld one goes by the watcher's, spelled
@@ -172,7 +296,7 @@ impl Inner {
         // removals all landed in another listing must not cost this one its maps, and
         // an add-only event calls straight through here with an empty `paths`.
         if doomed.is_empty() {
-            return Vec::new();
+            return (Vec::new(), unsure);
         }
 
         let rows: Vec<PaneRows> = {
@@ -199,7 +323,7 @@ impl Inner {
             .filter_map(|(rows, entry)| DiffChange::for_pane(entry.clone(), *rows))
             .collect();
         listing.publish_changes(&publish, listing_id, changes);
-        removed
+        (removed, unsure)
     }
 
     /// Removes the entry whose filename equals `name` from a listing, returning the
@@ -211,19 +335,33 @@ impl Inner {
     /// inner path (`/Documents/notes.txt`) while `notify_mutation` reports the parent
     /// at the `mtp://…` URL, so a full-path match would drop the removal. Local and
     /// SMB entries share the notifier's spelling, where name matching is equivalent.
+    /// A row that is the same file under another Unicode spelling goes too
+    /// (`look_alike.rs`).
     ///
     /// `since`: as on [`Self::insert_entry_sorted_since`].
     pub(crate) fn remove_entry_by_name_since(
-        &self,
+        self: &Arc<Self>,
         listing_id: &str,
         name: &str,
         since: Option<ReadGeneration>,
     ) -> Option<(PaneRows, FileEntry)> {
+        let patched = self.remove_named(listing_id, name, since);
+        self.settled(listing_id, patched)
+    }
+
+    fn remove_named(
+        &self,
+        listing_id: &str,
+        name: &str,
+        since: Option<ReadGeneration>,
+    ) -> Patched<(PaneRows, FileEntry)> {
         let visibility = self.scratch_visibility();
         let mut cache = self.write_cache();
-        let (listing, publish) = cache.get_mut(listing_id)?;
-        if listing.patched_since(name, since) {
-            return None;
+        let Some((listing, publish)) = cache.get_mut(listing_id) else {
+            return Patched::Nothing;
+        };
+        if let Some(overtaken) = overtaken(listing, name, since) {
+            return overtaken;
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
@@ -231,12 +369,21 @@ impl Inner {
             .entries()
             .iter()
             .position(|e| last_name(&e.path.wire()) == Some(name));
+        let (found, unsure) = match found {
+            Some(index) => (Some(index), false),
+            None => match listing.look_alike(name, Incoming::Gone) {
+                LookAlike::SameFile(index) => (Some(index), false),
+                look_alike => (None, look_alike == LookAlike::Unsure),
+            },
+        };
         // A held row is checked through its own path; an unheld name only by
         // trusting this patch, since the notifier's parent may be spelled
         // differently from the listing's (MTP).
         let row_path = found.map(|idx| listing.entries()[idx].path.wire().into_owned());
         listing.note_patch(name, self.read_generation_now(), || Observed::Gone { path: row_path });
-        let idx = found?;
+        let Some(idx) = found else {
+            return if unsure { Patched::Unsure } else { Patched::Nothing };
+        };
         let rows = PaneRows {
             before: listing.pane_rows().row_of_entry(idx),
             after: None,
@@ -248,7 +395,7 @@ impl Inner {
             listing_id,
             DiffChange::for_pane(entry.clone(), rows).into_iter().collect(),
         );
-        Some((rows, entry))
+        Patched::Row((rows, entry))
     }
 
     /// Checks whether a cached listing contains an entry with the given path.
@@ -259,7 +406,19 @@ impl Inner {
             .is_some_and(|listing| listing.index_of_path(path).is_some())
     }
 
+    /// Whether a cached listing holds a row that looks like `path`'s name in another Unicode
+    /// spelling, the same file or not: whether a removal of it has anything to settle.
+    pub(crate) fn has_look_alike(&self, listing_id: &str, path: &str) -> bool {
+        let cache = self.cache.read_ignore_poison();
+        cache.get(listing_id).is_some_and(|listing| {
+            last_name(path).is_some_and(|name| listing.look_alike(name, Incoming::Gone) != LookAlike::None)
+        })
+    }
+
     /// Updates an existing entry in the cached listing.
+    ///
+    /// The row may hold the same file under another Unicode spelling, which it keeps
+    /// (`look_alike.rs`).
     ///
     /// If the entry's key under the listing's effective sort changed
     /// (`sort_key_changed`), removes the old entry and re-inserts at the correct
@@ -267,47 +426,79 @@ impl Inner {
     /// Returns the rows the pane showed it on before and shows it on after, or `None` if
     /// the listing or entry wasn't found. `since`: as on [`Self::insert_entry_sorted_since`].
     pub(crate) fn update_entry_sorted_since(
-        &self,
+        self: &Arc<Self>,
         listing_id: &str,
         new_entry: FileEntry,
         since: Option<ReadGeneration>,
     ) -> Option<PaneRows> {
+        let patched = self.update_entry(listing_id, new_entry, since);
+        self.settled(listing_id, patched)
+    }
+
+    fn update_entry(&self, listing_id: &str, new_entry: FileEntry, since: Option<ReadGeneration>) -> Patched<PaneRows> {
         // Both resolved before the lock: each asks the host.
         let visibility = self.scratch_visibility();
         let collator = self.collator();
         let mut cache = self.write_cache();
-        let (listing, publish) = cache.get_mut(listing_id)?;
-        if listing.patched_since(&new_entry.listed_name(), since) {
-            return None;
+        let Some((listing, publish)) = cache.get_mut(listing_id) else {
+            return Patched::Nothing;
+        };
+        if let Some(overtaken) = overtaken(listing, &new_entry.listed_name(), since) {
+            return overtaken;
         }
         listing.reconcile_scratch(listing_id, visibility, &publish);
         listing.touch();
-        self.update_locked(listing, &publish, listing_id, new_entry, &collator, visibility)
+        let incoming = Incoming::Present {
+            node: new_entry.node_id,
+        };
+        let exact = listing.index_of_path(&new_entry.path.wire());
+        let (index, new_entry) = match exact {
+            Some(index) => (index, new_entry),
+            None => match listing.look_alike(&new_entry.listed_name(), incoming) {
+                LookAlike::SameFile(index) => (index, as_spelled_by(&listing.entries()[index], new_entry)),
+                look_alike => {
+                    listing.note_patch(&new_entry.listed_name(), self.read_generation_now(), || {
+                        Observed::Present(Box::new(new_entry.clone()))
+                    });
+                    return if look_alike == LookAlike::Unsure {
+                        Patched::Unsure
+                    } else {
+                        Patched::Nothing
+                    };
+                }
+            },
+        };
+        let locked = Locked {
+            listing,
+            publish: &publish,
+            listing_id,
+            collator: &collator,
+            visibility,
+        };
+        Patched::Row(self.update_locked(locked, index, new_entry))
     }
 
-    /// [`Self::update_entry_sorted_since`]'s body, under a cache write lock the caller holds (and
-    /// has reconciled the scratch rows under), so a batch patches every row in ONE acquisition and
-    /// no other write can land between reading a row and writing it back.
-    fn update_locked(
-        &self,
-        listing: &mut CachedListing,
-        publish: &Publish<'_>,
-        listing_id: &str,
-        new_entry: FileEntry,
-        collator: &Arc<NameCollator>,
-        visibility: ScratchVisibility,
-    ) -> Option<PaneRows> {
+    /// Writes `new_entry` over the row at entry index `idx`, under a cache write lock the caller
+    /// holds (and has reconciled the scratch rows under), so a batch patches every row in ONE
+    /// acquisition and no other write can land between reading a row and writing it back.
+    ///
+    /// ❗ The caller resolves `idx` before `entries_mut`, which drops the path map: after it, a
+    /// lookup could only walk. A modify that finds no row never gets here, so it leaves both maps
+    /// standing.
+    fn update_locked(&self, locked: Locked<'_, '_>, idx: usize, new_entry: FileEntry) -> PaneRows {
+        let Locked {
+            listing,
+            publish,
+            listing_id,
+            collator,
+            visibility,
+        } = locked;
         listing.note_patch(&new_entry.listed_name(), self.read_generation_now(), || {
             Observed::Present(Box::new(new_entry.clone()))
         });
 
         let sort = listing.effective();
         let cmp = entry_comparator(Arc::clone(collator), sort);
-        // ❗ Before `entries_mut`, which drops the path map: after it, this could only
-        // walk. Still true when the mutation lands, because the cache write
-        // lock is held across both, and a modify that finds nothing now leaves both
-        // maps standing rather than dropping them for a listing it never touched.
-        let idx = listing.index_of_path(&new_entry.path.wire())?;
         let old = &listing.entries()[idx];
         let sort_relevant_changed = sort_key_changed(old, &new_entry, &sort);
 
@@ -347,7 +538,7 @@ impl Inner {
             listing_id,
             DiffChange::for_pane(new_entry, rows).into_iter().collect(),
         );
-        Some(rows)
+        rows
     }
 
     /// Restores what the deferred, visible-row passes learned about `entry`'s path
@@ -373,13 +564,7 @@ impl Inner {
         let Some(index) = listing.index_of_path(&entry.path.wire()) else {
             return;
         };
-        let cached = &listing.entries()[index];
-        if entry.tags.is_empty() && !cached.tags.is_empty() {
-            entry.tags = cached.tags.clone();
-        }
-        if cached.is_package && !entry.is_package && cached.listed_name() == entry.listed_name() {
-            entry.set_package(true);
-        }
+        carry_deferred(&listing.entries()[index], entry);
     }
 
     /// Writes what macOS said about which of `listing_id`'s folders are packages,
@@ -440,7 +625,14 @@ impl Inner {
                 continue;
             };
             if let Some(entry) = patch(&listing.entries()[index], fact) {
-                let _ = self.update_locked(listing, publish, listing_id, entry, collator, visibility);
+                let row = Locked {
+                    listing: &mut *listing,
+                    publish,
+                    listing_id,
+                    collator,
+                    visibility,
+                };
+                let _ = self.update_locked(row, index, entry);
             }
         }
     }

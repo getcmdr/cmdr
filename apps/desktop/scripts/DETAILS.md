@@ -92,6 +92,9 @@ command and the fingerprint inputs stay in Go (`scripts/check/checks/e2e-build.g
 disagree about staleness, and no entry point (`i18n:shots`, `i18n:shots:no-couple`, `i18n:shots:overflow`,
 `marketing:shots`) can launch an old binary.
 
+The Linux capture (`pnpm i18n:shots:linux`) follows the same rule on its own lane: `e2e-linux.sh` builds the Linux
+lane's binary in Docker, always, and hands it over in `TAURI_BINARY`. `capture-host.ts` is where the two systems part.
+
 One binary serves both runs. Every E2E build carries the capture instrumentation inert, and the launch turns it into a
 capture with `CMDR_I18N_CAPTURE=1` beside `CMDR_E2E_MODE=1` (`src/lib/app-mode.ts`). The lane also runs the capture's
 staging on that binary, with no camera and no `CMDR_I18N_CAPTURE`: `test/e2e-playwright/DETAILS.md` § "The i18n
@@ -240,9 +243,12 @@ modules). Flags and output: `docs/i18n/termbase.md` § Tooling; the translator-f
 Decision: `i18n:apply` takes several locales (`--lang a,b` / `all`) but writes all or none. **Why:** one translator
 working a 13-locale batch needed 13 calls (the worktree guard refuses a shell loop), while a fan-out's parallel
 translators still each pass only their own tag, so they can't race; all-or-none keeps a multi-locale run from landing
-half. Decision: a per-OS entry may omit branches, which keep what that OS reads now. **Why:** the `macos` branch stays
-as it is unless it's wrong (`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each
-retyped it, or rebuilt it from helpers, to change the other two.
+half. An overlay in the same call as its base (`es-419` with `es`) is planned after it, against the base's planned text,
+in whichever order they're named: checked against the text on disk, a fresh fork got the old `sourceHash` and read as
+stale, and the identical-to-its-base rule judged the wrong words. Decision: a per-OS entry may omit branches, which keep
+what that OS reads now. **Why:** the `macos` branch stays as it is unless it's wrong
+(`docs/i18n/translator-instructions.md`, Per-OS values), and the homemade scripts each retyped it, or rebuilt it from
+helpers, to change the other two.
 
 Two i18n checks read a reasoned allowlist JSON beside them: `i18n-term-consistency-allowlist.json` (accepted splits) and
 `i18n-quoted-labels-allowlist.json` (a quote naming another app's control on one OS branch,

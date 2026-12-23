@@ -30,7 +30,7 @@ use std::time::{Duration, SystemTime};
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{ServerCopyProgress, StreamWritten, Volume, VolumeError, WriteMode};
+use cmdr_fs::volume::{ServerCopyProgress, StreamWritten, Volume, VolumeError, VolumeId, WriteMode};
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use log::{debug, warn};
@@ -39,7 +39,7 @@ use super::S3Volume;
 use super::errors::map_s3_error;
 use super::multipart_upload::upload_refusal;
 use super::paths::{Target, target_of};
-use super::query::{body_error, landed_modified, stored_mtime};
+use super::query::{body_error, landed_modified, stored_mtime, unix_secs};
 use super::upload::{WriteTarget, overwrite_for, retry_after};
 use super::writes::{normalize_etag, refuse_unstorable};
 use crate::error::{S3Error, S3ErrorCode};
@@ -166,7 +166,7 @@ struct PartCopy {
     /// The source's path, what a `SourceChanged` names.
     source_remote: String,
     remote: String,
-    volume_id: String,
+    volume_id: VolumeId,
     /// Set when the server says the upload is gone (`NoSuchUpload`).
     gone: Arc<AtomicBool>,
     /// A back-off before sending, for a part sent again.
@@ -349,7 +349,11 @@ impl S3Volume {
         let landed = landed_modified(object.mtime);
         self.copy_key(&client, &copy_from, to_bucket, to_key, &to_remote, mode, progress)
             .await
-            .map(|bytes| StreamWritten::nothing_refused(bytes).landed_at(landed))
+            .map(|bytes| {
+                StreamWritten::nothing_refused(bytes)
+                    .landed_at(landed)
+                    .copied_from(object.mtime.and_then(unix_secs))
+            })
     }
 
     /// Copies one object to `to_key` in `to_bucket`, whole or in parts by
@@ -701,7 +705,7 @@ impl S3Volume {
             source_etag: from.object.etag.clone(),
             source_remote: from.remote.to_string(),
             remote: target.remote.to_string(),
-            volume_id: self.volume_id().to_string(),
+            volume_id: self.volume_id().clone(),
             gone: Arc::clone(gone),
             delay,
         };
@@ -770,7 +774,7 @@ fn settle_part(
     part: &impl Fn(u32, u32, Option<Duration>) -> PartCopy,
     total: u64,
     progress: &dyn ServerCopyProgress,
-    volume_id: &str,
+    volume_id: &VolumeId,
 ) -> Result<(), VolumeError> {
     match finished {
         Ok((landed, length)) => {

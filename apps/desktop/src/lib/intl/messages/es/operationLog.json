@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr omitió esto por un nombre que el destino no puede guardar.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr omitió esto por un enlace simbólico o un archivo especial sin contenido que copiar.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr omitió esto por un enlace simbólico roto.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Esto ya estaba como antes.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "El original ya no está, así que Cmdr conservó esta copia en lugar de eliminar la única que quedaba.",
+  "operationLog.skipReason.originalGone": "El original ya no está o cambió después de la copia. Quizá esta sea la única copia que queda, así que Cmdr la conservó.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} ya no está o cambió después de que Cmdr creara este archivo comprimido. Quizá la única copia esté dentro, así que Cmdr lo conservó.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Esto tiene un bloqueo que solo se puede quitar con permisos de administrador, así que Cmdr lo dejó como estaba.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Esto estaba en uso, quizá por otra app, así que Cmdr lo dejó como estaba.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr no pudo saber por el registro de operaciones dónde está exactamente este elemento, así que lo dejó como estaba.",
   "@operationLog.skipReason.unreadablePath": {
@@ -367,6 +383,14 @@
   "operationLog.rollback.partiallyRolledBack": "Revertido en parte",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Nada revertido",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr ha omitido todo aquello de lo que no estaba seguro, así que no se ha revertido nada. Si intentas la reversión de nuevo, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr ha revertido lo que ha podido y ha dejado el resto como estaba. Si reviertes el resto, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

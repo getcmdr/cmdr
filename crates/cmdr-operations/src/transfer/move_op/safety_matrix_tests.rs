@@ -25,6 +25,7 @@ use super::test_support::{run_cross_fs_move, run_same_fs_move};
 use super::*;
 use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
+use std::fs;
 
 /// One single-file matrix cell: a source file collides with a same-named dest
 /// file, resolved by `resolution`. Asserts the survives-iff-not-moved

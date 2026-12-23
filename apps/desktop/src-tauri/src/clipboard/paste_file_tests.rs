@@ -28,7 +28,7 @@ fn ensure_root_volume() {
     use cmdr_local::LocalPosixVolume;
     use std::sync::Arc;
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",
@@ -221,7 +221,10 @@ async fn register_slowly_creating_volume(volume_id: &str, delay: std::time::Dura
 
     let inner = InMemoryVolume::new("Slow NAS");
     inner.create_directory(app_path!("/docs")).await.unwrap();
-    get_volume_manager().register_if_absent(volume_id, Arc::new(SlowVolume::creating_slowly(inner, delay)));
+    get_volume_manager().register_if_absent(
+        &cmdr_fs::testing::test_volume_id(volume_id),
+        Arc::new(SlowVolume::creating_slowly(inner, delay)),
+    );
 }
 
 /// A paste onto a busy share sat under a bare timeout that DROPPED the write

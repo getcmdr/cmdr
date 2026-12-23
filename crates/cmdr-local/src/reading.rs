@@ -24,7 +24,7 @@ use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
 use cmdr_fs::benchmark;
-use cmdr_fs::entry::{FileEntry, is_hidden_by_name};
+use cmdr_fs::entry::{FileEntry, ListedNode, is_hidden_by_name};
 use cmdr_fs::file_identity::{FileId, link_count};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::host::VolumeHost;
@@ -398,10 +398,26 @@ pub(crate) fn entry_from_lstat(
         #[cfg(target_os = "macos")]
         AddedAt::Fetch => Ok(FileEntry {
             added_at: bulk::added_at_by_path(path),
+            // APFS or HFS+, whose bulk records name no node either (`platform/macos.rs`).
+            node_id: None,
             ..entry
         }),
         AddedAt::Skip => Ok(entry),
     }
+}
+
+/// Whether the mount lists the link at `path` as what it points at. Only a test's played share
+/// says so here (`cmdr_fs::testing::hide_links_under`): on a real one the OS already did it, and
+/// `lstat` answers a folder.
+pub(crate) fn hides_its_links(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    let hides = cmdr_fs::testing::hides_link_at(path);
+    #[cfg(not(any(test, feature = "testing")))]
+    let hides = {
+        let _ = path;
+        false
+    };
+    hides
 }
 
 /// The row for an entry nothing could be read about: its name, whether it's a
@@ -492,6 +508,16 @@ pub(crate) fn supported_dates_of(dir: &Path) -> SupportedDates {
     }
 }
 
+/// What two names that differ only in Unicode form are in the folder `dir`, from the filesystem it's
+/// on (`LocalVolume::unicode_forms`). Asks `dir` itself, as [`supported_dates_of`] does, and
+/// follows a link to it: `~/nas` may lead to an SMB share. Blocking (a `statfs`), so run it on
+/// `spawn_blocking`.
+pub(crate) use platform::unicode_forms_of;
+
+/// Whether the folder `dir` may list names in another spelling than the disk holds, so two files
+/// can share one listed name (`crate::twin_names`). Blocking (a `statfs`).
+pub(crate) use platform::lists_names_respelled;
+
 /// `entry` without the dates its folder's listing doesn't claim (`dates`, from
 /// `supported_dates_of`), so a listing never carries a date its claim denies.
 ///
@@ -529,6 +555,7 @@ pub(crate) fn entry_from_metadata(
     let is_symlink = metadata.file_type().is_symlink();
     let target_is_dir = is_symlink && follow.target_is_dir(path);
     let is_dir = metadata.is_dir() || target_is_dir;
+    let is_symlink = is_symlink && !hides_its_links(path);
 
     let modified = metadata
         .modified()
@@ -559,6 +586,7 @@ pub(crate) fn entry_from_metadata(
         size: if metadata.is_file() { Some(metadata.len()) } else { None },
         physical_size: os.physical_size,
         inode,
+        node_id: os.node.map(ListedNode::InFolder),
         modified_at: modified,
         created_at: created,
         permissions: os.permissions,

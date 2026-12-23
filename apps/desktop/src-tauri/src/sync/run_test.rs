@@ -223,7 +223,8 @@ async fn a_local_source_changed_since_the_comparison_is_left_out() {
     std::fs::write(dir.join("L/b.txt"), b"b").expect("a file");
     let local_id = format!("sync-test-local-{}", uuid::Uuid::new_v4());
     let local = cmdr_local::LocalVolume::local_folder("Disk", "/", cmdr_fs::volume::host::VolumeHost::detached());
-    crate::file_system::volume::manager::get_volume_manager().register(&local_id, Arc::new(local));
+    crate::file_system::volume::manager::get_volume_manager()
+        .register(&cmdr_fs::testing::test_volume_id(&local_id), Arc::new(local));
     let right = Disk::new("local-right");
     right.dir("/R").await;
 
@@ -403,4 +404,74 @@ async fn a_replaced_file_changed_since_the_review_holds_its_copies_back() {
     assert_eq!(right.read("/R/d").await.as_deref(), Some(&b"edited since"[..]));
     let complete = events.complete.lock_ignore_poison();
     assert_eq!(complete[0].files_skipped, 2, "the file and the copy that waited on it");
+}
+
+/// A share and a server spell a rare-character name each their own way (#1244), and a mirror
+/// between them, either way round, lands it once and then has nothing left to do: the second
+/// comparison pairs the two spellings, ❌ never one to copy and one to delete.
+#[tokio::test]
+async fn a_mirror_across_alphabets_settles_after_one_run_in_both_directions() {
+    use cmdr_fs::app_path::{AppNameBuf, Namer};
+    use cmdr_fs::volume::{BackendKind, InMemoryVolume};
+    use cmdr_sync::model::{CompareBy, CompareOptions};
+    let disk = |tag: &str, kind| {
+        let volume = InMemoryVolume::new(tag)
+            .with_held_folders_only()
+            .with_backend_kind(kind)
+            .with_own_alphabet_only();
+        Disk::of(tag, volume)
+    };
+    for from in [BackendKind::Smb, BackendKind::Sftp] {
+        let to = match from.namer() {
+            Namer::Units => BackendKind::Sftp,
+            Namer::Bytes => BackendKind::Smb,
+        };
+        let (source, target) = (disk("from", from), disk("to", to));
+        let at = |names: &[&str], kind: BackendKind| {
+            names.iter().fold("/S".to_string(), |path, text| {
+                let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+                format!("{path}/{}", name.wire())
+            })
+        };
+        let (folder, new_folder) = ("held\u{10FEFF}", "new\u{10E800}");
+        let kept: [(&[&str], &[u8]); 3] = [
+            (&[folder, "same\u{10FE80}.txt"], b"same"),
+            (&[folder, "newer\u{10EFFF}.txt"], b"the source's"),
+            (&[new_folder, new_folder, "a\u{10FEC3}\u{10FEA9}.txt"], b"new"),
+        ];
+        for (names, bytes) in kept {
+            source.file(&at(names, from), bytes, 100).await;
+        }
+        target.file(&at(kept[0].0, to), kept[0].1, 100).await;
+        target.file(&at(kept[1].0, to), b"older", 100).await;
+        let stale = at(&[folder, "stale\u{10FEFF}.txt"], to);
+        target.file(&stale, b"s", 100).await;
+        let by_size = CompareOptions {
+            by: CompareBy::SizeOnly,
+            ..options()
+        };
+        let sessions = store();
+
+        for run_number in [1, 2] {
+            let what = format!("off {from:?}, run {run_number}");
+            let (left, right) = (source.at("/S"), target.at("/S"));
+            let (id, ready) = opened(&sessions, left, right, SyncMode::MirrorRight, by_size.clone()).await;
+            ready.expect("ready");
+            let (started, events) = run(&sessions, &id, roomy()).await;
+            assert!(events.errors.lock_ignore_poison().is_empty(), "{what}");
+            if run_number == 1 {
+                started.expect("the run starts");
+            } else {
+                assert!(matches!(started, Err(SyncError::NothingToDo)), "{what}: {started:?}");
+            }
+            for (names, bytes) in kept {
+                assert_eq!(source.read(&at(names, from)).await.as_deref(), Some(bytes), "{what}");
+                assert_eq!(target.read(&at(names, to)).await.as_deref(), Some(bytes), "{what}");
+            }
+            assert!(!target.has(&stale).await, "{what}");
+            let held = super::test_support::app(&at(&[folder], to));
+            let listed = target.volume.list_directory(&held, None).await.expect("lists");
+            assert_eq!(listed.len(), 2, "{what}");
+        }
+    }
 }

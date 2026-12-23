@@ -15,6 +15,12 @@
  *    mutator-level proof (added-entries-only, clamping, default) is the Rust
  *    `compress_tests.rs` suite; this asserts the setting reaches the write.
  *
+ *  - A taken name: the dialog suggests `file-a.txt (1).zip`, and the archive that was
+ *    there stays as it was. With a phone as the destination: `mtp-move-into-archive.spec.ts`.
+ *  - "Move into the archive": the original leaves for the trash once the zip is
+ *    there, and the toast's Undo brings it back beside the zip. Where there's no trash:
+ *    `mtp-move-into-archive.spec.ts`.
+ *
  * A REMOTE destination (compress onto an SMB/MTP share) is NOT covered here: the
  * dialog and confirm path don't branch on local-vs-remote (they just pass a
  * destination path), so a remote E2E would only re-exercise this same UI while
@@ -37,6 +43,7 @@ import { recreateFixtures } from '../e2e-shared/fixtures.js'
 import { ensureMcpClient, mcpCall } from '../e2e-shared/mcp-client.js'
 import {
   clickButtonByText,
+  dismissAllToasts,
   dispatchMenuCommand,
   ensureAppReady,
   expectAndDismissToast,
@@ -45,7 +52,9 @@ import {
   focusPane,
   getFixtureRoot,
   moveCursorToFile,
+  pointerClick,
   TRANSFER_DIALOG,
+  waitForTransferUiToSettle,
 } from './helpers.js'
 
 import type { TauriPage, BrowserPageAdapter } from '@srsholmes/tauri-playwright'
@@ -159,6 +168,72 @@ test.describe('Compress (⌥F5)', () => {
     await expect
       .poll(async () => fileExistsInFocusedPane(tauriPage, 'file-a.txt'), { timeout: waitBudget(10000) })
       .toBeTruthy()
+  })
+
+  test('a taken name gets a number, so the archive that was there stays', async ({ tauriPage }) => {
+    await ensureAppReady(tauriPage)
+    const right = path.join(getFixtureRoot(), 'right')
+    const first = path.join(right, 'file-a.txt.zip')
+    fs.writeFileSync(first, 'the only copy')
+
+    expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
+    await dispatchMenuCommand(tauriPage, 'file.compress')
+    await tauriPage.waitForSelector(TRANSFER_DIALOG, waitBudget(5000))
+    // Confirmed at once: the confirm itself has to wait for the free name.
+    await tauriPage.click(`${TRANSFER_DIALOG} .btn-primary`)
+
+    const second = path.join(right, 'file-a.txt (1).zip')
+    await expect.poll(() => fs.existsSync(second), { timeout: waitBudget(15000) }).toBe(true)
+    expect(fs.readFileSync(second).subarray(0, 2).toString('latin1')).toBe('PK')
+    expect(fs.readFileSync(first, 'utf8')).toBe('the only copy')
+    await expectAndDismissToast(tauriPage, 'Compressed')
+
+    await waitForTransferUiToSettle(tauriPage)
+    await dismissAllToasts(tauriPage)
+  })
+
+  test('moving into the archive trashes the original once the zip is there, and Undo brings it back', async ({
+    tauriPage,
+  }) => {
+    await ensureAppReady(tauriPage)
+    const fixtureRoot = getFixtureRoot()
+    const original = path.join(fixtureRoot, 'left', 'file-a.txt')
+    const destZip = path.join(fixtureRoot, 'right', 'file-a.txt.zip')
+    const bytes = fs.readFileSync(original)
+
+    expect(await moveCursorToFile(tauriPage, 'file-a.txt')).toBe(true)
+    await dispatchMenuCommand(tauriPage, 'file.compress')
+    await tauriPage.waitForSelector(`${TRANSFER_DIALOG} .compress-move`, waitBudget(5000))
+    expect(
+      await pointerClick(
+        tauriPage,
+        `document.querySelector('${TRANSFER_DIALOG} .compress-move input[type="checkbox"]')`,
+      ),
+    ).toBe('clicked')
+    // The caption shows up only for a ticked box, and says where the original goes.
+    await expect
+      .poll(
+        () =>
+          tauriPage.evaluate<string>(
+            `(document.querySelector('${TRANSFER_DIALOG} .compress-move-caption')?.textContent || '').trim()`,
+          ),
+        { timeout: waitBudget(3000) },
+      )
+      .toContain('originals go to the')
+    await tauriPage.click(`${TRANSFER_DIALOG} .btn-primary`)
+
+    // Gone from its folder, with the zip in place: the trash runs only after the compress.
+    await expect.poll(() => fs.existsSync(original), { timeout: waitBudget(15000) }).toBe(false)
+    expect(fs.readFileSync(destZip).subarray(0, 2).toString('latin1')).toBe('PK')
+
+    // Undo is the way back out of the real Trash, which a spec can't look into (`DETAILS.md`).
+    await clickButtonByText(tauriPage, '.toast button', 'Undo', waitBudget(10000))
+    await expect.poll(() => fs.existsSync(original), { timeout: waitBudget(15000) }).toBe(true)
+    expect(fs.readFileSync(original).equals(bytes)).toBe(true)
+    expect(fs.existsSync(destZip)).toBe(true)
+
+    await waitForTransferUiToSettle(tauriPage)
+    await dismissAllToasts(tauriPage)
   })
 
   test('cancelling a compress leaves at worst a valid empty archive, never a torn file', async ({ tauriPage }) => {

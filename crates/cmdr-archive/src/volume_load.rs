@@ -10,6 +10,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use super::local_copy::OnProgress;
+use super::read_progress::{MeteredSource, ReadMeter, reporting};
 use super::remote_source::{SourceLease, VolumeByteSource};
 use super::streams::LocalArchiveFile;
 use super::{ArchiveVolume, parse_blocking, shifted_by, to_volume_error};
@@ -26,12 +27,17 @@ impl ArchiveVolume {
     /// to the backend; the returned [`VolumeByteSource`] opens its handle on the
     /// first read.
     pub(super) async fn open_remote_source(&self) -> Result<RemoteSource, VolumeError> {
-        self.open_remote_source_with(true).await
+        self.open_remote_source_with(true, None).await
     }
 
     /// [`open_remote_source`](Self::open_remote_source), with or without the tail cache. The
     /// `.exe` probe reads the FRONT of the file in one request and wants no tail fetch beside it.
-    async fn open_remote_source_with(&self, tail_cached: bool) -> Result<RemoteSource, VolumeError> {
+    /// `meter` counts what the parent gives up, under the cache.
+    async fn open_remote_source_with(
+        &self,
+        tail_cached: bool,
+        meter: Option<&Arc<ReadMeter>>,
+    ) -> Result<RemoteSource, VolumeError> {
         let meta = self.parent.get_metadata(&self.archive_path).await?;
         let size = meta.size.unwrap_or(0);
         // `FileEntry::modified_at` is Unix SECONDS; widen to nanos for the cache
@@ -46,7 +52,10 @@ impl ArchiveVolume {
             self.host.runtime(),
         );
         let lease = raw.lease();
-        let raw: Arc<dyn ArchiveByteSource> = Arc::new(raw);
+        let raw: Arc<dyn ArchiveByteSource> = match meter {
+            Some(meter) => Arc::new(MeteredSource::new(Arc::new(raw), Arc::clone(meter))),
+            None => Arc::new(raw),
+        };
         // Cache the file's tail so the central-directory parse costs one ranged
         // read of the backend, not many small ones (entry reads mid-file fall
         // through to the raw parent-backed source).
@@ -95,8 +104,9 @@ impl ArchiveVolume {
         }
     }
 
-    /// [`index`](Self::index), reporting an unpack's progress to a listing's
-    /// `on_progress` (an archive inside an archive unpacks before it parses).
+    /// [`index`](Self::index), reporting to a listing's `on_progress` how far the
+    /// parse has read the archive (`volume_read_progress.rs`), and before it an
+    /// unpack's progress (an archive inside an archive unpacks before it parses).
     pub(super) async fn index_reporting(&self, on_progress: OnProgress<'_>) -> Result<Arc<ArchiveIndex>, VolumeError> {
         let cache = Arc::clone(&self.cache);
         let archive_path = self.archive_path.clone();
@@ -108,28 +118,31 @@ impl ArchiveVolume {
         // browse-time prompt.
         let password = self.password_snapshot();
         let runtime = self.host.runtime();
+        let meter = self.read_meter();
         if let Some(native) = self.local_backing(on_progress).await? {
-            parse_blocking(&runtime, move || {
+            let counted = Arc::clone(&meter);
+            let parse = parse_blocking(&runtime, move || {
                 // Opened only for a parse, or to check a set's later parts.
                 let open = || -> Result<Arc<dyn ArchiveByteSource>, ArchiveError> {
+                    let file = Arc::new(LocalArchiveFile::open(&archive_path, &native)?);
                     Ok(shifted_by(
                         sfx_offset,
-                        Arc::new(LocalArchiveFile::open(&archive_path, &native)?),
+                        Arc::new(MeteredSource::new(file, Arc::clone(&counted))),
                     ))
                 };
                 cache
                     .index_for_local_set(&native, format, password.as_deref().map(String::as_str), &open)
                     .map_err(to_volume_error)
-            })
-            .await
+            });
+            reporting(&meter, on_progress, parse).await
         } else {
             let RemoteSource {
                 size,
                 mtime_nanos,
                 source,
                 lease,
-            } = self.open_remote_source().await?;
-            let parsed = parse_blocking(&runtime, move || {
+            } = self.open_remote_source_with(true, Some(&meter)).await?;
+            let parse = parse_blocking(&runtime, move || {
                 cache
                     .index_for_source(
                         &archive_path,
@@ -140,8 +153,8 @@ impl ArchiveVolume {
                         password.as_deref().map(String::as_str),
                     )
                     .map_err(to_volume_error)
-            })
-            .await;
+            });
+            let parsed = reporting(&meter, on_progress, parse).await;
             lease.close().await;
             parsed
         }
@@ -230,7 +243,7 @@ impl ArchiveVolume {
             let native = self.native_backing().ok()?;
             return runtime
                 .spawn_blocking(move || {
-                    let meta = std::fs::metadata(&native).ok()?;
+                    let meta = cmdr_fs::disk::metadata(&native).ok()?;
                     if !meta.is_file() {
                         return None;
                     }
@@ -256,7 +269,7 @@ impl ArchiveVolume {
             mtime_nanos,
             source,
             lease,
-        } = self.open_remote_source_with(false).await.ok()?;
+        } = self.open_remote_source_with(false, None).await.ok()?;
         let sniffed = runtime
             .spawn_blocking(move || {
                 let open = || -> std::io::Result<Arc<dyn ArchiveByteSource>> { Ok(Arc::clone(&source)) };

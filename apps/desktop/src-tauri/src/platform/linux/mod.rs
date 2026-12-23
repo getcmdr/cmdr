@@ -5,6 +5,7 @@ pub(crate) mod distro;
 
 use super::PlatformCapabilities;
 use super::PlatformConventions;
+use super::StackUse;
 use super::conventions::{Desktop, conventions_on};
 
 /// This session's desktop's row: GNOME and KDE split dialog button order; the rest is shared.
@@ -109,6 +110,11 @@ pub(crate) fn prepare_webview(_webview: &tauri::Webview<tauri::Wry>) {}
 /// Nothing to claim: the desktop entry and the window's app id (tao's, from the identifier) name
 /// Cmdr already.
 pub(crate) fn claim_app_identity(_identifier: &str) {}
+
+/// Not read: Linux gives the main thread 8 MB, eight times what Windows does.
+pub(crate) fn stack_use() -> Option<StackUse> {
+    None
+}
 
 #[cfg(test)]
 mod tests {

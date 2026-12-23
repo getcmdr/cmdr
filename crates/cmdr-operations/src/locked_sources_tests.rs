@@ -132,6 +132,63 @@ fn a_cancel_while_asking_ends_the_move_with_its_cancel_event() {
     assert_eq!(cancelled[0].files_processed, 0);
 }
 
+/// The cancel landed while the move still looked its items over: the question would flash
+/// up only to vanish, so it never goes out.
+#[test]
+fn a_move_cancelled_before_it_asks_shows_no_question() {
+    for rollback in [false, true] {
+        let engine = TestOperations::new();
+        let operation = engine.register("op-locked-stopped");
+        engine.cancel_write_operation(operation.id(), rollback);
+        let (state, events) = (operation.state(), CollectorEventSink::new());
+
+        let plan = plan_locked_local(
+            &events,
+            "op-locked-stopped",
+            WriteOperationType::Move,
+            state,
+            scan(&["/a"], &[]),
+        );
+
+        assert!(plan.is_none(), "rollback={rollback}: the move is over");
+        assert_ended_without_asking(&events, state);
+    }
+}
+
+/// [`a_move_cancelled_before_it_asks_shows_no_question`] for a move on the async runtime.
+#[tokio::test]
+async fn an_async_move_cancelled_before_it_asks_shows_no_question() {
+    for rollback in [false, true] {
+        let engine = TestOperations::new();
+        let operation = engine.register("op-locked-stopped");
+        engine.cancel_write_operation(operation.id(), rollback);
+        let (state, events) = (operation.state(), CollectorEventSink::new());
+
+        let plan = plan_locked_async(
+            &events,
+            "op-locked-stopped",
+            WriteOperationType::Move,
+            state,
+            scan(&["/a"], &[]),
+        )
+        .await;
+
+        assert!(plan.is_none(), "rollback={rollback}: the move is over");
+        assert_ended_without_asking(&events, state);
+    }
+}
+
+fn assert_ended_without_asking(events: &CollectorEventSink, state: &WriteOperationState) {
+    let asked = events.locked_sources.lock_ignore_poison().clone();
+    assert!(asked.is_empty(), "nobody is asked: {asked:?}");
+    assert_eq!(
+        state.locked_sources.pending(),
+        None,
+        "and no late window finds a question"
+    );
+    assert_eq!(events.cancelled.lock_ignore_poison().len(), 1, "one cancel");
+}
+
 #[test]
 fn the_question_is_answered_through_the_registered_operation() {
     let engine = TestOperations::new();

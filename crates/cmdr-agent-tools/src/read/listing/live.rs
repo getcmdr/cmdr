@@ -52,8 +52,7 @@ pub(crate) use super::request::LIVE_ENTRY_CAP;
 /// `path` is the folder's native path, `None` where it has none (a provider's
 /// URL): only a local folder's denial can be the OS's privacy gate.
 /// `in_archive`: an archive served the listing, so its `NotSupported` is the
-/// archive's rejection family (not an archive, an unsupported format, past the
-/// size cap), the way the pane's `listing_host/events.rs::reads_as_unreadable_archive` reads it.
+/// archive's rejection family (not an archive, an unsupported format), the way the pane's `listing_host/events.rs::reads_as_unreadable_archive` reads it.
 pub(super) fn volume_miss(
     error: &VolumeError,
     path: Option<&Path>,
@@ -68,6 +67,7 @@ pub(super) fn volume_miss(
         // disconnected share.
         VolumeError::ArchiveDamaged(_) => LiveMiss::ArchiveUnreadable,
         VolumeError::NotSupported if in_archive => LiveMiss::ArchiveUnreadable,
+        VolumeError::ArchiveTooLarge(_) => LiveMiss::ArchiveTooLarge,
         VolumeError::NotADirectory(_) => LiveMiss::NotAFolder,
         VolumeError::NestedArchive(_) => LiveMiss::NestedArchive,
         VolumeError::NestedArchiveTooLarge { .. } => LiveMiss::NestedArchiveTooLarge,

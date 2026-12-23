@@ -3,6 +3,7 @@
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
 use super::RootReplacement;
@@ -25,7 +26,7 @@ fn at(root: &str) -> &AppPath {
 fn connected_at(root: &str) -> (VolumeManager, Arc<RetiringVolume>, impl Fn() -> bool) {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at(root);
-    manager.register(ID, serving(&volume));
+    manager.register(&test_volume_id(ID), serving(&volume));
     (manager, volume, is_retired)
 }
 
@@ -72,7 +73,7 @@ fn the_old_root_stops_resolving_after_a_replace() {
     );
     assert_eq!(
         manager.find_by_app_root(at(NARROW)).map(|(id, _)| id),
-        Some(ID.to_string())
+        Some(test_volume_id(ID))
     );
     assert_eq!(
         manager.mount_id_for_path("sftp://test_user_1@testnas.local:22/srv/data/other"),
@@ -81,7 +82,7 @@ fn the_old_root_stops_resolving_after_a_replace() {
     );
     assert_eq!(
         manager.mount_id_for_path("sftp://test_user_1@testnas.local:22/srv/data/tmp/a.txt"),
-        Some(ID.to_string())
+        Some(test_volume_id(ID))
     );
 }
 
@@ -109,7 +110,7 @@ fn a_replace_announces_the_volume_like_register_does() {
     registry.on_volume_arrival(move |id| {
         let root = asked
             .upgrade()
-            .and_then(|registry| registry.get(id))
+            .and_then(|registry| registry.get(id.as_str()))
             .map(|volume| volume.root().to_owned());
         recorder.lock_ignore_poison().push((id.to_string(), root));
     });
@@ -130,7 +131,7 @@ fn a_replace_announces_the_volume_like_register_does() {
 fn a_replace_against_an_instance_a_reconnect_displaced_replaces_nothing() {
     let (manager, checked, _) = connected_at(NARROW);
     let (fresh, _) = RetiringVolume::at(NARROW);
-    manager.register(ID, serving(&fresh));
+    manager.register(&test_volume_id(ID), serving(&fresh));
     let heard = Arc::new(Mutex::new(0usize));
     let recorder = Arc::clone(&heard);
     manager.on_volume_arrival(move |_| *recorder.lock_ignore_poison() += 1);

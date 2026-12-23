@@ -527,7 +527,7 @@
   },
   "sync.guard.tooManyRemovals": "Isto apagaria {removingText} dos {totalText} itens comparados à {side, select, left {esquerda} other {direita}}, mais que o limite de {limitText}%. Mude o plano ou aumente o limite nos Ajustes.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "A pasta da {side, select, left {esquerda} other {direita}} está vazia, então espelhá-la apagaria tudo do outro lado. Confira se o disco certo está conectado.",
   "@sync.guard.emptySideWouldMirror": {

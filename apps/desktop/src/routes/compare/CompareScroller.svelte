@@ -259,7 +259,7 @@
 
     .compare-scroller:focus-visible:not([data-quiet-focus]) {
         /* allowed-focus-ring: an inset ring on a full-bleed scroll region, as the viewer's raw view draws; the shared ring would be clipped by the window edges */
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent-ring);
         outline-offset: -2px;
     }
 

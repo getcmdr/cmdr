@@ -10,7 +10,7 @@ fn rules_for(query: &SearchQuery, case_insensitive: bool) -> Result<ExcludeRules
 }
 
 /// A query with no exclusions of its own and the system tier left at its default.
-fn query() -> SearchQuery {
+pub(super) fn query() -> SearchQuery {
     SearchQuery {
         name_pattern: Some("report".to_string()),
         pattern_type: PatternType::Glob,
@@ -32,7 +32,7 @@ fn query() -> SearchQuery {
 
 /// A query with only the excludes it names: the system tier is off, so a test of
 /// a user exclude can't be passed by the tier catching the same name.
-fn with_excludes(names: &[&str]) -> SearchQuery {
+pub(super) fn with_excludes(names: &[&str]) -> SearchQuery {
     SearchQuery {
         exclude_dir_names: Some(names.iter().map(|n| n.to_string()).collect()),
         exclude_system_dirs: Some(false),
@@ -163,7 +163,7 @@ fn case_folding_comes_from_the_compiled_query_both_ways() {
 
 #[test]
 fn an_uppercase_directory_on_disk_is_excluded_under_a_case_insensitive_query() {
-    // The set is KEYED through `fold`, so the lookup has to fold the same way. Off
+    // The set is keyed on folded names, so the lookup has to fold the same way. Off
     // macOS `normalize_for_comparison` is a deliberate no-op, so a lookup that
     // reached for it directly compared a raw name against a lowercased key: every
     // system exclude with a capital in it (`Caches`, `Logs`, `WebKit`, `.Trash`)
@@ -237,40 +237,13 @@ fn a_rule_set_with_no_names_never_walks_the_components() {
     assert!(!rules.excludes_walked("/tmp/keep/a.txt", None));
 }
 
-// ── The allocation-free fold ─────────────────────────────────────────
+// ── Names the stack fold declines ────────────────────────────────────
 
 #[test]
-fn the_ascii_fold_agrees_with_the_general_one() {
-    // The arena asks about every ancestor of every match, so an ASCII name folds on
-    // the stack. It must fold to the very key the set was built with, or an
-    // exclusion silently stops applying on the scan while the live walk still
-    // honours it for non-ASCII names.
-    for name in [
-        "node_modules",
-        "Node_Modules",
-        "TARGET",
-        ".Git",
-        "a-B_c.123",
-        "",
-        "~$Tmp",
-    ] {
-        let shortcut = with_ascii_folded(name, str::to_string);
-        assert_eq!(
-            shortcut.as_deref(),
-            Some(fold(name, true, NameRules::host().fold).as_str()),
-            "{name:?}"
-        );
-    }
-}
-
-#[test]
-fn a_name_the_shortcut_declines_still_folds_and_is_still_excluded() {
-    // Non-ASCII and over-long names take the general fold: slower, same answer.
+fn a_non_ascii_or_over_long_name_is_still_excluded() {
+    // They take the general fold: slower, same answer.
     let accented = "Caf\u{e9}";
-    let long = "X".repeat(STACK_FOLD_MAX + 1);
-    assert!(with_ascii_folded(accented, |_| ()).is_none());
-    assert!(with_ascii_folded(&long, |_| ()).is_none());
-
+    let long = "X".repeat(256);
     let rules = rules_for(&with_excludes(&[accented, &long.to_lowercase()]), true).expect("the test excludes compile");
     assert!(rules.excludes_dir_name("CAF\u{c9}"));
     assert!(rules.excludes_dir_name(&long));

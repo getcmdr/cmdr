@@ -152,6 +152,44 @@ fn hostile_headers_and_offsets_never_panic_and_yield_only_whole_values() {
     let _ = parse(&many_attrs);
 }
 
+/// Every value has bytes of its own in a real sidecar. One whose attributes all
+/// point at the same bytes gets each byte copied once at most, never once per name.
+#[test]
+fn values_that_share_bytes_never_add_up_to_more_than_the_sidecar() {
+    const ATTRS: usize = 40;
+    let attr_names: Vec<String> = (0..ATTRS).map(|i| format!("user.{i:03}")).collect();
+    let attrs: Vec<(&[u8], &[u8])> = attr_names.iter().map(|name| (name.as_bytes(), &b""[..])).collect();
+    let fork = vec![7u8; 1024 * 1024];
+    let mut shared = encode(&[0; 32], &attrs, &fork);
+    let fork_at = shared.len() - fork.len();
+    let entry_len = (ATTR_ENTRY_FIXED_LEN + "user.000".len() + 1 + 3) & !3;
+    for index in 0..ATTRS {
+        let at = ATTR_HEADER_OFFSET + ATTR_HEADER_LEN + index * entry_len;
+        shared[at..at + 4].copy_from_slice(&be32(fork_at));
+        shared[at + 4..at + 8].copy_from_slice(&be32(fork.len()));
+    }
+    let parsed = parse(&shared);
+    assert!(!parsed.is_empty());
+    let copied: usize = parsed.iter().map(|xattr| xattr.value.len()).sum();
+    assert!(copied <= shared.len(), "copied {copied} out of {}", shared.len());
+}
+
+/// The most attributes the format can count, all of them read, with the entry
+/// table naming their block over and over: one pass over the block, and no name
+/// compared with every other.
+#[test]
+fn a_sidecar_full_of_names_reads_in_one_pass() {
+    let attr_names: Vec<String> = (0..u16::MAX).map(|i| format!("user.{i:05}")).collect();
+    let attrs: Vec<(&[u8], &[u8])> = attr_names.iter().map(|name| (name.as_bytes(), &b"v"[..])).collect();
+    let mut full = encode(&[0; 32], &attrs, &[]);
+    let table = full[26..38].to_vec();
+    // A second table entry for the same block, in the resource fork's place.
+    full[38..50].copy_from_slice(&table);
+    let parsed = parse(&full);
+    assert_eq!(parsed.len(), attr_names.len());
+    assert_eq!(parsed[0].name, "user.00000");
+}
+
 #[test]
 fn a_short_finder_info_or_a_foreign_magic_carries_nothing() {
     let mut foreign = build(&[xattr(TAGS, b"t")]);
@@ -194,5 +232,66 @@ fn a_sibling_sidecar_names_its_sibling() {
     assert_eq!(sibling_sidecar_target("a/b"), None);
     for hostile in ["._", "a/._.", "._.."] {
         assert_eq!(sibling_sidecar_target(hostile), None, "{hostile}");
+    }
+}
+
+/// The bytes macOS writes for "no fork" in every `._name` it makes on a FAT disk.
+#[test]
+fn a_blank_fork_is_not_worth_keeping() {
+    let mut blank = vec![0; 286];
+    let tag = b"This resource fork intentionally left blank";
+    blank[16..16 + tag.len()].copy_from_slice(tag);
+
+    assert!(!worth_keeping(RESOURCE_FORK_XATTR, &blank));
+    assert!(!worth_keeping(RESOURCE_FORK_XATTR, b""));
+    blank.push(0);
+    assert!(worth_keeping(RESOURCE_FORK_XATTR, &blank));
+}
+
+/// Equal prints decide that an original may be deleted for good.
+#[test]
+fn a_print_tells_apart_whatever_a_person_would_miss() {
+    let print = |xattrs: &[Xattr]| AttributesPrint::of(xattrs);
+    let tagged = print(&[xattr("a", b"1"), xattr("b", b"2")]);
+
+    assert!(tagged.is_some());
+    assert_eq!(
+        tagged,
+        print(&[xattr("b", b"2"), xattr("com.apple.quarantine", b"x"), xattr("a", b"1")])
+    );
+    for other in [
+        print(&[xattr("a", b"1")]),
+        print(&[xattr("a", b"1"), xattr("b", b"3")]),
+        print(&[xattr("a", b"1b"), xattr("", b"2")]),
+        print(&[xattr("a", b"2"), xattr("b", b"1")]),
+    ] {
+        assert_ne!(tagged, other);
+    }
+    assert_eq!(
+        print(&[xattr("com.apple.quarantine", b"x"), xattr(FINDER_INFO_XATTR, &[0; 32])]),
+        None
+    );
+}
+
+/// Every browser download on a Mac says where it came from. A sidecar still carries that, but it
+/// mustn't keep the original of an archive that has no sidecars.
+#[test]
+fn a_download_record_goes_into_a_sidecar_and_nobody_would_miss_it() {
+    let where_froms = "com.apple.metadata:kMDItemWhereFroms";
+    assert!(worth_keeping(where_froms, b"bplist00"));
+    assert!(!would_be_missed(where_froms, b"bplist00"));
+    assert_eq!(AttributesPrint::of(&[xattr(where_froms, b"bplist00")]), None);
+
+    for missed in [
+        TAGS,
+        "com.apple.metadata:kMDItemFinderComment",
+        RESOURCE_FORK_XATTR,
+        "user.anything",
+        // Comparing two files ignores these. A delete for good doesn't.
+        "com.apple.TextEncoding",
+        "com.dropbox.attributes",
+        "org.example.notes#N",
+    ] {
+        assert!(would_be_missed(missed, b"value"), "{missed}");
     }
 }

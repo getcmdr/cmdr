@@ -110,7 +110,7 @@ async fn a_server_that_refuses_every_rung_says_so_typed() {
     // First contact needs approving before auth is even reached.
     let first = connect_sftp_volume(
         "fixture",
-        volume_id,
+        &cmdr_fs::testing::test_volume_id(volume_id),
         params.clone(),
         host.clone(),
         CancellationToken::new(),
@@ -124,7 +124,14 @@ async fn a_server_that_refuses_every_rung_says_so_typed() {
         .await
         .expect(FIXTURE);
 
-    let refused = connect_sftp_volume("fixture", volume_id, params, host, CancellationToken::new()).await;
+    let refused = connect_sftp_volume(
+        "fixture",
+        &cmdr_fs::testing::test_volume_id(volume_id),
+        params,
+        host,
+        CancellationToken::new(),
+    )
+    .await;
     assert!(
         matches!(refused, Err(crate::SftpConnectError::AuthenticationRejected)),
         "got {refused:?}",
@@ -146,7 +153,7 @@ async fn a_ladder_with_nothing_behind_any_rung_asks_for_a_sign_in() {
 
     let first = connect_sftp_volume(
         "fixture",
-        volume_id,
+        &cmdr_fs::testing::test_volume_id(volume_id),
         params.clone(),
         host.clone(),
         CancellationToken::new(),
@@ -160,7 +167,14 @@ async fn a_ladder_with_nothing_behind_any_rung_asks_for_a_sign_in() {
         .await
         .expect(FIXTURE);
 
-    let refused = connect_sftp_volume("fixture", volume_id, params, host, CancellationToken::new()).await;
+    let refused = connect_sftp_volume(
+        "fixture",
+        &cmdr_fs::testing::test_volume_id(volume_id),
+        params,
+        host,
+        CancellationToken::new(),
+    )
+    .await;
     assert!(
         matches!(refused, Err(crate::SftpConnectError::NeedsCredentials)),
         "got {refused:?}",
@@ -187,7 +201,7 @@ async fn a_server_offering_two_key_types_is_not_a_changed_key() {
     for attempt in 0..3 {
         let again = connect_sftp_volume(
             "fixture",
-            "sftp-twokeys",
+            &cmdr_fs::testing::test_volume_id("sftp-twokeys"),
             params.clone(),
             host.clone(),
             CancellationToken::new(),
@@ -494,10 +508,11 @@ async fn abandoning_a_connect_does_not_panic_the_engines_task() {
     let host = fixture_host(&params, Some(FIXTURE_PASSWORD));
     let panics = count_panics();
 
+    let volume_id = cmdr_fs::testing::test_volume_id("sftp-abandoned");
     for _ in 0..10 {
         let dial = connect_sftp_volume(
             "fixture",
-            "sftp-abandoned",
+            &volume_id,
             params.clone(),
             host.clone(),
             CancellationToken::new(),
@@ -720,7 +735,7 @@ async fn first_contact_prompt(
 ) -> crate::transport::HostKeyPrompt {
     match connect_sftp_volume(
         "fixture",
-        "sftp-first-contact",
+        &cmdr_fs::testing::test_volume_id("sftp-first-contact"),
         params,
         host.clone(),
         CancellationToken::new(),

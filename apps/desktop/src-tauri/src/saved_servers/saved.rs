@@ -24,13 +24,13 @@ pub(crate) enum SavedEntry {
 pub(crate) fn saved_by_id(volume_id: &str) -> Option<SavedEntry> {
     let sftp = sftp_known_servers::all()
         .into_iter()
-        .find(|entry| cmdr_fs::volume::sftp_volume_id(&entry.host, entry.port, &entry.username) == volume_id);
+        .find(|entry| cmdr_fs::volume::sftp_volume_id(&entry.host, entry.port, &entry.username).as_str() == volume_id);
     if let Some(entry) = sftp {
         return Some(SavedEntry::Sftp(entry));
     }
     let webdav = webdav_known_servers::all().into_iter().find(|entry| {
         webdav_params(&entry.url, &entry.username, "/").is_some_and(|params| {
-            cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &entry.username) == volume_id
+            cmdr_fs::volume::webdav_volume_id(params.host(), params.port(), &entry.username).as_str() == volume_id
         })
     });
     if let Some(entry) = webdav {

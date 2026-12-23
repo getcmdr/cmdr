@@ -428,10 +428,6 @@
         box-shadow: inset 0 0 0 3px var(--color-bg-primary);
     }
 
-    .app-color-option input[type='radio']:focus-visible {
-        box-shadow: var(--shadow-focus);
-    }
-
     .color-swatch {
         width: 24px;
         height: 14px;

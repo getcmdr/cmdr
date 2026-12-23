@@ -19,9 +19,10 @@ pub(crate) enum WriteProbe {
     /// The path holds an interior NUL, so the OS can't be handed it.
     Unrepresentable,
     /// The OS couldn't say (the browser build has no disk; on Windows, another
-    /// program holds the item without sharing writes), so the write itself
-    /// decides. Every caller reads it as a pre-flight that passed, which is safe
-    /// because a pre-flight only words a refusal early.
+    /// program holds the item without sharing writes, or an open and the folder's
+    /// permissions disagree), so the write itself decides. Every caller reads it as a
+    /// pre-flight that passed, which is safe because a pre-flight only words a refusal
+    /// early.
     #[cfg_attr(unix, expect(dead_code, reason = "`access(W_OK)` always answers on macOS and Linux"))]
     Unknown,
 }
@@ -51,6 +52,7 @@ mod imp;
 mod unix;
 
 const _: fn(&std::fs::Permissions) -> u32 = mode_of;
+const _: fn(&std::fs::Metadata) -> Option<(i64, i64)> = change_time;
 const _: fn(&Path, u32) -> std::io::Result<()> = set_mode;
 const _: fn(&Path, u32) -> std::io::Result<()> = create_dir_with_mode;
 const _: fn(&mut std::fs::OpenOptions, u32) -> &mut std::fs::OpenOptions = with_mode;
@@ -64,14 +66,25 @@ const _: fn(&Path) -> bool = is_locked_item;
 const _: fn(&Path) -> bool = locked_against_removal;
 const _: bool = ASKS_ABOUT_LOCKS;
 const _: bool = NTFS_KEEPS_NODE_IDENTITY;
+const _: bool = NTFS_KEEPS_NAMES_WIN32_REWRITES;
 const _: fn(&str, PathBuf, VolumeHost) -> Arc<dyn Volume> = folder_volume;
 
 /// Whether [`locked_against_removal`] can ever answer `true` here, so a caller off the
 /// worker thread (the volume delete) skips the per-file hop where it never would.
 pub(crate) use imp::ASKS_ABOUT_LOCKS;
+/// Whether a transfer holds a destination folder it's about to make to the name rules
+/// (`refused_destination.rs`): where a driver can land it under another name with no error.
+pub(crate) use imp::HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES;
+/// Whether an NTFS disk here takes a name Win32 rewrites (a trailing period or space, a device
+/// name) and keeps it as it is, so a local copy lands one unasked (`name_rules.rs`).
+pub(crate) use imp::NTFS_KEEPS_NAMES_WIN32_REWRITES;
 /// Whether an NTFS disk keeps a node's id and birth time for good here, as this OS's own
 /// driver does (`super::keeps_node_identity`).
 pub(crate) use imp::NTFS_KEEPS_NODE_IDENTITY;
+/// The inode change time (`st_ctime`, seconds and nanoseconds) of a file with ONE link, which
+/// every write moves and no program can set back. `None` for a hard-linked file, whose other
+/// links' coming and going moves it too, and off POSIX.
+pub(crate) use imp::change_time;
 /// Copies the link at `source` to the free name `link`, never following it: `read_link` plus
 /// `symlink(2)` on POSIX; on Windows a junction stays a junction and a symlink keeps its file
 /// or folder kind (`cmdr_local::LocalLink`, #1376). macOS's copy carries a link through

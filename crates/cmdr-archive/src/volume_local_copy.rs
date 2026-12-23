@@ -22,20 +22,18 @@
 use std::io::Write;
 use std::path::PathBuf;
 
+use cmdr_fs::rt;
 use cmdr_fs::volume::host::scratch::{ScratchDir, ScratchRefusal};
 use cmdr_fs::volume::{ListingPhase, ListingProgress, Volume, VolumeError};
 
 use super::paths::root_row_text;
+use super::read_progress::REPORT_EVERY;
 use super::{ArchiveVolume, parse_blocking};
 
 /// The copy's file name inside its private folder: fixed, so no archive-side
 /// name ever crosses to the OS. The format comes from the routing layer, not
 /// from this name.
 const COPY_NAME: &str = "archive";
-
-/// How far the unpack moves between two progress ticks, so a big copy reports
-/// a few hundred times, not once per chunk.
-const PROGRESS_STEP: u64 = 4 * 1024 * 1024;
 
 /// A listing's progress callback, as `Volume::list_directory` hands it down.
 pub(super) type OnProgress<'a> = Option<&'a (dyn Fn(ListingProgress) + Sync)>;
@@ -93,10 +91,7 @@ impl ArchiveVolume {
         let runtime = self.host.runtime();
         let path = file.clone();
         let mut out = parse_blocking(&runtime, move || {
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&path)
+            cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &path)
                 .map_err(|e| VolumeError::from_io_at(&e, &path))
         })
         .await?;
@@ -111,7 +106,10 @@ impl ArchiveVolume {
         report(0);
         let mut stream = self.parent.open_read_stream(&self.archive_path).await?;
         let mut written: u64 = 0;
+        // By time, ❌ never by bytes: a slow link could take longer than the
+        // stall window to move one byte step (`volume_read_progress.rs`).
         let mut reported: u64 = 0;
+        let mut reported_at = rt::now();
         while let Some(chunk) = stream.next_chunk().await {
             let chunk = chunk?;
             let after = written.saturating_add(chunk.len() as u64);
@@ -125,12 +123,15 @@ impl ArchiveVolume {
             })
             .await?;
             written = after;
-            if written - reported >= PROGRESS_STEP {
+            if rt::since(reported_at) >= REPORT_EVERY {
                 reported = written;
+                reported_at = rt::now();
                 report(written);
             }
         }
-        report(written);
+        if written > reported {
+            report(written);
+        }
         Ok(LocalCopy { file, stamp, _dir: dir })
     }
 

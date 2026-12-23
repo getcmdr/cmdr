@@ -12,7 +12,7 @@
 
 use reqwest::Url;
 
-use crate::Route;
+use crate::{Refusal, Route};
 
 /// One entry of the ordered list CFNetwork answers with.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -64,7 +64,7 @@ pub(crate) enum Entry {
         dead_code,
         reason = "only the Windows PAC runner refuses; its rules are pure and tested everywhere"
     )]
-    Refused(crate::Refusal),
+    Refused(Refusal),
 }
 
 /// Where a PAC script comes from.
@@ -112,7 +112,7 @@ fn usable(entry: &Entry) -> Option<Route> {
             host,
             port,
             credentials,
-        } => Some(Route::Proxy(proxy_url("http", host, *port, credentials.as_ref()))),
+        } => Some(proxied("http", host, *port, credentials.as_ref())),
         // ❗ `socks5h`: the proxy resolves the name. A network that forces traffic through a
         // SOCKS proxy often can't resolve outside names locally, and a local lookup would tell
         // the network's DNS every host Cmdr talks to. CFNetwork's SOCKS entry names no version;
@@ -121,12 +121,12 @@ fn usable(entry: &Entry) -> Option<Route> {
             host,
             port,
             credentials,
-        } => Some(Route::Proxy(proxy_url("socks5h", host, *port, credentials.as_ref()))),
+        } => Some(proxied("socks5h", host, *port, credentials.as_ref())),
         // ❗ `https`: TLS to the proxy itself, ❌ never `http` to its TLS port, which would hand
         // the request over in the clear (reqwest's `rustls` speaks it, `lib_test.rs`).
-        Entry::Https { host, port } => Some(Route::Proxy(proxy_url("https", host, *port, None))),
+        Entry::Https { host, port } => Some(proxied("https", host, *port, None)),
         // `socks4a`: SOCKS4 with the proxy resolving the name, for the reason `socks5h` has.
-        Entry::Socks4 { host, port } => Some(Route::Proxy(proxy_url("socks4a", host, *port, None))),
+        Entry::Socks4 { host, port } => Some(proxied("socks4a", host, *port, None)),
         Entry::Refused(why) => Some(Route::Refused(*why)),
         Entry::AutoConfigUrl(_) | Entry::AutoConfigScript(_) | Entry::AutoDetect => None,
         Entry::Unsupported(kind) => {
@@ -134,6 +134,43 @@ fn usable(entry: &Entry) -> Option<Route> {
             None
         }
     }
+}
+
+/// The route through one proxy. ❗ One whose address reqwest can't use is refused, ❌ never handed
+/// on: reqwest reads a proxy URL it can't parse as "no proxy", and would go direct around it.
+fn proxied(scheme: &str, host: &str, port: u16, credentials: Option<&(String, String)>) -> Route {
+    let proxy = proxy_url(scheme, host, port, credentials);
+    if is_usable(&proxy) {
+        return Route::Proxy(proxy);
+    }
+    log::warn!(target: "cmdr_http", "refusing this connection rather than going direct: the proxy's address makes no URL");
+    Route::Refused(Refusal::UnreadableProxy)
+}
+
+/// Whether reqwest routes through `proxy` rather than reading it as "no proxy", and through the
+/// proxy it was meant to name.
+pub(crate) fn is_usable(proxy: &str) -> bool {
+    let Ok(url) = Url::parse(proxy) else { return false };
+    // The proxy types reqwest speaks (hyper-util's `parse_env_uri`); it goes direct for the rest.
+    let known_type = matches!(
+        url.scheme(),
+        "http" | "https" | "socks4" | "socks4a" | "socks5" | "socks5h"
+    );
+    // An `@` past the host means an unescaped `/`, `?`, or `#` in the credentials ended the address
+    // early, so the "host" is really the user name. ❌ Never dial (or look up) that.
+    let cut_short = url[url::Position::BeforePath..].contains('@');
+    known_type && !cut_short && url.host_str().is_some_and(is_plain_host)
+}
+
+/// Whether a parsed URL's host is one reqwest's second, stricter parse (hyper-util's, as an
+/// `http::Uri`) takes too: that one refuses the `%` a SOCKS URL spells `prøxy.test` with, and
+/// `"`, `{`, or `` ` ``, which a URL allows. ❗ All it does take passes, odd or not: a name from
+/// `/etc/hosts` or a Windows network can hold `~`, `$`, or `!`, and such a proxy worked before.
+fn is_plain_host(host: &str) -> bool {
+    !host.is_empty()
+        && host
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || b".-_:[]~!$&'()*+,;=".contains(&byte))
 }
 
 fn proxy_url(scheme: &str, host: &str, port: u16, credentials: Option<&(String, String)>) -> String {
@@ -248,7 +285,9 @@ pub(crate) mod cf {
                 .and_then(|value| u16::try_from(value).ok())
                 .unwrap_or(if socks { 1080 } else { 80 });
             let credentials = string(names.user).zip(string(names.password));
-            match (string(names.host), socks) {
+            // Switched on with its address left blank: no proxy, as on Windows (`ie_settings.rs`).
+            let host = string(names.host).filter(|host| !host.trim().is_empty());
+            match (host, socks) {
                 (Some(host), false) => Entry::Http {
                     host,
                     port,

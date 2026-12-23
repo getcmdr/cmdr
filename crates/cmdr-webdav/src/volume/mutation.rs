@@ -1,8 +1,9 @@
-//! Changing what's on the server: PUT, MKCOL, DELETE, MOVE, and a folder's dates (PROPPATCH).
+//! Changing what's on the server: MKCOL, DELETE, MOVE, and a folder's dates
+//! (PROPPATCH). A new file's PUT is `new_file.rs`'s.
 //!
-//! Every refusal is the SERVER's, ❌ never a check of ours: `If-None-Match: *`
-//! and `Overwrite: F` are preconditions the server evaluates atomically, where
-//! a stat-then-write would be a TOCTOU window.
+//! A taken name is the SERVER's to refuse, ❌ never only a check of ours: `MKCOL`
+//! and `Overwrite: F` are judged where the write happens, and a stat-then-write
+//! leaves a window. ❗ Some servers get either wrong, so both look first too.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::sync::Arc;
@@ -10,16 +11,16 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::name_fold::fold_name;
 use cmdr_fs::os_error::OsErrorClass;
 use cmdr_fs::pluralize::pluralize_with;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
 use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_modified, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
-use cmdr_fs::volume::{DirectoryCreation, VolumeError};
+use cmdr_fs::volume::{DirectoryCreation, VolumeError, VolumeId};
 use log::debug;
 use reqwest::Method;
-use reqwest::header::IF_NONE_MATCH;
 
 use super::WebdavVolume;
 use crate::errors::{Attempted, map_refusal, map_transport_error};
@@ -27,20 +28,6 @@ use crate::propfind::PropfindEntry;
 use crate::transport::{Depth, MUTATION_BUDGET, ProppatchOutcome, WebdavClient, method};
 
 impl WebdavVolume {
-    /// A PUT that only lands on a name nothing holds.
-    pub(super) async fn create_file_impl(&self, path: &AppPath, content: &[u8]) -> Result<(), VolumeError> {
-        let remote = self.to_remote_path(path)?;
-        let client = self.clone_client().await?;
-        let request = client
-            .request(Method::PUT, client.url_for(&remote, false))
-            .header(IF_NONE_MATCH, "*")
-            .body(content.to_vec())
-            .timeout(MUTATION_BUDGET);
-        self.send(&client, request, &remote, Attempted::TakingAName).await?;
-        patch_created(self, path).await;
-        Ok(())
-    }
-
     /// One MKCOL.
     pub(super) async fn create_directory_impl(&self, path: &AppPath) -> Result<(), VolumeError> {
         let remote = self.to_remote_path(path)?;
@@ -91,7 +78,14 @@ impl WebdavVolume {
         Ok(applied)
     }
 
+    /// ❗ After a look at the name: rclone answers 201 to a MKCOL on a folder that's
+    /// there, and "created" is a promise callers spend (a copy skips its conflict
+    /// checks inside, an undo may take the folder away). A look that can't tell leaves
+    /// it to the MKCOL, which never replaces anything. A Nextcloud's 405 is known.
     async fn mkcol(&self, client: &WebdavClient, remote: &str) -> Result<(), VolumeError> {
+        if !self.keeps_dates() && self.stat(client, remote).await.is_ok() {
+            return Err(VolumeError::AlreadyExists(remote.to_string()));
+        }
         let request = client
             .request(method("MKCOL"), client.url_for(remote, true))
             .timeout(MUTATION_BUDGET);
@@ -134,7 +128,8 @@ impl WebdavVolume {
     }
 
     /// One MOVE. `Overwrite: F` unless forced, so the server refuses an
-    /// occupied destination atomically (412 → `AlreadyExists`).
+    /// occupied destination atomically (412 → `AlreadyExists`), after a look of
+    /// ours for a server that doesn't ([`Self::refuse_if_taken`]).
     ///
     /// ❗ A forced MOVE deletes a destination collection, tree and all, before
     /// it moves anything (RFC 4918 § 9.9.3), so one that holds something is
@@ -146,7 +141,17 @@ impl WebdavVolume {
         let remote_from = self.to_remote_path(from)?;
         let remote_to = self.to_remote_path(to)?;
         let client = self.clone_client().await?;
-        let is_collection = self.stat(&client, &remote_from).await?.is_collection;
+        // ❗ Beside the source's own stat, so the look costs a request and no wait. The
+        // name may be the source itself under another case, which is the server's to judge.
+        let look = async {
+            if force || fold_name(&remote_from) == fold_name(&remote_to) {
+                return Ok(());
+            }
+            self.refuse_if_taken(&client, &remote_to).await
+        };
+        let (source, free) = tokio::join!(self.stat(&client, &remote_from), look);
+        let is_collection = source?.is_collection;
+        free?;
         let mut onto_a_folder = false;
         if force && remote_from != remote_to {
             match self.propfind(&client, &remote_to, false, Depth::One).await {
@@ -177,10 +182,22 @@ impl WebdavVolume {
         let attempted = if force {
             Attempted::Reaching
         } else {
-            Attempted::TakingAName
+            Attempted::MovingToAFreeName
         };
         self.send(&client, request, &remote_to, attempted).await?;
         patch_renamed(self, from, to).await;
+        Ok(())
+    }
+
+    /// `AlreadyExists` when something holds `remote`, right before a MOVE that may not
+    /// replace it. ❗ For a server that ignores `Overwrite: F`: there the MOVE replaces
+    /// what's at the name, a whole folder included, and a copy's own conflict check may
+    /// be hours old by its landing. No look where the server is known to refuse. One
+    /// that can't tell leaves it to the MOVE, as before.
+    pub(super) async fn refuse_if_taken(&self, client: &WebdavClient, remote: &str) -> Result<(), VolumeError> {
+        if !self.is_known_to_refuse_a_taken_name(remote) && self.stat(client, remote).await.is_ok() {
+            return Err(VolumeError::AlreadyExists(remote.to_string()));
+        }
         Ok(())
     }
 }
@@ -247,7 +264,7 @@ impl MakesDirectories for WebdavVolume {
 /// watcher here, so a patch is the ONLY thing that keeps a pane honest after a
 /// write. The rules: `cmdr_fs::volume::patching`.
 impl PatchSource for WebdavVolume {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         self.volume_id()
     }
 

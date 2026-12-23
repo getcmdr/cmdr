@@ -28,7 +28,7 @@ use crate::test_support::TestDir;
 
 fn ensure_root_volume() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",
@@ -119,6 +119,7 @@ fn inspect_with(path: &Path, media: MediaAsk) -> FileRow {
         text: TextAsk::Window(WindowOpts::default()),
         media,
         sheet: None,
+        offset: 0,
     };
     inspect_path_with(&wire(path), &ask, &AtomicBool::new(false), &extract)
 }

@@ -47,7 +47,8 @@ the temp: `crates/cmdr-viewer/DETAILS.md` § "A file read through its volume". S
 **One code path for both routes.** Both mint a read-only volume, both answer `open_read_stream`, and a second copy of
 the temp lifecycle would drift. The only thing that reads the `RoutedKind` is the error mapping: the archive family
 (encrypted, corrupt, unsupported codec) has its own frontend copy under `ViewerError::Archive`; its nested
-`ArchiveFailureKind` preserves `NotSupported` for non-UI consumers while the viewer keeps one generic message. A portal
+`ArchiveFailureKind` preserves `NotSupported` for non-UI consumers while the viewer keeps one generic message, except for
+an archive past Cmdr's limits (`TooLarge`), which may be fine and says so. A portal
 read that fails has no such family, so it stays a plain `ViewerError::Io`. Path-shaped errors keep their twins either
 way.
 
@@ -197,8 +198,10 @@ the reasons; the shape:
   not its folder, so an atomic save (vim `:w!`, BBEdit's safe save) replaces the copy and "Save a copy" lands beside it;
   the reaper used to remove those with the rest, content that existed nowhere else. Each pull writes a
   `.cmdr-open-with-pull.json` record (filename, size, mtime, inode) after `make_read_only` (a mode change moves ctime
-  only). The inode catches a save that keeps the size and restores the mtime. At startup, a folder holding exactly that
-  file and record, with all three unchanged, is removed; any other
+  only). The inode catches a save that keeps the size and restores the mtime; it's read by path (`FileId::of_lstat`),
+  since no `Metadata` holds one on Windows, where a record-less copy would go to the Recycle Bin at every startup. At
+  startup, a folder holding exactly that file and record, with all three unchanged, is removed: the copy, its record,
+  then the emptied folder, ❌ never `remove_dir_all`, which would take a file an app saves there after the check. Any other
   folder (an edit, a second file, no record) has every entry but the record moved to the Trash under its own name
   (`cmdr_operations::move_to_trash_sync`, unjournaled: no undo should list Cmdr's leftovers), logged at `warn`. An
   entry the Trash refuses keeps its folder for the next launch. The stand-ins' folder goes outright. Decision/Why: a
@@ -217,7 +220,7 @@ the reasons; the shape:
   under the path is `mount_id_for_path` (else the default volume), since the menu carries paths only and a route rides
   on its parent drive's volume.
 - **A pull that can't finish launches nothing and says why.** `launch_paths` answers a `RefusedCopy` (the row, plus a
-  typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword { container, wrongAttempt }`, `archiveUnreadable`, `unreadable`, mapped from the
+  typed `OpenWithCopyRefusal`: `tooLarge { cap }`, `notEnoughSpace { needed }`, `needsPassword { container, wrongAttempt }`, `archiveUnreadable`, `archiveTooLarge`, `unreadable`, mapped from the
   `ViewerError` variant, ❌ never its message), and an `OpenWithCopySource` (`archive` / `repoHistory`) taken from the
   resolved `RoutedKind`, which `extract_routed_into` hands back with its failure (`RoutedPullFailure`) so the too-big
   toast can name where the file sits. The archive reasons only ever come from an archive: a portal read that breaks

@@ -448,6 +448,14 @@ export const REPRESENTATIVE_SCREENSHOTS: RepresentativeMapping[] = [
       'couldn’t be sent.',
   },
   {
+    // Before `transfer.`: these are lines of the toast, not outcomes of it.
+    prefix: 'transfer.skipReason.',
+    screenshot: 'toast-transfer-complete.png',
+    note:
+      'The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on ' +
+      'a line of its own under the outcome.',
+  },
+  {
     // `transfer-complete-toast.png` renamed to `toast-transfer-complete.png`; every `transfer.*` key is an outcome of that toast.
     prefix: 'transfer.',
     screenshot: 'toast-transfer-complete.png',

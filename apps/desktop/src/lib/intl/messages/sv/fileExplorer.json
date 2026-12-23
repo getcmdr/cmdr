@@ -1152,6 +1152,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Det gick inte att få ut {fileName} ur arkivet för att öppna filen i {appName}. Arkivet är för stort för att Cmdr ska kunna läsa det, men det kan vara helt i sin ordning: prova att öppna det med en annan app.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} kan inte öppna den här filen, eftersom den inte är en vanlig fil på din Mac. Tryck på {viewKey} för att visa den i Cmdr.} windows {{appName} kan inte öppna den här filen, eftersom den inte är en vanlig fil på din dator. Tryck på {viewKey} för att visa den i Cmdr.} other {{appName} kan inte öppna den här filen, eftersom den inte är en vanlig fil på din dator. Tryck på {viewKey} för att visa den i Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2389,6 +2393,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr kunde inte ansluta direkt till {name}, vilket krävs för att indexera den här delade mappen. Kontrollera att den går att nå och försök igen.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "För att indexera {name} behöver Cmdr en direktanslutning, men den är avstängd. Välj att ansluta direkt i den delade mappens meny och slå sedan på indexering igen.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Enheten {name} är inte ansluten just nu. Anslut den och slå sedan på indexering.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

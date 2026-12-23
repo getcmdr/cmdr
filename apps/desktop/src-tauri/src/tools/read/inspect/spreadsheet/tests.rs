@@ -140,7 +140,7 @@ fn ask(path: &Path, more: Value) -> Value {
 
 fn ask_until(path: &Path, more: Value, cancel: &AtomicBool) -> Value {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",

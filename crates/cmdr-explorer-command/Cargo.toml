@@ -1,0 +1,50 @@
+[package]
+name = "cmdr-explorer-command"
+version = "0.0.0"
+edition = "2024"
+license = "LicenseRef-BSL-1.1"
+publish = false
+
+# The house lint set lives in the workspace root's `[workspace.lints]`.
+[lints]
+workspace = true
+
+[lib]
+path = "src/lib.rs"
+# The DLL Explorer's surrogate loads, and the library its own and the app's tests link. Off
+# Windows the DLL is an empty shared library nobody ships.
+crate-type = ["cdylib", "rlib"]
+
+# Stands in for `Cmdr.exe` in `tests/dll.rs`: it writes down the arguments it got. Never shipped.
+# A binary, not an example: cargo builds a package's binaries for its integration tests.
+[[bin]]
+name = "stand-in-cmdr"
+path = "tests/fixtures/stand_in_cmdr.rs"
+test = false
+doc = false
+
+# ❌ Nothing else belongs here: this loads into a process Explorer waits on. Microsoft's own
+# bindings, at the version the app already uses: `windows-core` writes the COM vtables and the
+# reference counting, `windows` has the Shell's interfaces.
+[target.'cfg(target_os = "windows")'.dependencies]
+windows-core = "0.62"
+windows = { version = "0.62", features = [
+  "Win32_Foundation",
+  "Win32_Globalization",
+  "Win32_Security",
+  # `IClassFactory`, `IServiceProvider`, `IBindCtx`, `CoTaskMemFree`.
+  "Win32_System_Com",
+  "Win32_System_LibraryLoader",
+  # `IObjectWithSite`: how Explorer hands over its window for a click on a folder's background.
+  "Win32_System_Ole",
+  "Win32_System_Threading",
+  # `IExplorerCommand`, `IShellItemArray`, `IFolderView`.
+  "Win32_UI_Shell",
+  "Win32_UI_Shell_Common",
+  # `AllowSetForegroundWindow`.
+  "Win32_UI_WindowsAndMessaging",
+] }
+
+# For `tests/dll.rs` alone; none of it reaches the DLL.
+[target.'cfg(target_os = "windows")'.dev-dependencies]
+cmdr-fs = { path = "../cmdr-fs", features = ["testing"] }

@@ -199,10 +199,11 @@ pub enum EjectError {
         holders: HolderScan,
     },
     /// The OS wants an administrator's rights for this eject (Windows: locking or detaching a
-    /// mounted VHD). Nobody holds the drive, so ❌ never worded as "close what's using it".
+    /// mounted VHD; Linux: a CIFS mount, which is root's to unmount). Nobody holds the drive, so
+    /// ❌ never worded as "close what's using it".
     #[error("needs an administrator's rights: {detail}")]
     NeedsAdministrator {
-        /// What Windows answered, for the log and the details line.
+        /// What the OS answered, for the log and the details line.
         detail: String,
     },
     /// Windows turned the eject down, or Cmdr couldn't ask, for no holder's sake and with no
@@ -234,6 +235,27 @@ pub enum EjectError {
         /// What the layer below reported, for the log and the details line.
         detail: String,
     },
+}
+
+/// What a server's Disconnect did to the shares mounted from it.
+// DEFAULT-OK: a server with nothing mounted lost nothing and kept nothing.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerDisconnect {
+    /// The mount paths that went.
+    pub unmounted: Vec<String>,
+    /// The shares that are still mounted, and why. ❗ Linux only: macOS and Windows log a share
+    /// that stayed and leave this empty.
+    pub kept: Vec<KeptShare>,
+}
+
+/// A share a server's Disconnect couldn't unmount.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptShare {
+    /// The share's name, as its row calls it.
+    pub name: String,
+    pub error: EjectError,
 }
 
 /// Which pre-unmount step stalled, for [`EjectError::NotResponding`].

@@ -115,8 +115,9 @@ the write-path-bound probe recreates and reports "needs a full pass").
 
 `SCORING_POLICY_KEY` holds `classify::scoring_policy_fingerprint()`, a content hash over every list the classifiers read
 (temp roots, mount prefixes, the home-relative path-class folders, project markers, the denylist) plus
-`SCORING_RULES_VERSION` for the rules that aren't a list. `apply_full_pass` writes it in the same transaction as the
-generation bump; a mismatch (or an absent stamp) makes `needs_full_pass` answer yes.
+`SCORING_RULES_VERSION` for the rules that aren't a list. Windows' lists are in Windows' stamp only, so changing one
+never costs a Mac or a Linux machine a full pass for rules it doesn't apply. `apply_full_pass` writes it in the same
+transaction as the generation bump; a mismatch (or an absent stamp) makes `needs_full_pass` answer yes.
 
 **Why it exists.** Nothing else ever revisits a scored volume's rows: a full pass runs once, and an incremental only
 touches folders the filesystem changed. So a classification fix ships and stays inert over everything already stored. On

@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Усе це працює лише на вашому Mac через вбудований фреймворк Vision від Apple. Ваші зображення ніколи не залишають компʼютер, і жоден постачальник ШІ чи ключ API тут не задіяний.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Усе це працює лише на вашому Mac через вбудований фреймворк Vision від Apple. Ваші зображення ніколи не залишають компʼютер, і жоден постачальник ШІ чи ключ API тут не задіяний.} windows {Усе це працює лише на вашому ПК. Ваші зображення ніколи його не залишають, і жоден постачальник ШІ чи ключ API тут не задіяний.} other {Усе це працює лише на вашому компʼютері. Ваші зображення ніколи його не залишають, і жоден постачальник ШІ чи ключ API тут не задіяний.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Семантичний пошук",
   "@settings.mediaIndex.clip.title": {
@@ -3688,9 +3688,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Запускає невелику мовну модель повністю на вашому пристрої. Максимальна приватність: ніщо не залишає ваш компʼютер. Працює офлайн. Займає ~2 ГБ місця на диску й ~400 МБ памʼяті (залежить від розміру контексту). Потрібні Mac з Apple silicon (M1+) і macOS 14 або новіша.",
+  "settings.ai.tooltipLocal": "Запускає невелику мовну модель повністю на вашому пристрої. Максимальна приватність: ніщо не залишає ваш компʼютер. Працює офлайн. Займає ~2 ГБ місця на диску й ~7 ГБ памʼяті (залежить від розміру контексту). Потрібні Mac з Apple silicon (M1+) і macOS 14 або новіша.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Для локального ШІ потрібен Mac з Apple silicon (M1 або новіший). Виберіть «Хмарний ШІ».",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4406,9 +4406,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачі й індексування тривають далі, а Cmdr залишається в смузі меню. Щоб зупинити Cmdr, виберіть там «Завершити Cmdr» або натисніть ⌘Q.} windows {Передачі й індексування тривають далі, а Cmdr залишається в області сповіщень. Щоб зупинити Cmdr, виберіть там «Вийти з Cmdr» або натисніть Ctrl+Q.} other {Передачі й індексування тривають далі, а Cmdr залишається в системному лотку. Щоб зупинити Cmdr, виберіть там «Завершити Cmdr» або натисніть Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачі й індексування тривають далі, а Cmdr залишається в смузі меню. Щоб зупинити Cmdr, виберіть там «Завершити Cmdr» або натисніть ⌘Q.} windows {Передачі й індексування тривають далі, а Cmdr залишається в області сповіщень. Щоб зупинити Cmdr, виберіть там «Вийти з Cmdr».} other {Передачі й індексування тривають далі, а Cmdr залишається в системному лотку. Щоб зупинити Cmdr, виберіть там «Завершити Cmdr».}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "фон, фоновий режим, трей, лоток, область сповіщень, смуга меню, не закривати, працювати далі, згорнути, вихід",
   "@settings.behavior.keepRunningInBackground.keywords": {

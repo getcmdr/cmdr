@@ -19,58 +19,40 @@
 //! only ever lowers a grant. A grant that would leave the window empty is lowered
 //! only as far as one credit, so the connection can't deadlock.
 //!
-//! ❗ Rewriting headers is only possible on unsigned, unencrypted traffic,
-//! which is what the guest fixture speaks. A signed, encrypted, or compressed
-//! frame fails the test loudly rather than passing through unclamped.
+//! The forwarding itself is `frame_proxy.rs`.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Mutex;
 
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
-use tokio::net::{TcpListener, TcpStream};
-use tokio::task::JoinHandle;
+use super::frame_proxy::{Direction, FrameProxy};
 
-const SMB2_MAGIC: [u8; 4] = [0xFE, b'S', b'M', b'B'];
-const HEADER_LEN: usize = 64;
 const CREDIT_CHARGE_AT: usize = 6;
 const CREDITS_AT: usize = 14;
-const FLAGS_AT: usize = 16;
 const MESSAGE_ID_AT: usize = 24;
-const NEXT_COMMAND_AT: usize = 20;
-const FLAG_SIGNED: u32 = 0x0000_0008;
 
-/// A proxy from a loopback port of its own to one SMB server, capping every
-/// connection's credit window at `cap`. Dropping it stops the listener.
-pub(super) struct CreditCapProxy {
-    port: u16,
-    listener: JoinHandle<()>,
-}
+/// A [`FrameProxy`] capping every connection's credit window at `cap`.
+pub(super) struct CreditCapProxy(FrameProxy);
 
 impl CreditCapProxy {
     /// Starts forwarding from a fresh `127.0.0.1` port to `127.0.0.1:target_port`.
     pub(super) async fn start(target_port: u16, cap: u16) -> Self {
-        let listener = TcpListener::bind(("127.0.0.1", 0))
-            .await
-            .expect("binding the credit-cap proxy to a loopback port");
-        let port = listener.local_addr().expect("the proxy's own address").port();
-        let listener = tokio::spawn(async move {
-            while let Ok((client, _)) = listener.accept().await {
-                tokio::spawn(forward(client, target_port, cap));
-            }
-        });
-        Self { port, listener }
+        Self(
+            FrameProxy::start(target_port, move || {
+                let balance = Mutex::new(Balance {
+                    held: 1,
+                    in_flight: HashMap::new(),
+                    in_flight_total: 0,
+                    cap: i64::from(cap),
+                });
+                move |direction, message: &mut [u8]| settle_credits(message, &balance, direction)
+            })
+            .await,
+        )
     }
 
     /// The loopback port to point the client at.
     pub(super) fn port(&self) -> u16 {
-        self.port
-    }
-}
-
-impl Drop for CreditCapProxy {
-    fn drop(&mut self) {
-        self.listener.abort();
+        self.0.port()
     }
 }
 
@@ -85,108 +67,38 @@ struct Balance {
     cap: i64,
 }
 
-async fn forward(client: TcpStream, target_port: u16, cap: u16) {
-    let Ok(server) = TcpStream::connect(("127.0.0.1", target_port)).await else {
-        return;
-    };
-    let balance = Arc::new(Mutex::new(Balance {
-        held: 1,
-        in_flight: HashMap::new(),
-        in_flight_total: 0,
-        cap: i64::from(cap),
-    }));
-    let (client_read, client_write) = client.into_split();
-    let (server_read, server_write) = server.into_split();
-    tokio::join!(
-        pump(client_read, server_write, Arc::clone(&balance), Direction::Requests),
-        pump(server_read, client_write, balance, Direction::Responses),
+/// Charges a request's credits, or clamps a response's grant.
+fn settle_credits(header: &mut [u8], balance: &Mutex<Balance>, direction: Direction) {
+    let mut state = balance.lock().expect(
+        "the balance lock poisoned: another proxy direction panicked mid-frame, so the test is already failing",
     );
-}
-
-#[derive(Clone, Copy)]
-enum Direction {
-    Requests,
-    Responses,
-}
-
-/// Copies one direction frame by frame (a 4-byte NetBIOS length, then the
-/// SMB2 message chain), charging requests and clamping responses.
-async fn pump(mut from: OwnedReadHalf, mut to: OwnedWriteHalf, balance: Arc<Mutex<Balance>>, direction: Direction) {
-    loop {
-        let mut prefix = [0u8; 4];
-        if from.read_exact(&mut prefix).await.is_err() {
-            let _ = to.shutdown().await;
-            return;
+    match direction {
+        Direction::Requests => {
+            let charge = i64::from(u16::from_le_bytes([header[CREDIT_CHARGE_AT], header[CREDIT_CHARGE_AT + 1]]).max(1));
+            state.held -= charge;
+            state.in_flight.insert(message_id(header), charge);
+            state.in_flight_total += charge;
         }
-        let len = u32::from_be_bytes([0, prefix[1], prefix[2], prefix[3]]) as usize;
-        let mut frame = vec![0u8; len];
-        if from.read_exact(&mut frame).await.is_err() {
-            let _ = to.shutdown().await;
-            return;
-        }
-        rewrite_chain(&mut frame, &balance, direction);
-        if to.write_all(&prefix).await.is_err() || to.write_all(&frame).await.is_err() {
-            return;
-        }
-    }
-}
-
-/// Walks every header in one compound chain.
-fn rewrite_chain(frame: &mut [u8], balance: &Mutex<Balance>, direction: Direction) {
-    assert!(
-        frame.len() >= HEADER_LEN && frame[..4] == SMB2_MAGIC,
-        "the credit-cap proxy only understands plain SMB2 frames; got {:02x?}",
-        &frame[..frame.len().min(4)]
-    );
-    let mut at = 0;
-    loop {
-        let header = &mut frame[at..at + HEADER_LEN];
-        let flags = u32::from_le_bytes(header[FLAGS_AT..FLAGS_AT + 4].try_into().expect("four bytes"));
-        assert!(
-            flags & FLAG_SIGNED == 0,
-            "a signed frame can't have its credits rewritten"
-        );
-        let mut state = balance.lock().expect(
-            "the balance lock poisoned: another proxy direction panicked mid-frame, so the test is already failing",
-        );
-        match direction {
-            Direction::Requests => {
-                let charge =
-                    i64::from(u16::from_le_bytes([header[CREDIT_CHARGE_AT], header[CREDIT_CHARGE_AT + 1]]).max(1));
-                state.held -= charge;
-                state.in_flight.insert(message_id(header), charge);
-                state.in_flight_total += charge;
+        Direction::Responses => {
+            // Only the FIRST response settles a request: an interim
+            // STATUS_PENDING carries its grant, the final answer none.
+            if let Some(charge) = state.in_flight.remove(&message_id(header)) {
+                state.in_flight_total -= charge;
             }
-            Direction::Responses => {
-                // Only the FIRST response settles a request: an interim
-                // STATUS_PENDING carries its grant, the final answer none.
-                if let Some(charge) = state.in_flight.remove(&message_id(header)) {
-                    state.in_flight_total -= charge;
-                }
-                let window = state.held + state.in_flight_total;
-                let granted = i64::from(u16::from_le_bytes([header[CREDITS_AT], header[CREDITS_AT + 1]]));
-                let room = (state.cap - window).max(0);
-                let mut allowed = granted.min(room);
-                if window + allowed < 1 {
-                    // Never strand the connection with nothing to send on, and
-                    // never grant past the server: a message id it didn't fund
-                    // gets the connection dropped.
-                    allowed = granted.min(1 - window);
-                }
-                state.held += allowed;
-                let allowed = u16::try_from(allowed).expect("a clamped grant fits a u16");
-                header[CREDITS_AT..CREDITS_AT + 2].copy_from_slice(&allowed.to_le_bytes());
+            let window = state.held + state.in_flight_total;
+            let granted = i64::from(u16::from_le_bytes([header[CREDITS_AT], header[CREDITS_AT + 1]]));
+            let room = (state.cap - window).max(0);
+            let mut allowed = granted.min(room);
+            if window + allowed < 1 {
+                // Never strand the connection with nothing to send on, and
+                // never grant past the server: a message id it didn't fund
+                // gets the connection dropped.
+                allowed = granted.min(1 - window);
             }
+            state.held += allowed;
+            let allowed = u16::try_from(allowed).expect("a clamped grant fits a u16");
+            header[CREDITS_AT..CREDITS_AT + 2].copy_from_slice(&allowed.to_le_bytes());
         }
-        let next = u32::from_le_bytes(
-            header[NEXT_COMMAND_AT..NEXT_COMMAND_AT + 4]
-                .try_into()
-                .expect("four bytes"),
-        );
-        if next == 0 {
-            return;
-        }
-        at += next as usize;
     }
 }
 

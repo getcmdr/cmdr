@@ -41,9 +41,9 @@ import {
   formatPlatformBranches,
   isEmptySourceBranch,
   isMetadataKey,
-  layerCatalogs,
   listLocales,
   loadCatalog,
+  mergeCatalogFiles,
   platformBranches,
   readLocaleFiles,
   resolveLocaleSource,
@@ -182,6 +182,8 @@ export interface ApplyPlan {
   justifications: ReadonlyMap<string, string>
   /** keys a full translation's catalog lacked, added as English skeletons before planning (sorted) */
   synced: string[]
+  /** the locale's messages with this plan's writes in: what an overlay planned in the same run is judged against */
+  messages: Readonly<Record<string, string>>
 }
 
 /** The inputs of `planApply`. */
@@ -189,6 +191,11 @@ export interface ApplyOptions {
   tag: string
   values: ValuesFile
   messagesRoot?: string
+  /**
+   * for an overlay whose base this run writes too: the base's plan. The overlay is checked and stamped against its
+   * messages, since the ones on disk are about to change.
+   */
+  basePlan?: Pick<ApplyPlan, 'messages' | 'refused'>
 }
 
 /** The catalog file an English key lives in (`settings.json`), from `en`'s own layout. */
@@ -521,7 +528,7 @@ function renderFiles(ctx: PlanContext, dir: string): void {
  * Plans one batch for one locale: every refusal, and for a clean batch the new
  * text of each catalog file it touches. Reads only; `writePlan` writes.
  */
-export function planApply({ tag, values, messagesRoot }: ApplyOptions): ApplyPlan {
+export function planApply({ tag, values, messagesRoot, basePlan }: ApplyOptions): ApplyPlan {
   const root = resolveMessagesRoot(messagesRoot)
   const available = listLocales(root)
   if (tag === BASE_LOCALE) throw new Error(`Refusing to write the source locale '${BASE_LOCALE}'.`)
@@ -538,13 +545,20 @@ export function planApply({ tag, values, messagesRoot }: ApplyOptions): ApplyPla
     files: new Map(),
     justifications: values.justifications,
     synced: [],
+    messages: {},
   }
+  if (isOverlay && basePlan !== undefined && basePlan.refused.length > 0) {
+    plan.notes.push(
+      `${overrides} has refusals in this run, so its refused keys were read as they are in the catalog now: fix ${overrides} before acting on a refusal here`,
+    )
+  }
+  const overridden = basePlan?.messages ?? loadCatalog(overrides, root).messages
   const ctx: PlanContext = {
     tag,
     isOverlay,
     overrides,
     english: english.messages,
-    source: isOverlay ? layerCatalogs(english, loadCatalog(overrides, root)).messages : english.messages,
+    source: isOverlay ? { ...english.messages, ...overridden } : english.messages,
     enFiles: readLocaleFiles(BASE_LOCALE, root),
     englishOrder: new Map(Object.keys(english.messages).map((key, index) => [key, index])),
     localeFiles: readLocaleFiles(tag, root),
@@ -554,6 +568,7 @@ export function planApply({ tag, values, messagesRoot }: ApplyOptions): ApplyPla
   }
   syncMissingKeys(ctx, values.values.keys())
   for (const [key, entry] of values.values) planKey(ctx, key, entry)
+  plan.messages = mergeCatalogFiles({ ...ctx.localeFiles, ...Object.fromEntries(ctx.edited) }).messages
   if (plan.refused.length === 0) renderFiles(ctx, join(root, tag))
   return plan
 }

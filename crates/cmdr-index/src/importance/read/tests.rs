@@ -7,6 +7,7 @@
 use super::*;
 use crate::importance::scorer::{FolderSignals, PathClass, SignalSet};
 use crate::importance::writer::{ImportanceWriter, WeightRow};
+use cmdr_fs::app_path::PathFlavor;
 
 /// A serialized signal vector for a folder with a given path class, so a stored
 /// row carries a real `FolderSignals` `explain` can re-score.
@@ -259,17 +260,24 @@ fn for_each_nonzero_weight_missing_db_visits_nothing() {
 fn a_share_derives_no_os_root_floor() {
     use super::{FloorReason, WeightLookup};
     let (index, _dir) = populated_index(&[("/Users/me/proj", 0.8, PathClass::ProjectRoot)]);
+    // An OS root of whichever machine runs this.
+    let system = match PathFlavor::HOST {
+        PathFlavor::Posix => "/Library/x",
+        PathFlavor::Windows => "/ProgramData/x",
+    };
     let boot = index.with_path_space("/Users/me", IndexVolumeKind::Local);
     assert_eq!(
-        boot.lookup("/Library/x").expect("lookup"),
+        boot.lookup(system).expect("lookup"),
         WeightLookup::Floored(FloorReason::HiddenOrSystem)
     );
-    let share = boot.with_path_space("/Users/me", IndexVolumeKind::Smb);
-    assert_eq!(
-        share.lookup("/Library/x").expect("lookup"),
-        WeightLookup::Unscored,
-        "a share's top-level Library is the user's folder"
-    );
+    for kind in [IndexVolumeKind::Smb, IndexVolumeKind::LocalExternal] {
+        let (index, _dir) = populated_index(&[]);
+        assert_eq!(
+            index.with_kind(kind).lookup(system).expect("lookup"),
+            WeightLookup::Unscored,
+            "a top-level {system} is the user's folder on {kind:?}"
+        );
+    }
 }
 
 #[test]

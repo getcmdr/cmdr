@@ -19,82 +19,83 @@ Per catalog area, each renderable key is one of these:
 
 Coverage is PARTIAL by design. Uncoupled keys are expected, not bugs.
 
-**Total: 4613 / 7245 keys have a screenshot (64%):** 2286 direct (32%), 2096 representative (29%), and 231 not shown
-(3%). 2394 remain uncoupled, and 238 are native surfaces a webview capture cannot reach.
+**Total: 4862 / 7396 keys have a screenshot (66%):** 2417 direct (33%), 2171 representative (29%), and 274 not shown
+(4%). 2295 remain uncoupled, and 239 are native surfaces a webview capture cannot reach.
 
 | Area            | Direct | Representative | Not shown | Uncoupled | Native | Total | Any % |
 | --------------- | -----: | -------------: | --------: | --------: | -----: | ----: | ----: |
-| aboutThis       |    168 |              0 |         9 |       177 |      0 |   354 |   50% |
+| aboutThis       |    171 |              0 |         9 |       175 |      0 |   355 |   51% |
 | activity        |      0 |              0 |         0 |        57 |      0 |    57 |    0% |
 | adb             |      3 |              0 |         0 |        19 |      0 |    22 |   14% |
-| ai              |      1 |            172 |         0 |         0 |      0 |   173 |  100% |
-| askCmdr         |    176 |            354 |         3 |        52 |      0 |   585 |   91% |
+| ai              |      1 |            177 |         0 |         0 |      0 |   178 |  100% |
+| askCmdr         |    176 |            363 |         7 |        53 |      0 |   599 |   91% |
 | commandPalette  |      3 |              2 |         0 |         2 |      0 |     7 |   71% |
-| commands        |    287 |              5 |         1 |       116 |      0 |   409 |   72% |
+| commands        |    269 |              5 |        32 |       104 |      0 |   410 |   75% |
 | common          |      8 |              1 |         1 |         9 |      0 |    19 |   53% |
 | compare         |      0 |              0 |         0 |        63 |      0 |    63 |    0% |
 | crashReporter   |     12 |             12 |         0 |         0 |      0 |    24 |  100% |
-| downloads       |      9 |              6 |         0 |        21 |      0 |    36 |   42% |
+| downloads       |      7 |              6 |         2 |        21 |      0 |    36 |   42% |
 | errorReporter   |     12 |              0 |         4 |        43 |      0 |    59 |   27% |
-| errors          |    213 |            544 |         0 |         0 |      0 |   757 |  100% |
+| errors          |    237 |            573 |         0 |         0 |      0 |   810 |  100% |
 | feedback        |      8 |              6 |         0 |         2 |      0 |    16 |   88% |
-| fileExplorer    |    171 |             71 |        11 |       449 |      0 |   702 |   36% |
-| fileOperations  |    131 |            124 |         7 |       223 |      0 |   485 |   54% |
+| fileExplorer    |    189 |             70 |        12 |       434 |      0 |   705 |   38% |
+| fileOperations  |    182 |            135 |        10 |       183 |      0 |   510 |   64% |
 | goToPath        |      5 |              7 |         0 |         2 |      0 |    14 |   86% |
 | indexing        |     39 |             13 |         0 |        17 |      0 |    69 |   75% |
 | licensing       |     53 |             36 |         1 |        26 |      0 |   116 |   78% |
 | lowDiskSpace    |      0 |              0 |         0 |         5 |      0 |     5 |    0% |
-| main            |      7 |              0 |         0 |        67 |      2 |    76 |    9% |
-| menu            |      4 |              0 |         2 |         0 |    236 |   242 |    2% |
+| main            |     11 |              0 |         0 |        63 |      2 |    76 |   14% |
+| menu            |      4 |              0 |         2 |         0 |    237 |   243 |    2% |
 | mtp             |     18 |              3 |         0 |         0 |      0 |    21 |  100% |
 | multiRename     |     78 |              0 |        12 |       147 |      0 |   237 |   38% |
 | notifications   |      0 |              0 |         0 |         1 |      0 |     1 |    0% |
 | onboarding      |     81 |             66 |        12 |        25 |      0 |   184 |   86% |
-| operationLog    |     30 |             88 |         0 |         0 |      0 |   118 |  100% |
+| operationLog    |     31 |             95 |         0 |         0 |      0 |   126 |  100% |
 | queryUi         |     36 |            130 |         0 |         0 |      0 |   166 |  100% |
-| queue           |     22 |             22 |         1 |         5 |      0 |    50 |   90% |
+| queue           |     22 |             23 |         1 |         5 |      0 |    51 |   90% |
 | search          |      8 |             56 |         0 |         0 |      0 |    64 |  100% |
 | securityNotices |      0 |              0 |         0 |        20 |      0 |    20 |    0% |
 | selection       |     12 |              0 |         2 |         1 |      0 |    15 |   93% |
 | servers         |     63 |             90 |        14 |        55 |      0 |   222 |   75% |
-| settings        |    443 |             67 |       128 |       448 |      0 |  1086 |   59% |
-| shortcuts       |     39 |             45 |         0 |         0 |      0 |    84 |  100% |
+| settings        |    466 |             67 |       131 |       444 |      0 |  1108 |   60% |
+| shortcuts       |     38 |             46 |         0 |         0 |      0 |    84 |  100% |
 | stateRecovery   |      0 |              0 |         0 |        55 |      0 |    55 |    0% |
-| suggestedOps    |     69 |              0 |        17 |        39 |      0 |   125 |   69% |
+| suggestedOps    |     72 |              0 |        17 |        36 |      0 |   125 |   71% |
 | sync            |      0 |              0 |         0 |       166 |      0 |   166 |    0% |
-| transfer        |      2 |             22 |         0 |         0 |      0 |    24 |  100% |
-| ui              |     38 |              0 |         5 |        80 |      0 |   123 |   35% |
+| transfer        |      2 |             35 |         0 |         0 |      0 |    37 |  100% |
+| ui              |     62 |              0 |         4 |        60 |      0 |   126 |   52% |
 | updates         |      6 |             30 |         0 |         0 |      0 |    36 |  100% |
-| viewer          |     24 |            123 |         0 |         0 |      0 |   147 |  100% |
+| viewer          |     25 |            123 |         0 |         0 |      0 |   148 |  100% |
 | whatsNew        |      7 |              1 |         1 |         2 |      0 |    11 |   82% |
 
 ## Surfaces to review
 
-The run captured 399 surfaces. This section is regenerated every run, so it stays true as the UI changes.
+The run captured 432 surfaces. This section is regenerated every run, so it stays true as the UI changes.
 
-### No key's screenshot (15)
+### No key's screenshot (16)
 
 No key is coupled to these images: every key they recorded is coupled to another surface, so no translator sees them and
 dropping one costs no coverage. Worth considering, NOT an automatic delete. To drop one, remove its staging (or add it
 to `DROPPED_GALLERY_STATES` for a gallery state) in `test/e2e-playwright/`.
 
-- `onboarding-fda-denied` (93 keys, each coupled elsewhere)
-- `settings-appearance-tint-page-2` (92 keys, each coupled elsewhere)
-- `settings-appearance-tint-page-3` (92 keys, each coupled elsewhere)
-- `expiration` (88 keys, each coupled elsewhere)
-- `settings-appearance-date-format` (87 keys, each coupled elsewhere)
-- `settings-appearance-date-format-page-3` (87 keys, each coupled elsewhere)
-- `settings-appearance-page-3` (78 keys, each coupled elsewhere)
-- `settings-image-indexing-importance-done` (76 keys, each coupled elsewhere)
-- `settings-image-indexing-importance-waiting` (74 keys, each coupled elsewhere)
-- `settings-image-indexing-importance-scanning` (74 keys, each coupled elsewhere)
-- `settings-image-indexing-importance-counting` (74 keys, each coupled elsewhere)
-- `settings-image-indexing-importance-counting-page-3` (74 keys, each coupled elsewhere)
-- `settings-appearance-listing-page-2` (52 keys, each coupled elsewhere)
+- `settings-keyboard-shortcuts-page-30` (364 keys, each coupled elsewhere)
+- `onboarding-fda-denied` (96 keys, each coupled elsewhere)
+- `settings-appearance-tint-page-2` (93 keys, each coupled elsewhere)
+- `settings-appearance-tint-page-3` (93 keys, each coupled elsewhere)
+- `expiration` (91 keys, each coupled elsewhere)
+- `settings-appearance-date-format` (88 keys, each coupled elsewhere)
+- `settings-appearance-date-format-page-3` (88 keys, each coupled elsewhere)
+- `settings-appearance-page-3` (79 keys, each coupled elsewhere)
+- `settings-image-indexing-importance-done` (77 keys, each coupled elsewhere)
+- `settings-image-indexing-importance-waiting` (75 keys, each coupled elsewhere)
+- `settings-image-indexing-importance-scanning` (75 keys, each coupled elsewhere)
+- `settings-image-indexing-importance-counting` (75 keys, each coupled elsewhere)
+- `settings-image-indexing-importance-counting-page-3` (75 keys, each coupled elsewhere)
+- `settings-appearance-listing-page-2` (53 keys, each coupled elsewhere)
 - `viewer-encoding` (20 keys, each coupled elsewhere)
-- `toast-compare-needs-two-folders` (2 keys, each coupled elsewhere)
+- `toast-compare-needs-two-folders` (9 keys, each coupled elsewhere)
 
-### Captured at a reduced UI zoom (10)
+### Captured at a reduced UI zoom (13)
 
 ❗ These surfaces are taller than the display allows even with the window grown to full height, so the driver reduced
 the UI zoom to fit the whole surface in frame. **The text in these images is smaller than what a user sees.** Judge
@@ -104,9 +105,12 @@ length against the other screenshots, not these.
 - `bulk-rename-review-some-blocked`: captured at 80% zoom
 - `bulk-rename-review-why-this-name`: captured at 75% zoom
 - `selection-add-snapshot-pane`: captured at 90% zoom
+- `settings-behavior-notifications`: captured at 80% zoom
 - `suggested-ops-servers`: captured at 90% zoom
 - `tell-me-about-this-app`: captured at 80% zoom
 - `tell-me-about-this-standard-folder`: captured at 80% zoom
+- `tell-me-about-this-verdict-no-consent`: captured at 80% zoom
+- `tell-me-about-this-verdict-not-configured`: captured at 80% zoom
 - `transfer-confirmation-copy`: captured at 90% zoom
 - `transfer-confirmation-copy-single`: captured at 90% zoom
 - `transfer-confirmation-move`: captured at 90% zoom

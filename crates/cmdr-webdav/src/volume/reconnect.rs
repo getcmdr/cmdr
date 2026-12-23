@@ -57,10 +57,11 @@ impl HttpBackend for WebdavVolumeInner {
         let params = self.params();
         // ❗ Asked per dial, so a pin approved since the last client counts.
         let pinned = self.host.certificates().pinned(params.host(), params.port());
-        match build_and_probe(&params, secret, pinned, &CancellationToken::new()).await {
+        match build_and_probe(&params, secret, pinned, &self.last_sign_in, &CancellationToken::new()).await {
             Ok((client, keeps_dates)) => {
                 self.keeps_dates.store(keeps_dates, Ordering::Relaxed);
                 self.unknown_lengths.forget();
+                self.overwrite_guards.forget();
                 Ok(client)
             }
             Err(WebdavConnectError::AuthenticationRejected | WebdavConnectError::AuthMethodUnsupported) => {
@@ -68,10 +69,10 @@ impl HttpBackend for WebdavVolumeInner {
             }
             Err(WebdavConnectError::NeedsCredentials) => Err(DialRefusal::NeedsUser),
             Err(WebdavConnectError::Cancelled) => Err(DialRefusal::Transient(VolumeError::Cancelled(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(WebdavConnectError::TimedOut) => Err(DialRefusal::Transient(VolumeError::ConnectionTimeout(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
             Err(WebdavConnectError::Unreachable(what) | WebdavConnectError::Transport(what)) => {
                 Err(DialRefusal::Transient(VolumeError::DeviceDisconnected(what.into())))
@@ -84,7 +85,7 @@ impl HttpBackend for WebdavVolumeInner {
                 | WebdavConnectError::CertificateRejected
                 | WebdavConnectError::NotAWebdavServer,
             ) => Err(DialRefusal::Transient(VolumeError::DeviceDisconnected(
-                self.volume_id.clone().into(),
+                self.volume_id.to_string().into(),
             ))),
         }
     }

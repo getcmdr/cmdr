@@ -33,6 +33,7 @@ async fn a_successful_edit_rewrites_the_archive_and_emits_complete_then_settled(
         summary: OperationSummaryText::default(),
         skipped_count: 0,
         preview_id: None,
+        packed_by: None,
     };
 
     let start = engine
@@ -96,6 +97,7 @@ async fn route_archive_delete_removes_entries_and_completes() {
             &parent,
             0,
             None,
+            None,
         )
         .await
         .expect("start delete");
@@ -134,6 +136,7 @@ async fn an_edit_inside_a_cbz_rewrites_it_like_a_zip() {
             &unique_lane_id(),
             0,
             None,
+            None,
         )
         .await
         .expect("start delete");
@@ -161,9 +164,10 @@ async fn deleting_inside_a_remote_archive_reports_its_upload() {
     engine
         .route_archive_delete(
             Arc::clone(&events) as Arc<dyn OperationEventSink>,
-            &crate::testing::app_paths_of([archive_path.join("drop.txt")]),
+            &[cmdr_fs::app_path!("/device/bundle.zip/drop.txt").to_owned()],
             &parent_id,
             0,
+            None,
             None,
         )
         .await
@@ -203,6 +207,7 @@ async fn route_archive_delete_reports_the_deleted_count_not_the_retained_count()
             &parent,
             0,
             None,
+            None,
         )
         .await
         .expect("start delete");
@@ -236,6 +241,7 @@ async fn a_missing_archive_emits_a_write_error_not_a_panic() {
         summary: OperationSummaryText::default(),
         skipped_count: 0,
         preview_id: None,
+        packed_by: None,
     };
 
     engine

@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "pas d’autorisation de lecture",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "nécessite un mot de passe",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "endommagé",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "dans un format que Cmdr ne sait pas lire",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "trop volumineux pour regarder à l’intérieur",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "trop volumineux pour être extrait",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "aucune correspondance à l’intérieur",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "injoignable",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1437,6 +1465,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {{countText} élément laissé tel quel : Cmdr n’a pas pu lui rendre son ancien nom.} many {{countText} éléments laissés tels quels : Cmdr n’a pas pu leur rendre leurs anciens noms.} other {{countText} éléments laissés tels quels : Cmdr n’a pas pu leur rendre leurs anciens noms.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} laissé tel quel : il est utilisé, peut-être par une autre app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} élément laissé tel quel : il est utilisé, peut-être par une autre app.} many {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.} other {{countText} éléments laissés tels quels : ils sont utilisés, peut-être par une autre app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr n’a pas pu annuler {countText} {count, plural, one {lot} many {lots} other {lots}}. L’historique des opérations donne les détails.",
   "@askCmdr.renameUndo.refusedBatches": {

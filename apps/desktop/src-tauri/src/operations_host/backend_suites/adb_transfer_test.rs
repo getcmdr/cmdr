@@ -121,7 +121,7 @@ pub(super) fn registered_local(what: &str) -> RegisteredLocal {
     let dir = TestDir::new(what);
     let volume_id = format!("adb-transfer-local-{}", uuid::Uuid::new_v4());
     get_volume_manager().register(
-        &volume_id,
+        &cmdr_fs::testing::test_volume_id(&volume_id),
         Arc::new(LocalPosixVolume::local_folder(
             "Local",
             &*dir,
@@ -420,7 +420,7 @@ async fn recorded_phone(serial: &str, tree: FakeTree) -> RecordedPhone {
     let volume_id = volume.volume_id().to_string();
     let volume: Arc<dyn Volume> = volume;
     assert!(
-        get_volume_manager().register_if_absent(&volume_id, Arc::clone(&volume)),
+        get_volume_manager().register_if_absent(&cmdr_fs::testing::test_volume_id(&volume_id), Arc::clone(&volume)),
         "precondition: nothing else holds {volume_id}"
     );
     let sdcard = PathBuf::from(format!("{}/sdcard", cmdr_fs::volume::adb_app_root(serial)));
@@ -669,13 +669,13 @@ async fn undialed_phone(serial: &str, tree: FakeTree) -> UndialedPhone {
     let fake = a_listed_phone(serial, tree).await;
     let volume_id = cmdr_fs::volume::adb_volume_id(serial);
     assert!(
-        get_volume_manager().get(&volume_id).is_none(),
+        get_volume_manager().get(volume_id.as_str()).is_none(),
         "precondition: nothing dialed {serial}"
     );
     let sdcard = PathBuf::from(format!("{}/sdcard", cmdr_fs::volume::adb_app_root(serial)));
     UndialedPhone {
         fake,
-        volume_id,
+        volume_id: volume_id.into_unswept(),
         sdcard,
     }
 }

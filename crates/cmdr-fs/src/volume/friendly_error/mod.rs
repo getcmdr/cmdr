@@ -478,6 +478,9 @@ pub enum ListingErrorReason {
     /// classified at the listing seam from the path + error kind, not from a
     /// dedicated `VolumeError`.
     ArchiveUnreadable,
+    /// `VolumeError::ArchiveTooLarge`: the archive is past what Cmdr spends on one,
+    /// and may be perfectly fine. No retry hint: it meets the same limit again.
+    ArchiveTooLarge,
     /// Listing needs a password: a HEADER-encrypted archive (a `-mhe=on` 7z)
     /// whose metadata is itself encrypted, or a locked restic repo. The FE
     /// renders the password prompt over a fallback pane worded by `container`;

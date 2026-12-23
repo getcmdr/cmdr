@@ -1153,6 +1153,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Không thể lấy “{fileName}” ra khỏi tệp nén để mở bằng {appName}. Tệp nén quá lớn nên Cmdr không đọc được, nhưng bản thân tệp nén có thể vẫn ổn: hãy thử mở tệp nén bằng ứng dụng khác.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} không thể mở tệp này, vì đây không phải là tệp thông thường trên máy Mac của bạn. Nhấn {viewKey} để xem tệp trong Cmdr.} windows {{appName} không thể mở tệp này, vì đây không phải là tệp thông thường trên PC của bạn. Nhấn {viewKey} để xem tệp trong Cmdr.} other {{appName} không thể mở tệp này, vì đây không phải là tệp thông thường trên máy tính của bạn. Nhấn {viewKey} để xem tệp trong Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2389,6 +2393,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr không thể kết nối trực tiếp tới {name}, điều cần thiết để lập chỉ mục mục chia sẻ này. Hãy kiểm tra mục chia sẻ có truy cập được không và thử lại.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr cần kết nối trực tiếp để lập chỉ mục {name}, nhưng kết nối này đang tắt. Trong menu của mục chia sẻ, hãy kết nối trực tiếp, rồi bật lại lập chỉ mục.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} hiện chưa được kết nối. Hãy kết nối, rồi bật lập chỉ mục.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

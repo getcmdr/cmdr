@@ -7,7 +7,7 @@
 //! can't drift into handing one volume two IDs.
 
 use super::{SmbMountInfo, get_smb_mount_info, is_network_fs_type};
-use crate::file_system::volume::{local_volume_id, path_volume_id, smb_volume_id};
+use cmdr_fs::volume::{VolumeId, local_volume_id, path_volume_id, smb_volume_id};
 
 /// The one rule that turns a mount into a volume ID. Pure: every input is
 /// already-gathered mount data, so it's unit-testable and can't block.
@@ -26,7 +26,7 @@ pub(crate) fn volume_id_for(
     fs_type: Option<&str>,
     smb: Option<&SmbMountInfo>,
     uuid: Option<&str>,
-) -> String {
+) -> VolumeId {
     if let Some(info) = smb {
         return smb_volume_id(&info.server, info.port, &info.share);
     }
@@ -49,7 +49,7 @@ pub(crate) fn volume_id_for(
 /// returns the path-derived fallback rather than the ID the volume was
 /// registered under. The unmount path uses `VolumeManager::find_by_root`
 /// instead, which looks the registration up by `Volume::root()`.
-pub(crate) fn volume_id_for_mount(mount_path: &str) -> String {
+pub(crate) fn volume_id_for_mount(mount_path: &str) -> VolumeId {
     let smb = get_smb_mount_info(mount_path);
     let fs_type = super::get_fs_type(mount_path);
     let uuid = match smb.is_some() || is_network_fs_type(fs_type.as_deref()) {
@@ -178,7 +178,10 @@ mod tests {
 
     #[test]
     fn the_boot_volume_keeps_its_literal_id() {
-        assert_eq!(volume_id_for("/", Some("apfs"), None, Some("A1B2-C3D4")), "root");
-        assert_eq!(volume_id_for("/", Some("apfs"), None, None), "root");
+        assert_eq!(
+            volume_id_for("/", Some("apfs"), None, Some("A1B2-C3D4")).as_str(),
+            "root"
+        );
+        assert_eq!(volume_id_for("/", Some("apfs"), None, None).as_str(), "root");
     }
 }

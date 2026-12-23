@@ -4,6 +4,7 @@
 use super::super::InMemoryVolume;
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use test_support::RetiringVolume;
 
 #[test]
@@ -18,7 +19,7 @@ fn test_register_and_get() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
-    manager.register("test", volume.clone());
+    manager.register(&test_volume_id("test"), volume.clone());
 
     let retrieved = manager.get("test").unwrap();
     assert_eq!(retrieved.name(), "Test Volume");
@@ -29,7 +30,7 @@ fn test_unregister() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
-    manager.register("test", volume);
+    manager.register(&test_volume_id("test"), volume);
     assert_eq!(manager.count(), 1);
 
     manager.unregister("test");
@@ -42,7 +43,7 @@ fn test_set_default() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
-    manager.register("test", volume);
+    manager.register(&test_volume_id("test"), volume);
     assert!(manager.set_default("test"));
 
     let default = manager.default_volume().unwrap();
@@ -60,7 +61,7 @@ fn test_unregister_clears_default() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
-    manager.register("test", volume);
+    manager.register(&test_volume_id("test"), volume);
     manager.set_default("test");
     assert!(manager.default_volume().is_some());
 
@@ -72,30 +73,47 @@ fn test_unregister_clears_default() {
 fn test_find_by_root_returns_registered_entry() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
-    manager.register("test-id", volume);
+    manager.register(&test_volume_id("test-id"), volume);
 
     let (id, v) = manager.find_by_root(Path::new("/")).expect("InMemoryVolume root is /");
-    assert_eq!(id, "test-id");
+    assert_eq!(id.as_str(), "test-id");
     assert_eq!(v.name(), "Test Volume");
+}
+
+#[test]
+fn a_caller_with_text_gets_the_id_the_volume_is_registered_under() {
+    let manager = VolumeManager::new();
+    manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));
+
+    let (id, volume) = manager.registered("test-id").expect("registered above");
+    assert_eq!(id, test_volume_id("test-id"));
+    assert_eq!(volume.name(), "Test");
+    assert!(manager.registered("nobody").is_none(), "text alone makes no id");
 }
 
 #[test]
 fn test_find_by_root_returns_none_for_unknown_root() {
     let manager = VolumeManager::new();
-    manager.register("test-id", Arc::new(InMemoryVolume::new("Test")));
+    manager.register(&test_volume_id("test-id"), Arc::new(InMemoryVolume::new("Test")));
     assert!(manager.find_by_root(Path::new("/nonexistent/path")).is_none());
 }
 
 #[test]
 fn test_list_volumes() {
     let manager = VolumeManager::new();
-    manager.register("vol1", Arc::new(InMemoryVolume::new("Volume One")));
-    manager.register("vol2", Arc::new(InMemoryVolume::new("Volume Two")));
+    manager.register(&test_volume_id("vol1"), Arc::new(InMemoryVolume::new("Volume One")));
+    manager.register(&test_volume_id("vol2"), Arc::new(InMemoryVolume::new("Volume Two")));
 
     let list = manager.list_volumes();
     assert_eq!(list.len(), 2);
-    assert!(list.iter().any(|(id, name)| id == "vol1" && name == "Volume One"));
-    assert!(list.iter().any(|(id, name)| id == "vol2" && name == "Volume Two"));
+    assert!(
+        list.iter()
+            .any(|(id, name)| id.as_str() == "vol1" && name == "Volume One")
+    );
+    assert!(
+        list.iter()
+            .any(|(id, name)| id.as_str() == "vol2" && name == "Volume Two")
+    );
 }
 
 #[test]
@@ -103,7 +121,7 @@ fn test_register_if_absent_new_volume() {
     let manager = VolumeManager::new();
     let volume = Arc::new(InMemoryVolume::new("Test Volume"));
 
-    assert!(manager.register_if_absent("test", volume));
+    assert!(manager.register_if_absent(&test_volume_id("test"), volume));
     assert_eq!(manager.count(), 1);
     assert_eq!(manager.get("test").unwrap().name(), "Test Volume");
 }
@@ -114,8 +132,8 @@ fn test_register_if_absent_existing_volume_keeps_original() {
     let original = Arc::new(InMemoryVolume::new("Original"));
     let replacement = Arc::new(InMemoryVolume::new("Replacement"));
 
-    manager.register("test", original);
-    assert!(!manager.register_if_absent("test", replacement));
+    manager.register(&test_volume_id("test"), original);
+    assert!(!manager.register_if_absent(&test_volume_id("test"), replacement));
 
     // Original should be kept
     assert_eq!(manager.get("test").unwrap().name(), "Original");
@@ -172,11 +190,11 @@ fn an_identity_conflict_keeps_the_incumbent_whatever_the_order() {
     ] {
         let manager = VolumeManager::new();
         manager.register(
-            "smb-share",
+            &test_volume_id("smb-share"),
             Arc::new(InMemoryVolume::new("First").with_root(first_root)),
         );
         manager.register(
-            "smb-share",
+            &test_volume_id("smb-share"),
             Arc::new(InMemoryVolume::new("Second").with_root(second_root)),
         );
 
@@ -195,11 +213,11 @@ fn a_second_mount_of_one_share_is_recorded_as_a_sibling_root() {
     // sibling it can't promote to.
     let manager = VolumeManager::new();
     manager.register(
-        "smb-share",
+        &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("First").with_root("/Volumes/testshare")),
     );
     manager.register(
-        "smb-share",
+        &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("Second").with_root("/Volumes/testshare-1")),
     );
 
@@ -213,7 +231,7 @@ fn a_second_mount_of_one_share_is_recorded_as_a_sibling_root() {
     let (id, _) = manager
         .find_by_root(Path::new("/Volumes/testshare-1"))
         .expect("the sibling root is a known root of this volume");
-    assert_eq!(id, "smb-share");
+    assert_eq!(id.as_str(), "smb-share");
 }
 
 #[test]
@@ -223,11 +241,11 @@ fn replacing_the_volume_at_the_same_root_still_wins() {
     // reconnect paths do the same. Not an identity conflict, so it replaces.
     let manager = VolumeManager::new();
     manager.register(
-        "smb-share",
+        &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("OS mount").with_root("/Volumes/testshare")),
     );
     manager.register(
-        "smb-share",
+        &test_volume_id("smb-share"),
         Arc::new(InMemoryVolume::new("Direct SMB").with_root("/Volumes/testshare")),
     );
 
@@ -238,9 +256,9 @@ fn replacing_the_volume_at_the_same_root_still_wins() {
 fn test_multiple_volumes() {
     let manager = VolumeManager::new();
 
-    manager.register("root", Arc::new(InMemoryVolume::new("Macintosh HD")));
-    manager.register("dropbox", Arc::new(InMemoryVolume::new("Dropbox")));
-    manager.register("gdrive", Arc::new(InMemoryVolume::new("Google Drive")));
+    manager.register(&test_volume_id("root"), Arc::new(InMemoryVolume::new("Macintosh HD")));
+    manager.register(&test_volume_id("dropbox"), Arc::new(InMemoryVolume::new("Dropbox")));
+    manager.register(&test_volume_id("gdrive"), Arc::new(InMemoryVolume::new("Google Drive")));
 
     assert_eq!(manager.count(), 3);
 
@@ -264,7 +282,7 @@ fn test_concurrent_registration() {
         let manager_clone = Arc::clone(&manager);
         handles.push(thread::spawn(move || {
             let volume = Arc::new(InMemoryVolume::new(format!("Volume {}", i)));
-            manager_clone.register(&format!("vol_{}", i), volume);
+            manager_clone.register(&test_volume_id(&format!("vol_{i}")), volume);
         }));
     }
 
@@ -286,7 +304,7 @@ fn test_concurrent_reads() {
     // Pre-register volumes
     for i in 0..5 {
         manager.register(
-            &format!("vol_{}", i),
+            &test_volume_id(&format!("vol_{i}")),
             Arc::new(InMemoryVolume::new(format!("Volume {}", i))),
         );
     }
@@ -321,7 +339,7 @@ fn test_concurrent_read_write() {
     use std::thread;
 
     let manager = Arc::new(VolumeManager::new());
-    manager.register("permanent", Arc::new(InMemoryVolume::new("Permanent")));
+    manager.register(&test_volume_id("permanent"), Arc::new(InMemoryVolume::new("Permanent")));
 
     let mut handles = vec![];
 
@@ -343,7 +361,7 @@ fn test_concurrent_read_write() {
         handles.push(thread::spawn(move || {
             for j in 0..10 {
                 let vol_id = format!("temp_{}_{}", i, j);
-                manager_clone.register(&vol_id, Arc::new(InMemoryVolume::new(&vol_id)));
+                manager_clone.register(&test_volume_id(&vol_id), Arc::new(InMemoryVolume::new(&vol_id)));
                 thread::yield_now();
                 manager_clone.unregister(&vol_id);
             }
@@ -369,7 +387,7 @@ fn test_concurrent_read_write() {
 fn unregistering_a_volume_retires_it() {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
-    manager.register("testshare", volume);
+    manager.register(&test_volume_id("testshare"), volume);
     assert!(!is_retired(), "a registered volume is live");
 
     manager.unregister("testshare");
@@ -391,9 +409,9 @@ fn replacing_a_volume_at_its_own_root_retires_nobody() {
     let manager = VolumeManager::new();
     let (incumbent, incumbent_retired) = RetiringVolume::at("/Volumes/testshare");
     let (successor, successor_retired) = RetiringVolume::at("/Volumes/testshare");
-    manager.register("testshare", incumbent);
+    manager.register(&test_volume_id("testshare"), incumbent);
 
-    manager.register("testshare", successor);
+    manager.register(&test_volume_id("testshare"), successor);
 
     assert!(
         !incumbent_retired() && !successor_retired(),
@@ -406,7 +424,7 @@ fn replacing_a_volume_at_its_own_root_retires_nobody() {
 #[test]
 fn a_volume_that_keeps_no_flag_unregisters_fine() {
     let manager = VolumeManager::new();
-    manager.register("test", Arc::new(InMemoryVolume::new("Test Volume")));
+    manager.register(&test_volume_id("test"), Arc::new(InMemoryVolume::new("Test Volume")));
 
     manager.unregister("test");
 

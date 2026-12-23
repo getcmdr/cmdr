@@ -1159,6 +1159,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Kon {fileName} niet uit het archief halen om in {appName} te openen. Het archief is te groot, dus Cmdr kan het niet lezen, maar misschien is er niets mis mee: probeer het met een andere app te openen.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je Mac is. Druk op {viewKey} om het in Cmdr te tonen.} windows {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je pc is. Druk op {viewKey} om het in Cmdr te tonen.} other {{appName} kan dit bestand niet openen, omdat het geen gewoon bestand op je computer is. Druk op {viewKey} om het in Cmdr te tonen.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2407,6 +2411,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr kon niet direct met {name} verbinden, wat nodig is om deze gedeelde map te indexeren. Controleer of de gedeelde map bereikbaar is en probeer opnieuw.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr heeft een directe verbinding nodig om {name} te indexeren, en die staat uit. Maak een directe verbinding via het menu van de gedeelde map en zet indexeren daarna opnieuw aan.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} is nu niet verbonden. Maak er verbinding mee en zet dan indexeren aan.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

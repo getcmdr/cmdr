@@ -223,6 +223,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "有个名称是目标位置存不下的，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "有个符号链接或特殊文件没有可供拷贝的内容，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "有个符号链接已失效，所以 Cmdr 跳过了这一项。",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "这一项已经回到原来的样子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -231,9 +243,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "原文件已经没有了，所以 Cmdr 保留了这个副本，没有把唯一剩下的这一份删掉。",
+  "operationLog.skipReason.originalGone": "原文件已经不在了，或者在拷贝之后有了改动。这个副本可能是唯一剩下的一份，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Cmdr 打包之后，{path} 已经不在了，或者有了改动。这个压缩文件里可能有唯一的副本，所以 Cmdr 保留了它。",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -250,6 +262,10 @@
   "operationLog.skipReason.locked": "这一项被锁定了，只有管理员才能删除，所以 Cmdr 没有动它。",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "这一项当时正在使用中，可能是另一个 App 在用，所以 Cmdr 没有动它。",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr 无法从操作日志确定这一项的确切位置，所以没有动它。",
   "@operationLog.skipReason.unreadablePath": {
@@ -366,6 +382,14 @@
   "operationLog.rollback.partiallyRolledBack": "已部分回滚",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "没有回滚任何项目",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr 跳过了所有没有把握的部分，所以什么都没有回滚。再次回滚会再走一遍，仍然会跳过没有把握的部分。",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr 能回滚的都回滚了，其余的保持原样。回滚其余项目会再走一遍，仍然会跳过没有把握的部分。",
   "@operationLog.rollback.partiallyRolledBackNotice": {

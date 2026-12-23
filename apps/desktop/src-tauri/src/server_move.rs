@@ -42,6 +42,7 @@
 //! What a move takes along, and why each holder does what it does:
 //! `docs/notes/server-address-move.md`.
 
+use cmdr_fs::volume::VolumeId;
 use std::time::Duration;
 
 use cmdr_s3::S3ConnectionParams;
@@ -82,7 +83,7 @@ pub async fn edit_sftp(saved: KnownSftpServer, edit: KnownSftpServer) -> SavedSe
     if let Some(holder) = sftp_known_servers::find(&edit.host, edit.port, &edit.username) {
         return SavedServerOutcome::AddressTaken { name: holder.label() };
     }
-    if operations_need_any(&[&old_id]) {
+    if operations_need_any(std::slice::from_ref(&old_id)) {
         return SavedServerOutcome::OperationRunning;
     }
     let mut moving = connect_wiring::start_move().await;
@@ -163,7 +164,7 @@ pub async fn edit_webdav(saved: KnownWebdavServer, edit: KnownWebdavServer) -> S
     if let Some(holder) = holder {
         return SavedServerOutcome::AddressTaken { name: holder.label() };
     }
-    if operations_need_any(&[&old_id]) {
+    if operations_need_any(std::slice::from_ref(&old_id)) {
         return SavedServerOutcome::OperationRunning;
     }
     let mut moving = connect_wiring::start_move().await;
@@ -216,7 +217,7 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
     let Some(saved) = s3_known_places::all().into_iter().find(|place| {
         place
             .params()
-            .is_ok_and(|params| s3_known_places::account_id(&params) == account_id)
+            .is_ok_and(|params| s3_known_places::account_id(&params).as_str() == account_id)
     }) else {
         return SavedServerOutcome::Unreachable;
     };
@@ -242,24 +243,24 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
             .params()
             .is_ok_and(|params| s3_known_places::account_id(&params) == new_account_id)
     });
-    if let Some(holder) = holder.filter(|_| new_account_id != account_id) {
+    if let Some(holder) = holder.filter(|_| new_account_id.as_str() != account_id) {
         return SavedServerOutcome::AddressTaken {
             name: s3_known_places::account_label(&holder),
         };
     }
     // Every saved place under the key, and the account itself, which also names
     // a bucket nobody saved yet.
-    let account_places: Vec<String> = s3_known_places::all()
+    let account_places: Vec<VolumeId> = s3_known_places::all()
         .into_iter()
         .filter(|place| {
             place
                 .params()
-                .is_ok_and(|params| s3_known_places::account_id(&params) == account_id)
+                .is_ok_and(|params| s3_known_places::account_id(&params).as_str() == account_id)
         })
         .filter_map(|place| place.volume_id())
-        .chain([account_id.to_string()])
+        .chain([s3_known_places::account_id(&old_params)])
         .collect();
-    if operations_need_any(&account_places.iter().map(String::as_str).collect::<Vec<_>>()) {
+    if operations_need_any(&account_places) {
         return SavedServerOutcome::OperationRunning;
     }
     let (Some(from_service), Some(to_service)) = (
@@ -293,7 +294,7 @@ pub async fn edit_s3_account(account_id: &str, name: &str, endpoint: Option<S3Pr
             return SavedServerOutcome::AddressTaken { name };
         }
     };
-    s3_known_places::rename_account(&new_account_id, name);
+    s3_known_places::rename_account(new_account_id.as_str(), name);
     follow_unfinished_writes(old_params.clone(), new_params.clone()).await;
     leave_behind(&mut moving, &account_places);
     let places = previous
@@ -348,10 +349,10 @@ async fn follow_unfinished_writes(from: S3ConnectionParams, to: S3ConnectionPara
 
 /// Whether an operation still needs any of `places` (queued, running, or paused),
 /// so a move would stop it: the move drops the session it reads or writes through.
-fn operations_need_any(places: &[&str]) -> bool {
+fn operations_need_any(places: &[VolumeId]) -> bool {
     places
         .iter()
-        .any(|place| crate::operations_host::operations().is_ok_and(|ops| ops.operations_need_volume(place)))
+        .any(|place| crate::operations_host::operations().is_ok_and(|ops| ops.operations_need_volume(place.as_str())))
 }
 
 /// Marks `places` as left behind at the old address, once the store holds the
@@ -360,9 +361,9 @@ fn operations_need_any(places: &[&str]) -> bool {
 /// ❗ The mark is the guarantee and the cancel only a courtesy: a dial past its
 /// last cancel check still lands, and the mark is what refuses it
 /// (`network/connect_wiring.rs`, `AttemptGuard::land`).
-fn leave_behind(moving: &mut connect_wiring::PlaceMove, places: &[String]) {
+fn leave_behind(moving: &mut connect_wiring::PlaceMove, places: &[VolumeId]) {
     for place in places {
-        moving.moved_away(place);
+        moving.moved_away(connect_wiring::MovablePlace::Volume(place.clone()));
         let called_off = sftp_volume_wiring::cancel_dials_to(place)
             + webdav_volume_wiring::cancel_dials_to(place)
             + s3_volume_wiring::cancel_dials_to(place)
@@ -381,7 +382,7 @@ struct Move {
     new_prefix: String,
     /// `(old id, new id)` per place. The same pair twice when a WebDAV URL moved
     /// without its host, port, or account.
-    places: Vec<(String, String)>,
+    places: Vec<(VolumeId, VolumeId)>,
 }
 
 /// Takes everything that names the old address along, once the store already
@@ -403,17 +404,17 @@ async fn follow(moved: Move) {
             continue;
         };
         announced.push(MovedPlace {
-            old_volume_id: old_id.clone(),
-            new_volume_id: new_id.clone(),
+            old_volume_id: old_id.to_string(),
+            new_volume_id: new_id.to_string(),
             new_root: place.app_root.clone(),
             new_landing: place.landing_path.clone().unwrap_or_else(|| place.app_root.clone()),
             name: place.name.clone(),
             connection_state: None,
         });
         favorites.push((
-            old_id.clone(),
+            old_id.to_string(),
             FavoriteVolume {
-                id: new_id.clone(),
+                id: new_id.to_string(),
                 root: place.app_root.clone(),
                 name: place.name.clone(),
             },
@@ -431,10 +432,10 @@ async fn follow(moved: Move) {
     }
 
     for (old_id, _) in &moved.places {
-        let dropped = sftp_volume_wiring::disconnect(old_id).await
-            || webdav_volume_wiring::disconnect(old_id).await
-            || s3_volume_wiring::disconnect(old_id).await
-            || nfs_volume_wiring::disconnect(old_id).await;
+        let dropped = sftp_volume_wiring::disconnect(old_id.as_str()).await
+            || webdav_volume_wiring::disconnect(old_id.as_str()).await
+            || s3_volume_wiring::disconnect(old_id.as_str()).await
+            || nfs_volume_wiring::disconnect(old_id.as_str()).await;
         if dropped {
             log::info!(target: "volume", "dropped {old_id}'s session at its old address");
         }

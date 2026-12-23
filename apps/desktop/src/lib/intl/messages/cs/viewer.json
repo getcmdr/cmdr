@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Tento soubor je v archivu, který je pro Cmdr příliš velký na přečtení. Samotný archiv může být v pořádku: zkuste ho otevřít v jiné aplikaci.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Tento soubor je archivovaný, takže dokud se neobnoví, není co zobrazit. Obnovte ho v konzoli svého poskytovatele úložiště a pak ho otevřete znovu.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

@@ -3,8 +3,8 @@
 use std::path::Path;
 
 pub(crate) use super::unix::{
-    copy_link, create_dir_with_mode, folder_volume, free_bytes, link_needs_privilege, mode_of, remove_leaf, set_mode,
-    with_mode, write_probe,
+    HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES, change_time, copy_link, create_dir_with_mode, folder_volume, free_bytes,
+    link_needs_privilege, mode_of, remove_leaf, set_mode, with_mode, write_probe,
 };
 
 /// What `lstat` says of a path's BSD flags (`st_flags`).
@@ -44,7 +44,7 @@ pub(crate) fn is_locked_item(path: &Path) -> bool {
     use std::os::macos::fs::MetadataExt;
 
     const LOCKS: u32 = libc::UF_IMMUTABLE | libc::UF_APPEND | libc::SF_IMMUTABLE | libc::SF_APPEND;
-    std::fs::symlink_metadata(path).is_ok_and(|meta| meta.st_flags() & LOCKS != 0)
+    cmdr_fs::disk::symlink_metadata(path).is_ok_and(|meta| meta.st_flags() & LOCKS != 0)
 }
 
 /// macOS refuses a Locked item's unlink and rename itself (`EPERM`), and that refusal
@@ -57,6 +57,9 @@ pub(crate) const ASKS_ABOUT_LOCKS: bool = false;
 
 /// NTFS reaches this OS through drivers that differ on the inode and the birth time.
 pub(crate) const NTFS_KEEPS_NODE_IDENTITY: bool = false;
+
+/// Not proven for this OS's NTFS drivers, so the name rules' own answer stands.
+pub(crate) const NTFS_KEEPS_NAMES_WIN32_REWRITES: bool = false;
 
 /// `NSURLVolumeAvailableCapacityForImportantUsageKey`: free space including
 /// what macOS purges on demand, matching Finder and the status bar.

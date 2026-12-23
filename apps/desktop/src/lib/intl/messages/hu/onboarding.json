@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "A helyi modell jóval butább a felhős modelleknél, nagyjából 2 GB helyet foglal a lemezeden, és minden használatnál elvisz némi RAM-ot és CPU-t.\nCserébe semmilyen adat nem hagyja el a gépedet.\nA Cmdr igyekszik úgy frissülni, hogy mindig a legjobb elérhető kis modellt használhasd. De ha adatvédelmet <em>és</em> rendes modellt is szeretnél, a legjobb választás az, ha saját ollama szervert futtatsz, és lent az <strong>Igen, szeretnék AI-t</strong> lehetőségnél állítod be.",
+  "onboarding.stepAi.local.tooltip": "A helyi modell jóval butább a felhős modelleknél, nagyjából 2 GB helyet foglal a lemezeden, és amíg használatban van, elvisz nagyjából 7 GB RAM-ot és némi CPU-t.\nCserébe semmilyen adat nem hagyja el a gépedet.\nA Cmdr igyekszik úgy frissülni, hogy mindig a legjobb elérhető kis modellt használhasd. De ha adatvédelmet <em>és</em> rendes modellt is szeretnél, a legjobb választás az, ha saját ollama szervert futtatsz, és lent az <strong>Igen, szeretnék AI-t</strong> lehetőségnél állítod be.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "A helyi modell letöltése elindult a háttérben. Most már befejezheted a bevezetőt; a sarokban lévő buborék tájékoztat majd.",
   "@onboarding.stepAi.local.note": {

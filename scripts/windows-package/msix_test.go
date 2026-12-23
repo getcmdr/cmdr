@@ -2,10 +2,13 @@ package main
 
 import (
 	"archive/zip"
+	"debug/pe"
+	"encoding/binary"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -47,6 +50,54 @@ func fakeExe(t *testing.T, marker string) string {
 	path := filepath.Join(t.TempDir(), exeName)
 	must(t, os.WriteFile(path, []byte("MZ...static "+marker+" ..."), 0o644))
 	return path
+}
+
+// fakeHandler stands in for the compiled Explorer handler: the smallest file that reads as an x64
+// DLL with COM's two exports, and with no imports.
+func fakeHandler(t *testing.T) func(string) (string, error) {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), handlerDLL)
+	must(t, os.WriteFile(path, fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, handlerExports...), 0o644))
+	return func(string) (string, error) { return path, nil }
+}
+
+// fakeDLL is a PE image of one section, which holds its export table, one name per `exports`.
+func fakeDLL(machine uint16, exports ...string) []byte {
+	const (
+		headerAt, optionalSize = 0x80, 240
+		sectionRVA, dataAt     = 0x1000, 0x200
+		namesAt                = 40
+	)
+	le := binary.LittleEndian
+	table := make([]byte, namesAt+4*len(exports))
+	le.PutUint32(table[24:], uint32(len(exports)))
+	le.PutUint32(table[32:], sectionRVA+namesAt)
+	for i, name := range exports {
+		le.PutUint32(table[namesAt+4*i:], uint32(sectionRVA+len(table)))
+		table = append(append(table, name...), 0)
+	}
+
+	raw := make([]byte, dataAt, dataAt+len(table))
+	copy(raw, "MZ")
+	raw[0x3c] = headerAt
+	copy(raw[headerAt:], "PE\x00\x00")
+	file := raw[headerAt+4:]
+	le.PutUint16(file[0:], machine)
+	le.PutUint16(file[2:], 1) // sections
+	le.PutUint16(file[16:], optionalSize)
+	le.PutUint16(file[18:], pe.IMAGE_FILE_DLL)
+	optional := file[20:]
+	le.PutUint16(optional[0:], 0x20b)
+	le.PutUint32(optional[108:], 16) // data directories, the first one the exports'
+	le.PutUint32(optional[112:], sectionRVA)
+	le.PutUint32(optional[116:], uint32(len(table)))
+	section := optional[optionalSize:]
+	copy(section, ".edata")
+	le.PutUint32(section[8:], uint32(len(table)))
+	le.PutUint32(section[12:], sectionRVA)
+	le.PutUint32(section[16:], uint32(len(table)))
+	le.PutUint32(section[20:], dataAt)
+	return append(raw, table...)
 }
 
 // zipPack stands in for winapp: it zips the staged folder the way MakeAppx lays a package out,
@@ -144,7 +195,7 @@ func TestAnMSIXHoldsTheUnstampedExeTheResourcesAndTheVersion(t *testing.T) {
 	id, err := loadIdentity(root, "dev")
 	must(t, err)
 	out := filepath.Join(t.TempDir(), "Cmdr_0.70.0_x64.msix")
-	must(t, buildMSIX(msixInput{root: root, exe: fakeExe(t, string(unstampedMarker)), out: out, identity: id, version: "0.70.0.0", pack: zipPack}))
+	must(t, buildMSIX(msixInput{root: root, exe: fakeExe(t, string(unstampedMarker)), out: out, identity: id, version: "0.70.0.0", handler: fakeHandler(t), pack: zipPack}))
 
 	zr, err := zip.OpenReader(out)
 	if err != nil {
@@ -155,7 +206,7 @@ func TestAnMSIXHoldsTheUnstampedExeTheResourcesAndTheVersion(t *testing.T) {
 	for _, f := range zr.File {
 		names = append(names, f.Name)
 	}
-	for _, want := range []string{"AppxManifest.xml", "Cmdr.exe", "resources/ai/llama-server", "Assets/StoreLogo.png"} {
+	for _, want := range []string{"AppxManifest.xml", "Cmdr.exe", "cmdr_explorer_command.dll", "resources/ai/llama-server", "Assets/StoreLogo.png"} {
 		if !slices.Contains(names, want) {
 			t.Errorf("the package has no %s: %v", want, names)
 		}
@@ -168,7 +219,7 @@ func TestAnMSIXRefusesAStampedExe(t *testing.T) {
 	root := fakeRoot(t)
 	id, err := loadIdentity(root, "dev")
 	must(t, err)
-	err = buildMSIX(msixInput{root: root, exe: fakeExe(t, "__TAURI_BUNDLE_TYPE_VAR_NSS"), out: filepath.Join(t.TempDir(), "x.msix"), identity: id, version: "0.70.0.0", pack: zipPack})
+	err = buildMSIX(msixInput{root: root, exe: fakeExe(t, "__TAURI_BUNDLE_TYPE_VAR_NSS"), out: filepath.Join(t.TempDir(), "x.msix"), identity: id, version: "0.70.0.0", handler: fakeHandler(t), pack: zipPack})
 	if err == nil || !strings.Contains(err.Error(), "__TAURI_BUNDLE_TYPE_VAR_NSS stamp") {
 		t.Fatalf("a stamped exe was packaged: %v", err)
 	}
@@ -194,16 +245,76 @@ func TestVerifyMSIXCatchesAWrongPackage(t *testing.T) {
 		{"the template inside the package", func(stage, manifest string) {
 			must(t, copyFile(manifest, filepath.Join(stage, "Package.appxmanifest")))
 		}, "manifest template"},
+		{"no Explorer handler", func(stage, _ string) { must(t, os.Remove(filepath.Join(stage, handlerDLL))) }, "has no " + handlerDLL},
+		{"a handler for another processor", func(stage, _ string) {
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), fakeDLL(pe.IMAGE_FILE_MACHINE_ARM64), 0o644))
+		}, "isn't built for x64"},
+		{"a handler that isn't a DLL", func(stage, _ string) {
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), []byte("no"), 0o644))
+		}, "isn't a Windows DLL"},
+		{"a handler COM can't ask for a class", func(stage, _ string) {
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, "DllCanUnloadNow"), 0o644))
+		}, "exports no DllGetClassObject"},
+		{"a program in the handler's place", func(stage, _ string) {
+			raw := fakeDLL(pe.IMAGE_FILE_MACHINE_AMD64, handlerExports...)
+			binary.LittleEndian.PutUint16(raw[0x80+4+18:], 0)
+			must(t, os.WriteFile(filepath.Join(stage, handlerDLL), raw, 0o644))
+		}, "isn't a DLL"},
+		{"no menu item on a folder's background", func(_, manifest string) {
+			raw, _ := os.ReadFile(manifest)
+			must(t, os.WriteFile(manifest, []byte(strings.Replace(string(raw), `Type="Directory\Background"`, `Type="*"`, 1)), 0o644))
+		}, `no "Open in Cmdr" on Directory\Background`},
+		{"a menu item naming another class", func(_, manifest string) {
+			raw, _ := os.ReadFile(manifest)
+			must(t, os.WriteFile(manifest, []byte(strings.Replace(string(raw), `Clsid="2a727818`, `Clsid="00000000`, 1)), 0o644))
+		}, "names the class 00000000-6e26-41d3-ad9c-90380fc9e147"},
+		{"a class in another file", func(_, manifest string) {
+			raw, _ := os.ReadFile(manifest)
+			must(t, os.WriteFile(manifest, []byte(strings.Replace(string(raw), `Path="cmdr_explorer_command.dll"`, `Path="other.dll"`, 1)), 0o644))
+		}, `its COM class is in "other.dll"`},
 	}
 	for _, c := range cases {
 		pack := func(stage, manifest, out string) error {
 			c.tamper(stage, manifest)
 			return zipPack(stage, manifest, out)
 		}
-		err := buildMSIX(msixInput{root: root, exe: exe, out: filepath.Join(t.TempDir(), "x.msix"), identity: id, version: "0.70.0.0", pack: pack})
+		err := buildMSIX(msixInput{root: root, exe: exe, out: filepath.Join(t.TempDir(), "x.msix"), identity: id, version: "0.70.0.0", handler: fakeHandler(t), pack: pack})
 		if err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: got %v, want %q", c.name, err, c.want)
 		}
+	}
+}
+
+// The DLL answers to one class id and is built under one name; the manifest asks for both. Nothing at
+// run time says when they differ: the menu item just isn't there.
+func TestTheManifestNamesTheHandlerItsCrateBuilds(t *testing.T) {
+	root := repoRoot(t)
+	source, err := os.ReadFile(filepath.Join(root, "crates/cmdr-explorer-command/src/platform/windows/mod.rs"))
+	must(t, err)
+	found := regexp.MustCompile(`CLSID_OPEN_IN_CMDR: GUID = GUID::from_u128\(0x([0-9a-f_]+)\)`).FindSubmatch(source)
+	if found == nil {
+		t.Fatal("couldn't read the handler's class id from its source")
+	}
+	manifest, err := os.ReadFile(filepath.Join(root, msixDir, "Package.appxmanifest"))
+	must(t, err)
+	if id := strings.ReplaceAll(string(found[1]), "_", "-"); !strings.Contains(string(manifest), `Id="`+id+`"`) {
+		t.Errorf("the manifest declares no class %s, the one the handler answers to", id)
+	}
+	cargo, err := os.ReadFile(filepath.Join(root, "crates/cmdr-explorer-command/Cargo.toml"))
+	must(t, err)
+	if !strings.Contains(string(cargo), `name = "`+strings.ReplaceAll(strings.TrimSuffix(handlerDLL, ".dll"), "_", "-")+`"`) {
+		t.Errorf("the crate's name no longer builds %s", handlerDLL)
+	}
+}
+
+func TestAHandlerNeedingTheCppRuntimeIsRefused(t *testing.T) {
+	system := []string{"CoTaskMemFree:ole32.dll", "SHStrDupW:SHLWAPI.dll", "malloc:api-ms-win-crt-heap-l1-1-0.dll"}
+	if problems := runtimeImportProblems(system); len(problems) != 0 {
+		t.Errorf("Windows' own libraries were refused: %v", problems)
+	}
+	problems := runtimeImportProblems(append(system, "memcpy:VCRUNTIME140.dll", "memset:VCRUNTIME140.dll"))
+	if len(problems) != 1 || !strings.Contains(problems[0], "vcruntime140.dll") {
+		t.Errorf("got %v, want the one library named once", problems)
 	}
 }
 

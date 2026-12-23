@@ -1087,6 +1087,17 @@ export const commands = {
   getNameRules: (volumeId: string | null, dir: string) =>
     __TAURI_INVOKE<NameRules>('get_name_rules', { volumeId, dir }),
   /**
+   *  The name of one scanned item whose extra data (Windows' alternate data streams) the drive
+   *  holding `dir` on `volume_id` can't store, for the transfer dialog's line before anything is
+   *  copied or moved (`cmdr_operations::Operations::find_stream_left_behind`). `None` when nothing
+   *  would stay behind, and whenever nobody can say. Only Windows ever finds one.
+   *
+   *  No deadline: it may open every item of the finished scan `preview_id`, and it stops by itself
+   *  once that scan goes, taken by the transfer or dropped with its dialog.
+   */
+  findStreamLeftBehind: (previewId: string, volumeId: string, dir: string) =>
+    __TAURI_INVOKE<string | null>('find_stream_left_behind', { previewId, volumeId, dir }),
+  /**
    *  Reads macOS Finder tags for the given paths and patches them into the cached
    *  listing, emitting a coalesced `directory-diff` so the panes show the colored
    *  dots. The frontend calls this for the VISIBLE range (and a background sweep
@@ -1197,6 +1208,18 @@ export const commands = {
    */
   destinationExists: (volumeId: string | null, path: string) =>
     __TAURI_INVOKE<TimedOut<boolean>>('destination_exists', { volumeId, path }),
+  /**
+   *  `path`, the archive the Compress dialog suggests, or the same name numbered (`w (1).zip`)
+   *  when it's taken, in the write engine's own numbering ([`numbered_file_names`]). `None` when nothing
+   *  can be said, so the dialog keeps its suggestion and warns as it does for a typed name: a
+   *  probe that couldn't tell (a hung mount, a server nobody connected), or no free name in the
+   *  first [`FREE_NAME_ATTEMPTS`].
+   *
+   *  Only a suggestion: it claims nothing, and an archive still being made isn't there yet.
+   *  Each candidate costs what [`destination_exists`] costs, all of them within one deadline.
+   */
+  freeArchivePath: (volumeId: string | null, path: string) =>
+    __TAURI_INVOKE<string | null>('free_archive_path', { volumeId, path }),
   /**
    *  Batched per-path directory probe for the drag-and-drop transfer path.
    *
@@ -1350,6 +1373,12 @@ export const commands = {
        *  everything else, so macOS's one-time automation prompt never comes as a surprise.
        */
       askFinderToTrash?: boolean
+      /**
+       *  Delete only: the id of the compress whose originals these are ("Move into the
+       *  archive"). The delete then takes only what that compress packed and what
+       *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
+       */
+      packedBy?: string | null
     } | null,
     initiator: Initiator,
   ) =>
@@ -1399,6 +1428,12 @@ export const commands = {
        *  everything else, so macOS's one-time automation prompt never comes as a surprise.
        */
       askFinderToTrash?: boolean
+      /**
+       *  Delete only: the id of the compress whose originals these are ("Move into the
+       *  archive"). The delete then takes only what that compress packed and what
+       *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
+       */
+      packedBy?: string | null
     } | null,
     initiator: Initiator,
   ) =>
@@ -1487,10 +1522,10 @@ export const commands = {
       | { type: 'destination_not_connected'; path: string }
       /**
        *  The volume holding the sources left the registry, and nothing lists or
-       *  saves it any more: a phone that was unplugged, or a server that went
-       *  away, typically under a search-results pane still showing its files.
-       *  Refused before anything is read. `path` is the first source as the
-       *  caller sent it.
+       *  saves it any more: a USB drive or phone that was unplugged, or a server
+       *  that went away, under a pane still showing its files. With the volume
+       *  gone, nothing here says which it was. Refused before anything is read.
+       *  `path` is the first source as the caller sent it.
        *
        *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
        *  the volume switcher" would send the user looking for one. ❌ Never a bare
@@ -1569,6 +1604,13 @@ export const commands = {
        */
       | { type: 'duplicate_source_names'; name: string; first: string; second: string }
       /**
+       *  The folder holding `path` lists two items under that one name (a server's `café` composed
+       *  and decomposed, which macOS lists alike), and a lookup reaches one of them, whichever row
+       *  was picked. Refused before anything is read, moved, or removed (`twin_names.rs`): going
+       *  on took the other file (#2229).
+       */
+      | { type: 'shares_its_name'; path: string }
+      /**
        *  The names a transfer gave its items one by one can't all be honoured,
        *  so it refused before anything was admitted or written. `reason` says
        *  which rule, and `path` is the item, landing path, or destination that
@@ -1623,6 +1665,14 @@ export const commands = {
           // Where both would land inside the archive.
           archivePath: string
         }
+      /**
+       *  A fresh archive would hold more than Cmdr's own reader takes, so it could
+       *  be made but never opened here. Refused from the plan, before a byte is
+       *  compressed: packing millions of files first only to fail the read-back
+       *  cost hours. `limit` is which of the reader's limits it runs into, `max`
+       *  that limit, in items or bytes.
+       */
+      | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
       /**
        *  The zip being edited holds two entries under one name. The rewrite
        *  copies through a library that keeps only the later one, so the earlier
@@ -1857,6 +1907,12 @@ export const commands = {
        */
       | { type: 'folder_holds_unlisted_items'; path: string }
       /**
+       *  The destination can't promise to leave an existing file alone (a WebDAV server
+       *  that won't move a file onto a free name, or moves it onto a taken one), so
+       *  Cmdr put nothing at `path`. Not transient: the same server answers the same.
+       */
+      | { type: 'no_overwrite_guard'; path: string }
+      /**
        *  A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
        *  an existing archive) met an item the OS can't tell from its source
        *  (`Sameness::Unknown`, no file id). They might be one, so it refused first.
@@ -1864,11 +1920,11 @@ export const commands = {
        */
       | { type: 'cant_tell_if_same_file'; path: string }
       /**
-       *  The source changed while the copy read it (an S3 server-side copy saw
-       *  it replaced, or its stream delivered more or fewer bytes than its
-       *  declared length), so the copy landed nothing that could mix two
-       *  versions or miss a part. A move left the source in place. A retry
-       *  copies the version that's there now.
+       *  The source changed while the operation read it (an S3 server-side copy
+       *  saw it replaced, its stream delivered more or fewer bytes than its
+       *  declared length, or a compress met another size than it planned), so
+       *  nothing landed that could mix two versions or miss a part. A move left
+       *  the source in place. A retry reads the version that's there now.
        */
       | { type: 'source_changed'; path: string }
       /**
@@ -1915,6 +1971,20 @@ export const commands = {
        *  (cmdr-reports#142).
        */
       | { type: 'archive_entry_damaged'; path: string; message: string }
+      /**
+       *  Reading a copy/move source needs an archive that's past what Cmdr spends on
+       *  one: too many items, or too much memory to read
+       *  (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+       *  open it. `path` is the source being read; `message` is which limit it met, for
+       *  the technical details. ❌ No Retry: the same archive meets the same limit.
+       */
+      | { type: 'archive_too_large'; path: string; message: string }
+      /**
+       *  The same for `path`, an archive packed inside another one, which Cmdr unpacks
+       *  to a local copy before it can read it: it's bigger than the room set aside for
+       *  that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+       */
+      | { type: 'nested_archive_too_large'; path: string }
       /**
        *  A cross-volume Overwrite wrote the new file completely, then couldn't give
        *  it the destination's name, and the destination it was replacing is
@@ -2302,6 +2372,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Compress only: remember how each source looked when it was read, so a
+       *  permanent delete of the originals can keep the ones that changed
+       *  (`WriteOperationConfig::packed_by`).
+       */
+      rememberOriginals?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2367,6 +2443,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Compress only: remember how each source looked when it was read, so a
+       *  permanent delete of the originals can keep the ones that changed
+       *  (`WriteOperationConfig::packed_by`).
+       */
+      rememberOriginals?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2432,6 +2514,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Compress only: remember how each source looked when it was read, so a
+       *  permanent delete of the originals can keep the ones that changed
+       *  (`WriteOperationConfig::packed_by`).
+       */
+      rememberOriginals?: boolean
     } | null,
     initiator: Initiator,
   ) =>
@@ -2493,6 +2581,12 @@ export const commands = {
        *  out of its destination. See `cmdr_fs::os_junk_files`.
        */
       osJunkFiles?: OsJunkFiles
+      /**
+       *  Compress only: remember how each source looked when it was read, so a
+       *  permanent delete of the originals can keep the ones that changed
+       *  (`WriteOperationConfig::packed_by`).
+       */
+      rememberOriginals?: boolean
     } | null,
     encryption: {
       // Encrypts every entry with AES-256 (WinZip AES in a zip, 7-Zip's own in a 7z). Never empty.
@@ -4251,8 +4345,9 @@ export const commands = {
   updateMenuAccelerator: (commandId: string, shortcut: string) =>
     typedError<null, string>(__TAURI_INVOKE('update_menu_accelerator', { commandId, shortcut })),
   /**
-   *  Enable or disable automatic upgrade of SMB mounts to direct smb2 connections.
-   *  Pushed live from the frontend whenever `network.directSmbConnection` changes.
+   *  Let Cmdr open direct smb2 connections to SMB shares, or not. Off also hands the shares on
+   *  one back to the system mount. Pushed live from the frontend whenever
+   *  `network.directSmbConnection` changes.
    */
   setDirectSmbConnection: (enabled: boolean) => __TAURI_INVOKE<void>('set_direct_smb_connection', { enabled }),
   /**
@@ -5998,7 +6093,8 @@ export const commands = {
    *  protocol dispatch with `resolve_path_volume`, so `mtp://` / `smb://` virtual
    *  paths resolve correctly (calling `resolve_path_volume_fast` alone would
    *  return `None` for them). `location: None` means no volume contains the path;
-   *  `timed_out: true` means the filesystem didn't respond.
+   *  `timed_out: true` means the filesystem didn't respond. A `~/…` path comes back
+   *  absolute, and any other path as asked.
    */
   resolveLocation: (path: string) => __TAURI_INVOKE<ResolveLocationResult>('resolve_location', { path }),
   // Gets the default volume ID (root filesystem).
@@ -6514,16 +6610,16 @@ export const commands = {
   setSmbAccountPreference: (host: NetworkHost, username: string | null) =>
     __TAURI_INVOKE<boolean>('set_smb_account_preference', { host, username }),
   /**
-   *  Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
-   *  Uses a 15s timeout because `statfs` on hung mounts can block indefinitely
-   *  and `diskutil unmount` may wait for the OS to release the mount.
+   *  Unmounts all SMB shares mounted from `host`, answering the mount paths that went and, on
+   *  Linux, the shares that stayed and why. Bounded: 15 s for all of them on macOS and Windows, the
+   *  eject's own deadlines per share on Linux.
    *
    *  ❗ Takes the whole host, because what identifies its mounts is where it dials:
    *  every name it goes by (hostname, IP, the discovery name's host half), each on
    *  ITS port. A display label matched nothing `statfs` says, and a name without the
    *  port would take another server's mounts on the same machine.
    */
-  disconnectNetworkHost: (host: NetworkHost) => __TAURI_INVOKE<string[]>('disconnect_network_host', { host }),
+  disconnectNetworkHost: (host: NetworkHost) => __TAURI_INVOKE<ServerDisconnect>('disconnect_network_host', { host }),
   /**
    *  Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what
    *  to unmount (`os_mount::smb_mounts_from_host`: the kernel's mount table snapshot, or Windows'
@@ -8312,6 +8408,7 @@ export type ActivityDetail =
       archiveSubkind: ArchiveSubkind | null
       executionStatus: ExecutionStatus
       rollbackState: RollbackState
+      nothingRolledBack: boolean
       itemCount: number
       itemsDone: number
     }
@@ -9037,6 +9134,24 @@ export type AppearedDuringMove = {
    */
   changedCount: number
   /**
+   *  How many originals stayed because nothing could show whether they
+   *  changed (a phone that reports no dates). Only the delete of a compress's
+   *  originals counts these; a move leaves it 0.
+   */
+  unprovenCount: number
+  /**
+   *  How many originals stayed because they wear something the archive doesn't hold: Finder
+   *  tags, a comment, a custom icon, a resource fork, or being hidden or locked. Only the
+   *  delete of a compress's originals counts these.
+   */
+  notHeldCount: number
+  /**
+   *  Only the delete of a compress's originals sets it: the archive they went into wasn't
+   *  found as that compress made it (deleted, replaced, or its drive gone), so every one of
+   *  them stayed.
+   */
+  archiveUnconfirmed: boolean
+  /**
    *  The name (not the path) of the source folder holding them, for the
    *  sentence: a folder source's own name, a file source's parent's. When
    *  several sources kept something, the first one's.
@@ -9120,6 +9235,11 @@ export type ArchiveExtensionOverrides = {
 export type ArchiveFailureKind =
   // The archive uses a feature this build cannot decode.
   | 'unsupported'
+  /**
+   *  The archive is past what Cmdr spends on reading one. It may be fine, and
+   *  another app may open it.
+   */
+  | 'tooLarge'
   // The archive entry could not be read for another archive-specific reason.
   | 'unreadable'
 
@@ -9134,6 +9254,8 @@ export type ArchiveNameRefusal =
   | 'parentTraversal'
   // Deeper than the reader's component limit.
   | 'tooDeep'
+  // A longer path than the reader takes, which is also more than a zip can hold.
+  | 'tooLong'
   // Nothing left once separators and `.` components go.
   | 'empty'
 
@@ -9179,6 +9301,21 @@ export type ArchivePromptMode =
   | 'browse'
   // A copy or move out of the archive needs it to read the source entry.
   | 'transfer'
+
+/**
+ *  Which limit of the archive reader a fresh archive would run into, for
+ *  [`super::WriteOperationError::ArchiveTooBigToOpen`].
+ */
+export type ArchiveReadLimit =
+  /**
+   *  The number of items, folders and the archive's own root included, so an
+   *  archive opens with fewer than `max` of them.
+   */
+  | 'items'
+  // The bytes every item's path adds up to.
+  | 'pathBytes'
+  // The memory a 7z's list of files takes to read, in bytes.
+  | 'listMemory'
 
 /**
  *  The `archive_edit` subkind, supplied by the capturing driver (compress vs
@@ -11247,8 +11384,18 @@ export type CompressionInfoDto = {
 
 // What comparing a clash's two files found.
 export type ConflictCompareVerdict =
-  // Every byte matched.
+  /**
+   *  Every byte matched. Where Cmdr could tell, so do the tags and other
+   *  metadata; where it couldn't, nothing is claimed about them.
+   */
   | { type: 'same' }
+  // Every byte matched, and the Finder tags are all that differs.
+  | { type: 'sameExceptTags' }
+  /**
+   *  Every byte matched, and metadata other than the tags differs (a comment,
+   *  a custom icon, an app's own attribute). The tags may differ too.
+   */
+  | { type: 'sameExceptMetadata' }
   // A byte or the length differs.
   | { type: 'differs' }
   /**
@@ -12740,6 +12887,11 @@ export type DriveIndexRefusal =
    */
   | 'credentials_needed'
   /**
+   *  Indexing a share takes Cmdr's own direct connection, and a person switched
+   *  that off, for this share or for all of them. Nothing was dialed.
+   */
+  | 'direct_connection_off'
+  /**
    *  The share is registered but its smb2 session is `Disconnected`.
    *  Reconnect first.
    */
@@ -12974,11 +13126,12 @@ export type EjectError =
     }
   /**
    *  The OS wants an administrator's rights for this eject (Windows: locking or detaching a
-   *  mounted VHD). Nobody holds the drive, so ❌ never worded as "close what's using it".
+   *  mounted VHD; Linux: a CIFS mount, which is root's to unmount). Nobody holds the drive, so
+   *  ❌ never worded as "close what's using it".
    */
   | {
       type: 'needsAdministrator'
-      // What Windows answered, for the log and the details line.
+      // What the OS answered, for the log and the details line.
       detail: string
     }
   /**
@@ -15751,6 +15904,13 @@ export type KeptLeftover =
       keptName: string
     }
 
+// A share a server's Disconnect couldn't unmount.
+export type KeptShare = {
+  // The share's name, as its row calls it.
+  name: string
+  error: EjectError
+}
+
 // What became of one key the file wrote.
 export type KeyOutcome =
   // Valid; it's in the parsed theme.
@@ -16100,6 +16260,32 @@ export type LatestDownload = {
   parentDir: string
   fileName: string
 }
+
+/**
+ *  What a compress left out of its new archive, so nobody takes the archive for a complete copy.
+ *  Typed, never a sentence: the FE words it.
+ */
+export type LeftOutOfArchive = {
+  // How many items, a folder with everything in it counting once.
+  itemCount: number
+  // The names of the first few, in the order the compress met them.
+  names: string[]
+  reason: LeftOutReason
+}
+
+// Why a compress left items out, over all of them.
+export type LeftOutReason =
+  // Every one is a symbolic link, which Cmdr doesn't pack.
+  | 'links'
+  // Every one is a socket, a pipe, or a device.
+  | 'specialFiles'
+  // Some of each.
+  | 'linksAndSpecialFiles'
+  /**
+   *  At least one for another reason: a name no archive can hold, a second item of one name the
+   *  person chose to skip, or one an agent may not touch.
+   */
+  | 'other'
 
 /**
  *  A drive or server came back carrying something an unfinished transfer left,
@@ -16869,6 +17055,11 @@ export type ListingErrorReason =
    */
   | { reason: 'archiveUnreadable' }
   /**
+   *  `VolumeError::ArchiveTooLarge`: the archive is past what Cmdr spends on one,
+   *  and may be perfectly fine. No retry hint: it meets the same limit again.
+   */
+  | { reason: 'archiveTooLarge' }
+  /**
    *  Listing needs a password: a HEADER-encrypted archive (a `-mhe=on` 7z)
    *  whose metadata is itself encrypted, or a locked restic repo. The FE
    *  renders the password prompt over a fallback pane worded by `container`;
@@ -16981,6 +17172,22 @@ export type ListingPhase =
       // Bytes unpacked so far.
       doneBytes: number
       // The archive's size, when the outer archive records it.
+      totalBytes: number | null
+    }
+  /**
+   *  Reading an archive's contents list, which every folder inside it needs first. For a
+   *  compressed tar that means the whole file.
+   */
+  | {
+      kind: 'readingArchive'
+      // Bytes of the archive read so far.
+      doneBytes: number
+      /**
+       *  The archive's size where the read goes through all of it (a compressed tar), so
+       *  it's where `done_bytes` ends. `None` for a format that reads its headers or its
+       *  own contents list alone, a sliver nobody can size ahead: "12 MB of 40 GB" would
+       *  promise a wait that never comes.
+       */
       totalBytes: number | null
     }
   /**
@@ -17472,6 +17679,11 @@ export type LostMetadataClass =
   | 'extendedAttributes'
   // A folder's modification date.
   | 'folderDates'
+  /**
+   *  Windows' alternate data streams: what another app keeps beside a file's or folder's own
+   *  bytes. The download mark (`Zone.Identifier`) never counts.
+   */
+  | 'alternateStreams'
 
 /**
  *  Typed `low-disk-space` Tauri event. The struct keeps its `Payload` suffix
@@ -19076,6 +19288,15 @@ export type MutationError =
       name: string
     }
   /**
+   *  The folder lists two items under the source's one name, and a lookup reaches one of them,
+   *  whichever row was picked (`twin_names.rs`). Refused before anything changes.
+   */
+  | {
+      type: 'sharesItsName'
+      // The name both show.
+      name: string
+    }
+  /**
    *  This volume has no Trash to move anything into (a network mount, a FAT
    *  stick). Permanent delete is the only way through.
    */
@@ -19965,6 +20186,11 @@ export type OpenWithCopyRefusal =
   | { kind: 'needsPassword'; container: LockedContainer; wrongAttempt: boolean }
   // The archive is damaged or uses something this build can't decode.
   | { kind: 'archiveUnreadable' }
+  /**
+   *  The archive is past what Cmdr spends on reading one. It may be fine, and another
+   *  app may open it.
+   */
+  | { kind: 'archiveTooLarge' }
   // Anything else: the source went away or couldn't be read.
   | { kind: 'unreadable' }
 
@@ -20140,11 +20366,19 @@ export type OperationRow = {
    *
    *  Not a stored column: every reader resolves it through the partial
    *  `operations_rolls_back` index right after mapping (see
-   *  [`fill_inverse_op_ids`]), so no reader can hand out a `None` that means
+   *  [`fill_from_inverses`]), so no reader can hand out a `None` that means
    *  "I didn't look". While the row reads `rolling_back` this is the id of the
    *  live reversal, which is how the history dialog offers it Pause and Cancel.
    */
   inverseOpId: string | null
+  /**
+   *  The row reads `partially_rolled_back`, yet no rollback of it took anything back,
+   *  not even an empty folder it had made: every item was skipped or left out. The
+   *  state stays, since it admits another try, but calling it "partly rolled back"
+   *  would be untrue. `false` in every other state. Resolved like
+   *  [`Self::inverse_op_id`], not a column.
+   */
+  nothingRolledBack: boolean
   sourceVolumeId: string | null
   destVolumeId: string | null
   startedAt: number
@@ -25038,6 +25272,17 @@ export type ServerConnectOutcome =
   // The user called it off. ❗ Nothing was registered, remembered, or stored.
   | { outcome: 'cancelled' }
 
+// What a server's Disconnect did to the shares mounted from it.
+export type ServerDisconnect = {
+  // The mount paths that went.
+  unmounted: string[]
+  /**
+   *  The shares that are still mounted, and why. ❗ Linux only: macOS and Windows log a share
+   *  that stayed and leave this empty.
+   */
+  kept: KeptShare[]
+}
+
 // One field a server card shows.
 export type ServerField =
   // The name the servers list shows (an SMB host's, an S3 account's, an NFS server's).
@@ -26057,7 +26302,8 @@ export type SkipCause =
   /**
    *  An agent's transfer meets a link it would have to follow (a move across volumes, or a
    *  destination that can't hold links), and never dereferences one inside a tree: it stays
-   *  where it is.
+   *  where it is. Also a link whose target is gone, which any transfer that follows links
+   *  leaves out.
    */
   | { kind: 'link' }
   // A move found it Locked and left it in place.
@@ -26142,6 +26388,12 @@ export type SkipReason =
    */
   | 'locked'
   /**
+   *  Something else held the item (another app has it open, or the system called it
+   *  busy) and still did when the undo last tried. It retries first
+   *  (`rollback/in_use.rs`), so this is never a first answer.
+   */
+  | 'inUse'
+  /**
    *  The row's stored path names no place undo can act on (relative text, a `..`
    *  name, or anything else the typed app path refuses), so the undo never touches
    *  it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -26154,6 +26406,38 @@ export type SkipReason =
    *  `source_item_done` carries it; no rollback stores it.
    */
   | 'targetChanged'
+  /**
+   *  A transfer left the item out because the destination can't store its name (too
+   *  long, reserved, a character it can't hold), or, for a folder, the name of
+   *  everything in it. Only a transfer's `source_item_done` carries it; no rollback
+   *  stores it.
+   */
+  | 'nameRefused'
+  /**
+   *  A transfer left the item out because it has no contents to copy (a symbolic link
+   *  the destination can't hold, a device, fifo, or socket), or, for a folder, because
+   *  everything in it is one. Only a transfer's `source_item_done` carries it; no
+   *  rollback stores it.
+   */
+  | 'noContent'
+  /**
+   *  A transfer left the item out because it's a broken link: what it leads to is gone,
+   *  so there's nothing to copy. Or, for a folder, because everything in it is one, or
+   *  because one would have taken its place. Only a transfer's `source_item_done`
+   *  carries it; no rollback stores it.
+   */
+  | 'brokenLink'
+
+/**
+ *  How many items one completed operation left out for one typed reason. Typed,
+ *  never a sentence: the FE words it.
+ */
+export type SkipReasonCount = {
+  // Why they were left out.
+  reason: SkipReason
+  // How many items: files, links, and, in a synchronize run, folders.
+  count: number
+}
 
 // One item an operation left out, and why.
 export type SkippedItem = {
@@ -28423,16 +28707,37 @@ export type ToolPreviewRow = {
   line: number | null
   // A `find` hit's text, or a photo's recognized text.
   snippet: string | null
-  // Why this path came back without an answer.
+  /**
+   *  The entries of an archive whose names matched, as paths inside it. Whoever made the
+   *  archive wrote them, so they're text to read, ❌ never a place to go.
+   */
+  matches: string[]
+  // Why this path came back without an answer, or that the search in it found nothing.
   status: ToolPreviewRowStatus | null
 }
 
 export type ToolPreviewRowKind = 'file' | 'folder' | 'other'
 
-// A per-path answer that isn't one: `inspect_file`'s statuses and `image_facts`' not-indexed.
+/**
+ *  A per-path answer that isn't one: `inspect_file`'s statuses, with the reason it gives for a
+ *  file it couldn't read, and `image_facts`' not-indexed.
+ */
 export type ToolPreviewRowStatus =
   | 'missing'
+  // It couldn't be read, and there's no more to say about why.
   | 'unreadable'
+  // The system kept Cmdr out of the file.
+  | 'permission'
+  // An archive, or an entry in one, that needs a password.
+  | 'encrypted'
+  // An archive whose data is damaged.
+  | 'corrupt'
+  // An archive in a format Cmdr doesn't read.
+  | 'unsupported'
+  // An archive past what Cmdr spends on reading one. It may be fine.
+  | 'tooLargeToBrowse'
+  // A file inside an archive that's too big to unpack for a look.
+  | 'tooLargeToExtract'
   | 'unreachable'
   | 'unsupportedVolume'
   // Under a mount point with nothing mounted there: the volume isn't connected.
@@ -28440,6 +28745,11 @@ export type ToolPreviewRowStatus =
   | 'notIndexed'
   // The sensitive-content gate kept the file's contents from the assistant.
   | 'protected'
+  /**
+   *  The whole file was searched, and nothing in it matched: no entry's name in an
+   *  archive, no text in any other file.
+   */
+  | 'noMatches'
 
 /**
  *  What an expanded tool line shows: the curated preview, plus the raw result pretty-printed for
@@ -28906,6 +29216,12 @@ export type TrashRefusalKind =
    *  permission-adjacent rather than as a fact about the disk.
    */
   | 'noTrashForVolume'
+  /**
+   *  The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
+   *  a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
+   *  A permanent delete still works, and so does a rename first. Only Windows reports it.
+   */
+  | 'nameNotRecyclable'
   /**
    *  A permission-shaped refusal (or a missing trash) for an item strictly inside a
    *  known cloud drive (`~/Library/CloudStorage/<domain>/`), after every in-process
@@ -30218,9 +30534,10 @@ export type ViewerError =
    */
   | { kind: 'destinationIsReadOnly' }
   /**
-   *  The archive entry can't be previewed. The typed failure kind lets non-UI
-   *  consumers distinguish an unsupported feature from corruption without parsing
-   *  the message; the FE still renders one generic archive message. A locked entry
+   *  The archive entry can't be previewed. The typed failure kind lets a
+   *  consumer distinguish an unsupported feature from corruption without parsing
+   *  the message; the FE words an archive that's too large apart, and renders one
+   *  generic archive message for the rest. A locked entry
    *  is never this: it's [`ViewerError::NeedsPassword`].
    */
   | { kind: 'archive'; failure: ArchiveFailureKind; message: string }
@@ -30645,6 +30962,12 @@ export type VolumeCopyConfig = {
    *  out of its destination. See `cmdr_fs::os_junk_files`.
    */
   osJunkFiles?: OsJunkFiles
+  /**
+   *  Compress only: remember how each source looked when it was read, so a
+   *  permanent delete of the originals can keep the ones that changed
+   *  (`WriteOperationConfig::packed_by`).
+   */
+  rememberOriginals?: boolean
 }
 
 /**
@@ -30862,6 +31185,17 @@ export type VolumeError =
    */
   | { type: 'archiveDamaged'; data: string }
   /**
+   *  Reading the archive would take more memory than Cmdr spends on one: too many
+   *  items, paths that add up to too much, or a decoder that needs too large a
+   *  window. Carries which limit it met, for the technical-details panel and the
+   *  log.
+   *
+   *  The archive may be perfectly fine, so ❌ never
+   *  [`ArchiveDamaged`](Self::ArchiveDamaged), which sends someone after a fresh
+   *  copy of it. ❌ Never a transport fault: the same archive meets the same limit.
+   */
+  | { type: 'archiveTooLarge'; data: string }
+  /**
    *  The destination can't hold this name, whatever it's asked to do with it.
    *
    *  Distinct from [`NotFound`](Self::NotFound): the backend never got as far as
@@ -30984,6 +31318,17 @@ export type VolumeError =
    *  name them.
    */
   | { type: 'holdsUnlistedItems'; data: string }
+  /**
+   *  The destination can't promise that something new leaves what already holds
+   *  its name alone, so nothing was put there. Carries the path that was asked for.
+   *
+   *  A WebDAV server raises it when it performs a `MOVE` onto a taken name although
+   *  it was told not to replace anything, or has no `MOVE` and nothing else the
+   *  write could rely on (`cmdr-webdav` `new_file.rs`). A fact about the server, ❌
+   *  never a transport fault; and ❌ never [`NotSupported`](Self::NotSupported),
+   *  which a caller may answer by writing some other way.
+   */
+  | { type: 'noOverwriteGuard'; data: string }
   /**
    *  A reply on a signed session carried a bad or missing signature, so the backend refused
    *  it rather than trust what it said. Carries what the backend reported, for the
@@ -31748,6 +32093,19 @@ export type WriteCompleteEvent = {
    *  nothing. See [`AttributeSkips`].
    */
   attributeSkips?: AttributeSkips | null
+  /**
+   *  What a compress left out of its new archive. `None`, the ordinary case and every other
+   *  operation's, means it packed everything. See [`LeftOutOfArchive`].
+   */
+  leftOut?: LeftOutOfArchive | null
+  /**
+   *  Why items were left out, counted per typed reason, for a copy, move, or
+   *  synchronize run: a link with no contents to copy, a name the destination
+   *  can't store. The rest of `files_skipped` had no reason of its own, which
+   *  for a copy or move is a file that already existed. Empty, the ordinary
+   *  case, means no reason came up.
+   */
+  skipReasons?: SkipReasonCount[]
 }
 
 /**
@@ -31972,6 +32330,12 @@ export type WriteOperationConfig = {
    *  everything else, so macOS's one-time automation prompt never comes as a surprise.
    */
   askFinderToTrash?: boolean
+  /**
+   *  Delete only: the id of the compress whose originals these are ("Move into the
+   *  archive"). The delete then takes only what that compress packed and what
+   *  hasn't changed since, and keeps the rest (`appearedDuringMove` counts it).
+   */
+  packedBy?: string | null
 }
 
 // Errors that can occur during write operations.
@@ -32032,10 +32396,10 @@ export type WriteOperationError =
   | { type: 'destination_not_connected'; path: string }
   /**
    *  The volume holding the sources left the registry, and nothing lists or
-   *  saves it any more: a phone that was unplugged, or a server that went
-   *  away, typically under a search-results pane still showing its files.
-   *  Refused before anything is read. `path` is the first source as the
-   *  caller sent it.
+   *  saves it any more: a USB drive or phone that was unplugged, or a server
+   *  that went away, under a pane still showing its files. With the volume
+   *  gone, nothing here says which it was. Refused before anything is read.
+   *  `path` is the first source as the caller sent it.
    *
    *  ❌ Never `SourceNotConnected`: there's no row to open, so "open it from
    *  the volume switcher" would send the user looking for one. ❌ Never a bare
@@ -32114,6 +32478,13 @@ export type WriteOperationError =
    */
   | { type: 'duplicate_source_names'; name: string; first: string; second: string }
   /**
+   *  The folder holding `path` lists two items under that one name (a server's `café` composed
+   *  and decomposed, which macOS lists alike), and a lookup reaches one of them, whichever row
+   *  was picked. Refused before anything is read, moved, or removed (`twin_names.rs`): going
+   *  on took the other file (#2229).
+   */
+  | { type: 'shares_its_name'; path: string }
+  /**
    *  The names a transfer gave its items one by one can't all be honoured,
    *  so it refused before anything was admitted or written. `reason` says
    *  which rule, and `path` is the item, landing path, or destination that
@@ -32168,6 +32539,14 @@ export type WriteOperationError =
       // Where both would land inside the archive.
       archivePath: string
     }
+  /**
+   *  A fresh archive would hold more than Cmdr's own reader takes, so it could
+   *  be made but never opened here. Refused from the plan, before a byte is
+   *  compressed: packing millions of files first only to fail the read-back
+   *  cost hours. `limit` is which of the reader's limits it runs into, `max`
+   *  that limit, in items or bytes.
+   */
+  | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
   /**
    *  The zip being edited holds two entries under one name. The rewrite
    *  copies through a library that keeps only the later one, so the earlier
@@ -32402,6 +32781,12 @@ export type WriteOperationError =
    */
   | { type: 'folder_holds_unlisted_items'; path: string }
   /**
+   *  The destination can't promise to leave an existing file alone (a WebDAV server
+   *  that won't move a file onto a free name, or moves it onto a taken one), so
+   *  Cmdr put nothing at `path`. Not transient: the same server answers the same.
+   */
+  | { type: 'no_overwrite_guard'; path: string }
+  /**
    *  A replace (a copy's or move's Overwrite, a folder move's merge, a compress onto
    *  an existing archive) met an item the OS can't tell from its source
    *  (`Sameness::Unknown`, no file id). They might be one, so it refused first.
@@ -32409,11 +32794,11 @@ export type WriteOperationError =
    */
   | { type: 'cant_tell_if_same_file'; path: string }
   /**
-   *  The source changed while the copy read it (an S3 server-side copy saw
-   *  it replaced, or its stream delivered more or fewer bytes than its
-   *  declared length), so the copy landed nothing that could mix two
-   *  versions or miss a part. A move left the source in place. A retry
-   *  copies the version that's there now.
+   *  The source changed while the operation read it (an S3 server-side copy
+   *  saw it replaced, its stream delivered more or fewer bytes than its
+   *  declared length, or a compress met another size than it planned), so
+   *  nothing landed that could mix two versions or miss a part. A move left
+   *  the source in place. A retry reads the version that's there now.
    */
   | { type: 'source_changed'; path: string }
   /**
@@ -32460,6 +32845,20 @@ export type WriteOperationError =
    *  (cmdr-reports#142).
    */
   | { type: 'archive_entry_damaged'; path: string; message: string }
+  /**
+   *  Reading a copy/move source needs an archive that's past what Cmdr spends on
+   *  one: too many items, or too much memory to read
+   *  (`VolumeError::ArchiveTooLarge`). The archive may be fine, and another app may
+   *  open it. `path` is the source being read; `message` is which limit it met, for
+   *  the technical details. ❌ No Retry: the same archive meets the same limit.
+   */
+  | { type: 'archive_too_large'; path: string; message: string }
+  /**
+   *  The same for `path`, an archive packed inside another one, which Cmdr unpacks
+   *  to a local copy before it can read it: it's bigger than the room set aside for
+   *  that (`VolumeError::NestedArchiveTooLarge`). Copying it out first is the fix.
+   */
+  | { type: 'nested_archive_too_large'; path: string }
   /**
    *  A cross-volume Overwrite wrote the new file completely, then couldn't give
    *  it the destination's name, and the destination it was replacing is
@@ -32633,6 +33032,13 @@ export type WriteOperationPhase =
   | 'deleting'
   // Moving items to trash
   | 'trashing'
+  /**
+   *  Undoing a compress: checking that everything it packed is still in place, before the
+   *  archive is deleted. Nothing has changed yet. `files_done` / `files_total` count the
+   *  originals checked of all of them, files and folders; no bytes. The operation is a
+   *  reversal in this phase as much as in `RollingBack`, which the delete itself runs in.
+   */
+  | 'checking_originals'
   // Rolling back: deleting files created during a cancelled copy/move
   | 'rolling_back'
   /**

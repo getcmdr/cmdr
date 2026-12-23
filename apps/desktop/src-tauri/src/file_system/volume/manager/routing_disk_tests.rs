@@ -11,6 +11,7 @@ use crate::file_system::git;
 use crate::file_system::volume::{InMemoryVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use std::sync::{Condvar, Mutex};
 
 /// How long a test lets the routing disk take.
@@ -77,7 +78,10 @@ fn manager_over_a_hung_share() -> (VolumeManager, Release) {
 async fn a_zip_path_on_a_hung_share_resolves_undecided_within_the_deadline() {
     let (manager, _release) = manager_over_a_hung_share();
     // An OS mount is a local-FS parent: the archive confirm is a `stat` on it.
-    manager.register("share", Arc::new(InMemoryVolume::new("Share").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("share"),
+        Arc::new(InMemoryVolume::new("Share").with_local_fs_access()),
+    );
 
     let path = app_path!("/Volumes/share/bundle.zip/docs/readme.txt");
     let resolved = tokio::time::timeout(OUTER, manager.resolve("share", path))
@@ -99,7 +103,10 @@ async fn a_zip_path_on_a_hung_share_resolves_undecided_within_the_deadline() {
 #[tokio::test]
 async fn the_writability_of_an_archive_on_a_hung_share_is_undecided_within_the_deadline() {
     let (manager, _release) = manager_over_a_hung_share();
-    manager.register("share", Arc::new(InMemoryVolume::new("Share").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("share"),
+        Arc::new(InMemoryVolume::new("Share").with_local_fs_access()),
+    );
 
     let answer = tokio::time::timeout(
         OUTER,
@@ -113,7 +120,10 @@ async fn the_writability_of_an_archive_on_a_hung_share_is_undecided_within_the_d
 #[tokio::test]
 async fn the_archive_predicates_on_a_hung_share_answer_within_the_deadline() {
     let (manager, _release) = manager_over_a_hung_share();
-    manager.register("share", Arc::new(InMemoryVolume::new("Share").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("share"),
+        Arc::new(InMemoryVolume::new("Share").with_local_fs_access()),
+    );
 
     let path = app_path!("/Volumes/share/bundle.zip/docs/readme.txt");
     let inside = tokio::time::timeout(OUTER, manager.path_is_inside_archive("share", path))
@@ -128,7 +138,7 @@ async fn a_git_portal_path_on_a_hung_share_routes_within_the_deadline() {
     let dir = cmdr_fs::testing::AppTestDir::new("routing-disk");
     let (manager, _release) = manager_over_a_hung_share();
     manager.register(
-        "share",
+        &test_volume_id("share"),
         Arc::new(cmdr_local::LocalVolume::local_folder(
             "Share",
             dir.native(),

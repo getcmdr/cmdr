@@ -9,6 +9,7 @@ import { tString } from '#lib/intl/messages.svelte.js'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { formatUnitList } from '#lib/intl/list-format.js'
 import { sizeDisplayParts } from '#lib/ui/size-display.js'
+import { shownFraction } from '../progress-readout'
 import { getUserFriendlyMessage } from '../transfer/transfer-error-messages'
 
 /** The operations that build a transfer tree. Words the active state. */
@@ -26,14 +27,15 @@ export interface CountSegment {
 /**
  * How full a row's bar is, 0 to 1. A folder fills along the operation's
  * bottleneck `axis`, the same on every row, so the bars agree with the ETA. A
- * file is bytes only. An empty total reads as full once the row has settled.
+ * file is bytes only. An empty total reads as full once the row has settled,
+ * and a row still at work stops at 99%, like the readout's bars.
  */
 export function barFraction(row: TransferTreeRow, axis: ProgressAxis): number {
   const byFiles = row.kind === 'folder' && axis === 'files'
   const done = byFiles ? row.filesDone : row.bytesDone
   const total = byFiles ? row.filesTotal : row.bytesTotal
   if (total <= 0) return row.state === 'done' ? 1 : 0
-  return Math.min(1, done / total)
+  return shownFraction({ done, total, allDone: row.state === 'done' })
 }
 
 /** Whether a folder's counts read as progress ("312 / 1,000") rather than totals. */

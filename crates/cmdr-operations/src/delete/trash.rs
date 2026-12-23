@@ -3,7 +3,7 @@
 //! Provides `move_to_trash_sync()` (reusable core) and `trash_files_with_progress()`
 //! (batch operation with progress, cancellation, and partial failure support).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -480,6 +480,8 @@ pub(crate) fn trash_files_with_progress(
         locked_kept: None,
         already_gone: None,
         attribute_skips: None,
+        left_out: None,
+        skip_reasons: Vec::new(),
     });
 
     // Log partial failures
@@ -564,7 +566,7 @@ fn finder_may_trash(errors: &[TrashItemError], finder: FinderFallback) -> Vec<St
 fn strongest_refusal(errors: &[TrashItemError]) -> TrashRefusalKind {
     // `FinderNotAllowed` and `CloudDriveRefused` sit with the item-level reasons:
     // each names its own way through (turning Automation back on; asking Finder).
-    const RANKED: [TrashRefusalKind; 9] = [
+    const RANKED: [TrashRefusalKind; 10] = [
         TrashRefusalKind::NotPermitted,
         TrashRefusalKind::Locked,
         TrashRefusalKind::FolderNotWritable,
@@ -574,6 +576,7 @@ fn strongest_refusal(errors: &[TrashItemError]) -> TrashRefusalKind {
         TrashRefusalKind::TrashNotWritable,
         TrashRefusalKind::InUse,
         TrashRefusalKind::NoTrashForVolume,
+        TrashRefusalKind::NameNotRecyclable,
     ];
     RANKED
         .into_iter()

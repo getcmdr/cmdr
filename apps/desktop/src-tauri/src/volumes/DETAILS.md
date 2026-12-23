@@ -259,7 +259,8 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
   Explorer; insert and remove an SD card in a reader; with Cmdr open and both panes elsewhere (no pane on the stick),
   "Safely remove" succeeds; format the stick from Explorer with it indexed: the index rescans afterwards (log:
   "Rescanning … after its lock").
-- **Real-Windows eject checklist** (task 39b, not yet run; a USB stick):
+- **Real-Windows eject checklist** (task 39b; a USB stick). An idle stick's eject and a held file's refusal ran on
+  2026-12-09 (`docs/notes/windows-port/real-windows-check-2026-12-09-usb.md` § 5); the rest hasn't:
   1. The stick's row in the volume picker shows the eject button; the system drive's doesn't.
   2. Eject from the picker with both panes elsewhere: the row leaves, the stick vanishes from Explorer and the tray's
      "Safely remove" list, and Device Manager shows it stopped (code 47) until it's replugged (log: "Windows ejected").
@@ -267,18 +268,18 @@ pins (`crash_reporter/platform`, `drag/platform`, `updater/platform`, …) still
      shortcut: each ejects, and the pane falls back with the removal wording.
   4. Replug, turn indexing on for the stick, eject: it goes (log: "Letting go of … for Cmdr's own eject").
   5. Replug, `cd /d E:\` into the stick in Command Prompt (Notepad doesn't keep a file open; a video playing in the
-     Media Player app does), eject: the toast says something is
-     still in use there, the stick stays, its pane keeps working and refreshes on a change, and the index comes back
-     (log: "stayed, so it gets its index back"). Close Notepad and eject again: it goes.
+     Media Player app does), eject: the toast names the program ("Windows Command Processor is still using something
+     there. Close that app, then try again."), the stick stays, its pane keeps working and refreshes on a change, and the
+     index comes back (log: "stayed, so they get their index back"). Close the program and eject again: it goes.
   6. While a copy onto the stick runs, the eject button is disabled; an MCP `eject` answers `busy`.
   7. A DVD or an ISO mounted from Explorer, and a VHD mounted from Disk Management: Eject takes each away (a disc's tray
-     opens); with a file open on it, the same in-use refusal.
+     opens); with a file open on it, the same refusal naming the program.
   8. A USB stick with two partitions: Eject takes both letters away, as the tray does.
   9. Same stick: start a big copy onto partition 2, then eject partition 1: it refuses as busy, and the copy finishes.
   10. Start an eject with something holding the stick (so it pends), then start a copy onto it: the copy waits in the
       queue, and starts (or meets the drive gone) once the eject ends.
-  11. A VHD mounted from Disk Management, Cmdr NOT run as administrator: Eject says it needs an administrator's rights,
-      and the VHD stays.
+  11. A VHD and a VHDX mounted from Disk Management, Cmdr NOT run as administrator: Eject detaches each through File
+      Explorer's own Eject (log: "asking the Shell's Eject"), with no administrator prompt.
   12. A USB hard disk (one that reports `DRIVE_FIXED`) plugged in while Cmdr runs: its Eject button appears within a
       moment, with no manual refresh.
 
@@ -406,15 +407,14 @@ mounts".
 
 ## Location IDs (two cross-file sync points)
 
-`DEFAULT_VOLUME_ID = "root"`; `ICLOUD_VOLUME_ID = "cloud-icloud"` is the only hardcoded cloud-drive ID (the others
-derive from the `~/Library/CloudStorage/<provider>[-<account>]` dir name: the provider's literal ID for an
-account-less folder and personal OneDrive, which saved state names, else `cmdr_fs::volume::cloud_account_volume_id`). Both the ID and the provider mapping are mirrored in
-`friendly_error.rs`, which `crate::volumes` can't reach, being macOS-only: it matches the `ICLOUD_VOLUME_ID` literal
-under a sync-point comment, and `CloudProvider`'s provider list must stay in sync with
-`friendly_error::enrich_with_provider`'s separate one. A test pins `CloudProvider::ICloudDrive.volume_id()` against
-`ICLOUD_VOLUME_ID` so at least that half can't drift silently.
+The boot volume is `root` (`DEFAULT_VOLUME_ID`). A cloud drive's ID is `CloudDrive::volume_id`: the provider's literal ID
+for iCloud Drive, an account-less folder, and personal OneDrive, which saved state names, else
+`cmdr_fs::volume::cloud_account_volume_id` over the `~/Library/CloudStorage/<provider>-<account>` folder name. Two things
+in `cmdr-fs`'s `volume/friendly_error/`, which builds on every OS, mirror the macOS-only `cloud_provider.rs`:
+`empty_root.rs` matches the `cloud-icloud` literal (a test in each file pins the text), and `enrich_with_provider`'s
+provider list must stay in sync with `CloudProvider`'s.
 
-Every other ID is minted by `cmdr_fs::volume::ids` (below).
+Every ID is minted by `cmdr_fs::volume::ids` (below).
 
 ## `list_locations()`
 
@@ -791,7 +791,7 @@ Three properties make that unreachable rather than unlikely:
    on the device serial; a local volume on its filesystem UUID; anything else on its mount path. `volume_id_for` is the
    single rule, shared by `get_attached_volumes` and `resolve_path_volume_fast` so they can't disagree about one
    volume.
-3. **A loud registry.** `VolumeManager::register` logs an error when one ID would cover two different `root()`s. Not
+3. **A loud registry.** `VolumeManager::register` warns when one ID would cover two different `root()`s. Not
    reachable from a derived ID, but a byte-for-byte volume clone reports the same UUID as its original, and so does a
    filesystem mounted twice; both are genuinely ambiguous, and neither may be silent.
 

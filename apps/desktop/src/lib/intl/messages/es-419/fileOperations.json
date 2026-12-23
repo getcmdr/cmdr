@@ -123,6 +123,10 @@
   "@fileOperations.transferProgress.scanTitleTrash": {
     "sourceHash": "00b29c1"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Comprobando que los originales siguen en su lugar…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "2348b33"
+  },
   "fileOperations.transferProgress.canceledAlertTitle": "{platform, select, windows {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} sync {Sincronización cancelada} trash {Movimiento a la Papelera de reciclaje cancelado} attributes {Cambio de atributos cancelado} other {Operación cancelada}}} other {{type, select, copy {Copia cancelada} move {Movimiento cancelado} compress {Compresión cancelada} delete {Eliminación cancelada} sync {Sincronización cancelada} trash {Movimiento al basurero cancelado} attributes {Cambio de atributos cancelado} other {Operación cancelada}}}}",
   "@fileOperations.transferProgress.canceledAlertTitle": {
     "sourceHash": "9bf2043"
@@ -211,6 +215,10 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "ee8a6b1"
   },
+  "fileOperations.cancelRollback.stayed": "Estos elementos se quedaron donde están:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "faeaf03"
+  },
   "fileOperations.cancelRollback.reason.drift.named": "{name} se quedó como está: cambió después de que Cmdr terminara de escribir ahí.",
   "@fileOperations.cancelRollback.reason.drift.named": {
     "sourceHash": "62ce66c"
@@ -250,6 +258,14 @@
   "fileOperations.cancelRollback.reason.failed.counted": "{count, plural, one {Cmdr no pudo revertir {countText} elemento. Puede que su unidad no esté conectada o sea de solo lectura.} many {Cmdr no pudo revertir {countText} elementos. Puede que su unidad no esté conectada o sea de solo lectura.} other {Cmdr no pudo revertir {countText} elementos. Puede que su unidad no esté conectada o sea de solo lectura.}}",
   "@fileOperations.cancelRollback.reason.failed.counted": {
     "sourceHash": "1b072fe"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} se quedó donde está: está en uso, quizá por otra app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "6c6443a"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} elemento se quedó donde está: está en uso, quizá por otra app.} many {{countText} elementos se quedaron donde están: están en uso, quizá por otra app.} other {{countText} elementos se quedaron donde están: están en uso, quizá por otra app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "9747143"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr no pudo eliminar {name}, una copia parcial que se quedó en el destino. Puedes borrarla sin problema, y Cmdr lo volverá a intentar la próxima vez que se conecte a ese lugar.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -430,5 +446,17 @@
   "fileOperations.attributes.failed.internal": "Cmdr no pudo leer los atributos de estos elementos. Inténtalo de nuevo.",
   "@fileOperations.attributes.failed.internal": {
     "sourceHash": "fffcb66"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la Papelera de reciclaje.} other {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán al basurero.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "df05546"
+  },
+  "fileOperations.compressMove.keptLeftOut": "Los originales se quedaron donde estaban: {count, plural, one {{countText} elemento no se pudo guardar en el archivo comprimido.} many {{countText} elementos no se pudieron guardar en el archivo comprimido.} other {{countText} elementos no se pudieron guardar en el archivo comprimido.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "c87ef76"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Los originales se quedaron donde estaban: Cmdr no pudo confirmar que el archivo comprimido esté a salvo en la unidad.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "ba99a48"
   }
 }

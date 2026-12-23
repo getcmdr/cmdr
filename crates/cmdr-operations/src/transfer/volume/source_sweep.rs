@@ -16,8 +16,9 @@
 //! - **Changed**: a carried file whose listing no longer matches its stamp, an
 //!   app saving over it after the walk listed it. The destination has the old
 //!   bytes.
-//! - **Skipped**: a child a merge conflict resolved to Skip. The user asked for
-//!   that, so it's not counted as news.
+//! - **Skipped**: a child a merge conflict resolved to Skip, or one with nothing to
+//!   copy (a broken link). Either was reported as skipped, so it's not counted as
+//!   news. A link to a folder stays with what was skipped behind it.
 //!
 //! ❌ Never go back to a recursive delete of the source (`remove_tree`): it acts
 //! on what is on disk NOW rather than on what this move carried. For the same
@@ -300,6 +301,12 @@ impl Sweep<'_> {
                     // A link the move carried goes as the link, ❌ never through it:
                     // on a backend whose listing follows links the walk copied what
                     // it points at, and that target is not the user's selection.
+                    // It stays while something it leads to was left out.
+                    Ok(EntryKind::Symlink)
+                        if self.ledger.carried(&path_app) && left_out_under(self.skipped, &path_app) =>
+                    {
+                        Ok(true)
+                    }
                     Ok(EntryKind::Symlink) if self.ledger.carried(&path_app) => self
                         .volume
                         .delete(&path_app)
@@ -528,7 +535,9 @@ async fn sweep_once(
     };
     match carried {
         CarriedSource::Folder(ledger) => match volume.entry_kind(source).await {
-            // A selected link the walk followed: the link goes, its target stays.
+            // A selected link the walk followed: the link goes, its target stays. The
+            // link stays too while something it leads to was left out.
+            Ok(EntryKind::Symlink) if left_out_under(skipped, source) => Ok(FolderLeftovers::default()),
             Ok(EntryKind::Symlink) => delete_top_level().await,
             Ok(_) | Err(VolumeError::NotFound(_)) => sweep_moved_folder(volume, source, ledger, skipped, locked).await,
             Err(e) => Err(e).at_source(source),
@@ -547,6 +556,12 @@ async fn sweep_once(
             }
         }
     }
+}
+
+/// Whether the walk left out anything it reached THROUGH `link`, a link to a folder:
+/// the destination hasn't got it, and the link is the person's way to it.
+fn left_out_under(skipped: &HashSet<AppPathBuf>, link: &AppPath) -> bool {
+    skipped.iter().any(|path| path.starts_with(link))
 }
 
 /// The stamp of one top-level source FILE, read right before its copy so a save

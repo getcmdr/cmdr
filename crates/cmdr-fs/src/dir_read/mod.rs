@@ -14,6 +14,8 @@
 //! anywhere in Cmdr: `clippy.toml`'s `disallowed-methods` refuses them. Rationale and the
 //! close contract: `crates/cmdr-fs/DETAILS.md` § "Reading a folder whose drive can leave".
 
+pub mod hidden_loops;
+mod hidden_loops_below;
 mod platform;
 mod walk;
 
@@ -25,16 +27,22 @@ mod tests;
 #[path = "walk_tests.rs"]
 mod walk_tests;
 
+#[cfg(test)]
+#[path = "walk_sizes_tests.rs"]
+mod walk_sizes_tests;
+
+use std::borrow::Cow;
 use std::ffi::{OsStr, OsString};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use crate::file_identity::{DeviceId, NodeStat};
 use crate::log_private::LogPrivate;
 use crate::os_error::OsErrorClass;
 
-pub use walk::{FilterEntry, Walk, WalkEntry, WalkError, walk};
+pub use walk::{FilterEntry, Walk, WalkEntry, WalkError, walk, walk_sizes};
 
 /// What a listed entry is, as the listing (or, where it couldn't say, an `lstat`) answers.
 /// A link is reported as the link, never its target.
@@ -100,12 +108,35 @@ pub fn read_dir<P: AsRef<Path>>(path: P) -> io::Result<ReadDir> {
     Ok(ReadDir::new(path, stream))
 }
 
+/// The spelling of `path` that opens the very item a listing named ([`crate::disk::openable`]), for
+/// a call that takes a path and can't refuse one: a path that has no such spelling (a relative one,
+/// which nothing lists) stays as given. What the caller keeps, compares, and hands on stays the
+/// plain path.
+pub fn as_listed(path: &Path) -> Cow<'_, Path> {
+    crate::disk::openable(path).unwrap_or(Cow::Borrowed(path))
+}
+
+/// `NodeStat::lstat` of the very item a listing named at `path`, as every by-path read here is.
+pub fn lstat_listed(path: &Path) -> io::Result<NodeStat> {
+    NodeStat::lstat(path)
+}
+
 /// Removes `path` and everything under it, like `std::fs::remove_dir_all`: a link at `path`
 /// is removed itself, a link inside is never followed, and a child that vanished meanwhile is
 /// fine. On macOS and Linux it walks by descriptor, so a folder swapped for a link mid-delete
 /// can't redirect it (CVE-2022-21658, which `std` closed the same way).
+///
+/// # Errors
+///
+/// `OsErrorClass::LinkLoop`, with nothing removed, for a tree holding a link back up its own
+/// path that its mount calls a folder ([`hidden_loops`]): followed, it would take what's
+/// beside `path`. Only a mount whose listings may hide links is walked first.
 pub fn remove_dir_all<P: AsRef<Path>>(path: P) -> io::Result<()> {
-    platform::remove_dir_all(path.as_ref())
+    let path = path.as_ref();
+    if hidden_loops_below::holds_a_hidden_link_back_up(path)? {
+        return Err(hidden_loops::too_deep_error());
+    }
+    platform::remove_dir_all(path)
 }
 
 /// [`read_dir`] with a chosen close, so a test can make the OS refuse it.
@@ -164,6 +195,14 @@ impl Drop for ReadDir {
     }
 }
 
+impl ReadDir {
+    /// The device the listed folder is on, off its open descriptor. `None` where the OS lists
+    /// a folder without one.
+    fn device(&self) -> Option<DeviceId> {
+        self.stream.device()
+    }
+}
+
 impl fmt::Debug for ReadDir {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("ReadDir")
@@ -206,9 +245,13 @@ impl DirEntry {
 
     /// What it is. Free where the listing said; an `lstat` where it didn't.
     pub fn file_type(&self) -> io::Result<FileType> {
+        #[cfg(any(test, feature = "testing"))]
+        if let Some(kind) = hidden_loops::played::listed_kind(&self.path()) {
+            return Ok(kind);
+        }
         match self.raw.kind {
             Some(kind) => Ok(FileType(kind)),
-            None => Ok(std::fs::symlink_metadata(self.path())?.file_type().into()),
+            None => Ok(crate::disk::symlink_metadata(self.path())?.file_type().into()),
         }
     }
 

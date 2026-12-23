@@ -1,10 +1,193 @@
-//! The Windows write probe against real NTFS: what it allows, what it refuses, and
-//! the sharing violation it can't read as either. And the read-only attribute as
+//! The Windows write probe against real NTFS: what it allows, what it refuses (a folder
+//! whose DACL denies new files, with the backup and restore privileges enabled or not),
+//! and what it can't read as either, like a sharing violation. And the read-only attribute as
 //! Locked: what a permanent delete and an Overwrite do with it.
 
 use std::os::windows::fs::OpenOptionsExt;
+use std::path::Path;
+use std::process::{Command, Stdio};
 
 use super::{WriteProbe, write_probe};
+
+/// Everyone, whatever Windows' display language calls it.
+const EVERYONE: &str = "*S-1-1-0";
+
+fn icacls(path: &Path, args: &[&str]) {
+    let status = Command::new("icacls")
+        .arg(path)
+        .args(args)
+        .stdout(Stdio::null())
+        .status()
+        .expect("run icacls");
+    assert!(status.success(), "icacls {} {args:?}", path.display());
+}
+
+/// Takes away everyone's right to add a file to `folder`, this process's too.
+fn deny_new_files(folder: &Path) {
+    icacls(folder, &["/deny", &format!("{EVERYONE}:(WD)")]);
+}
+
+fn junction(link: &Path, target: &Path) {
+    let made = Command::new("cmd")
+        .args(["/C", "mklink", "/J"])
+        .arg(link)
+        .arg(target)
+        .output()
+        .is_ok_and(|out| out.status.success());
+    assert!(made, "mklink /J {}", link.display());
+}
+
+/// Turns off every privilege this process's token holds, as a normal desktop session has
+/// them: GitHub's hosted runner starts with the backup and restore ones enabled, and an
+/// open with backup semantics then gets past any DACL. For the process's whole life,
+/// which nextest makes one test.
+fn drop_privileges() {
+    use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+    use windows_sys::Win32::Security::{AdjustTokenPrivileges, TOKEN_ADJUST_PRIVILEGES};
+    use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+
+    let mut token: HANDLE = std::ptr::null_mut();
+    // SAFETY: the pseudo handle needs no closing; `token` receives a handle closed below.
+    let opened = unsafe { OpenProcessToken(GetCurrentProcess(), TOKEN_ADJUST_PRIVILEGES, &raw mut token) };
+    assert_ne!(opened, 0, "{}", std::io::Error::last_os_error());
+    // SAFETY: `token` is open with the right this asks for; "disable all" reads no other argument.
+    let adjusted = unsafe {
+        AdjustTokenPrivileges(
+            token,
+            1,
+            std::ptr::null(),
+            0,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+        )
+    };
+    // SAFETY: `token` is ours and nothing uses it after this.
+    unsafe { CloseHandle(token) };
+    assert_ne!(adjusted, 0, "{}", std::io::Error::last_os_error());
+}
+
+/// #1377: with the backup and restore privileges enabled (a service, an elevated CI
+/// runner), an open with backup semantics is granted whatever the DACL says, so the probe
+/// said Allowed for a folder the copy's own creates then couldn't write.
+#[test]
+fn a_folder_whose_dacl_denies_new_files_is_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("denied");
+    std::fs::create_dir(&folder).unwrap();
+    deny_new_files(&folder);
+
+    let created = std::fs::File::create(folder.join("new.txt"));
+    let probe = write_probe(&folder);
+    let preflight = crate::validation::validate_destination_writable(&folder);
+    let named = crate::validation::refusing_folder(&folder.join("new.txt"));
+    icacls(&folder, &["/remove:d", EVERYONE]);
+    let after = write_probe(&folder);
+
+    assert_eq!(
+        created.err().and_then(|e| e.raw_os_error()),
+        Some(5),
+        "the write the probe speaks for is refused"
+    );
+    assert_eq!(probe, WriteProbe::Refused(5), "ERROR_ACCESS_DENIED");
+    assert!(
+        matches!(
+            preflight,
+            Err(crate::types::WriteOperationError::PermissionDenied { .. })
+        ),
+        "{preflight:?}"
+    );
+    assert_eq!(named, Some(crate::wire_paths::engine_text(&folder)));
+    assert_eq!(after, WriteProbe::Allowed, "the refusal was the DACL's");
+}
+
+/// The same folder in a normal desktop session, whose token holds the privileges disabled.
+#[test]
+fn a_denied_folder_is_refused_without_the_privileges_too() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("denied");
+    std::fs::create_dir(&folder).unwrap();
+    deny_new_files(&folder);
+    drop_privileges();
+
+    let denied = write_probe(&folder);
+    icacls(&folder, &["/remove:d", EVERYONE]);
+
+    assert_eq!(denied, WriteProbe::Refused(5));
+    assert_eq!(write_probe(&folder), WriteProbe::Allowed);
+}
+
+/// A drop box: everyone may add a file, and nothing else. Opening the folder itself asks
+/// for more than that (`CreateFileW` always adds `SYNCHRONIZE`), so a refused open is no
+/// proof a write would be.
+#[test]
+fn a_folder_that_only_takes_new_files_is_never_refused() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("drop_box");
+    std::fs::create_dir(&folder).unwrap();
+    // `X`: with its privileges off, this process needs it to reach the new file by path.
+    icacls(&folder, &["/inheritance:r", "/grant:r", &format!("{EVERYONE}:(WD,X)")]);
+    drop_privileges();
+
+    let probe = write_probe(&folder);
+    let created = std::fs::File::create(folder.join("new.txt"));
+    icacls(&folder, &["/reset"]);
+
+    assert!(created.is_ok(), "the folder takes a new file: {created:?}");
+    assert!(!matches!(probe, WriteProbe::Refused(_)), "{probe:?}");
+}
+
+/// A write through a link lands in the target, so the target's DACL answers, ❌ never the
+/// link's own.
+#[test]
+fn a_folder_link_answers_for_its_target() {
+    let dir = tempfile::tempdir().unwrap();
+    let denied = dir.path().join("denied");
+    let open = dir.path().join("open");
+    std::fs::create_dir(&denied).unwrap();
+    std::fs::create_dir(&open).unwrap();
+    let to_denied = dir.path().join("to_denied");
+    let to_open = dir.path().join("to_open");
+    junction(&to_denied, &denied);
+    junction(&to_open, &open);
+    deny_new_files(&denied);
+    icacls(&to_open, &["/deny", &format!("{EVERYONE}:(WD)"), "/L"]);
+
+    let refused = write_probe(&to_denied);
+    let allowed = write_probe(&to_open);
+    let created = std::fs::File::create(to_open.join("new.txt"));
+    icacls(&denied, &["/remove:d", EVERYONE]);
+
+    assert_eq!(refused, WriteProbe::Refused(5), "to the denied folder: {refused:?}");
+    assert!(created.is_ok(), "{created:?}");
+    assert_eq!(allowed, WriteProbe::Allowed, "to the open folder: {allowed:?}");
+}
+
+/// A filesystem or redirector that doesn't do the probe's open says nothing about a write, so it
+/// can't block one; a refusal, a read-only disk, and a path that's gone still do.
+#[test]
+fn an_open_the_filesystem_doesnt_do_is_no_refusal() {
+    use windows_sys::Win32::Foundation::{
+        ERROR_ACCESS_DENIED, ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_PATH_NOT_FOUND, ERROR_WRITE_PROTECT,
+    };
+    for code in [ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED] {
+        assert!(super::says_nothing(code), "{code}");
+    }
+    for code in [ERROR_ACCESS_DENIED, ERROR_WRITE_PROTECT, ERROR_PATH_NOT_FOUND] {
+        assert!(!super::says_nothing(code), "{code}");
+    }
+}
+
+/// Explorer marks a customized folder read-only, and NTFS doesn't enforce it.
+#[test]
+fn a_customized_folder_takes_writes() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("customized");
+    std::fs::create_dir(&folder).unwrap();
+    set_read_only(&folder, true);
+    let probe = write_probe(&folder);
+    set_read_only(&folder, false);
+    assert_eq!(probe, WriteProbe::Allowed);
+}
 
 #[test]
 fn a_fresh_folder_and_a_file_in_it_take_writes() {
@@ -68,7 +251,7 @@ fn a_folder_past_max_path_is_probed_whole() {
     assert_eq!(write_probe(&deep), WriteProbe::Allowed);
 }
 
-fn set_read_only(path: &std::path::Path, read_only: bool) {
+fn set_read_only(path: &Path, read_only: bool) {
     let mut permissions = std::fs::metadata(path).unwrap().permissions();
     #[allow(
         clippy::permissions_set_readonly_false,

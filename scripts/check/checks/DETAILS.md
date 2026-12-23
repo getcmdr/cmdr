@@ -18,13 +18,13 @@ recipe for adding one is § "Adding a new check". Only the layout rules live her
   `{app}-{name}-{part}.go`, each with its own test file: `desktop-rust-cfg-gate-manifest.go` reads the manifests.
 - **An allowlist is a sibling JSON named `<check>-allowlist.json`**, and it's NEVER hand-edited: the owning check
   shrink-wraps it on local runs, so you run the check and commit its rewrite (§ "Allowlist consent"). The shared
-  staleness policy, and why it lives inside each check rather than a meta-check, is § "Allowlist shrink-wrap". Nineteen
-  exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no § of their
-  own (both are exempt-with-reason lists whose checks FAIL on a dead or redundant entry rather than auto-removing it).
-  `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own answer, cached so
-  the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`, the hand-kept
-  credit list `third-party-notices` merges into its outputs; its loader and validator live in `third-party-vendored.go`
-  (§ "Vendored credits").
+  staleness policy, and why it lives inside each check rather than a meta-check, is § "Allowlist shrink-wrap".
+  Twenty-one exist today; `a11y-coverage-allowlist.json` and `ui-primitive-coverage-allowlist.json` are the two with no
+  § of their own (both are exempt-with-reason lists whose checks FAIL on a dead or redundant entry rather than
+  auto-removing it). `macos-availability-selectors.json` is a sibling JSON that isn't an allowlist: it's the SDK's own
+  answer, cached so the Linux CI lanes can enforce it (§ "macOS availability"). Neither is `third-party-vendored.json`,
+  the hand-kept credit list `third-party-notices` merges into its outputs; its loader and validator live in
+  `third-party-vendored.go` (§ "Vendored credits").
 - **Not every file here is a registry check.** `e2e-durations.go` is embedded in the two E2E checks (§ "E2E test
   duration flagger" has the why), `docs_graph.go` is a shared library behind both `docs-reachable` and the
   `--docs-graph` renderer in `../docs_graph_render.go`, and three files carve the Playwright lane into stages so
@@ -1250,8 +1250,9 @@ Who may change an allowlist, and when. The short form is in `AGENTS.md` § Hard 
   when that's a genuine architectural win, bump otherwise. Every entry carries a `reason` for that call, or
   `TODO: <why it should be split, and how>` when the bump shouldn't stay; the commit says which.
 - **Every other allowlist needs David's explicit consent to loosen**: a new entry, a raised number, a new `exempt`. That
-  covers `module-cycles`, the coverage allowlist, the E2E duration allowlist, and the error-level `docs-reachable` /
-  `desktop-i18n-doc-citations` (connect the orphan, or repoint the citation).
+  covers `module-cycles`, `module-pairs` (following a module's rename there isn't loosening), the coverage allowlist,
+  the E2E duration allowlist, and the error-level `docs-reachable` / `desktop-i18n-doc-citations` (connect the orphan,
+  or repoint the citation).
 - **Three carve-outs**: an i18n `decisionsBytes` budget rises when new rulings need room (distill first);
   `invariant-density` is mothballed (no lane runs it, its allowlist is hand-bumpable); an `index-crate-isolation`
   ceiling rises when the lead agent (the session that spawned the work, or a solo session) judges the wider surface
@@ -1332,11 +1333,19 @@ built by tmp-dir + atomic rename, so sharing is the point and a torn read is str
 copies would cost 170 MB each and buy nothing. Each `stacklease` lease dir is machine-wide for the same kind of reason.
 
 Reports, logs, and recordings deliberately OUTLIVE their run (they're what a post-mortem reads), so age collects them
-instead: `sweepStaleCheckArtifacts` runs at the start of both E2E lanes and of `svelte-tests`, and removes run-scoped
-leftovers older than a week. The patterns are narrow on purpose — `tmp-sweep.go` must never match
+instead: `sweepStaleCheckArtifacts` runs at the start of both E2E lanes, `svelte-tests`, and `rust-tests`, and removes
+run-scoped leftovers older than a week. The patterns are narrow on purpose — `tmp-sweep.go` must never match
 `cmdr-e2e-fixtures-cache` or a hand-made `cmdr-e2e-data-<name>`, and `TestE2EArtifactIsSweepable` pins both directions.
 It covers the Vitest lanes' saved transcripts (`cmdr-vitest-<pid>-<random>.log`) too, which is why the name says "check"
-rather than "E2E".
+rather than "E2E", and, as a backstop for killed runs, the scratch that tests normally remove themselves. ❌ No pattern
+over every `TestDir`: `cmdr_<label>_<random>` is also the shape of a person's `cmdr_photos_backup`. For the same reason
+a named label whose last six characters read as a word or a date stays, and so does anything another account owns.
+
+New leaks are `temp-leftovers.go`'s: in CI, `rust-tests` and `svelte-tests` list the temp folder before and after a
+passing run and warn about test scratch that appeared. Only on a CI machine the job has to itself: on a laptop another
+worktree's live fixtures look the same, and so do another job's on the M1, whose four slots run as one user. ❌ Don't
+give a run a private `TMPDIR` instead: the longer path pushes Unix socket fixtures past the OS's limit (108 bytes on
+Linux, 104 on macOS; `app-death.test.ts` fails with `EINVAL`, 2026-12-23).
 
 `TestPlanShardsSharesNothingBetweenConcurrentRuns` pins the whole rule against two plans from different pids that share
 a timestamp.
@@ -2284,6 +2293,66 @@ crates, holding **16 tangles** at 14 homes.
 - `cmdr-archive`: `read` at 4 (`extract, index, sevenz, tar`). `cmdr-fs`: `volume` at 2 (`friendly_error, types`), from
   a raw component of 8. `cmdr-smb`: **none** — its raw five-module component is all parent ↔ child.
 
+## Two-way module pairs
+
+`desktop-rust-module-pairs` (`IsFast`, app tree only) stops two top-level modules of the app crate from starting to use
+each other. Two modules in such a pair can't be put in layers, understood apart, or moved to a crate without the other.
+The pairs that already exist sit in `module-pairs-allowlist.json`; anything else fails, and the message lists every
+reference on the thinner side, which is the one to cut.
+
+`pnpm check --module-map` prints the whole map: per module, what it uses and what uses it, with reference counts, then
+the pairs, then the circles. It's the raw material for choosing the app crate's layers (#2051), and it proposes none.
+
+**Decision: a source scan, not `module-cycles`' graph.** Why: `module-cycles` works on the finest modules, where `a::x`
+using `b::y` and `b::z` using `a::w` is no circle, so it reports no tangle in the app crate while dozens of pairs exist.
+Its tool also needs an install and about a minute, sees one platform at a time, and draws no edge for an inline
+`crate::a::f()` (§ "The six traps", 6). The scan takes about 0.4 s cold on a four-core Linux VM and 0.2 s on an M1 Max
+(1,373 files, 2026-12-23).
+
+**What counts as a use** (`desktop-rust-module-pairs-graph.go`): any path that starts at the crate root, whether spelled
+`crate::`, `$crate::`, or enough `super::`s, in a `use`, inline, in a `{…}` group, or in an attribute string
+(`#[serde(with = "crate::a::wire")]`). Two kinds of name live at the root while a module defines them, and count for
+that module: a `#[macro_export]` macro (`log_error!`) and whatever `lib.rs` re-exports (`pub use b::Thing;`). `lib.rs`
+isn't a module, so what it wires up is no edge.
+
+So a first `log_error!` in a module that `error_reporter` uses (`settings`, `short_id`, …) is a new pair, while
+`log-error-macro` refuses `log::error!` there. Return the failure to a caller above and log it there, the way the
+extracted crates do.
+
+**Test-only code is out.** Tests reach across modules on purpose. The scan follows the `mod` tree from `lib.rs`, so a
+`#[cfg(test)] mod` takes its whole subtree out; inside a file, whatever a test-only gate decorates is skipped, down to a
+single `use` or field. The gate decides, never the file name, and `any(test, …)` counts as production.
+
+**Platform-only and feature-gated code is in**, for every platform on every host. Why: evaluating an OS cfg would give
+macOS and Linux different lists, and a pair that only macOS compiles ties the two modules just the same. The price is
+that a pair can have one direction on macOS and the other on Linux. The E2E features count for the same reason, and cost
+nothing: leaving `playwright-e2e`, `virtual-mtp`, and `smb-e2e` code out gives the same list (2026-12-23).
+
+**Decision: the list holds names, not counts, and no `reason` per entry.** Why: names, so a new pair can't take a cut
+one's place; no counts, since they move with ordinary work; no reasons, since nothing may be added, so the `$comment`
+says it once for all. Adding one needs David's OK (§ "Allowlist consent").
+
+**A pair that's gone**: a green local run drops it, and CI warns, as with every self-shrinking list here (§ "Allowlist
+shrink-wrap"). A failing run leaves the list alone, because of renames.
+
+**Renaming a module that's in a pair** makes the pair look new. The failure names the module that's gone; rename it in
+the list by hand, which needs no OK, since the list doesn't grow.
+
+**Refreshing the list** after a merge: run `pnpm check module-pairs`. ❌ Don't rebuild the list from the map, which
+would accept whatever your branch added. A pair it reports as new is your branch's to cut, unless `main` has it too
+(`pnpm check --module-map` there): then it slipped past a `main` that didn't run this check yet, so add it, and say in
+the commit where it came from.
+
+**What the scan can't follow fails the run**: a `mod` line whose file can't be found, a glob or an alias of the crate
+root (`use crate::*`, `use crate as app`, `use super::*` in a top-level module's own file), and a glob over a module in
+`lib.rs`. **Why**: a hole in the map would read as pairs gone, and a local run would drop them from the list.
+
+**Blind spots**, all absent from the app crate on 2026-12-23: a path a macro assembles from pieces, a plain
+`macro_rules!` that a `#[macro_use] mod` in `lib.rs` hands to later modules, code pulled in with `include!`, and, inside
+a test-gated field's value, a bare `<` comparison (it reads as an opening generic, so the gate runs on to the block's
+end). The whole map was compared that day with one from `syn`, a real Rust parser: the same 3,805 lines, no more and no
+fewer.
+
 ## Fixture lane coverage
 
 `desktop-fixture-lane-coverage` (`IsFast`, error-level) stops a Docker-gated test from sitting in the tree looking like
@@ -2603,12 +2672,13 @@ Checks by app and tech:
   yet declared for Windows, natively on a Windows host or for `CMDR_WINDOWS_BREAKS_TARGET` elsewhere, written to
   `summary.md` and `errors.md`; it never fails on a break; `docs/tooling/ci.md` § Windows lane), tools-module-boundary
   (`mcp` imports no `agent`, `tools` imports no `mcp`, and `tools` imports only the `agent` modules on its list),
-  rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift Finder extension through
-  `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI nightly; clippy with
-  `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't rot),
-  clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private target
-  dir, the E2E builds' feature set, run by name), rustdoc (`cargo doc --all-features --document-private-items` over
-  every first-party member, with every doc lint in `rustdocDeniedLints` denied and any leftover warning failing the
+  module-pairs (no two top-level modules of the app crate start using each other, on a shrink-only list of the pairs
+  that do; § "Two-way module pairs"), rustfmt, clippy, finder-extension-compile (macOS only: both slices of the Swift
+  Finder extension through `build.sh compile`, in the macOS lane), clippy-mimalloc (pre-release lane, macOS only, CI
+  nightly; clippy with `cmdr/mimalloc` in a private target dir, so the global-allocator path macOS doesn't ship can't
+  rot), clippy-e2e-features (slow, local: `-p cmdr` with `virtual-mtp`, `smb-e2e`, and `playwright-e2e` in a private
+  target dir, the E2E builds' feature set, run by name), rustdoc (`cargo doc --all-features --document-private-items`
+  over every first-party member, with every doc lint in `rustdocDeniedLints` denied and any leftover warning failing the
   check too; the vendored fork is skipped because `--all-features` turns on two mutually exclusive arms there; a
   branch-scoped run documents its own crates, § "Rustdoc in a branch-scoped run"), cargo-deny, cargo-machete,
   cargo-udeps (CI-only), fuzz (CI-only and slow: every target in `fuzz/` for `CMDR_FUZZ_SECONDS`, default 60,
@@ -2652,14 +2722,14 @@ Checks by app and tech:
   fails). ❗ It can't see a path built as text (`PathBuf::from(format!("{dir}/{name}"))`), a `components()` rebuild, a
   `.push(` onto a `PathBuf` with another name (`path`, `p`), a join split from its `Result` handler by a `let`, or an
   `extend` of names; `crates/cmdr-fs/DETAILS.md` § "App paths"), app-path-native-crossing (counts, per production Rust
-  file, each call of an app-path native door: `.to_native(`, `.to_native_plain(`, `.to_native_row(`, `.native_if_any(`,
-  `from_native(`, `from_native_row(`; not `from_native_os`, `from_native_units`, `from_native_text`, or
-  `from_native_unicode`, which are other doors; test files, `/testing/`, `test_support`, comments, and
-  `crates/cmdr-fs/src/app_path/`, where the doors are defined, are skipped. The app path crosses to the OS only at named
-  doors, so a new crossing is a reviewed decision: `app-path-native-crossing-allowlist.json` is a strict shrink-wrapping
-  ratchet (a local run lowers an entry to the current count and drops a file at zero; CI only reports), a file over its
-  count fails naming the sites, and raising or adding one needs David's OK, `§ "Allowlist consent"`. No opt-out
-  directive; cross at an existing door instead), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a
+  file, each call of an app-path native door: `.to_native(`, `.to_native_plain(`, `.to_native_reported(`,
+  `.to_native_row(`, `.native_if_any(`, `from_native(`, `from_native_row(`; not `from_native_os`, `from_native_units`,
+  `from_native_text`, or `from_native_unicode`, which are other doors; test files, `/testing/`, `test_support`,
+  comments, and `crates/cmdr-fs/src/app_path/`, where the doors are defined, are skipped. The app path crosses to the OS
+  only at named doors, so a new crossing is a reviewed decision: `app-path-native-crossing-allowlist.json` is a strict
+  shrink-wrapping ratchet (a local run lowers an entry to the current count and drops a file at zero; CI only reports),
+  a file over its count fails naming the sites, and raising or adding one needs David's OK, `§ "Allowlist consent"`. No
+  opt-out directive; cross at an existing door instead), platform-cfg-placement (negated OS cfgs, and OS cfgs outside a
   `platform/` seam, on a per-file ratchet; § "Platform cfg placement"), os-test-gate-reason (an OS-gated test file or
   test module with no reason comment, on a shrink-only allowlist; § "OS-gated tests say why"), log-private-values (an
   unmarked path, name, or identity in a log macro, strict with no allowlist, and a marked value made into a `String`; §
@@ -2756,34 +2826,35 @@ doubles as production code.
   dialogs gallery, and every row names a registered id), btn-restyle, typography (hand-rolled `font-size` /
   `font-weight` / `--color-text-*` in a component, which takes a `.type-*` class instead; opt-out
   `/* allowed-typography: <reason> */`), focus-ring (a component's own `outline` ring, or `outline: none` with no
-  replacement indicator; opt-out `/* allowed-focus-ring: <reason> */`), bare-poll, key-cancelable (every E2E
-  `KeyboardEvent` init is `cancelable`, itself or through `keyEventInit`; #1426), ipc-unused (every `tauri-commands`
-  wrapper and `commands.*` binding has a caller; § "IPC dead code"), e2e-stale-selector (ERROR; a Playwright selector
-  naming a class or `data-*` attribute that appears nowhere in `apps/desktop/src`, see § "E2E stale selectors"),
-  svelte-check (tsrs via `--tsgo`; § "svelte-check runs on TS 7 with a TS 6 backstop"), svelte-check-ts6 (CI-only TS 6
-  backstop), svelte-tests-related (named only, not in CI: `vitest related` over what the branch changed against
-  `origin/main`, committed or not, for an agent to run beside `--fast`; the full `svelte-tests` stays the gate),
-  import-cycles, jscpd (the frontend clone list, TypeScript and Svelte), message-keys-fresh (regenerate-and-diff
-  `keys.gen.ts` from the message catalogs), message-key-naming (the `area.feature.leaf` shape + known-area first
-  segment), message-keys-unused (catalog keys never referenced in `src/` or `src-tauri/src/`; error-level, with a closed
-  dynamic-prefix allowlist for runtime-built keys; one Aho-Corasick pass per file, so both message-key lanes are fast),
-  message-screenshots-fresh (ERROR on a structural break: a representative rule reaching no catalog key, or a rule or
-  `@key.screenshot` naming an image the committed capture report lacks; warns on stale couplings and on a rule every key
-  of which has its own capture; runs the coupler's `--check` and maps its exit code, reads no PNGs; a warn prints the
-  coupler's one-line summary, which also counts report keys the catalogs dropped, and saves the lists as `Details`. Not
-  an auto-fixer on purpose: `pnpm i18n:couple` is deterministic, but after a key rename it would clear the renamed key's
-  still-truthful screenshot, which the warn exists to spare until the next capture), i18n-catalogs
-  (`desktop-i18n-catalogs`, `IsFast`, ~8 s single-pass Node run of `apps/desktop/scripts/i18n-check-catalogs.ts` over
-  one shared catalog/AST/termbase load; runs in the light lane's `i18n` gated section because `docs/i18n/**` sits
-  outside the `svelte` filter, combining all 12 catalog checks: `parity` [ERROR on `{placeholder}`/`<tag>` or raw
-  `{token}` mismatch], `icu` [ERROR on invalid ICU or raw `''` escaping across all catalogs including `en`],
-  `platform-select` [ERROR on non-canonical `{platform, select, ...}` blocks or mismatched branch sets across all
-  catalogs including `en`], `plural` [ERROR on missing CLDR plural categories per platform branch], `aria-label` [ERROR
-  when a translated `fooAria` stops containing its visible `foo` label under WCAG 2.5.3], `coverage` [ERROR in `--ci`
-  and WARN locally on missing/identical/sourceTextOnly/untranslatedPlatformBranches for full locales or
-  redundant/unknown keys on overlays, plus WARN on `englishBranches`], `stale` [WARN in normal dev and `--ci`, escalated
-  to ERROR under `CMDR_I18N_STALE_STRICT=1` in `scripts/release.sh` when `@key.sourceHash` drifts], `termbase` [ERROR on
-  schema errors in `docs/i18n/concepts.json` or `<tag>/terms.json`, WARN past ratchet-down baselines in
+  replacement indicator, a glow alone included; opt-out `/* allowed-focus-ring: <reason> */`; or a focus cue in the raw
+  `--color-accent`, `.css` files too, no opt-out), bare-poll, key-cancelable (every E2E `KeyboardEvent` init is
+  `cancelable`, itself or through `keyEventInit`; #1426), ipc-unused (every `tauri-commands` wrapper and `commands.*`
+  binding has a caller; § "IPC dead code"), e2e-stale-selector (ERROR; a Playwright selector naming a class or `data-*`
+  attribute that appears nowhere in `apps/desktop/src`, see § "E2E stale selectors"), svelte-check (tsrs via `--tsgo`; §
+  "svelte-check runs on TS 7 with a TS 6 backstop"), svelte-check-ts6 (CI-only TS 6 backstop), svelte-tests-related
+  (named only, not in CI: `vitest related` over what the branch changed against `origin/main`, committed or not, for an
+  agent to run beside `--fast`; the full `svelte-tests` stays the gate), import-cycles, jscpd (the frontend clone list,
+  TypeScript and Svelte), message-keys-fresh (regenerate-and-diff `keys.gen.ts` from the message catalogs),
+  message-key-naming (the `area.feature.leaf` shape + known-area first segment), message-keys-unused (catalog keys never
+  referenced in `src/` or `src-tauri/src/`; error-level, with a closed dynamic-prefix allowlist for runtime-built keys;
+  one Aho-Corasick pass per file, so both message-key lanes are fast), message-screenshots-fresh (ERROR on a structural
+  break: a representative rule reaching no catalog key, or a rule or `@key.screenshot` naming an image the committed
+  capture report lacks; warns on stale couplings and on a rule every key of which has its own capture; runs the
+  coupler's `--check` and maps its exit code, reads no PNGs; a warn prints the coupler's one-line summary, which also
+  counts report keys the catalogs dropped, and saves the lists as `Details`. Not an auto-fixer on purpose:
+  `pnpm i18n:couple` is deterministic, but after a key rename it would clear the renamed key's still-truthful
+  screenshot, which the warn exists to spare until the next capture), i18n-catalogs (`desktop-i18n-catalogs`, `IsFast`,
+  ~8 s single-pass Node run of `apps/desktop/scripts/i18n-check-catalogs.ts` over one shared catalog/AST/termbase load;
+  runs in the light lane's `i18n` gated section because `docs/i18n/**` sits outside the `svelte` filter, combining all
+  12 catalog checks: `parity` [ERROR on `{placeholder}`/`<tag>` or raw `{token}` mismatch], `icu` [ERROR on invalid ICU
+  or raw `''` escaping across all catalogs including `en`], `platform-select` [ERROR on non-canonical
+  `{platform, select, ...}` blocks or mismatched branch sets across all catalogs including `en`], `plural` [ERROR on
+  missing CLDR plural categories per platform branch], `aria-label` [ERROR when a translated `fooAria` stops containing
+  its visible `foo` label under WCAG 2.5.3], `coverage` [ERROR in `--ci` and WARN locally on
+  missing/identical/sourceTextOnly/untranslatedPlatformBranches for full locales or redundant/unknown keys on overlays,
+  plus WARN on `englishBranches`], `stale` [WARN in normal dev and `--ci`, escalated to ERROR under
+  `CMDR_I18N_STALE_STRICT=1` in `scripts/release.sh` when `@key.sourceHash` drifts], `termbase` [ERROR on schema errors
+  in `docs/i18n/concepts.json` or `<tag>/terms.json`, WARN past ratchet-down baselines in
   `apps/desktop/scripts/i18n-termbase-baseline.json`], `mechanics` [ERROR on schema errors in
   `docs/i18n/<tag>/mechanics.json`, WARN past ratchet-down baselines in
   `apps/desktop/scripts/i18n-mechanics-baseline.json`; `--adopt-mechanics <tag>` records a new locale once],

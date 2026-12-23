@@ -11,12 +11,14 @@ use std::sync::Arc;
 
 use crate::event_sinks::OperationEventSink;
 use crate::state::{OperationIntent, WriteOperationState};
-use crate::types::{SourceItemOutcome, WriteOperationError};
+use crate::types::WriteOperationError;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_operation_log::types::SkipReason;
 
 use super::{
     ConflictDecision, ConflictDecisionInput, DriverConfig, FetchFut, NameAtDest, PostLoopIntent, ResolveFut,
-    TransferContext, TransferFut, TransferLoopOutcome, TransferOutcome, emit_progress_and_status, emit_source_outcome,
+    SourceLeaves, SourceVerdict, TransferContext, TransferFut, TransferLoopOutcome, TransferOutcome,
+    emit_progress_and_status, emit_source_outcome,
 };
 
 /// Async serial driver for volume operations.
@@ -73,8 +75,7 @@ pub(in crate::transfer) async fn drive_transfer_serial_async<DestMetaFetcher, Co
     dest_root: &AppPath,
     total_files: usize,
     total_bytes: u64,
-    bulk_skip_files: usize,
-    bulk_skip_bytes: u64,
+    bulk_skipped: SourceLeaves,
     pre_skip_paths: &HashSet<AppPathBuf>,
     config: &DriverConfig,
     mut dest_meta_fetcher: DestMetaFetcher,
@@ -97,15 +98,17 @@ where
     let tree = state.transfer_tree.reporter();
     // The tree keys the source by the app path the scan recorded; the event keeps its
     // `std::path` spelling.
-    let skipped_whole = |source: &AppPath| {
+    let skipped_whole = |source: &AppPath, reason: Option<SkipReason>| {
         // Before the skip's own tick goes out, so it already drops the
         // estimate a skipped file of unknown length held up.
         if let Some(ledger) = &config.skip_ledger {
             ledger.source_ended(source);
         }
         tree.skip_whole(tree.source(source));
+        state.skip_counts.note(reason, 1);
+        state.skip_counts.note_source(source);
         if config.report_source_outcomes {
-            emit_source_outcome(events, operation_id, source, SourceItemOutcome::Skipped, false);
+            emit_source_outcome(events, operation_id, source, SourceVerdict::Skipped(reason), false);
         }
     };
     // A cancel decided nothing about the source in hand, so it gets no verdict.
@@ -117,7 +120,7 @@ where
             WriteOperationError::Cancelled { .. } | WriteOperationError::SourceNotRemoved { .. }
         );
         if config.report_source_outcomes && failed_the_item {
-            emit_source_outcome(events, operation_id, source, SourceItemOutcome::Failed, false);
+            emit_source_outcome(events, operation_id, source, SourceVerdict::Failed, false);
         }
     };
 
@@ -126,14 +129,17 @@ where
     // and sent in the ledger's order; otherwise the driver's own counts go out.
     let tick_skipped = |last_progress_time: &mut Instant,
                         source: &AppPath,
-                        bytes_accounted: u64,
+                        leaves: SourceLeaves,
                         files_done: usize,
                         bytes_done: u64| {
         let credited = config
             .skip_ledger
             .as_ref()
-            .map(|ledger| (ledger, ledger.credit_skipped_source(bytes_accounted)));
-        if crate::rt::since(*last_progress_time) < state.progress_interval {
+            .map(|ledger| (ledger, ledger.credit_skipped_source(leaves)));
+        let fills_the_bars = credited
+            .as_ref()
+            .is_some_and(|(ledger, snapshot)| ledger.fills_the_bars(leaves, snapshot));
+        if !fills_the_bars && crate::rt::since(*last_progress_time) < state.progress_interval {
             return;
         }
         *last_progress_time = crate::rt::now();
@@ -157,21 +163,22 @@ where
 
     // ---- Pre-known-conflicts bulk-skip prelude. ----
     for source in sources.iter().filter(|source| pre_skip_paths.contains(*source)) {
-        skipped_whole(source);
+        skipped_whole(source, None);
     }
-    if bulk_skip_files > 0 {
-        files_done += bulk_skip_files;
-        bytes_done += bulk_skip_bytes;
-        files_skipped += bulk_skip_files;
-        bytes_skipped += bulk_skip_bytes;
+    let bulk_skipped_sources = sources.iter().filter(|source| pre_skip_paths.contains(*source)).count();
+    if bulk_skipped_sources > 0 {
+        files_done += bulk_skipped.files;
+        bytes_done += bulk_skipped.bytes;
+        files_skipped += bulk_skipped_sources;
+        bytes_skipped += bulk_skipped.bytes;
         log::info!(
             "drive_transfer_serial_async: bulk-skipping {} files ({} bytes) before main iteration",
-            bulk_skip_files,
-            bulk_skip_bytes
+            bulk_skipped.files,
+            bulk_skipped.bytes
         );
         // Tell the estimator: bulk-skip credit is past work, not throughput.
         // See `drive_transfer_serial_sync` for the rationale.
-        state.note_skipped(bulk_skip_files, bulk_skip_bytes);
+        state.note_skipped(bulk_skipped.files, bulk_skipped.bytes);
         emit_progress_and_status(
             events,
             state,
@@ -245,20 +252,14 @@ where
                     total_bytes,
                 };
                 match transfer_one(ctx).await {
-                    Ok(TransferOutcome::Skipped { bytes_accounted }) => {
-                        skipped_whole(source_path);
-                        files_done += 1;
-                        bytes_done += bytes_accounted;
+                    Ok(TransferOutcome::Skipped { leaves, reason }) => {
+                        skipped_whole(source_path, reason);
+                        files_done += leaves.files;
+                        bytes_done += leaves.bytes;
                         files_skipped += 1;
-                        bytes_skipped += bytes_accounted;
-                        state.note_skipped(1, bytes_accounted);
-                        tick_skipped(
-                            &mut last_progress_time,
-                            source_path,
-                            bytes_accounted,
-                            files_done,
-                            bytes_done,
-                        );
+                        bytes_skipped += leaves.bytes;
+                        state.note_skipped(leaves.files, leaves.bytes);
+                        tick_skipped(&mut last_progress_time, source_path, leaves, files_done, bytes_done);
                         continue;
                     }
                     // No closure writes for a refused name; counted as done if one did.
@@ -320,23 +321,17 @@ where
                 .await;
 
                 match decision {
-                    Ok(ConflictDecision::Skip { bytes_accounted }) => {
-                        skipped_whole(source_path);
+                    Ok(ConflictDecision::Skip { leaves }) => {
+                        skipped_whole(source_path, None);
                         // Per-iter skip accounting: bump counters and emit
                         // throttled progress so the bar reflects the skip
                         // immediately.
-                        files_done += 1;
-                        bytes_done += bytes_accounted;
+                        files_done += leaves.files;
+                        bytes_done += leaves.bytes;
                         files_skipped += 1;
-                        bytes_skipped += bytes_accounted;
-                        state.note_skipped(1, bytes_accounted);
-                        tick_skipped(
-                            &mut last_progress_time,
-                            source_path,
-                            bytes_accounted,
-                            files_done,
-                            bytes_done,
-                        );
+                        bytes_skipped += leaves.bytes;
+                        state.note_skipped(leaves.files, leaves.bytes);
+                        tick_skipped(&mut last_progress_time, source_path, leaves, files_done, bytes_done);
                         continue;
                     }
                     Ok(ConflictDecision::Proceed {
@@ -403,20 +398,14 @@ where
                     );
                 }
             }
-            Ok(TransferOutcome::Skipped { bytes_accounted }) => {
-                skipped_whole(source_path);
-                files_done += 1;
-                bytes_done += bytes_accounted;
+            Ok(TransferOutcome::Skipped { leaves, reason }) => {
+                skipped_whole(source_path, reason);
+                files_done += leaves.files;
+                bytes_done += leaves.bytes;
                 files_skipped += 1;
-                bytes_skipped += bytes_accounted;
-                state.note_skipped(1, bytes_accounted);
-                tick_skipped(
-                    &mut last_progress_time,
-                    source_path,
-                    bytes_accounted,
-                    files_done,
-                    bytes_done,
-                );
+                bytes_skipped += leaves.bytes;
+                state.note_skipped(leaves.files, leaves.bytes);
+                tick_skipped(&mut last_progress_time, source_path, leaves, files_done, bytes_done);
             }
             Err(e) => {
                 failed_on(source_path, &e);
@@ -431,12 +420,12 @@ where
         }
     }
 
-    // One final post-loop check: a `RollingBack` or `Stopped` transition could
-    // land after the last iteration's check and before we return Completed.
-    // Today's `copy_files_with_progress_inner` post-loop intent check exists
-    // exactly for this race (commit `1de4255d`). We mirror it here so a
-    // future caller doesn't have to remember.
-    if state.intent().load() != OperationIntent::Running {
+    // A Rollback can land after the last iteration's check, and it undoes what's
+    // done, so it still ends the loop as cancelled. A Stop then has nothing left
+    // to stop: every source is through, and the operation reads as done. (What a
+    // caller still owes after the loop asks about the Stop itself:
+    // `held_sweeps.rs`.)
+    if state.intent().load() == OperationIntent::RollingBack {
         return TransferLoopOutcome {
             files_done,
             bytes_done,

@@ -58,6 +58,7 @@ fn item(source: &str, dest: &str, landed: Option<NodeIdentity>) -> JournalItem {
         dest_identity: landed,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -66,6 +67,7 @@ fn open(writer: &OperationLogWriter, op_id: &str, kind: OpKind, initiator: Initi
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind,
+            archive_subkind: None,
             initiator,
             source_volume_id: Some("nas".to_string()),
             dest_volume_id: Some("root".to_string()),
@@ -349,6 +351,7 @@ fn a_rollbacks_row_is_never_how_an_item_got_somewhere() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("inverse"),
             kind: OpKind::Move,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("nas".to_string()),
             dest_volume_id: Some("root".to_string()),

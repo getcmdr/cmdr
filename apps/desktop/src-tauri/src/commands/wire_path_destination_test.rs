@@ -38,7 +38,7 @@ fn wire(dir: &TestDir, rel: &str) -> String {
 /// The boot volume the probes and the resolver ask, as production registers it.
 fn ensure_root_volume() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
 }

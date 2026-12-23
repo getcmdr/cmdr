@@ -767,7 +767,7 @@
     "sources": "macOS Finder (Finish Copying → Terminer la copie; LA33 « endommagée ou incomplète »)"
   },
   "compress": {
-    "accept": ["compression", "compressé", "compressez", "compresse"],
+    "accept": ["compression", "compressé", "compressez", "compresse", "compressait"],
     "avoid": [
       {
         "form": "Comprimer",
@@ -1222,7 +1222,8 @@
     "exceptions": {
       "settings.indexing.overriddenBadge": "The badge sits inside the Indexation section, so it drops du disque to stay three words: Désactivé avec l'indexation.",
       "settings.indexing.silencedDrives.label": "The prompts ask whether to index a drive; Demandes d'indexation names them without stacking disque.",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "forms": "masculine (le disque, ce disque); network drive → disque réseau",
     "sources": "macOS Finder (Disque de démarrage, Disques externes)",
@@ -2182,6 +2183,7 @@
       "suggestedOps.approve.trash": "English-sense: moving to the trash is placer dans la corbeille.",
       "suggestedOps.reversible.moveBack": "Moving files back where they were is remettre à sa place, the put-back verb Finder uses (Remettre).",
       "transfer.trash": "English-sense: moving to the trash is placer dans la corbeille.",
+      "transfer.trashSplit": "English-sense: moving to the trash is placer dans la corbeille.",
       "stateRecovery.credentials.body": "a move to a new computer is changing machines (un passage à un nouveau PC/ordinateur), not moving files",
       "sync.review.trash": "the other branch is the trash action, so the move-to-trash ruling placer dans la corbeille wins over déplacer",
       "errors.write.trashRefused.message.cloudDriveRefused": "English-sense: moving to the trash is placer dans la corbeille.",
@@ -2407,7 +2409,8 @@
       "errors.write.cancelled.message.copy": "French names the action noun directly (La copie a été annulée); l'opération de copie would only pad it.",
       "errors.write.cancelled.message.delete": "French names the action noun directly (La suppression a été annulée).",
       "errors.write.cancelled.message.move": "French names the action noun directly (Le déplacement a été annulé).",
-      "errors.write.cancelled.message.trash": "French names the action noun directly (Le placement dans la corbeille a été annulé)."
+      "errors.write.cancelled.message.trash": "French names the action noun directly (Le placement dans la corbeille a été annulé).",
+      "errors.write.cancelled.message.compress": "French names the action noun directly (La compression a été annulée)."
     },
     "forms": "feminine (cette opération, Retrouvez-la); per-row aria family: Mettre cette opération en pause / Reprendre / Annuler / Sélectionner / Ignorer cette opération",
     "sources": "macOS Finder NE82 (« … une autre opération, telle que le déplacement ou la copie … »); MS terminology FRA"
@@ -4037,7 +4040,7 @@
     "accept": ["zip", "ZIP"],
     "chosen": "archive zip",
     "confidence": "high",
-    "forms": "prose → archive zip or the short masculine le zip / un zip / du zip (errors.write.archiveEntryNameRefused.title); the format NAME → Archive ZIP (Finder)",
+    "forms": "prose → archive zip or the short masculine le zip / un zip / du zip (errors.write.archiveDuplicateEntryName.title); the format NAME → Archive ZIP (Finder)",
     "sources": "macOS fr (Archive ZIP, Fichier ZIP, Format d’archive ZIP); catalog (le zip, un zip, du zip)"
   },
   "zoom": {
@@ -4788,5 +4791,17 @@
     "forms": "Afficher les différences…; Première différence",
     "confidence": "high",
     "sources": "DC fr (Différences de la ligne en cours), git fr; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "métadonnées",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "plural, feminine: les métadonnées"
+  },
+  "alternate-data-stream": {
+    "chosen": "flux de données alternatif",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["flux de données alternatifs"]
   }
 }

@@ -11,7 +11,7 @@ pub(crate) use super::one_sync::{
 /// carries it onto the temp and the copy arm clears it there, and Locked goes on after the landing
 /// (`cmdr-operations`' `transfer/windows_copy.rs`).
 pub(crate) fn open_to_sync(path: &std::path::Path) -> std::io::Result<std::fs::File> {
-    std::fs::File::options().write(true).open(path)
+    crate::disk::open_with(std::fs::File::options().write(true), path)
 }
 
 /// A folder opens only with backup semantics (a plain open answers `Access is denied`), and
@@ -21,8 +21,7 @@ pub(crate) fn open_dir_to_sync(path: &std::path::Path) -> std::io::Result<std::f
     use std::os::windows::fs::OpenOptionsExt;
     use windows_sys::Win32::Storage::FileSystem::FILE_FLAG_BACKUP_SEMANTICS;
 
-    std::fs::File::options()
-        .write(true)
-        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS)
-        .open(path)
+    let mut options = std::fs::File::options();
+    options.write(true).custom_flags(FILE_FLAG_BACKUP_SEMANTICS);
+    crate::disk::open_with(&options, path)
 }

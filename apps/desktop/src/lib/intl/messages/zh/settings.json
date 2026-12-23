@@ -965,9 +965,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "这一切完全在你的 Mac 上通过 Apple 内置的 Vision 框架运行。你的图像绝不离开你的电脑，也不涉及任何 AI 提供方或 API 密钥。",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {这一切完全在你的 Mac 上通过 Apple 内置的 Vision 框架运行。你的图像绝不离开你的电脑，也不涉及任何 AI 提供方或 API 密钥。} windows {这一切完全在你的电脑上运行。你的图像绝不会离开它，也不涉及任何 AI 提供方或 API 密钥。} other {这一切完全在你的电脑上运行。你的图像绝不会离开它，也不涉及任何 AI 提供方或 API 密钥。}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "语义搜索",
   "@settings.mediaIndex.clip.title": {
@@ -3690,9 +3690,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "在你的设备上完整运行一个小型语言模型。隐私最大化：没有任何内容离开你的电脑。可离线工作。占用约 2 GB 磁盘空间和约 400 MB 内存（随上下文大小而变）。需要 Apple 芯片（M1+）和 macOS 14 或更高版本。",
+  "settings.ai.tooltipLocal": "在你的设备上完整运行一个小型语言模型。隐私最大化：没有任何内容离开你的电脑。可离线工作。占用约 2 GB 磁盘空间和约 7 GB 内存（随上下文大小而变）。需要 Apple 芯片（M1+）和 macOS 14 或更高版本。",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "本地 AI 需要 Apple 芯片（M1 或更新）。请改用云端 AI。",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {传输和索引会继续进行，Cmdr 会留在菜单栏中。要停止它，在那里选择“退出 Cmdr”，或按 ⌘Q。} windows {传输和索引会继续进行，Cmdr 会留在通知区域中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。} other {传输和索引会继续进行，Cmdr 会留在系统托盘中。要停止它，在那里选择“退出 Cmdr”，或按 Ctrl+Q。}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {传输和索引会继续进行，Cmdr 会留在菜单栏中。要停止它，在那里选择“退出 Cmdr”，或按 ⌘Q。} windows {传输和索引会继续进行，Cmdr 会留在通知区域中。要停止它，在那里选择“退出 Cmdr”。} other {传输和索引会继续进行，Cmdr 会留在系统托盘中。要停止它，在那里选择“退出 Cmdr”。}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "托盘、常驻、驻留、不退出、保持打开、关窗口、状态栏、最小化、后台",
   "@settings.behavior.keepRunningInBackground.keywords": {

@@ -301,6 +301,8 @@ fn rolling_back_holds_the_bar_still() {
     let mut aggregate = Aggregate::default();
     aggregate.note_operations(&[row("op-1", LifecycleStatus::Running)]);
     aggregate.note_progress(&copying("op-1", 600, 1_000));
+    aggregate.note_progress(&tick("op-1", WriteOperationPhase::CheckingOriginals, (0, 0), (9, 10)));
+    assert_eq!(aggregate.summary(), shown(Some(60), Tone::Normal));
     aggregate.note_progress(&tick("op-1", WriteOperationPhase::RollingBack, (0, 0), (1, 10)));
     assert_eq!(aggregate.summary(), shown(Some(60), Tone::Normal));
 }

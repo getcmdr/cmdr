@@ -5,7 +5,7 @@
  * row, found by its path. A refused listing is the calm sign-in screen naming the server. The doors and the
  * mount are `share-list-pane.svelte.test.ts`'s; this starts the pane on its tab's path.
  */
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, onTestFinished, vi } from 'vitest'
 import { mount, unmount } from 'svelte'
 import FilePane from './FilePane.svelte'
 import { waitForUpdates, useMountTarget, type ListenRecorder } from './integration-test-utils'
@@ -17,6 +17,7 @@ import { createTabManager, getActiveTab } from '../tabs/tab-state-manager.svelte
 import { registerFocusHome } from '#lib/ui/focus-restore.js'
 import { focusActivePane } from './active-pane-focus'
 import { MountFailure } from '../network/mount-error'
+import { setLocale } from '#lib/intl/messages.svelte.js'
 
 const events = vi.hoisted(() => ({ recorder: null as ListenRecorder | null }))
 const listDirectoryStartMock = vi.hoisted(() => vi.fn())
@@ -177,8 +178,59 @@ function lastListingId(): string {
   return calls[calls.length - 1][5] as string
 }
 
+/** The server wants an account, as the wire says it: typed, with no words in it. */
+const SIGN_IN_REFUSAL = {
+  category: 'needs_action',
+  reason: { reason: 'shareListSignIn', refusal: { type: 'auth_required', message: '' }, server: 'Testnas' },
+  provider: null,
+  actionKind: 'sign_in_to_server',
+  retryHint: false,
+  rawDetail: '',
+} as const
+
+/** A refusal whose screen has all three texts: a title, an explanation, and a suggestion. */
+const PERMISSION_REFUSAL = {
+  category: 'needs_action',
+  reason: { reason: 'remotePermissionDenied', path: 'smb://testnas' },
+  provider: null,
+  actionKind: null,
+  retryHint: false,
+  rawDetail: '',
+} as const
+
 describe("FilePane on a server's share list", () => {
   const { getTarget } = useMountTarget()
+
+  /** Mounts a pane on the share list and has the server refuse it, up to the error screen. */
+  async function mountRefused(error: typeof SIGN_IN_REFUSAL | typeof PERMISSION_REFUSAL) {
+    net.hosts = [ATTIC, TESTNAS]
+    listDirectoryStartMock.mockImplementation((_v, _p, _h, _sb, _so, listingId: string) =>
+      Promise.resolve({ listingId, status: { status: 'loading' } }),
+    )
+    explorerState.setTabMgr('left', createTabManager(createInitialTabState('smb://testnas', 'network')))
+    const component = mount(FilePane, {
+      target: getTarget(),
+      props: {
+        paneId: 'left',
+        initialPath: 'smb://testnas',
+        volumeId: 'network',
+        volumePath: 'smb://',
+        isFocused: true,
+        showHiddenFiles: true,
+        viewMode: 'full',
+      },
+    })
+    await waitForUpdates()
+    events.recorder?.fireListingEvent('listing-error', {
+      listingId: lastListingId(),
+      message: 'sign in',
+      error,
+    })
+    await vi.waitFor(() => {
+      expect(getTarget().querySelector('.error-pane')).toBeTruthy()
+    })
+    return component
+  }
 
   it('renders the shares as a listing, and `..` loads the Servers list with the cursor on that server', async () => {
     net.hosts = [ATTIC, TESTNAS]
@@ -262,39 +314,7 @@ describe("FilePane on a server's share list", () => {
   })
 
   it('shows a refused listing as the calm sign-in screen, naming the server by its label', async () => {
-    net.hosts = [ATTIC, TESTNAS]
-    listDirectoryStartMock.mockImplementation((_v, _p, _h, _sb, _so, listingId: string) =>
-      Promise.resolve({ listingId, status: { status: 'loading' } }),
-    )
-    explorerState.setTabMgr('left', createTabManager(createInitialTabState('smb://testnas', 'network')))
-    const component = mount(FilePane, {
-      target: getTarget(),
-      props: {
-        paneId: 'left',
-        initialPath: 'smb://testnas',
-        volumeId: 'network',
-        volumePath: 'smb://',
-        isFocused: true,
-        showHiddenFiles: true,
-        viewMode: 'full',
-      },
-    })
-    await waitForUpdates()
-    events.recorder?.fireListingEvent('listing-error', {
-      listingId: lastListingId(),
-      message: 'sign in',
-      error: {
-        category: 'needs_action',
-        reason: { reason: 'shareListSignIn', refusal: { type: 'auth_required', message: '' }, server: 'Testnas' },
-        provider: null,
-        actionKind: 'sign_in_to_server',
-        retryHint: false,
-        rawDetail: '',
-      },
-    })
-    await vi.waitFor(() => {
-      expect(getTarget().querySelector('.error-pane')).toBeTruthy()
-    })
+    const component = await mountRefused(SIGN_IN_REFUSAL)
     const errorPane = getTarget().querySelector('.error-pane')
     // ❗ No assertive alert: the sheet opens over it, and VoiceOver would read both.
     expect(errorPane?.getAttribute('role')).toBeNull()
@@ -302,6 +322,28 @@ describe("FilePane on a server's share list", () => {
     expect([...(errorPane?.querySelectorAll('button') ?? [])].map((b) => b.textContent.trim())).toContain('Sign in')
     // A sign-in class offers no Try again: without an account, the server answers the same.
     expect(errorPane?.textContent).not.toContain('Try again')
+    await unmount(component)
+  })
+
+  it('says the refusal in the new language when the language switches with the screen up (#2235)', async () => {
+    const component = await mountRefused(PERMISSION_REFUSAL)
+    onTestFinished(() => setLocale(null))
+    const words = () =>
+      ['.title', '.explanation', '.suggestion'].map(
+        (part) => getTarget().querySelector(`.error-pane ${part}`)?.textContent.trim() ?? '',
+      )
+    const english = words()
+    const listings = listDirectoryStartMock.mock.calls.length
+
+    await setLocale('de')
+    await waitForUpdates()
+    const german = words()
+    for (const [i, text] of german.entries()) {
+      expect(text).not.toBe('')
+      expect(text).not.toBe(english[i])
+    }
+    // The words alone changed: nothing listed the folder again.
+    expect(listDirectoryStartMock.mock.calls.length).toBe(listings)
     await unmount(component)
   })
 

@@ -14,7 +14,7 @@
  * file for the whole directory would clear the 800-line `file-length` mark.
  */
 
-import { describe, it, vi, beforeEach } from 'vitest'
+import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { mount, tick } from 'svelte'
 import type { WriteOperationError } from '#lib/file-explorer/types.js'
 import { expectNoA11yViolations } from '#lib/test-a11y.js'
@@ -62,6 +62,7 @@ import CompressEstimateLine from './CompressEstimateLine.svelte'
 import CompressLevelControl from './CompressLevelControl.svelte'
 import CompressEncryptionControl from './CompressEncryptionControl.svelte'
 import CompressSection from './CompressSection.svelte'
+import CompressMoveToggle from './CompressMoveToggle.svelte'
 import { CompressOptions } from './compress-options.svelte'
 import DirectionIndicator from './DirectionIndicator.svelte'
 import FallbackErrorContent from './FallbackErrorContent.svelte'
@@ -227,6 +228,29 @@ describe('CompressSection a11y', () => {
           onSubmit: () => {},
         },
       })
+      await tick()
+      await expectNoA11yViolations(target)
+    }
+  })
+})
+
+/**
+ * Tier 3 a11y tests for `CompressMoveToggle.svelte`.
+ *
+ * "Move into the archive": unticked, then ticked with each caption (the trash, or
+ * a delete Cmdr asks about).
+ */
+describe('CompressMoveToggle a11y', () => {
+  it('has no a11y violations unticked, or ticked with either caption', async () => {
+    for (const [moveSources, originalsGoToTrash] of [
+      [false, true],
+      [true, true],
+      [true, false],
+    ] as const) {
+      const compress = new CompressOptions()
+      compress.moveSources = moveSources
+      const target = container()
+      mount(CompressMoveToggle, { target, props: { compress, locked: false, originalsGoToTrash } })
       await tick()
       await expectNoA11yViolations(target)
     }
@@ -437,6 +461,7 @@ describe('CancelRollbackToastContent a11y', () => {
           staged: [],
           level: 'success',
         },
+        tryAgain: Promise.resolve(null),
       },
     })
     await tick()
@@ -450,18 +475,21 @@ describe('CancelRollbackToastContent a11y', () => {
       props: {
         readout: {
           headline: 'Removed 9 items.',
-          leftBehind: "Cmdr skips anything it isn't sure about, so these stayed where they are:",
+          leftBehind: 'These stayed where they are:',
           reasons: [
-            'Left notes.md alone: it changed after Cmdr put it there.',
+            'Left notes.md where it is: it’s in use, maybe by another app.',
             'Left 3 folders alone: they have something in them now.',
           ],
           recovered: [],
           staged: [],
-          level: 'info',
+          level: 'warn',
         },
+        tryAgain: Promise.resolve('To try again later, roll back this operation from the operation log.'),
       },
     })
     await tick()
+    await tick()
+    expect(target.querySelector('.try-again')).not.toBeNull()
     await expectNoA11yViolations(target)
   })
 })

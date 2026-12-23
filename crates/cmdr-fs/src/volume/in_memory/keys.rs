@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use std::collections::HashMap;
 
 use super::{InMemoryEntry, InMemoryVolume};
-use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, PathFlavor, RelativeAppPath};
+use crate::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, PathFlavor, RelativeAppPath};
 use crate::entry::FileEntry;
 use crate::os_error::OsErrorClass;
 use crate::volume::{NotAChildName, VolumeError};
@@ -30,6 +30,19 @@ impl InMemoryVolume {
         } else {
             Cow::Owned(under_slash(path))
         }
+    }
+
+    /// Refuses a new entry at `path` when this volume only takes its own alphabet
+    /// ([`InMemoryVolume::with_own_alphabet_only`]) and a name of `path` is out of it.
+    pub(super) fn refuse_foreign_names(&self, path: &AppPath) -> Result<(), VolumeError> {
+        if !self.own_alphabet_only {
+            return Ok(());
+        }
+        let spelled = match crate::volume::Volume::namer(self) {
+            Namer::Bytes => path.to_native_bytes().map(drop),
+            Namer::Units => path.to_native_units().map(drop),
+        };
+        spelled.map_err(|_| VolumeError::from(NotAChildName(shown(path))))
     }
 
     /// Gets the parent path of a given path: `/` at a root.

@@ -31,4 +31,7 @@ nothing.
 - **❗ `AppendCategory` refuses the whole category if it holds an item the person removed**: `without_removed` first.
 - **Task labels reuse the menu's `menu.*` keys**; task ids are menu command ids (both pinned by tests).
 
+- **The Store build's Explorer item is a DLL**, `crates/cmdr-explorer-command/`. It writes `--open` lines `request.rs`
+  reads; `request_tests.rs` holds the flag and the cap together.
+
 Decisions, the installer verbs, MSIX, and the Windows checklist: `DETAILS.md`.

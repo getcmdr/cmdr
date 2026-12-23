@@ -33,6 +33,10 @@ pub(crate) fn device_of(metadata: &Metadata) -> Option<DeviceId> {
     Some(DeviceId::from_raw(metadata.dev()))
 }
 
+pub(crate) fn device_of_open(file: &std::fs::File) -> Option<DeviceId> {
+    device_of(&file.metadata().ok()?)
+}
+
 pub(crate) fn device_at(path: &Path) -> Option<DeviceId> {
     device_of(&std::fs::metadata(path).ok()?)
 }

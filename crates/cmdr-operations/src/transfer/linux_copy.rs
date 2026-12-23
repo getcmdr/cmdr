@@ -6,13 +6,14 @@
 //! in-kernel data copy, still faster than userspace read/write.
 
 use super::super::state::WriteOperationState;
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::os::unix::fs::OpenOptionsExt as _;
 use std::os::unix::io::AsRawFd;
 use std::path::Path;
 
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{LocalCarried, StagedItem, StagedTimes, apply_staged_local};
+use cmdr_fs::os_error::OsErrorClass;
 
 use super::super::error_classification::classify_copy_io_error;
 use super::super::types::WriteOperationError;
@@ -23,9 +24,18 @@ use super::super::types::WriteOperationError;
 /// iterations.
 const COPY_RANGE_CHUNK: usize = 4 * 1024 * 1024;
 
+/// What `copy_file_range(2)` made of one file.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) enum KernelCopy {
+    /// This many bytes, the whole file.
+    Copied(u64),
+    /// The kernel can't copy between these two places (two filesystems, since Linux 5.19, or
+    /// one that doesn't offer it), and nothing is left at the destination: the chunked loop
+    /// copies the file instead.
+    CantApply,
+}
+
 /// Copies a single file using `copy_file_range(2)` with progress tracking.
-///
-/// Returns the number of bytes copied on success.
 ///
 /// # Arguments
 /// * `source` - Source file path
@@ -39,8 +49,8 @@ pub(crate) fn copy_single_file_linux(
     overwrite: bool,
     state: &WriteOperationState,
     progress_callback: Option<&dyn Fn(u64, u64)>,
-) -> Result<u64, WriteOperationError> {
-    let src_file = fs::File::open(source).map_err(|e| classify_copy_io_error(&e, source, destination))?;
+) -> Result<KernelCopy, WriteOperationError> {
+    let src_file = fs::open(source).map_err(|e| classify_copy_io_error(&e, source, destination))?;
 
     let src_metadata = src_file.metadata().map_err(|e| WriteOperationError::ReadError {
         path: crate::wire_paths::engine_text(source),
@@ -58,9 +68,7 @@ pub(crate) fn copy_single_file_linux(
     } else {
         options.create_new(true);
     }
-    let dst_file = options
-        .open(destination)
-        .map_err(|e| classify_copy_io_error(&e, source, destination))?;
+    let dst_file = fs::open_with(&options, destination).map_err(|e| classify_copy_io_error(&e, source, destination))?;
 
     // Pre-allocate space to avoid fragmentation.
     if total_size > 0 {
@@ -107,6 +115,9 @@ pub(crate) fn copy_single_file_linux(
             let err = std::io::Error::last_os_error();
             drop(dst_file);
             let _ = fs::remove_file(destination);
+            if bytes_copied == 0 && cant_apply(&err) {
+                return Ok(KernelCopy::CantApply);
+            }
             return Err(classify_copy_io_error(&err, source, destination));
         }
 
@@ -149,7 +160,15 @@ pub(crate) fn copy_single_file_linux(
         LogPrivate::file_path(destination)
     );
 
-    Ok(bytes_copied)
+    Ok(KernelCopy::Copied(bytes_copied))
+}
+
+/// Whether the call refuses these two files as a pair, rather than failing on one of them.
+fn cant_apply(error: &std::io::Error) -> bool {
+    matches!(
+        OsErrorClass::of_io(error),
+        Some(OsErrorClass::CrossDevice | OsErrorClass::NotImplemented | OsErrorClass::Unsupported)
+    )
 }
 
 #[cfg(test)]
@@ -157,6 +176,7 @@ mod tests {
     use super::*;
     use crate::testing::TestOperations;
     use cmdr_fs::testing::TestDir;
+    use std::fs;
     use std::sync::Arc;
     use std::sync::atomic::Ordering;
     use std::time::Duration;
@@ -183,8 +203,42 @@ mod tests {
 
         let result = copy_single_file_linux(&src, &dst, false, &state, None);
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), 13);
+        assert_eq!(result.unwrap(), KernelCopy::Copied(13));
         assert_eq!(fs::read_to_string(&dst).unwrap(), "Hello, Linux!");
+    }
+
+    /// The kernel refuses a copy between two filesystems (`EXDEV`), as from a disk to a USB
+    /// stick, so the whole local copy failed there.
+    #[test]
+    fn a_copy_onto_another_filesystem_lands_whole() {
+        use crate::event_sinks::CollectorEventSink;
+        use std::os::unix::fs::MetadataExt as _;
+
+        let dir = create_temp_dir("cross_filesystem");
+        let src = dir.join("source.txt");
+        fs::write(&src, "over the border").unwrap();
+        let other = tempfile::tempdir_in("/dev/shm").expect("Linux's shared-memory filesystem");
+        assert_ne!(
+            fs::metadata(&*dir).unwrap().dev(),
+            fs::metadata(other.path()).unwrap().dev(),
+            "two filesystems"
+        );
+        let (_engine, state) = running_state();
+
+        super::super::copy::copy_files_with_progress_inner(
+            &CollectorEventSink::new(),
+            "op-cross-filesystem",
+            &state,
+            &[src],
+            other.path(),
+            &crate::types::WriteOperationConfig::default(),
+        )
+        .expect("the copy lands");
+
+        assert_eq!(
+            fs::read_to_string(other.path().join("source.txt")).unwrap(),
+            "over the border"
+        );
     }
 
     #[test]
@@ -217,7 +271,7 @@ mod tests {
 
         let result = copy_single_file_linux(&src, &dst, false, &state, None);
         assert!(result.is_ok());
-        assert_eq!(result.unwrap(), 0);
+        assert_eq!(result.unwrap(), KernelCopy::Copied(0));
         assert_eq!(fs::read_to_string(&dst).unwrap(), "");
     }
 

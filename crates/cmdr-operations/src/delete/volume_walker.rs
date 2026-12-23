@@ -15,6 +15,7 @@ use super::super::types::{
     WriteOperationError, WriteOperationPhase, WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
 };
 use super::outage::{EntryStop, Listed, Removed, delete_entry};
+use super::volume_loops;
 use super::volume_scan::{VolumeDeleteEntry, VolumeScanTracker, listed_in_parent_listing, scan_volume_recursive};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{EntryKind, Volume};
@@ -331,6 +332,10 @@ pub(super) async fn delete_volume_files_with_progress_probed(
                     // the top level aren't dedup'd; within-source recursion
                     // still dedupes via the walker's `seen_inodes`.
                     let size = per_path_scan.total_bytes;
+                    // A delete's preview counts a selected link as one leaf of no bytes.
+                    if size == 0 {
+                        volume_loops::refuse_a_selected_link_back_up(volume.as_ref(), source, state).await?;
+                    }
                     tracker.files_so_far.fetch_add(1, Ordering::Relaxed);
                     tracker.bytes_so_far.fetch_add(size, Ordering::Relaxed);
                     total_bytes += size;
@@ -715,6 +720,8 @@ pub(super) async fn delete_volume_files_with_progress_probed(
         locked_kept: None,
         already_gone: None,
         attribute_skips: None,
+        left_out: None,
+        skip_reasons: Vec::new(),
     });
 
     Ok(())

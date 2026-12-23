@@ -78,6 +78,29 @@ pub struct Changeset {
     pub document: bool,
 }
 
+impl Changeset {
+    /// Whether applying this would leave every entry as it is: nothing added, created, deleted,
+    /// replaced, or renamed. A caller with one skips `mutator::apply`, which rewrites the archive
+    /// whatever the changeset holds.
+    pub fn is_empty(&self) -> bool {
+        // Destructured whole, so a new kind of change has to be answered for here.
+        let Self {
+            adds,
+            mkdirs,
+            // Only says what a `mkdirs` entry is made from.
+            mkdir_sources: _,
+            deletes,
+            replaced_files,
+            renames,
+            // How the changes are made, never one themselves.
+            deletes_spare_hidden: _,
+            compression_level: _,
+            document: _,
+        } = self;
+        adds.is_empty() && mkdirs.is_empty() && deletes.is_empty() && replaced_files.is_empty() && renames.is_empty()
+    }
+}
+
 /// Why an archive edit failed. Cancellation is a first-class, non-error outcome
 /// (the temp is abandoned, the original is untouched); the rest are genuine
 /// faults. Typed so the driver classifies without message matching.
@@ -182,3 +205,63 @@ impl ErrorLogText for MutationError {
 // Manual: `Display` is `write_plain` over the `ErrorLogText` text, which `#[error]` can't express,
 // and a derive would turn `ReadSource`'s `source` field into a `source()` its `Display` already prints.
 impl std::error::Error for MutationError {}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_changeset_is_empty_only_when_it_changes_no_entry() {
+        let settings_only = Changeset {
+            compression_level: Some(9),
+            document: true,
+            deletes_spare_hidden: true,
+            ..Changeset::default()
+        };
+        assert!(settings_only.is_empty());
+
+        let name = || vec!["a".to_string()];
+        for (what, changes) in [
+            (
+                "an add",
+                Changeset {
+                    adds: vec![AddEntry {
+                        inner_path: "a".to_string(),
+                        source: AddSource::Bytes(Vec::new()),
+                    }],
+                    ..Changeset::default()
+                },
+            ),
+            (
+                "a folder",
+                Changeset {
+                    mkdirs: name(),
+                    ..Changeset::default()
+                },
+            ),
+            (
+                "a delete",
+                Changeset {
+                    deletes: name(),
+                    ..Changeset::default()
+                },
+            ),
+            (
+                "a replaced file",
+                Changeset {
+                    replaced_files: name(),
+                    ..Changeset::default()
+                },
+            ),
+            (
+                "a rename",
+                Changeset {
+                    renames: vec![("a".to_string(), "b".to_string())],
+                    ..Changeset::default()
+                },
+            ),
+        ] {
+            assert!(!changes.is_empty(), "{what}");
+        }
+    }
+}

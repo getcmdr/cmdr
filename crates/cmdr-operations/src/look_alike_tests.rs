@@ -254,3 +254,59 @@ fn a_look_alike_clash_compares_whole_backslash_names() {
         Path::new("/dst/y\\a.txt")
     ));
 }
+
+/// A new name goes back in the alphabet of the volume it's on, ❌ never the host's: a share
+/// spells a literal escape-range character in UTF-16 units and a server in bytes, whatever
+/// this computer's own disk does (#1244).
+#[test]
+fn a_new_name_keeps_the_volumes_own_alphabet() {
+    use cmdr_fs::volume::BackendKind;
+    for kind in [BackendKind::Smb, BackendKind::Sftp] {
+        let volume = InMemoryVolume::new("v")
+            .with_backend_kind(kind)
+            .with_composed_new_names();
+        let named = |text: &str| {
+            let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+            app_path!("/dir").join(&name).expect("joins")
+        };
+        assert_eq!(
+            spelled_new_path(&volume, &named("cafe\u{301}\u{10FEE9}")),
+            named("caf\u{e9}\u{10FEE9}"),
+            "{kind:?}"
+        );
+    }
+}
+
+/// A name holding a literal escape-range character is asked about in the spelling the folder
+/// lists it by (#1244), so its composed twin is there for a new file, a rename, and the dialog,
+/// ❌ never free: read by its decoded text, it matched no row.
+#[tokio::test]
+async fn a_look_alike_is_found_beside_an_escaped_character() {
+    use cmdr_fs::volume::BackendKind;
+    for kind in [BackendKind::Smb, BackendKind::Sftp] {
+        let volume = InMemoryVolume::new("v").with_backend_kind(kind);
+        let named = |text: &str| {
+            let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+            app_path!("/dir").join(&name).expect("joins")
+        };
+        volume.create_directory(app_path!("/dir")).await.expect("the folder");
+        let held = named("caf\u{e9}\u{10FEE9}");
+        volume.create_file(&held, b"theirs").await.expect("the twin");
+        let asked = named("cafe\u{301}\u{10FEE9}");
+
+        assert!(
+            held_in_another_spelling(&volume, &asked).await.expect("lists"),
+            "{kind:?}"
+        );
+        match ListedFolders::new(&volume)
+            .place_new_entry(&asked, None)
+            .await
+            .expect("lists")
+        {
+            NewEntry::Taken(entry) => assert_eq!(entry.path, held, "{kind:?}"),
+            other => panic!("{kind:?}: {other:?}"),
+        }
+        let other = named("cafe\u{301}\u{10FEE8}");
+        assert!(!held_in_another_spelling(&volume, &other).await.expect("lists"));
+    }
+}

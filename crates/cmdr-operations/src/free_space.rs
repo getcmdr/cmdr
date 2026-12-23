@@ -16,7 +16,7 @@
 //!
 //! A shortfall is the person's call, ❌ never a verdict (`SpaceShortfall`).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

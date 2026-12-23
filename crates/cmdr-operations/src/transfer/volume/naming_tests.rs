@@ -124,7 +124,7 @@ async fn non_local_dest_does_not_reserve_a_placeholder() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn local_fs_rename_continues_a_trailing_sequence() {
-    // The volume namer shares `unique_name::{split_sequence, numbered_name}` with
+    // The volume namer shares `cmdr_fs::numbered_names` with
     // the local-FS namer, so a name that already ends in ` (N)` continues the
     // series here too instead of nesting into `notes (1) (1).txt`.
     use cmdr_local::LocalVolume;

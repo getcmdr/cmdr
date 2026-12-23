@@ -5,8 +5,6 @@
 //! watch's OS stream is scripted in a test binary, so a cell fires it by hand
 //! (`snapshot_watch::fire`) instead of waiting on FSEvents.
 
-// Windows: a POSIX snapshot path the cells strip by `std::path` (`StripPrefixError`), #1899.
-#![cfg(unix)]
 #![cfg(test)]
 
 use cmdr_fs::app_path::AppPathBuf;
@@ -20,7 +18,7 @@ use cmdr_fs::volume::{DirectoryChange, UnlockOutcome, Volume};
 use cmdr_listing::ListingId;
 use cmdr_listing::testing::{read_to_end, request};
 use cmdr_local::LocalVolume;
-use cmdr_restic::test_fixtures::FixtureRepo;
+use cmdr_restic::test_fixtures::{FixtureRepo, path_in_snapshot};
 
 use super::snapshot_watch;
 use crate::file_system::volume::InMemoryVolume;
@@ -69,11 +67,14 @@ impl Repo {
             .await;
 
         let volume_id = cmdr_fs::testing::unique_test_id(tag);
-        get_volume_manager().register(&volume_id, Arc::clone(&drive) as Arc<dyn Volume>);
+        get_volume_manager().register(
+            &cmdr_fs::testing::test_volume_id(&volume_id),
+            Arc::clone(&drive) as Arc<dyn Volume>,
+        );
         let latest_file = repo
             .join(VIRTUAL_ENTRY_NAME)
             .join("latest")
-            .join(source.strip_prefix("/").expect("an absolute source"))
+            .join(path_in_snapshot(&crate::test_support::native_app_path(&source)))
             .join("notes.txt");
         let built = Self {
             volume_id,
@@ -335,7 +336,8 @@ fn report(volume_id: &str, parent: &Path, change: DirectoryChange) {
 }
 
 fn entry_in(parent: &Path, name: &str, is_dir: bool) -> FileEntry {
-    FileEntry::test_row(name, parent.join(name).to_string_lossy(), is_dir, false)
+    let path = crate::test_support::native_app_path(parent.join(name));
+    FileEntry::test_row(name, path.wire(), is_dir, false)
 }
 
 /// A direct SMB share reports every change on the share, so a busy folder

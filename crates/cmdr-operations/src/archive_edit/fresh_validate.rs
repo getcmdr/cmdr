@@ -2,16 +2,19 @@
 //! the three byte counts agree, and the archive reads back as exactly the
 //! planned tree.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
 use cmdr_archive::read::{QuarantineReason, SanitizedName, sanitize_entry_name};
-use cmdr_archive::{ArchiveFormat, ArchiveIndex, ArchiveVolume};
+use cmdr_archive::{ArchiveError, ArchiveFormat, ArchiveIndex, ArchiveVolume};
 use cmdr_fs::volume::host::VolumeHost;
 
-use super::super::types::{ArchiveNameRefusal, CompressFormat, WriteOperationError};
+use super::super::refused_destination::refuse_unholdable_destination_on;
+use super::super::state::WriteOperationState;
+use super::super::types::{ArchiveNameRefusal, ArchiveReadLimit, CompressFormat, ReadLimits, WriteOperationError};
 use super::edit_error::EditError;
+use super::fresh_7z;
 use super::fresh_plan::FreshPlan;
 use super::outage_wait::StepError;
 use crate::transfer::volume::failed_path_text;
@@ -104,6 +107,73 @@ impl ExpectedIndex {
     }
 }
 
+/// Refuses a plan whose archive Cmdr's reader wouldn't open, before the producer
+/// spawns: otherwise the whole compress (and any upload) runs only for
+/// [`validate_stage`] to reject it.
+///
+/// ❗ Never stricter than the reader: a refusal here is of an archive it would have
+/// turned down. The names go through the reader's own pass (`ArchiveIndex::check_names`),
+/// and a 7z's header is added up the way its parser charges it
+/// (`fresh_7z::header_bytes`). What the plan can't know, the AppleDouble sidecars a
+/// Mac's xattrs add to a zip, is left to the read-back: they're no items, only names.
+pub(super) fn check_readable_size(
+    plan: &FreshPlan,
+    format: CompressFormat,
+    limits: ReadLimits,
+) -> Result<(), WriteOperationError> {
+    let refused = |limit, max: usize| WriteOperationError::ArchiveTooBigToOpen { limit, max: max as u64 };
+    // As each writer spells them: only a zip marks a folder with a trailing slash.
+    let checked = match format {
+        CompressFormat::Zip => ArchiveIndex::check_names(
+            plan.entries
+                .iter()
+                .map(|entry| (entry.name.as_str(), entry.is_directory)),
+            ArchiveFormat::Zip,
+            limits.items,
+            limits.path_bytes,
+        ),
+        CompressFormat::SevenZ => ArchiveIndex::check_names(
+            plan.entries
+                .iter()
+                .map(|entry| (fresh_7z::entry_name(&entry.name), entry.is_directory)),
+            ArchiveFormat::SevenZ,
+            limits.items,
+            limits.path_bytes,
+        ),
+    };
+    match checked {
+        Err(ArchiveError::TooManyItems { max }) => return Err(refused(ArchiveReadLimit::Items, max)),
+        // Millions of files are over both limits, and the pass meets the paths first. A person
+        // can count their items and not their paths' bytes, so that's the one to say. The
+        // root is an item too, so a plan of `items` entries is already one over.
+        Err(ArchiveError::PathsTooLong { .. }) if plan.entries.len() >= limits.items => {
+            return Err(refused(ArchiveReadLimit::Items, limits.items));
+        }
+        Err(ArchiveError::PathsTooLong { max }) => return Err(refused(ArchiveReadLimit::PathBytes, max)),
+        // The pass has no other answer; a new one is the read-back's to give.
+        Err(_) | Ok(()) => {}
+    }
+    if format == CompressFormat::SevenZ && fresh_7z::header_bytes(&plan.entries) > limits.sevenz_header_bytes {
+        return Err(refused(ArchiveReadLimit::ListMemory, limits.sevenz_header_bytes));
+    }
+    Ok(())
+}
+
+/// Refuses `archive` when its drive would open the folder it goes into under another name, which
+/// puts the archive in the wrong one (`refused_destination.rs`).
+pub(super) async fn refuse_unholdable_folder_of(
+    archive: &AppPath,
+    volume: &Arc<dyn Volume>,
+    state: &WriteOperationState,
+) -> Result<(), EditError> {
+    match archive.parent() {
+        Some(folder) => refuse_unholdable_destination_on(state, volume, folder)
+            .await
+            .map_err(EditError::Op),
+        None => Ok(()),
+    }
+}
+
 /// Refuses a plan whose entry names the archive reader would quarantine or
 /// merge, before the producer spawns: otherwise the whole compress (and any
 /// upload) runs only for [`validate_stage`] to reject it, and the message could
@@ -128,6 +198,7 @@ pub(super) fn check_entry_names(plan: &FreshPlan) -> Result<(), WriteOperationEr
                     reason: match reason {
                         QuarantineReason::ParentTraversal => ArchiveNameRefusal::ParentTraversal,
                         QuarantineReason::TooDeep => ArchiveNameRefusal::TooDeep,
+                        QuarantineReason::TooLong => ArchiveNameRefusal::TooLong,
                         QuarantineReason::Empty => ArchiveNameRefusal::Empty,
                     },
                 });

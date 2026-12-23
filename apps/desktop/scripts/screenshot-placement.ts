@@ -7,6 +7,7 @@
 
 import { type OcrText } from './screenshot-ocr.ts'
 import { isSearchKeywordsKey } from './i18n-catalog-lib.ts'
+import type { PlatformSelectReader } from '../src/lib/intl/platform-select.ts'
 import { type OcrDoc, ocrDoc, showsText } from './screenshot-text-match.ts'
 
 /** One captured surface in the capture report: its screenshot and the keys that rendered on it. */
@@ -106,11 +107,13 @@ export function isVisibility(value: unknown): value is Visibility {
  * drawn), and an image with no OCR text answer `null`: the surface that looked the key up is
  * the right context, and its words can't be checked.
  * @param visibility each key's declared `@key.visibility`, for the keys that carry one.
+ * @param reader the system the pictures were taken on.
  */
 export function ocrVerdict(
   ocrText: OcrText,
-  english: Record<string, string>,
+  english: Readonly<Record<string, string>>,
   visibility: ReadonlyMap<string, Visibility>,
+  reader: PlatformSelectReader = 'macos',
 ): ShowsVerdict {
   const docs = new Map<string, OcrDoc>()
   return (key, screenshot) => {
@@ -122,6 +125,6 @@ export function ocrVerdict(
       doc = ocrDoc(entry.lines)
       docs.set(screenshot, doc)
     }
-    return showsText(key, value, doc)
+    return showsText(key, value, doc, reader)
   }
 }

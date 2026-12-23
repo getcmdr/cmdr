@@ -38,7 +38,7 @@ pub use identity::{
 pub use limits::GrantLimits;
 pub use path::{PathRefused, PhysicalPath};
 pub use places::{
-    Allowance, BroadPlaces, GrantPlaces, HomeRow, LentClass, LentFolder, LentPlace, PickedFolder, RowToken, VolumeId,
+    Allowance, BroadPlaces, GrantPlaces, HomeRow, LentClass, LentFolder, LentPlace, PickedFolder, RowToken,
 };
 pub use requests::{
     AUTO_OPEN_GAP, AUTO_OPEN_PER_HOUR, AnnounceRefused, Answer, AnswerRefused, CLASS_PENDING_CAP, DISCONNECT_GRACE,

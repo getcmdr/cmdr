@@ -14,7 +14,7 @@ import { formatInteger } from '#lib/intl/number-format.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
 import { pathHtml } from './path-html.js'
 import { formatDuration, seconds } from '#lib/units/index.js'
-import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
+import { forOperation, w, type FriendlyErrorMessage } from './transfer-error-catalog'
 
 /**
  * The outcomes of a volume that went away mid-transfer: a drive or device that
@@ -98,7 +98,7 @@ function deviceDisconnectedMessage(
       suggestion,
     }
   }
-  return { title, message: w(`deviceDisconnected.message.${operationType}`), suggestion }
+  return { title, message: forOperation('deviceDisconnected.message', operationType), suggestion }
 }
 
 /** The operations that have their own "lost the connection" sentences, by the verb their keys use. */

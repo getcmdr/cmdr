@@ -302,7 +302,7 @@ impl MtpConnectionManager {
         if self
             .host()
             .listings()
-            .authoritative_listing(&volume_id, &listing_path)
+            .authoritative_listing(volume_id.as_str(), &listing_path)
             .is_none()
         {
             return false;
@@ -376,7 +376,10 @@ impl MtpConnectionManager {
         let host_path = &listing_path;
         // Dated before anything this read waits on, so a pane patch that lands
         // while the device answers isn't undone by the older entries (#1415).
-        let read = self.host().listings().begin_directory_read(&volume_id, host_path);
+        let read = self
+            .host()
+            .listings()
+            .begin_directory_read(volume_id.as_str(), host_path);
 
         // ❗ Before the re-read, or the 5-second listing cache answers with
         // exactly the entries the event says are out of date. It keys on the
@@ -391,9 +394,11 @@ impl MtpConnectionManager {
             }
         };
 
-        self.host()
-            .listings()
-            .directory_changed(&volume_id, host_path, DirectoryChange::Replaced { entries, read });
+        self.host().listings().directory_changed(
+            volume_id.as_str(),
+            host_path,
+            DirectoryChange::Replaced { entries, read },
+        );
     }
 
     /// The device says something changed and can't say where, so every pane on
@@ -703,7 +708,7 @@ mod device_tests {
         // A pane on `/Documents`, watched: that is what makes the loop refresh
         // this directory instead of falling back to the whole device.
         let listings =
-            Arc::new(RecordingListings::new().with_authoritative_listing(&volume_id, &documents, Vec::new()));
+            Arc::new(RecordingListings::new().with_authoritative_listing(volume_id.as_str(), &documents, Vec::new()));
         let manager = MtpConnectionManager::new(
             VolumeHost::builder()
                 .listings(Arc::clone(&listings) as Arc<dyn cmdr_fs::volume::host::listings::ListingHost>)
@@ -751,7 +756,8 @@ mod device_tests {
             "one re-read for one changed directory, ❌ never one report per entry"
         );
         assert_eq!(
-            replacements[0].0, volume_id,
+            replacements[0].0,
+            volume_id.as_str(),
             "the report must name the storage's volume, not the device"
         );
 

@@ -61,10 +61,10 @@ export function createDoneUndo(inputs: DoneUndoInputs) {
         return
       }
       const row = detail.operation
-      const action = rowRollbackAction(row.rollbackState)
+      const action = rowRollbackAction(row)
       read =
         action === null
-          ? { kind: 'blocked', reason: rowStandingNotice(row.rollbackState, row.notRollbackableReason, row.kind) }
+          ? { kind: 'blocked', reason: rowStandingNotice(row) }
           : { kind: 'ready', opKind: row.kind, rest: action === 'rest' }
     } catch (e) {
       log.warn("Couldn't read op={operationId} from the operation log for Undo: {error}", { operationId, error: e })

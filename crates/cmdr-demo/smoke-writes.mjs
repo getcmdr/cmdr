@@ -11,15 +11,22 @@ export const MAX_GAP_MS = 50
 const MANY = 1_200
 
 export function writesTree() {
-  const many = Array.from({ length: MANY }, (_, i) => ({ path: `/Users/w/many/f${i}.txt`, kind: 'file', size: 100 }))
+  // Dated, as the page dates every file: an undo keeps the copy of an original with no date.
+  const modifiedMs = 1_600_000_000_000
+  const many = Array.from({ length: MANY }, (_, i) => ({
+    path: `/Users/w/many/f${i}.txt`,
+    kind: 'file',
+    size: 100,
+    modifiedMs,
+  }))
   return [
     { path: '/Users/w', kind: 'dir' },
     { path: '/Users/w/Documents', kind: 'dir' },
-    { path: '/Users/w/Documents/b.txt', kind: 'file', size: 7 },
-    { path: '/Users/w/a.txt', kind: 'file', size: 1_000 },
-    { path: '/Users/w/b.txt', kind: 'file', size: 2_000 },
-    { path: '/Users/w/c.txt', kind: 'file', size: 3_000 },
-    { path: '/Users/w/big.bin', kind: 'file', size: 64 * 1024 * 1024 },
+    { path: '/Users/w/Documents/b.txt', kind: 'file', size: 7, modifiedMs },
+    { path: '/Users/w/a.txt', kind: 'file', size: 1_000, modifiedMs },
+    { path: '/Users/w/b.txt', kind: 'file', size: 2_000, modifiedMs },
+    { path: '/Users/w/c.txt', kind: 'file', size: 3_000, modifiedMs },
+    { path: '/Users/w/big.bin', kind: 'file', size: 64 * 1024 * 1024, modifiedMs },
     { path: '/Users/w/many', kind: 'dir' },
     ...many,
   ]

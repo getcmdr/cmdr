@@ -10,6 +10,7 @@ use crate::network::server_identity::SmbServer;
 use crate::network::share_choices::fold_name;
 use crate::network::share_choices::{ParentRowOverride, ShareRef, carry_parent_row, names_share};
 use crate::state_recovery::{StateFile, unsaved::SavedList};
+use cmdr_fs::volume::VolumeId;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -551,19 +552,18 @@ pub fn saved_shares() -> Vec<KnownNetworkShare> {
 /// ❗ The ONE place that id is decided, for the servers listing and for every
 /// lookup by it. A share an Add named has no mount yet, and a lookup that only
 /// read the stored id couldn't find the row its share list was showing for it.
-pub fn place_id(row: &KnownNetworkShare) -> String {
-    row.volume_id.clone().unwrap_or_else(|| {
-        cmdr_fs::volume::smb_volume_id(
-            row.address.as_deref().unwrap_or(&row.server_name),
-            row.port.unwrap_or(445),
-            &row.share_name,
-        )
+pub fn place_id(row: &KnownNetworkShare) -> VolumeId {
+    row.volume_id.clone().map(VolumeId::from_wire).unwrap_or_else(|| {
+        let server = row.address.as_deref().unwrap_or(&row.server_name);
+        cmdr_fs::volume::smb_volume_id(server, row.port.unwrap_or(445), &row.share_name)
     })
 }
 
 /// The saved share whose place the listing calls `volume_id`.
 pub fn share_by_volume_id(volume_id: &str) -> Option<KnownNetworkShare> {
-    saved_shares().into_iter().find(|row| place_id(row) == volume_id)
+    saved_shares()
+        .into_iter()
+        .find(|row| place_id(row).as_str() == volume_id)
 }
 
 /// The saved share a mount of `share` from `server` (as the mount spells it, `statfs`'s
@@ -612,7 +612,7 @@ fn record_guid_in(
 ) -> Option<bool> {
     let row = rows
         .iter_mut()
-        .find(|row| row.is_share() && place_id(row) == volume_id)?;
+        .find(|row| row.is_share() && place_id(row).as_str() == volume_id)?;
     let session_account = share_account(signed_in_as);
     let proof = if session_account.is_some() && session_account == share_account(row.username.as_deref()) {
         GuidProof::Authenticated
@@ -660,7 +660,7 @@ pub fn set_share_pinned(volume_id: &str, pinned: bool) -> bool {
         match store
             .known_network_shares
             .iter_mut()
-            .find(|row| row.is_share() && place_id(row) == volume_id)
+            .find(|row| row.is_share() && place_id(row).as_str() == volume_id)
         {
             Some(row) => {
                 row.pinned = pinned;
@@ -753,10 +753,10 @@ fn apply_choice(opt_outs: &mut Vec<ShareRef>, server_name: &str, share: &str, en
 /// the user turned it off.
 ///
 /// ❗ **Every upgrade nobody clicked for must ask this**, under
-/// `smb_upgrade::lock_volume_upgrade` and right before dialing. Today that's one place,
-/// `smb_upgrade::register_smb_volume`, which the startup pass, the mount watcher, the
-/// pane-open upgrade, and Cmdr's own mount all funnel through. A trigger that bypasses it makes the switch do
-/// nothing.
+/// `smb_upgrade::lock_volume_upgrade` and right before dialing. `smb_upgrade::register_smb_volume`
+/// does for the startup pass, the mount watcher, the pane-open upgrade, and Cmdr's own mount, and
+/// `smb_connect_directly::connect_directly_unless_switched_off` for an agent's tool and the indexer.
+/// A trigger that bypasses both makes the switch do nothing.
 ///
 /// `server_names` takes every spelling the caller has for the server (the `statfs`
 /// name and the address it resolved to, say); any one of them matching counts.

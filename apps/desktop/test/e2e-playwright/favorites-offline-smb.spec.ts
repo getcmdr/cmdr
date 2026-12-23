@@ -111,8 +111,7 @@ async function mountGuestShareThroughCmdr(): Promise<string> {
  * the SHARE's volume, then takes the share away from outside, the way the file manager or a
  * dropped network does. Hands the favorite's id to `onFavorite` for the cleanup.
  *
- * ❗ From outside, ❌ not Cmdr's eject: that reads a GVFS share as "no longer mounted" (it
- * isn't in the mount table) and does nothing.
+ * ❗ From outside, ❌ not Cmdr's eject (`unmount-smb.spec.ts` has that one): Cmdr has to notice.
  */
 async function favoriteAFolderThenLoseTheShare(onFavorite: (id: string) => void): Promise<void> {
   await mountGuestShareThroughCmdr()
@@ -131,18 +130,6 @@ async function favoriteAFolderThenLoseTheShare(onFavorite: (id: string) => void)
   await mcpSelectVolume('left', LOCAL_VOLUME_NAME)
   unmountSmbShares()
   await expect.poll(() => guestMountPoint(), { timeout: waitBudget(30000) }).toBeNull()
-}
-
-/**
- * Asks the backend to re-broadcast the volume list, so the frontend's copy (what the menu
- * renders) catches up with the unmount.
- *
- * ❗ Needed on Linux only because the GVFS watcher's inotify sees nothing inside the FUSE
- * mount in the Docker lane, so an unmount from outside Cmdr pushes no `volumes-changed`.
- * `cmdr://state` lists fresh, which is why the reach reads right there before the menu does.
- */
-async function refreshVolumeList(tauriPage: PageLike): Promise<void> {
-  await tauriPage.evaluate(`window.__TAURI_INTERNALS__.invoke('refresh_volumes')`)
 }
 
 /** Opens the left pane's favorites menu and waits until our row reads dimmed. */
@@ -201,28 +188,18 @@ describeSmb('A favorite on an offline SMB share', () => {
     await initMcpClient(tauriPage)
     await favoriteAFolderThenLoseTheShare((id) => (favoriteId = id))
 
-    // Listed, and a pick can't open it right away: `connects` for a saved share, `forgotten`
-    // while the share's direct session is still registered. On Linux nothing notices a GVFS
-    // unmount from outside (the watcher's inotify sees nothing inside the FUSE mount), so the
-    // registered volume hides the saved row and the favorite reads `forgotten` (#348).
-    await expect
-      .poll(async () => (await ourFavorite())?.reach, { timeout: waitBudget(15000) })
-      .toMatch(/^(connects|forgotten)$/)
-    await refreshVolumeList(tauriPage)
+    // `connects`, ❌ not `forgotten`: the unmount retired the share's direct session, so its
+    // saved row is back and a pick can dial it. ❌ No `refresh_volumes` before the menu: the
+    // unmount alone has to reach the frontend.
+    await expect.poll(async () => (await ourFavorite())?.reach, { timeout: waitBudget(15000) }).toBe('connects')
     await expectOurRowDimmed(tauriPage)
   })
 
   test('picking it mounts the share and lands in the folder, with no error flash', async ({ tauriPage }) => {
-    // ❗ A GVFS share saves its place now, but an unmount from outside Cmdr leaves its direct
-    // session registered (no watcher event), and a registered volume hides the saved row
-    // (`server_volumes::fold_saved_smb_shares`), so the favorite reads `forgotten`. Drop this
-    // once Linux notices a GVFS unmount (#348).
-    test.fixme(process.platform === 'linux', 'a GVFS unmount from outside Cmdr goes unnoticed (#348)')
     await ensureAppReady(tauriPage)
     await initMcpClient(tauriPage)
     await favoriteAFolderThenLoseTheShare((id) => (favoriteId = id))
     await expect.poll(async () => (await ourFavorite())?.reach, { timeout: waitBudget(15000) }).toBe('connects')
-    await refreshVolumeList(tauriPage)
     await expectOurRowDimmed(tauriPage)
 
     // Watch the left pane from just before the pick until it lands.

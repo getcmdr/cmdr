@@ -254,12 +254,14 @@ impl WriteOperationError {
             | Self::DestinationInsideSource { .. }
             | Self::LandsOnItsOwnArchive { .. }
             | Self::DuplicateSourceNames { .. }
+            | Self::SharesItsName { .. }
             | Self::NamedLeavesRefused { .. }
             | Self::SourcesSpanVolumes { .. }
             | Self::MountedVolumeInside { .. }
             | Self::HomeFolder { .. }
             | Self::ArchiveEntryNameRefused { .. }
             | Self::ArchiveEntryNamesCollide { .. }
+            | Self::ArchiveTooBigToOpen { .. }
             | Self::ArchiveDuplicateEntryName { .. }
             | Self::ArchiveEncryptedEntry { .. }
             | Self::ArchiveEntryUnderFile { .. }
@@ -287,12 +289,15 @@ impl WriteOperationError {
             | Self::FileInUse { .. }
             | Self::SourceInColdStorage { .. }
             | Self::FolderHoldsUnlistedItems { .. }
+            | Self::NoOverwriteGuard { .. }
             | Self::CantTellIfSameFile { .. }
             | Self::SourceChanged { .. }
             | Self::FilesTooLargeForFilesystem { .. }
             | Self::ArchiveNeedsPassword { .. }
             | Self::ArchiveMissingPart { .. }
             | Self::ArchiveEntryDamaged { .. }
+            | Self::ArchiveTooLarge { .. }
+            | Self::NestedArchiveTooLarge { .. }
             | Self::NewDataKeptAt { .. }
             | Self::LandingNotRecorded { .. }
             | Self::LinksNotSupported { .. }

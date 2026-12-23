@@ -405,7 +405,10 @@ async fn a_registered_volume_outside_the_listing_is_asked_about_by_name() {
     use crate::file_system::volume::InMemoryVolume;
     use crate::file_system::volume::manager::get_volume_manager;
     let id = "vol-test-ask-name-0001";
-    get_volume_manager().register(id, std::sync::Arc::new(InMemoryVolume::new("Test drive 1")));
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(id),
+        std::sync::Arc::new(InMemoryVolume::new("Test drive 1")),
+    );
 
     let name = volume_name(id).await;
     get_volume_manager().unregister(id);

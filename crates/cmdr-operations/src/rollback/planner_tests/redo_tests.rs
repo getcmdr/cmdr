@@ -72,6 +72,7 @@ fn an_undo_that_stored_rollbackable_is_still_refused_first() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("undo"),
             kind: OpKind::Move,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("gone".to_string()),
             dest_volume_id: Some("gone".to_string()),

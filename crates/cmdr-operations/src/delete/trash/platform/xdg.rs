@@ -8,8 +8,8 @@
 //! `<name>.2`, `<name>.3`, …: the first try whose `.trashinfo` AND `files/` entry are both
 //! free (`trash` 5.4 `freedesktop.rs::move_to_trash`).
 
+use cmdr_fs::disk as fs;
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 

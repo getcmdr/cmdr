@@ -180,6 +180,8 @@ pub(super) fn error_kind(err: &ArchiveError) -> &'static str {
         ArchiveError::WrongPassword => "WrongPassword",
         ArchiveError::Unsupported(_) => "Unsupported",
         ArchiveError::TooLarge(_) => "TooLarge",
+        ArchiveError::TooManyItems { .. } => "TooManyItems",
+        ArchiveError::PathsTooLong { .. } => "PathsTooLong",
         ArchiveError::NotFound(_) => "NotFound",
         ArchiveError::IsADirectory(_) => "IsADirectory",
         ArchiveError::MissingVolume(_) => "MissingVolume",

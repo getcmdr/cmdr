@@ -43,12 +43,15 @@ mod compressed;
 mod damage;
 mod error;
 mod extract;
+mod fits;
 mod format;
 mod index;
 mod lha;
 mod lha_codec;
 mod lha_header;
 mod name;
+mod name_decode;
+mod name_detect;
 mod name_encoding;
 mod rar;
 mod raw;
@@ -69,9 +72,17 @@ mod gated_source;
 #[cfg(test)]
 mod multiformat_test;
 #[cfg(test)]
+mod name_lists;
+#[cfg(test)]
+mod name_memory_test;
+#[cfg(test)]
 mod sequential_producers_test;
 #[cfg(test)]
 mod stream_position_test;
+#[cfg(test)]
+mod tar_encodings_test;
+#[cfg(test)]
+mod tar_names_test;
 #[cfg(test)]
 mod zip_codec_test;
 #[cfg(test)]

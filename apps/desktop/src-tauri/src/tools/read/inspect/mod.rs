@@ -18,8 +18,10 @@
 //! - **archive**: the immediate children of a `.zip` / tar / 7z, or of a directory inside
 //!   one, listed through the same volume routing the pane browses with; a FILE inside an
 //!   archive is extracted to the viewer's bounded temp and read as its own kind
-//!   (`archive.rs`). With `photoDates`, when every photo and video under it was taken, from
-//!   names and from a bounded prefix of each photo's bytes (`photo_dates.rs`).
+//!   (`archive.rs`). With `find`, the entries at any depth whose names match take the
+//!   listing's place (`archive_entries.rs`). With `photoDates`, when every photo and video
+//!   under it was taken, from names and from a bounded prefix of each photo's bytes
+//!   (`photo_dates.rs`).
 //! - **pdf**: the header version, the exact page count, title and author, and the text of
 //!   a page range (`pageStart` + `maxPages`, default three), or with `find` the matching
 //!   lines with their page (`pdf.rs`). A scan says `hasTextLayer: false`; an encrypted or
@@ -50,6 +52,9 @@
 //! The members of one solid or compressed archive share one decode (`one_pass`).
 
 mod archive;
+mod archive_entries;
+#[cfg(test)]
+mod archive_entries_tests;
 #[cfg(test)]
 mod archive_tests;
 mod exif;
@@ -109,8 +114,9 @@ use crate::security_log::ContentTool;
 use crate::tools::sensitive::{self, GateStop, PROTECTED_NOTE, Protected};
 use crate::tools::{ToolError, ToolResult, fit_to_result_budget, is_virtual_path};
 
-pub use archive::{ArchiveContent, ArchiveEntry};
+pub use archive::ArchiveContent;
 use archive::{ExtractFn, Routed};
+pub use archive_entries::{ArchiveEntries, ArchiveEntry, EntryFacts, EntryPage, NameMatch, NameMatches};
 use exif::ExifFields;
 pub use exif::{Degrees, ExifFacts, GpsCoordinates, Orientation};
 pub use find::{FindHits, FindLine};
@@ -175,12 +181,15 @@ pub enum UnreadableReason {
     /// A password-protected archive, or an encrypted entry inside one. The tool has no
     /// password path (the viewer prompts the user; the agent can't).
     Encrypted,
-    /// An archive whose parse found a damaged structure (the archive layer's `IoError`).
+    /// An archive whose parse found a damaged structure (the archive layer's `ArchiveDamaged`).
     Corrupt,
-    /// An archive the archive layer can't or won't serve: an unsupported codec, a file
-    /// that isn't the archive its name claims, or a tree past its DoS cap (its
-    /// `NotSupported`). Not a damaged file, so never reported as one.
+    /// An archive the archive layer can't serve: an unsupported codec, or a file that
+    /// isn't the archive its name claims (its `NotSupported`). Not a damaged file, so
+    /// never reported as one.
     Unsupported,
+    /// An archive past what Cmdr spends on reading one (its `ArchiveTooLarge`): it may be
+    /// perfectly fine, and another app may open it. `list_dir` says the same.
+    TooLargeToBrowse,
     /// A file inside an archive over the viewer's 256 MiB extraction cap
     /// (`materialize::PREVIEW_CAP_BYTES`), refused before any byte was extracted.
     TooLargeToExtract,
@@ -411,8 +420,8 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     if owning_volume.is_none() && is_virtual_path(path) {
         return FileRow::UnsupportedVolume { path: owned };
     }
-    let volume_id = owning_volume.unwrap_or_else(|| "root".to_string());
-    if let Routed::Row(row) = archive::route_archive_path(path, &volume_id, ask, cancel, extract) {
+    let volume_id = owning_volume.unwrap_or_else(cmdr_fs::volume::root_volume_id);
+    if let Routed::Row(row) = archive::route_archive_path(path, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
 
@@ -420,10 +429,10 @@ pub(crate) fn inspect_path_with(path: &str, ask: &Ask, cancel: &AtomicBool, extr
     let Ok(at) = crate::app_text::parse_on_volume(path) else {
         return status_for(owned, ReadFailure::Io(ErrorKind::NotFound.into()));
     };
-    if let Some(row) = inspect_routed_path(&owned, &at, &volume_id, ask, cancel, extract) {
+    if let Some(row) = inspect_routed_path(&owned, &at, volume_id.as_str(), ask, cancel, extract) {
         return row;
     }
-    match materialize_for_inspect(&at, &volume_id, cancel) {
+    match materialize_for_inspect(&at, volume_id.as_str(), cancel) {
         Ok(Some(materialized)) => return inspect_materialized(&owned, &at, ask, cancel, materialized),
         Ok(None) => {}
         Err(e) => return status_for(owned, ReadFailure::Viewer(e)),
@@ -561,6 +570,13 @@ fn status_for(path: String, failure: ReadFailure) -> FileRow {
         }) => FileRow::Unreadable {
             path,
             reason: UnreadableReason::Unsupported,
+        },
+        ReadFailure::Viewer(ViewerError::Archive {
+            failure: ArchiveFailureKind::TooLarge,
+            ..
+        }) => FileRow::Unreadable {
+            path,
+            reason: UnreadableReason::TooLargeToBrowse,
         },
         // An encrypted entry normally never gets here (`archive.rs` refuses it from the
         // index before extracting), but a pull that meets one says so.

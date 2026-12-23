@@ -55,7 +55,7 @@ impl Rig {
 
     fn register(&self, end: &str, volume: &Arc<dyn Volume>) -> String {
         let id = format!("{}-{end}", self.label);
-        get_volume_manager().register(&id, Arc::clone(volume));
+        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&id), Arc::clone(volume));
         id
     }
 

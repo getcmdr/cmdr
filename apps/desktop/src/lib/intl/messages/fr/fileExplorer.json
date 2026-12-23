@@ -1152,6 +1152,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Impossible d’extraire « {fileName} » de son archive pour l’ouvrir dans {appName}. L’archive est trop volumineuse pour que Cmdr la lise, mais elle est peut-être en bon état : essayez de l’ouvrir avec une autre application.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre Mac. Appuyez sur {viewKey} pour le visualiser dans Cmdr.} windows {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre PC. Appuyez sur {viewKey} pour le visualiser dans Cmdr.} other {{appName} ne peut pas ouvrir ce fichier, car ce n’est pas un fichier ordinaire de votre ordinateur. Appuyez sur {viewKey} pour le visualiser dans Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2398,6 +2402,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr n’a pas pu se connecter directement à {name}, ce qui est nécessaire pour indexer ce partage. Vérifiez que le partage est accessible et réessayez.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Pour indexer {name}, Cmdr a besoin d’une connexion directe, mais elle est désactivée. Depuis le menu du partage, connectez-vous directement, puis activez de nouveau l’indexation.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "Aucune connexion à {name} pour le moment. Connectez le disque, puis activez l’indexation.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

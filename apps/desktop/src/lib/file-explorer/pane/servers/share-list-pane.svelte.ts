@@ -39,6 +39,8 @@ import {
   type ShareToMount,
 } from './share-list-arrival.svelte'
 import type { VolumeChangePayload } from '../types'
+import type { PaneRowState } from '../listing/pane-row-state'
+import { applyOnceRowsHold } from '../listing/settled-rows'
 import { capabilitiesForPane, type VolumeKind } from '../volume/volume-capabilities'
 import { openNetworkRow, type NetworkRowOpenDeps } from '../opening/network-row-open'
 import { getVolumes } from '#lib/stores/volume-store.svelte.js'
@@ -52,8 +54,8 @@ export interface ShareListPaneDeps {
   getPaneId: () => 'left' | 'right'
   getVolumeId: () => string
   getCurrentPath: () => string
-  getListingId: () => string
-  getIncludeHidden: () => boolean
+  /** The listing's rows: a share found by row number is checked against them. */
+  getRowState: () => PaneRowState
   getFriendlyError: () => FriendlyError | null
   /** Whether the pane shows an error screen in place of the listing (typed or not). */
   getListingFailed: () => boolean
@@ -160,13 +162,21 @@ export function createShareListPane(deps: ShareListPaneDeps): ShareListPane {
 
   /** The share on row `name` of the landed listing, as the mount takes it, or `null`. */
   async function shareRow(name: string): Promise<{ index: number; share: ShareInfo } | null> {
-    const listingId = deps.getListingId()
-    const includeHidden = deps.getIncludeHidden()
-    const index = await findFileIndex(listingId, name, includeHidden)
-    if (index === null) return null
-    const entry = await getFileAt(listingId, index, includeHidden)
-    if (!entry) return null
-    return { index, share: shareOf(entry) }
+    let row: { index: number; share: ShareInfo } | null = null
+    // ❗ Two reads, so a share appearing in between would put another share on the row found, and mount it.
+    const outcome = await applyOnceRowsHold(deps.getRowState(), {
+      read: async ({ listingId, includeHidden }) => {
+        const index = await findFileIndex(listingId, name, includeHidden)
+        const entry = index === null ? null : await getFileAt(listingId, index, includeHidden)
+        return index === null || !entry ? null : { index, share: shareOf(entry) }
+      },
+      apply: (found) => {
+        row = found
+      },
+    })
+    if (outcome !== 'applied')
+      log.warn('The share list never held still to find {share}: {outcome}', { share: name, outcome })
+    return row
   }
 
   /** {@link shareRow}, with a lookup that didn't go through logged and read as no row. */

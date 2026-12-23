@@ -521,15 +521,17 @@ Ask Cmdr is the widest of these, so the rest of this section is its detail. Ask 
   - spreadsheet: the sheet names and a window of one sheet's rows, as stored values (default 200 rows, at most 2,000;
     100 columns, 1,000 characters a cell under the row's 16,000), never a formula's text. Up to 256 MiB is unpacked in
     memory, and nothing outside the file is opened;
-  - archive: the entry names, sizes, and dates of one directory level (up to 200), never the entries' bytes; with
-    `photoDates`, also the names of the photos and videos at any depth below and when each was taken, from its name or
-    from the EXIF in the first 256 KiB of its bytes (read in memory, never extracted), GPS only when `fields` names it;
+  - archive: the entry names, sizes, and dates of one directory level (up to 200 a call, more with `offset`), or with
+    `find` of the entries at any depth whose names match, never the entries' bytes; with `photoDates`, also the names of
+    the photos and videos at any depth below and when each was taken, from its name or from the EXIF in the first 256
+    KiB of its bytes (read in memory, never extracted), GPS only when `fields` names it;
   - image: dimensions and the EXIF block, `gps { latitude, longitude }` included when the photo carries it, unless
     `fields` leaves it out. A photo's coordinates are a home address;
   - `find`: matching lines from every text, PDF, and spreadsheet path in the call (up to 50 per row, 300 characters
-    around the first match), so one call can search many files. Every cut is reported (`truncated`, `linesCut`,
-    `returnedLines` / `totalMatches`, `unanswered`); a path the tool can't or won't read answers a typed status
-    (`folder`, `missing`, `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToExtract }`,
+    around the first match), and matching entry names from every archive, so one call can search many files. Every cut
+    is reported (`truncated`, `linesCut`, `returnedLines` / `totalMatches`, `unanswered`); a path the tool can't or
+    won't read answers a typed status (`folder`, `missing`,
+    `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToBrowse | tooLargeToExtract }`,
     `unreachable` after the 5 s per-path deadline, `unsupportedVolume` for a virtual path no connected volume owns), and
     an encrypted PDF or archive entry stays closed: the tool has no password path. The PDF parser runs inside
     `crash_reporter::contain_panics`, so a malformed PDF is a message-free `warn` line and an `unparseable` row, never a

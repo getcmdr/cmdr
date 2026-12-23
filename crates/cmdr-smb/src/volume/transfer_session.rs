@@ -47,6 +47,7 @@
 //!   one source of truth for "is the share up", which is what the transfer's
 //!   outage wait (`transfer/volume_outage.rs`) asks.
 
+use cmdr_fs::volume::VolumeId;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -166,7 +167,7 @@ pub(super) struct TransferSession {
     /// The share's connection params, read fresh at every open, so a member
     /// built after a sign-in uses the credentials that worked.
     params: Arc<tokio::sync::RwLock<SmbConnectionParams>>,
-    volume_id: String,
+    volume_id: VolumeId,
     /// Where reconnects and the idle timer spawn. ❌ Never `tokio::spawn`: a
     /// lease can drop on a thread with no ambient reactor.
     runtime: tokio::runtime::Handle,
@@ -175,7 +176,7 @@ pub(super) struct TransferSession {
 impl TransferSession {
     pub(super) fn new(
         params: Arc<tokio::sync::RwLock<SmbConnectionParams>>,
-        volume_id: String,
+        volume_id: VolumeId,
         runtime: tokio::runtime::Handle,
     ) -> Arc<Self> {
         Arc::new(Self {

@@ -39,6 +39,10 @@ macro_rules! token_enum {
         $vis enum $name { $( $(#[$vmeta])* $variant ),+ }
 
         impl $name {
+            /// Every variant, so a test over them can't leave a new one out.
+            #[cfg(test)]
+            pub(crate) const ALL: &[Self] = &[ $( $name::$variant ),+ ];
+
             /// The stable DB token for this variant.
             pub fn as_token(self) -> &'static str {
                 match self { $( $name::$variant => $token ),+ }
@@ -289,6 +293,10 @@ token_enum! {
         /// process can't clear (`schg`, which only root can), so it can't be removed.
         /// A user flag or an ACL the copy carried over is cleared, never reported here.
         Locked => "locked",
+        /// Something else held the item (another app has it open, or the system called it
+        /// busy) and still did when the undo last tried. It retries first
+        /// (`rollback/in_use.rs`), so this is never a first answer.
+        InUse => "in_use",
         /// The row's stored path names no place undo can act on (relative text, a `..`
         /// name, or anything else the typed app path refuses), so the undo never touches
         /// it. No operation Cmdr journals writes one; it guards a damaged or hand-edited log.
@@ -298,6 +306,28 @@ token_enum! {
         /// or became a folder (`cmdr_operations`' target binding). Only a sync's
         /// `source_item_done` carries it; no rollback stores it.
         TargetChanged => "target_changed",
+        /// A transfer left the item out because the destination can't store its name (too
+        /// long, reserved, a character it can't hold), or, for a folder, the name of
+        /// everything in it. Only a transfer's `source_item_done` carries it; no rollback
+        /// stores it.
+        NameRefused => "name_refused",
+        /// A transfer left the item out because it has no contents to copy (a symbolic link
+        /// the destination can't hold, a device, fifo, or socket), or, for a folder, because
+        /// everything in it is one. Only a transfer's `source_item_done` carries it; no
+        /// rollback stores it.
+        NoContent => "no_content",
+        /// A transfer left the item out because it's a broken link: what it leads to is gone,
+        /// so there's nothing to copy. Or, for a folder, because everything in it is one, or
+        /// because one would have taken its place. Only a transfer's `source_item_done`
+        /// carries it; no rollback stores it.
+        BrokenLink => "broken_link",
+    }
+}
+
+impl SkipReason {
+    /// Why an item a volume refused stays: held by something else, or not doable.
+    pub fn of_refusal(refused: &cmdr_fs::volume::VolumeError) -> Self {
+        if refused.is_in_use() { Self::InUse } else { Self::Failed }
     }
 }
 
@@ -372,89 +402,31 @@ mod tests {
     #[test]
     fn tokens_round_trip_and_are_unique() {
         macro_rules! check {
-            ($ty:ident, [$($v:ident),+]) => {{
-                let all = [$($ty::$v),+];
+            ($($ty:ident),+ $(,)?) => {$({
                 let mut seen = std::collections::HashSet::new();
-                for variant in all {
+                for &variant in $ty::ALL {
                     let token = variant.as_token();
                     assert!(seen.insert(token), "duplicate token {token:?} in {}", stringify!($ty));
                     assert_eq!($ty::from_token(token), Some(variant), "round-trip {token:?}");
                 }
                 assert_eq!($ty::from_token("definitely-not-a-token"), None);
-            }};
+            })+};
         }
 
         check!(
             OpKind,
-            [
-                Copy,
-                Move,
-                Delete,
-                Trash,
-                Rename,
-                CreateFolder,
-                CreateFile,
-                ArchiveEdit,
-                Tag,
-                Attributes
-            ]
-        );
-        check!(ArchiveSubkind, [Compress, Edit, Extract]);
-        check!(Initiator, [User, AiClient, Agent, AgentEdited]);
-        check!(ExecutionStatus, [Queued, Running, Done, Failed, Canceled]);
-        check!(
+            ArchiveSubkind,
+            Initiator,
+            ExecutionStatus,
             RollbackState,
-            [
-                NotRollbackable,
-                Rollbackable,
-                RollingBack,
-                RolledBack,
-                PartiallyRolledBack
-            ]
-        );
-        check!(
             NotRollbackableReason,
-            [
-                Overwrote,
-                PermanentDelete,
-                ArchiveOverwrite,
-                ZipEditUnsupported,
-                JournalIncomplete,
-                DirectoryMerge,
-                StagedConflictResolved,
-                TrashLocationUnknown
-            ]
-        );
-        check!(SearchCoverage, [Full, TopLevelOnly]);
-        check!(
+            SearchCoverage,
             SearchCoverageReason,
-            [
-                Capped,
-                IndexAbsent,
-                IndexStale,
-                VolumeNotLive,
-                SearchRowIncomplete,
-                Interrupted
-            ]
-        );
-        check!(EntryType, [File, Dir]);
-        check!(RowRole, [RollbackUnit, SearchOnly]);
-        check!(ItemOutcome, [Done, Skipped, Failed, RolledBack]);
-        check!(TreeSummaryState, [Built]);
-        check!(
+            EntryType,
+            RowRole,
+            ItemOutcome,
+            TreeSummaryState,
             SkipReason,
-            [
-                UnverifiablePrecondition,
-                Drift,
-                RestoreTargetOccupied,
-                DirNotEmpty,
-                AlreadyGone,
-                Vanished,
-                OriginalGone,
-                Failed,
-                Locked,
-                UnreadablePath
-            ]
         );
     }
 }

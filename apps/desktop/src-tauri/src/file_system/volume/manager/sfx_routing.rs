@@ -177,6 +177,10 @@ impl VolumeManager {
         };
         let mut bytes_read = 0;
         let verdict = tokio::select! {
+            // In order, so a cancel wins over a scan that finished at the same moment: any
+            // other verdict launches the file the person just called off.
+            biased;
+            () = cancelled => SfxProbeVerdict::Cancelled,
             sniffed = probe.sniff_sfx_offset(known) => match sniffed {
                 Some(sniffed) => {
                     bytes_read = sniffed.bytes_read;
@@ -191,7 +195,6 @@ impl VolumeManager {
                 None => SfxProbeVerdict::Unreadable,
             },
             () = tokio::time::sleep(SFX_PROBE_DEADLINE) => SfxProbeVerdict::TimedOut,
-            () = cancelled => SfxProbeVerdict::Cancelled,
         };
         log::debug!(
             target: "sfx_probe",
@@ -254,7 +257,10 @@ mod tests {
         let parent = Arc::new(InMemoryVolume::new("Remote"));
         parent.create_file(path, bytes).await.expect("seed the exe");
         let manager = VolumeManager::new();
-        manager.register("root", Arc::clone(&parent) as Arc<dyn Volume>);
+        manager.register(
+            &cmdr_fs::testing::test_volume_id("root"),
+            Arc::clone(&parent) as Arc<dyn Volume>,
+        );
         (parent, manager)
     }
 

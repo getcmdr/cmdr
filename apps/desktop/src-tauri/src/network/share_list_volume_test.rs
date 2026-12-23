@@ -1,6 +1,7 @@
 //! The `network` volume: a server's share list as folder rows, who may dial, and the
 //! answers a read-only, unwatched, unindexed volume owes.
 
+use cmdr_fs::testing::test_volume_id;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
@@ -975,7 +976,7 @@ fn listed_rows(listing: &ListingId) -> Vec<(String, bool)> {
 async fn the_engine_lists_a_share_list_as_folder_rows() {
     let (volume, shares) = volume(testnas());
     let volume_id = cmdr_fs::testing::unique_test_id("share-list-engine");
-    get_volume_manager().register(&volume_id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let listing_id = uuid::Uuid::new_v4().to_string();
 
     let read = read_to_end(
@@ -1002,7 +1003,7 @@ async fn the_engine_lists_the_servers_list_and_a_host_found_relists_it() {
     let (volume, shares) = volume(with_servers(testnas(), servers()));
     let shares = Arc::clone(&shares);
     let volume_id = cmdr_fs::testing::unique_test_id("servers-engine");
-    get_volume_manager().register(&volume_id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let list = AppServersList {
         volume_id: volume_id.clone(),
     };
@@ -1041,7 +1042,7 @@ async fn the_engine_shows_a_hidden_share_only_while_hidden_files_are_shown() {
     use cmdr_listing::{PaneMarks, RowSpan};
     let (volume, shares) = volume(testnas_with_a_hidden_share());
     let volume_id = cmdr_fs::testing::unique_test_id("share-list-hidden");
-    get_volume_manager().register(&volume_id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let listing_id = uuid::Uuid::new_v4().to_string();
     let id = ListingId::new(listing_id.clone());
     read_to_end(
@@ -1085,7 +1086,7 @@ async fn the_engine_shows_a_hidden_share_only_while_hidden_files_are_shown() {
 async fn only_a_forced_refresh_dials_an_open_share_list() {
     let (volume, shares) = volume(testnas());
     let volume_id = cmdr_fs::testing::unique_test_id("share-list-refresh");
-    get_volume_manager().register(&volume_id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(&volume_id), Arc::new(volume));
     let listing_id = uuid::Uuid::new_v4().to_string();
     read_to_end(
         crate::listing_host::listings(),
@@ -1128,7 +1129,7 @@ async fn a_restored_share_list_tab_keeps_its_server_after_two_were_listed() {
         .dialed
         .insert("id-attic".to_string(), Ok(listed(vec![share("music", None)])));
     let (volume, _) = volume(shares);
-    get_volume_manager().register(NETWORK_VOLUME_ID, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(NETWORK_VOLUME_ID), Arc::new(volume));
 
     for server in ["smb://testnas/", "smb://attic/"] {
         let listing_id = uuid::Uuid::new_v4().to_string();
@@ -1207,7 +1208,7 @@ async fn smb_integration_a_share_list_of_the_fixture_lists_through_the_engine() 
         .unwrap_or(10480);
     let volume_id = cmdr_fs::testing::unique_test_id("share-list-fixture");
     get_volume_manager().register(
-        &volume_id,
+        &test_volume_id(&volume_id),
         Arc::new(SmbServerVolume::new(Arc::new(FixtureShares { port }))),
     );
     let listing_id = uuid::Uuid::new_v4().to_string();

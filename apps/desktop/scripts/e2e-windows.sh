@@ -156,7 +156,27 @@ else
   fi
 fi
 
-if [ "$playwright_status" -ne 0 ] || [ "$quit_status" -ne 0 ]; then
+# How deep the flows took the main thread's stack, out of Windows' 1 MB. Half is the most this
+# release-shaped build may use: a person's machine adds what the smoke doesn't reach (shell
+# extensions, input methods), and overflowing it ends the app. No line at all is red too, or the
+# guard could go quiet unnoticed.
+# The app writes them at debug (`src-tauri/src/ipc_dispatch.rs`), which its log file always has and its
+# terminal doesn't.
+STACK_LIMIT_KB=512
+stack_status=0
+stack_peaks="$(grep -oE 'main_stack_peak_kb=[0-9]+ of [0-9]+, seen after [A-Za-z0-9_:|-]+' "$CMDR_DATA_DIR/logs/cmdr.log" || true)"
+stack_peak="$(tail -1 <<<"$stack_peaks" | sed -E 's/^main_stack_peak_kb=([0-9]+).*/\1/')"
+echo "The main thread's stack, each time it went deeper:"
+echo "$stack_peaks"
+if [ -z "$stack_peak" ]; then
+  echo "::error::The app logged no main-thread stack depth (ipc_dispatch.rs)."
+  stack_status=1
+elif [ "$stack_peak" -gt "$STACK_LIMIT_KB" ]; then
+  echo "::error::The main thread's stack went $stack_peak KB deep, past $STACK_LIMIT_KB KB (docs/tooling/ci.md § Windows E2E smoke)."
+  stack_status=1
+fi
+
+if [ "$playwright_status" -ne 0 ] || [ "$quit_status" -ne 0 ] || [ "$stack_status" -ne 0 ]; then
   echo "The app's output (also in $APP_LOG):"
   cat "$APP_LOG"
   exit 1

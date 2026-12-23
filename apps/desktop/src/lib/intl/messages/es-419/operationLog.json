@@ -19,6 +19,10 @@
   "@operationLog.rollback.partiallyRolledBackNotice": {
     "sourceHash": "84404d9"
   },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr omitió todo aquello de lo que no estaba seguro, así que no se revirtió nada. Si intentas la reversión de nuevo, Cmdr repasa la operación otra vez y vuelve a omitir todo aquello de lo que sigue sin estar seguro.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "b5d2af2"
+  },
   "operationLog.rollback.refusalTrashLocationUnknown": "{platform, select, windows {Windows no indicó en qué parte de la Papelera de reciclaje acabaron estos elementos, así que Cmdr no puede devolverlos a su lugar. Aun así, puedes restaurarlos por tu cuenta desde la Papelera de reciclaje.} other {El sistema no indicó en qué parte del basurero acabaron estos elementos, así que Cmdr no puede devolverlos a su lugar. Aun así, puedes restaurarlos por tu cuenta desde el basurero.}}",
   "@operationLog.rollback.refusalTrashLocationUnknown": {
     "sourceHash": "9ea2e28"

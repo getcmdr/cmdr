@@ -24,22 +24,34 @@
 //!   dropped rather than guessed at.
 //! - A name that normalizes to nothing (`/`, `.`, ``) is quarantined as empty.
 //! - A name with more than [`MAX_COMPONENT_DEPTH`] path components is quarantined
-//!   as a depth bomb (see the constant's docs).
+//!   as a depth bomb (see the constant's docs), and so is one longer than
+//!   [`MAX_ENTRY_PATH_BYTES`].
 
 /// Maximum number of path components (nesting depth) an accepted entry may have.
 ///
 /// The synthetic-tree builder materializes one node per ancestor prefix of every
 /// entry, so a single entry named `a/a/a/…` with N components costs O(N) nodes
-/// whose path strings sum to O(N²) bytes. A zip name field is a `u16`, so N can
-/// reach ~32k in a 64 KB name — ~1 GB of ancestor strings from one entry, a
+/// whose path strings sum to O(N²) bytes. Even a zip, whose name field is a `u16`,
+/// fits N ≈ 32k in a 64 KB name — ~1 GB of ancestor strings from one entry, a
 /// browse-time memory-amplification DoS. Capping the depth kills that quadratic
-/// blowup at its source (the per-entry axis; the total-node-count backstop in
-/// `index.rs` covers the many-entries axis).
+/// blowup at its source (the per-entry axis; the node and path-byte totals in
+/// `raw.rs` cover the many-entries axis).
 ///
 /// 256 is an order of magnitude beyond any real archive's nesting (real trees
 /// rarely pass ~40 deep), so a deeper entry is hostile, not legitimate — it's
 /// quarantined, leaving the rest of the archive browsable.
 pub const MAX_COMPONENT_DEPTH: usize = 256;
+
+/// The longest raw name, in bytes, an accepted entry may have. A zip can't hold
+/// a longer one (its name field is a `u16`), but a tar's long-name records, a
+/// 7z header, and a RAR 5 header can, and each folder in it holds its own path,
+/// so length multiplies by depth. A longer entry is quarantined, leaving the rest
+/// of the archive browsable.
+///
+/// 65,535 bytes is every path a zip can hold, so Compress refuses exactly what a
+/// zip would, and is 16 times Linux's `PATH_MAX` (4,096) and 64 times macOS's
+/// (1,024), so what it leaves out couldn't be extracted at its own path anyway.
+pub(super) const MAX_ENTRY_PATH_BYTES: usize = u16::MAX as usize;
 
 /// The result of sanitizing one raw entry name.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -61,11 +73,16 @@ pub enum QuarantineReason {
     /// The name nests deeper than [`MAX_COMPONENT_DEPTH`] components (a depth
     /// bomb — see that constant).
     TooDeep,
+    /// The name is longer than an archive's entry may be here (64 KiB).
+    TooLong,
 }
 
 /// Normalizes a raw zip entry name into a safe inner path. See the module docs
 /// for the full rule set and the safety guarantee.
 pub fn sanitize_entry_name(raw: &str) -> SanitizedName {
+    if raw.len() > MAX_ENTRY_PATH_BYTES {
+        return SanitizedName::Quarantined(QuarantineReason::TooLong);
+    }
     // One allocation: the kept components never outgrow the raw name.
     let mut inner = String::with_capacity(raw.len());
     let verdict = walk_components(raw, MAX_COMPONENT_DEPTH, |component| {
@@ -199,6 +216,16 @@ mod tests {
         assert_eq!(
             sanitize_entry_name(&name),
             SanitizedName::Quarantined(QuarantineReason::TooDeep)
+        );
+    }
+
+    #[test]
+    fn name_length_is_capped_in_bytes() {
+        let name = "n".repeat(MAX_ENTRY_PATH_BYTES);
+        assert_eq!(accepted(&name), name);
+        assert_eq!(
+            sanitize_entry_name(&format!("{name}n")),
+            SanitizedName::Quarantined(QuarantineReason::TooLong)
         );
     }
 

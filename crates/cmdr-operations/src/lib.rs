@@ -86,6 +86,7 @@ mod attributes;
 #[cfg(not(target_family = "wasm"))]
 mod cancellable;
 mod carried_protected;
+mod check_ended;
 mod compress_estimate;
 mod conflict;
 mod conflict_age;
@@ -107,6 +108,8 @@ mod finished_trees;
 mod free_space;
 mod handle;
 // Two engines share nothing.
+#[cfg(test)]
+mod copy_original_undo_tests;
 mod created_kind;
 #[cfg(test)]
 mod handle_tests;
@@ -134,6 +137,9 @@ mod manager;
 mod metadata_losses;
 mod metadata_walk;
 mod mount_boundary;
+#[cfg(all(test, target_os = "macos"))] // A share macOS mounted, whose listing is the subject.
+mod mounted_twins_test;
+mod mounted_walk;
 mod mutation_error;
 mod mutation_reply;
 mod name_rules;
@@ -143,6 +149,8 @@ mod operation_intent;
 mod outage_slot;
 #[cfg(not(target_family = "wasm"))]
 mod overwrite;
+mod packed_attributes;
+mod packed_originals;
 mod placed_entries;
 mod preflight;
 #[cfg(test)]
@@ -163,6 +171,7 @@ mod locked_sources;
 mod locked_sources_slot;
 mod queued_sources;
 mod raised_totals;
+mod refused_destination;
 mod refused_name;
 mod refused_names_latch;
 mod rename;
@@ -193,6 +202,8 @@ mod scope;
 mod scratch_dir;
 #[cfg(all(test, feature = "shuttle"))]
 mod shuttle_support;
+mod sidecar_pairs;
+mod skip_counts;
 mod skip_list;
 mod source_binding;
 mod source_keys;
@@ -205,6 +216,7 @@ mod start_clock;
 use start_clock::StartClock;
 mod state;
 mod status_cache;
+mod stream_losses;
 mod summary;
 mod sync_primitives;
 mod synchronize;
@@ -218,10 +230,15 @@ mod transfer_tree;
 mod tree_view;
 #[cfg(test)]
 mod tree_view_tests;
+mod twin_names;
 mod types;
 mod unblocked_removal;
 mod unique_name;
 mod validation;
+#[cfg(all(test, target_os = "windows"))] // Only Win32 rewrites the names these cells use.
+mod windows_literal_name_tests;
+#[cfg(all(test, target_os = "windows"))] // `MAX_PATH` is Win32's.
+mod windows_long_path_tests;
 mod wire_paths;
 mod write_start;
 
@@ -429,6 +446,8 @@ pub(crate) struct EngineStores {
     /// The background passes finishing what stopped transfers couldn't clean
     /// up at once, and the quit's switch for them.
     leftover_cleanups: transfer::leftover_cleanup::LeftoverCleanups,
+    /// What finished compresses packed, for the delete of their originals.
+    packed_originals: packed_originals::PackedOriginalsStore,
 }
 
 impl EngineStores {
@@ -441,7 +460,13 @@ impl EngineStores {
             outages: Arc::new(transfer::volume_outage::Outages::new()),
             probes: Arc::new(transfer::transfer_probe::Probes::new()),
             leftover_cleanups: transfer::leftover_cleanup::LeftoverCleanups::new(),
+            packed_originals: packed_originals::PackedOriginalsStore::default(),
         }
+    }
+
+    /// What finished compresses packed (`packed_originals.rs`).
+    pub(crate) fn packed_originals(&self) -> &packed_originals::PackedOriginalsStore {
+        &self.packed_originals
     }
 
     /// The background cleanup passes of stopped transfers.
@@ -493,6 +518,8 @@ mod approved_op_parity_tests;
 #[cfg(test)]
 mod finished_header_tests;
 #[cfg(test)]
+mod journal_before_queue_tests;
+#[cfg(test)]
 mod journal_capture_tests;
 #[cfg(test)]
 mod journal_capture_volume_tests;
@@ -507,6 +534,8 @@ mod landed_node_undo_tests;
 #[cfg(test)]
 mod named_leaf_entry_tests;
 // The local move engine's own entry, driven by the engine's cells only.
+#[cfg(test)]
+mod cross_alphabet_undo_tests;
 #[cfg(all(test, not(target_family = "wasm")))]
 mod local_move_entry;
 #[cfg(test)]
@@ -539,6 +568,9 @@ mod rename_preview_tests;
 // A walk that stops on a missing or unreadable item fails its operation naming that item.
 #[cfg(test)]
 mod scan_failure_tests;
+// A selected folder counts, whichever backend scanned it.
+#[cfg(test)]
+mod scan_folder_count_tests;
 #[cfg(test)]
 mod scan_pause_tests;
 #[cfg(test)]
@@ -560,9 +592,17 @@ mod settle_event_tests;
 #[cfg(test)]
 mod deep_chain_test_support;
 #[cfg(test)]
+mod fat_on_linux_test_support;
+#[cfg(test)]
 mod free_space_tests;
 #[cfg(test)]
+mod hidden_loop_tests;
+#[cfg(test)]
+mod hidden_loop_write_tests;
+#[cfg(test)]
 mod local_deep_tree_tests;
+#[cfg(test)]
+mod source_check_cancel_tests;
 #[cfg(test)]
 mod stop_or_park_tests;
 #[cfg(any(test, feature = "testing"))]

@@ -331,7 +331,10 @@ pub struct ToolPreviewRow {
     pub line: Option<u32>,
     /// A `find` hit's text, or a photo's recognized text.
     pub snippet: Option<String>,
-    /// Why this path came back without an answer.
+    /// The entries of an archive whose names matched, as paths inside it. Whoever made the
+    /// archive wrote them, so they're text to read, ❌ never a place to go.
+    pub matches: Vec<String>,
+    /// Why this path came back without an answer, or that the search in it found nothing.
     pub status: Option<ToolPreviewRowStatus>,
 }
 
@@ -343,12 +346,26 @@ pub enum ToolPreviewRowKind {
     Other,
 }
 
-/// A per-path answer that isn't one: `inspect_file`'s statuses and `image_facts`' not-indexed.
+/// A per-path answer that isn't one: `inspect_file`'s statuses, with the reason it gives for a
+/// file it couldn't read, and `image_facts`' not-indexed.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub enum ToolPreviewRowStatus {
     Missing,
+    /// It couldn't be read, and there's no more to say about why.
     Unreadable,
+    /// The system kept Cmdr out of the file.
+    Permission,
+    /// An archive, or an entry in one, that needs a password.
+    Encrypted,
+    /// An archive whose data is damaged.
+    Corrupt,
+    /// An archive in a format Cmdr doesn't read.
+    Unsupported,
+    /// An archive past what Cmdr spends on reading one. It may be fine.
+    TooLargeToBrowse,
+    /// A file inside an archive that's too big to unpack for a look.
+    TooLargeToExtract,
     Unreachable,
     UnsupportedVolume,
     /// Under a mount point with nothing mounted there: the volume isn't connected.
@@ -356,6 +373,9 @@ pub enum ToolPreviewRowStatus {
     NotIndexed,
     /// The sensitive-content gate kept the file's contents from the assistant.
     Protected,
+    /// The whole file was searched, and nothing in it matched: no entry's name in an
+    /// archive, no text in any other file.
+    NoMatches,
 }
 
 /// The longest any untrusted string on a line gets: a path, a name, a query, a snippet.

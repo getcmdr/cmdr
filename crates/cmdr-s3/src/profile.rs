@@ -17,6 +17,7 @@
 use std::borrow::Cow;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering};
 
+use cmdr_fs::volume::UnicodeForms;
 use unicode_normalization::{UnicodeNormalization, is_nfc};
 use url::Url;
 
@@ -489,6 +490,16 @@ impl ProviderProfile {
             KeyChars::Any => None,
             KeyChars::LineBreaks => key.chars().find(|c| matches!(c, '\r' | '\n')),
             KeyChars::ControlChars => key.chars().find(|c| c.is_ascii_control()),
+        }
+    }
+
+    /// What two keys that differ only in Unicode form are on this provider (`Volume::unicode_forms`).
+    /// Two objects on every preset its live run tried; an endpoint nobody tried can't tell.
+    pub(crate) fn unicode_forms(&self) -> UnicodeForms {
+        match self.kind {
+            _ if self.nfc_keys => UnicodeForms::OneName,
+            ProviderKind::Other => UnicodeForms::CantTell,
+            _ => UnicodeForms::TwoNames,
         }
     }
 

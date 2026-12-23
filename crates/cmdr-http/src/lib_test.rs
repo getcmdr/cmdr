@@ -137,7 +137,7 @@ async fn socks_server() -> (String, Arc<Mutex<Vec<SocksAsk>>>) {
 
 fn env(vars: &[(&str, &str)]) -> Arc<EnvProxies> {
     Arc::new(EnvProxies::from_vars(|name| {
-        vars.iter().find(|(n, _)| *n == name).map(|(_, v)| v.to_string())
+        vars.iter().find(|(n, _)| *n == name).map(|(_, v)| v.into())
     }))
 }
 
@@ -254,6 +254,67 @@ async fn an_environment_socks_proxy_signs_in_with_its_credentials() {
     );
 }
 
+/// The address GNOME Terminal exports, trailing slash and all, reaches a SOCKS5 server with the name
+/// unresolved. ❌ Never direct, which is what reqwest alone makes of `socks://`.
+#[tokio::test]
+async fn gnomes_socks_variable_carries_the_request_and_resolves_the_name() {
+    let (socks, seen) = socks_server().await;
+    let client = builder_with(
+        env(&[("ALL_PROXY", &format!("socks://{socks}/"))]),
+        Arc::new(FixedSystem(Route::Direct)),
+    )
+    .build()
+    .expect("a client");
+
+    assert_eq!(
+        body(&client, "http://cmdr.invalid/g")
+            .await
+            .expect("the answer through the tunnel"),
+        "via socks"
+    );
+    assert_eq!(
+        *seen.lock().expect("an unpoisoned test log"),
+        [SocksAsk {
+            credentials: None,
+            target: "name cmdr.invalid:80".into(),
+        }]
+    );
+}
+
+/// ❗ The other half of refusing: what the check in `entries.rs` lets through, reqwest takes. Every
+/// printable character in a password either reaches the proxy or is refused, ❌ never goes direct.
+#[tokio::test]
+async fn no_character_in_an_environment_password_makes_reqwest_go_direct() {
+    let example = Url::parse("http://example.com").expect("a valid test URL");
+    let (proxy, _) = server("proxy").await;
+    let address = proxy.trim_start_matches("http://");
+    let (mut carried, mut refused) = (String::new(), String::new());
+    for character in (' '..='~').chain(['ä', '€']) {
+        let value = format!("http://test_user_1:p{character}s@{address}");
+        let env = env(&[("HTTP_PROXY", &value)]);
+        if matches!(
+            route::decide(&example, &env, &FixedSystem(Route::Direct)),
+            Route::Refused(_)
+        ) {
+            refused.push(character);
+            continue;
+        }
+        let client = builder_with(env, Arc::new(FixedSystem(Route::Direct)))
+            .build()
+            .expect("a client");
+        // `.invalid` never resolves, so an answer at all came from the proxy.
+        let answer = body(&client, "http://cmdr.invalid/p").await;
+        assert_eq!(
+            answer.expect("the proxy's answer"),
+            "proxy",
+            "{character:?} went direct"
+        );
+        carried.push(character);
+    }
+    assert_eq!(refused, "#/?\\");
+    assert_eq!(carried.chars().count(), 93);
+}
+
 #[tokio::test]
 async fn no_proxy_sends_a_host_direct_past_both_proxies() {
     let (proxy, proxy_seen) = server("proxy").await;
@@ -348,6 +409,118 @@ async fn a_refused_route_fails_the_request_at_once() {
         .expect("an answer well inside 5 s");
     let error = answer.expect_err("a refused route can't carry the request");
     assert!(error.is_connect(), "{error:?}");
+}
+
+/// A system layer that walks one configured entry, the way every OS's does.
+struct EntrySystem(entries::Entry);
+
+impl SystemProxies for EntrySystem {
+    fn route(&self, url: &Url) -> Route {
+        entries::first_route(std::slice::from_ref(&self.0), url, &NoPac)
+    }
+}
+
+struct NoPac;
+
+impl entries::Pac for NoPac {
+    fn evaluate(&self, _source: &entries::PacSource, _url: &Url) -> Option<Vec<entries::Entry>> {
+        None
+    }
+}
+
+/// Knows `origin.test` and no other name, so a proxy's name that's fine after all (`prøxy.test` over
+/// HTTP, as punycode) fails at once, ❌ never on how long this network's DNS takes to say no.
+struct OnlyTheOrigin(std::net::SocketAddr);
+
+impl reqwest::dns::Resolve for OnlyTheOrigin {
+    fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
+        let known = (name.as_str() == "origin.test").then_some(self.0);
+        Box::pin(async move {
+            let address = known.ok_or("no such host")?;
+            Ok(Box::new(std::iter::once(address)) as reqwest::dns::Addrs)
+        })
+    }
+}
+
+/// ❗ Through reqwest itself, which parses a proxy URL twice, the second time more strictly
+/// (hyper-util, as an `http::Uri`), and goes direct where either parse fails.
+#[tokio::test]
+async fn a_proxy_address_reqwest_cant_use_never_goes_direct() {
+    let (origin, seen) = server("origin").await;
+    let address: std::net::SocketAddr = origin
+        .strip_prefix("http://")
+        .and_then(|a| a.parse().ok())
+        .expect("an address");
+    let url = format!("http://origin.test:{}/x", address.port());
+    let client_through = |entry| {
+        builder_with(env(&[]), Arc::new(EntrySystem(entry)))
+            .dns_resolver(Arc::new(OnlyTheOrigin(address)))
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .expect("a client")
+    };
+    // The control: a request that does go direct reaches the origin.
+    let direct = body(&client_through(entries::Entry::Direct), &url).await;
+    assert_eq!(direct.expect("a direct answer"), "origin");
+    seen.lock().expect("an unpoisoned test log").clear();
+    let client_from = |variable, value| {
+        builder_with(env(&[(variable, value)]), Arc::new(FixedSystem(Route::Direct)))
+            .dns_resolver(Arc::new(OnlyTheOrigin(address)))
+            .timeout(std::time::Duration::from_secs(5))
+            .build()
+            .expect("a client")
+    };
+    for value in [
+        "http://999.1.1.1:9",
+        "proxy.test:notaport",
+        "http://test_user_1:p#ss@proxy.test:9",
+        "socks5h://prøxy.test:9",
+        "socks5://",
+        "socks://proxy.test:notaport",
+        "ftp://proxy.test:9",
+    ] {
+        for variable in ["HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"] {
+            let answer = body(&client_from(variable, value), &url).await;
+            assert!(answer.is_err(), "went direct: {variable}={value}");
+        }
+    }
+    for host in [
+        "999.1.1.1",
+        "two words",
+        "",
+        "prøxy.test",
+        "pro%78y.test",
+        "pro\"xy.test",
+        "{proxy}",
+        "a`b",
+    ] {
+        let (host, port) = (host.to_string(), 9);
+        for entry in [
+            entries::Entry::Http {
+                host: host.clone(),
+                port,
+                credentials: None,
+            },
+            entries::Entry::Https {
+                host: host.clone(),
+                port,
+            },
+            entries::Entry::Socks {
+                host: host.clone(),
+                port,
+                credentials: None,
+            },
+            entries::Entry::Socks4 {
+                host: host.clone(),
+                port,
+            },
+        ] {
+            let named = format!("{entry:?}");
+            let answer = body(&client_through(entry), &url).await;
+            assert!(answer.is_err(), "went direct: {named}");
+        }
+    }
+    assert!(seen.lock().expect("an unpoisoned test log").is_empty());
 }
 
 /// A system layer that records each URL reqwest asks about and answers direct.

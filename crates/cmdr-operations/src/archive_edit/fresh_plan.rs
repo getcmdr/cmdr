@@ -8,7 +8,6 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::super::OperationEventSink;
 use super::super::conflict_age::is_older;
-use super::super::journal::PackedOriginal;
 use super::super::state::WriteOperationState;
 use super::super::transfer::volume_outage::OutageAnnounce;
 use super::super::transfer_tree::TreeOrder;
@@ -18,14 +17,17 @@ use super::super::types::{
 };
 use super::edit_error::EditError;
 use super::fresh_zip::{FreshZipEntry, FreshZipSource, RemoteZipFeeder, remote_source_bridge};
+use super::left_out::{LeftOut, Unpackable};
 use super::outage_wait::read_through_outages;
 use super::routing::app_entry_name_text;
+use crate::packed_originals::{Look, PackedOriginal, look_at_planned_file};
 use crate::transfer::volume::failed_path_text;
 use crate::wire_paths::os_key_under;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::file_identity::Sameness;
 use cmdr_fs::rt::Runtime as Handle;
+use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 use std::borrow::Cow;
 
@@ -43,7 +45,7 @@ pub(super) struct FreshPlan {
     pub(super) source_volume: Arc<dyn Volume>,
     pub(super) entries: Vec<PlannedEntry>,
     pub(super) source_bytes: u64,
-    pub(super) skipped: usize,
+    pub(super) left_out: LeftOut,
     /// Whether a local entry's xattrs ride an AppleDouble sidecar
     /// (`__MACOSX/._name`). `false` when the person asked a Mac to leave its
     /// junk files out (`OsJunkFiles::leaves_out_apple_double_sidecars`): those sidecars are the same `._` clutter on another system.
@@ -56,8 +58,11 @@ pub(super) struct FreshPlan {
 pub(super) struct PlannedEntry {
     pub(super) name: String,
     /// What it packs, on the plan's source volume: the original an undo looks for before
-    /// it deletes the archive.
+    /// it deletes the archive, and the one a moving compress removes.
     pub(super) original: AppPathBuf,
+    /// How that original looked before its bytes were read; `None` for a folder, and for
+    /// every entry of a compress that leaves its sources alone.
+    pub(super) look: Option<Box<Look>>,
     pub(super) source: PlannedSource,
     pub(super) size: u64,
     pub(super) is_directory: bool,
@@ -66,15 +71,16 @@ pub(super) struct PlannedEntry {
 }
 
 impl PlannedEntry {
-    /// The entry as the journal keeps it for the undo: the original's place, size, and
-    /// date, all as the plan read them. So an original that changes while it's being
-    /// packed differs from its record, and the undo keeps the archive.
+    /// The entry's original, all as the plan read it: what the undo's journal and the
+    /// delete of a moving compress's sources are both made from. So an original that
+    /// changes while it's being packed differs from either record, and stays.
     pub(super) fn packed_original(&self) -> PackedOriginal<'_> {
         PackedOriginal {
             path: &self.original,
             is_directory: self.is_directory,
             size: self.size,
             modified: self.modified,
+            look: self.look.as_deref(),
         }
     }
 }
@@ -195,7 +201,7 @@ pub(super) async fn plan_sources(
 /// listing, which already carries its kind, size, mtime, and mode. A stat per
 /// child was one network round trip per file on SMB and SFTP, and a whole
 /// parent listing per file on MTP. Symlinks and special files are skipped from
-/// the same listing facts (`is_skipped_kind`), so there's no local syscall per
+/// the same listing facts (`unpackable`), so there's no local syscall per
 /// entry either. Same shape as `cmdr_fs::volume::scan_walk`.
 ///
 /// The plan is the order the zip is written in, so it's in TREE ORDER
@@ -214,7 +220,7 @@ async fn plan_sources_with_context(
     let mut entries: Vec<PlannedEntry> = Vec::new();
     let mut source_bytes = 0u64;
     let announce = conflict_context.map(PlanConflictContext::announce);
-    let (tops, mut skipped) = settle_tops(source, source_paths, conflict, state, conflict_context).await?;
+    let (tops, mut left_out) = settle_tops(source, source_paths, conflict, state, conflict_context).await?;
     // Found-so-far tallies for the scan readout only.
     let (mut files, mut dirs) = (0usize, 0usize);
     // A local source's entries are read through `std::fs`, each at its native spelling under
@@ -223,16 +229,25 @@ async fn plan_sources_with_context(
     let order = TreeOrder::active(state.scope().host());
 
     for (top, top_name, top_meta) in tops {
-        let mut stack = vec![(top, top_name, top_meta)];
-        while let Some((path, inner, meta)) = stack.pop() {
+        let top_at = match top_meta.is_directory {
+            true => Some(walk_root(source.as_ref(), &top).await),
+            false => None,
+        };
+        let mut stack = vec![(top.clone(), top_name, top_meta, None)];
+        while let Some((path, inner, meta, above)) = stack.pop() {
             // A local entry's file, as the native engines spell it (`os_key_under` the volume's
             // root); one with no such spelling here reads through its volume.
             let local_file = local_root.as_ref().and_then(|root| os_key_under(root, &path));
             if state.stop_or_park_async().await {
                 return Err(EditError::Cancelled);
             }
-            if is_skipped_kind(&meta) {
-                skipped += 1;
+            if let Some(why) = unpackable(&meta) {
+                // A picked item's name in the archive is a single one.
+                if !inner.contains('/') {
+                    left_out.note_top(&path, why, meta.is_directory);
+                } else {
+                    left_out.note(&path, why);
+                }
                 continue;
             }
             let modified = meta
@@ -245,9 +260,46 @@ async fn plan_sources_with_context(
                 .then_some(meta.permissions)
                 .filter(|mode| *mode != 0);
             if meta.is_directory {
+                // A share lists a link as the folder it points to, so one back up its own path
+                // would pack the same folder lap after lap (#2224): left out like any link.
+                let here = match &above {
+                    None => top_at.clone(),
+                    Some(above) => {
+                        let into = read_through_outages(
+                            state,
+                            source,
+                            &path,
+                            announce.as_ref(),
+                            volume_read_error,
+                            || async {
+                                // No link the listing marks gets here, so none is counted.
+                                let mut root_links = RootLinks::default();
+                                descend_into(
+                                    source.as_ref(),
+                                    &path,
+                                    false,
+                                    meta.node_id,
+                                    above,
+                                    &top,
+                                    &mut root_links,
+                                )
+                                .await
+                            },
+                        )
+                        .await?;
+                        match into {
+                            Descending::Into(here) => Some(here),
+                            Descending::LoopsBack => {
+                                left_out.note(&path, Unpackable::Link);
+                                continue;
+                            }
+                        }
+                    }
+                };
                 entries.push(PlannedEntry {
                     name: format!("{}/", inner.trim_end_matches('/')),
                     original: path.clone(),
+                    look: None,
                     // A local folder is its entry's source only for its xattrs,
                     // which the producer writes as a sidecar; no bytes.
                     source: local_file.map_or_else(|| PlannedSource::Bytes(Vec::new()), PlannedSource::Local),
@@ -280,13 +332,13 @@ async fn plan_sources_with_context(
                 for child in children.into_iter().rev() {
                     // The entry takes the name's own text, ❌ never its app spelling;
                     // one with none is refused and counted, a folder with its subtree.
+                    let child_text = child.name.wire().into_owned();
+                    let child_path = child_of(&folder, &path, &child_text)?;
                     let Some(entry_text) = app_entry_name_text(child.name.as_app_name()).map(Cow::into_owned) else {
-                        skipped += 1;
+                        left_out.note(&child_path, Unpackable::Other);
                         continue;
                     };
                     let child_inner = format!("{inner}/{entry_text}");
-                    let child_text = child.name.wire().into_owned();
-                    let child_path = child_of(&folder, &path, &child_text)?;
                     // A protected entry (an agent's compress only) never enters the
                     // plan, a folder with its subtree, so the archive can't carry what
                     // the gate never saw inside (`host::ProtectedEntries`). A link is
@@ -297,10 +349,10 @@ async fn plan_sources_with_context(
                             .any()
                     {
                         state.skips.record(failed_path_text(&child_path), SkipCause::Protected);
-                        skipped += 1;
+                        left_out.note(&child_path, Unpackable::Other);
                         continue;
                     }
-                    stack.push((child_path, child_inner, child));
+                    stack.push((child_path, child_inner, child, here.clone()));
                 }
             } else {
                 let size = meta.size.ok_or_else(|| {
@@ -310,6 +362,7 @@ async fn plan_sources_with_context(
                     })
                 })?;
                 source_bytes = source_bytes.saturating_add(size);
+                let look = look_at_planned_file(state, &**source, &path, &meta).await;
                 let entry_source = match local_file {
                     Some(file) => PlannedSource::Local(file),
                     None => PlannedSource::Remote(path.clone()),
@@ -317,6 +370,7 @@ async fn plan_sources_with_context(
                 entries.push(PlannedEntry {
                     name: inner,
                     original: path.clone(),
+                    look,
                     source: entry_source,
                     size,
                     is_directory: false,
@@ -332,13 +386,13 @@ async fn plan_sources_with_context(
         source_volume: Arc::clone(source),
         entries,
         source_bytes,
-        skipped,
+        left_out,
         sidecars: !state.os_junk.leaves_out_apple_double_sidecars(),
     })
 }
 
 /// The selected items the plan packs, in tree order, each with its name in the
-/// zip and its own stat; plus how many were left out. A duplicate top name is
+/// zip and its own stat; plus what was left out. A duplicate top name is
 /// settled here, in selection order, by the conflict policy (Stop asks): Skip
 /// leaves the later one out, Rename gives it a free name, and Overwrite drops
 /// the earlier one. A selected link is left out like a nested one.
@@ -348,9 +402,9 @@ async fn settle_tops(
     conflict: ConflictResolution,
     state: &Arc<WriteOperationState>,
     conflict_context: Option<PlanConflictContext<'_>>,
-) -> Result<(Vec<(AppPathBuf, String, FileEntry)>, usize), EditError> {
+) -> Result<(Vec<(AppPathBuf, String, FileEntry)>, LeftOut), EditError> {
     let mut tops: Vec<(AppPathBuf, String, FileEntry)> = Vec::new();
-    let mut skipped = 0usize;
+    let mut left_out = LeftOut::default();
     let announce = conflict_context.map(PlanConflictContext::announce);
     // Each planned top name's first item.
     let mut top_names = HashMap::<String, AppPathBuf>::new();
@@ -364,7 +418,7 @@ async fn settle_tops(
         // source's names may hold the one this host can't spell); one with none is
         // refused and counted (`routing::entry_name_text`), ❌ never a lossy look-alike.
         let Some(mut top_name) = top_app.file_name().and_then(app_entry_name_text).map(Cow::into_owned) else {
-            skipped += 1;
+            left_out.note_top(&top_app, Unpackable::Other, shows_as_folder(source, &top_app).await);
             continue;
         };
         if let Some(first_app) = top_names.get(&top_name).cloned() {
@@ -400,7 +454,7 @@ async fn settle_tops(
                             destination_size: None,
                         },
                     );
-                    skipped += 1;
+                    left_out.note_top(&top_app, Unpackable::Other, shows_as_folder(source, &top_app).await);
                     continue;
                 }
                 ConflictResolution::Stop => {
@@ -419,7 +473,7 @@ async fn settle_tops(
         // listing, so an item named that would read back as nothing (and fail
         // the stage's validation). Skipped and counted, like a symlink.
         if cmdr_archive::mutator::is_in_sidecar_folder(&top_name) {
-            skipped += 1;
+            left_out.note_top(&top_app, Unpackable::Other, shows_as_folder(source, &top_app).await);
             continue;
         }
         top_names.insert(top_name.clone(), top_app.clone());
@@ -431,7 +485,7 @@ async fn settle_tops(
         })
         .await?;
         if top_kind == EntryKind::Symlink {
-            skipped += 1;
+            left_out.note_top(&top_app, Unpackable::Link, shows_as_folder(source, &top_app).await);
             continue;
         }
         let top_meta = read_through_outages(state, source, top, announce.as_ref(), volume_read_error, || {
@@ -442,7 +496,14 @@ async fn settle_tops(
     }
     TreeOrder::active(state.scope().host())
         .sort(&mut tops, |(_, name, meta)| (meta.is_directory, name.as_str().into()));
-    Ok((tops, skipped))
+    Ok((tops, left_out))
+}
+
+/// Whether a pane shows the item at `path` as a folder, for the count of an item left out: a link
+/// as what it points to. Nothing but the toast's wording rides on it, so one that can't say
+/// counts as a file.
+async fn shows_as_folder(source: &Arc<dyn Volume>, path: &AppPath) -> bool {
+    source.get_metadata(path).await.is_ok_and(|row| row.is_directory)
 }
 
 /// `name`, listed in `dir` (its join decided once per level in `folder`), as
@@ -463,18 +524,20 @@ fn child_of(folder: &ListedFolder<'_>, dir: &AppPath, name: &str) -> Result<AppP
     folder.join(&typed).map_err(|_| refused())
 }
 
-/// A symlink (never followed: its target may be an ancestor, or elsewhere in the
-/// selection) or a special file (fifo, socket, device) that a ZIP can't hold.
+/// Whether a listed entry is a symlink or a special file, which the plan leaves out.
 /// Local and ADB listings carry the full `st_mode` in `permissions`, and SFTP
 /// its file-type bits alone (`cmdr-sftp`'s `mapping.rs`), so the type answers
 /// without opening anything. ❗ That matters: a read of a FIFO blocks, and on
 /// SFTP it blocks the one `sftp-server` every operation shares. SMB and MTP have
 /// no special files and report no type bits, which never reads as special.
-fn is_skipped_kind(entry: &FileEntry) -> bool {
+fn unpackable(entry: &FileEntry) -> Option<Unpackable> {
     const S_IFMT: u32 = 0o170_000;
     const REPRESENTABLE: [u32; 3] = [0o100_000, 0o040_000, 0o120_000]; // file, directory, symlink
     let kind = entry.permissions & S_IFMT;
-    entry.is_symlink || (kind != 0 && !REPRESENTABLE.contains(&kind))
+    if entry.is_symlink {
+        return Some(Unpackable::Link);
+    }
+    (kind != 0 && !REPRESENTABLE.contains(&kind)).then_some(Unpackable::SpecialFile)
 }
 
 fn report(on_progress: Option<PlanProgressObserver<'_>>, files: usize, dirs: usize, bytes: u64, current_dir: &AppPath) {

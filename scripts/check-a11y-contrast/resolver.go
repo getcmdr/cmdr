@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"math"
 	"strconv"
 	"strings"
 )
@@ -287,21 +288,34 @@ func (r *Resolver) evalShareCalc(stop string) (string, error) {
 		return stop, nil
 	}
 	last := fields[len(fields)-1]
-	if !strings.HasPrefix(last, "calc(") {
+	fn, args, _ := strings.Cut(last, "(")
+	if fn != "calc" && fn != "max" && fn != "var" {
 		return stop, nil
 	}
-	expr, err := r.substituteVars(last[len("calc(") : len(last)-1])
+	expr := strings.TrimSuffix(args, ")")
+	if fn == "var" {
+		expr = last
+	}
+	expr, err := r.substituteVars(expr)
 	if err != nil {
 		return "", err
 	}
 	if !strings.Contains(expr, "%") {
 		return "", fmt.Errorf("color-mix share %s isn't a percentage", last)
 	}
-	v, err := evalArithmetic(strings.ReplaceAll(expr, "%", ""))
-	if err != nil {
-		return "", fmt.Errorf("color-mix share %s: %w", last, err)
+	terms := []string{expr}
+	if fn == "max" {
+		terms = splitTopLevelCommas(expr)
 	}
-	return strings.Join(fields[:len(fields)-1], " ") + " " + strconv.FormatFloat(v, 'f', -1, 64) + "%", nil
+	share := math.Inf(-1)
+	for _, term := range terms {
+		v, err := evalArithmetic(strings.ReplaceAll(term, "%", ""))
+		if err != nil {
+			return "", fmt.Errorf("color-mix share %s: %w", last, err)
+		}
+		share = max(share, v)
+	}
+	return strings.Join(fields[:len(fields)-1], " ") + " " + strconv.FormatFloat(share, 'f', -1, 64) + "%", nil
 }
 
 type colorMixArgs struct {

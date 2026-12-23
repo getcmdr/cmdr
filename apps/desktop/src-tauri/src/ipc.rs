@@ -33,7 +33,7 @@
 //!
 //! So `ipc_command_manifest!` IS the list: every command written once, grouped by the
 //! `#[cfg]` predicate that decides whether the group compiles, handed to whichever consumer
-//! macro asked for it. `build_invoke_handler!` turns it into the runtime dispatch table;
+//! macro asked for it. `define_command_handlers!` turns it into the runtime dispatch table;
 //! `define_type_collectors!` turns it into `collect_all_types`, which feeds
 //! `tauri_specta::internal::command` and so the exported `bindings.ts`. A command that
 //! reaches one reaches the other, which is what stops `bindings.ts` from advertising a
@@ -42,6 +42,8 @@
 //! Commands specta can't describe (generic over `R: Runtime`, streaming over a `Channel<T>`,
 //! or carrying a `serde_json::Value`) sit in a group's `dispatch_only` list: registered for
 //! dispatch, absent from the bindings, and reached from the frontend by raw invoke.
+
+use std::collections::HashMap;
 
 use tauri_specta::{Builder, collect_events};
 
@@ -172,6 +174,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::get_home_folder,
                     crate::commands::native_paths::app_paths_from_native,
                     crate::commands::file_system::get_name_rules,
+                    crate::commands::file_system::find_stream_left_behind,
                     crate::commands::file_system::enrich_tags,
                     crate::commands::file_system::enrich_packages,
                     crate::commands::file_system::toggle_tags,
@@ -184,6 +187,7 @@ macro_rules! ipc_command_manifest {
                     crate::commands::file_system::start_tag_rename,
                     crate::commands::file_system::path_exists,
                     crate::commands::file_system::destination_exists,
+                    crate::commands::file_system::free_archive_path,
                     crate::commands::file_system::stat_paths_kinds,
                     crate::commands::file_system::link_target_is_dir,
                     crate::commands::file_system::stored_spellings,
@@ -1109,27 +1113,45 @@ macro_rules! ipc_command_manifest {
     };
 }
 
-/// Expands the manifest into the runtime dispatch table: every command, typed or not, with
-/// its group's `#[cfg]` inline, which is the one thing `tauri::generate_handler![]` accepts
-/// that `collect_functions!` doesn't.
+/// Answers one command: `false` when it isn't the one it was asked.
+type CommandHandler = fn(tauri::ipc::Invoke<tauri::Wry>) -> bool;
+
+/// Expands the manifest into the runtime dispatch table: every command, typed or not, by its path,
+/// with its group's `#[cfg]` inline.
+///
+/// ❌ Not one `tauri::generate_handler![]` over the whole list: that compiles every command into one
+/// function, whose unoptimized frame holds a slot per command (545 KB of Windows' 1 MB main-thread
+/// stack), so EVERY dispatch paid for all of them (#2168). One handler per command costs its own.
 ///
 /// Gotcha: paths arrive segment by segment (`$($seg:ident)::+`) rather than as a `path`
 /// fragment. A captured `$x:path` reaches a proc macro wrapped in an invisible token group,
 /// and both macros below feed proc macros.
-macro_rules! build_invoke_handler {
+macro_rules! define_command_handlers {
     ($(
         cfg($cfg:meta) {
             typed $(unless cfg($held_back:meta))?: [$($($typed:ident)::+,)*]
             dispatch_only: [$($($dispatch_only:ident)::+,)*]
         }
     )*) => {
-        tauri::generate_handler![
+        const COMMAND_HANDLERS: &[(&str, CommandHandler)] = &[
             $(
-                $(#[cfg($cfg)] $($typed)::+,)*
-                $(#[cfg($cfg)] $($dispatch_only)::+,)*
+                $(#[cfg($cfg)] (stringify!($($typed)::+), tauri::generate_handler![$($typed)::+]),)*
+                $(#[cfg($cfg)] (stringify!($($dispatch_only)::+), tauri::generate_handler![$($dispatch_only)::+]),)*
             )*
-        ]
+        ];
     };
+}
+
+ipc_command_manifest!(define_command_handlers);
+
+/// Every command's handler by the name the frontend invokes it with: its function's, the last
+/// segment of its path. ❌ So no `#[tauri::command(rename = …)]`: it would answer under a name this
+/// table doesn't hold.
+fn command_handlers() -> HashMap<&'static str, CommandHandler> {
+    COMMAND_HANDLERS
+        .iter()
+        .map(|(path, handler)| (path.rsplit("::").next().unwrap_or(path).trim(), *handler))
+        .collect()
 }
 
 /// Expands the manifest into `collect_all_types`: one `collect_functions!` block per group,
@@ -1165,8 +1187,12 @@ ipc_command_manifest!(define_type_collectors);
 /// exposes. Call once from [`crate::run`] and pass
 /// `.invoke_handler(builder.invoke_handler())` to `tauri::Builder::default()`.
 pub fn builder() -> Builder<tauri::Wry> {
+    let handlers = command_handlers();
     let runtime_handler: Box<tauri::ipc::InvokeHandler<tauri::Wry>> =
-        Box::new(ipc_command_manifest!(build_invoke_handler));
+        Box::new(move |invoke| match handlers.get(invoke.message.command()) {
+            Some(handler) => handler(invoke),
+            None => false,
+        });
 
     // Build the final Commands combining the runtime handler with all type info.
     // `internal::command` takes the handler fn and the type-collector fn pointer.
@@ -1505,6 +1531,10 @@ pub fn builder() -> Builder<tauri::Wry> {
 }
 
 #[cfg(test)]
+#[path = "ipc_dispatch_stack_tests.rs"]
+mod dispatch_stack_tests;
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1531,6 +1561,25 @@ mod tests {
             out_path,
         )
         .expect("Failed to export bindings");
+    }
+
+    /// A volume id is a type in Rust and plain text to the frontend. A field that carries it
+    /// through a serde codec has to name its wire type, so this also fails when one doesn't.
+    #[test]
+    fn a_switcher_rows_id_is_a_string_in_the_bindings() {
+        let dir = crate::test_support::TestDir::new("bindings-volume-id");
+        let out = dir.join("bindings.ts");
+        builder()
+            .export(specta_typescript::Typescript::default(), &out)
+            .expect("the bindings export");
+        let exported = std::fs::read_to_string(&out).expect("the exported bindings");
+        let row = exported
+            .split("export type LocationInfo = {")
+            .nth(1)
+            .and_then(|rest| rest.split("\n}").next())
+            .expect("the switcher row is exported");
+        assert!(row.contains("\tid: string,"), "{row}");
+        assert!(!exported.contains("VolumeId ="), "a volume id is no type of its own");
     }
 
     fn exported_command_names() -> Vec<String> {
@@ -1571,5 +1620,21 @@ mod tests {
         let mut deduped = names.clone();
         deduped.dedup();
         assert_eq!(names, deduped, "a command appears in more than one manifest group");
+    }
+
+    /// Dispatch finds a command by its function's name, so the name Tauri knows it by has to be that
+    /// one, and no two commands may share it.
+    #[test]
+    fn every_command_answers_to_its_own_name() {
+        let handlers = command_handlers();
+        assert_eq!(handlers.len(), COMMAND_HANDLERS.len(), "two commands share a name");
+        let unanswered: Vec<_> = exported_command_names()
+            .into_iter()
+            .filter(|name| !handlers.contains_key(name.as_str()))
+            .collect();
+        assert!(
+            unanswered.is_empty(),
+            "in the bindings but not dispatched: {unanswered:?}"
+        );
     }
 }

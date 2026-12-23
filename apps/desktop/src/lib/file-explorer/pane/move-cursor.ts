@@ -6,12 +6,14 @@
  */
 import { pluralize } from '#lib/utils/pluralize.js'
 import type { PaneMoveBy } from './active-pane-focus'
+import { flushPaneForTool, settleForTool } from './mcp/pane-flush'
 import type { FilePaneAPI } from './types'
 
 export interface MoveCursorDeps {
   getPaneRef: (pane: 'left' | 'right') => FilePaneAPI | undefined
   setFocusedPane: (pane: 'left' | 'right') => void
-  moveCursorByName: (paneRef: FilePaneAPI, name: string) => Promise<boolean>
+  /** `deadline`: when the lookup stops trying; omitted, it takes the usual budget. */
+  moveCursorByName: (paneRef: FilePaneAPI, name: string, deadline?: number) => Promise<boolean>
   settleFocus: (by: PaneMoveBy) => void
 }
 
@@ -39,7 +41,15 @@ export async function moveCursorToTarget(
   // mid-navigation reads the FE's freshly-assigned `listingId` while the
   // backend's listing-cache insert is still in flight, surfacing as
   // gone-listing refusal (`ListingLookupError::Gone`) from `find_file_index`.
-  await paneRef.whenLoadSettles()
+  // A tool also waits out a re-sort, whose landing would put the cursor back after the OK.
+  let deadline: number | undefined
+  if (by === 'tool') {
+    deadline = await settleForTool(paneRef, pane)
+    // A rename or new folder still to appear would take the cursor away again.
+    paneRef.setPendingCursorName(null)
+  } else {
+    await paneRef.whenLoadSettles()
+  }
 
   if (typeof to === 'number') {
     // `setCursorIndex` stores the value unclamped, so range-check first: an
@@ -52,7 +62,7 @@ export async function moveCursorToTarget(
     }
     await paneRef.setCursorIndex(to)
   } else {
-    const found = await deps.moveCursorByName(paneRef, to)
+    const found = await deps.moveCursorByName(paneRef, to, deadline)
     if (!found) {
       throw new Error(`"${to}" not found in the ${pane} pane listing`)
     }
@@ -72,5 +82,7 @@ export async function moveCursorToTarget(
   // flushes for the same reason (see pane-commands.ts handleMcpSelect*). Not a
   // per-keystroke path — keyboard cursor moves use `setCursorIndex` directly via
   // handleKeyDown, never this exported MCP/search entry.
-  await paneRef.syncStateToMcpNow()
+  // A person's reveal has nobody to tell: their cursor is where they asked.
+  if (by === 'tool') await flushPaneForTool(paneRef, pane)
+  else await paneRef.syncStateToMcpNow()
 }

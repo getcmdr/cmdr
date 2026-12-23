@@ -10,7 +10,8 @@
 //	./scripts/windows-package.sh group-policy -version X.Y.Z -out cmdr-group-policy-X.Y.Z.zip
 //	./scripts/windows-package.sh store-identity
 //
-// `msix` stages the package (the exe, the bundle's resources from `tauri.conf.json`, the logos,
+// `msix` builds Explorer's "Open in Cmdr" handler (`crates/cmdr-explorer-command`, so it needs the
+// pinned Rust toolchain) and stages the package (the exe, that DLL, the bundle's resources from `tauri.conf.json`, the logos,
 // and the manifest with its identity and version filled in), refuses anything that would make it
 // a different app than the one the Store should get, packs it with Microsoft's winapp CLI (on
 // `PATH`, unsigned: the Store signs it), and verifies the result. `-identity release` (the
@@ -69,7 +70,7 @@ func run(args []string) error {
 		if err != nil {
 			return err
 		}
-		return buildMSIX(msixInput{root: *root, exe: *exe, out: *out, identity: id, version: msixVersion, pack: winappPack})
+		return buildMSIX(msixInput{root: *root, exe: *exe, out: *out, identity: id, version: msixVersion, handler: buildHandler, pack: winappPack})
 	case "verify-msix":
 		if fs.NArg() != 1 {
 			return errors.New("verify-msix takes one package")

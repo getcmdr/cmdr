@@ -526,7 +526,7 @@
   },
   "sync.guard.tooManyRemovals": "A {side, select, left {bal} other {jobb}} oldalon összehasonlított {totalText} elemből ez {removingText} elemet törölne, ami meghaladja a korlátot ({limitText}%). Módosítsd a tervet, vagy emeld meg a korlátot a Beállításokban.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "A {side, select, left {bal} other {jobb}} oldali mappa üres, így a tükrözés mindent törölne a másik oldalon. Ellenőrizd, hogy a megfelelő meghajtó van-e csatlakoztatva.",
   "@sync.guard.emptySideWouldMirror": {

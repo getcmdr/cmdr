@@ -3,12 +3,15 @@
 
 use std::ffi::{CStr, CString, OsStr, OsString};
 use std::io;
+use std::mem::MaybeUninit;
 use std::os::fd::{FromRawFd, IntoRawFd, OwnedFd, RawFd};
 use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::ptr::NonNull;
 
 use super::super::{Kind, ReadDir};
+use super::SizedListing;
+use crate::file_identity::DeviceId;
 
 /// Closes a stream and answers the OS's verdict. Production's is [`closedir`]; a test
 /// swaps in one that refuses, since no test can pull a drive.
@@ -76,6 +79,22 @@ impl Stream {
         self.dir.map(|dir| unsafe { libc::dirfd(dir.as_ptr()) })
     }
 
+    /// One `fstat` on the open stream: no path to resolve.
+    pub(crate) fn device(&self) -> Option<DeviceId> {
+        let fd = self.raw_fd()?;
+        let mut stat = MaybeUninit::<libc::stat>::uninit();
+        // SAFETY: `fd` is the open stream's own descriptor (closing takes the stream out), and
+        // `stat` is a writable `stat` the kernel fills on success.
+        if unsafe { libc::fstat(fd, stat.as_mut_ptr()) } != 0 {
+            return None;
+        }
+        // SAFETY: `fstat` returned 0, so it initialized `stat`.
+        let stat = unsafe { stat.assume_init() };
+        // As `MetadataExt::dev` widens it, so the two compare.
+        #[allow(clippy::unnecessary_cast, reason = "macOS' `dev_t` is a signed 32-bit")]
+        Some(DeviceId::from_raw(stat.st_dev as u64))
+    }
+
     pub(crate) fn next_raw(&mut self) -> Option<io::Result<RawEntry>> {
         let dir = self.dir?;
         loop {
@@ -119,6 +138,11 @@ impl Stream {
             None => Ok(()),
         }
     }
+}
+
+/// See the re-export in `mod.rs`.
+pub(crate) fn list_with_sizes(_folder: &Path) -> SizedListing {
+    SizedListing::NotOffered
 }
 
 fn kind_of(d_type: u8) -> Option<Kind> {

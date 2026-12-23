@@ -14,7 +14,7 @@
  * active listing's `loadedPath`, what the pane last showed (`lastShown`) and the
  * load in flight, the `unlisten*` handles, and the `pendingLoad`
  * resolver/rejecter. The pane's lifecycle `$state`
- * (`loading` / `listingId` / `totalCount` / `error` / `friendlyError` /
+ * (`loading` / `listingId` / `totalCount` / `error` / `listingError` /
  * `openingFolder` / `loadingCount` / `loadingPhase` / `finalizingCount` / `volumeRootFromEvent` /
  * `lastSequence`) STAYS in `FilePane` (~60 non-loader read sites — selection,
  * stats, menu, MCP sync, markup, five sub-factory dep getters) and is read/
@@ -27,8 +27,8 @@
  * — this is current behavior and is preserved deliberately; do NOT add re-guards.
  */
 import { tick } from 'svelte'
-import type { ConnectionState, FriendlyError } from '../../types'
-import type { CloudDownload, ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
+import type { ConnectionState } from '../../types'
+import type { CloudDownload, ListingError, ListingPhase, StalledOn } from '#lib/ipc/bindings.js'
 import type { BrowseUnlockRequest } from '../dialogs/dialog-props'
 import type { CancelLoadingPayload, ListingLoad, LoadDirectoryArgs, SwapState, VolumeChangePayload } from '../types'
 import {
@@ -60,7 +60,6 @@ import type { ListingTop } from '../navigate/top-folder-parent-pane.svelte'
 import { noteShareListAccount } from '../../network/share-list-label'
 import { restoredCursorIndex } from '../../navigation/history-cursor'
 import type { HistoryCursor } from '../../navigation/navigation-history'
-import { renderListingError } from '#lib/error-messages/listing-error.js'
 import { isAccessRefusal } from '#lib/error-messages/access-refusal.js'
 import { evictPerPathIconsForDir } from '#lib/icon-cache.js'
 import { cancelClickToRename } from '../../rename/rename-activation'
@@ -161,7 +160,8 @@ export interface ListingLoaderDeps {
   getLastSequence: () => number
   setLastSequence: (sequence: number) => void
   setError: (error: string | null) => void
-  setFriendlyError: (friendly: FriendlyError | null) => void
+  /** The typed error the pane shows, ❌ never its words: the pane renders them, so they follow a language switch. */
+  setListingError: (error: ListingError | null) => void
   setOpeningFolder: (opening: boolean) => void
   /** What the folder waits on once its volume stopped answering mid-read (`listing-stalled`), or `null`;
    *  cleared by anything else heard for the load. */
@@ -236,9 +236,14 @@ export interface ListingLoader {
   navigateToFallback: (validPath: string | null) => void
   handleCancelLoading: () => void
   whenLoadSettles: () => Promise<void>
-  resetLoadingState: (errorMessage?: string, preserveTotalCount?: boolean, friendly?: FriendlyError | null) => void
+  resetLoadingState: (errorMessage?: string, preserveTotalCount?: boolean, listingError?: ListingError | null) => void
   getSwapState: () => SwapState
   adoptListing: (state: SwapState) => void
+  /**
+   * The pane goes to rows that are no listing (search results): ends the listing or the load it had, and
+   * drops the selection, whose row numbers name other files there.
+   */
+  leaveListing: () => void
   /** Full listing teardown for the owning component's `onDestroy`. */
   cleanup: () => void
 }
@@ -328,9 +333,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     void loadDirectory({ path: loadedPath || deps.getCurrentPath(), selectName: deps.getCursorName() })
   }
 
-  function resetLoadingState(errorMessage?: string, preserveTotalCount = false, friendly?: FriendlyError | null) {
+  function resetLoadingState(errorMessage?: string, preserveTotalCount = false, listingError?: ListingError | null) {
     if (errorMessage) deps.setError(errorMessage)
-    deps.setFriendlyError(friendly ?? null)
+    deps.setListingError(listingError ?? null)
     // Tear the abandoned listing down BEFORE dropping our handle on it. Clearing
     // `listingId` alone strands the backend's listing-cache entry and its armed
     // OS watcher until the 6 h orphan reaper, because no later `loadDirectory`
@@ -500,7 +505,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     deps.setLoadingPhase(null)
     deps.setFinalizingCount(undefined)
     deps.setError(null)
-    deps.setFriendlyError(null)
+    deps.setListingError(null)
     deps.clearSyncStatusMap()
     deps.clearIndexStatusMap()
     deps.clearFolderCoverageMap()
@@ -607,8 +612,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // would skip over it. `pushPath` deduplicates same-path retries. The
             // error screen is what the pane shows now, so a later cancel returns here.
             const showListingError = () => {
-              const rendered = payload.error ? renderListingError(payload.error) : undefined
-              resetLoadingState(payload.message, false, rendered)
+              resetLoadingState(payload.message, false, payload.error)
               lastShown = { volumeId, path: loadPath }
               deps.onPathChange?.(loadPath)
               // An agent reads the error screen, not an empty folder (`cmdr://state`'s `listing:`).
@@ -668,7 +672,9 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // existence probe below can only answer "couldn't tell" there, so it would
             // cost a round trip and end in this same refusal. Definitive, like the
             // password case above.
-            if (reason?.reason === 'notConnected') {
+            // An archive past Cmdr's limits is there, and the probe resolves inside it, so it
+            // would read the whole archive a second time before this screen could say so.
+            if (reason?.reason === 'notConnected' || reason?.reason === 'archiveTooLarge') {
               showListingError()
               return
             }
@@ -1023,6 +1029,23 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     unlistenCancelled?.()
   }
 
+  function leaveListing(): void {
+    // `NavigationSuperseded` settles whoever waits on a load still in flight; the generation drops its answers.
+    rejectPendingLoad(new NavigationSuperseded())
+    loadGeneration++
+    inFlight = null
+    endListing()
+    deps.selection.clearSelection()
+    deps.setTotalCount(0)
+    deps.setHiddenCount(0)
+    deps.setLoading(false)
+    deps.setOpeningFolder(false)
+    deps.setStalled(null)
+    deps.setLoadingCount(undefined)
+    deps.setLoadingPhase(null)
+    deps.setFinalizingCount(undefined)
+  }
+
   return {
     loadDirectory,
     navigateToParent,
@@ -1033,6 +1056,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
     resetLoadingState,
     getSwapState,
     adoptListing,
+    leaveListing,
     cleanup,
   }
 }

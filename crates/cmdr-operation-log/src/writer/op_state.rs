@@ -18,8 +18,8 @@ pub(super) fn apply_open(conn: &Connection, open: &OpenOperation) -> Result<(), 
     conn.execute(
         "INSERT INTO operations
             (op_id, kind, initiator, execution_status, rollback_state, rolls_back_op_id,
-             source_volume_id, dest_volume_id, started_at, item_count, search_coverage, tree_summary)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)",
+             source_volume_id, dest_volume_id, started_at, item_count, search_coverage, tree_summary, archive_subkind)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13)",
         rusqlite::params![
             open.op_id.as_str(),
             open.kind.as_token(),
@@ -33,6 +33,7 @@ pub(super) fn apply_open(conn: &Connection, open: &OpenOperation) -> Result<(), 
             open.item_count as i64,
             SearchCoverage::Full.as_token(),
             TreeSummaryState::Built.as_token(),
+            open.archive_subkind.map(|subkind| subkind.as_token()),
         ],
     )?;
     Ok(())

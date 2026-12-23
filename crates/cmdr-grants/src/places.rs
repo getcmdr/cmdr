@@ -3,15 +3,10 @@
 
 use std::collections::BTreeSet;
 
+use cmdr_fs::volume::{VolumeId, stored_volume_id};
 use serde::{Deserialize, Serialize};
 
 use crate::path::PhysicalPath;
-
-/// A volume's stable identity from `volume::ids` (the disk or volume UUID, the share's id, a device's id).
-/// ❌ Never a mount path: a different USB drive mounted at the same `/Volumes/X` must not inherit a grant.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-#[serde(transparent)]
-pub struct VolumeId(pub String);
 
 /// A folder under Home that Cmdr lends: one a same-user process can't open without its own consent prompt.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -54,6 +49,7 @@ pub enum LentPlace {
     /// A whole volume other than the boot volume: a drive, a share, a saved server, a phone.
     Volume {
         /// The volume's stable id.
+        #[serde(with = "stored_volume_id")]
         id: VolumeId,
     },
 }
@@ -132,11 +128,13 @@ impl BroadPlaces {
     }
 }
 
-/// A folder a person picked, on one volume. Bound to the volume's stable id, never its mount path.
+/// A folder a person picked, on one volume. Bound to the volume's stable id, never its mount path: a different USB
+/// drive mounted at the same `/Volumes/X` must not inherit a grant.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PickedFolder {
     /// The volume it's on.
+    #[serde(with = "stored_volume_id")]
     pub volume: VolumeId,
     /// Its physical path, canonicalized by the backend before it's stored.
     pub path: PhysicalPath,
@@ -289,6 +287,7 @@ impl From<LentFolder> for RowToken {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fixtures::volume_id;
 
     fn home_with(lent: &[LentFolder]) -> GrantPlaces {
         GrantPlaces::Broad {
@@ -342,7 +341,7 @@ mod tests {
     fn broad_rows_and_picked_folders_never_widen_each_other() {
         let picked = GrantPlaces::Picked {
             folders: vec![PickedFolder {
-                volume: VolumeId("test_volume_1".into()),
+                volume: volume_id("test_volume_1"),
                 path: PhysicalPath::new("/a").unwrap(),
             }],
         };
@@ -356,6 +355,33 @@ mod tests {
         };
         assert!(!picked.is_within(&wide));
         assert!(!wide.is_within(&picked));
+    }
+
+    /// Every saved grant names its volumes this way, so the text can't move: a grant that
+    /// stops loading takes the whole set with it.
+    #[test]
+    fn a_stored_volume_is_its_plain_id() {
+        let path = PhysicalPath::new("/a").unwrap();
+        // Windows stores the path with its own separator, so the path's own text goes in here.
+        let path_json = serde_json::to_string(&path).unwrap();
+        let picked = GrantPlaces::Picked {
+            folders: vec![PickedFolder {
+                volume: volume_id("vol-5c1a2d4e-0123456789abcdef"),
+                path,
+            }],
+        };
+        let json = format!(
+            r#"{{"kind":"picked","folders":[{{"volume":"vol-5c1a2d4e-0123456789abcdef","path":{path_json}}}]}}"#
+        );
+        assert_eq!(serde_json::to_string(&picked).unwrap(), json);
+        assert_eq!(serde_json::from_str::<GrantPlaces>(&json).unwrap(), picked);
+
+        let lent = LentPlace::Volume {
+            id: volume_id("smb-testnas-0123456789abcdef"),
+        };
+        let json = r#"{"place":"volume","id":"smb-testnas-0123456789abcdef"}"#;
+        assert_eq!(serde_json::to_string(&lent).unwrap(), json);
+        assert_eq!(serde_json::from_str::<LentPlace>(json).unwrap(), lent);
     }
 
     #[test]

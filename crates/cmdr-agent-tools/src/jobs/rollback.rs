@@ -259,7 +259,7 @@ async fn plan_for(host: &Host, operation_id: &str) -> Result<RollbackPlan, Failu
         kind: row.kind,
         archive_subkind: row.archive_subkind,
         started_by: row.initiator,
-        rest: row.rollback_state == RollbackState::PartiallyRolledBack,
+        rest: row.rollback_state == RollbackState::PartiallyRolledBack && !row.nothing_rolled_back,
         item_count: row.item_count,
         execution_status: row.execution_status,
         cautions,

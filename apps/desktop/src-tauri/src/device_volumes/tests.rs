@@ -19,7 +19,7 @@ impl DeviceVolumeProvider for FakeProvider {
     }
 
     fn owns_volume_id<'a>(&'a self, volume_id: &'a str) -> ProviderFuture<'a, bool> {
-        Box::pin(async move { self.entries.iter().any(|e| e.id == volume_id) })
+        Box::pin(async move { self.entries.iter().any(|e| e.id.as_str() == volume_id) })
     }
 
     fn space_for_path<'a>(&'a self, _path: &'a str) -> ProviderFuture<'a, Option<(u64, u64)>> {
@@ -33,7 +33,7 @@ impl DeviceVolumeProvider for FakeProvider {
 
 fn entry(id: &str, path: &str, fs_type: &'static str) -> DeviceVolumeEntry {
     DeviceVolumeEntry {
-        id: id.to_string(),
+        id: cmdr_fs::testing::test_volume_id(id),
         name: format!("Device {id}"),
         path: path.to_string(),
         fs_type,

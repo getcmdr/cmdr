@@ -157,6 +157,16 @@ fn local_facts() -> VolumeFacts {
     }
 }
 
+/// [`local_facts`] with the boot disk where this machine's is (`C:/` on Windows), for a call
+/// naming the real home folder (`~`).
+fn boot_disk_facts() -> VolumeFacts {
+    let root = cmdr_fs::mount_layout::boot_volume_root();
+    VolumeFacts {
+        volumes: vec![volume("root", VolumeKind::Local, &root, true)],
+        ..local_facts()
+    }
+}
+
 /// One volume with no index and no share identity, named after its id.
 fn volume(id: &str, kind: VolumeKind, root: &str, live: bool) -> VolumeFact {
     VolumeFact {

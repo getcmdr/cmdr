@@ -371,6 +371,18 @@ fn test_map_volume_error_cold_storage() {
 }
 
 #[test]
+fn a_destination_that_cant_guard_a_taken_name_stays_typed_to_the_dialog() {
+    // As a generic `IoError` the dialog would offer a Retry, which the same server
+    // answers the same way.
+    let err = map_volume_error(
+        "/ctx",
+        PathRole::Destination,
+        VolumeError::NoOverwriteGuard("/dav/a.txt".to_string()),
+    );
+    assert!(matches!(err, WriteOperationError::NoOverwriteGuard { path } if path == "/ctx"));
+}
+
+#[test]
 fn a_folder_holding_only_unlisted_items_stays_typed_to_the_dialog() {
     // An S3 folder whose only keys can't list (`p//x`) shows empty: as a generic
     // `IoError` or a "not empty" the dialog would contradict the pane, and a
@@ -814,4 +826,39 @@ fn a_failed_path_leaves_with_the_bytes_it_came_in_with() {
             "the person reads {shown:?}"
         );
     }
+}
+
+/// An archive past what Cmdr spends on one keeps its explanation on a copy out of it (#2239),
+/// ❌ never a generic I/O error: the archive may be fine, and trying again meets the same limit.
+#[test]
+fn an_archive_too_large_to_read_maps_to_its_typed_copy_error() {
+    let err = map_volume_error(
+        "/ctx/backup.7z/a.txt",
+        PathRole::Source,
+        VolumeError::ArchiveTooLarge("its paths exceed the limit".into()),
+    );
+    assert!(
+        matches!(&err, WriteOperationError::ArchiveTooLarge { path, .. } if path == "/ctx/backup.7z/a.txt"),
+        "got {err:?}"
+    );
+    assert!(err.is_expected_refusal());
+}
+
+/// So does an archive packed inside another one that's too large to unpack.
+#[test]
+fn a_nested_archive_too_large_to_unpack_maps_to_its_typed_copy_error() {
+    let err = map_volume_error(
+        "/ctx/outer.zip/inner.zip/a.txt",
+        PathRole::Source,
+        VolumeError::NestedArchiveTooLarge {
+            path: "/ctx/outer.zip/inner.zip".into(),
+            size: 9_000_000_000,
+            cap: 2_000_000_000,
+        },
+    );
+    assert!(
+        matches!(&err, WriteOperationError::NestedArchiveTooLarge { path } if path == "/ctx/outer.zip/inner.zip"),
+        "got {err:?}"
+    );
+    assert!(err.is_expected_refusal());
 }

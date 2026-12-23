@@ -169,7 +169,7 @@ async fn favorite_volume_for_with<R: Future<Output = PathVolumeResolution>>(
             favorite_volume_on_network_mount(path, mount, |root| {
                 manager
                     .find_by_root(root)
-                    .map(|(id, volume)| (id, volume.backend_kind()))
+                    .map(|(id, volume)| (id.into_unswept(), volume.backend_kind()))
             })
         });
     if let Some(volume) = on_a_connected_share {
@@ -227,9 +227,9 @@ fn favorite_volume_from(
     if !path_is_under(path, &volume.path) {
         return Err(AddFavoriteError::NotAPlace);
     }
-    match registered_backend(&volume.id) {
+    match registered_backend(volume.id.as_str()) {
         Some(kind) if backend_holds_favorites(kind) => Ok(FavoriteVolume {
-            id: volume.id,
+            id: volume.id.into_unswept(),
             root: volume.path,
             name: volume.name,
         }),
@@ -417,7 +417,7 @@ mod add_gate_tests {
     /// in this binary.
     fn ensure_root_volume() {
         get_volume_manager().register_if_absent(
-            "root",
+            &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
         );
     }
@@ -425,7 +425,7 @@ mod add_gate_tests {
     /// A resolved row, the way the resolver hands one back.
     fn row(id: &str, path: &str, category: LocationCategory, state: Option<ConnectionState>) -> LocationInfo {
         LocationInfo {
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             name: format!("{id} name"),
             path: path.to_string(),
             category,
@@ -554,7 +554,7 @@ mod add_gate_tests {
     /// A share registered at the mount point the table names, the way a connected one is.
     fn register_share(id: &str, root: &str) {
         get_volume_manager().register_if_absent(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(LocalVolume::local_folder("Share", root, crate::volume_host::host())),
         );
     }

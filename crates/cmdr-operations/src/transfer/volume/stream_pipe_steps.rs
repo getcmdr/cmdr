@@ -15,12 +15,14 @@ use crate::transfer::checkpoint_stream::CheckpointStream;
 use crate::transfer::interrupted_landing::{create_went_unanswered, settle_unanswered_create};
 use crate::transfer::recovered_name::FinalizeFailure;
 use crate::transfer::retry;
-use crate::transfer::staged_write::{LandingError, LandingSource, Resumed, StagedWrite, WriteStaging, resolve_staging};
+use crate::transfer::staged_write::{
+    LandingError, LandingName, LandingSource, Resumed, StagedWrite, WriteStaging, resolve_staging,
+};
 use crate::transfer::transfer_driver::FileProgress;
 use crate::transfer::transfer_probe::{
     TaskPhase, arm_current_task_stall_abort, note_destination_flush, set_task_bytes, set_task_phase,
 };
-use crate::transfer::volume::piped_file::landed_at_final_name;
+use crate::transfer::volume::piped_file::{landed_at_final_name, unix_seconds};
 use crate::transfer::volume::remembered_source::{self, Remembered};
 use crate::transfer::volume::sequential_batch::Taken;
 use crate::transfer::volume::source_reads::{self, SourceReads};
@@ -193,7 +195,8 @@ impl FileRun<'_> {
             self.measured = Some(self.measure(stream).await?);
         };
         let (state, source_volume, dest_volume) = (self.state, self.source_volume, self.dest_volume);
-        // Asked of the stream the backend handed out, before anything wraps it.
+        // Both asked of the stream the backend handed out, before anything wraps it.
+        self.source_modified = unix_seconds(stream.modified_at());
         let version = stream.source_version();
         let (stream, remembered) = remembered_source::remember(stream);
         let (length, basis) = match (stream.total_size(), self.measured) {
@@ -666,6 +669,7 @@ impl FileRun<'_> {
         let piped = PipedFile {
             bytes,
             landed: landed_at_final_name(&written, staged.target_app(), dest_path),
+            source_modified: self.source_modified,
         };
         let lost = lost.union(written.refused());
         let started_on = StartedOn::now(&[self.source_volume, dest_volume]);
@@ -674,18 +678,13 @@ impl FileRun<'_> {
             Err(LandingError::Failed(FinalizeFailure {
                 error: VolumeError::NotSupported,
                 ..
-            })) if matches!(
-                self.staging,
-                WriteStaging::Stage | WriteStaging::StageInFreshFolder | WriteStaging::StageOntoClaimedName
-            ) =>
-            {
+            })) if matches!(self.staging, WriteStaging::Stage | WriteStaging::StageInFreshFolder) => {
                 log::warn!(
                     target: "copy",
-                    "stream_pipe_file: destination can't land a staged write for {}; falling back to writing at the final name",
+                    "stream_pipe_file: destination can't land a staged write for {}; falling back to a no-overwrite write at the final name",
                     LogPrivate::file_path(dest_path)
                 );
-                self.staging = WriteStaging::Unstaged;
-                self.writing_at_the_final_name = true;
+                self.staging = WriteStaging::SingleShot(LandingName::ExpectedFree);
                 Err(Stop::RunAgain)
             }
             // A step the transport cut off, a swap's clearing delete included:
@@ -731,7 +730,8 @@ impl FileRun<'_> {
         });
         match cut_off.resume(self.dest_volume, source).await {
             Resumed::Landed => Ok(Some(
-                self.landed(PipedFile::unreported(bytes), lost, &after_landing).await,
+                self.landed(PipedFile::unreported(bytes, self.source_modified), lost, &after_landing)
+                    .await,
             )),
             Resumed::RunAgain(error) => {
                 log::info!(

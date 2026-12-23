@@ -45,14 +45,18 @@ struct Op {
     rollback: (RollbackState, Option<NotRollbackableReason>),
 }
 
+/// 2026-06-20 14:03:00 UTC in Unix seconds, the journal's clock. A real date, so a seconds and
+/// milliseconds mix-up lands in another year (#2259).
+const FIRST_START: i64 = 1_781_964_180;
+
 /// Three finished operations: an agent's copy, a person's trash, and an outside client's move of
-/// three items, started one second apart.
+/// three items, started ten minutes apart.
 const OPS: &[Op] = &[
     Op {
         id: "op-golden-copy",
         kind: OpKind::Copy,
         initiator: Initiator::Agent,
-        started_at: 1_000,
+        started_at: FIRST_START,
         items: &["report.pdf"],
         rollback: (RollbackState::Rollbackable, None),
     },
@@ -60,7 +64,7 @@ const OPS: &[Op] = &[
         id: "op-golden-trash",
         kind: OpKind::Trash,
         initiator: Initiator::User,
-        started_at: 2_000,
+        started_at: FIRST_START + 600,
         items: &["photo.jpg"],
         rollback: (
             RollbackState::NotRollbackable,
@@ -71,7 +75,7 @@ const OPS: &[Op] = &[
         id: "op-golden-move",
         kind: OpKind::Move,
         initiator: Initiator::AiClient,
-        started_at: 3_000,
+        started_at: FIRST_START + 1_200,
         items: &["notes.txt", "notes-old.txt", "budget.ods"],
         rollback: (RollbackState::Rollbackable, None),
     },
@@ -96,6 +100,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
             .open_operation(OpenOperation {
                 op_id: id.clone(),
                 kind: op.kind,
+                archive_subkind: None,
                 initiator: op.initiator,
                 source_volume_id: Some("root".to_string()),
                 dest_volume_id: Some("root".to_string()),
@@ -125,6 +130,7 @@ fn seed_with(data_dir: &TestDir, ops: &[Op], names_of: impl Fn(&Op) -> Vec<Strin
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             })
             .collect();
         writer.record_items(&id, items).expect("record");
@@ -189,6 +195,7 @@ fn row(id: &str) -> Value {
         "notRollbackableReason": op.rollback.1,
         "rollsBackOpId": null,
         "inverseOpId": null,
+        "nothingRolledBack": false,
         "sourceVolumeId": "root",
         "destVolumeId": "root",
         "startedAt": op.started_at,
@@ -205,7 +212,7 @@ fn row(id: &str) -> Value {
 /// That row as `operations_list` answers it: with its times and bytes spoken, and its first items.
 fn listed(id: &str) -> Value {
     let op = OPS.iter().find(|op| op.id == id).expect("a seeded op");
-    let minute = crate::search::format_local_datetime(op.started_at as u64 / 1000)[..16].replace('T', " ");
+    let minute = crate::search::format_local_datetime(op.started_at as u64)[..16].replace('T', " ");
     let mut row = row(id);
     let fields = row.as_object_mut().expect("a row");
     fields.insert("startedAtHuman".into(), json!(minute));
@@ -286,7 +293,11 @@ async fn each_filter_narrows_the_list() {
         list(&[])
     );
     assert_eq!(
-        call("operations_list", json!({ "since": 1_500, "until": 2_500 })).await,
+        call(
+            "operations_list",
+            json!({ "since": FIRST_START + 300, "until": FIRST_START + 900 })
+        )
+        .await,
         list(&["op-golden-trash"])
     );
     assert_eq!(
@@ -300,6 +311,36 @@ async fn each_filter_narrows_the_list() {
     assert_eq!(
         call("operations_list", json!({ "name": "report.pdf", "nameMatch": "exact" })).await,
         list(&["op-golden-copy"])
+    );
+}
+
+/// A row's own `startedAt` is what `since` and `until` take, and its spoken date is the real one.
+#[tokio::test]
+async fn a_rows_start_time_goes_straight_back_in_as_a_filter() {
+    let data = isolated_data_dir();
+    seed(&data);
+    let answer: Value = serde_json::from_str(&call("operations_list", json!({})).await).expect("an answer");
+    let trash = answer["ok"]["operations"]
+        .as_array()
+        .expect("rows")
+        .iter()
+        .find(|row| row["operationId"] == "op-golden-trash")
+        .expect("the trash is listed");
+    let at = &trash["startedAt"];
+    let spoken = trash["startedAtHuman"].as_str().expect("a spoken date");
+    assert!(spoken.starts_with("2026-06-2"), "the person's calendar says {spoken}");
+
+    assert_eq!(
+        call("operations_list", json!({ "since": at, "until": at })).await,
+        list(&["op-golden-trash"])
+    );
+    assert_eq!(
+        call("operations_list", json!({ "since": at })).await,
+        list(&["op-golden-move", "op-golden-trash"])
+    );
+    assert_eq!(
+        call("operations_list", json!({ "until": at })).await,
+        list(&["op-golden-trash", "op-golden-copy"])
     );
 }
 
@@ -503,7 +544,7 @@ async fn a_rollback_of_a_finished_rollback_says_so() {
         id: "op-golden-undone",
         kind: OpKind::Copy,
         initiator: Initiator::Agent,
-        started_at: 5_000,
+        started_at: FIRST_START,
         items: &["a.txt"],
         rollback: (RollbackState::RolledBack, None),
     }];

@@ -67,8 +67,8 @@ use cmdr_fs::volume::NodeIdentity;
 #[cfg(not(target_family = "wasm"))]
 const CHANNEL_CAPACITY: usize = 1024;
 
-/// The header of an operation, known when it opens. The subkind and terminal
-/// state arrive later at finalize: `open` stays generic.
+/// The header of an operation, known when it opens. The terminal state arrives
+/// later, at finalize.
 #[derive(Debug, Clone)]
 pub struct OpenOperation {
     /// The pipeline's `operation_id` UUID, reused as the journal PK so the row
@@ -76,6 +76,9 @@ pub struct OpenOperation {
     pub op_id: OperationId,
     /// What the operation does, in the journal's durable taxonomy.
     pub kind: OpKind,
+    /// Which archive edit it is, so its row reads right from the start and after a
+    /// crash, which never reaches finalize; `None` for every other kind.
+    pub archive_subkind: Option<ArchiveSubkind>,
     /// Who started it: the user, the agent, or both.
     pub initiator: Initiator,
     /// The volume the operation reads from, when it has one.
@@ -119,6 +122,10 @@ pub struct JournalItem {
     pub size: Option<i64>,
     /// The mtime snapshot rollback verifies against, when known.
     pub mtime: Option<i64>,
+    /// The original's own mtime as the copy read it, on a copied file's row: undoing the copy
+    /// deletes it only while the original still has it. It has to be what
+    /// `Volume::get_metadata` answers for the original, or an untouched one reads as changed.
+    pub source_mtime: Option<i64>,
     /// What happened to the item.
     pub outcome: ItemOutcome,
     /// Whether landing it replaced an existing entry.
@@ -651,8 +658,9 @@ fn insert_one_item(
         "INSERT INTO operation_items
             (op_id, seq, entry_type, row_role, source_dir_id, source_name, source_name_folded,
              dest_dir_id, dest_name, dest_name_folded, size, mtime, outcome, overwrote,
-             dest_inode, dest_birth_ns, tags_before, tags_after, self_dir_id, attrs_before, attrs_after)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21)",
+             dest_inode, dest_birth_ns, tags_before, tags_after, self_dir_id, attrs_before, attrs_after,
+             source_mtime)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17, ?18, ?19, ?20, ?21, ?22)",
         rusqlite::params![
             op_id,
             item.seq,
@@ -675,6 +683,7 @@ fn insert_one_item(
             self_dir_id,
             item.attributes.map(|change| attributes_codec::encode(&change.before)),
             item.attributes.map(|change| attributes_codec::encode(&change.after)),
+            item.source_mtime,
         ],
     )?;
     Ok(RowFacts {

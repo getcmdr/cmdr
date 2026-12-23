@@ -219,13 +219,19 @@ export function getEntryAt(
  * cursor is reconciled against every diff the moment it lands, so an index that
  * means one row to the cursor can mean another to the window; a path means the
  * same row to both.
+ *
+ * Two rows can share a path (`createRowKeys`); then `cursorIndex` picks its own row, so a
+ * chained rename steps on from the row it's on.
  */
 export function indexOfEntry(
   path: string,
   hasParent: boolean,
   cachedEntries: FileEntry[],
   cachedRange: { start: number; end: number },
+  cursorIndex: number,
 ): number | undefined {
+  const atCursor = cursorIndex - (hasParent ? 1 : 0) - cachedRange.start
+  if (atCursor >= 0 && cachedEntries[atCursor]?.path === path) return cursorIndex
   const found = cachedEntries.findIndex((entry) => entry.path === path)
   if (found === -1) return undefined
   return cachedRange.start + found + (hasParent ? 1 : 0)
@@ -490,4 +496,19 @@ export function applyFolderSizes(cachedEntries: FileEntry[], folders: FolderSize
     touched = true
   }
   return touched
+}
+
+/**
+ * Hands out a `{#each}` key per row of one window: the path, plus a count for a path that repeats.
+ * A mounted share can list two files under one path (`crates/cmdr-operations/DETAILS.md` § "Two files
+ * under one listed name"), and a repeated key throws in release builds too, taking the pane down.
+ */
+export function createRowKeys(): (path: string) => string {
+  const seen = new Map<string, number>()
+  return (path) => {
+    const earlier = seen.get(path) ?? 0
+    seen.set(path, earlier + 1)
+    // No path holds a NUL, so a counted key can't equal another row's path.
+    return earlier === 0 ? path : `${path}\0${String(earlier)}`
+  }
 }

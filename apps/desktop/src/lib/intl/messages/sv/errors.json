@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Det här arkivet är för stort för att bläddra i",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "Det innehåller så många objekt, eller kräver så mycket minne att läsa, att Cmdr stannade innan din dator hann bli långsammare. Själva arkivet kan vara helt i sin ordning.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Försök öppna det i en annan app, eller extrahera det till en mapp och bläddra i den.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Det här arkivet ligger för djupt i andra arkiv",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Det här arkivet är för stort för att öppnas här",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Det ligger i ett annat arkiv, så Cmdr extraherar det innan innehållet visas, och det är större än det utrymme som Cmdr sätter av till det på din disk.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "En fil eller mapp som behövdes finns inte längre.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Filen eller mappen du försökte kopiera finns inte längre.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Filen eller mappen du försökte komprimera finns inte längre.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Redan flyttat",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "Målmappen finns inte längre, så det fanns ingenstans att lägga filerna.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "Mappen du kopierar till finns inte längre, så det fanns ingenstans att lägga filerna. Originalen är orörda.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Den kan ha döpts om eller tagits bort, eller så kopplades enheten från. Välj ett annat mål, eller öppna mappen igen och försök igen.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "Mappen du sparar arkivet i finns inte längre, så det fanns ingenstans att lägga det. Originalen är orörda.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "En fil står i vägen",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.} other {Enheten, telefonen eller servern som innehåller de här filerna är inte ansluten längre, så inget har ändrats.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Koppla in telefonen igen eller öppna servern från volymväljaren och försök sedan på nytt.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Återanslut enheten, telefonen eller servern och försök igen.} other {Återanslut enheten, telefonen eller servern och försök igen.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Filen finns redan",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Det går inte att spara arkivet i en mapp som ingår i det",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Du försöker spara arkivet i en av mapparna du komprimerar.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Välj ett mål utanför mappen du komprimerar.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Länkloop upptäckt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Mappstrukturen innehåller cirkulära referenser. Du kan behöva ta bort några symboliska länkar.",
+  "errors.write.symlinkLoop.suggestion": "En av de symboliska länkarna leder till en mapp som den själv ligger i. Radera den länken först. I en delad mapp i nätverket kan du behöva göra det på själva servern.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopiering avbruten",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Flytt till Papperskorgen avbruten} other {Flytt till papperskorgen avbruten}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "Åtgärden avbröts innan den blev klar.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Kopieringen avbröts.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Komprimering avbruten",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Komprimeringen avbröts.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Enheten frånkopplad",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Enheten kopplades från innan åtgärden blev klar.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Enheten kopplades från under kopieringen.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Se till att enheten är ordentligt ansluten och försök igen.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Enheten kopplades från under komprimeringen.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {{volumeName} kopplades från efter att Cmdr hade kopierat {done} av # fil dit. Ditt original är orört där det låg, så ingenting har gått förlorat.} other {{volumeName} kopplades från efter att Cmdr hade kopierat {done} av # filer dit. Dina original är orörda där de låg, så ingenting har gått förlorat.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Det gick inte att komprimera",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Det gick inte att kopiera",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Det gick inte att komprimera",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Namnet är för långt",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Det här namnet kan inte ligga i en zip",
+  "errors.write.archiveEntryNameRefused.title": "Det här namnet kan inte ligga i ett arkiv",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} har ett namn som pekar ut ur zip-filen när ett bakstreck räknas som mappavgränsare, och det är så zip-program läser det. När zip-filen öppnas skulle objektet gömmas, och vissa program skulle lägga det utanför mappen de extraherar till.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} har ett namn som pekar ut ur arkivet när ett bakstreck räknas som mappavgränsare, och det är så arkivprogram läser det. När arkivet öppnas skulle objektet gömmas, och vissa program skulle lägga det utanför mappen de extraherar till.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} ligger i fler mappar än en zip säkert klarar av, så när zip-filen öppnas skulle objektet gömmas.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} ligger i fler mappar än ett arkiv säkert klarar av, så när arkivet öppnas skulle objektet gömmas.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} har ett namn som blir ingenting i en zip, så när zip-filen öppnas skulle objektet gömmas.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} har en längre sökväg än ett arkiv klarar av.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} har ett namn som blir ingenting i ett arkiv, så när arkivet öppnas skulle objektet gömmas.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Byt namn på objektet eller lämna det utanför markeringen, och komprimera sedan igen.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Två objekt skulle få samma namn i zip-filen",
+  "errors.write.archiveEntryNamesCollide.title": "Två objekt skulle få samma namn i arkivet",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} och {other} skulle båda hamna på {archivePath} i zip-filen, eftersom zip-program läser ett bakstreck som mappavgränsare. När zip-filen öppnas skulle bara det ena objektet visas.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} och {other} skulle båda hamna på {archivePath} i arkivet, eftersom arkivprogram läser ett bakstreck som mappavgränsare. När arkivet öppnas skulle bara det ena objektet visas.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Byt namn på ett av objekten eller lämna ett utanför markeringen, och komprimera sedan igen.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Det här är för mycket för ett enda arkiv",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kan bara öppna arkiv som innehåller färre än {max} objekt, mappar inräknade, så Cmdr skulle inte kunna öppna det här arkivet.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Sökvägarna till de markerade objekten (deras mappar och namn) blir tillsammans längre än {max}, vilket är det mesta som Cmdr kan öppna i ett arkiv.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Att lista innehållet i det här 7z-arkivet skulle kräva mer än {max} minne, vilket är det mesta som Cmdr använder till det.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Markera färre objekt åt gången och komprimera dem till mer än ett arkiv.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Skapa en zip i stället, som inte har den här gränsen, eller markera färre objekt åt gången.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "Den här zip-filen innehåller två objekt med samma namn",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Papperskorgen kan inte ta emot # objekt på grund av namnet, så det stannade där det var.} other {Papperskorgen kan inte ta emot # objekt på grund av namnen, så de stannade där de var.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {En annan app har # objekt öppet, så det stannade där det var.} other {En annan app har # objekt öppna, så de stannade där de var.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Vissa ställen kan inte använda Papperskorgen, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.} other {Vissa ställen har ingen egen papperskorg, till exempel molnmappar och de flesta nätverksenheter. Du kan ändå radera objekten med kommandot Radera permanent.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem permanent med {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows förväxlar ett namn som slutar med en punkt eller ett mellanslag, eller ett reserverat namn som ”aux”, med något annat. Byt namn på objekten först, eller radera dem med kommandot Radera permanent.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.} other {Din molntjänst lät inte Cmdr flytta # objekt till papperskorgen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "Något oväntat gick fel med ett av objekten.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Det gick inte att kopiera filen.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Det gick inte att komprimera",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Det gick inte att skapa arkivet.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Det gick inte att komma åt den här platsen",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "Du har inte behörighet att göra detta här.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "Du har inte behörighet att kopiera filer här.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan vara låst: markera det i Finder, gå till Visa info och avmarkera Låst.} windows {Windows skyddar det här objektet självt, så administratörsbehörighet räcker inte för att ändra det. Systemfiler tillhör oftast Windows och får helst vara i fred.} other {Systemet skyddar det här objektet självt, så administratörsbehörighet ändrar ingenting. Det kan ha en skyddsflagga som måste tas bort först.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "Du har inte behörighet att skapa ett arkiv här.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Du har inte behörighet att läsa det här objektet, så det går inte att kopiera.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Det här arkivet är för stort för att läsas",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "Det innehåller så många objekt, eller kräver så mycket minne att läsa, att Cmdr stannade innan din dator hann bli långsammare. Själva arkivet kan vara helt i sin ordning.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Prova att extrahera det med en annan app.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Det här arkivet är för stort för att öppnas här",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Arkivet {path} ligger i ett annat arkiv, så Cmdr extraherar det innan innehållet läses, och det är större än det utrymme som Cmdr sätter av till det på din disk.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Kopiera ut det ur arkivet som det ligger i till en mapp och kopiera sedan det du behöver från den kopian.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "En fil i det här arkivet är skadad",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Radera de objekten i din lagringsleverantörs konsol eller med ett annat S3-program och försök sedan igen.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Den här servern kan inte skydda befintliga filer",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Servern kan inte garantera att en ny fil lämnar en befintlig fil i fred, så Cmdr placerade ingen fil på {path}. Där har inget ändrats.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Välj ett annat mål, eller be den som driver servern att stödja WebDAV-metoden MOVE med huvudet Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Det här kan vara filen du kopierar",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "En fil ändrades under komprimeringen",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Filen {path} ändrades medan Cmdr komprimerade filen, så Cmdr sparade inget arkiv. Dina filer ligger kvar där de var.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Om en annan app fortfarande skriver till filen, till exempel när något hämtas eller loggas, vänta tills appen är klar eller låt bli att ta med filen. Försök sedan igen.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr ersatte inte den här filen",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Flytta det själv, eller be agenten om det igen och säg ja när Cmdr frågar.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Två objekt här har samma namn",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "Den här mappen har två objekt som heter ”{name}”. Namnen ser likadana ut men är lagrade på olika sätt, och bara ett av dem går att öppna härifrån. Cmdr kan inte avgöra vilket du valde, så inget ändrades.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Om det här är en delad mapp i nätverket kan du ansluta direkt till den i Cmdr för att nå båda objekten, eller byta namn på ett av dem på servern.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Din nya fil ligger under ett annat namn",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "Något oväntat gick fel på vägen.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Något oväntat gick fel under kopieringen.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Försök igen, eller kolla de tekniska detaljerna nedan för mer information.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Det gick inte att komprimera",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Något oväntat gick fel under komprimeringen.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "Det finns inte längre något på ”{path}”.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Det här arkivet är för stort, så Cmdr kan inte läsa det. Prova att extrahera det med en annan app.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "Arkivet ”{path}” ligger i för många andra arkiv för att Cmdr ska kunna öppna det.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Arkivet ”{path}” är för stort för att öppnas inuti ett annat arkiv. Kopiera ut det först och försök sedan igen.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Det ligger en fil på ”{path}”, där det behöver finnas en mapp.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "Mappen ”{path}” ser tom ut, men lagringen sparar objekt där under namn som Cmdr inte kan visa. Radera dem först med ett annat S3-program.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Den här servern kan inte garantera att befintliga filer lämnas i fred, så Cmdr skapade ingenting.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Filen ”{path}” ändrades medan Cmdr kopierade filen, så Cmdr sparade ingenting. Försök igen för att kopiera den nya versionen.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.} windows {Det här kräver administratörsbehörighet. Be en administratör att mata ut enheten, eller logga in som administratör och försök igen.} other {Bara en administratör kan avmontera den, till exempel med sudo i en terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.",
+  "errors.eject.timedOut": "{platform, select, macos {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} windows {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} other {Det har inte kommit något svar än, så åtgärden kan fortfarande gå igenom.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Enheten svarar inte, så den är fortfarande ansluten. Försök igen om en stund.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Flytta dem ett i taget, eller byt namn på ett först.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Komprimera dem ett i taget, eller byt namn på ett först.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Det går inte att kopiera ett objekt över sitt eget arkiv",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

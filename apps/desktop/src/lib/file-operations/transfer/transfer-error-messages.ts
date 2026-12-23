@@ -30,11 +30,13 @@ import type {
 } from '#lib/ipc/bindings.js'
 import { fdaIsMissing } from '#lib/onboarding/fda-status.svelte.js'
 import type { ProgressAtStop } from '#lib/tauri-commands/index.js'
-import { w, type FriendlyErrorMessage } from './transfer-error-catalog'
+import { forOperation, isWorded, titleForOperation, w, type FriendlyErrorMessage } from './transfer-error-catalog'
+import { tString } from '#lib/intl/messages.svelte.js'
 import { volumeGoneMessage } from './transfer-error-volume-gone'
 import { keptAsideSentences } from './kept-aside-sentences'
 import { formatInteger } from '#lib/intl/number-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
+import { lastName } from '#lib/path/grammar.js'
 import { hasCapability } from '#lib/platform/index.js'
 import { shortcutAsText } from '#lib/shortcuts/reactive-shortcuts.svelte.js'
 import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
@@ -50,7 +52,7 @@ const simpleMessageFactories: Partial<
 > = {
   source_not_found: (op) => ({
     title: w('sourceNotFound.title'),
-    message: w(`sourceNotFound.message.${op}`),
+    message: forOperation('sourceNotFound.message', op),
     suggestion: w('sourceNotFound.suggestion'),
   }),
   destination_exists: () => ({
@@ -61,12 +63,11 @@ const simpleMessageFactories: Partial<
   // The destination folder is gone, so nothing was written. Deliberately worded
   // nothing like `source_not_found`: the two used to share that variant, and
   // telling someone their source file vanished when it's sitting untouched is
-  // the one wrong answer that starts a data-loss panic. Only copy and move
-  // reach it (delete/trash have no destination), so `${op}` never resolves past
-  // `.copy` / `.move`.
+  // the one wrong answer that starts a data-loss panic. Copy, move, and compress
+  // reach it with a sentence of their own (delete/trash have no destination).
   destination_not_found: (op) => ({
     title: w('destinationNotFound.title'),
-    message: w(`destinationNotFound.message.${op}`),
+    message: forOperation('destinationNotFound.message', op),
     suggestion: w('destinationNotFound.suggestion'),
   }),
   // A phone or saved server nobody has connected yet, refused before anything
@@ -84,29 +85,35 @@ const simpleMessageFactories: Partial<
     message: w('notConnected.message.destination'),
     suggestion: w('notConnected.suggestion'),
   }),
-  // A source whose volume left and that nothing lists any more: a phone unplugged
-  // under a search-results pane. ❌ Never the "not connected yet" sentence, whose
+  // A source whose volume left and that nothing lists any more: a USB drive unplugged
+  // under a pane, a phone under a search-results one. With the volume gone, nothing says
+  // which it was, so the words fit a drive, a phone, and a server. ❌ Never the "not connected yet" sentence, whose
   // advice points at a volume-switcher row that isn't there.
   source_no_longer_connected: () => ({
     title: w('noLongerConnected.title'),
     message: w('noLongerConnected.message'),
     suggestion: w('noLongerConnected.suggestion'),
   }),
-  // destinationInsideSource can only happen on copy/move (delete/trash have no
-  // destination), so `${op}` only ever resolves to `.copy` or `.move` here.
-  destination_inside_source: (op) => ({
-    title: w(`destinationInsideSource.title.${op}`),
-    message: w(`destinationInsideSource.message.${op}`),
-    suggestion: w(`destinationInsideSource.suggestion.${op}`),
-  }),
+  // Only what writes to a destination reaches this (never delete or trash). A move and a
+  // compress have their own words; whatever else is a copy into the folder itself.
+  destination_inside_source: (op) => {
+    const verb = op === 'move' || op === 'compress' ? op : 'copy'
+    return {
+      title: w(`destinationInsideSource.title.${verb}`),
+      message: w(`destinationInsideSource.message.${verb}`),
+      suggestion: w(`destinationInsideSource.suggestion.${verb}`),
+    }
+  },
   symlink_loop: () => ({
     title: w('symlinkLoop.title'),
     message: w('symlinkLoop.message'),
     suggestion: w('symlinkLoop.suggestion'),
   }),
   cancelled: (op) => ({
-    title: w(`cancelled.title.${op}`),
-    message: w(`cancelled.message.${op}`),
+    title: isWorded(op)
+      ? w(`cancelled.title.${op}`)
+      : tString('fileOperations.transferProgress.canceledAlertTitle', { type: op }),
+    message: forOperation('cancelled.message', op),
     suggestion: w('cancelled.suggestion'),
   }),
   trash_not_supported: () => {
@@ -163,12 +170,12 @@ const simpleMessageFactories: Partial<
     suggestion: w('destinationFull.suggestion'),
   }),
   read_error: (op) => ({
-    title: w(`readError.title.${op}`),
+    title: titleForOperation('readError.title', op),
     message: w('readError.message'),
     suggestion: w('readError.suggestion'),
   }),
   write_error: (op) => ({
-    title: w(`writeError.title.${op}`),
+    title: titleForOperation('writeError.title', op),
     message: w('writeError.message'),
     suggestion: w('writeError.suggestion'),
   }),
@@ -178,8 +185,8 @@ const simpleMessageFactories: Partial<
     suggestion: w('nameTooLong.suggestion'),
   }),
   io_error: (op) => ({
-    title: w(`ioError.title.${op}`),
-    message: w(`ioError.message.${op}`),
+    title: titleForOperation('ioError.title', op),
+    message: forOperation('ioError.message', op),
     suggestion: w('ioError.suggestion'),
   }),
   file_locked: () => ({
@@ -228,6 +235,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // can't do yet, so the identical request can only meet it again.
   source_in_cold_storage: { category: 'needs_action', retryHint: false },
   folder_holds_unlisted_items: { category: 'needs_action', retryHint: false },
+  // No Retry: the same server can promise no more the next time.
+  no_overwrite_guard: { category: 'needs_action', retryHint: false },
   // No Retry: the same filesystem gives the same "can't tell" again.
   cant_tell_if_same_file: { category: 'needs_action', retryHint: false },
   // Retry: nothing was saved and the source is whole, so the same copy again
@@ -255,6 +264,9 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   holds_protected: { category: 'needs_action', retryHint: false },
   // No Retry, for the same reason: the same move lands in the same place.
   lands_protected: { category: 'needs_action', retryHint: false },
+  // No Retry: the same name reaches the same file. The way out is a direct connection, or a
+  // rename on the server.
+  shares_its_name: { category: 'needs_action', retryHint: false },
   source_not_found: { category: 'needs_action', retryHint: false },
   // No Retry: there's nothing left to move, and the identical request meets the same.
   source_already_at_destination: { category: 'needs_action', retryHint: false },
@@ -307,6 +319,8 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   archive_entry_name_refused: { category: 'needs_action', retryHint: false },
   // No Retry, for the same reason: one of the two has to be renamed or left out.
   archive_entry_names_collide: { category: 'needs_action', retryHint: false },
+  // No Retry: the same selection is as big again. The way out is splitting it.
+  archive_too_big_to_open: { category: 'needs_action', retryHint: false },
   // No Retry: the zip still holds both entries. The way out is renaming one
   // in a tool that shows both.
   archive_duplicate_entry_name: { category: 'needs_action', retryHint: false },
@@ -353,6 +367,10 @@ const errorDisplayMetaMap: Record<WriteOperationError['type'], ErrorDisplayMeta>
   // No Retry: reading the archive again decodes the same damaged bytes. A fresh
   // copy of the archive is the fix, which the suggestion spells out.
   archive_entry_damaged: { category: 'needs_action', retryHint: false },
+  // No Retry: the same archive meets the same limit. Another app, or copying the
+  // inner one out first, is the way in.
+  archive_too_large: { category: 'needs_action', retryHint: false },
+  nested_archive_too_large: { category: 'needs_action', retryHint: false },
 }
 
 export function getErrorDisplayMeta(error: WriteOperationError): ErrorDisplayMeta {
@@ -450,18 +468,22 @@ function readOnlyMessage(error: Extract<WriteOperationError, { type: 'read_only_
  * `side` is the third fact, also the backend's: a copy or move whose SOURCE refused
  * gets its own sentence, since "you don't have permission to copy files here"
  * points at the destination, the half that was fine. A move's source refusal is a
- * delete in all but name, so it takes the delete advice.
+ * delete in all but name, so it takes the delete advice. Any other operation (a
+ * compress that can't read a file) takes the neutral sentence, since its own is about
+ * where it writes, with the source's advice.
  */
 function permissionDeniedMessage(
   error: Extract<WriteOperationError, { type: 'permission_denied' }>,
   op: TransferOperationType,
   progress: ProgressAtStop | null,
 ): FriendlyErrorMessage {
-  const sourceSide = error.side === 'source' && (op === 'copy' || op === 'move')
-  const unnamedMessageKey = sourceSide ? (op === 'move' ? 'sourceMove' : 'sourceCopy') : op
+  const sourceSide = error.side === 'source' && op !== 'delete' && op !== 'trash'
+  const unnamed = sourceSide
+    ? w(`permissionDenied.message.${op === 'move' ? 'sourceMove' : op === 'copy' ? 'sourceCopy' : 'other'}`)
+    : forOperation('permissionDenied.message', op)
   const refused = error.refusedFolder
     ? w('permissionDenied.message.named', { folder: pathHtml(error.refusedFolder) })
-    : w(`permissionDenied.message.${unnamedMessageKey}`)
+    : unnamed
   return {
     title: w('permissionDenied.title'),
     message: joinSentences([refused, ...deletedSoFar(op, progress)]),
@@ -598,9 +620,14 @@ function liveShortcut(commandId: 'file.deletePermanently' | 'file.rename'): stri
   return shortcutAsText(commandId, 'errorMessage')
 }
 
-/** A refused trash's advice; the three reasons that offer deleting permanently name its live key. */
+/** A refused trash's advice; the four reasons that offer deleting permanently name its live key. */
 function trashRefusedSuggestion(reason: TrashRefusalKind): string {
-  if (reason !== 'trashNotWritable' && reason !== 'noTrashForVolume' && reason !== 'cloudDriveRefused') {
+  if (
+    reason !== 'trashNotWritable' &&
+    reason !== 'noTrashForVolume' &&
+    reason !== 'nameNotRecyclable' &&
+    reason !== 'cloudDriveRefused'
+  ) {
     return w(`trashRefused.suggestion.${reason}`)
   }
   const deletePermanentlyKey = liveShortcut('file.deletePermanently')
@@ -670,12 +697,12 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
   // An S3 folder that lists empty but keeps keys no path can address (`p//x`):
   // named, so the dialog explains the empty pane instead of saying "not empty".
   folder_holds_unlisted_items: 'folderHoldsUnlistedItems',
+  // A WebDAV server that can't be trusted to leave a taken name alone. It names the
+  // file that was left out, since the ones before it may have landed.
+  no_overwrite_guard: 'noOverwriteGuard',
   // A selection straddling a view (a backup's snapshots, an archive's inside, a
   // repository's history) and its drive. The item to leave out is the user's to find.
   sources_span_volumes: 'sourcesSpanVolumes',
-  // A server-side copy whose source was replaced mid-copy. It says the source
-  // stays, because a move would otherwise look like it lost it.
-  source_changed: 'sourceChanged',
   // Cmdr refused to clear the way because its note of the replace couldn't be
   // saved. It says the file stays, because that's what was at stake.
   landing_not_recorded: 'landingNotRecorded',
@@ -695,10 +722,14 @@ const NAMED_ITEM_FAMILY: Partial<Record<WriteOperationError['type'], string>> = 
 /** A `NAMED_ITEM_FAMILY` variant's message, or `null` for any other variant. */
 function namedItemMessage(error: WriteOperationError): FriendlyErrorMessage | null {
   const family = NAMED_ITEM_FAMILY[error.type]
-  if (family === undefined || !('path' in error)) return null
+  return family === undefined || !('path' in error) ? null : namedItemSentences(family, error.path)
+}
+
+/** `errors.write.<family>.{title,message,suggestion}`, its message naming `path`. */
+function namedItemSentences(family: string, path: string): FriendlyErrorMessage {
   return {
     title: w(`${family}.title`),
-    message: w(`${family}.message`, { path: pathHtml(error.path) }),
+    message: w(`${family}.message`, { path: pathHtml(path) }),
     suggestion: w(`${family}.suggestion`),
   }
 }
@@ -727,6 +758,7 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
       return destinationNotWritableMessage(error)
     case 'archive_entry_name_refused':
     case 'archive_entry_names_collide':
+    case 'archive_too_big_to_open':
     case 'archive_duplicate_entry_name':
     case 'archive_encrypted_entry':
     case 'archive_entry_under_file':
@@ -738,6 +770,20 @@ function otherFieldDrivenMessage(error: WriteOperationError): FriendlyErrorMessa
         title: w('archiveEntryDamaged.title'),
         message: w('archiveEntryDamaged.message', { path: pathHtml(error.path) }),
         suggestion: w('archiveEntryDamaged.suggestion'),
+      }
+    // Worded like the listing's: the archive may be fine, and nobody should go
+    // after a fresh copy of it.
+    case 'archive_too_large':
+      return {
+        title: w('archiveTooLarge.title'),
+        message: w('archiveTooLarge.message'),
+        suggestion: w('archiveTooLarge.suggestion'),
+      }
+    case 'nested_archive_too_large':
+      return {
+        title: w('nestedArchiveTooLarge.title'),
+        message: w('nestedArchiveTooLarge.message', { path: pathHtml(error.path) }),
+        suggestion: w('nestedArchiveTooLarge.suggestion'),
       }
     default:
       return null
@@ -888,6 +934,14 @@ function operationWordedMessage(
         message: w(`namedLeavesRefused.message.${error.reason}`, { path: pathHtml(error.path) }),
         suggestion: w(`namedLeavesRefused.suggestion.${error.reason}`),
       }
+    // Two files on a server that macOS lists under one name: every path reaches the same one,
+    // so Cmdr touched neither (#2229). One sentence for every operation, since nothing started.
+    case 'shares_its_name':
+      return {
+        title: w('sharesItsName.title'),
+        message: w('sharesItsName.message', { name: escapeHtml(lastName(error.path)) }),
+        suggestion: w('sharesItsName.suggestion'),
+      }
     case 'duplicate_source_names':
       // Two selected items carry one name, so they'd both want
       // `<destination>/<name>`. Refused before anything is written, and the
@@ -920,14 +974,13 @@ function operationWordedMessage(
     // might BE the source, so the operation stopped before replacing it (#1291).
     // Worded per operation, since what was at stake differs: a copy's original, a
     // move's item (or a folder it would merge into), a compress's source file.
-    case 'cant_tell_if_same_file': {
-      const family = CANT_TELL_FAMILY[operationType] ?? 'cantTellIfSameFile'
-      return {
-        title: w(`${family}.title`),
-        message: w(`${family}.message`, { path: pathHtml(error.path) }),
-        suggestion: w(`${family}.suggestion`),
-      }
-    }
+    case 'cant_tell_if_same_file':
+      return namedItemSentences(CANT_TELL_FAMILY[operationType] ?? 'cantTellIfSameFile', error.path)
+    // The source was replaced, or grew or shrank, while Cmdr read it. A copy says the
+    // source stays, because a move would otherwise look like it lost it. A compress says
+    // which of the files it was, and that there's no archive.
+    case 'source_changed':
+      return namedItemSentences(operationType === 'compress' ? 'sourceChangedInCompress' : 'sourceChanged', error.path)
     default:
       return null
   }
@@ -1034,8 +1087,8 @@ function friendlyMessageFor(
       return tooLargeForFilesystemMessage(error)
     default:
       return {
-        title: w(`fallback.title.${operationType}`),
-        message: w(`fallback.message.${operationType}`),
+        title: titleForOperation('fallback.title', operationType),
+        message: forOperation('fallback.message', operationType),
         suggestion: w('fallback.suggestion'),
       }
   }

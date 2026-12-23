@@ -12,6 +12,7 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::dir_read::hidden_loops::Place;
 use cmdr_fs::file_identity::FileId;
 use cmdr_fs::metadata::{AttributeChange, AttributeModel, AttributeState, AttributesChange};
 use cmdr_fs::volume::{EntryKind, Volume};
@@ -60,6 +61,9 @@ pub(super) struct Node {
     pub(super) listing: Listing,
     /// Whether the walk goes inside (a folder, in a walk that reaches inside).
     pub(super) enters: bool,
+    /// Where the folder sits on a share whose rows may hide links; `None` elsewhere, and for a
+    /// file (`crate::mounted_walk`).
+    pub(super) place: Option<Place>,
 }
 
 /// One step of the depth-first write.

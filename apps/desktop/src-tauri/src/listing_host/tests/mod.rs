@@ -16,6 +16,8 @@ mod lifecycle_order_test;
 // following the OS watcher, the panes' name order, and the composer a
 // local mutation patches the pane through.
 mod local_host_test;
+// One accented file on a share macOS mounted is one row: hand-run, over a real mount.
+mod mounted_share_look_alike_test;
 #[cfg(feature = "virtual-mtp")]
 mod mtp_listing_path_test;
 mod overlay_refresh_test;

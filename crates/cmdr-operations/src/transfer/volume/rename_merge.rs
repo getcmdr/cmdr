@@ -55,6 +55,7 @@
 //! child finalizes its stored decision instead of re-prompting.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::Mutex;
@@ -263,7 +264,7 @@ impl MergeLevel {
 
             // The child as its listing row names it, typed (`listed_name.rs::listed_path`).
             let child_source = listed_path(entry)
-                .map(std::borrow::Cow::into_owned)
+                .map(Cow::into_owned)
                 .map_err(|e| map_rename_error(source_dir, e))?;
             // ❗ Listed names are the server's word: ❌ never join one raw, or `../x`
             // renames the entry out of the folder being merged.
@@ -287,7 +288,15 @@ impl MergeLevel {
                 }
                 DestLookup::Absent | DestLookup::Unknown => (asked, None),
             };
-            let dest_hit = dest_hit.as_ref();
+            // Both by what they are, asked only where they meet (`as_met_at_a_clash`).
+            let (entry, dest_hit) = match &dest_hit {
+                Some(hit) => (
+                    met(ctx, &child_source, entry).await?,
+                    Some(met(ctx, &child_dest, hit).await?),
+                ),
+                None => (Cow::Borrowed(entry), None),
+            };
+            let (entry, dest_hit) = (entry.as_ref(), dest_hit.as_deref());
 
             if merges_as_a_directory(entry) && dest_hit.is_some_and(merges_as_a_directory) {
                 // Real dir vs real dir: always merge, never prompt. A symlink on
@@ -352,6 +361,18 @@ impl MergeLevel {
     }
 }
 
+/// `entry` at `path` as it is, where it meets an entry of its name
+/// (`hidden_links::as_met_at_a_clash`).
+async fn met<'e>(
+    ctx: &RenameMergeCtx<'_>,
+    path: &AppPath,
+    entry: &'e FileEntry,
+) -> Result<Cow<'e, FileEntry>, WriteOperationError> {
+    crate::hidden_links::as_met_at_a_clash(ctx.volume.as_ref(), path, entry)
+        .await
+        .map_err(|e| map_rename_error(path, e))
+}
+
 /// Handles an `AlreadyExists` that the exact-match dest map didn't predict
 /// (case-insensitive backend or a TOCTOU appearance). Branches on whether THIS
 /// child was already resolved at this level:
@@ -388,26 +409,28 @@ async fn late_detected_collision(
         .into_iter()
         .find(|e| e.name.wire().to_lowercase() == target_name);
 
-    if merges_as_a_directory(entry) && dest_entry.as_ref().is_some_and(merges_as_a_directory) {
-        // Case-folded dir-vs-dir: merge like any other dir-dir, targeting the
-        // dest's actual (case-folded) path so renames land in the directory the
-        // backend already has.
-        let actual_dest = dest_entry
-            .as_ref()
-            .and_then(|d| sibling_named(dest_parent, &d.name.wire()))
-            .unwrap_or_else(|| child_dest.to_owned());
+    // The dest's actual (case-folded) path: a merge's renames land in the directory the
+    // backend already has, and an Overwrite/Rename acts on the entry it really holds.
+    let actual_dest = dest_entry
+        .as_ref()
+        .and_then(|d| sibling_named(dest_parent, &d.name.wire()))
+        .unwrap_or_else(|| child_dest.to_owned());
+    let entry = met(ctx, child_source, entry).await?;
+    let entry = entry.as_ref();
+    let dest_is_a_folder = match &dest_entry {
+        Some(found) => merges_as_a_directory(met(ctx, &actual_dest, found).await?.as_ref()),
+        None => false,
+    };
+
+    if merges_as_a_directory(entry) && dest_is_a_folder {
+        // Case-folded dir-vs-dir: merge like any other dir-dir.
         return Ok(Some(MergeInto {
             source: child_source.to_owned(),
             dest: actual_dest,
         }));
     }
 
-    // File or cross-type case-folded clash: resolve against the dest's actual
-    // path so an Overwrite/Rename acts on the entry the backend really holds.
-    let actual_dest = dest_entry
-        .as_ref()
-        .and_then(|d| sibling_named(dest_parent, &d.name.wire()))
-        .unwrap_or_else(|| child_dest.to_owned());
+    // File or cross-type case-folded clash.
     let (decision, aside) = resolve_child(ctx, child_source, entry, &actual_dest).await?;
     resolved_children.insert(entry.name.wire().into_owned(), decision.clone());
     apply_child_decision(ctx, entry, child_source, decision, aside, note_both_halves).await

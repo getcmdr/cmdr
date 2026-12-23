@@ -2962,7 +2962,7 @@
     "accept": ["受密碼保護"],
     "chosen": "有密碼保護",
     "confidence": "high",
-    "forms": "This archive is password-protected → 這個壓縮檔有密碼保護; a password-protected archive → 有密碼保護的封存檔",
+    "forms": "This archive is password-protected → 這個封存檔有密碼保護; a password-protected archive → 有密碼保護的封存檔",
     "avoid": [
       {
         "form": "已被密碼保護",
@@ -5255,5 +5255,10 @@
     "forms": "顯示差異⋯; 第一處差異 (classifier 處); the adjective Different → 不同",
     "confidence": "high",
     "sources": "git zh-TW (忽略空白差異); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "替代資料流",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
   }
 }

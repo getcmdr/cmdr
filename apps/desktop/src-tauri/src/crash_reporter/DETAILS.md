@@ -397,9 +397,26 @@ and CRASH-VWZHC (0.62.0, Catalina) stored 17 and 24 raw frames and nothing else,
 - **Known gaps**: system frames stay bare. Naming them needs each image's load address (dyld's image list, which
   embeds paths, or the shared-cache slide, a private dyld API), plus that OS build's shared cache to resolve against.
   No thread name (`pthread_getname_np` isn't async-signal-safe) and no breadcrumb of what the app was doing.
-- **Tested** by a real segfault in a child process (`signal_handler_tests.rs`), which also leaves a real `.ips` for the
-  test binary in `~/Library/Logs/DiagnosticReports/`; tests that convert a sample record age it out of that match
-  window.
+- **Tested** by a real segfault in a child process (`signal_handler_tests.rs`), which exits before macOS sees a crash
+  (next section). Tests that convert a sample record age it out of the `.ips` match window, in case this test binary
+  really crashed moments ago.
+
+### A test that faults on purpose exits instead of dying
+
+❌ **No Unix test may let a process die of SIGSEGV, SIGBUS, SIGABRT, or another core-dumping signal.** macOS files a
+report for each such death and seems to store the test binary's symbols in
+`/System/Library/Caches/com.apple.coresymbolicationd/data`, which it never trims: about 16 GB a week on the CI Mac,
+168 GB by 2026-12-22 (#2205). Clearing the child's crash exception port (`task_set_exception_ports`) doesn't stop it.
+
+- **The way out**: a child that faults sets `EXIT_ON_CRASH`, and `restore_default_action` then restores `exit_action`
+  (an `_exit` with 100 plus the signal) where the app restores the default. The rest of the handler, the closing
+  `raise` included, runs as shipped.
+- **The app can't take it**: the one call in `signal_handler.rs` is `#[cfg(test)]`, and `exit_action` lives in the
+  `#[cfg(test)]` test module, so no release, dev, or E2E build compiles either.
+- **The app's own last step** has its own test: a child with no `EXIT_ON_CRASH` takes a SIGTERM through the same handler
+  and must die of it. SIGTERM's default action ends a process with no crash report.
+- **Windows** needs none of this: its crashing children set `SEM_NOGPFAULTERRORBOX` and turn off `abort()`'s report
+  hand-off, which keeps Windows Error Reporting out (`exception_filter_tests.rs`).
 
 ## Uncaught Objective-C exceptions
 

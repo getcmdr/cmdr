@@ -136,6 +136,34 @@ static SPECIAL_BY_APP_PATH: LazyLock<HashMap<AppPathBuf, &'static str>> = LazyLo
     map
 });
 
+/// The last name of each [`SPECIAL_BY_APP_PATH`] key ([`last_name_of`]), which
+/// [`icon_id_for_row_path`] reads a row's end against before it hashes the row's path.
+static SPECIAL_LAST_NAMES: LazyLock<Vec<String>> = LazyLock::new(|| {
+    SPECIAL_BY_APP_PATH
+        .keys()
+        .map(|path| last_name_of(&path.wire()).to_owned())
+        .collect()
+});
+
+/// What a path's text ends in, past what `AppPath`'s `Eq` reads as nothing there: a trailing
+/// separator (`\` on Windows) and a `.` name. It cuts a name's own trailing periods too, so
+/// both sides of [`may_end_in`] go through it.
+fn without_trailing_noise(text: &str) -> &str {
+    text.trim_end_matches(['/', '\\', '.'])
+}
+
+/// The end every spelling of `path` (canonical text) shares: its last name, or `""` for a root,
+/// which [`may_end_in`] finds in every row.
+fn last_name_of(path: &str) -> &str {
+    without_trailing_noise(path.rsplit('/').next().unwrap_or_default())
+}
+
+/// Whether a row's path may be a folder whose [`last_name_of`] is `last_name`. A `false` is
+/// certain (equal paths end in the same name); a `true` still needs the comparison.
+fn may_end_in(row_path: &str, last_name: &str) -> bool {
+    without_trailing_noise(row_path).ends_with(last_name)
+}
+
 /// Resolves a special-folder name back to its real path, built once. Used by
 /// `icons::get_icons` to fetch the icon from the folder's actual location.
 static PATH_BY_NAME: LazyLock<HashMap<&'static str, PathBuf>> = LazyLock::new(|| {
@@ -177,7 +205,13 @@ pub fn classify(path: &Path) -> Option<&'static str> {
 /// Builds the `special:{name}` icon key for a listed row's path (`FileEntry.path`,
 /// app text), or `None` when it isn't a special folder. The row reads through the
 /// listed-row door, so an empty or climbing row is no special folder.
+///
+/// This runs for every folder of every listing, and nearly none is special, so a row that
+/// can't be is ruled out by its last name alone: hashing an `AppPath` walks every name in it.
 pub fn icon_id_for_row_path(row_path: &str) -> Option<String> {
+    if !SPECIAL_LAST_NAMES.iter().any(|name| may_end_in(row_path, name)) {
+        return None;
+    }
     let path = AppPath::from_listed_row(row_path).ok()?;
     let name = SPECIAL_BY_APP_PATH.get(path.as_ref())?;
     Some(format!("{SPECIAL_KEY_PREFIX}{name}"))
@@ -275,6 +309,83 @@ mod tests {
             "a climbing row"
         );
         assert_eq!(icon_id_for_row_path(""), None);
+    }
+
+    /// The cheap check in front of the lookup never rules out a row the lookup would match:
+    /// every spelling `AppPath`'s `Eq` takes for a folder passes it.
+    #[test]
+    fn the_last_name_check_passes_every_spelling_of_the_folder() {
+        for folder in ["/home/user/Downloads", "/home/user/v1.0", "/home/user/odd.", "/me", "/"] {
+            let last_name = last_name_of(folder);
+            for row in [
+                folder.to_string(),
+                format!("{folder}/"),
+                format!("{folder}//"),
+                format!("{folder}/."),
+                format!("{folder}/././"),
+                format!("/{folder}"),
+                format!("/.{folder}"),
+            ] {
+                // Two leading separators name a server and its share on Windows, so that's another path.
+                if cfg!(windows) && row.starts_with("//") {
+                    continue;
+                }
+                let read = |text| AppPath::from_listed_row(text).expect("a listed row").into_owned();
+                assert_eq!(read(&row), read(folder), "{row} and {folder} are one path");
+                assert!(may_end_in(&row, last_name), "{row} is {folder}");
+            }
+        }
+    }
+
+    /// The row's answer is the lookup's own, for this machine's real folders: in another case or
+    /// Unicode form (which `AppPath` reads as another path), with an ending, or below one.
+    #[test]
+    fn the_last_name_check_never_changes_an_answer() {
+        use unicode_normalization::UnicodeNormalization;
+
+        let mut special = 0;
+        for folder in SPECIAL_BY_APP_PATH.keys() {
+            let row = folder.wire().into_owned();
+            for spelled in [
+                row.clone(),
+                format!("{row}/"),
+                format!("{row}/."),
+                format!("{row}."),
+                format!("{row}/x"),
+                format!("{row}é").nfd().collect(),
+                row.to_lowercase(),
+                row.to_uppercase(),
+                row.nfd().collect(),
+                row.nfc().collect(),
+            ] {
+                let looked_up = AppPath::from_listed_row(&spelled)
+                    .ok()
+                    .and_then(|path| SPECIAL_BY_APP_PATH.get(path.as_ref()).copied())
+                    .map(|name| format!("{SPECIAL_KEY_PREFIX}{name}"));
+                special += usize::from(looked_up.is_some());
+                assert_eq!(icon_id_for_row_path(&spelled), looked_up, "{spelled}");
+            }
+        }
+        assert!(special >= SPECIAL_BY_APP_PATH.len(), "every folder is itself");
+    }
+
+    #[test]
+    fn the_last_name_check_rules_out_another_name() {
+        assert!(!may_end_in("/home/user/Projects", last_name_of("/home/user/Downloads")));
+        assert!(!may_end_in(
+            "/home/user/Downloads/old",
+            last_name_of("/home/user/Downloads")
+        ));
+        assert!(!may_end_in("", last_name_of("/home/user/Downloads")));
+    }
+
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn the_last_name_check_passes_a_native_windows_spelling() {
+        let last_name = last_name_of("C:/Users/test_user_1/Downloads");
+        for row in [r"C:\Users\test_user_1\Downloads", r"c:\Users\test_user_1\Downloads\"] {
+            assert!(may_end_in(row, last_name), "{row}");
+        }
     }
 
     #[cfg(target_os = "macos")]

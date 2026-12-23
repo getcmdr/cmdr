@@ -18,7 +18,7 @@ use crate::indexing::scanner;
 use crate::indexing::store::IndexStore;
 use crate::indexing::watch::watcher::FsChangeEvent;
 use crate::indexing::writer::{IndexWriter, WriteMessage};
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 
 use super::dir_read::child_is_absent;
 use super::escalation::resolve_escalation_anchor;
@@ -298,7 +298,7 @@ fn handle_removal(
 ) -> Option<Vec<String>> {
     // Check if the path actually exists on disk before deleting from the DB.
     // `normalized` is the absolute FS path, so this stat is correct on any volume.
-    match Path::new(normalized).symlink_metadata() {
+    match cmdr_fs::dir_read::as_listed(Path::new(normalized)).symlink_metadata() {
         Ok(_) => {
             // Path still exists, so treat as a modification, not a removal (throttled
             // like any other in-place rewrite). Deletes themselves are never throttled.
@@ -388,7 +388,7 @@ fn handle_creation_or_modification(
 ) -> Option<Vec<String>> {
     // Stat the file to get current metadata. `normalized` is the absolute FS path.
     let path = Path::new(normalized);
-    let stat = match NodeStat::lstat(path) {
+    let stat = match lstat_listed(path) {
         Ok(m) => m,
         // We never got to look at it: ❌ not evidence that it went away.
         Err(e) if !child_is_absent(&e) => return Some(origins.clone()),

@@ -39,6 +39,10 @@
   "@queue.row.reversalRestoringAttributes": {
     "sourceHash": "7dcf677"
   },
+  "queue.row.reversalCheckingOriginals": "正在检查原文件",
+  "@queue.row.reversalCheckingOriginals": {
+    "sourceHash": "60bdeff"
+  },
   "queue.row.reversalInFolder": "位于 {folder}",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

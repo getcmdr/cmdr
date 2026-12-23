@@ -28,21 +28,29 @@
 //! and `Harness` below is the one place a test has to know that.
 
 use super::*;
-use crate::event_sinks::CollectorEventSink;
+use crate::event_sinks::{CollectorEventSink, OperationEventSink};
 use crate::ledger::{WrittenFile, WrittenIdentity};
+use crate::state::WriteOperationState;
 use crate::testing::TestOperations;
+use crate::transfer::dest_name_index::DestNameIndex;
 use crate::transfer::transfer_driver::LeafProgressLedger;
-use crate::types::{ConflictResolution, WriteOperationError, WriteOperationType};
+use crate::transfer::transfer_probe::OperationProbe;
+use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError, WriteOperationType};
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::STAGING_TEMP_MARKER;
-use cmdr_fs::volume::{InMemoryVolume, VolumeError, VolumeReadStream};
-use std::collections::HashSet;
+use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError, VolumeReadStream};
+use std::collections::{HashMap, HashSet};
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::time::Instant;
 
+use super::super::copy::CopyCells;
 use super::super::faulty_volume::forward_volume_methods;
+use super::super::preflight::SourceHint;
 
 // ============================================================================
 // Doubles
@@ -253,6 +261,7 @@ impl Harness {
             &self.state,
             &*self.events,
             &crate::transfer::volume::link_carry::LinkCarry::default(),
+            &HashSet::new(),
         )
         .await
         .expect("a preflight scan of an in-memory source can't fail");

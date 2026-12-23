@@ -37,7 +37,7 @@ pub(crate) fn of_listing(rows: &[LocationInfo], timed_out: bool) -> Vec<Favorite
 fn from_listing(rows: &[LocationInfo]) -> Vec<FavoriteSummary> {
     rows.iter()
         .filter(|row| row.category == LocationCategory::Favorite)
-        .map(|row| summary_of_row(&row.id, &row.name, &row.path, row.favorite_target.as_ref()))
+        .map(|row| summary_of_row(row.id.as_str(), &row.name, &row.path, row.favorite_target.as_ref()))
         .collect()
 }
 

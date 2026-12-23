@@ -46,17 +46,23 @@ SMB mounts are automatically upgraded to `SmbVolume` (direct smb2 connection) in
    present (no network activity, no macOS Local Network prompt). When mounts are present AND `network.directSmbConnection`
    is on (default `true`), it starts the browse — that's when the macOS prompt fires, once per app per data dir. Without
    this, dev profiles with auto-reconnected SMB shares would stay on the slow OS-mount path forever.
+   On Linux it runs once more when the GVFS shares are known (`volumes::once_late_shares_are_known`): startup can't
+   wait for that read (`volumes/platform/linux/DETAILS.md` § "Who may read the GVFS folder").
 
 2. **Mount detection** (`volumes/platform/lifecycle.rs::try_upgrade_smb_mount`): When FSEvents detects a new volume in `/Volumes/`
    and it's `smbfs`, spawns a background upgrade attempt, which holds the mDNS browse through `discover_server`.
+   On Linux, a GVFS share that mounts gets the same attempt from `volumes/platform/linux/gvfs_watcher.rs`.
 
 3. **Pane open** (`network::smb_pane_upgrade::upgrade_on_pane_open`, from `list_directory_start_streaming`): a pane
    landing on an OS-mounted share Cmdr hasn't upgraded tries that one share, behind a 60 s per-share cooldown.
    `network/DETAILS.md` § "A pane on an OS-mounted share tries the direct connection".
 
-All three paths check the `network.directSmbConnection` setting (global `AtomicBool`). Both are best-effort. Failures log a
-warning and the volume stays as `LocalPosixVolume`. The "Connect directly" UI action (`upgrade_to_smb_volume` command)
-and the MCP `upgrade_smb_to_direct` tool provide manual upgrade paths.
+All three paths check the `network.directSmbConnection` setting (global `AtomicBool`), and so does
+`smb_upgrade::register_smb_volume` at act time, which also covers a mount Cmdr made itself (the Servers list, a saved
+share). All are best-effort: a failure logs a warning and the volume stays as `LocalPosixVolume`. The "Connect directly"
+UI action (`upgrade_to_smb_volume` command) is the manual path, and the only one that connects a switched-off share; the
+MCP `upgrade_smb_to_direct` tool and the indexer respect the switches (`network/DETAILS.md` § "The per-share
+direct-connection switch").
 
 ### Every upgrade decides at ACT time, never at trigger time
 

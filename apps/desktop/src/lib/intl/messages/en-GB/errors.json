@@ -43,13 +43,17 @@
   "@errors.write.destinationNotFound.message.move": {
     "sourceHash": "20fb725"
   },
+  "errors.write.destinationNotFound.message.compress": "The folder you’re saving the archive in isn’t there any more, so there was nowhere to put it. The originals are untouched.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
+  },
   "errors.write.noLongerConnected.title": "Not connected any more",
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "The phone or server holding these files isn’t connected any more, so nothing has changed.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected any more, so nothing has changed.} other {The drive, phone, or server holding these files isn’t connected any more, so nothing has changed.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
   "errors.write.cancelled.title.copy": "Copy cancelled",
   "@errors.write.cancelled.title.copy": {
@@ -71,6 +75,10 @@
   "@errors.write.cancelled.message.copy": {
     "sourceHash": "da308bc"
   },
+  "errors.write.cancelled.message.other": "It was cancelled before it finished.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
+  },
   "errors.write.cancelled.message.move": "The move operation was cancelled.",
   "@errors.write.cancelled.message.move": {
     "sourceHash": "6369672"
@@ -82,6 +90,14 @@
   "errors.write.cancelled.message.trash": "{platform, select, windows {The move to the Recycle Bin was cancelled.} other {The move to the Bin was cancelled.}}",
   "@errors.write.cancelled.message.trash": {
     "sourceHash": "7e76a39"
+  },
+  "errors.write.cancelled.title.compress": "Compress cancelled",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "The compress operation was cancelled.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
   },
   "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {The device was disconnected during the move to the Recycle Bin.} other {The device was disconnected during the move to the Bin.}}",
   "@errors.write.deviceDisconnected.message.trash": {
@@ -102,6 +118,14 @@
   "errors.write.writeError.title.trash": "{platform, select, windows {Couldn’t move to the Recycle Bin} other {Couldn’t move to the Bin}}",
   "@errors.write.writeError.title.trash": {
     "sourceHash": "f9058f1"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows takes a name that ends in a full stop or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them permanently with {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows takes a name that ends in a full stop or space, or one it reserves, like “aux”, for something else. Rename the items first, or delete them with the Delete permanently command.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.ioError.title.trash": "{platform, select, windows {Couldn’t move to the Recycle Bin} other {Couldn’t move to the Bin}}",
   "@errors.write.ioError.title.trash": {

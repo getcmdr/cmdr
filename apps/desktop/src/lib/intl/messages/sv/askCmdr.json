@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "ingen behörighet att läsa",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "kräver ett lösenord",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "skadad",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "i ett format som Cmdr inte kan läsa",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "för stor för att titta in i",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "för stor för att extraheras",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "inga träffar inuti",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "gick inte att nå",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1435,6 +1463,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {{countText} objekt lämnades som det är: Cmdr kunde inte ge tillbaka det gamla namnet.} other {{countText} objekt lämnades som de är: Cmdr kunde inte ge tillbaka deras gamla namn.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "{name} lämnades som den är: den används, kanske av en annan app.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {{countText} objekt lämnades som det är: det används, kanske av en annan app.} other {{countText} objekt lämnades som de är: de används, kanske av en annan app.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr kunde inte ångra {countText} {count, plural, one {omgång} other {omgångar}}. Detaljerna finns i åtgärdsloggen.",
   "@askCmdr.renameUndo.refusedBatches": {

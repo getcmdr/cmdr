@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Все работает на вашем Mac с помощью встроенной технологии Apple Vision. Изображения не покидают компьютер, поставщик ИИ и API-ключ не нужны.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Все работает на вашем Mac с помощью встроенной технологии Apple Vision. Изображения не покидают компьютер, поставщик ИИ и API-ключ не нужны.} windows {Все работает на вашем компьютере. Изображения его не покидают, поставщик ИИ и API-ключ не нужны.} other {Все работает на вашем компьютере. Изображения его не покидают, поставщик ИИ и API-ключ не нужны.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Семантический поиск",
   "@settings.mediaIndex.clip.title": {
@@ -3688,9 +3688,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Небольшая языковая модель работает полностью на вашем устройстве. Максимальная конфиденциальность: ничего не покидает компьютер. Работает без интернета. Занимает ~2 ГБ на диске и ~400 МБ памяти (зависит от размера контекста). Нужен Mac с чипом Apple (M1+) и macOS 14 или новее.",
+  "settings.ai.tooltipLocal": "Небольшая языковая модель работает полностью на вашем устройстве. Максимальная конфиденциальность: ничего не покидает компьютер. Работает без интернета. Занимает ~2 ГБ на диске и ~7 ГБ памяти (зависит от размера контекста). Нужен Mac с чипом Apple (M1+) и macOS 14 или новее.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Для локального ИИ нужен Mac с чипом Apple (M1 или новее). Используйте облачный ИИ.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4406,9 +4406,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачи файлов и индексация продолжаются, а Cmdr остается в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются, а Cmdr остается в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr» или нажмите Ctrl+Q.} other {Передачи файлов и индексация продолжаются, а Cmdr остается в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Передачи файлов и индексация продолжаются, а Cmdr остается в строке меню. Чтобы остановить Cmdr, выберите там «Завершить Cmdr» или нажмите ⌘Q.} windows {Передачи файлов и индексация продолжаются, а Cmdr остается в области уведомлений. Чтобы остановить Cmdr, выберите там «Выйти из Cmdr».} other {Передачи файлов и индексация продолжаются, а Cmdr остается в системном лотке. Чтобы остановить Cmdr, выберите там «Завершить Cmdr».}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "фон, фоновый режим, в фоне, трей, лоток, значок, не закрывать, закрыть окно, работать без окна, выход, завершить",
   "@settings.behavior.keepRunningInBackground.keywords": {

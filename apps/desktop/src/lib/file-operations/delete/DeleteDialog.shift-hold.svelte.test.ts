@@ -224,3 +224,47 @@ describe('a delete a tool started', () => {
     }
   })
 })
+
+describe('a delete that opens on its own', () => {
+  it('ignores an Enter meant for something else, and takes one once the keyboard went quiet', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'Date'] })
+    try {
+      const target = document.createElement('div')
+      document.body.appendChild(target)
+      const confirms: boolean[] = []
+      mount(DeleteDialog, {
+        target,
+        props: {
+          items: summarizeDeleteItems(ITEMS),
+          sourcePaths: ['/Users/test/notes.txt'],
+          sourceFolderPath: '/Users/test',
+          isPermanent: true,
+          supportsTrash: false,
+          isFromCursor: false,
+          sourceVolumeId: 'root',
+          opensOnItsOwn: true,
+          onConfirm: (_previewId: string | null, isPermanent: boolean) => confirms.push(isPermanent),
+          onCancel: () => {},
+        },
+      })
+      await tick()
+      await tick()
+      const overlay = overlayOf(target)
+      const enter = (type: 'keydown' | 'keyup') =>
+        overlay.dispatchEvent(new KeyboardEvent(type, { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }))
+      enter('keydown')
+      enter('keyup')
+      for (let i = 0; i < 6; i++) await tick()
+      expect(confirms).toEqual([])
+
+      vi.advanceTimersByTime(ARM_QUIET_MS)
+      await tick()
+      enter('keydown')
+      await vi.waitFor(() => {
+        expect(confirms).toEqual([true])
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

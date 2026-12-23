@@ -19,6 +19,8 @@
  * Every locale is planned first, and one refused value anywhere writes nothing in
  * any locale: a re-run after the fix is cheap (an applied value reports as already
  * current), while a half-applied multi-locale batch is easy to lose track of.
+ * An overlay named with its base (`es-419` with `es`, in either order) is checked
+ * and stamped against the base text the same run writes.
  *
  * Exit 0 when written (or a clean dry run), 1 when any value is refused (nothing
  * is written then), 2 on a usage error. Process: `docs/i18n/translator-instructions.md`.
@@ -207,12 +209,33 @@ export interface ApplyAllResult {
   refused: boolean
 }
 
+/**
+ * Plans every target, in the order given. An overlay whose base is a target too (`es-419` with `es`) is planned after
+ * it, against the base's planned text: the one on disk is stale the moment the run writes.
+ */
+function planAll(targets: readonly Pick<ApplyTarget, 'tag' | 'values'>[], messagesRoot?: string): ApplyPlan[] {
+  const available = listLocales(messagesRoot)
+  const valuesOf = new Map(targets.map(({ tag, values }) => [tag, values]))
+  const plans = new Map<string, ApplyPlan>()
+  const planOf = (tag: string, values: ValuesFile): ApplyPlan => {
+    const planned = plans.get(tag)
+    if (planned !== undefined) return planned
+    const { overrides, isOverlay } = resolveLocaleSource(tag, available)
+    const baseValues = isOverlay ? valuesOf.get(overrides) : undefined
+    const basePlan = baseValues === undefined ? undefined : planOf(overrides, baseValues)
+    const plan = planApply({ tag, values, messagesRoot, basePlan })
+    plans.set(tag, plan)
+    return plan
+  }
+  return targets.map(({ tag, values }) => planOf(tag, values))
+}
+
 /** Plans every target, then writes them all, or nothing when any locale has a refusal (or on a dry run). */
 export function applyAll(
   targets: readonly Pick<ApplyTarget, 'tag' | 'values'>[],
   { messagesRoot, dryRun }: { messagesRoot?: string; dryRun: boolean },
 ): ApplyAllResult {
-  const plans = targets.map(({ tag, values }) => planApply({ tag, values, messagesRoot }))
+  const plans = planAll(targets, messagesRoot)
   const refused = plans.some((plan) => plan.refused.length > 0)
   if (!refused && !dryRun) for (const plan of plans) writePlan(plan, messagesRoot)
   return { plans, refused }

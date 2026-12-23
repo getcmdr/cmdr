@@ -101,6 +101,14 @@ fn rebuild_now(db_path: &Path) -> u64 {
     rows
 }
 
+/// A search that meets a missing or unusable index kicks a rebuild on a thread of its own. It
+/// writes into the test's folder, so it has to end before that folder can go.
+fn wait_for_the_heal_to_end(db_path: &Path) {
+    cmdr_fs::testing::wait_until(std::time::Duration::from_secs(10), "the background heal to end", || {
+        !rebuild::is_in_flight(db_path, AnnSpace::Clip)
+    });
+}
+
 fn paths_of(hits: &[crate::media_index::read::SemanticHit]) -> Vec<String> {
     hits.iter().map(|h| h.path.clone()).collect()
 }
@@ -192,6 +200,7 @@ fn at_the_threshold_a_missing_index_falls_back_exactly_until_a_rebuild_serves_an
     let hits = index.search_semantic_with_threshold(&query(), 3, 4);
     assert_eq!(paths_of(&hits), vec!["/p/000.jpg", "/p/001.jpg", "/p/002.jpg"]);
 
+    wait_for_the_heal_to_end(&db_path);
     w.shutdown();
     accounted::invalidate("ann-missing-index");
 }
@@ -417,6 +426,7 @@ fn a_corrupt_index_file_falls_back_to_exact_results() {
     let hits = index.search_semantic_with_threshold(&query(), 3, 1);
     assert_eq!(paths_of(&hits), vec!["/p/000.jpg", "/p/001.jpg", "/p/002.jpg"]);
 
+    wait_for_the_heal_to_end(&db_path);
     w.shutdown();
     accounted::invalidate("ann-corrupt");
 }
@@ -451,6 +461,7 @@ fn a_bad_index_kicks_a_background_rebuild_that_heals_it() {
     let hits = index.search_semantic_with_threshold(&query(), 3, 1);
     assert_eq!(paths_of(&hits), vec!["/p/000.jpg", "/p/001.jpg", "/p/002.jpg"]);
 
+    wait_for_the_heal_to_end(&db_path);
     w.shutdown();
     accounted::invalidate("ann-background-heal");
 }
@@ -572,6 +583,7 @@ fn a_model_mismatch_in_the_sidecar_is_detected_and_a_rebuild_recovers() {
     rebuild_now(&db_path);
     assert!(matches!(route_for(&db_path, 1), Route::Ann(_)));
 
+    wait_for_the_heal_to_end(&db_path);
     w.shutdown();
     accounted::invalidate("ann-model-mismatch");
 }

@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Flyttade {countText} {count, plural, one {fil} other {filer}} till Papperskorgen} other {Flyttade {countText} {count, plural, one {fil} other {filer}} till papperskorgen}}",
+  "transfer.trash": "{platform, select, windows {Flyttade {countText} {count, plural, one {objekt} other {objekt}} till Papperskorgen} other {Flyttade {countText} {count, plural, one {objekt} other {objekt}} till papperskorgen}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Flyttade {phrase} till Papperskorgen} other {Flyttade {phrase} till papperskorgen}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Radering klar: {countText} {count, plural, one {fil} other {filer}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Komprimerade {countText} {count, plural, one {fil} other {filer}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {objekt} other {objekt}} finns inte i arkivet: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} till} other {{countText} till}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr lägger inte länkar i arkiv.} special {Cmdr lägger inte specialfiler i arkiv.} other {Cmdr lägger inte länkar eller specialfiler i arkiv.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fil} other {filer}} och {foldersText} {folders, plural, one {mapp} other {mappar}}} foldersOnly {{foldersText} {folders, plural, one {mapp} other {mappar}}} other {{filesText} {files, plural, one {fil} other {filer}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: Cmdr kunde inte avgöra om {count, plural, one {objektet} other {objekten}} ändrades under flytten.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {objekt} other {objekt}} blir kvar i {scope, select, manyFolders {{folderName} och andra källmappar} other {{folderName}}}: arkivet innehåller inte {count, plural, one {objektets} other {objektens}} taggar eller andra attribut.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr kunde inte bekräfta att kopiorna är helt skrivna på {volumeName}. Om enheten kopplades ur eller håller på att gå sönder, kontrollera kopiorna innan du litar på dem.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} objekt har ändrats sedan granskningen.} other {{countText} objekt har ändrats sedan granskningen.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr kunde inte kontrollera {countText} objekt.} other {Cmdr kunde inte kontrollera {countText} objekt.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} mapp innehåller fortfarande objekt.} other {{countText} mappar innehåller fortfarande objekt.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Hoppade över {countText} objekt på grund av ett namn som målet inte kan lagra.} other {Hoppade över {countText} objekt på grund av namn som målet inte kan lagra.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Hoppade över {countText} objekt på grund av en symbolisk länk eller en specialfil utan innehåll att kopiera.} other {Hoppade över {countText} objekt på grund av symboliska länkar eller specialfiler utan innehåll att kopiera.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Hoppade över {countText} objekt på grund av en trasig symbolisk länk.} other {Hoppade över {countText} objekt på grund av trasiga symboliska länkar.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "skapelsedatum",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "mappdatum",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "extra data från andra appar (alternativa dataströmmar)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

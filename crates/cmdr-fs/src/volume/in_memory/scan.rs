@@ -40,13 +40,13 @@ impl InMemoryVolume {
             });
         }
 
-        // Recursively scan all descendants
+        // The scanned folder itself, then every descendant.
         let mut file_count = 0;
-        let mut dir_count = 0;
+        let mut dir_count = 1;
         let mut total_bytes = 0u64;
 
         for (entry_path, entry) in entries.iter() {
-            // Skip the root path itself, only count descendants
+            // The scanned folder is counted already.
             if **entry_path == *normalized || !entry_path.starts_with(&normalized) {
                 continue;
             }

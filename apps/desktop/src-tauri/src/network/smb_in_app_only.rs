@@ -15,6 +15,7 @@
 //! in-app-only is a way to connect directly, not a second switch past that one.
 
 use crate::network::server_identity::SmbServer;
+use cmdr_fs::volume::VolumeId;
 
 /// The scheme every in-app-only root carries. Distinct from `smb://`, which
 /// is the Servers list's own root (`share_list_volume`): a pane standing on
@@ -115,10 +116,10 @@ pub(crate) async fn disconnect_volume(volume_id: &str) -> bool {
 
 /// The registered in-app-only volumes whose share sits on one of `targets`:
 /// the host-level Disconnect's synthetic half (there is no mount of theirs
-/// for `unmount_smb_shares_from_host` to take). A synthetic volume's saved
+/// for `unmount_host_shares` to take). A synthetic volume's saved
 /// row names its server; matching goes through it by identity, never by the
 /// id's shape.
-pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<String> {
+pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<VolumeId> {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let hosts = crate::network::fresh_discovered_hosts();
     manager
@@ -129,7 +130,7 @@ pub(crate) fn in_app_volume_ids_of(targets: &[SmbServer]) -> Vec<String> {
                 && is_in_app_root(&volume.root().wire())
         })
         .filter_map(|(id, _)| {
-            let row = crate::network::known_shares::share_by_volume_id(&id)?;
+            let row = crate::network::known_shares::share_by_volume_id(id.as_str())?;
             let server = SmbServer::new(&row.address?, row.port.unwrap_or(445));
             targets.iter().any(|target| target.is(&server, &hosts)).then_some(id)
         })
@@ -160,7 +161,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
     username: Option<&str>,
     password: Option<&str>,
     port: u16,
-) -> Result<(String, String), crate::network::os_mount::MountError> {
+) -> Result<(VolumeId, String), crate::network::os_mount::MountError> {
     use crate::file_system::volume::Volume as _;
     use crate::network::os_mount::MountError;
     use crate::network::smb_connect_failure::{
@@ -182,9 +183,9 @@ pub(crate) async fn register_smb_volume_in_app_only(
     };
     let volume_id = crate::file_system::volume::smb_volume_id(&resolved_server, port, share);
 
-    let _upgrade_guard = crate::network::smb_upgrade::lock_volume_upgrade(&volume_id).await;
-    if crate::network::smb_upgrade::is_already_direct(&volume_id)
-        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(&volume_id)
+    let _upgrade_guard = crate::network::smb_upgrade::lock_volume_upgrade(volume_id.as_str()).await;
+    if crate::network::smb_upgrade::is_already_direct(volume_id.as_str())
+        && let Some(existing) = crate::file_system::volume::manager::get_volume_manager().get(volume_id.as_str())
     {
         return Ok((volume_id, existing.root().wire().into_owned()));
     }
@@ -208,7 +209,7 @@ pub(crate) async fn register_smb_volume_in_app_only(
     .await
     {
         Ok(volume) => {
-            crate::network::smb_server_guid::record_session_guid(&volume, &volume_id, share, username).await;
+            crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let served_root = volume.root().wire().into_owned();
             crate::network::smb_upgrade::register_replacing_predecessor(&volume_id, Arc::new(volume)).await;
             log::info!(
@@ -218,18 +219,18 @@ pub(crate) async fn register_smb_volume_in_app_only(
                 LogPrivate::dir_path(&served_root),
             );
             crate::network::os_mount_notice::clear_os_mount_notice(server);
-            crate::index_host::index().resume_after_reconnect(volume_id.clone());
+            crate::index_host::index().resume_after_reconnect(volume_id.to_string());
             // The root the registry serves may be an incumbent's (an OS mount
             // that won the seat in the race): answer that one, so the pane
             // lands where listing actually happens.
             let served = crate::file_system::volume::manager::get_volume_manager()
-                .get(&volume_id)
+                .get(volume_id.as_str())
                 .map(|v| v.root().wire().into_owned())
                 .unwrap_or(served_root);
             Ok((volume_id, served))
         }
         Err(dial) => {
-            record_security_refusal(&volume_id, &dial);
+            record_security_refusal(volume_id.as_str(), &dial);
             let reason = UpgradeFailure::of_dial(&dial, MountEvidence::NoAnswer);
             log_direct_connect_failure(
                 &resolved_server,

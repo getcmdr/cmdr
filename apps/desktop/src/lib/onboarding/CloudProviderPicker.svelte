@@ -192,7 +192,7 @@
 
     .provider-list:focus-visible {
         outline: none;
-        border-color: var(--color-accent);
+        border-color: var(--color-accent-ring);
         box-shadow: var(--shadow-focus);
     }
 
@@ -216,7 +216,7 @@
        `<ul>` has focus (mirrors a native listbox's highlighted row). */
     .provider-list:focus-visible .provider-option.active {
         /* allowed-focus-ring: the active row (not itself focusable) is the list's focus indicator */
-        outline: 2px solid var(--color-accent);
+        outline: 2px solid var(--color-accent-ring);
         outline-offset: -2px;
     }
 

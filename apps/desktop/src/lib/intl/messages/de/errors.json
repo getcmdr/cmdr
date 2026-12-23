@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Dieses Archiv ist zu groß zum Durchsehen",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "Es enthält so viele Objekte oder braucht beim Lesen so viel Arbeitsspeicher, dass Cmdr aufgehört hat, bevor dein Computer langsamer werden konnte. Das Archiv selbst kann völlig in Ordnung sein.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Versuche, es mit einer anderen App zu öffnen, oder entpacke es in einen Ordner, den du dann durchsehen kannst.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Dieses Archiv ist zu tief verschachtelt",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Dieses Archiv ist zu groß, um es hier zu öffnen",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Es steckt in einem anderen Archiv, also entpackt Cmdr es, bevor der Inhalt erscheint. Es ist aber größer als der Platz, den Cmdr dafür auf deinem Laufwerk freihält.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Eine benötigte Datei oder ein benötigter Ordner existiert nicht mehr.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Die Datei oder der Ordner, die du kopieren wolltest, existiert nicht mehr.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Die Datei oder der Ordner, die du komprimieren wolltest, existiert nicht mehr.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Bereits bewegt",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "Den Zielordner gibt es nicht mehr, deine Dateien ließen sich also nirgends ablegen.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "Den Ordner, in den du kopierst, gibt es nicht mehr, deine Dateien ließen sich also nirgends ablegen. Die Originale sind unberührt.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Er wurde vielleicht umbenannt oder entfernt, oder das Laufwerk wurde getrennt. Wähle ein anderes Ziel, oder öffne den Ordner erneut und versuche es nochmal.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "Den Ordner, in dem du das Archiv sichern wolltest, gibt es nicht mehr, es ließ sich also nirgends ablegen. Die Originale sind unberührt.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Eine Datei steht im Weg",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Das Telefon oder der Server, auf dem diese Dateien liegen, ist nicht mehr verbunden, daher hat sich nichts geändert.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher hat sich nichts geändert.} other {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher hat sich nichts geändert.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Schließe das Telefon wieder an oder öffne den Server über die Volume-Auswahl, dann versuche es erneut.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Verbinde das Laufwerk, das Telefon oder den Server wieder und versuche es dann erneut.} other {Verbinde das Laufwerk, das Telefon oder den Server wieder und versuche es dann erneut.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Datei existiert bereits",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Archiv kann nicht in einem Ordner gesichert werden, den es enthalten soll",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Du versuchst, das Archiv in einem der Ordner zu sichern, die du komprimierst.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Wähle ein Ziel außerhalb des Ordners, den du komprimierst.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Verknüpfungsschleife erkannt",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "Die Ordnerstruktur enthält ringförmige Verweise. Du musst vielleicht einige symbolische Verknüpfungen entfernen.",
+  "errors.write.symlinkLoop.suggestion": "Eine der symbolischen Verknüpfungen führt zu einem Ordner, in dem sie selbst liegt. Lösche zuerst diese Verknüpfung. Bei einer Netzwerkfreigabe geht das vielleicht nur auf dem Server selbst.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Kopieren abgebrochen",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Bewegen in den Papierkorb abgebrochen} other {Bewegen in den Papierkorb abgebrochen}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "Der Vorgang wurde abgebrochen, bevor er fertig war.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Das Kopieren wurde abgebrochen.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Komprimieren abgebrochen",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Das Komprimieren wurde abgebrochen.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Gerät getrennt",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Das Gerät wurde getrennt, bevor der Vorgang fertig war.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Das Gerät wurde während des Kopierens getrennt.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Stelle sicher, dass das Gerät richtig verbunden ist, und versuche es erneut.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Das Gerät wurde während des Komprimierens getrennt.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {{volumeName} wurde getrennt, nachdem Cmdr {done} von # Datei darauf kopiert hatte. Dein Original liegt unberührt an seinem Platz, es ist also nichts verloren gegangen.} other {{volumeName} wurde getrennt, nachdem Cmdr {done} von # Dateien darauf kopiert hatte. Deine Originale liegen unberührt an ihrem Platz, es ist also nichts verloren gegangen.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Komprimieren nicht möglich",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Kopieren nicht möglich",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Komprimieren nicht möglich",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Name zu lang",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Dieser Name passt nicht in ein Zip",
+  "errors.write.archiveEntryNameRefused.title": "Dieser Name passt nicht in ein Archiv",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} hat einen Namen, der aus dem Zip hinauszeigt, sobald ein Backslash als Ordnertrennzeichen gilt, und so lesen Zip-Programme ihn. Beim Öffnen des Zips wäre das Objekt ausgeblendet, und manche Programme würden es außerhalb des Ordners ablegen, in den sie entpacken.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} hat einen Namen, der aus dem Archiv hinauszeigt, sobald ein Backslash als Ordnertrennzeichen gilt, und so lesen Archivprogramme ihn. Beim Öffnen des Archivs wäre das Objekt ausgeblendet, und manche Programme würden es außerhalb des Ordners ablegen, in den sie entpacken.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} liegt in mehr Ordnerebenen, als ein Zip sicher fassen kann. Beim Öffnen des Zips wäre das Objekt deshalb ausgeblendet.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} liegt in mehr Ordnerebenen, als ein Archiv sicher fassen kann. Beim Öffnen des Archivs wäre das Objekt deshalb ausgeblendet.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} hat einen Namen, von dem in einem Zip nichts übrig bleibt. Beim Öffnen des Zips wäre das Objekt deshalb ausgeblendet.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} hat einen längeren Pfad, als ein Archiv fassen kann.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} hat einen Namen, von dem in einem Archiv nichts übrig bleibt. Beim Öffnen des Archivs wäre das Objekt deshalb ausgeblendet.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Benenne das Objekt um, oder nimm es aus der Auswahl. Komprimiere danach noch einmal.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Zwei Objekte hätten im Zip denselben Namen",
+  "errors.write.archiveEntryNamesCollide.title": "Zwei Objekte hätten im Archiv denselben Namen",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} und {other} würden im Zip beide auf {archivePath} landen, weil Zip-Programme einen Backslash als Ordnertrennzeichen lesen. Beim Öffnen des Zips wäre nur eines der beiden Objekte sichtbar.",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} und {other} würden im Archiv beide auf {archivePath} landen, weil Archivprogramme einen Backslash als Ordnertrennzeichen lesen. Beim Öffnen des Archivs wäre nur eines der beiden Objekte sichtbar.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Benenne eines der beiden Objekte um, oder nimm eines aus der Auswahl. Komprimiere danach noch einmal.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Das ist zu viel für ein einziges Archiv",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr kann nur Archive öffnen, die weniger als {max} Objekte enthalten, Ordner mitgezählt. Dieses Archiv könnte Cmdr also nicht öffnen.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Die Pfade der ausgewählten Objekte (ihre Ordner und Namen) ergeben zusammen mehr als {max}. Das ist das Maximum, das Cmdr in einem Archiv öffnen kann.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Um den Inhalt dieses 7z-Archivs aufzulisten, bräuchte Cmdr mehr als {max} Arbeitsspeicher. Das ist das Maximum, das Cmdr dafür nutzt.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Wähle jeweils weniger Objekte aus, und komprimiere sie in mehrere Archive.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Erstelle stattdessen ein Zip, für das dieses Limit nicht gilt, oder wähle jeweils weniger Objekte aus.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "Dieses Zip enthält zwei Objekte mit demselben Namen",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Der Papierkorb kann # Objekt wegen seines Namens nicht aufnehmen, deshalb ist es geblieben, wo es war.} other {Der Papierkorb kann # Objekte wegen ihrer Namen nicht aufnehmen, deshalb sind sie geblieben, wo sie waren.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Eine andere App hat # Objekt geöffnet, deshalb ist es geblieben, wo es war.} other {Eine andere App hat # Objekte geöffnet, deshalb sind sie geblieben, wo sie waren.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.} other {Manche Orte haben keinen eigenen Papierkorb, darunter Cloud-Ordner und die meisten Netzlaufwerke. Löschen kannst du die Objekte trotzdem mit dem Befehl „Endgültig löschen“.}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit {deletePermanentlyKey} endgültig.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows verwechselt einen Namen, der mit einem Punkt oder Leerzeichen endet, oder einen reservierten wie „aux“ mit etwas anderem. Benenne die Objekte zuerst um oder lösche sie mit dem Befehl „Endgültig löschen“.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Dein Cloud-Speicher hat Cmdr # Objekt nicht in den Papierkorb bewegen lassen.} other {Dein Cloud-Speicher hat Cmdr # Objekte nicht in den Papierkorb bewegen lassen.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "Bei einem der Objekte ist etwas Unerwartetes passiert.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Die Datei ließ sich nicht kopieren.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Komprimieren nicht möglich",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Das Archiv ließ sich nicht erstellen.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Dieser Ort ließ sich nicht öffnen",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "Dafür hast du hier keine Berechtigung.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "Du hast keine Berechtigung, hier Dateien zu kopieren.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS selbst schützt dieses Objekt, daran ändern auch Administratorrechte nichts. Vielleicht ist es geschützt: Wähle es im Finder aus, öffne „Informationen“ und entferne das Häkchen bei „Geschützt“.} windows {Windows selbst schützt dieses Objekt, daran ändern Administratorrechte allein nichts. Systemdateien gehören meist zu Windows und bleiben am besten unangetastet.} other {Das System selbst schützt dieses Objekt, daran ändern auch Administratorrechte nichts. Vielleicht trägt es ein Schutz-Flag, das zuerst entfernt werden muss.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "Du hast keine Berechtigung, hier ein Archiv zu erstellen.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "Du hast keine Berechtigung, dieses Objekt zu lesen, deshalb lässt es sich nicht kopieren.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Dieses Archiv ist zu groß zum Einlesen",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "Es enthält so viele Objekte oder braucht beim Lesen so viel Arbeitsspeicher, dass Cmdr aufgehört hat, bevor dein Computer langsamer werden konnte. Das Archiv selbst kann völlig in Ordnung sein.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Versuch, es mit einer anderen App zu entpacken.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Dieses Archiv ist zu groß, um es hier zu öffnen",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Das Archiv {path} steckt in einem anderen Archiv, also entpackt Cmdr es, bevor der Inhalt gelesen wird. Es ist aber größer als der Platz, den Cmdr dafür auf deinem Laufwerk freihält.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Kopiere es aus dem Archiv, in dem es steckt, in einen Ordner und kopiere dann aus dieser Kopie, was du brauchst.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Eine Datei in diesem Archiv ist beschädigt",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Lösche diese Objekte in der Konsole deines Speicheranbieters oder mit einem anderen S3-Programm und versuche es dann noch einmal.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Dieser Server kann vorhandene Dateien nicht schützen",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Der Server kann nicht zusichern, dass eine neue Datei eine vorhandene unangetastet lässt, darum hat Cmdr unter {path} keine angelegt. Dort hat sich nichts geändert.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Wähle ein anderes Ziel, oder bitte die Person, die den Server betreibt, die WebDAV-Methode MOVE mit dem Header Overwrite zu unterstützen.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Das könnte die Datei sein, die du gerade kopierst",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Eine Datei hat sich beim Komprimieren geändert",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Die Datei unter {path} hat sich geändert, während Cmdr sie komprimiert hat, deshalb hat Cmdr kein Archiv gespeichert. Deine Dateien bleiben, wo sie waren.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Wenn eine andere App noch in die Datei schreibt, zum Beispiel bei einem Download oder einem Protokoll, warte, bis die App fertig ist, oder lass die Datei weg. Versuche es dann erneut.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr hat diese Datei nicht ersetzt",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Bewege es selbst, oder frag den Agenten noch einmal und sag ja, wenn Cmdr fragt.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Zwei Objekte hier haben denselben Namen",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "In diesem Ordner gibt es zwei Objekte namens „{name}“. Die Namen sehen gleich aus, sind aber unterschiedlich gespeichert, und von hier aus lässt sich nur eines der beiden öffnen. Cmdr kann nicht erkennen, welches du ausgewählt hast, deshalb wurde nichts geändert.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Wenn das eine Netzwerkfreigabe ist, verbinde dich in Cmdr direkt mit ihr, um beide Objekte zu erreichen, oder benenne eines davon auf dem Server um.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Deine neue Datei liegt unter einem anderen Namen",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "Dabei ist etwas Unerwartetes passiert.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Beim Kopieren ist etwas Unerwartetes passiert.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Versuche es erneut, oder sieh dir die technischen Details unten für weitere Informationen an.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Komprimieren nicht möglich",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Beim Komprimieren ist etwas Unerwartetes passiert.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "Unter „{path}“ gibt es nichts mehr.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Dieses Archiv ist zu groß, daher kann Cmdr es nicht lesen. Versuch, es mit einer anderen App zu entpacken.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "Das Archiv „{path}“ steckt in zu vielen Archiven, als dass Cmdr es öffnen könnte.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Das Archiv „{path}“ ist zu groß, um es in einem anderen Archiv zu öffnen. Kopiere es zuerst heraus und versuch es dann noch einmal.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "Unter „{path}“ liegt eine Datei, wo ein Ordner sein muss.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "„{path}“ wirkt leer, aber der Speicher bewahrt darin Objekte unter Namen auf, die Cmdr nicht anzeigen kann. Lösche sie zuerst mit einem anderen S3-Programm.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Dieser Server kann nicht zusichern, dass vorhandene Dateien unangetastet bleiben, darum hat Cmdr nichts angelegt.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "„{path}“ hat sich geändert, während Cmdr die Datei kopiert hat, deshalb hat Cmdr nichts gespeichert. Versuche es erneut, um die neue Version zu kopieren.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.} windows {Dafür sind Administratorrechte nötig. Bitte jemanden mit Administratorrechten, das Laufwerk auszuwerfen, oder melde dich mit einem Administratorkonto an und versuche es erneut.} other {Aushängen lässt sich das nur mit einem Administratorkonto, zum Beispiel mit sudo in einem Terminal.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.",
+  "errors.eject.timedOut": "{platform, select, macos {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} windows {Das Laufwerk hat noch nicht geantwortet, das Auswerfen klappt also womöglich trotzdem noch.} other {Es kam noch keine Antwort, der Vorgang klappt also womöglich trotzdem noch.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Das Laufwerk reagiert nicht und ist deshalb noch verbunden. Versuche es gleich noch einmal.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Bewege sie nacheinander, oder benenne eines vorher um.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Komprimiere sie nacheinander, oder benenne eines vorher um.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Objekt kann nicht über sein eigenes Archiv kopiert werden",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

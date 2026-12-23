@@ -12,8 +12,8 @@
 //! the STAGED tree and collects skipped children; `same_fs` walks the originals
 //! and needs no skip set), so its contract is written in terms of both.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -24,8 +24,8 @@ use super::super::host::Announced;
 use super::super::ledger::{WrittenFile, WrittenIdentity};
 use super::super::locked_sources::{LockedPlan, Unlocked};
 use super::super::overwrite::{rename_no_replace, safe_overwrite_dir};
-use super::super::reversal::{Recheck, ReversalTally, recheck_local};
-use super::super::state::WriteOperationState;
+use super::super::reversal::{LocalRetries, Recheck, ReversalTally, recheck_local, refusal_reason, try_held_once_more};
+use super::super::state::{WindDown, WriteOperationState};
 use super::super::types::{WriteOperationConfig, WriteOperationError};
 // The suites below `use super::*` for these.
 #[cfg(test)]
@@ -159,14 +159,39 @@ impl MoveTransaction {
     /// whole operation risks unexpectedly filling the user's drive on a large
     /// Overwrite. Revisit if users complain. See transfer/volume/DETAILS.md
     /// § "Overwrite isn't reversible".
-    fn rollback(&mut self) -> ReversalTally {
+    ///
+    /// An item something else holds is tried again on the spot, then once more after the
+    /// others, each time with both guards ([`restore_moved_item`]). A stop ends the waiting;
+    /// the renames left are instant, so they still run.
+    fn rollback(&mut self, wind_down: &WindDown) -> ReversalTally {
+        self.rollback_through(wind_down, &rename_back)
+    }
+
+    /// [`Self::rollback`] with its rename as a seam: no portable test can make the OS call a
+    /// file busy.
+    fn rollback_through(&mut self, wind_down: &WindDown, rename: &RenameBack<'_>) -> ReversalTally {
         let mut tally = ReversalTally::default();
+        let mut retries = LocalRetries::new(wind_down);
+        let mut held = Vec::new();
         while let Some(step) = self.pop() {
             match step {
-                MoveStep::Renamed(item) => tally.record(restore_moved_item(&item), &item.landed.path),
+                MoveStep::Renamed(item) => {
+                    let result = retries.run(|| restore_moved_item(&item, rename));
+                    if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
+                        held.push(item);
+                    } else {
+                        tally.record(result, &item.landed.path);
+                    }
+                }
                 MoveStep::RemovedSourceDir(dir) => recreate_removed_source_dir(&dir),
             }
         }
+        try_held_once_more(
+            held,
+            wind_down,
+            |item| restore_moved_item(item, rename),
+            |result, item| tally.record(result, &item.landed.path),
+        );
         tally
     }
 }
@@ -198,6 +223,25 @@ fn recreate_removed_source_dir(dir: &Path) {
     }
 }
 
+/// The rename a move back makes: from, to, and whether it may land on what's there.
+type RenameBack<'a> = dyn Fn(RenameBackCall<'_>) -> std::io::Result<()> + 'a;
+
+/// One [`RenameBack`].
+struct RenameBackCall<'a> {
+    landed: &'a Path,
+    original_source: &'a Path,
+    force: bool,
+}
+
+/// The real [`RenameBack`]: it refuses an occupied `original_source` unless forced.
+fn rename_back(call: RenameBackCall<'_>) -> std::io::Result<()> {
+    if call.force {
+        fs::rename(call.landed, call.original_source)
+    } else {
+        rename_no_replace(call.landed, call.original_source)
+    }
+}
+
 /// Put one moved item back where it came from — if what sits at the landed path
 /// is still the item this move put there, AND nothing new has taken its original
 /// place.
@@ -208,7 +252,7 @@ fn recreate_removed_source_dir(dir: &Path) {
 /// user has since created at the original source — `rename(2)` replaces its target
 /// without a word, and there is no backup to put back afterwards. Either refusal
 /// leaves the item where it landed, which is recoverable; the alternative isn't.
-fn restore_moved_item(item: &MovedItem) -> ItemResult {
+fn restore_moved_item(item: &MovedItem, rename: &RenameBack<'_>) -> ItemResult {
     match recheck_local(&item.landed) {
         // Something took the moved item away. The end state a restore wanted
         // (nothing of ours at the destination) holds, so this is idempotent.
@@ -233,7 +277,7 @@ fn restore_moved_item(item: &MovedItem) -> ItemResult {
             return ItemResult::Skipped(SkipReason::RestoreTargetOccupied);
         }
     }
-    restore_rename(&item.landed.path, &item.original_source, force)
+    restore_rename(&item.landed.path, &item.original_source, force, rename)
 }
 
 /// The restore's own rename, which refuses to replace whatever is at
@@ -247,12 +291,12 @@ fn restore_moved_item(item: &MovedItem) -> ItemResult {
 ///
 /// `force` is the case-only self-collision, where the entry the target reports IS
 /// the item being restored, so the rename has to be allowed to land on it.
-fn restore_rename(landed: &Path, original_source: &Path, force: bool) -> ItemResult {
-    let renamed = if force {
-        fs::rename(landed, original_source)
-    } else {
-        rename_no_replace(landed, original_source)
-    };
+fn restore_rename(landed: &Path, original_source: &Path, force: bool, rename: &RenameBack<'_>) -> ItemResult {
+    let renamed = rename(RenameBackCall {
+        landed,
+        original_source,
+        force,
+    });
     match renamed {
         Ok(()) => ItemResult::Reversed,
         Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
@@ -270,7 +314,7 @@ fn restore_rename(landed: &Path, original_source: &Path, force: bool) -> ItemRes
                 LogPrivate::path(original_source),
                 e
             );
-            ItemResult::Skipped(SkipReason::Failed)
+            ItemResult::Skipped(refusal_reason(&e))
         }
     }
 }

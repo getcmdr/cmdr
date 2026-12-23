@@ -338,7 +338,7 @@ pub(super) fn cold_from_head(storage_class: Option<&str>, archive_status: Option
 }
 
 /// Seconds since the epoch, or `None` for a date before it (S3 has none).
-fn unix_secs(at: SystemTime) -> Option<u64> {
+pub(super) fn unix_secs(at: SystemTime) -> Option<u64> {
     at.duration_since(UNIX_EPOCH).ok().map(|since| since.as_secs())
 }
 

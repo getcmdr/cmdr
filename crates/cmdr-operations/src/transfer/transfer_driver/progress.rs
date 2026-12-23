@@ -43,8 +43,10 @@ use crate::state::WriteOperationState;
 use crate::transfer_tree::{NodeId, TreeLeaf, TreeReporter};
 use crate::types::{SizeEstimate, WriteOperationPhase, WriteOperationType, WriteProgressEvent};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_operation_log::types::SkipReason;
 
 use super::super::volume::label_of;
+use super::SourceLeaves;
 use super::estimate::{Estimates, FileProgress, LeafEstimate};
 
 /// The operation's byte total, split into the part that is settled and the part
@@ -69,9 +71,20 @@ struct Totals {
     written_in_flight: u64,
     /// The files of unknown length, summed (`estimate.rs`).
     estimates: Estimates,
+    /// What skipping whole sources credited `files_done`, and how many sources that was, for
+    /// [`LeafProgressLedger::files_processed`].
+    whole_skips: WholeSkips,
     /// Numbers every [`Snapshot`] taken, so the emit can tell an older one
     /// from a newer one however they race to the sink.
     seq: u64,
+}
+
+/// The sources skipped whole, and the leaves they credited.
+// DEFAULT-OK: nothing skipped yet.
+#[derive(Default)]
+struct WholeSkips {
+    sources: usize,
+    leaves: SourceLeaves,
 }
 
 impl Totals {
@@ -294,13 +307,52 @@ impl LeafProgressLedger {
         self.snapshot(&mut self.totals.lock_ignore_poison())
     }
 
-    /// Credits a whole top-level source the conflict policy declined: its
-    /// bytes, and one file on the done axis.
-    pub(in crate::transfer) fn credit_skipped_source(&self, bytes: u64) -> Snapshot {
+    /// Credits a whole top-level source the transfer declined: everything the scan counted
+    /// for it, on both bars, so a skipped folder leaves neither one short.
+    pub(in crate::transfer) fn credit_skipped_source(&self, leaves: SourceLeaves) -> Snapshot {
         let mut totals = self.totals.lock_ignore_poison();
-        totals.finished += bytes;
-        self.files_done.fetch_add(1, Ordering::Relaxed);
+        totals.finished += leaves.bytes;
+        totals.whole_skips.sources += 1;
+        totals.whole_skips.leaves = totals.whole_skips.leaves.and(leaves);
+        self.files_done.fetch_add(leaves.files, Ordering::Relaxed);
         self.snapshot(&mut totals)
+    }
+
+    /// Notes the `sources` a driver skipped up front, whose `leaves` it already put on its
+    /// counters.
+    pub(in crate::transfer) fn note_skipped_up_front(&self, sources: usize, leaves: SourceLeaves) {
+        let whole_skips = &mut self.totals.lock_ignore_poison().whole_skips;
+        whole_skips.sources += sources;
+        whole_skips.leaves = whole_skips.leaves.and(leaves);
+    }
+
+    /// What the completion says it went through (`WriteCompleteEvent::files_processed`): every
+    /// file that landed or was declined, and ONE per source skipped whole, the way
+    /// `files_skipped` counts it. ❌ Never the bar's counter: a reader takes the skipped from
+    /// the processed to say how many it copied, and a skipped folder's files were not.
+    pub(in crate::transfer) fn files_processed(&self) -> usize {
+        let totals = self.totals.lock_ignore_poison();
+        self.files_done.load(Ordering::Relaxed) + totals.whole_skips.sources - totals.whole_skips.leaves.files
+    }
+
+    /// What the completion says its bytes were (`WriteCompleteEvent::bytes_processed`), off the
+    /// driver's `bytes_done`: a folder skipped whole adds none. The finished window reads it as
+    /// the size and the speed of what was copied, and a skipped 5 GB folder is neither.
+    pub(in crate::transfer) fn bytes_processed(&self, bytes_done: u64) -> u64 {
+        bytes_done.saturating_sub(self.totals.lock_ignore_poison().whole_skips.leaves.folder_bytes)
+    }
+
+    /// [`files_processed`](Self::files_processed) and [`bytes_processed`](Self::bytes_processed)
+    /// as one pair, for a driver that hands them on.
+    pub(in crate::transfer) fn processed(&self, bytes_done: u64) -> (usize, u64) {
+        (self.files_processed(), self.bytes_processed(bytes_done))
+    }
+
+    /// Whether the skip of `leaves` that made `snapshot` is what brought the files bar to its
+    /// end. Its tick goes out past the throttle, or bars that end on a skip would stand short
+    /// until the operation settles. Once per operation, so it can't flood.
+    pub(in crate::transfer) fn fills_the_bars(&self, leaves: SourceLeaves, snapshot: &Snapshot) -> bool {
+        snapshot.files_done >= self.total_files && snapshot.files_done.saturating_sub(leaves.files) < self.total_files
     }
 
     /// Sends one progress event, ❌ never one OLDER than an event already sent.
@@ -426,11 +478,18 @@ impl SourceProgress {
     /// back, and an unthrottled emit apiece is a flood of IPC nobody reads. The
     /// operation's completion event carries the final tally regardless.
     pub(in crate::transfer) fn skip_leaf(&self, leaf_bytes: u64, node: Option<NodeId>) {
-        self.skip_leaves(1, leaf_bytes, node);
+        self.skip_leaves(1, leaf_bytes, node, None);
     }
 
-    /// [`skip_leaf`](Self::skip_leaf) for a whole skipped subtree's `files` leaves (a refused folder name).
-    pub(in crate::transfer) fn skip_leaves(&self, files: usize, bytes: u64, node: Option<NodeId>) {
+    /// [`skip_leaf`](Self::skip_leaf) for `files` leaves at once (a whole subtree, for a refused
+    /// folder name) and for a typed `reason`, which the completion counts them under.
+    pub(in crate::transfer) fn skip_leaves(
+        &self,
+        files: usize,
+        bytes: u64,
+        node: Option<NodeId>,
+        reason: Option<SkipReason>,
+    ) {
         let ledger = &self.ledger;
         ledger.tree.skip_whole(node);
         let snapshot = {
@@ -440,6 +499,7 @@ impl SourceProgress {
             ledger.snapshot(&mut totals)
         };
         ledger.state.note_skipped(files, bytes);
+        ledger.state.skip_counts.note(reason, files);
         // The bool says whether the throttle let this tick through, and a skip
         // has nothing to do about either answer: the counters are credited
         // above, and the completion event carries the final tally whatever the

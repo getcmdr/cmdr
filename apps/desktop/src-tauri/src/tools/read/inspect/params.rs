@@ -52,6 +52,10 @@ pub fn inspect_file_schema() -> Value {
                 "items": { "type": "string", "enum": ExifField::ALL.map(ExifField::wire) },
                 "description": "Images and photoDates entries: keep only these EXIF keys (default: all on an image, the date alone on an entry)."
             },
+            "offset": {
+                "type": "integer", "minimum": 0,
+                "description": "Archive: entries or name matches to skip; resume with offset + returned."
+            },
             "photoDates": {
                 "type": "boolean",
                 "description": "An archive, or a folder inside one: date every photo and video under it in one call: a camera name's date and time, else its EXIF, else a messaging app's day-only name (the day it arrived), with a count per day. Never GPS unless fields names it."
@@ -118,15 +122,20 @@ pub(crate) struct Ask {
     pub media: MediaAsk,
     /// `sheet`: the one sheet a spreadsheet row reads or searches. Other kinds ignore it.
     pub sheet: Option<Arc<str>>,
+    /// `offset`: how many of an archive row's entries, listed or matched by name, to skip.
+    /// Other kinds ignore it.
+    pub offset: usize,
 }
 
 impl From<TextAsk> for Ask {
-    /// A text ask with no media ask: every EXIF key, no photo dates, whichever sheet is first.
+    /// A text ask with no media ask: every EXIF key, no photo dates, whichever sheet is first,
+    /// an archive's entries from the start.
     fn from(text: TextAsk) -> Self {
         Self {
             text,
             media: MediaAsk::default(),
             sheet: None,
+            offset: 0,
         }
     }
 }
@@ -137,6 +146,7 @@ pub(super) struct Params {
     pub ask: TextAsk,
     pub media: MediaAsk,
     pub sheet: Option<Arc<str>>,
+    pub offset: usize,
 }
 
 impl Params {
@@ -146,6 +156,7 @@ impl Params {
             text: self.ask,
             media: self.media,
             sheet: self.sheet,
+            offset: self.offset,
         }
     }
 }
@@ -238,11 +249,19 @@ pub(super) fn parse_params(params: &Value) -> Result<Params, ToolError> {
                 .ok_or_else(|| ToolError::invalid_params("'sheet' must be a sheet's name"))?,
         ),
     };
+    let offset = match params.get("offset") {
+        None | Some(Value::Null) => 0,
+        Some(v) => v
+            .as_u64()
+            .map(|n| usize::try_from(n).unwrap_or(usize::MAX))
+            .ok_or_else(|| ToolError::invalid_params("'offset' must be zero or a positive integer"))?,
+    };
     Ok(Params {
         paths,
         ask,
         media,
         sheet,
+        offset,
     })
 }
 

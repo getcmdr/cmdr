@@ -13,22 +13,28 @@
  * the app answering IPC at all
  * (`docs/notes/listing-row-fetch-quadratic-2026-08-22.md`).
  */
-import { beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
-const { getFileAt, getFileRange, updateLeftPaneState, updateRightPaneState } = vi.hoisted<{
+const { getFileAt, getFileRange, getSelectionSnapshot, updateLeftPaneState, updateRightPaneState } = vi.hoisted<{
   getFileAt: Mock
   getFileRange: Mock
+  getSelectionSnapshot: Mock
   updateLeftPaneState: Mock
   updateRightPaneState: Mock
 }>(() => ({
   getFileAt: vi.fn(),
   getFileRange: vi.fn(),
+  getSelectionSnapshot: vi.fn(() => Promise.resolve({ paths: [], fileCount: 0, folderCount: 0 })),
   updateLeftPaneState: vi.fn().mockResolvedValue(undefined),
   updateRightPaneState: vi.fn().mockResolvedValue(undefined),
 }))
-vi.mock('#lib/tauri-commands/index.js', () => ({
+vi.mock('#lib/tauri-commands/index.js', async () => ({
+  asListingLookupError: (
+    await vi.importActual<typeof import('#lib/tauri-commands/listing-gone.js')>('#lib/tauri-commands/listing-gone.js')
+  ).asListingLookupError,
   getFileAt,
   getFileRange,
+  getSelectionSnapshot,
   updateLeftPaneState,
   updateRightPaneState,
 }))
@@ -46,6 +52,9 @@ import type { CanonicalPath } from '#lib/path/canonical.js'
 import type { SearchResultEntry } from '#lib/ipc/bindings.js'
 import { createPaneMcpSync, paneListingOf, type PaneMcpSyncDeps } from './pane-mcp-sync.svelte'
 
+import { createBusyFolder } from '../listing/busy-folder.test-fixtures'
+import { createPaneRowState } from '../listing/pane-row-state'
+
 const TOTAL_COUNT = 74_144
 
 function entryAt(index: number) {
@@ -59,10 +68,22 @@ function entryAt(index: number) {
   }
 }
 
+/** The row state of a listing nothing changes in. */
+function stillRows() {
+  const rowState = createPaneRowState({
+    getListingId: () => 'listing-1',
+    getLoading: () => false,
+    getOperationActive: () => false,
+  })
+  rowState.initialize()
+  return rowState
+}
+
 /** A pane parked at the bottom of a big local directory, the wedge's shape. */
 function deps(overrides: Partial<PaneMcpSyncDeps> = {}): PaneMcpSyncDeps {
   return {
     paneId: 'left',
+    rowState: stillRows(),
     getSyncsToMcp: () => true,
     getListingId: () => 'listing-1',
     getTotalCount: () => TOTAL_COUNT,
@@ -74,7 +95,6 @@ function deps(overrides: Partial<PaneMcpSyncDeps> = {}): PaneMcpSyncDeps {
     getVisibleRangeStart: () => TOTAL_COUNT - 100,
     getVisibleRangeEnd: () => TOTAL_COUNT,
     getCanonicalPath: () => '/big' as CanonicalPath,
-    getIncludeHidden: () => true,
     getCurrentPath: () => '/big',
     getVolumeId: () => 'root',
     getVolumeName: () => 'Macintosh HD',
@@ -129,6 +149,21 @@ describe('buildMcpFileList', () => {
     expect(files).toHaveLength(10)
     // Nine backend rows, because the parent occupies the first of the ten slots.
     expect(getFileRange).toHaveBeenCalledWith('listing-1', 0, 9, true)
+  })
+
+  it('lists the parent row before the home folder is known, or every row would sit one off its number', async () => {
+    const sync = createPaneMcpSync(
+      deps({
+        getHasParent: () => true,
+        getCanonicalPath: () => null,
+        getCurrentPath: () => '~/big',
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 10,
+      }),
+    )
+    const files = await sync.buildMcpFileList()
+    expect(files[0]).toMatchObject({ name: '..', path: '~/big/..' })
+    expect(files[1]?.name).toBe('file-0.bin')
   })
 
   it('names where `..` leads out of a server’s top folder: a share list’s Servers list', async () => {
@@ -617,5 +652,124 @@ describe('the dates a row carries', () => {
     expect(dated.added).toBe(1_750_000_000)
     expect(undated.created).toBeNull()
     expect(undated.added).toBeNull()
+  })
+})
+
+/**
+ * #2260: tools read the files behind a pane's selection and cursor off this mirror (`tag` with no
+ * names, `rename` on the cursor row). Rows from one revision beside row numbers from another name
+ * files nobody selected.
+ */
+describe('a push while the folder changes', () => {
+  const NAMES = ['draft.txt', 'kept.txt', 'list.txt', 'plan.txt']
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    getSelectionSnapshot.mockImplementation(() => Promise.resolve({ paths: [], fileCount: 0, folderCount: 0 }))
+  })
+
+  function busy(paneHears: 'atOnce' | 'afterRefusal') {
+    const folder = createBusyFolder({ names: NAMES, selected: ['list.txt'], paneHears })
+    getFileRange.mockImplementation((listingId: string, start: number, count: number) =>
+      folder.answer(listingId, () =>
+        folder
+          .backendNames()
+          .slice(start, start + count)
+          .map((name) => ({ ...entryAt(0), name, path: `/busy/${name}` })),
+      ),
+    )
+    getSelectionSnapshot.mockImplementation(folder.getSelectionSnapshot)
+    const sync = createPaneMcpSync(
+      deps({
+        rowState: folder.rowState,
+        getListingId: folder.pane.getListingId,
+        getTotalCount: () => folder.paneNames().length,
+        getRowCount: () => folder.paneNames().length,
+        getVisibleRangeStart: () => 0,
+        getVisibleRangeEnd: () => 50,
+        getSelection: () => ({ kind: 'rows', indices: folder.pane.getSelectedIndices() }),
+      }),
+    )
+    return { folder, sync }
+  }
+
+  /** The names the last pushed mirror says are selected. */
+  function mirroredSelection(): (string | undefined)[] {
+    const state = updateLeftPaneState.mock.lastCall?.[0] as {
+      files: { name: string }[]
+      loadedStart: number
+      selection: { indices: number[] }
+    }
+    return state.selection.indices.map((index) => state.files[index - state.loadedStart]?.name)
+  }
+
+  it.each(['atOnce', 'afterRefusal'] as const)(
+    'pairs the selection with its own rows (pane hears %s)',
+    async (hears) => {
+      const { folder, sync } = busy(hears)
+      folder.changeDuring([{ insert: 'aardvark.txt' }, { remove: 'draft.txt' }])
+      const pushed = sync.flushPaneStateToMcp()
+      await vi.advanceTimersByTimeAsync(3000)
+      await expect(pushed).resolves.toBe(true)
+      expect(mirroredSelection()).toEqual(['list.txt'])
+    },
+  )
+
+  it('says so when the rows never hold still, so a tool can refuse', async () => {
+    const { folder, sync } = busy('atOnce')
+    folder.changeDuring('endless')
+    const pushed = sync.flushPaneStateToMcp()
+    await vi.advanceTimersByTimeAsync(3000)
+    await expect(pushed).resolves.toBe(false)
+  })
+
+  it('still pushes in the background, so `cmdr://state` never freezes on a busy folder', async () => {
+    const { folder, sync } = busy('atOnce')
+    folder.changeDuring('endless')
+    const pushed = sync.syncPaneStateToMcp()
+    await vi.advanceTimersByTimeAsync(3000)
+    await pushed
+    expect(updateLeftPaneState).toHaveBeenCalledOnce()
+  })
+
+  it('never lets a background push nobody checked land over the one a tool waited on', async () => {
+    const { folder, sync } = busy('atOnce')
+    folder.changeDuring('endless')
+    const background = sync.syncPaneStateToMcp()
+    // Up to its last read, the unchecked one, which answers late.
+    await vi.advanceTimersByTimeAsync(250)
+    const answerNow = getFileRange.getMockImplementation() as (...args: unknown[]) => Promise<unknown>
+    getFileRange.mockImplementation(async (...args: unknown[]) => {
+      const rows = await answerNow(...args)
+      await new Promise((resolve) => setTimeout(resolve, 400))
+      return rows
+    })
+    await vi.advanceTimersByTimeAsync(100)
+    getFileRange.mockImplementation(answerNow)
+    folder.changeDuring([])
+    const flushed = sync.flushPaneStateToMcp()
+    await vi.advanceTimersByTimeAsync(100)
+    await expect(flushed).resolves.toBe(true)
+    const pushes = updateLeftPaneState.mock.calls.length
+    await vi.advanceTimersByTimeAsync(3000)
+    await background
+    expect(updateLeftPaneState).toHaveBeenCalledTimes(pushes)
+    expect(mirroredSelection()).toEqual(['list.txt'])
+  })
+
+  it('numbers the rows from the window it read, when the pane scrolls meanwhile', async () => {
+    let start = 0
+    getFileRange.mockImplementation((_id: string, from: number, count: number) => {
+      start = 40
+      return Promise.resolve(Array.from({ length: count }, (_unused, i) => entryAt(from + i)))
+    })
+    const sync = createPaneMcpSync(deps({ getVisibleRangeStart: () => start, getVisibleRangeEnd: () => start + 20 }))
+    await sync.flushPaneStateToMcp()
+    const state = updateLeftPaneState.mock.lastCall?.[0] as { files: { name: string }[]; loadedStart: number }
+    expect(state.files[0].name).toBe(`file-${String(state.loadedStart)}.bin`)
   })
 })

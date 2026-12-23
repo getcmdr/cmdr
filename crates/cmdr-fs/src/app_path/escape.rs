@@ -261,6 +261,31 @@ pub(super) fn native_text_in(text: &str, namer: Namer) -> Option<Cow<'_, str>> {
     Some(Cow::Owned(decoded))
 }
 
+/// One name's app spelling `name` as a volume naming things in `to`'s units spells the SAME
+/// Unicode text: decoded through the alphabet its escapes use, then escaped for `to`. That's
+/// a name holding an escape-range code point as text, which each alphabet escapes its own way.
+///
+/// Borrowed, and unchanged, for every other name: one holding no escape (nearly every name) or
+/// already in `to`'s alphabet, and one that isn't text (a raw byte, an unpaired surrogate). That
+/// last one keeps its foreign escapes, so its crossing refuses it typed
+/// ([`EscapeRefusal::Foreign`]), ❌ never a look-alike.
+///
+/// It takes no source namer: a canonical name's escapes are all of one alphabet, which IS its
+/// source's. Two names that differ stay different, since both steps are injective.
+pub fn respelled_text(name: &str, to: Namer) -> Cow<'_, str> {
+    let (foreign, from): (fn(char) -> bool, Namer) = match to {
+        Namer::Bytes => (|c| unit_of(c).is_some(), Namer::Units),
+        Namer::Units => (|c| byte_of(c).is_some(), Namer::Bytes),
+    };
+    if !name.chars().any(foreign) {
+        return Cow::Borrowed(name);
+    }
+    match native_text_in(name, from) {
+        Some(text) => Cow::Owned(literal(&text, to).into_owned()),
+        None => Cow::Borrowed(name),
+    }
+}
+
 /// `text` as a person reads it: every escape as U+FFFD, the replacement character the lossy
 /// spelling always showed. Any text, since a plane-16 escape never means anything in prose.
 /// Borrowed when there's none.

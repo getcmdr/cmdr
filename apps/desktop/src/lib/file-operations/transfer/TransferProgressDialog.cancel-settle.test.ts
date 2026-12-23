@@ -148,6 +148,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
       notRollbackableReason: null,
       rollsBackOpId: null,
       inverseOpId: null,
+      nothingRolledBack: false,
       sourceVolumeId: 'mtp-1',
       destVolumeId: null,
       startedAt: 0,
@@ -362,6 +363,8 @@ describe('TransferProgressDialog cancel-settle gate', () => {
           durabilityUnconfirmed: null,
           alreadyGone: null,
           attributeSkips: null,
+          leftOut: null,
+          skipReasons: [],
         },
         { keptOpen: false },
       )

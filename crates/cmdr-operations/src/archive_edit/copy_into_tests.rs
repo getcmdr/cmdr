@@ -438,6 +438,39 @@ async fn move_into_deletes_the_source_only_on_a_clean_transfer() {
     .await;
 }
 
+/// #2224: on an OS-mounted share a link lists as the folder it points to. One that leads back
+/// up is skipped like any link, so a move keeps the source.
+#[tokio::test]
+async fn move_into_takes_a_looping_share_once_and_keeps_the_source() {
+    use crate::hidden_loop_tests::share;
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under};
+
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let engine = TestOperations::new();
+        let dir = share("hidden-loop-zip");
+        let _hidden = hide_links_under(&dir, ids);
+        let zips = TestDir::new("hidden-loop-zip-dest");
+        let archive = zips.join("a.zip");
+        write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+
+        let events = run_policy_copy_into(&engine, &archive, &dir, "album", ConflictResolution::Skip, true).await;
+        wait_until_async(Duration::from_secs(5), "the write-complete event", || {
+            !events.complete.lock_ignore_poison().is_empty()
+        })
+        .await;
+
+        for name in ["album/a.txt", "album/sub/b.txt", "album/link/other.txt"] {
+            assert!(read_entry(&archive, name).is_some(), "{ids:?}: {name}");
+        }
+        assert_eq!(read_entry(&archive, "album/up/album/a.txt"), None, "{ids:?}");
+        assert_eq!(events.complete.lock_ignore_poison()[0].files_skipped, 1, "{ids:?}");
+        assert!(
+            dir.join("album").join("a.txt").exists(),
+            "a move with a skip keeps its source"
+        );
+    }
+}
+
 #[tokio::test]
 async fn move_into_with_a_skipped_collision_keeps_the_source() {
     let engine = TestOperations::new();
@@ -957,6 +990,54 @@ async fn a_named_move_into_zip_deletes_only_the_source_that_landed() {
         assert_eq!(read_entry(&archive, "original.txt"), None);
         assert_eq!(original.exists(), skipped);
     }
+}
+
+/// The history says what a zip edit is from its first moment, not only once it ends (#2263).
+#[tokio::test]
+async fn a_running_copy_into_a_zip_is_journaled_as_an_edit() {
+    use cmdr_operation_log::store::{open_read_connection, read_operation};
+    use cmdr_operation_log::types::{ArchiveSubkind, ExecutionStatus, Initiator};
+
+    let log = TestOperationLog::new("a_running_copy_into_a_zip_is_journaled_as_an_edit");
+    let engine = TestOperations::journaling_into(&log);
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("target.zip");
+    write_simple_zip(&archive, "old.txt", b"old");
+    std::fs::write(tmp.path().join("new.txt"), b"new bytes").expect("write source");
+    let source: Arc<dyn Volume> = Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "src",
+        tmp.path().to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ));
+    let events = PhaseGateSink::new(WriteOperationPhase::Copying);
+    let start = engine
+        .route_archive_copy_into_with_provenance(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            source,
+            vec![crate::testing::app_path_of(&tmp.path().join("new.txt"))],
+            crate::testing::app_path_of(&archive),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            false,
+            None,
+            None,
+            super::super::journal::ArchiveProvenance::edit(Initiator::User),
+            crate::types::TransferLeaves::default(),
+        )
+        .await
+        .expect("start the copy");
+    wait_until_async(Duration::from_secs(5), "the edit to be under way", || events.entered()).await;
+
+    log.writer().flush_blocking().expect("flush the journal");
+    let conn = open_read_connection(log.db()).expect("read conn");
+    let running = read_operation(&conn, &start.operation_id).expect("read").expect("row");
+    events.release();
+
+    assert_eq!(
+        (running.execution_status, running.archive_subkind),
+        (ExecutionStatus::Running, Some(ArchiveSubkind::Edit))
+    );
 }
 
 // ---- AppleDouble sidecars (macOS) -------------------------------------------

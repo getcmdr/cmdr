@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Všechno běží přímo na vašem Macu pomocí vestavěného frameworku Vision od Applu. Vaše obrázky nikdy neopustí váš počítač a není potřeba žádný poskytovatel AI ani klíč API.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Všechno běží přímo na vašem Macu pomocí vestavěného frameworku Vision od Applu. Vaše obrázky nikdy neopustí váš počítač a není potřeba žádný poskytovatel AI ani klíč API.} windows {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.} other {Všechno běží přímo na vašem počítači. Vaše obrázky ho nikdy neopustí a není potřeba žádný poskytovatel AI ani klíč API.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Sémantické hledání",
   "@settings.mediaIndex.clip.title": {
@@ -3691,9 +3691,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Spouští malý jazykový model výhradně na vašem zařízení. Maximální soukromí: nic neopustí váš počítač. Funguje offline. Zabere ~2 GB volného místa na disku a ~400 MB paměti (podle velikosti kontextového okna). Vyžaduje Mac s čipem Apple (M1 nebo novější) a macOS 14 nebo novější.",
+  "settings.ai.tooltipLocal": "Spouští malý jazykový model výhradně na vašem zařízení. Maximální soukromí: nic neopustí váš počítač. Funguje offline. Zabere ~2 GB volného místa na disku a ~7 GB paměti (podle velikosti kontextového okna). Vyžaduje Mac s čipem Apple (M1 nebo novější) a macOS 14 nebo novější.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "Místní AI vyžaduje Mac s čipem Apple (M1 nebo novější). Použijte místo toho možnost „Cloudová AI“.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Přenosy a indexování pokračují a Cmdr zůstane v řádku nabídek. Ukončíte ho tamtéž volbou „Ukončit Cmdr“ nebo stisknutím ⌘Q.} windows {Přenosy a indexování pokračují a Cmdr zůstane v oznamovací oblasti. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.} other {Přenosy a indexování pokračují a Cmdr zůstane v systémové liště. Ukončíte ho tamtéž volbou „Ukončit Cmdr“.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "pozadí, lišta, tray, ikona, zavřít okno, neukončovat, stále spuštěný, nechat zapnutý, oznamovací oblast, systémová lišta, řádek nabídek, ukončit",
   "@settings.behavior.keepRunningInBackground.keywords": {

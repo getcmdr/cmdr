@@ -118,6 +118,13 @@ describe('createTransferProgressState: progress + complete', () => {
     expect(state.phase).toBe('rolling_back')
   })
 
+  it('is a reversal while it checks the originals too', async () => {
+    const { state } = await startedState()
+    if (!listeners.progress) throw new Error('progress subscriber never registered')
+    listeners.progress(progressEvent({ phase: 'checking_originals' }))
+    expect(state.isRollingBack).toBe(true)
+  })
+
   it('fires onComplete after the min-display window', async () => {
     const { state, config } = await startedState()
     if (!listeners.complete) throw new Error('complete subscriber never registered')
@@ -146,6 +153,8 @@ describe('createTransferProgressState: progress + complete', () => {
         durabilityUnconfirmed: null,
         alreadyGone: null,
         attributeSkips: null,
+        leftOut: null,
+        skipReasons: [],
       },
       { keptOpen: false },
     )
@@ -937,6 +946,8 @@ describe('createTransferProgressState: disposal', () => {
         durabilityUnconfirmed: null,
         alreadyGone: null,
         attributeSkips: null,
+        leftOut: null,
+        skipReasons: [],
       },
       { keptOpen: false },
     )

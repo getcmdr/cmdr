@@ -40,12 +40,12 @@ use std::sync::{LazyLock, RwLock};
 
 use serde::{Deserialize, Serialize};
 
-use super::ViewerError;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use super::materialize::{MaterializedFile, RoutedPullFailure, TempSpot, extract_routed_into};
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use super::open_with_copies::{SweepPolicy, record_pull, sweep_launch_folders};
 use super::open_with_copies::{left_by_an_earlier_run, reap_launch_folders};
+use super::{ArchiveFailureKind, ViewerError};
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
 use crate::file_system::volume::RoutedKind;
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
@@ -117,7 +117,7 @@ fn open_with_dir() -> PathBuf {
     OPEN_WITH_DIR
         .read_ignore_poison()
         .clone()
-        .unwrap_or_else(|| std::env::temp_dir().join(DEFAULT_DIRNAME))
+        .unwrap_or_else(|| crate::config::temp_root().join(DEFAULT_DIRNAME))
 }
 
 /// Clears what an earlier run (one that ended before `started`) left in `dir`: the
@@ -316,6 +316,9 @@ pub enum OpenWithCopyRefusal {
     },
     /// The archive is damaged or uses something this build can't decode.
     ArchiveUnreadable,
+    /// The archive is past what Cmdr spends on reading one. It may be fine, and another
+    /// app may open it.
+    ArchiveTooLarge,
     /// Anything else: the source went away or couldn't be read.
     Unreadable,
 }
@@ -332,7 +335,14 @@ impl From<&ViewerError> for OpenWithCopyRefusal {
                 container: *container,
                 wrong_attempt: *wrong_attempt,
             },
-            ViewerError::Archive { .. } => Self::ArchiveUnreadable,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::TooLarge,
+                ..
+            } => Self::ArchiveTooLarge,
+            ViewerError::Archive {
+                failure: ArchiveFailureKind::Unsupported | ArchiveFailureKind::Unreadable,
+                ..
+            } => Self::ArchiveUnreadable,
             ViewerError::Io { .. }
             | ViewerError::NotFound { .. }
             | ViewerError::IsDirectory
@@ -421,15 +431,16 @@ fn launch_path(path: &Path, spot: TempSpot<'_>, cap: u64) -> Result<Option<Mater
     // `None`: the route didn't confirm (a real folder named `foo.zip`), so the path is a
     // real file and opens as it is.
     let volume_id = parent_volume_id(path);
-    let copy = extract_routed_into(&app, &volume_id, spot, cap).map_err(|RoutedPullFailure { routed, error }| {
-        RefusedCopy {
-            path: path.to_path_buf(),
-            reason: OpenWithCopyRefusal::from(&error),
-            source: OpenWithCopySource::from(routed),
-            parent_volume_id: volume_id.clone(),
-            error,
-        }
-    })?;
+    let copy =
+        extract_routed_into(&app, volume_id.as_str(), spot, cap).map_err(|RoutedPullFailure { routed, error }| {
+            RefusedCopy {
+                path: path.to_path_buf(),
+                reason: OpenWithCopyRefusal::from(&error),
+                source: OpenWithCopySource::from(routed),
+                parent_volume_id: volume_id.to_string(),
+                error,
+            }
+        })?;
     if let Some(copy) = &copy {
         make_read_only(&copy.temp_file);
         // After the mode change, which touches ctime only: the record's mtime holds.
@@ -442,12 +453,12 @@ fn launch_path(path: &Path, spot: TempSpot<'_>, cap: u64) -> Result<Option<Mater
 /// the default (boot) volume. The menu carries paths only, and a route rides on its
 /// parent drive's volume (`VolumeManager::mount_id_for_path` skips routed volumes).
 #[cfg(any(target_os = "macos", target_os = "windows", test))]
-fn parent_volume_id(path: &Path) -> String {
+fn parent_volume_id(path: &Path) -> cmdr_fs::volume::VolumeId {
     let manager = get_volume_manager();
     manager
         .mount_id_for_path(&path.to_string_lossy())
         .or_else(|| manager.default_volume_id())
-        .unwrap_or_else(|| "root".to_string())
+        .unwrap_or_else(cmdr_fs::volume::root_volume_id)
 }
 
 /// Best-effort: a copy that stays writable still opens, it just doesn't say "locked".

@@ -190,6 +190,8 @@ pub struct CollectorEventSink {
     pub source_items_done: std::sync::Mutex<Vec<WriteSourceItemDoneEvent>>,
     pub sources_gone: std::sync::Mutex<Vec<WriteSourcesGoneEvent>>,
     pub locked_sources: std::sync::Mutex<Vec<WriteLockedSourcesEvent>>,
+    /// The sources noted as landed with nothing left out.
+    pub landed_clean: std::sync::Mutex<Vec<cmdr_fs::app_path::AppPathBuf>>,
     /// Answers a Locked-items question from inside its emit, the way a surface
     /// may: the slot is armed before the question goes out. `None` leaves the
     /// move parked until something else answers or cancels it.
@@ -230,6 +232,7 @@ impl CollectorEventSink {
             source_items_done: std::sync::Mutex::new(Vec::new()),
             sources_gone: std::sync::Mutex::new(Vec::new()),
             locked_sources: std::sync::Mutex::new(Vec::new()),
+            landed_clean: std::sync::Mutex::new(Vec::new()),
             locked_responder: std::sync::Mutex::new(None),
         }
     }
@@ -278,5 +281,8 @@ impl OperationEventSink for CollectorEventSink {
     }
     fn emit_settled(&self, event: WriteSettledEvent) {
         self.settled.lock_ignore_poison().push(event);
+    }
+    fn note_source_landed_clean(&self, source: &cmdr_fs::app_path::AppPath) {
+        self.landed_clean.lock_ignore_poison().push(source.to_owned());
     }
 }

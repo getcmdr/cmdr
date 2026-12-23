@@ -6,8 +6,8 @@
 //! landing, and tracked rollback live in the submodules.
 
 use crate::scope::OpScope;
+use cmdr_fs::disk as fs;
 use std::collections::{HashMap, HashSet};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 // The sibling test modules reach it through `use super::*`.
@@ -34,7 +34,7 @@ use super::super::types::{
 use super::super::unique_name::{create_unique_dir, next_available_name};
 use super::super::validation::{lands_on_itself, validate_file_sizes_for_filesystem};
 use super::named_destination::Landings;
-use super::transfer_driver::{DriverConfig, PostLoopIntent, TransferOutcome, drive_transfer_serial_sync};
+use super::transfer_driver::{DriverConfig, PostLoopIntent, SourceLeaves, TransferOutcome, drive_transfer_serial_sync};
 
 mod dest_chain;
 mod folder_metadata;
@@ -259,6 +259,7 @@ pub(crate) fn copy_files_with_progress_inner(
         TreeLanding::under_native(destination, &config.leaves),
     );
     let tree = state.transfer_tree.reporter();
+    let loops_left_out = scan_result.note_loops_left_out(&state.skips);
 
     // Pre-flight free-space check, before anything is written.
     log::debug!(
@@ -279,7 +280,7 @@ pub(crate) fn copy_files_with_progress_inner(
     // item is held to them before its write (`copy_single_item`).
     state
         .destination_names
-        .resolve(|| crate::name_rules::local_rules_at(destination));
+        .resolve_local(destination, sources, &config.leaves);
 
     // Phase 2: Copy files in sorted order with rollback support
     let mut transaction = CopyTransaction::new();
@@ -316,7 +317,7 @@ pub(crate) fn copy_files_with_progress_inner(
         if !lands_on_itself(source, &original_dest) {
             continue;
         }
-        let unique_dest = if source.is_dir() {
+        let unique_dest = if fs::is_dir(source) {
             // A directory claims its name eagerly, and the `create_dir` loop IS
             // the reservation. Recorded so rollback owns it.
             let claimed =
@@ -587,7 +588,9 @@ pub(crate) fn copy_files_with_progress_inner(
             Ok(match landed {
                 FileVerdict::CarriedOut => TransferOutcome::Transferred { bytes: bytes_delta },
                 FileVerdict::Skipped => TransferOutcome::Skipped {
-                    bytes_accounted: bytes_delta,
+                    leaves: SourceLeaves::one(bytes_delta),
+                    // The closure reported its own verdict above.
+                    reason: None,
                 },
             })
         },
@@ -724,17 +727,19 @@ pub(crate) fn copy_files_with_progress_inner(
             events.emit_complete(WriteCompleteEvent {
                 operation_id: operation_id.to_string(),
                 operation_type: WriteOperationType::Copy,
-                files_processed: files_done,
-                files_skipped: outcome.files_skipped,
+                files_processed: files_done + loops_left_out,
+                files_skipped: outcome.files_skipped + loops_left_out,
                 bytes_processed: bytes_done,
                 appeared_during_move: None,
                 top_level_skipped: Some(top_level_skipped),
                 refused: None,
-                metadata_left_behind: None,
+                metadata_left_behind: state.metadata_losses.left_behind(operation_id),
                 durability_unconfirmed,
                 locked_kept: None,
                 already_gone: None,
                 attribute_skips: None,
+                left_out: None,
+                skip_reasons: Vec::new(),
             });
             Ok(())
         }

@@ -16,7 +16,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use super::test_support::*;
-use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_fs::volume::InMemoryVolume;
 use cmdr_operation_log::rollback::*;
 use cmdr_operation_log::store::{open_read_connection, read_inverse_op, read_operation_items};
 use cmdr_operation_log::types::{
@@ -719,11 +719,12 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 2, // two were planned...
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -744,7 +745,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: None,
             items_done: 1,
             bytes_total: 0,
@@ -760,7 +761,6 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
     assert!(!exists(&dst, "/done.txt").await, "the one completed copy is undone");
 }
 
-#[cfg(unix)] // Windows: a POSIX fixture path read in the host flavor (`DriveRelative`), #1899
 #[tokio::test]
 async fn a_restore_recreates_the_folder_the_move_emptied() {
     // A move of a FOLDER empties the source tree and removes it, so putting one of
@@ -784,14 +784,7 @@ async fn a_restore_recreates_the_folder_the_move_emptied() {
     )
     .expect("pin mtime");
     let original = work.path().join("src/album/song.txt");
-    rig.vm.register(
-        "root",
-        Arc::new(cmdr_local::LocalVolume::local_folder(
-            "Test root",
-            "/",
-            crate::host::testing::pane_order_host(),
-        )) as Arc<dyn Volume>,
-    );
+    rig.vm.register("root", crate::host::testing::scratch_disk_root());
     rig.seed(
         "op",
         OpKind::Move,
@@ -801,9 +794,9 @@ async fn a_restore_recreates_the_folder_the_move_emptied() {
         vec![file_unit(
             0,
             "root",
-            &original.to_string_lossy(),
+            &crate::testing::app_path_of(&original).wire(),
             "root",
-            &landed.to_string_lossy(),
+            &crate::testing::app_path_of(&landed).wire(),
             4,
         )],
     );
@@ -864,11 +857,12 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 1,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -892,7 +886,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: Some(2),
             // What the capture layer records: the status cache counts FILES, so a
             // copy that created a folder finishes with fewer `items_done` than it
@@ -955,11 +949,12 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
             item_count: 2,
-            started_at: 1,
+            started_at: SEEDED_AT as i64,
             rolls_back_op_id: None,
             execution_status: ExecutionStatus::Running,
         })
@@ -984,7 +979,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
             archive_subkind: None,
             search_coverage: SearchCoverage::Full,
             search_coverage_reason: None,
-            ended_at: 2,
+            ended_at: SEEDED_AT as i64 + 1,
             item_count: Some(2),
             items_done: 2,
             bytes_total: 0,

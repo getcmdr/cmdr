@@ -9,6 +9,7 @@ use crate::file_system::volume::InMemoryVolume;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::RelativeAppPath;
 use cmdr_fs::testing::AppTestDir;
+use cmdr_fs::testing::test_volume_id;
 
 const ZIP_MAGIC: &[u8] = b"PK\x03\x04not-a-real-archive-body";
 
@@ -44,7 +45,7 @@ async fn remote_parent_with_zip(zip_path: &AppPath) -> InMemoryVolume {
 #[tokio::test]
 async fn resolve_passes_through_a_non_archive_path() {
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("Root")));
+    manager.register(&test_volume_id("root"), Arc::new(InMemoryVolume::new("Root")));
 
     let resolved = manager.resolve("root", app_path!("/some/plain/dir")).await;
     assert!(!resolved.is_routed());
@@ -58,7 +59,10 @@ async fn resolve_routes_an_archive_inner_path_to_an_archive_volume() {
 
     let manager = VolumeManager::new();
     // A LOCAL parent (real temp file) takes the std::fs confirm path.
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
 
     let inner = at(&zip, "docs/readme.txt");
     let resolved = manager.resolve("root", &inner).await;
@@ -75,7 +79,7 @@ async fn resolve_routes_a_remote_zip_via_the_parents_ranged_reads() {
     // bytes from its in-memory store through `get_metadata` + `read_range`.
     let zip = app_path!("/device/bundle.zip");
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(remote_parent_with_zip(zip).await));
+    manager.register(&test_volume_id("root"), Arc::new(remote_parent_with_zip(zip).await));
 
     let inner = at(zip, "docs/readme.txt");
     let resolved = manager.resolve("root", &inner).await;
@@ -89,7 +93,10 @@ async fn resolve_reuses_the_same_archive_volume_across_calls() {
     let (_dir, zip) = dir_with_zip("bundle.zip");
 
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
 
     let a = manager.resolve("root", &at(&zip, "a")).await.volume.expect("a");
     let b = manager.resolve("root", &at(&zip, "b")).await.volume.expect("b");
@@ -106,7 +113,7 @@ async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount
 
     let manager = VolumeManager::new();
     manager.register(
-        "ext",
+        &test_volume_id("ext"),
         Arc::new(
             InMemoryVolume::new("Ext")
                 .with_root(dir.native())
@@ -116,15 +123,18 @@ async fn mount_id_for_path_skips_a_registered_archive_and_names_its_parent_mount
     let inner = at(&zip, "docs/readme.txt");
     assert!(manager.resolve("ext", &inner).await.is_routed());
 
-    assert_eq!(manager.mount_id_for_path(&inner.wire()).as_deref(), Some("ext"));
-    assert_eq!(manager.mount_id_for_path(&zip.wire()).as_deref(), Some("ext"));
+    assert_eq!(manager.mount_id_for_path(&inner.wire()), Some(test_volume_id("ext")));
+    assert_eq!(manager.mount_id_for_path(&zip.wire()), Some(test_volume_id("ext")));
 }
 
 #[tokio::test]
 async fn resolve_evicts_the_least_recently_used_archive_past_the_cap() {
     let dir = AppTestDir::new("archive-routing");
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
 
     // Resolve one more archive than the cap allows.
     let mut zips = Vec::new();
@@ -139,12 +149,14 @@ async fn resolve_evicts_the_least_recently_used_archive_past_the_cap() {
     assert_eq!(manager.count(), 1 + ARCHIVE_LRU_CAP);
 
     // The first (oldest) archive is gone from the registry...
-    let oldest_id = archive_volume_id_over(&zips[0], |native| std::fs::canonicalize(native).ok());
-    assert!(manager.get(&oldest_id).is_none());
+    let oldest_id = archive_volume_id_over(VolumeRoute::Archive, &zips[0], |native| {
+        std::fs::canonicalize(native).ok()
+    });
+    assert!(manager.get(oldest_id.as_str()).is_none());
     // ...but re-resolving it re-registers lazily (eviction is harmless).
     let re = manager.resolve("root", &at(&zips[0], "inner")).await;
     assert!(re.is_routed());
-    assert!(manager.get(&oldest_id).is_some());
+    assert!(manager.get(oldest_id.as_str()).is_some());
 }
 
 #[tokio::test]
@@ -167,7 +179,10 @@ async fn resolve_lists_a_real_zip_end_to_end() {
     // The parent stands in for a local drive holding the `.zip`, so it must
     // report local FS access (else the archive takes its remote read path and
     // can't reach the real temp file).
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
 
     // Resolving the `.zip` path lists the archive root through the ArchiveVolume.
     let resolved = manager.resolve("root", &zip_path).await;
@@ -199,7 +214,10 @@ async fn path_is_inside_archive_confirms_a_local_inner_path_but_not_the_zip_itse
     let (dir, zip) = dir_with_zip("bundle.zip");
 
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(InMemoryVolume::new("Root").with_local_fs_access()));
+    manager.register(
+        &test_volume_id("root"),
+        Arc::new(InMemoryVolume::new("Root").with_local_fs_access()),
+    );
 
     // A genuinely-inner path is inside the archive; the `.zip` file itself is a
     // plain file (write-routing must treat deleting/renaming it as a normal op).
@@ -225,7 +243,7 @@ async fn path_is_inside_archive_confirms_a_remote_inner_path_through_the_parent(
     // The async parent-aware method confirms through the parent's own I/O.
     let zip = app_path!("/device/bundle.zip");
     let manager = VolumeManager::new();
-    manager.register("root", Arc::new(remote_parent_with_zip(zip).await));
+    manager.register(&test_volume_id("root"), Arc::new(remote_parent_with_zip(zip).await));
 
     assert!(
         manager

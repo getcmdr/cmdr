@@ -209,3 +209,46 @@ async fn sftp_integration_a_conflict_scan_of_a_destination_that_is_not_there_fin
 
     assert!(conflicts.is_empty());
 }
+
+/// A selected link whose target is gone counts as the one entry it is, in a batch beside an
+/// ordinary file, where it used to fail the scan of everything picked with it. Opening it says
+/// nothing is there while its own kind is still a link: the pair a transfer reads as "leave this
+/// one out" (#2287).
+#[tokio::test]
+#[ignore = "needs the SFTP fixture stack: sftp-servers/start.sh (sftp-fixture)"]
+async fn sftp_integration_a_selected_broken_link_scans_as_one_entry() {
+    use cmdr_fs::volume::{EntryKind, VolumeError};
+
+    let params = fixture_params("OPENSSH", 12480);
+    let host = fixture_host(&params, Some(FIXTURE_PASSWORD));
+    let volume = connect_fixture(&host, params).await;
+    let dir = scratch_dir("scan-broken-link");
+    clean_scratch_deep(&volume, &dir).await;
+    seed_tree(&volume, &dir).await;
+    let link = app_at(&volume, &format!("{dir}/gone"));
+    volume
+        .create_symlink(&link, std::path::Path::new("no/such/target"))
+        .await
+        .expect(FIXTURE);
+    let file = app_at(&volume, &format!("{dir}/one.txt"));
+    let missing = app_at(&volume, &format!("{dir}/never-there"));
+
+    let boundary = ScanBoundary::new(None);
+    let batch = volume
+        .scan_for_copy_batch_with_boundary(&[link.clone(), file], &boundary)
+        .await
+        .expect("a broken link must not fail the scan");
+    assert_eq!(batch.aggregate.file_count, 2);
+    assert!(batch.per_path.iter().all(|(_, scan)| !scan.top_level_is_directory));
+
+    assert_eq!(volume.entry_kind(&link).await.expect(FIXTURE), EntryKind::Symlink);
+    let opened = volume.open_read_stream(&link).await.map(|_| ());
+    assert!(matches!(opened, Err(VolumeError::NotFound(_))), "{opened:?}");
+    let scanned = volume.scan_for_copy(&missing).await;
+    assert!(
+        matches!(scanned, Err(VolumeError::NotFound(_))),
+        "nothing there is still nothing there: {scanned:?}"
+    );
+
+    clean_scratch_deep(&volume, &dir).await;
+}

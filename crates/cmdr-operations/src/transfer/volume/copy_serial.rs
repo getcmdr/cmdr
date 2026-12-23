@@ -26,21 +26,22 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{SourceItemOutcome, VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
+use super::super::super::types::{VolumeCopyConfig, WriteOperationPhase, WriteOperationType};
 use super::super::transfer_driver::{
-    DriverConfig, LeafProgressLedger, PostLoopIntent, TransferContext, TransferFut, TransferOutcome,
-    drive_transfer_serial_async, emit_source_outcome,
+    DriverConfig, LeafProgressLedger, PostLoopIntent, SourceLeaves, SourceVerdict, TransferContext, TransferFut,
+    TransferOutcome, drive_transfer_serial_async, emit_source_outcome,
 };
 use super::super::transfer_probe::{DriverPhase, OperationProbe, TaskRole, TaskRow};
 use super::copy::CopyCells;
 use super::preflight::SourceFileFacts;
 use super::preflight::SourceHint;
-use super::refused_item::{RefusalSubject, has_no_content, name_refused_at, skip_if_refused};
+use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::copy_single_path;
 use super::transfer_error::{PathRole, WriteFailure, failed_path_text, map_volume_error};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
+use cmdr_operation_log::types::SkipReason;
 
 /// Everything the serial driver needs from its caller. The `Arc` fields are
 /// clones of `copy_volumes_with_progress`'s own ledgers, so the caller keeps
@@ -65,8 +66,7 @@ pub(super) struct SerialCopy<'a> {
     pub(super) unknown_length_files: Vec<(AppPathBuf, usize)>,
     /// What the bulk pre-skip pass already credited, so the driver's prelude
     /// emits one progress event rather than replaying them one by one.
-    pub(super) bulk_skip_files: usize,
-    pub(super) bulk_skip_bytes: u64,
+    pub(super) bulk_skipped: SourceLeaves,
     pub(super) pre_skip_paths: &'a HashSet<AppPathBuf>,
     /// Taken by value: the driver hands it to its closures as an `Arc` and the
     /// caller never reads it again.
@@ -81,12 +81,17 @@ pub(super) struct SerialCopy<'a> {
 
 /// What the driver leaves for the caller's post-loop bookkeeping.
 pub(super) struct SerialOutcome {
+    /// The files bar's counter, a skipped folder's files and all.
     pub(super) files_done: usize,
+    /// What the terminal event reports (`LeafProgressLedger::processed`).
+    pub(super) processed: (usize, u64),
     pub(super) bytes_done: u64,
     pub(super) files_skipped: usize,
     pub(super) bytes_skipped: u64,
     /// The failure, if any. The caller's post-loop owns rollback and cleanup.
     pub(super) copy_error: Option<WriteFailure>,
+    /// Whether every source was gone through, so a Stop that came after has nothing to stop.
+    pub(super) went_through_all: bool,
 }
 
 /// Runs every source through the shared serial driver, one at a time.
@@ -104,8 +109,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         total_files,
         total_bytes,
         unknown_length_files,
-        bulk_skip_files,
-        bulk_skip_bytes,
+        bulk_skipped,
         pre_skip_paths,
         mut source_hints,
         progress_interval,
@@ -129,8 +133,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     // completion reports: the driver's `files_done` counts top-level sources,
     // but the bar's denominator is the preflight LEAF count, so
     // `LeafProgress::complete` bumps this once per inner file and a top-level
-    // skip once (`DriverConfig::skip_ledger`).
-    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skip_files));
+    // skip by the files the scan counted for it (`DriverConfig::skip_ledger`).
+    let leaf_files_done = Arc::new(AtomicUsize::new(bulk_skipped.files));
     // ONE ledger for the whole copy, so the leaves a folder streams at once
     // each hold their own share of the in-flight byte total. The driver keeps
     // its own running `bytes_done` across sources (it counts the skipped ones
@@ -146,6 +150,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         progress_interval,
     );
     leaf_ledger.expect_unknown_length_files(unknown_length_files);
+    leaf_ledger.note_skipped_up_front(pre_skip_paths.len(), bulk_skipped);
 
     let driver_config = DriverConfig {
         operation_type: WriteOperationType::Copy,
@@ -203,8 +208,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
         dest_path,
         total_files,
         total_bytes,
-        bulk_skip_files,
-        bulk_skip_bytes,
+        bulk_skipped,
         pre_skip_paths,
         &driver_config,
         super::landing::top_level_precheck(state, &dest_volume, op_probe.clone(), super::landing::NewName::Respell),
@@ -430,16 +434,17 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // replaced a file (a swap or in place), OR a
                             // deep-merge child replaced a dest file.
                             let source_overwrote = replaces.overwrites() || created.any_overwrote();
-                            // A folder whose every file was declined landed
-                            // nothing: that's a skip, the way the local engine
-                            // reports one (`DETAILS.md` § "Per-source outcomes").
+                            // A folder that landed no file and left something
+                            // out is a skip, the way the local engine reports
+                            // one (`DETAILS.md` § "Per-source outcomes").
                             let verdict = if source_is_dir
-                                && created.skipped_file_count() > 0
+                                && created.left_anything_out()
                                 && created.files.lock_ignore_poison().is_empty()
                             {
-                                SourceItemOutcome::Skipped
+                                state.skip_counts.note_source(&source_path);
+                                SourceVerdict::Skipped(created.skip_reason())
                             } else {
-                                SourceItemOutcome::Done
+                                SourceVerdict::Done
                             };
                             // The original's own name after an overwrite.
                             let landed_path = dest_item_path.clone();
@@ -471,11 +476,13 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &landed_path,
                                         true,
                                         &files,
+                                        None,
                                         None,
                                         &landed,
                                         source_overwrote,
@@ -496,12 +503,14 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &landed_path,
                                         false,
                                         &[],
                                         Some(bytes_copied as i64),
+                                        created.source_modified(),
                                         &landed,
                                         source_overwrote,
                                     );
@@ -511,12 +520,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     .push(WrittenFile::volume_at(landed_path, bytes_copied));
                             }
                             // Fold this source's deep-merge skips into the op-wide
-                            // tally; a source that landed with ZERO skips is fully
+                            // tally; a source that left nothing out is fully
                             // extracted, so the out-of-zip move op may drop it.
-                            let source_skipped = created.skipped_file_count();
-                            deep_skipped_files.fetch_add(source_skipped, Ordering::Relaxed);
+                            deep_skipped_files.fetch_add(created.skipped_file_count(), Ordering::Relaxed);
                             deep_skipped_bytes.fetch_add(created.skipped_byte_count(), Ordering::Relaxed);
-                            if source_skipped == 0 {
+                            if !created.left_anything_out() {
                                 events.note_source_landed_clean(&source_path);
                             }
                             // A copy leaves its source exactly where it was.
@@ -529,9 +537,13 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                             // nothing of it landed: ask, and a Skip is the
                             // driver's to count, like a conflict Skip. So is a file
                             // with no bytes and no way to land as itself.
-                            if !source_is_dir && created.files.lock_ignore_poison().is_empty() && has_no_content(&e) {
+                            if !source_is_dir
+                                && created.files.lock_ignore_poison().is_empty()
+                                && let Some(reason) = no_content_reason(&e)
+                            {
                                 return Ok(TransferOutcome::Skipped {
-                                    bytes_accounted: source_size.unwrap_or(0),
+                                    leaves: SourceHint::leaves_of(hint),
+                                    reason: Some(reason),
                                 });
                             }
                             let e = if created.files.lock_ignore_poison().is_empty() {
@@ -546,7 +558,8 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         let dirs = std::mem::take(&mut *created.dirs.lock_ignore_poison());
                                         created_dirs.lock_ignore_poison().extend(dirs);
                                         return Ok(TransferOutcome::Skipped {
-                                            bytes_accounted: source_size.unwrap_or(0),
+                                            leaves: SourceHint::leaves_of(hint),
+                                            reason: Some(SkipReason::NameRefused),
                                         });
                                     }
                                     Err(e) => e,
@@ -581,11 +594,13 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                     journal::record_volume_transfer_source(
                                         state.scope(),
                                         src_vol,
+                                        source_volume.namer(),
                                         &source_path,
                                         dst_vol,
                                         &dest_item_path,
                                         true,
                                         &files,
+                                        None,
                                         None,
                                         // A stopped source reads nothing back:
                                         // a stop never waits on the share.
@@ -631,6 +646,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
     let bytes_done = outcome.bytes_done;
     let files_skipped = outcome.files_skipped;
     let bytes_skipped = outcome.bytes_skipped;
+    let went_through_all = matches!(outcome.intent, PostLoopIntent::Completed);
     match outcome.intent {
         PostLoopIntent::Completed | PostLoopIntent::Cancelled => {
             // Both drop into the post-loop branch below, which keys off
@@ -645,9 +661,11 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
 
     SerialOutcome {
         files_done,
+        processed: leaf_ledger.processed(bytes_done),
         bytes_done,
         files_skipped,
         bytes_skipped,
         copy_error,
+        went_through_all,
     }
 }

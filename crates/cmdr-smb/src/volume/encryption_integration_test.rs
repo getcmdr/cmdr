@@ -103,7 +103,7 @@ async fn smb_integration_a_reconnect_that_cant_encrypt_says_so_and_stops() {
     assert!(
         events
             .transitions()
-            .contains(&(volume_id.clone(), VolumeConnection::EncryptionRequired)),
+            .contains(&(volume_id.to_string(), VolumeConnection::EncryptionRequired)),
         "the host must hear why, got {:?}",
         events.transitions()
     );

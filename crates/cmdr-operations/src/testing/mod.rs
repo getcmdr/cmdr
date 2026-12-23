@@ -167,6 +167,7 @@ pub fn new_operation_state(engine: &Operations, progress_interval: Duration) -> 
 
 // What a suite asserts on: the settle a mutation reports, the binding a
 // reviewed batch applies, the live tree's ancestry, and the index's leaf cap.
+pub use super::check_ended::CheckEnded;
 pub use super::journal_search::SEARCH_LEAF_CAP;
 pub use super::mutation_reply::MutationSettledOutcome;
 pub use super::source_binding::retain_bound_sources;
@@ -250,7 +251,14 @@ pub async fn route_archive_delete(
     preview_id: Option<String>,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     engine
-        .route_archive_delete(events, sources, parent_volume_id, progress_interval_ms, preview_id)
+        .route_archive_delete(
+            events,
+            sources,
+            parent_volume_id,
+            progress_interval_ms,
+            preview_id,
+            None,
+        )
         .await
 }
 

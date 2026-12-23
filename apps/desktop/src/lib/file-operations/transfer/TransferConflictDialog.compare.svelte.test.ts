@@ -172,6 +172,8 @@ describe('whether the two files hold the same bytes', () => {
 
   it.each<[ConflictCompareVerdict, string]>([
     [{ type: 'same' }, 'Same contents'],
+    [{ type: 'sameExceptTags' }, 'Same contents, different tags'],
+    [{ type: 'sameExceptMetadata' }, 'Same contents, different metadata'],
     [{ type: 'differs' }, 'Different contents'],
     [{ type: 'unreadable', side: 'source' }, 'Couldn’t read the incoming file.'],
     [{ type: 'unreadable', side: 'destination' }, 'Couldn’t read the existing file.'],

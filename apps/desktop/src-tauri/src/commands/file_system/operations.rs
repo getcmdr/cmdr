@@ -66,22 +66,28 @@ pub fn release_transfer_tree(operation_id: String) {
 /// Cancels one operation, keeping already-copied files. A Queued op is dropped
 /// without ever spawning; a Running/Paused op routes through the existing
 /// keep-partials cancel path.
+// Off the main thread, where a sync command runs: cancelling an undo that still waits
+// its turn writes to the journal, whose writer can be behind on a big copy's rows.
 #[tauri::command]
 #[specta::specta]
-pub fn cancel_operation(operation_id: String) {
-    if let Ok(engine) = operations() {
-        engine.cancel_operation(&OperationId::from_wire(operation_id));
-    }
+pub async fn cancel_operation(operation_id: String) {
+    cancel_off_the_main_thread(vec![operation_id]).await;
 }
 
 /// Cancels several operations (keep-partials each). Backs the queue window's
 /// "Cancel selected".
 #[tauri::command]
 #[specta::specta]
-pub fn cancel_operations(operation_ids: Vec<String>) {
-    if let Ok(engine) = operations() {
-        let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from_wire).collect();
-        engine.cancel_operations(&operation_ids);
+pub async fn cancel_operations(operation_ids: Vec<String>) {
+    cancel_off_the_main_thread(operation_ids).await;
+}
+
+async fn cancel_off_the_main_thread(operation_ids: Vec<String>) {
+    let Ok(engine) = operations() else { return };
+    let operation_ids: Vec<OperationId> = operation_ids.into_iter().map(OperationId::from_wire).collect();
+    let cancel = tauri::async_runtime::spawn_blocking(move || engine.cancel_operations(&operation_ids));
+    if let Err(e) = cancel.await {
+        log::warn!("cancelling operations didn't finish: {e}");
     }
 }
 

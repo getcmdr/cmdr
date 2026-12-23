@@ -15,6 +15,7 @@ fn the_throttle_holds_frames_back_but_never_the_one_that_lands_on_the_total() {
     let reversal = Reversal::emitting_every(&engine, "progress-throttle", Duration::from_secs(600));
     let runner = reversal.runner();
     let report = |files_done: u64| RollbackProgress {
+        checking_originals: false,
         files_done,
         files_total: 3,
         bytes_done: files_done,
@@ -36,6 +37,54 @@ fn the_throttle_holds_frames_back_but_never_the_one_that_lands_on_the_total() {
     assert_eq!(frames.len(), 2, "the frame that reaches the total ignores the throttle");
     assert_eq!(frames[1].files_done, 3);
     assert_eq!(frames[1].phase, WriteOperationPhase::RollingBack);
+}
+
+/// The check of a compress's originals goes through the same throttle, ❌ never one event per
+/// file. What the throttle never holds back is a frame that changes what's counted, or that
+/// starts the count over.
+#[test]
+fn a_check_of_the_originals_is_throttled_but_its_start_restart_and_end_go_out() {
+    use WriteOperationPhase::{CheckingOriginals, RollingBack};
+
+    let engine = TestOperations::new();
+    let reversal = Reversal::emitting_every(&engine, "check-throttle", Duration::from_secs(600));
+    let runner = reversal.runner();
+    let report = |checking_originals, files_done: u64, files_total: u64| {
+        runner.report_progress(RollbackProgress {
+            checking_originals,
+            files_done,
+            files_total,
+            bytes_done: 0,
+            bytes_total: 0,
+            current_name: None,
+        });
+    };
+
+    report(false, 0, 1);
+    for checked in 0..400 {
+        report(true, checked, 1_000);
+    }
+    // A pause ended: the check starts over.
+    for checked in 0..=1_000 {
+        report(true, checked, 1_000);
+    }
+    report(false, 1, 1);
+
+    let frames: Vec<_> = reversal
+        .frames()
+        .iter()
+        .map(|frame| (frame.phase, frame.files_done, frame.files_total))
+        .collect();
+    assert_eq!(
+        frames,
+        [
+            (RollingBack, 0, 1),
+            (CheckingOriginals, 0, 1_000),
+            (CheckingOriginals, 0, 1_000),
+            (CheckingOriginals, 1_000, 1_000),
+            (RollingBack, 1, 1),
+        ]
+    );
 }
 
 /// ❗ Undoing a move on an object store, where a big file's rename is a copy

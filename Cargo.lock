@@ -1403,6 +1403,7 @@ dependencies = [
  "cmdr-brief-columns",
  "cmdr-cli",
  "cmdr-collation",
+ "cmdr-explorer-command",
  "cmdr-fs",
  "cmdr-fsevent-stream",
  "cmdr-git",
@@ -1603,6 +1604,7 @@ dependencies = [
  "brotli-decompressor",
  "bzip2",
  "cbc 0.2.1",
+ "chardetng",
  "cmdr-archive",
  "cmdr-fs",
  "cmdr-smb",
@@ -1697,6 +1699,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "wasm-bindgen-test",
+]
+
+[[package]]
+name = "cmdr-explorer-command"
+version = "0.0.0"
+dependencies = [
+ "cmdr-fs",
+ "windows 0.62.2",
+ "windows-core 0.62.2",
 ]
 
 [[package]]
@@ -1838,6 +1849,7 @@ dependencies = [
 name = "cmdr-listing"
 version = "0.0.0"
 dependencies = [
+ "cmdr-archive",
  "cmdr-collation",
  "cmdr-fs",
  "cmdr-listing",
@@ -2091,12 +2103,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "cmdr-scope"
+version = "0.0.0"
+dependencies = [
+ "proptest",
+ "regex",
+ "thiserror 2.0.21",
+ "unicode-normalization",
+]
+
+[[package]]
 name = "cmdr-search"
 version = "0.0.0"
 dependencies = [
  "cmdr-fs",
  "cmdr-image-formats",
  "cmdr-recents",
+ "cmdr-scope",
  "log",
  "proptest",
  "rayon",
@@ -2163,6 +2186,7 @@ name = "cmdr-sync"
 version = "0.0.0"
 dependencies = [
  "cmdr-fs",
+ "cmdr-local",
  "cmdr-platform-cfg",
  "cmdr-presets",
  "futures-util",
@@ -10405,13 +10429,14 @@ checksum = "8ed6a63f02c8539c91a8685a86f4099661ba3da017932f6ebbea6de3f0fa7c90"
 
 [[package]]
 name = "smb2"
-version = "0.44.0"
+version = "0.45.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9cacd8c9ac6d0cbf088d607160ffca72733f11c158579f13a5075dad3e1d3fe0"
+checksum = "5f942ad475a5f39c1229d147a351c8e14d7497c251a26933452f465a45e86044"
 dependencies = [
  "aes 0.9.4",
  "aes-gcm",
  "async-trait",
+ "bytes",
  "ccm",
  "cmac",
  "ctutils",

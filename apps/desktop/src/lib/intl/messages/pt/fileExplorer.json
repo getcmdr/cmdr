@@ -1153,6 +1153,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Não foi possível tirar {fileName} do arquivo compactado para abrir em {appName}. O arquivo compactado é muito grande para o Cmdr ler, mas pode estar em perfeito estado: tente abri-lo com outro aplicativo.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} não consegue abrir este arquivo, porque ele não é um arquivo comum do seu Mac. Pressione {viewKey} para visualizá-lo no Cmdr.} windows {{appName} não consegue abrir este arquivo, porque ele não é um arquivo comum do seu PC. Pressione {viewKey} para visualizá-lo no Cmdr.} other {{appName} não consegue abrir este arquivo, porque ele não é um arquivo comum do seu computador. Pressione {viewKey} para visualizá-lo no Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2396,6 +2400,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "O Cmdr não conseguiu conectar a {name} diretamente, o que é necessário para indexar este compartilhamento. Verifique se o compartilhamento está acessível e tente novamente.",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Para indexar {name}, o Cmdr precisa de uma conexão direta, mas ela está desativada. No menu do compartilhamento, conecte-se diretamente e depois ative a indexação de novo.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "No momento, não há conexão com o disco {name}. Conecte o disco e depois ative a indexação.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

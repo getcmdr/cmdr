@@ -1,7 +1,6 @@
 <script lang="ts">
     import { tooltip } from '#lib/tooltip/tooltip.js'
     import type { ListingError } from '#lib/ipc/bindings.js'
-    import { renderListingError } from '#lib/error-messages/listing-error.js'
     import Select, { type SelectItem } from '#lib/ui/Select.svelte'
 
     type ErrorCategory = 'transient' | 'needs_action' | 'serious'
@@ -150,9 +149,8 @@
                 variant: state.code === undefined ? (state.variant ?? state.name) : null,
                 providerPath,
             })
-            const friendly = renderListingError(listingError)
             const { emitTo } = await import('@tauri-apps/api/event')
-            await emitTo('main', 'debug-inject-error', { pane, friendly })
+            await emitTo('main', 'debug-inject-error', { pane, error: listingError })
         } catch (error) {
             // eslint-disable-next-line no-console -- Debug window is dev-only
             console.error('preview_friendly_error failed:', error)

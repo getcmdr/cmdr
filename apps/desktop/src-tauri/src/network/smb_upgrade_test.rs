@@ -7,6 +7,7 @@
 
 use super::*;
 use cmdr_fs::app_path;
+use cmdr_fs::testing::test_volume_id;
 use std::time::Duration;
 
 /// What the OS records about an ordinary mount of `share`, at the share root.
@@ -52,7 +53,7 @@ async fn a_mount_that_doesnt_answer_its_identity_read_is_not_waited_on() {
 async fn a_mount_that_answers_its_identity_read_keeps_the_answer() {
     let read = read_identity_within("/Volumes/data", Duration::from_secs(2), |_| {
         Some(MountIdentity {
-            volume_id: "smb-nas-445-data".to_string(),
+            volume_id: test_volume_id("smb-nas-445-data"),
             share_root: "sub".to_string(),
         })
     })
@@ -60,7 +61,7 @@ async fn a_mount_that_answers_its_identity_read_keeps_the_answer() {
     let IdentityRead::Answered(Some(identity)) = read else {
         panic!("a mount that answered must keep its identity, got {read:?}");
     };
-    assert_eq!(identity.volume_id, "smb-nas-445-data");
+    assert_eq!(identity.volume_id, test_volume_id("smb-nas-445-data"));
     assert_eq!(identity.share_root, "sub");
 
     let read = read_identity_within("/run/user/1000/gvfs/x", Duration::from_secs(2), |_| None).await;
@@ -192,6 +193,10 @@ mod tracking {
                 None => crate::file_system::volume::BackendKind::Local,
             }
         }
+        /// Like `SmbVolume`: a session at an in-app-only root has no OS mount under it.
+        fn paths_are_os_visible(&self) -> bool {
+            !crate::network::smb_in_app_only::is_in_app_root(&self.root.wire())
+        }
         fn on_unmount(&self) {
             self.on_unmount_called.store(true, Ordering::Relaxed);
         }
@@ -218,10 +223,10 @@ async fn predecessor_is_superseded_not_unmounted() {
     let (old_volume, old_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
     let (new_volume, new_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
 
-    manager.register(volume_id, old_volume);
+    manager.register(&test_volume_id(volume_id), old_volume);
     assert!(!old_hooks.superseded.load(Ordering::Relaxed));
 
-    register_replacing_predecessor(volume_id, std::sync::Arc::clone(&new_volume)).await;
+    register_replacing_predecessor(&test_volume_id(volume_id), std::sync::Arc::clone(&new_volume)).await;
 
     assert!(
         old_hooks.superseded.load(Ordering::Relaxed),
@@ -262,9 +267,9 @@ async fn a_registration_the_registry_refuses_leaves_the_incumbent_untouched() {
     let (incumbent, incumbent_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
     let (second_mount, second_hooks) = tracking::TrackingVolume::create_at("/Volumes/testshare-1", None);
 
-    manager.register(volume_id, std::sync::Arc::clone(&incumbent));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&incumbent));
 
-    register_replacing_predecessor(volume_id, std::sync::Arc::clone(&second_mount)).await;
+    register_replacing_predecessor(&test_volume_id(volume_id), std::sync::Arc::clone(&second_mount)).await;
 
     assert!(
         !incumbent_hooks.superseded.load(Ordering::Relaxed),
@@ -312,7 +317,7 @@ async fn a_held_volume_reference_keeps_working_across_a_replace() {
     manager.unregister(volume_id);
 
     let (old_volume, _) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
-    manager.register(volume_id, old_volume);
+    manager.register(&test_volume_id(volume_id), old_volume);
 
     // What a running transfer holds: an `Arc` clone taken before the swap.
     let held = manager.get(volume_id).expect("registered above");
@@ -322,7 +327,7 @@ async fn a_held_volume_reference_keeps_working_across_a_replace() {
     );
 
     let (new_volume, _) = tracking::TrackingVolume::create_at("/Volumes/testshare", None);
-    register_replacing_predecessor(volume_id, new_volume).await;
+    register_replacing_predecessor(&test_volume_id(volume_id), new_volume).await;
 
     assert!(
         held.is_directory(app_path!("/anything")).await.is_ok(),
@@ -491,13 +496,13 @@ async fn upgrading_an_already_direct_volume_costs_nothing() {
         result.is_ok(),
         "an already-direct volume is the desired end state, so the upgrade succeeds trivially"
     );
-    let current = manager.get(&volume_id).expect("still registered");
+    let current = manager.get(volume_id.as_str()).expect("still registered");
     assert!(
         std::sync::Arc::ptr_eq(&current, &direct),
         "the healthy volume must not be swapped out from under its holders"
     );
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 /// The same short-circuit on the auto-upgrade path (startup and mount-time),
@@ -533,13 +538,13 @@ async fn the_auto_upgrade_path_skips_an_already_direct_volume() {
         "must short-circuit before any connect attempt; took {:?}",
         elapsed
     );
-    let current = manager.get(&volume_id).expect("still registered");
+    let current = manager.get(volume_id.as_str()).expect("still registered");
     assert!(
         std::sync::Arc::ptr_eq(&current, &direct),
         "the healthy volume must not be swapped"
     );
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 /// Only a HEALTHY direct volume is "nothing left to do". A DISCONNECTED
@@ -559,7 +564,7 @@ fn only_a_healthy_direct_volume_short_circuits_the_upgrade() {
     ] {
         let volume_id = format!("test-already-direct-{label}");
         let (vol, _) = tracking::TrackingVolume::create_with_smb_state(label, state);
-        manager.register(&volume_id, vol);
+        manager.register(&test_volume_id(&volume_id), vol);
         assert_eq!(is_already_direct(&volume_id), expected, "{label} volume");
         manager.unregister(&volume_id);
     }
@@ -622,7 +627,7 @@ fn a_share_with_a_session_is_not_adopted_again() {
             mount_of("192.168.50.30", "testshare2", 445),
         ),
     ];
-    let direct = smb_volume_id("192.168.50.10", 445, "testshare");
+    let direct = smb_volume_id("192.168.50.10", 445, "testshare").into_unswept();
     let picked = shares_to_adopt(kernel, |id| id == direct);
     let paths: Vec<&str> = picked.iter().map(|(path, _)| path.as_str()).collect();
     assert_eq!(paths, ["/Volumes/testshare2"]);
@@ -700,7 +705,7 @@ async fn register_with_no_predecessor_just_registers() {
     manager.unregister(volume_id); // belt-and-suspenders in case a prior test leaked.
 
     let (new_volume, new_hooks) = tracking::TrackingVolume::create("fresh");
-    register_replacing_predecessor(volume_id, std::sync::Arc::clone(&new_volume)).await;
+    register_replacing_predecessor(&test_volume_id(volume_id), std::sync::Arc::clone(&new_volume)).await;
 
     assert!(!new_hooks.superseded.load(Ordering::Relaxed));
     assert!(!new_hooks.unmounted.load(Ordering::Relaxed));
@@ -762,6 +767,99 @@ async fn different_volumes_upgrade_concurrently() {
     drop(first);
 }
 
+// ── "Connect directly to SMB shares", the setting for every share ─────────────
+
+/// A mount from the Servers list or a saved share dialed a direct session with the setting off:
+/// only the watcher's own upgrade asked it. This is the one door every such dial goes through.
+#[tokio::test]
+async fn no_mount_gets_a_direct_session_while_the_setting_is_off() {
+    use crate::file_system::{is_direct_smb_enabled, set_direct_smb_enabled};
+
+    let server = tokio::net::TcpListener::bind("127.0.0.1:0")
+        .await
+        .expect("a port to be dialed on");
+    let port = server.local_addr().expect("the port it got").port();
+    let was_on = is_direct_smb_enabled();
+    set_direct_smb_enabled(false);
+
+    let dialed = tokio::select! {
+        _ = server.accept() => true,
+        () = register_smb_volume(
+            "127.0.0.1",
+            "setting-off",
+            "/Volumes/setting-off",
+            None,
+            None,
+            port,
+            FallbackNotice::Announce,
+        ) => false,
+    };
+
+    set_direct_smb_enabled(was_on);
+    assert!(!dialed, "the setting is off, so nothing may reach the server");
+}
+
+/// Switched off, the setting only stopped NEW sessions: a share that was already direct stayed
+/// so, and reconnected directly after every sleep. The flip hands each one back to its OS mount,
+/// superseded so a copy on it finishes. An in-app-only share has no mount to go back to and stays.
+#[tokio::test]
+async fn switching_the_setting_off_hands_every_direct_share_back() {
+    use crate::file_system::set_direct_smb_enabled;
+    use crate::file_system::volume::{BackendKind, ConnectionState};
+    use crate::network::smb_direct_switch::set_direct_connections_enabled;
+    use std::sync::atomic::Ordering;
+
+    let manager = crate::file_system::volume::manager::get_volume_manager();
+    let shares = [
+        (
+            "test-setting-off-up",
+            "/Volumes/setting-off-up",
+            ConnectionState::Direct,
+        ),
+        // Asleep: left alone, its own reconnect would open a direct session again.
+        (
+            "test-setting-off-asleep",
+            "/Volumes/setting-off-asleep",
+            ConnectionState::Disconnected,
+        ),
+    ];
+    let mut hooks = Vec::new();
+    for (id, root, state) in shares {
+        let (volume, hook) = tracking::TrackingVolume::create_at(root, Some(state));
+        manager.register(&test_volume_id(id), volume);
+        hooks.push(hook);
+        // Every real session was opened under this lock.
+        drop(lock_volume_upgrade(id).await);
+    }
+    let in_app = "test-setting-off-in-app";
+    let (volume, in_app_hooks) =
+        tracking::TrackingVolume::create_at("smb-in-app://nas:445/data", Some(ConnectionState::Direct));
+    manager.register(&test_volume_id(in_app), volume);
+    drop(lock_volume_upgrade(in_app).await);
+
+    set_direct_smb_enabled(true);
+    set_direct_connections_enabled(false);
+    let kind_of = |id: &str| manager.get(id).map(|v| v.backend_kind());
+    crate::test_support::wait_until_async(Duration::from_secs(5), "both shares go back to their OS mount", || {
+        shares.iter().all(|(id, ..)| kind_of(id) == Some(BackendKind::Local))
+    })
+    .await;
+    let in_app_kind = kind_of(in_app);
+    let in_app_returned = return_to_os_mount(in_app).await;
+
+    set_direct_smb_enabled(true);
+    for id in shares.iter().map(|(id, ..)| *id).chain([in_app]) {
+        manager.unregister(id);
+    }
+    for hook in &hooks {
+        assert!(hook.superseded.load(Ordering::Relaxed), "the session is superseded");
+        assert!(!hook.unmounted.load(Ordering::Relaxed), "and never cut");
+    }
+    assert_eq!(in_app_kind, Some(BackendKind::Smb));
+    assert!(!in_app_returned, "there's no OS mount to hand it back to");
+    assert!(!in_app_hooks.superseded.load(Ordering::Relaxed));
+}
+
 // ── The per-share "Use Cmdr's fast direct connection" switch ──────────────────
 
 /// A share the user switched off never gets a session nobody asked for: the auto
@@ -797,7 +895,7 @@ async fn the_auto_upgrade_path_leaves_a_switched_off_share_on_the_os_mount() {
     );
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
+            .get(volume_id.as_str())
             .is_none(),
         "nothing may be registered for a share that stays on the OS mount"
     );
@@ -814,7 +912,7 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     let volume_id = "test-return-to-os-mount-direct";
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let (direct, hooks) = tracking::TrackingVolume::create_at("/Volumes/back-to-os", Some(ConnectionState::Direct));
-    manager.register(volume_id, std::sync::Arc::clone(&direct));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
     let returned = return_to_os_mount(volume_id).await;
 
@@ -836,7 +934,7 @@ async fn a_share_already_on_the_os_mount_is_left_alone() {
     let volume_id = "test-return-to-os-mount-already";
     let manager = crate::file_system::volume::manager::get_volume_manager();
     let (os_mount, _) = tracking::TrackingVolume::create_at("/Volumes/already-os", None);
-    manager.register(volume_id, std::sync::Arc::clone(&os_mount));
+    manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&os_mount));
 
     let returned = return_to_os_mount(volume_id).await;
 
@@ -950,7 +1048,9 @@ async fn smb_integration_an_in_app_only_connect_lists_through_its_synthetic_root
     );
 
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    let volume = manager.get(&volume_id).expect("the in-app volume is registered");
+    let volume = manager
+        .get(volume_id.as_str())
+        .expect("the in-app volume is registered");
     assert_eq!(volume.backend_kind(), BackendKind::Smb);
     assert_eq!(volume.root().wire(), root);
     assert!(
@@ -968,10 +1068,10 @@ async fn smb_integration_an_in_app_only_connect_lists_through_its_synthetic_root
     );
 
     assert!(
-        crate::network::smb_in_app_only::disconnect_volume(&volume_id).await,
+        crate::network::smb_in_app_only::disconnect_volume(volume_id.as_str()).await,
         "disconnect drops the in-app session"
     );
-    assert!(manager.get(&volume_id).is_none(), "and unregisters it");
+    assert!(manager.get(volume_id.as_str()).is_none(), "and unregisters it");
 }
 
 /// A guest the share turns away answers `AuthRequired` in-app-only too (the
@@ -993,7 +1093,7 @@ async fn smb_integration_an_in_app_only_guest_refusal_asks_for_sign_in() {
     );
     assert!(
         crate::file_system::volume::manager::get_volume_manager()
-            .get(&volume_id)
+            .get(volume_id.as_str())
             .is_none(),
         "a refused in-app dial registers nothing"
     );

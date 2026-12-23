@@ -7,9 +7,9 @@ use super::state::{ConnectionState, RanOn, SessionGeneration};
 use super::transfer_session::{Member, TransferHold};
 use super::{SmbConnectionParams, SmbVolume, SmbVolumeInner};
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::credentials::StoredCredentials;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use log::{debug, warn};
 use smb2::SmbClient;
 use smb2::client::tree::Tree;
@@ -443,12 +443,12 @@ pub(super) async fn refresh_remembered_credentials(
 /// refused for its signature, or a negotiation the server didn't confirm (#931). The error funnel
 /// (`SmbVolumeInner::note_smb_error`) and a failed reconnect call it for every smb2 error; the
 /// host coalesces repeats. Read by kind, ❌ never the message.
-pub(super) fn report_security_refusal(host: &VolumeHost, volume_id: &str, err: &smb2::Error) {
+pub(super) fn report_security_refusal(host: &VolumeHost, volume_id: &VolumeId, err: &smb2::Error) {
     use cmdr_fs::volume::host::events::SecurityRefusal;
     let refusal = match err.kind() {
         smb2::ErrorKind::SignatureInvalid => SecurityRefusal::ReplySignatureInvalid,
         smb2::ErrorKind::NegotiateValidationFailed => SecurityRefusal::NegotiationInvalid,
         _ => return,
     };
-    host.events().security_refusal(volume_id, refusal);
+    host.events().security_refusal(volume_id.as_str(), refusal);
 }

@@ -187,7 +187,8 @@
       "command-line tools",
       "the tool is installed",
       "disk tool",
-      "backup tool"
+      "backup tool",
+      "archive tools"
     ],
     "sense": "A function the AI can call (list a folder, search), and its status lines."
   },
@@ -2600,6 +2601,10 @@
         "key": "fileExplorer.columns.movedAnnouncement",
         "why": "Reordering a list column, not relocating files"
       },
+      {
+        "key": "errors.write.noOverwriteGuard.suggestion",
+        "why": "MOVE is the name of a WebDAV request, kept in English"
+      },
       "move down",
       "move to a new computer",
       "moving to a new mac",
@@ -2721,7 +2726,14 @@
     "distinct": ["new-folder", "create"],
     "en": "New file",
     "match": ["new file", "create file", "create new file"],
-    "notMatch": ["your new file", "complete new"],
+    "notMatch": [
+      "your new file",
+      "complete new",
+      {
+        "key": "errors.write.noOverwriteGuard.message",
+        "why": "any file that arrives by a copy, not the command"
+      }
+    ],
     "sense": "The command that creates an empty file."
   },
   "new-folder": {
@@ -2892,6 +2904,12 @@
     "distinct": ["replace", "skip", "merge"],
     "en": "overwrite",
     "match": ["overwrite", "overwrites", "overwriting", "overwritten"],
+    "notMatch": [
+      {
+        "key": "errors.write.noOverwriteGuard.suggestion",
+        "why": "Overwrite is the name of an HTTP header, kept in English"
+      }
+    ],
     "sense": "Replacing an existing file at the destination with the incoming one."
   },
   "owner": {
@@ -5005,5 +5023,11 @@
     "match": ["differences", "first difference"],
     "sense": "What sets two compared files or folders apart, as the compare window, folder sync, and the File already exists prompt show it (Show differences, First difference). The noun, not the adjective different.",
     "distinct": ["diff-change"]
+  },
+  "alternate-data-stream": {
+    "en": "alternate data stream",
+    "match": ["alternate data stream", "alternate data streams"],
+    "sense": "Data an app keeps beside a file's own bytes on a Windows (NTFS) drive, hidden from Explorer. FAT and exFAT drives can't hold any.",
+    "distinct": ["attribute", "metadata"]
   }
 }

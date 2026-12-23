@@ -116,7 +116,7 @@ where
         pinned: true,
         last_connected_at: "2026-09-17T00:00:00Z".to_string(),
     });
-    let answer = body(cmdr_fs::volume::sftp_volume_id(host, port, username)).await;
+    let answer = body(cmdr_fs::volume::sftp_volume_id(host, port, username).into_unswept()).await;
     // The store is process-global, so this cell cleans up after itself.
     sftp_known_servers::forget(host, port, username);
     answer
@@ -345,16 +345,17 @@ fn a_drive_whose_root_left_the_mount_table_is_already_ejected() {
     // Its eject landed a moment ago and the row still lingers in the
     // switcher: a click there must not reach `resolve_is_ejectable`, which
     // answers "not ejectable" for a path that's gone.
-    let drive = cmdr_fs::volume::local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup");
+    let drive = cmdr_fs::volume::local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup")
+        .into_unswept();
     assert!(is_already_unmounted(&drive, || false));
 
-    let share = cmdr_fs::volume::smb_volume_id("testnas", 445, "public");
+    let share = cmdr_fs::volume::smb_volume_id("testnas", 445, "public").into_unswept();
     assert!(is_already_unmounted(&share, || false));
 }
 
 #[test]
 fn a_drive_still_in_the_mount_table_is_not_already_ejected() {
-    let drive = cmdr_fs::volume::local_volume_id(None, "/Volumes/NO NAME");
+    let drive = cmdr_fs::volume::local_volume_id(None, "/Volumes/NO NAME").into_unswept();
     assert!(!is_already_unmounted(&drive, || true));
 }
 

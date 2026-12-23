@@ -20,12 +20,13 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, RollbackStat
 use cmdr_operation_log::writer::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter};
 
 /// A finished rename of `items` on volume `v`, journaled through `writer`.
-fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<JournalItem>) {
+pub(super) fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<JournalItem>) {
     let n = items.len() as u64;
     writer
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind: OpKind::Rename,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("v".to_string()),
             dest_volume_id: Some("v".to_string()),

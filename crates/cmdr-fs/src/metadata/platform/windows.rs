@@ -60,19 +60,10 @@ pub(crate) fn carries_xattr(_name: &OsString) -> bool {
     false
 }
 
-pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
-
-pub(crate) fn local_xattrs(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn local_xattr_names(_file: &File) -> Vec<Xattr> {
-    Vec::new()
-}
-
-pub(crate) fn xattrs_at(_path: &Path) -> Vec<Xattr> {
-    Vec::new()
-}
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, measure_fork, read_fork_at, stream_fork};
+pub(crate) use super::no_xattr_reads::{
+    list_xattrs, list_xattrs_at, local_xattr_names, local_xattrs, read_xattr, read_xattr_at, xattrs_at,
+};
 
 /// The Mark of the Web ([`MARK_OF_THE_WEB_XATTR`]) goes on a staged FILE as its
 /// `Zone.Identifier` stream, as Explorer's "Extract all" marks what it pulls out of a
@@ -97,19 +88,14 @@ pub(crate) fn write_xattrs(item: StagedItem<'_>, xattrs: &[Xattr]) -> ClassOutco
     }
 }
 
-/// `FILE_NAMED_STREAMS`: the volume keeps alternate data streams (NTFS, ReFS; not FAT or
-/// exFAT). `winnt.h`'s value; `windows-sys` files it under a feature this crate doesn't need.
-const FILE_NAMED_STREAMS: u32 = 0x0004_0000;
-
 /// Writes `value` as the `Zone.Identifier` stream of the open `file`, through the file's
 /// own final path. `NotApplicable` on a volume without streams.
 fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
     use std::os::windows::io::AsRawHandle as _;
-    let handle = file.as_raw_handle();
-    if !volume_keeps_streams(handle) {
+    if crate::extra_streams::volume_of_open_keeps_extra_streams(file) != Some(true) {
         return ClassOutcome::NotApplicable;
     }
-    let Some(path) = final_path_of(handle) else {
+    let Some(path) = final_path_of(file.as_raw_handle()) else {
         return ClassOutcome::Refused;
     };
     let mut stream = path.into_os_string();
@@ -126,26 +112,6 @@ fn write_mark_of_the_web(file: &File, value: &[u8]) -> ClassOutcome {
             ClassOutcome::Refused
         }
     }
-}
-
-fn volume_keeps_streams(handle: std::os::windows::io::RawHandle) -> bool {
-    use windows_sys::Win32::Storage::FileSystem::GetVolumeInformationByHandleW;
-    let mut flags: u32 = 0;
-    // SAFETY: `handle` is the live handle of the open `File` the caller borrows; every
-    // buffer argument is null with a zero length, and `flags` is a live out-param.
-    let ok = unsafe {
-        GetVolumeInformationByHandleW(
-            handle,
-            std::ptr::null_mut(),
-            0,
-            std::ptr::null_mut(),
-            std::ptr::null_mut(),
-            &raw mut flags,
-            std::ptr::null_mut(),
-            0,
-        )
-    };
-    ok != 0 && flags & FILE_NAMED_STREAMS != 0
 }
 
 /// The open file's path, verbatim (`\\?\C:\…`), so past `MAX_PATH` too.
@@ -334,11 +300,9 @@ pub(crate) fn set_dates(item: StagedItem<'_>, created: Option<SystemTime>, times
         StagedItem::Path(path) => (path, FILE_FLAG_BACKUP_SEMANTICS),
         StagedItem::Link(path) => (path, FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT),
     };
-    OpenOptions::new()
-        .access_mode(FILE_WRITE_ATTRIBUTES)
-        .custom_flags(flags)
-        .open(path)?
-        .set_times(file_times)
+    let mut options = OpenOptions::new();
+    options.access_mode(FILE_WRITE_ATTRIBUTES).custom_flags(flags);
+    crate::disk::open_with(&options, path)?.set_times(file_times)
 }
 
 /// `ERROR_NOT_SUPPORTED` means the destination can't hold the class at all.
@@ -354,7 +318,7 @@ mod tests;
 /// mode and no user flag here. A link is any name-surrogate reparse point (a symlink or a
 /// junction), as `std` and the listing read it; a OneDrive placeholder is a file.
 pub(crate) fn read_attributes(path: &Path) -> std::io::Result<AttributeState> {
-    let meta = std::fs::symlink_metadata(path)?;
+    let meta = crate::disk::symlink_metadata(path)?;
     Ok(AttributeState {
         mode: None,
         flags: UserFlags::NONE,

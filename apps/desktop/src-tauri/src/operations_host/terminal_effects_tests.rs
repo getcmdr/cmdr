@@ -98,6 +98,8 @@ fn complete_event(operation_id: &str, operation_type: WriteOperationType) -> Wri
         locked_kept: None,
         already_gone: None,
         attribute_skips: None,
+        left_out: None,
+        skip_reasons: Vec::new(),
     }
 }
 

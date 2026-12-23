@@ -147,8 +147,8 @@ fn mtp_volume_id_for_path(path: &str) -> Option<VolumeId> {
     let without_scheme = path.strip_prefix("mtp://")?;
     let mut parts = without_scheme.splitn(3, '/');
     let device_id = parts.next().filter(|s| !s.is_empty())?;
-    let storage = parts.next().filter(|s| s.parse::<u32>().is_ok())?;
-    Some(format!("{device_id}:{storage}"))
+    let storage_id = parts.next()?.parse::<u32>().ok()?;
+    Some(cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id).into_unswept())
 }
 
 /// Map an `adb://<serial>[/…]` path to that phone's volume id, or `None` for any
@@ -160,7 +160,7 @@ fn mtp_volume_id_for_path(path: &str) -> Option<VolumeId> {
 /// volume and keeps the index), and a registry match would send its paths to
 /// `root` the moment the cable came out.
 fn adb_volume_id_for_path(path: &str) -> Option<VolumeId> {
-    cmdr_fs::volume::adb_serial_of_path(path).map(cmdr_fs::volume::adb_volume_id)
+    cmdr_fs::volume::adb_serial_of_path(path).map(|serial| cmdr_fs::volume::adb_volume_id(serial).into_unswept())
 }
 
 /// Strip an `adb://<serial>[/…]` path to the device path the phone's index stores
@@ -173,7 +173,7 @@ fn adb_volume_id_for_path(path: &str) -> Option<VolumeId> {
 /// the shared mount-root one, against the root `adb_app_root` mints.
 fn adb_index_relative_path(volume_id: &str, abs_path: &str) -> Option<String> {
     let serial = cmdr_fs::volume::adb_serial_of_path(abs_path)?;
-    if cmdr_fs::volume::adb_volume_id(serial) != volume_id {
+    if cmdr_fs::volume::adb_volume_id(serial).into_unswept() != volume_id {
         return None;
     }
     crate::indexing::transports::smb::watch::index_relative_path(&cmdr_fs::volume::adb_app_root(serial), abs_path)
@@ -440,7 +440,7 @@ mod tests {
     fn index_read_path_routes_adb() {
         use cmdr_fs::volume::{adb_app_root, adb_volume_id};
 
-        let vid = adb_volume_id("R58M1");
+        let vid = adb_volume_id("R58M1").into_unswept();
         assert_eq!(
             index_read_path_pure(&vid, &adb_app_root("R58M1"), None),
             Some("/".to_string()),
@@ -476,12 +476,12 @@ mod tests {
         use cmdr_fs::volume::{adb_app_root, adb_volume_id};
 
         let _serialized = crate::indexing::handle::test_lock();
-        let phone = adb_volume_id("R58M1");
+        let phone = adb_volume_id("R58M1").into_unswept();
         assert_eq!(volume_id_for_local_path(&adb_app_root("R58M1")), phone);
         assert_eq!(volume_id_for_local_path("adb://R58M1/sdcard/DCIM"), phone);
         assert_eq!(
             volume_id_for_local_path("adb://192.168.1.5:5555/sdcard"),
-            adb_volume_id("192.168.1.5:5555"),
+            adb_volume_id("192.168.1.5:5555").into_unswept(),
             "a wireless phone's serial carries its port",
         );
         assert_ne!(volume_id_for_local_path("adb://OTHER/sdcard"), phone);
@@ -502,7 +502,7 @@ mod tests {
         use cmdr_fs::volume::{sftp_app_root, sftp_volume_id, webdav_app_root, webdav_volume_id};
 
         let _serialized = crate::indexing::handle::test_lock();
-        let sftp = sftp_volume_id("testnas.local", 22, "test_user_1");
+        let sftp = sftp_volume_id("testnas.local", 22, "test_user_1").into_unswept();
         assert_eq!(
             volume_id_for_local_path(&sftp_app_root("testnas.local", 22, "test_user_1")),
             sftp
@@ -534,7 +534,7 @@ mod tests {
                 "{}/dav/x",
                 webdav_app_root("cloud.example", 443, "test_user_1")
             )),
-            webdav_volume_id("cloud.example", 443, "test_user_1"),
+            webdav_volume_id("cloud.example", 443, "test_user_1").into_unswept(),
         );
         for nobodys in [
             "sftp://",
@@ -630,6 +630,11 @@ mod tests {
         // Non-MTP and malformed paths don't resolve.
         assert_eq!(mtp_volume_id_for_path("/Users/me"), None);
         assert_eq!(mtp_volume_id_for_path("mtp://mtp-PIXEL7/not-numeric/x"), None);
+        // One storage has one id, the one it registers under, however the number is written.
+        assert_eq!(
+            mtp_volume_id_for_path("mtp://mtp-PIXEL7/065537/x"),
+            Some("mtp-PIXEL7:65537".to_string())
+        );
         assert_eq!(mtp_volume_id_for_path("mtp://"), None);
     }
 }

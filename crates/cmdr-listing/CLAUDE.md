@@ -9,12 +9,12 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
   **host/** (the seams, see `src/host/CLAUDE.md`), **testing/** (fixtures).
 - Read: **streaming.rs**, **stall.rs**, **pipeline.rs**, **reread.rs**, **read_generation.rs**, **patch_log.rs** +
   **settle.rs** (patches during a re-read), **refresh.rs**, **foreign_path.rs**. Cache: **cached_listing.rs**,
-  **caching.rs** (lookups, change intake), **mutate.rs**, **authoritative.rs**, **operations.rs**, **lookup_error.rs**
-  (a leaf: every area returns it). Rows: **visible_rows.rs**, **selection_remap.rs** (a selection across a re-sort or
-  hidden toggle), **path_index.rs**, **quick_filter.rs**, **diff.rs**, **diff_emitter.rs**. Deferred facts:
-  **fact_sweep.rs** (the Finder tag sweep, and the holds that keep a Tags-sorted pane in Loading until it settles).
-  Sort: **sorting.rs**, **search_rows.rs** (a results pane's order) (names collate through `cmdr-collation`; the
-  vocabulary is `cmdr-sort`'s, re-exported).
+  **caching.rs** (lookups, change intake), **mutate.rs**, **look_alike.rs**, **authoritative.rs**, **operations.rs**,
+  **lookup_error.rs** (a leaf: every area returns it). Rows: **visible_rows.rs**, **selection_remap.rs** (a selection
+  across a re-sort or hidden toggle), **path_index.rs**, **quick_filter.rs**, **diff.rs**, **diff_emitter.rs**. Deferred
+  facts: **fact_sweep.rs** (the Finder tag sweep, and the holds that keep a Tags-sorted pane in Loading until it
+  settles). Sort: **sorting.rs**, **search_rows.rs** (a results pane's order) (names collate through `cmdr-collation`;
+  the vocabulary is `cmdr-sort`'s, re-exported).
 
 ## Must-knows
 
@@ -33,13 +33,15 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
 - **No full re-read lands after a newer one** (§ "Read generations"). A read starts through `start_read`, every patch
   helper calls `note_patch`, and a landing's `Recheck` goes to `settle_patches`, or a burst drops files (#1342).
   Overlays fold in only through `Prepared`, and observers hear a close AFTER the cache removal.
-- ❌ **Never abort a read**: cancel detaches (an abort wedges an MTP phone), and a stall reports and keeps waiting.
+- ❌ **Never abort a read** (it wedges an MTP phone): cancel detaches, a stall keeps waiting.
 - **ONE comparator**, `entry_comparator`; a sort change bumps the frontend's `cacheGeneration`. Names collate through
   `cmdr-collation`, whose must-knows apply here (`crates/cmdr-collation/CLAUDE.md`).
 - **A listing stores the REQUESTED column; only `CachedListing::effective()` feeds a comparator.** A date the volume
   doesn't record sorts by Modified (`EffectiveSort::resolve`), ❌ never written back as the request. `DETAILS.md` §
   "Requested and effective sort".
 - **A listing's path is a `ListingPath`** from `ListingPath::on_volume`; ❌ never compare a raw path to it (MTP).
+- **Merge a row in the other Unicode form only on `proves_one_file`**, else re-read: a guess hides files on SMB.
+  `DETAILS.md` § "One name in two Unicode forms".
 - **Only a pane open, a Finder drop/paste, or Ask Cmdr's live `list_dir` resolves a foreign spelling**, ❌ never a
   walker, scan, or refresh.
 - **The orphan reaper keys on `last_accessed_ms`**, which index-size writes never bump.
@@ -48,5 +50,4 @@ Tauri-free; Cmdr hosts it from `apps/desktop/src-tauri/src/listing_host/`.
 - **No tag I/O unless a pane wants tags** (`ListingWants`, or a Tags sort). The sweep, the first-load hold, and a
   re-sort to Tags share ONE chunk loop (`fact_sweep.rs`); ❌ never a second. `DETAILS.md` § "Finder tags".
 
-Data flow, decisions, the capped surface, and every rule's why: `DETAILS.md`. Read it before any non-trivial work here:
-editing, planning, reorganizing, or advising.
+Data flow, decisions, the capped surface, and every rule's why: `DETAILS.md`. Read it before any non-trivial work here.

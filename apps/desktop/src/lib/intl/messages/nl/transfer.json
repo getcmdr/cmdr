@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {bestand} other {bestanden}} naar de prullenbak verplaatst} other {{countText} {count, plural, one {bestand} other {bestanden}} naar de prullenmand verplaatst}}",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenbak verplaatst} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} naar de prullenmand verplaatst}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {{phrase} naar de prullenbak verplaatst} other {{phrase} naar de prullenmand verplaatst}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Verwijderen voltooid: {countText} {count, plural, one {bestand} other {bestanden}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{countText} {count, plural, one {bestand} other {bestanden}} gecomprimeerd.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {onderdeel zit} other {onderdelen zitten}} niet in het archief: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {nog {countText}} other {nog {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr neemt geen links op in archieven.} special {Cmdr neemt geen speciale bestanden op in archieven.} other {Cmdr neemt geen links of speciale bestanden op in archieven.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {bestand} other {bestanden}} en {foldersText} {folders, plural, one {map} other {mappen}}} foldersOnly {{foldersText} {folders, plural, one {map} other {mappen}}} other {{filesText} {files, plural, one {bestand} other {bestanden}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: Cmdr kon niet bepalen of {count, plural, one {het onderdeel tijdens het verplaatsen gewijzigd is} other {de onderdelen tijdens het verplaatsen gewijzigd zijn}}.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {Aan {countText} onderdeel is iets gewijzigd sinds je beoordeling.} other {Aan {countText} onderdelen is iets gewijzigd sinds je beoordeling.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr kon {countText} onderdeel niet controleren.} other {Cmdr kon {countText} onderdelen niet controleren.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {In {countText} map staan nog onderdelen.} other {In {countText} mappen staan nog onderdelen.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een naam die de bestemming niet kan opslaan.} other {{countText} onderdelen overgeslagen vanwege namen die de bestemming niet kan opslaan.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een symbolische koppeling of een speciaal bestand zonder inhoud om te kopiëren.} other {{countText} onderdelen overgeslagen vanwege symbolische koppelingen of speciale bestanden zonder inhoud om te kopiëren.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een verbroken symbolische koppeling.} other {{countText} onderdelen overgeslagen vanwege verbroken symbolische koppelingen.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "aanmaakdatums",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "datums van mappen",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "extra gegevens van andere apps (alternatieve gegevensstromen)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

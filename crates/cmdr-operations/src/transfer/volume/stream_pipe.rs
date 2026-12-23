@@ -15,6 +15,7 @@ use std::time::Duration;
 
 use super::super::super::host::AnnouncedOnVolume;
 use super::super::super::state::WriteOperationState;
+use super::super::super::types::SkipCause;
 use super::super::retry;
 use super::super::staged_write::{CutOffLanding, StagedWrite, WriteStaging, announce_app_on};
 use super::super::transfer_driver::FileProgress;
@@ -22,7 +23,8 @@ use super::super::transfer_probe::{TaskPhase, note_task_retry, set_task_phase};
 use super::super::volume_outage::{
     self, LostConnection, OutageEnd, OutageFailure, StartedOn, lost_connection, wait_after_failure,
 };
-use super::piped_file::PipedFile;
+use super::link_carry;
+use super::piped_file::{PipedFile, listed_date};
 use super::preflight::SourceFileFacts;
 use super::sequential_batch::SequentialBatch;
 use super::server_side_copy::{ServerSideCopy, try_server_side_copy};
@@ -31,7 +33,7 @@ use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_tex
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 #[path = "stream_pipe_steps.rs"]
 mod steps;
@@ -197,6 +199,9 @@ pub(super) async fn stream_pipe_source(
     // that land in ~/Downloads.
     let announced_dest = announce_app_on(state.scope().host(), &**dest_volume, dest_app);
 
+    let listed_at = source_facts.listed_dates.modified_at;
+    let listed_at = listed_date(state, &**source_volume, source_app, listed_at, &**dest_volume).await;
+
     // The server can copy for itself: the bytes never leave it. A pure
     // optimization, so anything short of a clean success falls through to the
     // streaming runner below rather than failing the file, and a landing the
@@ -217,7 +222,7 @@ pub(super) async fn stream_pipe_source(
             // Landed, so a ` (N)` placeholder at the name is filled, not ours to take back.
             state.claimed_names.release_placeholder(dest_app);
             state.placed.note_app(dest_app);
-            return Ok(piped);
+            return Ok(piped.or_listed_at(listed_at));
         }
         ServerSideCopy::Streams => None,
         ServerSideCopy::LandingCutOff {
@@ -245,7 +250,6 @@ pub(super) async fn stream_pipe_source(
         state,
         on_file_progress,
         staging,
-        writing_at_the_final_name: false,
         attempt: 1,
         outages: 0,
         unanswered_create: None,
@@ -253,8 +257,11 @@ pub(super) async fn stream_pipe_source(
         write_to_continue: None,
         measured: None,
         measures_first: false,
+        source_modified: None,
     };
-    run.run_to_the_end(fault).await
+    run.run_to_the_end(fault)
+        .await
+        .map(|piped| piped.or_listed_at(listed_at))
 }
 
 /// Lands a symlink at `dest_path`, holding `target` verbatim: the target is
@@ -267,7 +274,7 @@ pub(super) async fn stream_pipe_source(
 ///
 /// A destination that turns out not to hold this link (`NotSupported`: a target
 /// the protocol can't carry) answers `NoContent`, the typed "one skipped item"
-/// the callers already count (`refused_item.rs::has_no_content`).
+/// the callers already count (`refused_item.rs::no_content_reason`).
 pub(super) async fn land_link(
     source_volume: &Arc<dyn Volume>,
     source_app: &AppPath,
@@ -294,7 +301,6 @@ pub(super) async fn land_link(
         state,
         on_file_progress: &no_progress,
         staging,
-        writing_at_the_final_name: false,
         attempt: 1,
         outages: 0,
         unanswered_create: None,
@@ -302,6 +308,7 @@ pub(super) async fn land_link(
         write_to_continue: None,
         measured: None,
         measures_first: false,
+        source_modified: None,
     };
     match run.run_to_the_end(None).await {
         Ok(_) => Ok(()),
@@ -346,18 +353,17 @@ struct FileRun<'a> {
     /// The staging the caller asked for, until a destination that can't land a
     /// staged write sends the file back to be written at its final name.
     ///
-    /// A destination that can't rename can't stage. No production backend is
-    /// in that position (Local, SMB, and MTP all rename), but a minimal `Volume`
-    /// impl must stay usable as a copy destination, so a `NotSupported` landing
-    /// re-runs the file unstaged (`WriteStaging::Unstaged`) instead of failing.
-    /// ❌ Never a swap: an unstaged write over the original would replace it
-    /// before the new bytes are whole, so a swap's `NotSupported` fails the file.
+    /// A destination that can't rename can't stage: a WebDAV server that answers
+    /// `MOVE` with 501, or a minimal `Volume` impl, which must stay usable as a copy
+    /// destination. So a `NotSupported` landing on a name nobody claimed re-runs the
+    /// file as `WriteStaging::SingleShot(ExpectedFree)` instead of failing. ❗ That
+    /// asks for [`WriteMode::CreateNew`](cmdr_fs::volume::WriteMode::CreateNew):
+    /// the name was free when the copy looked, a whole upload ago, and a write
+    /// that may replace would take a file someone saved there since, or delete it
+    /// as "our partial". ❌ Never a swap: an unstaged write over the original would
+    /// replace it before the new bytes are whole, so a swap's `NotSupported` fails
+    /// the file.
     staging: WriteStaging,
-    /// Set once that fallback happened. From then on a failed attempt's partial
-    /// sits AT the final name and is ours, so the terminal failure removes it
-    /// here: the driver only knows the staging it asked for, and nothing else
-    /// ever cleans a final name.
-    writing_at_the_final_name: bool,
     /// Which attempt at THIS file we're on, 1-based. A transport blip
     /// (`VolumeError::transport_fault`) runs the file again from its first byte
     /// on a fresh source stream and a fresh staging temp, up to
@@ -396,6 +402,9 @@ struct FileRun<'a> {
     /// then, which is what keeps the resend from looping
     /// (`retry::resends_measured`).
     measures_first: bool,
+    /// When the source was last modified, by the latest open's stream
+    /// ([`PipedFile::source_modified`]). A write carried on reads that same version.
+    source_modified: Option<u64>,
 }
 
 /// A cut-off landing, with what its file's landed tail still needs.
@@ -412,7 +421,7 @@ enum Stop {
     /// fault carries its step's whole state, and only a failure pays for that.
     Faulted(Box<Fault>),
     /// Run the file again from its first checkpoint, with no wait: a retry
-    /// after its backoff, or the unstaged fallback.
+    /// after its backoff, or the fallback to the final name.
     RunAgain,
     /// The file failed for good.
     Over(PathedVolumeError),
@@ -497,7 +506,7 @@ impl FileRun<'_> {
     /// One pass over the checkpoints, in order. `Ok` is the landed file.
     async fn checkpoints(&mut self) -> Result<PipedFile, Stop> {
         if let Some(bytes) = self.settle_unanswered_create().await? {
-            return Ok(PipedFile::unreported(bytes));
+            return Ok(PipedFile::unreported(bytes, self.source_modified));
         }
         if let Some(piped) = self.resume_landing().await? {
             return Ok(piped);
@@ -543,6 +552,13 @@ impl FileRun<'_> {
                     ControlFlow::Continue(())
                 }
                 OutageEnd::Cancelled => ControlFlow::Break(Err(volume_outage::cancelled()).at_source(self.source_app)),
+                // A link whose target is gone has no contents to copy: the typed
+                // skip, ❌ never the end of the transfer (#2287).
+                OutageEnd::NotWaitable if self.leads_nowhere(&error).await => {
+                    let link = failed_path_text(self.source_app);
+                    self.state.skips.record(link.clone(), SkipCause::Link);
+                    ControlFlow::Break(Err(link_carry::leads_nowhere(self.source_app, link)))
+                }
                 OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable => {
                     ControlFlow::Break(Err(PathedVolumeError::new(PathRole::Source, self.source_app, error)
                         .with_lost_connection(connection_lost)))
@@ -628,6 +644,18 @@ impl FileRun<'_> {
         }
     }
 
+    /// Whether an open that failed with `error` met a link whose target is GONE:
+    /// nothing is there, while the link itself still stands. A source that vanished
+    /// has no link left either, and a target that won't open (no permission, a lost
+    /// connection) never answers `NotFound`, so both stay failures.
+    async fn leads_nowhere(&self, error: &VolumeError) -> bool {
+        let gone = matches!(error, VolumeError::NotFound(_));
+        gone && matches!(
+            self.source_volume.entry_kind(self.source_app).await,
+            Ok(EntryKind::Symlink)
+        )
+    }
+
     /// A cut-off landing whose wait ended without the destination: settled by
     /// the refusal rules (`CutOffLanding::give_up`), and reported as the stop
     /// when the work `stopped`, else as the failure, carrying the server
@@ -647,7 +675,11 @@ impl FileRun<'_> {
         set_task_phase(TaskPhase::Finalizing);
         match cut_off.give_up(self.dest_volume).await {
             Ok(()) => ControlFlow::Break(Ok(self
-                .landed(PipedFile::unreported(bytes), lost_metadata, &after_landing)
+                .landed(
+                    PipedFile::unreported(bytes, self.source_modified),
+                    lost_metadata,
+                    &after_landing,
+                )
                 .await)),
             Err(_) if stopped => ControlFlow::Break(Err(volume_outage::cancelled()).at_destination(self.dest_app)),
             Err(failure) => ControlFlow::Break(Err(
@@ -724,7 +756,6 @@ impl FileRun<'_> {
         // The staged bytes are a partial (a mid-stream failure, or the cancel
         // the backend turned into `Cancelled`); drop them.
         staged.abandon(dest_volume).await;
-        remove_unstaged_partial(self.writing_at_the_final_name, dest_volume, dest_path).await;
         // A cancel landed while an attempt was failing on something we WOULD
         // have run again. The cancel is the reason this file stops here, so
         // report it as one: the post-loop keys `write-cancelled` off a
@@ -764,22 +795,5 @@ impl FileRun<'_> {
                 false
             }
         }
-    }
-}
-
-/// Removes the partial a failed write left AT its final name, which happens only
-/// after a destination that can't land a staged write sent the file back to be
-/// written there unstaged. Best-effort: the write's own error is the one to
-/// report.
-async fn remove_unstaged_partial(writing_at_the_final_name: bool, dest_volume: &Arc<dyn Volume>, dest_app: &AppPath) {
-    if !writing_at_the_final_name {
-        return;
-    }
-    if let Err(e) = dest_volume.delete(dest_app).await {
-        log::debug!(
-            target: "copy",
-            "stream_pipe_file: couldn't remove the unstaged partial {}: {e}",
-            LogPrivate::file_path(dest_app), e = LogError(&e)
-        );
     }
 }

@@ -344,16 +344,17 @@ async fn a_big_file_goes_up_in_chunks_and_a_cancelled_one_leaves_nothing() {
     clean(&volume, &dir).await;
 }
 
-/// A source of unknown length goes up through the chunked upload whatever its
-/// size, chunks without a length and no total named, and lands byte-exact with
-/// its dates, ending exactly on a chunk's boundary and past one.
+/// A source of unknown length goes up through the chunked upload once it's past
+/// what is read ahead, chunks without a length and no total named, and lands
+/// byte-exact with its dates, ending exactly on a chunk's boundary and past one.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the Nextcloud WebDAV fixture: apps/desktop/test/webdav-servers/start.sh nextcloud (webdav-fixture-nextcloud)"]
 async fn a_source_of_unknown_length_goes_up_in_chunks_to_its_end() {
     if not_for_your_own_server("the fixture account's uploads home") {
         return;
     }
-    const CHUNK: usize = 1024 * 1024;
+    // v2's floor for a chunk, and past what's read before a request goes out.
+    const CHUNK: usize = 5 * 1024 * 1024;
     let (volume, dir) = nextcloud_with_scratch().await;
     volume.set_upload_chunk_size(CHUNK as u64);
     let modified = UNIX_EPOCH + Duration::from_secs(1_611_909_015);
@@ -391,6 +392,53 @@ async fn a_source_of_unknown_length_goes_up_in_chunks_to_its_end() {
     clean(&volume, &dir).await;
 }
 
+/// The look at a first chunk (`chunked_upload.rs`'s `first_chunk_length`) reads the
+/// length the server stored, an empty one's included, which is what a hand-off
+/// that loses contents leaves behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+#[ignore = "needs the Nextcloud WebDAV fixture: apps/desktop/test/webdav-servers/start.sh nextcloud (webdav-fixture-nextcloud)"]
+async fn the_first_chunks_stored_length_can_be_asked_for() {
+    if not_for_your_own_server("the fixture account's uploads home") {
+        return;
+    }
+    let (volume, dir) = nextcloud_with_scratch().await;
+    let client = volume.clone_client().await.expect(FIXTURE);
+    let uploads = client.chunked_uploads().expect("the probe has to spot the Nextcloud");
+    let target = volume.to_remote_path(&child(&dir, "asked.bin")).expect("a path on it");
+
+    for len in [0, 5 * 1024 * 1024 + 3] {
+        let id = format!("cmdr-asked-{}", uuid::Uuid::new_v4().simple());
+        let begin = |method: &str, url| {
+            client
+                .request(Method::from_bytes(method.as_bytes()).unwrap(), url)
+                .header("Destination", uploads.destination(&target).as_str())
+        };
+        let made = client.send(begin("MKCOL", uploads.session(&id))).await.expect(FIXTURE);
+        assert!(made.status().is_success(), "{}", made.status());
+        assert_eq!(
+            super::chunked_upload::first_chunk_length(&client, uploads, &id).await,
+            None,
+            "nothing is up yet"
+        );
+        let body = Body::wrap_stream(futures_util::stream::iter([Ok::<_, std::io::Error>(
+            fixture_large_bytes(len),
+        )]));
+        let put = client
+            .send(begin("PUT", uploads.chunk(&id, 1)).body(body))
+            .await
+            .expect(FIXTURE);
+        assert!(put.status().is_success(), "{}", put.status());
+
+        let stored = super::chunked_upload::first_chunk_length(&client, uploads, &id).await;
+
+        let dropped = client.send(begin("DELETE", uploads.session(&id))).await.expect(FIXTURE);
+        assert!(dropped.status().is_success(), "{}", dropped.status());
+        assert_eq!(stored, Some(len as u64));
+    }
+
+    clean(&volume, &dir).await;
+}
+
 /// The two that don't end in a file put together from chunks: an empty source
 /// lands as an empty file, and one that fails in its second chunk leaves
 /// neither the target nor its first.
@@ -400,7 +448,8 @@ async fn a_source_of_unknown_length_that_is_empty_or_damaged_ends_honestly() {
     if not_for_your_own_server("the fixture account's uploads home") {
         return;
     }
-    const CHUNK: usize = 1024 * 1024;
+    // v2's floor for a chunk, and past what's read before a request goes out.
+    const CHUNK: usize = 5 * 1024 * 1024;
     let (volume, dir) = nextcloud_with_scratch().await;
     volume.set_upload_chunk_size(CHUNK as u64);
 

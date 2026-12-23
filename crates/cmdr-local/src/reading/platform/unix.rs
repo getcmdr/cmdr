@@ -61,5 +61,6 @@ pub(crate) fn posix_fields(
         group: get_group_name(metadata.gid()),
         flag_hidden,
         listed_flags,
+        node: None,
     }
 }

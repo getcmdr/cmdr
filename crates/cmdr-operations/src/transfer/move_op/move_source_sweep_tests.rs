@@ -19,6 +19,7 @@ use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::CopyScanResult;
+use std::fs;
 
 /// Seeds the scan preview a transfer dialog would have cached for `source`,
 /// listing exactly `files` and `dirs`. Anything else on disk under `source` is
@@ -425,4 +426,85 @@ fn a_skip_while_staging_keeps_the_original() {
         fs::read(second.join("summary.pdf")).unwrap(),
         b"the second one, never staged"
     );
+}
+
+/// #2224: a link back up its own path, on a share the OS mounted, lists as the folder it leads
+/// to. The move leaves it, so the folder holding it stays, everything else goes, and nothing
+/// above the selection moves.
+#[test]
+fn a_hidden_link_back_up_stays_in_the_source_with_the_folder_holding_it() {
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let engine = TestOperations::new();
+        let share = TestDir::new("hidden-loop-move");
+        let album = share.join("album");
+        fs::create_dir_all(album.join("sub")).unwrap();
+        fs::write(share.join("not-selected.txt"), b"stays").unwrap();
+        fs::write(album.join("sub").join("b.txt"), b"bb").unwrap();
+        symlink("..", album.join("up")).unwrap();
+        let _hidden = hide_links_under(&share, ids);
+        let dest = TestDir::new("hidden-loop-move-dest");
+
+        let events = run_preview_backed_move(&engine, &album, &dest, "no-such-preview", "op-hidden-loop");
+
+        assert!(dest.join("album").join("sub").join("b.txt").exists(), "{ids:?}");
+        assert!(!dest.join("album").join("up").exists(), "{ids:?}");
+        assert!(
+            share.join("not-selected.txt").exists(),
+            "{ids:?}: nothing above the selection moves"
+        );
+        assert!(!album.join("sub").exists(), "{ids:?}: what landed left the source");
+        assert!(
+            fs::symlink_metadata(album.join("up")).is_ok(),
+            "{ids:?}: the link stays"
+        );
+        let complete = events.complete.lock_ignore_poison();
+        assert_eq!(complete[0].files_skipped, 1, "{ids:?}");
+        assert!(
+            complete[0].appeared_during_move.is_none(),
+            "{ids:?}: it was there all along"
+        );
+    }
+}
+
+/// #2224: the link itself selected. The mount calls it a folder, and what's in that folder sits
+/// above the selection: a move takes none of it out of the share.
+#[test]
+fn a_selected_hidden_link_back_up_takes_nothing_out_of_the_share() {
+    use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
+    if skip_without_symlinks() {
+        return;
+    }
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let engine = TestOperations::new();
+        let share = TestDir::new("hidden-loop-move-itself");
+        let album = share.join("album");
+        fs::create_dir_all(&album).unwrap();
+        fs::write(share.join("not-selected.txt"), b"stays").unwrap();
+        fs::write(album.join("a.txt"), b"a").unwrap();
+        symlink("..", album.join("up")).unwrap();
+        let _hidden = hide_links_under(&share, ids);
+        let dest = TestDir::new("hidden-loop-move-itself-dest");
+
+        let events = run_preview_backed_move(&engine, &album.join("up"), &dest, "no-such-preview", "op-hidden-itself");
+
+        assert!(
+            share.join("not-selected.txt").exists(),
+            "{ids:?}: nothing was selected but the link"
+        );
+        assert!(album.join("a.txt").exists(), "{ids:?}");
+        assert!(
+            fs::symlink_metadata(album.join("up")).is_ok(),
+            "{ids:?}: the link stays"
+        );
+        assert!(!dest.join("up").exists(), "{ids:?}: nor lands as a folder");
+        assert_eq!(
+            events.complete.lock_ignore_poison()[0].files_skipped,
+            1,
+            "{ids:?}: counted"
+        );
+    }
 }

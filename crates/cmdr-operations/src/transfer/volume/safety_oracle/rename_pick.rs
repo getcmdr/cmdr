@@ -2,7 +2,7 @@
 //! landing it can't predict unjudged (`../DETAILS.md` § "The step oracle").
 
 use super::{leaf, parent};
-use crate::unique_name::{numbered_name, split_sequence};
+use cmdr_fs::numbered_names::{numbered_name, split_sequence};
 
 /// Whether `path`, or a folder it sits under, is a ` (N)` name a Rename of
 /// the clash at `root` could pick (`unique_name.rs`' candidates: a file keeps

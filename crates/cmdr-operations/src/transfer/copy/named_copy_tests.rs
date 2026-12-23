@@ -4,6 +4,7 @@
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
+use std::fs;
 
 fn make_state(engine: &TestOperations) -> Arc<WriteOperationState> {
     Arc::new(engine.new_operation_state(Duration::from_millis(200)))

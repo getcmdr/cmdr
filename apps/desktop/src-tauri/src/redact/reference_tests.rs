@@ -282,21 +282,36 @@ fn report_context_correlates_remote_entities_across_spellings_and_separates_doma
 fn current_name_derived_ids_are_tokenized_only_at_the_diagnostic_boundary() {
     let mtp = mtp_ids::device_id_for(Some("Pixel 8 / Client Nimbus"), 0);
     let cases = [
-        (smb_volume_id("nas.private", 445, "Client Share"), "smb-<volume-id>"),
-        (sftp_volume_id("nas.private", 22, "test_user_1"), "sftp-<volume-id>"),
         (
-            webdav_volume_id("dav.private", 443, "test_user_1"),
+            smb_volume_id("nas.private", 445, "Client Share").into_unswept(),
+            "smb-<volume-id>",
+        ),
+        (
+            sftp_volume_id("nas.private", 22, "test_user_1").into_unswept(),
+            "sftp-<volume-id>",
+        ),
+        (
+            webdav_volume_id("dav.private", 443, "test_user_1").into_unswept(),
             "webdav-<volume-id>",
         ),
         (
-            s3_volume_id("s3.private", 443, "AKIAKEY", Some("client-photos")),
+            s3_volume_id("s3.private", 443, "AKIAKEY", Some("client-photos")).into_unswept(),
             "s3-<volume-id>",
         ),
-        (adb_volume_id("R58M1/Client"), "adb-<device-id>"),
+        (adb_volume_id("R58M1/Client").into_unswept(), "adb-<device-id>"),
         (mtp.clone(), "mtp-<device-id>"),
-        (mtp_ids::mtp_volume_id(&mtp, 65_537), "mtp-<device-id>:65537"),
-        (local_volume_id(Some("A1B2-C3D4"), "/Volumes/Client"), "vol-<volume-id>"),
-        (path_volume_id("/Volumes/Client Backup"), "path-<volume-id>"),
+        (
+            mtp_ids::mtp_volume_id(&mtp, 65_537).into_unswept(),
+            "mtp-<device-id>:65537",
+        ),
+        (
+            local_volume_id(Some("A1B2-C3D4"), "/Volumes/Client").into_unswept(),
+            "vol-<volume-id>",
+        ),
+        (
+            path_volume_id("/Volumes/Client Backup").into_unswept(),
+            "path-<volume-id>",
+        ),
         (
             crate::network::manual_servers::generate_server_id("192.168.40.9", 1445),
             "manual-<server-id>-1445",

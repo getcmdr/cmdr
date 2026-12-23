@@ -105,6 +105,7 @@
     import { addToast } from '#lib/ui/toast/index.js'
     import {
         revealPathInBestPane,
+        openFolderInPane,
         revealSearchResultInPane,
     } from '#lib/file-explorer/navigation/navigate-and-select.js'
     import type { PathTarget } from '#lib/ask-cmdr/ask-cmdr-tool-line.js'
@@ -705,6 +706,14 @@
         void revealSearchResultInPane(explorer, explorer.getFocusedPane(), path)
     }
 
+    /** A folder in a search result's path: opens it in the focused pane. */
+    function handleSearchOpenFolder(path: string) {
+        showSearchDialog = false
+        const explorer = explorerRef
+        if (!explorer) return
+        void openFolderInPane(explorer, explorer.getFocusedPane(), path)
+    }
+
     /**
      * "Open in pane" handler from SearchDialog. The dialog has already stored
      * the snapshot and pinned the "last attempt" ref; we route the focused pane to
@@ -907,6 +916,7 @@
             {#if showSearchDialog}
                 <SearchDialog
                     onNavigate={handleSearchNavigate}
+                    onOpenFolder={handleSearchOpenFolder}
                     onClose={handleSearchDialogClose}
                     scopePresets={getFocusedPaneSearchScope()}
                     searchVolume={getFocusedPaneSearchTargetVolume()}

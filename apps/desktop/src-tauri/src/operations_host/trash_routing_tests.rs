@@ -19,7 +19,7 @@ use cmdr_operations::{ReadOnlySide, WriteOperationConfig, WriteOperationError};
 /// manager per test), so the routes can confirm what a path is served by.
 fn register_boot_disk() {
     get_volume_manager().register(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Root", "/", crate::volume_host::host())),
     );
 }

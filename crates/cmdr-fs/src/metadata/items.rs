@@ -36,6 +36,18 @@ pub fn is_download_mark(name: &std::ffi::OsStr) -> bool {
     name == QUARANTINE_XATTR || name == MARK_OF_THE_WEB_XATTR
 }
 
+/// Whether `name` says where or when a file was downloaded: what every Mac browser writes beside
+/// the quarantine, and its Linux twins.
+pub fn is_download_record(name: &std::ffi::OsStr) -> bool {
+    const RECORDS: [&str; 4] = [
+        "com.apple.metadata:kMDItemWhereFroms",
+        "com.apple.metadata:kMDItemDownloadedDate",
+        "user.xdg.origin.url",
+        "user.xdg.referrer.url",
+    ];
+    RECORDS.iter().any(|record| name == *record)
+}
+
 /// What [`apply_staged`](super::apply_staged) writes to.
 #[derive(Debug, Clone, Copy)]
 pub enum StagedItem<'a> {

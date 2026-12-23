@@ -3,6 +3,7 @@
 
 use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use crate::network::s3_known_places;
+use cmdr_fs::volume::VolumeId;
 
 /// Every saved S3 place, grouped under its ACCOUNT: one [`SavedServer`] per
 /// endpoint plus access key id, its places the saved buckets (and the root,
@@ -18,7 +19,7 @@ use crate::network::s3_known_places;
 /// opens as the account's own row (`network/servers_listing.rs`).
 pub(super) fn s3_accounts(
     manager: &crate::file_system::volume::manager::VolumeManager,
-    app_roots: &std::collections::HashMap<String, String>,
+    app_roots: &std::collections::HashMap<VolumeId, String>,
 ) -> Vec<SavedServer> {
     let mut accounts: Vec<SavedServer> = Vec::new();
     for entry in s3_known_places::all() {
@@ -33,8 +34,8 @@ pub(super) fn s3_accounts(
         };
         let account_id = s3_known_places::account_id(&params);
         let place = SavedPlace {
-            connected: manager.get(&volume_id).is_some(),
-            volume_id,
+            connected: manager.get(volume_id.as_str()).is_some(),
+            volume_id: volume_id.into_unswept(),
             name: s3_known_places::place_label(&entry),
             pinned: entry.pinned,
             app_root,
@@ -42,7 +43,7 @@ pub(super) fn s3_accounts(
             auto_reconnect: Some(entry.auto_reconnect),
         };
         let is_root = entry.bucket.is_none();
-        match accounts.iter_mut().find(|account| account.id == account_id) {
+        match accounts.iter_mut().find(|account| account.id == account_id.as_str()) {
             Some(account) => {
                 account.places.push(place);
                 if account.last_connected_at.as_deref() < Some(entry.last_connected_at.as_str()) {
@@ -53,7 +54,7 @@ pub(super) fn s3_accounts(
                 }
             }
             None => accounts.push(SavedServer {
-                id: account_id,
+                id: account_id.into_unswept(),
                 protocol: ServerProtocol::S3,
                 display_name: s3_known_places::account_label(&entry),
                 name_source: ServerNameSource::of_account(&s3_known_places::account_name(&entry)),

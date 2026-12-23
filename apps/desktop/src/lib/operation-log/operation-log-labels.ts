@@ -19,7 +19,6 @@ import type {
   ExecutionStatus,
   OperationRow,
   RollbackRefusal,
-  RollbackState,
   SearchCoverageReason,
   SelectionRefusal,
   TreeTally,
@@ -130,9 +129,16 @@ export function executionStatusLabel(status: ExecutionStatus): string {
   }
 }
 
+/**
+ * Where an operation stands on being reversed. ❗ Both fields, always: `partiallyRolledBack`
+ * also covers an operation whose every item a rollback skipped, and saying some of it came
+ * back would be untrue.
+ */
+export type RollbackStanding = Pick<OperationRow, 'rollbackState' | 'nothingRolledBack'>
+
 /** Whether and how the operation can be, or has been, reversed. */
-export function rollbackStateLabel(state: RollbackState): string {
-  switch (state) {
+export function rollbackStateLabel(op: RollbackStanding): string {
+  switch (op.rollbackState) {
     case 'notRollbackable':
       return tString('operationLog.rollback.notRollbackable')
     case 'rollbackable':
@@ -142,7 +148,9 @@ export function rollbackStateLabel(state: RollbackState): string {
     case 'rolledBack':
       return tString('operationLog.rollback.rolledBack')
     case 'partiallyRolledBack':
-      return tString('operationLog.rollback.partiallyRolledBack')
+      return tString(
+        op.nothingRolledBack ? 'operationLog.rollback.nothingRolledBack' : 'operationLog.rollback.partiallyRolledBack',
+      )
   }
 }
 
@@ -153,17 +161,18 @@ export function rollbackStateLabel(state: RollbackState): string {
  * admits that state through the same gate as `rollbackable`
  * (`crates/cmdr-operation-log/src/rollback.rs`, `check_rollbackable`) and re-attempts every item
  * an earlier pass held back, with a fresh recheck (`RollbackUnit::awaits_reversal`).
+ * With nothing back yet there's no "rest", so that row offers a fresh `start`.
  * ❌ Never widen this to a state the backend gate
  * refuses: the row would offer a press that can only come back as a refusal.
  */
 export type RowRollbackAction = 'start' | 'rest'
 
-export function rowRollbackAction(state: RollbackState): RowRollbackAction | null {
-  switch (state) {
+export function rowRollbackAction(op: RollbackStanding): RowRollbackAction | null {
+  switch (op.rollbackState) {
     case 'rollbackable':
       return 'start'
     case 'partiallyRolledBack':
-      return 'rest'
+      return op.nothingRolledBack ? 'start' : 'rest'
     // Nothing to reverse, or a reversal is already running.
     case 'notRollbackable':
     case 'rollingBack':
@@ -218,11 +227,11 @@ export type RollbackAction =
  * rest", both sending no selection, which sweeps the folders that can go.
  */
 export function rollbackAction(
-  state: RollbackState,
+  op: RollbackStanding,
   tally: ActionTally | null,
   narrowed: boolean,
 ): { action: RollbackAction; disabled: boolean } | null {
-  const base = rowRollbackAction(state)
+  const base = rowRollbackAction(op)
   if (base === null) return null
   const whole: RollbackAction = base === 'start' ? { kind: 'all' } : { kind: 'rest' }
   if (tally === null || tally.selectable === 0) return { action: whole, disabled: false }
@@ -273,27 +282,27 @@ export function selectedCountText(tally: Pick<TreeTally, 'selected' | 'selectabl
  * - `rollbackable`: what rolling back DOES, worded by the same reversal the
  *   confirmation names (`rollbackConfirmVariant`), so the checkboxes read as "these
  *   come back" or "these go".
- * - `partiallyRolledBack`: what became of the files. This is the fallback sentence;
- *   the dialog says it with counts when the item tree has them
+ * - `partiallyRolledBack`: what became of the files, or that nothing came back. This is
+ *   the fallback sentence; the dialog says it with counts when the item tree has them
  *   (`partiallyRolledBackSummary`).
  *
  * Exhaustive over `RollbackState`, so a new state has to decide whether it explains
  * itself rather than falling silent by default.
  */
 export function rowStandingNotice(
-  state: RollbackState,
-  reason: NotRollbackableReason | null,
-  kind: OpKind,
+  op: RollbackStanding & Pick<OperationRow, 'notRollbackableReason' | 'kind'>,
 ): MessageKey | null {
-  switch (state) {
+  switch (op.rollbackState) {
     case 'notRollbackable':
       // A NULL reason is an operation still running, which opens `not_rollbackable`
       // until finalize decides. A dangling label would be worse than silence.
-      return reason === null ? null : notRollbackableNotice(reason)
+      return op.notRollbackableReason === null ? null : notRollbackableNotice(op.notRollbackableReason)
     case 'rollbackable':
-      return rollbackableNotice(kind)
+      return rollbackableNotice(op.kind)
     case 'partiallyRolledBack':
-      return 'operationLog.rollback.partiallyRolledBackNotice'
+      return op.nothingRolledBack
+        ? 'operationLog.rollback.nothingRolledBackNotice'
+        : 'operationLog.rollback.partiallyRolledBackNotice'
     case 'rollingBack':
     case 'rolledBack':
       return null

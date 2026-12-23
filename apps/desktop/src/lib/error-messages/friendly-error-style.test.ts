@@ -138,6 +138,7 @@ const LISTING_REASONS: ListingErrorReason[] = [
   { reason: 'ioSerious', path: PATH, osMessage: 'something went wrong' },
   { reason: 'isADirectory', path: PATH },
   { reason: 'archiveUnreadable' },
+  { reason: 'archiveTooLarge' },
   { reason: 'nestedArchive', path: PATH },
   { reason: 'nestedArchiveTooLarge', path: PATH, size: 9_000_000_000, cap: 2_000_000_000 },
   { reason: 'missingArchivePart', part: 'backup.part2.rar' },

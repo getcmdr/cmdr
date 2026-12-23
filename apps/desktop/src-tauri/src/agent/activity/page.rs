@@ -391,6 +391,7 @@ fn read_operations(
                     archive_subkind: op.archive_subkind,
                     execution_status: op.execution_status,
                     rollback_state: op.rollback_state,
+                    nothing_rolled_back: op.nothing_rolled_back,
                     item_count: op.item_count,
                     items_done: op.items_done,
                 },

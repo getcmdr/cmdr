@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {已將 {countText} {count, plural, other {個檔案}}移到資源回收筒} other {已將 {countText} {count, plural, other {個檔案}}移至垃圾桶}}",
+  "transfer.trash": "{platform, select, windows {已將 {countText} {count, plural, other {個項目}}移到資源回收筒} other {已將 {countText} {count, plural, other {個項目}}移至垃圾桶}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {已將 {phrase}移到資源回收筒} other {已將 {phrase}移至垃圾桶}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "刪除完成：{countText} {count, plural, other {個檔案}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "已壓縮 {countText} {count, plural, other {個檔案}}。",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "有 {countText} {count, plural, other {個項目}}不在封存檔中：{names}。",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, other {另外 {countText} 個}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr 不會把連結放進封存檔。} special {Cmdr 不會把特殊檔案放進封存檔。} other {Cmdr 不會把連結和特殊檔案放進封存檔。}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, other {個檔案}}和 {foldersText} {folders, plural, other {個資料夾}}} foldersOnly {{foldersText} {folders, plural, other {個資料夾}}} other {{filesText} {files, plural, other {個檔案}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：Cmdr 無法判斷移動過程中有沒有發生更動。",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：封存檔裡沒有保存這些項目的標籤或其他屬性。",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr 無法確認副本已完整寫入 {volumeName}。如果磁碟機曾被拔掉，或可能快壞了，請先檢查這些副本，確認沒問題再使用。",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, other {{countText} 個項目在你檢視之後有過更動。}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, other {Cmdr 無法檢查 {countText} 個項目。}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, other {{countText} 個資料夾裡還有項目。}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, other {已略過 {countText} 個項目：有名稱是目標位置存不下的。}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, other {已略過 {countText} 個項目：有符號連結或特殊檔案沒有內容可以複製。}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, other {已略過 {countText} 個項目：有符號連結已失效。}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "製作日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "資料夾日期",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "其他 App 的額外資料（替代資料流）",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

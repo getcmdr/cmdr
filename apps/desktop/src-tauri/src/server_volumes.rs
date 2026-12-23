@@ -23,7 +23,7 @@
 
 use cmdr_fs::volume::app_paths::path_is_under;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
-use cmdr_fs::volume::{BackendKind, ConnectionState};
+use cmdr_fs::volume::{BackendKind, ConnectionState, VolumeId};
 
 use crate::network::{
     nfs_known_places, s3_known_places, saved_server_fields, sftp_known_servers, webdav_known_servers,
@@ -34,7 +34,7 @@ use crate::volume_listing::{LocationCategory, LocationInfo};
 #[derive(Debug, Clone)]
 pub(crate) struct ServerPlace {
     /// The volume id, from the same funnel the registry keys on.
-    pub id: String,
+    pub id: VolumeId,
     /// What the UI calls it: the stored name, or `username@host` for a server
     /// nobody named (the stores' `label()`).
     pub name: String,
@@ -91,7 +91,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             std::path::Path::new(&server.remote_root),
         );
         places.push(ServerPlace {
-            state: registered(&id, BackendKind::Sftp).unwrap_or(ConnectionState::Saved),
+            state: registered(id.as_str(), BackendKind::Sftp).unwrap_or(ConnectionState::Saved),
             id,
             name: server.label(),
             app_root: root.app_root().wire().into_owned(),
@@ -113,7 +113,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             std::path::Path::new(&server.remote_root),
         );
         places.push(ServerPlace {
-            state: registered(&id, BackendKind::Webdav).unwrap_or(ConnectionState::Saved),
+            state: registered(id.as_str(), BackendKind::Webdav).unwrap_or(ConnectionState::Saved),
             id,
             name: server.label(),
             app_root: root.app_root().wire().into_owned(),
@@ -134,7 +134,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
             std::path::Path::new(&params.remote_root()),
         );
         places.push(ServerPlace {
-            state: registered(&id, BackendKind::S3).unwrap_or(ConnectionState::Saved),
+            state: registered(id.as_str(), BackendKind::S3).unwrap_or(ConnectionState::Saved),
             id,
             // A bucket by its own name, the account root by its account's.
             name: s3_known_places::place_label(&entry),
@@ -152,7 +152,7 @@ pub(crate) fn server_places() -> Vec<ServerPlace> {
         // The export IS the root: an NFS place's paths are export-relative.
         let root = RemoteRoot::new(params.app_root(), std::path::Path::new("/"));
         places.push(ServerPlace {
-            state: registered(&id, BackendKind::Nfs).unwrap_or(ConnectionState::Saved),
+            state: registered(id.as_str(), BackendKind::Nfs).unwrap_or(ConnectionState::Saved),
             id,
             // An export by its own path, the root export by its server's name.
             name: nfs_known_places::place_label(&entry),
@@ -291,7 +291,7 @@ fn fold_saved_smb_shares(
         let (Some(id), Some(mount_path)) = (share.volume_id, share.mount_path) else {
             continue;
         };
-        if let Some(mounted) = volumes.iter_mut().find(|volume| volume.id == id) {
+        if let Some(mounted) = volumes.iter_mut().find(|volume| volume.id.as_str() == id) {
             if share.pinned {
                 mounted.pinned = Some(true);
             }
@@ -310,7 +310,8 @@ fn fold_saved_smb_shares(
             root_label: Some(share.share_name.clone()),
             mount_account: None,
             alias_roots: Vec::new(),
-            id,
+            // Text from the saved-shares store.
+            id: VolumeId::from_wire(id),
             path: mount_path,
             category: LocationCategory::Network,
             icon: None,
@@ -343,7 +344,7 @@ fn saved_share_name(share: &crate::network::known_shares::KnownNetworkShare) -> 
 /// place, or a saved SMB share), from cached state only. `None` for any other id: a
 /// registered volume names itself (`Volume::name`). Never dials.
 pub(crate) fn saved_place_name(volume_id: &str) -> Option<String> {
-    if let Some(place) = server_places().into_iter().find(|place| place.id == volume_id) {
+    if let Some(place) = server_places().into_iter().find(|place| place.id.as_str() == volume_id) {
         return Some(place.name);
     }
     crate::network::known_shares::share_by_volume_id(volume_id).map(|share| saved_share_name(&share))
@@ -354,7 +355,7 @@ pub(crate) fn saved_place_name(volume_id: &str) -> Option<String> {
 pub(crate) fn place_root(volume_id: &str) -> Option<String> {
     server_places()
         .into_iter()
-        .find(|place| place.id == volume_id)
+        .find(|place| place.id.as_str() == volume_id)
         .map(|place| place.app_root)
 }
 

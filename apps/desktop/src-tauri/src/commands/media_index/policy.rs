@@ -153,7 +153,7 @@ pub async fn media_index_set_excluded_folder(app: AppHandle, folder: String, exc
     let mounts: Vec<(String, String)> = crate::file_system::volume::manager::get_volume_manager()
         .list_volumes_with_handles()
         .into_iter()
-        .filter_map(|(id, vol)| Some((id, crate::volumes::mount_text_of(vol.root())?)))
+        .filter_map(|(id, vol)| Some((id.into_unswept(), crate::volumes::mount_text_of(vol.root())?)))
         .collect();
     // The prune blocks on the writer thread, so run it off the IPC thread.
     let logged_folder = folder.clone();

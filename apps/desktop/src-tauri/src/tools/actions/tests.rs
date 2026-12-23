@@ -59,7 +59,7 @@ fn pane_state_with(files: Vec<(&str, bool)>, cursor_index: usize, selected: Vec<
         path: "/test".to_string(),
         files: files
             .into_iter()
-            .map(|(name, is_directory)| crate::ui_state::pane_state::PaneFileEntry {
+            .map(|(name, is_directory)| PaneFileEntry {
                 name: name.to_string(),
                 path: format!("/test/{name}"),
                 is_directory,
@@ -107,6 +107,38 @@ fn a_select_all_range_resolves_through_the_window_or_refuses_honestly() {
     };
     assert!(resolve_pane_target_paths(&state, None).is_err());
     assert!(file_ops::empty_operation_error(&state, "left", "delete").is_none());
+}
+
+/// Search results come from many folders, so a name can fit several rows. Taking the first one
+/// tagged or renamed a file the agent may not have meant.
+#[test]
+fn a_name_several_rows_share_is_refused_and_so_is_the_parent_row() {
+    let mut state = pane_state_with(
+        vec![
+            ("..", true),
+            ("notes.txt", false),
+            ("list.txt", false),
+            ("notes.txt", false),
+        ],
+        0,
+        vec![],
+    );
+    state.files[1].path = "/a/notes.txt".to_string();
+    state.files[3].path = "/b/notes.txt".to_string();
+    let named = |name: &str| resolve_pane_target_paths(&state, Some(&[name.to_string()]));
+
+    assert_eq!(named("list.txt").expect("one row"), vec!["/test/list.txt"]);
+    assert!(named("..").is_err());
+    let refusals = [
+        named("notes.txt").expect_err("two files"),
+        file_ops::resolve_rename_target(&state, Some("notes.txt")).expect_err("two files"),
+    ];
+    for refusal in refusals {
+        assert_eq!(
+            refusal.data,
+            Some(json!({ "refusal": "ambiguousName", "paths": ["/a/notes.txt", "/b/notes.txt"] }))
+        );
+    }
 }
 
 #[test]

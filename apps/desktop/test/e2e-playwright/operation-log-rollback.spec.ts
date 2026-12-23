@@ -349,11 +349,6 @@ function rollbackBadge(page: TauriPage, opId: string): Promise<string> {
   return detailText(page, opId, '.op-badge-rollback')
 }
 
-/** The refusal line the shown operation's last press earned, or `''`. */
-function refusalNotice(page: TauriPage, opId: string): Promise<string> {
-  return detailText(page, opId, '.op-refusal')
-}
-
 /** The sentence the shown operation carries on sight (what became of its files, or why it can't be rolled back). */
 function reasonNotice(page: TauriPage, opId: string): Promise<string> {
   return detailText(page, opId, '.op-reason')
@@ -757,35 +752,33 @@ test.describe('Rolling an operation back from the history dialog', () => {
 
   // ── The refusals ───────────────────────────────────────────────────────────
 
-  test('an operation that went stale under the dialog refuses, and says why', async ({ tauriPage }) => {
+  test('a reversal started elsewhere shows in the open dialog, and takes its question down', async ({ tauriPage }) => {
     const page = tauriPage as TauriPage
     const fixtureRoot = getFixtureRoot()
-    makeSourceDir(fixtureRoot, 'rb-stale', 2)
+    makeSourceDir(fixtureRoot, 'rb-elsewhere', 2)
     const label = 'Roll back selected (2)'
 
-    const opId = await stageTransfer(page, 'copy', fixtureRoot, 'rb-stale')
+    const opId = await stageTransfer(page, 'copy', fixtureRoot, 'rb-elsewhere')
     await openOperationLog(page)
-    await showOperation(page, opId)
-    await expect.poll(() => controlLabels(page, opId), { timeout: waitBudget(5000) }).toContain(label)
+    await pressRollBack(page, opId, label)
 
     // Reverse it from somewhere else entirely (what an MCP client or Ask Cmdr does)
-    // while the dialog holds its cached header. The bar on screen still offers a
-    // press for an operation that has already been undone — the precise race the
-    // refusal notice exists for, and the only one reachable from this dialog.
+    // while the question is up. Paced, because the dialog follows the queue's
+    // snapshots, and a reversal that's over at once can end before the first one
+    // (`src/lib/operation-log/DETAILS.md` § "Caching and staleness").
+    await setRollbackThrottle(page, ROLLBACK_THROTTLE_MS)
     expect((await dispatchRollback(page, opId)).ok).toBe(true)
+
+    // There's nothing left to answer, so the question goes, and the row says how it
+    // ended without a reopen, with no press left that could only be refused.
+    await expect.poll(() => page.count(CONFIRM_DIALOG), { timeout: waitBudget(5000) }).toBe(0)
     expect(await settledRollbackState(page, opId)).toBe('rolledBack')
+    await expect.poll(() => rollbackBadge(page, opId), { timeout: waitBudget(5000) }).toBe('Rolled back')
+    await expect.poll(() => controlLabels(page, opId), { timeout: waitBudget(5000) }).toEqual([])
 
-    await pressRollBack(page, opId, label)
-    await confirmRollBack(page)
-
-    // Typed all the way: the backend answered `alreadyRolledBack`, and the detail
-    // words that reason specifically rather than showing a generic apology or,
-    // worse, letting the press look like it did nothing.
-    await expect
-      .poll(() => refusalNotice(page, opId), { timeout: waitBudget(5000) })
-      .toBe('This one is already back the way it was.')
-    // The button stays: every refusal here is a race the user can respond to.
-    expect(await controlLabels(page, opId)).toContain(label)
+    // A press that still loses this race is refused with its own reason
+    // (`operation-log-labels.test.ts` has the words).
+    expect((await dispatchRollback(page, opId)).refusal).toBe('alreadyRolledBack')
   })
 
   test('the backend refuses an unknown, an already-rolling, and a never-rollbackable operation, each typed', async ({

@@ -287,13 +287,13 @@
   "@main.backgroundClose.title": {
     "sourceHash": "392c177"
   },
-  "main.backgroundClose.body": "{platform, select, macos {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。} other {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。}}",
+  "main.backgroundClose.body": "{platform, select, macos {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。} other {你的傳輸和建立索引會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。}}",
   "@main.backgroundClose.body": {
-    "sourceHash": "7883cc6"
+    "sourceHash": "77e1ed1"
   },
-  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。} other {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。}}",
+  "main.backgroundClose.bodyAgents": "{platform, select, macos {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下選單列中它的圖像。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下通知區域中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。} other {Cmdr 會繼續執行，讓代理程式能連上它，你的傳輸和建立索引也會繼續進行。要再次開啟 Cmdr，請按一下系統匣中它的圖示。要停止它，請在那裡選擇「結束 Cmdr」。}}",
   "@main.backgroundClose.bodyAgents": {
-    "sourceHash": "17d4812"
+    "sourceHash": "5b78706"
   },
   "main.backgroundClose.gotIt": "知道了",
   "@main.backgroundClose.gotIt": {

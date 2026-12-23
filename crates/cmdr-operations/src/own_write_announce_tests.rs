@@ -451,6 +451,7 @@ async fn an_archive_edit_announces_its_temp_then_the_archive_it_replaces() {
         summary: OperationSummaryText::default(),
         skipped_count: 0,
         preview_id: None,
+        packed_by: None,
     };
     rig.engine
         .archive_edit_start(Arc::clone(&events) as Arc<dyn OperationEventSink>, request, 0)

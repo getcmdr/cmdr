@@ -60,6 +60,27 @@ fn disk_lock() -> &'static Mutex<()> {
     DISK_LOCK.get_or_init(|| Mutex::new(()))
 }
 
+/// For a test process on its way out: lets a load or save that's under way finish, waiting up to
+/// `patience`, then keeps every later one off the disk for good. A volume listing seeds the store
+/// on a thread nobody joins, and working out the defaults takes long enough for that thread to
+/// write after the exit cleanup removed the folder (`test_support::process_scratch_dir`).
+#[cfg(test)]
+pub(crate) fn stop_disk_access_for_exit(patience: std::time::Duration) {
+    use std::sync::TryLockError;
+
+    let started = std::time::Instant::now();
+    loop {
+        match disk_lock().try_lock() {
+            Ok(guard) => return std::mem::forget(guard),
+            // A failed test's panic poisoned it, and the process is ending anyway.
+            Err(TryLockError::Poisoned(poisoned)) => return std::mem::forget(poisoned.into_inner()),
+            Err(TryLockError::WouldBlock) if started.elapsed() >= patience => return,
+            // allowed-test-sleep: std's mutex has no timed lock, and an exit can't wait forever
+            Err(TryLockError::WouldBlock) => std::thread::sleep(std::time::Duration::from_millis(1)),
+        }
+    }
+}
+
 // ---------------------------------------------------------------------------
 // Default seed
 // ---------------------------------------------------------------------------

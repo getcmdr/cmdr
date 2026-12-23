@@ -87,16 +87,47 @@ fn write_op_type(kind: OpKind) -> WriteOperationType {
 
 // ── The engine's executor: what a decided act actually does ──────────────────
 
-/// The counters the newest frame went out with, plus when it went out. The
+/// Where the reversal stands, plus when a frame of it last went out. The
 /// mid-file byte callback builds its frames off this stand, so a single large
 /// file's bar moves without the planner having to hear about every chunk.
+// DEFAULT-OK: a reversal nobody has heard from yet stands at nothing of nothing.
+#[derive(Default)]
 struct FrameStand {
+    /// The position in the reversal itself.
+    reversing: Position,
+    /// The position in the check of a compress's originals, while that runs: frames say this
+    /// one, as a phase of its own.
+    checking: Option<Position>,
+    last_emit: Option<Instant>,
+}
+
+/// One set of counters, as the planner reported it.
+// DEFAULT-OK: nothing of nothing, what a step stands at before its first report.
+#[derive(Default)]
+struct Position {
     files_done: u64,
     files_total: u64,
     bytes_done: u64,
     bytes_total: u64,
     current_name: Option<String>,
-    last_emit: Option<Instant>,
+}
+
+impl From<RollbackProgress<'_>> for Position {
+    fn from(progress: RollbackProgress<'_>) -> Self {
+        Position {
+            files_done: progress.files_done,
+            files_total: progress.files_total,
+            bytes_done: progress.bytes_done,
+            bytes_total: progress.bytes_total,
+            current_name: progress.current_name.map(str::to_string),
+        }
+    }
+}
+
+impl Position {
+    fn is_complete(&self) -> bool {
+        self.files_total > 0 && self.files_done >= self.files_total
+    }
 }
 
 /// The rollback engine's executor: performs each decided act with the volume
@@ -128,14 +159,7 @@ impl ReversalRunner {
             operation_type,
             state,
             events,
-            stand: std::sync::Mutex::new(FrameStand {
-                files_done: 0,
-                files_total: 0,
-                bytes_done: 0,
-                bytes_total: 0,
-                current_name: None,
-                last_emit: None,
-            }),
+            stand: std::sync::Mutex::new(FrameStand::default()),
         }
     }
 
@@ -154,20 +178,24 @@ impl ReversalRunner {
                 return;
             }
             stand.last_emit = Some(crate::rt::now());
+            let (phase, at) = match &stand.checking {
+                Some(checking) => (WriteOperationPhase::CheckingOriginals, checking),
+                None => (WriteOperationPhase::RollingBack, &stand.reversing),
+            };
             WriteProgressEvent::new(
                 self.operation_id.clone(),
                 self.operation_type,
-                WriteOperationPhase::RollingBack,
-                stand.current_name.clone(),
-                stand.files_done as usize,
-                stand.files_total as usize,
-                stand.bytes_done + in_flight_bytes,
-                stand.bytes_total,
+                phase,
+                at.current_name.clone(),
+                at.files_done as usize,
+                at.files_total as usize,
+                at.bytes_done + in_flight_bytes,
+                at.bytes_total,
             )
         };
         self.state.scope().status().update(
             &self.operation_id,
-            WriteOperationPhase::RollingBack,
+            event.phase,
             event.current_file.clone(),
             event.files_done,
             event.files_total,
@@ -176,11 +204,21 @@ impl ReversalRunner {
         );
         self.state.emit_progress_via_sink(self.events.as_ref(), event);
     }
+
+    /// The check of a compress's originals passed and its archive is about to go: say so now,
+    /// or a slow delete would run under "checking".
+    fn leave_the_check(&self) {
+        let was_checking = self.stand.lock_ignore_poison().checking.take().is_some();
+        if was_checking {
+            self.frame(0, true);
+        }
+    }
 }
 
 impl RollbackRunner for ReversalRunner {
     fn perform<'a>(&'a self, act: InverseAct<'a>) -> Pin<Box<dyn Future<Output = Result<(), ActRefusal>> + Send + 'a>> {
         Box::pin(async move {
+            self.leave_the_check();
             match act {
                 // One node each, and the engine has already established that it may
                 // go: a file verified unchanged, a directory verified empty. Neither
@@ -309,16 +347,29 @@ impl RollbackRunner for ReversalRunner {
     }
 
     fn report_progress(&self, progress: RollbackProgress<'_>) {
+        // A frame that must go out whatever the throttle says: the first, one that starts a
+        // step (the first stat on a slow server can outlast many intervals), one whose count
+        // went back (a check starting over after a pause), and one that reaches the total. So
+        // a bar appears at once, says what it's counting, and ends full.
         let must_send = {
             let mut stand = self.stand.lock_ignore_poison();
-            stand.files_done = progress.files_done;
-            stand.files_total = progress.files_total;
-            stand.bytes_done = progress.bytes_done;
-            stand.bytes_total = progress.bytes_total;
-            stand.current_name = progress.current_name.map(str::to_string);
-            // The first frame, and the one that reaches the total: a bar that
-            // appears at once and ends full, whatever the throttle did between.
-            stand.last_emit.is_none() || (progress.files_total > 0 && progress.files_done >= progress.files_total)
+            let first = stand.last_emit.is_none();
+            let checking = progress.checking_originals;
+            let position = Position::from(progress);
+            let complete = position.is_complete();
+            let turned = if checking {
+                let now = position.files_done;
+                let before = stand.checking.replace(position);
+                before.is_none_or(|before| now < before.files_done)
+            } else if stand.checking.is_some() && self.should_stop() {
+                // Stopped inside the check: the archive stays, so the closing frame would name
+                // a delete that never started.
+                return;
+            } else {
+                stand.reversing = position;
+                stand.checking.take().is_some()
+            };
+            first || turned || complete
         };
         self.frame(0, must_send);
     }
@@ -339,6 +390,33 @@ async fn delete_clearing_blockers(
             RemovalRefused::Volume(e) => ActRefusal::Volume(e),
             RemovalRefused::Locked => ActRefusal::Locked,
         })
+}
+
+/// Held by a reversal's start until it runs. Dropped unrun (cancelled while it waited in
+/// the queue), it gives the claimed operation back: nothing else would, and it read
+/// `rolling_back`, refusing every new undo, until the next launch's reconcile.
+struct UnrunReversal {
+    writer: OperationLogWriter,
+    /// The operation as the gate read it; `None` once the reversal runs and owns its ending.
+    original: Option<OperationRow>,
+}
+
+impl UnrunReversal {
+    fn starts(mut self) {
+        self.original = None;
+    }
+}
+
+impl Drop for UnrunReversal {
+    fn drop(&mut self) {
+        let Some(original) = &self.original else { return };
+        // The gate admits only `rollbackable` and `partially_rolled_back`, so the state it
+        // read is the one to go back to.
+        let op_id = OperationId::from_wire(original.op_id.as_str());
+        if let Err(e) = self.writer.set_rollback_state(&op_id, original.rollback_state, None) {
+            log::warn!(target: "operation_log", "rollback: giving back an unrun claim failed: {e}");
+        }
+    }
 }
 
 impl super::types::OperationSnapshot {
@@ -505,9 +583,14 @@ impl crate::Operations {
         // no throttle at all, and a million-item reversal emitting an event per item.
         let state = Arc::new(self.new_operation_state(Duration::from_millis(DEFAULT_PROGRESS_INTERVAL_MS)));
 
+        let unrun = UnrunReversal {
+            writer: writer.clone(),
+            original: Some(original.clone()),
+        };
         let writer = writer.clone();
         let state_for_op = Arc::clone(&state);
         let deferred = move |ops: crate::Operations| -> Pin<Box<dyn Future<Output = ()> + Send>> {
+            unrun.starts();
             Box::pin(async move {
                 let guard = ManagedTaskGuard::new(ops.manager(), inverse_op_id.clone());
                 // The engine's hands and its three live answers. The reversal is its OWN
@@ -530,14 +613,15 @@ impl crate::Operations {
                 ops.host()
                     .events()
                     .rollback_settled(initiator, selection.is_some(), &outcome);
-                // Hand the tally to a caller awaiting it (a multi-operation undo). A
-                // dropped receiver (the caller went away) is not a problem: the reversal
-                // already happened and is journaled.
+                guard.disarm();
+                ops.manager().on_settled(&inverse_op_id);
+                // Hand the tally to a caller awaiting it (a multi-operation undo), ❗ only
+                // once the reversal has left the queue: a caller that asks the queue next
+                // would find it still running. A dropped receiver (the caller went away)
+                // is not a problem: the reversal already happened and is journaled.
                 if let Some(report) = report {
                     let _ = report.send(outcome);
                 }
-                guard.disarm();
-                ops.manager().on_settled(&inverse_op_id);
             })
         };
 

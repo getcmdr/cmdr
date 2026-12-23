@@ -107,10 +107,12 @@ describe('who moved the panes', () => {
     const setCursorIndex = vi.fn(() => Promise.resolve())
     const pane = {
       whenLoadSettles: () => Promise.resolve(),
+      getRowState: () => ({ unsettledBy: () => [] }),
+      setPendingCursorName: () => {},
       isInNetworkView: () => false,
       getCursorRowCount: () => 3,
       setCursorIndex,
-      syncStateToMcpNow: () => Promise.resolve(),
+      syncStateToMcpNow: () => Promise.resolve(true),
     } as unknown as FilePaneAPI
     const deps = {
       getPaneRef: () => pane,

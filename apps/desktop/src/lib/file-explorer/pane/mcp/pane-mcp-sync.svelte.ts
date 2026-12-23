@@ -16,6 +16,10 @@ import { isDirSizeUpdating } from '../../views/full-list-utils'
 import { displayedDateColumn } from '../../displayed-date'
 import { snapshotMcpRows } from './snapshot-mcp-rows'
 import { mcpRowName } from './mcp-row-name'
+import type { PaneRowState } from '../listing/pane-row-state'
+import { applyToCurrentRows } from '../listing/settled-rows'
+import { PRESS_RETRY_MS } from '../listing/pressed-rows'
+import type { VisibleRangePayload } from '../../types'
 
 /** Whether one mirrored row's folder size can still move. */
 type InFluxAnswer = (entry: { path: string; recursiveSizePending?: boolean | null }) => boolean
@@ -58,6 +62,8 @@ export function paneListingOf(pane: {
 
 export interface PaneMcpSyncDeps {
   paneId: 'left' | 'right'
+  /** Which revision of the listing the pane's selection, cursor, and count belong to. */
+  rowState: Pick<PaneRowState, 'capture' | 'matches'>
   /**
    * Whether this pane's kind mirrors to the MCP `PaneState` store
    * (`VolumeCapabilities.syncsToMcp`). FilePane supplies this from its derived
@@ -98,7 +104,6 @@ export interface PaneMcpSyncDeps {
   getVisibleRangeStart: () => number
   getVisibleRangeEnd: () => number
   getCanonicalPath: () => CanonicalPath | null
-  getIncludeHidden: () => boolean
   getCurrentPath: () => string
   getVolumeId: () => string
   getVolumeName: () => string | undefined
@@ -145,6 +150,14 @@ export interface PaneMcpSyncDeps {
  * showing 74,000 files would otherwise serialize all of them on every sync.
  */
 const MAX_MIRRORED_ROWS = 100
+
+/** How long a background push looks for rows that hold still before it pushes what it has. */
+const BACKGROUND_SETTLE_MS = 300
+/**
+ * The same for a push a tool waits on. With `ROW_SETTLE_BUDGET_MS` before it (`select`), it has to
+ * end inside the tool's 5 s round trip.
+ */
+const FLUSH_SETTLE_MS = 1500
 
 export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
   // Sort column names in MCP's vocabulary, the `sort` tool's `by` values (`panes.rs`'s
@@ -242,8 +255,12 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
   }
 
   /** Appends the kind's trailing action row when `reachesIt` and the mirrored window ends past it. */
-  function withTrailingRow(files: PaneFileEntry[], where: { reachesIt: boolean }): PaneFileEntry[] {
-    const trailing = where.reachesIt ? deps.getTrailingEntry?.(deps.getVisibleRangeEnd()) : null
+  function withTrailingRow(
+    files: PaneFileEntry[],
+    range: VisibleRangePayload,
+    where: { reachesIt: boolean },
+  ): PaneFileEntry[] {
+    const trailing = where.reachesIt ? deps.getTrailingEntry?.(range.end) : null
     if (trailing) files.push(trailing)
     return files
   }
@@ -256,23 +273,26 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     return deps.getSyncsToMcp() && deps.getListingId() !== '' && !deps.getHasParent()
   }
 
+  function visibleRange(): VisibleRangePayload {
+    return { start: deps.getVisibleRangeStart(), end: deps.getVisibleRangeEnd() }
+  }
+
   /** Build file list for MCP state sync */
-  async function buildMcpFileList(): Promise<PaneFileEntry[]> {
+  async function buildMcpFileList(range = visibleRange()): Promise<PaneFileEntry[]> {
     const files: PaneFileEntry[] = []
     // A search-results pane's rows are already in the frontend, so they never go
     // through the listing cache. Same visible-range window and same row cap.
     const snapshotEntries = deps.getSnapshotEntries()
     if (snapshotEntries) {
-      return snapshotMcpRows(snapshotEntries, deps.getVisibleRangeStart(), deps.getVisibleRangeEnd(), MAX_MIRRORED_ROWS)
+      return snapshotMcpRows(snapshotEntries, range.start, range.end, MAX_MIRRORED_ROWS)
     }
-    if (skipMcpFileSync()) return withTrailingRow(files, { reachesIt: emptyListingMirrorsTrailingRow() })
+    if (skipMcpFileSync()) return withTrailingRow(files, range, { reachesIt: emptyListingMirrorsTrailingRow() })
 
     const listingId = deps.getListingId()
     const hasParent = deps.getHasParent()
-    const includeHidden = deps.getIncludeHidden()
+    const { includeHidden } = deps.rowState.capture()
     const totalCount = deps.getTotalCount()
-    const visibleRangeStart = deps.getVisibleRangeStart()
-    const visibleRangeEnd = deps.getVisibleRangeEnd()
+    const { start: visibleRangeStart, end: visibleRangeEnd } = range
     const canonicalPath = deps.getCanonicalPath()
 
     // Calculate backend indices from visible range (frontend indices include "..")
@@ -280,8 +300,12 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     const backendEnd = hasParent ? Math.max(0, visibleRangeEnd - 1) : visibleRangeEnd
 
     // Include ".." entry if it's in the visible range
-    if (hasParent && visibleRangeStart === 0 && canonicalPath) {
-      const parentPath = parentRowPath(deps.getParentLeadsTo(), canonicalPath)
+    if (hasParent && visibleRangeStart === 0) {
+      // ❗ Listed even while the home folder is unknown (no canonical path): a missing first row
+      // puts every other row one off its number, and a tool then acts on the neighbors.
+      const parentPath = canonicalPath
+        ? parentRowPath(deps.getParentLeadsTo(), canonicalPath)
+        : (deps.getParentLeadsTo() ?? `${deps.getCurrentPath()}/..`)
       files.push({
         name: '..',
         path: parentPath,
@@ -315,80 +339,140 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     }
     // Last, right after the final entry: only when the window holds every entry up to it, so
     // its index in the mirror is its index on screen.
-    return withTrailingRow(files, { reachesIt: backendStart + fetched === totalCount })
+    return withTrailingRow(files, range, { reachesIt: backendStart + fetched === totalCount })
+  }
+
+  /** The pane as it is now, around the `files` read for `range`. Synchronous: one revision throughout. */
+  function mirrorOf(files: PaneFileEntry[], range: VisibleRangePayload): PaneState {
+    const hasParent = deps.getHasParent()
+    const typeToJump = deps.getTypeToJump()
+    // Rows on screen, `..` included. FilePane already folds the parent row and
+    // the snapshot's own count into one derived, so this doesn't redo either.
+    const effectiveTotal = deps.getRowCount()
+    // Use actual visible range, clamped to valid bounds. A mirrored trailing action row is
+    // one more row on screen past the entries, so the range reaches it too.
+    const mirroredRows = effectiveTotal + (files.some((file) => file.action) ? 1 : 0)
+    const loadedStart = Math.max(0, range.start)
+    const loadedEnd = Math.min(mirroredRows, range.end)
+    // Surface type-to-jump state so MCP-driven tests can assert it.
+    // Only populated while a buffer or visible indicator exists:
+    // keeps the YAML clean in the common case (no jump active).
+    const typeToJumpInfo =
+      typeToJump.indicatorVisible || typeToJump.buffer !== ''
+        ? {
+            buffer: typeToJump.buffer,
+            indicatorVisible: typeToJump.indicatorVisible,
+            indicatorStale: typeToJump.indicatorStale,
+            lastMatchedName: deps.getLastJumpMatchedName(),
+          }
+        : null
+
+    const sort = mcpSort()
+    return {
+      path: deps.getCurrentPath(),
+      volumeId: deps.getVolumeId(),
+      // PaneState (typed binding) wants `string | null`; the local var is
+      // `string | undefined`. Coerce to satisfy the IPC contract.
+      volumeName: deps.getVolumeName() ?? null,
+      files,
+      cursorIndex: deps.getCursorIndex(),
+      viewMode: deps.getViewMode(),
+      selection: deps.getSelection(),
+      sortField: sort.field,
+      sortOrder: sort.order,
+      sortFallback: sort.fallback,
+      // The ONE derivation the file list uses, so MCP row lines show its date.
+      displayedDate: displayedDateColumn(deps.getEffectiveSortBy()),
+      totalFiles: effectiveTotal,
+      // Says whether `totalFiles` counts a `..` row. The backend's empty-pane
+      // gate subtracts it before deciding there's nothing to act on, so a
+      // parentless pane holding one file isn't read as an empty folder.
+      hasParentRow: hasParent,
+      loadedStart,
+      loadedEnd,
+      showHidden: deps.getShowHiddenFiles(),
+      typeToJump: typeToJumpInfo,
+      quickFilter: deps.getQuickFilterPattern() || null,
+      listing: deps.getListing(),
+      mountError: deps.getMountError?.() ?? null,
+    }
+  }
+
+  /**
+   * The pane's state with rows, selection, and cursor of ONE revision, or `null` when the folder
+   * changed under the read. A tool turns the mirror's row numbers back into files, so rows read
+   * a change ahead of the selection would name files nobody selected (#2260).
+   */
+  async function readMirror(): Promise<PaneState | null> {
+    const range = visibleRange()
+    // No backend rows to be a revision apart from: a search snapshot, an empty or loading listing.
+    if (deps.getSnapshotEntries() !== null || skipMcpFileSync()) return mirrorOf(await buildMcpFileList(range), range)
+    let mirror: PaneState | null = null
+    await applyToCurrentRows(deps.rowState, {
+      read: () => buildMcpFileList(range),
+      apply: (files) => {
+        mirror = mirrorOf(files, range)
+      },
+    })
+    return mirror
+  }
+
+  /** Tools' flushes: how many started, and how many of those still run. */
+  const flushes = { started: 0, running: 0 }
+
+  /**
+   * Pushes the pane's state, reading again for up to `settleMs` while the folder changes under it.
+   * Answers whether the mirror now holds rows that match its selection and cursor.
+   */
+  async function push(settleMs: number, forTool: boolean): Promise<boolean> {
+    // Gated on the `syncsToMcp` capability, supplied by FilePane's derived caps.
+    // A search-results pane DOES sync: it is a real pane
+    // an agent can move the cursor in and delete from, and while it pushed nothing
+    // the store went on describing the directory the pane came from.
+    if (!deps.getSyncsToMcp()) return true
+    const update = deps.paneId === 'left' ? updateLeftPaneState : updateRightPaneState
+    const deadline = Date.now() + settleMs
+    const flushesBefore = flushes.started
+    try {
+      let mirror = await readMirror()
+      while (!mirror && Date.now() + PRESS_RETRY_MS <= deadline) {
+        await new Promise((resolve) => setTimeout(resolve, PRESS_RETRY_MS))
+        mirror = await readMirror()
+      }
+      if (mirror) {
+        await update(mirror)
+        return true
+      }
+      // A folder that never holds still: rows a change off beat a mirror stuck on an old folder.
+      const range = visibleRange()
+      const files = await buildMcpFileList(range)
+      // ❗ Unless a tool's flush ran meanwhile: the tool reads the mirror right after it, and these
+      // rows may not be the ones its selection and cursor belong to.
+      const overtaken = flushes.running > 0 || flushes.started !== flushesBefore
+      if (forTool || !overtaken) await update(mirrorOf(files, range))
+      return false
+    } catch {
+      // The listing went away mid-read, or the store refused. The next push has another go.
+      return false
+    }
   }
 
   /**
    * Sync pane state to Rust for MCP context tools.
    * Called when files load, cursor position changes, or view mode changes.
    */
-  async function syncPaneStateToMcp() {
-    // Gated on the `syncsToMcp` capability, supplied by FilePane's derived caps.
-    // A search-results pane DOES sync: it is a real pane
-    // an agent can move the cursor in and delete from, and while it pushed nothing
-    // the store went on describing the directory the pane came from.
-    if (!deps.getSyncsToMcp()) return
+  async function syncPaneStateToMcp(): Promise<void> {
+    await push(BACKGROUND_SETTLE_MS, false)
+  }
+
+  /** The push a tool waits on. `false`: it mustn't act on the mirror's selection or cursor. */
+  async function flushPaneStateToMcp(): Promise<boolean> {
+    flushes.started++
+    flushes.running++
     try {
-      const files = await buildMcpFileList()
-      const hasParent = deps.getHasParent()
-      const visibleRangeStart = deps.getVisibleRangeStart()
-      const visibleRangeEnd = deps.getVisibleRangeEnd()
-      const typeToJump = deps.getTypeToJump()
-      // Rows on screen, `..` included. FilePane already folds the parent row and
-      // the snapshot's own count into one derived, so this doesn't redo either.
-      const effectiveTotal = deps.getRowCount()
-      // Use actual visible range, clamped to valid bounds. A mirrored trailing action row is
-      // one more row on screen past the entries, so the range reaches it too.
-      const mirroredRows = effectiveTotal + (files.some((file) => file.action) ? 1 : 0)
-      const loadedStart = Math.max(0, visibleRangeStart)
-      const loadedEnd = Math.min(mirroredRows, visibleRangeEnd)
-      // Surface type-to-jump state so MCP-driven tests can assert it.
-      // Only populated while a buffer or visible indicator exists:
-      // keeps the YAML clean in the common case (no jump active).
-      const typeToJumpInfo =
-        typeToJump.indicatorVisible || typeToJump.buffer !== ''
-          ? {
-              buffer: typeToJump.buffer,
-              indicatorVisible: typeToJump.indicatorVisible,
-              indicatorStale: typeToJump.indicatorStale,
-              lastMatchedName: deps.getLastJumpMatchedName(),
-            }
-          : null
-
-      const sort = mcpSort()
-      const state: PaneState = {
-        path: deps.getCurrentPath(),
-        volumeId: deps.getVolumeId(),
-        // PaneState (typed binding) wants `string | null`; the local var is
-        // `string | undefined`. Coerce to satisfy the IPC contract.
-        volumeName: deps.getVolumeName() ?? null,
-        files,
-        cursorIndex: deps.getCursorIndex(),
-        viewMode: deps.getViewMode(),
-        selection: deps.getSelection(),
-        sortField: sort.field,
-        sortOrder: sort.order,
-        sortFallback: sort.fallback,
-        // The ONE derivation the file list uses, so MCP row lines show its date.
-        displayedDate: displayedDateColumn(deps.getEffectiveSortBy()),
-        totalFiles: effectiveTotal,
-        // Says whether `totalFiles` counts a `..` row. The backend's empty-pane
-        // gate subtracts it before deciding there's nothing to act on, so a
-        // parentless pane holding one file isn't read as an empty folder.
-        hasParentRow: hasParent,
-        loadedStart,
-        loadedEnd,
-        showHidden: deps.getShowHiddenFiles(),
-        typeToJump: typeToJumpInfo,
-        quickFilter: deps.getQuickFilterPattern() || null,
-        listing: deps.getListing(),
-        mountError: deps.getMountError?.() ?? null,
-      }
-
-      const updateFn = deps.paneId === 'left' ? updateLeftPaneState : updateRightPaneState
-      await updateFn(state)
-    } catch {
-      // Silently ignore sync errors - MCP is optional
+      return await push(FLUSH_SETTLE_MS, true)
+    } finally {
+      flushes.running--
     }
   }
 
@@ -396,5 +480,6 @@ export function createPaneMcpSync(deps: PaneMcpSyncDeps) {
     skipMcpFileSync,
     buildMcpFileList,
     syncPaneStateToMcp,
+    flushPaneStateToMcp,
   }
 }

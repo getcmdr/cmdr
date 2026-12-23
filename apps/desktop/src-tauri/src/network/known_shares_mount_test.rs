@@ -45,7 +45,7 @@ fn a_mount_spelled_by_its_ipv6_address_finds_the_saved_share_it_filed() {
         "fd00::1",
         "media",
         Some("test_user_1"),
-        &cmdr_fs::volume::smb_volume_id("fd00::1", 445, "media"),
+        &cmdr_fs::volume::smb_volume_id("fd00::1", 445, "media").into_unswept(),
     );
     let rows = [by_ip, by_name];
 

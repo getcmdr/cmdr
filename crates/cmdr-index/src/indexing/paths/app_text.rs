@@ -47,8 +47,9 @@ pub(crate) fn stored_name(name: &AppName) -> Cow<'_, str> {
 /// (`\\?\UNC\nas\s` is no child of `\\nas\s`), so a share classified as a local drive and
 /// a drive's mount identity went unanswered; every walked child's text inherits the
 /// root's form, and only the plain one takes `native_text`'s cheap respelling. `std::fs`
-/// adds the verbatim prefix itself for a long path under a plain root. macOS and Linux
-/// have no second form, so nothing changes there.
+/// adds the verbatim prefix itself for a long path under a plain root, and a name only the
+/// verbatim form can spell (`new.`) opens through `cmdr_fs::dir_read::as_listed`, ❌ never by
+/// changing the root's form. macOS and Linux have no second form, so nothing changes there.
 pub(crate) fn native_root(root: &AppPath) -> Option<PathBuf> {
     let canonical = root.to_canonical().ok()?;
     canonical.to_native_plain().or_else(|_| canonical.to_native()).ok()

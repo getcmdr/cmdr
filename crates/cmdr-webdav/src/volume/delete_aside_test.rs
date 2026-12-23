@@ -203,6 +203,35 @@ async fn a_kept_name_already_taken_gets_a_number() {
     );
 }
 
+/// ❗ The same where `Overwrite: F` counts for nothing: neither the folder that took
+/// the name nor the one kept before may be replaced, with all they hold.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_folder_going_back_replaces_nothing_where_overwrite_is_ignored() {
+    let server = FakeDav::start().await;
+    let (volume, _) = server.connected().await;
+    server.ignore_overwrite();
+    server.put_node("box", true);
+    server.put_node("box (kept by Cmdr)", true);
+    server.put_node("box (kept by Cmdr)/earlier.txt", false);
+    server.after("PROPFIND", "box", &[("box/late.txt", false)]);
+    server.after("MOVE", "box", &[("box", true), ("box/theirs.txt", false)]);
+
+    let deleted = volume.delete(&at(&volume, "box")).await;
+
+    assert!(is_not_empty(&deleted), "got {deleted:?}");
+    assert_eq!(
+        server.nodes(),
+        vec![
+            "box/",
+            "box (kept by Cmdr 2)/",
+            "box (kept by Cmdr 2)/late.txt",
+            "box (kept by Cmdr)/",
+            "box (kept by Cmdr)/earlier.txt",
+            "box/theirs.txt"
+        ]
+    );
+}
+
 /// A server that won't rename the folder still deletes it, the old way.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_server_that_refuses_the_move_falls_back_to_a_plain_delete() {

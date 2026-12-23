@@ -89,12 +89,16 @@ pub enum MutationSettledOutcome {
 /// task that waits the work out. The work itself is never dropped (see
 /// `deadline::race_detached`): an MTP rename abandoned mid-transaction wedges the
 /// phone.
-pub async fn reply_within<T, W, S>(
+///
+/// ❌ Neither this nor [`reply_or_hand_off`] is an `async fn`: they box `work` at the call, so a command's
+/// future stays small enough to cross the main thread's stack (`crates/cmdr-fs/src/deadline/DETAILS.md`
+/// § "The work is boxed").
+pub fn reply_within<T, W, S>(
     deadline: Duration,
     operation_id: Option<String>,
     work: W,
     on_settled: S,
-) -> Result<MutationReply, MutationError>
+) -> impl Future<Output = Result<MutationReply, MutationError>>
 where
     T: Send + 'static,
     W: Future<Output = Result<T, MutationError>> + Send + 'static,
@@ -106,15 +110,16 @@ where
             Err(error) => MutationSettledOutcome::Refused { error },
         };
         on_settled(MutationSettled { pending_id, outcome });
-    })
-    .await?;
-    Ok(match replied {
-        Replied::Done(_) => MutationReply::Done,
-        Replied::StillRunning { pending_id } => MutationReply::StillRunning {
-            pending_id,
-            operation_id,
-        },
-    })
+    });
+    async move {
+        Ok(match replied.await? {
+            Replied::Done(_) => MutationReply::Done,
+            Replied::StillRunning { pending_id } => MutationReply::StillRunning {
+                pending_id,
+                operation_id,
+            },
+        })
+    }
 }
 
 /// What [`reply_or_hand_off`] answered: the work's value, or the id its settle
@@ -136,36 +141,43 @@ pub enum Replied<T> {
 /// `on_settled(pending_id, result)` runs only for a `StillRunning` answer,
 /// exactly once, from the task that waits the work out. A panicked task is
 /// `Unexpected`.
-pub async fn reply_or_hand_off<T, W, S>(deadline: Duration, work: W, on_settled: S) -> Result<Replied<T>, MutationError>
+pub fn reply_or_hand_off<T, W, S>(
+    deadline: Duration,
+    work: W,
+    on_settled: S,
+) -> impl Future<Output = Result<Replied<T>, MutationError>>
 where
     T: Send + 'static,
     W: Future<Output = Result<T, MutationError>> + Send + 'static,
     S: FnOnce(String, Result<T, MutationError>) + Send + 'static,
 {
-    match race_detached(deadline, work).await {
-        Raced::Answered(joined) => flatten_join(joined).map(Replied::Done),
-        Raced::StillRunning(handle) => {
-            let pending_id = uuid::Uuid::new_v4().to_string();
-            let settled_id = pending_id.clone();
-            // Ambient by design, like `cmdr_fs::deadline::race_detached`, whose
-            // handle this waits out: the reply runs inside the caller's task (an
-            // IPC command, or a test on its own paused clock), and the work is
-            // already running on that same runtime, so its continuation belongs
-            // there too. A host-runtime spawn would split the two, and would put
-            // the paused-clock tests' continuation on a clock they don't drive.
-            // `spawn_ambient` is `tokio::spawn` natively and the page's loop in the
-            // browser build, where `race_detached` spawned the work too.
-            drop(cmdr_fs::rt::spawn_ambient(async move {
-                let result = flatten_join(handle.await);
-                match &result {
-                    Ok(_) => log::info!(target: "write_ops", "a mutation past its deadline landed: {settled_id}"),
-                    Err(e) => {
-                        log::info!(target: "write_ops", "a mutation past its deadline was refused: {settled_id} {e}", e = LogError(e))
+    let raced = race_detached(deadline, work);
+    async move {
+        match raced.await {
+            Raced::Answered(joined) => flatten_join(joined).map(Replied::Done),
+            Raced::StillRunning(handle) => {
+                let pending_id = uuid::Uuid::new_v4().to_string();
+                let settled_id = pending_id.clone();
+                // Ambient by design, like `cmdr_fs::deadline::race_detached`, whose
+                // handle this waits out: the reply runs inside the caller's task (an
+                // IPC command, or a test on its own paused clock), and the work is
+                // already running on that same runtime, so its continuation belongs
+                // there too. A host-runtime spawn would split the two, and would put
+                // the paused-clock tests' continuation on a clock they don't drive.
+                // `spawn_ambient` is `tokio::spawn` natively and the page's loop in the
+                // browser build, where `race_detached` spawned the work too.
+                drop(cmdr_fs::rt::spawn_ambient(async move {
+                    let result = flatten_join(handle.await);
+                    match &result {
+                        Ok(_) => log::info!(target: "write_ops", "a mutation past its deadline landed: {settled_id}"),
+                        Err(e) => {
+                            log::info!(target: "write_ops", "a mutation past its deadline was refused: {settled_id} {e}", e = LogError(e))
+                        }
                     }
-                }
-                on_settled(settled_id, result);
-            }));
-            Ok(Replied::StillRunning { pending_id })
+                    on_settled(settled_id, result);
+                }));
+                Ok(Replied::StillRunning { pending_id })
+            }
         }
     }
 }

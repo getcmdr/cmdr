@@ -185,6 +185,31 @@ mod macos {
         assert_eq!(xattrs(&dest), xattrs(&source));
     }
 
+    /// A file clashing with a copy Cmdr made of it earlier reads "Same contents", whichever arm
+    /// made the copy.
+    #[test]
+    fn a_copy_never_reads_as_different_metadata() {
+        use cmdr_fs::metadata::{MetadataComparison, compare_local_metadata};
+
+        let engine = TestOperations::new();
+        for (name, strategy) in [
+            ("cloned.txt", LocalCopyStrategy::AppleClone),
+            ("chunked.txt", LocalCopyStrategy::Chunked),
+        ] {
+            let fixture = MetadataFixture::new("matrix_copy_compared");
+            let source = fixture.rich_file(name);
+            let dest = dst_dir(&fixture).join(name);
+
+            copy_one(&engine, strategy, &source, &dest).expect("the copy lands");
+
+            assert_eq!(
+                compare_local_metadata(&source, &dest, &|| false),
+                MetadataComparison::Same,
+                "{name}"
+            );
+        }
+    }
+
     // ── Chunked arm (every other local pair) ────────────────────────────────
 
     /// The source's ACL goes on after the landing rename, which a `deny delete`

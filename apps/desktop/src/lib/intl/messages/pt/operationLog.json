@@ -225,6 +225,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "O Cmdr ignorou este item por causa de um nome que o destino não consegue armazenar.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "O Cmdr ignorou este item por causa de um link simbólico ou de um arquivo especial sem conteúdo para copiar.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "O Cmdr ignorou este item por causa de um link simbólico quebrado.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Este item já tinha voltado ao que era.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -233,9 +245,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "O original não existe mais, então o Cmdr manteve esta cópia em vez de apagar a única que restou.",
+  "operationLog.skipReason.originalGone": "O original não existe mais ou mudou depois da cópia. Talvez esta seja a única cópia que restou, então o Cmdr a manteve.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} não existe mais ou mudou depois que o Cmdr criou este arquivo compactado. Talvez a única cópia esteja aqui, então o Cmdr manteve o arquivo compactado.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -252,6 +264,10 @@
   "operationLog.skipReason.locked": "Este item está bloqueado, e só um administrador pode apagá-lo, então o Cmdr não mexeu nele.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Este item estava em uso, talvez por outro app, então o Cmdr não mexeu nele.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "O Cmdr não conseguiu saber pelo registro de operações onde exatamente este item está, então não mexeu nele.",
   "@operationLog.skipReason.unreadablePath": {
@@ -368,6 +384,14 @@
   "operationLog.rollback.partiallyRolledBack": "Parcialmente revertida",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Nada revertido",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "O Cmdr pulou tudo aquilo de que não tinha certeza, então nada foi revertido. Em uma nova reversão, o Cmdr percorre a operação mais uma vez e volta a pular tudo aquilo de que ainda não tem certeza.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "O Cmdr reverteu o que conseguiu e deixou o restante como estava. Ao reverter o restante, o Cmdr percorre a operação mais uma vez e volta a pular tudo aquilo de que ainda não tem certeza.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

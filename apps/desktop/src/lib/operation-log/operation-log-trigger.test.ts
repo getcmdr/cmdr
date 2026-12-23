@@ -39,6 +39,7 @@ function row(opId: string): OperationRow {
     notRollbackableReason: null,
     rollsBackOpId: null,
     inverseOpId: null,
+    nothingRolledBack: false,
     sourceVolumeId: 'root',
     destVolumeId: null,
     startedAt: 1_700_000_000,
@@ -169,6 +170,18 @@ describe('loadMoreOperations', () => {
 
     expect(getRecentMock).toHaveBeenNthCalledWith(3, { limit: OPERATION_LOG_PAGE, offset: OPERATION_LOG_PAGE })
     expect(operationLogState.entries).toHaveLength(OPERATION_LOG_PAGE * 2)
+  })
+
+  it('lists no operation twice when new ones pushed the page boundary down', async () => {
+    // Two operations started since the first page: the next page begins with its last two rows.
+    const page1 = fullPage('a')
+    getRecentMock.mockResolvedValueOnce(page1).mockResolvedValueOnce([...page1.slice(-2), row('b-0')])
+
+    await openOperationLog()
+    await loadMoreOperations()
+
+    const ids = operationLogState.entries.map((e) => e.opId)
+    expect(ids).toEqual([...page1.map((e) => e.opId), 'b-0'])
   })
 
   it('does nothing when there is no more to load', async () => {

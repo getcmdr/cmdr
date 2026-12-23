@@ -29,7 +29,7 @@ async fn dial_trusting(
 ) -> Result<WebdavVolume, WebdavConnectError> {
     connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-{cell}"),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-{cell}")),
         fixture_target(service, fallback_port, FIXTURE_USER).params(),
         fixture_host_trusting(certificates),
         CancellationToken::new(),
@@ -144,7 +144,7 @@ async fn a_broken_handshake_is_never_offered_for_trust() {
     );
     let refused = connect_webdav_volume(
         "fixture",
-        "webdav-test-tls-broken-handshake",
+        &cmdr_fs::testing::test_volume_id("webdav-test-tls-broken-handshake"),
         params,
         VolumeHost::builder().credentials(Arc::new(credentials)).build(),
         CancellationToken::new(),

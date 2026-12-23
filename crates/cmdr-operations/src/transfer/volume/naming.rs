@@ -129,11 +129,7 @@ pub(super) async fn find_unique_volume_name(
             let Some(local_path) = resolve_local_path(root, &new_path) else {
                 return ClaimedName::probed(new_path);
             };
-            match std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(&local_path)
-            {
+            match cmdr_fs::disk::open_with(std::fs::OpenOptions::new().write(true).create_new(true), &local_path) {
                 Ok(_) => {
                     // On the op's ledger until a write lands on it, so a write
                     // that never does can't leave it behind.

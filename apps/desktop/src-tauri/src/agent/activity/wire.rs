@@ -173,6 +173,7 @@ pub enum ActivityDetail {
         archive_subkind: Option<ArchiveSubkind>,
         execution_status: ExecutionStatus,
         rollback_state: RollbackState,
+        nothing_rolled_back: bool,
         item_count: u64,
         items_done: u64,
     },

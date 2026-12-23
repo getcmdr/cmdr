@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{count, plural, one {Se ha movido {countText} archivo a la Papelera de reciclaje} many {Se han movido {countText} archivos a la Papelera de reciclaje} other {Se han movido {countText} archivos a la Papelera de reciclaje}}} other {{count, plural, one {Se ha movido {countText} archivo a la papelera} many {Se han movido {countText} archivos a la papelera} other {Se han movido {countText} archivos a la papelera}}}}",
+  "transfer.trash": "{platform, select, windows {{count, plural, one {Se ha movido {countText} elemento a la Papelera de reciclaje} many {Se han movido {countText} elementos a la Papelera de reciclaje} other {Se han movido {countText} elementos a la Papelera de reciclaje}}} other {{count, plural, one {Se ha movido {countText} elemento a la papelera} many {Se han movido {countText} elementos a la papelera} other {Se han movido {countText} elementos a la papelera}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Se ha movido a la Papelera de reciclaje: {phrase}} other {Se ha movido a la papelera: {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Eliminación completada: {count, plural, one {{countText} archivo} many {{countText} archivos} other {{countText} archivos}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{count, plural, one {Se ha comprimido {countText} archivo} many {Se han comprimido {countText} archivos} other {Se han comprimido {countText} archivos}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{count, plural, one {{countText} elemento no está} many {{countText} elementos no están} other {{countText} elementos no están}} en el archivo comprimido: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {{countText} más} many {{countText} más} other {{countText} más}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr no guarda enlaces en archivos comprimidos.} special {Cmdr no guarda archivos especiales en archivos comprimidos.} other {Cmdr no guarda enlaces ni archivos especiales en archivos comprimidos.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {archivo} many {archivos} other {archivos}} y {foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}} foldersOnly {{foldersText} {folders, plural, one {carpeta} many {carpetas} other {carpetas}}} other {{filesText} {files, plural, one {archivo} many {archivos} other {archivos}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} elemento se queda} many {{countText} elementos se quedan} other {{countText} elementos se quedan}} en {scope, select, manyFolders {{folderName} y en otras carpetas de origen} other {{folderName}}}: Cmdr no ha podido saber si {count, plural, one {el elemento ha cambiado} many {los elementos han cambiado} other {los elementos han cambiado}} mientras se movían los archivos.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} elemento se queda} many {{countText} elementos se quedan} other {{countText} elementos se quedan}} en {scope, select, manyFolders {{folderName} y en otras carpetas de origen} other {{folderName}}}: el archivo comprimido no guarda sus etiquetas ni otros atributos.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr no ha podido confirmar que las copias se escribieran por completo en {volumeName}. Si la unidad se ha desconectado o está dando problemas, compruébalas antes de fiarte de ellas.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} elemento ha cambiado después de la revisión.} many {{countText} elementos han cambiado después de la revisión.} other {{countText} elementos han cambiado después de la revisión.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr no ha podido comprobar {countText} elemento.} many {Cmdr no ha podido comprobar {countText} elementos.} other {Cmdr no ha podido comprobar {countText} elementos.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} carpeta aún contiene elementos.} many {{countText} carpetas aún contienen elementos.} other {{countText} carpetas aún contienen elementos.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Se ha omitido {countText} elemento por un nombre que el destino no puede guardar.} many {Se han omitido {countText} elementos por nombres que el destino no puede guardar.} other {Se han omitido {countText} elementos por nombres que el destino no puede guardar.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Se ha omitido {countText} elemento por un enlace simbólico o un archivo especial sin contenido que copiar.} many {Se han omitido {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.} other {Se han omitido {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Se ha omitido {countText} elemento por un enlace simbólico roto.} many {Se han omitido {countText} elementos por enlaces simbólicos rotos.} other {Se han omitido {countText} elementos por enlaces simbólicos rotos.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "fechas de creación",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "fechas de carpetas",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "datos adicionales de otras apps (flujos de datos alternativos)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

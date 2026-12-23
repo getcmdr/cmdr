@@ -46,6 +46,7 @@ import {
   captureOperationChipSurfaces,
 } from './i18n-capture-special.js'
 import { captureErrorPaneExample, captureMainExplorerSurfaces } from './i18n-capture-surfaces-main.js'
+import { captureMainMenus } from './i18n-capture-main-menu.js'
 import { captureGalleryDialogs } from './i18n-capture-gallery.js'
 import { captureImageIndexPane, captureImageIndexSettings } from './i18n-capture-image-index.js'
 import { captureAskCmdrSurfaces } from './i18n-capture-ask-cmdr.js'
@@ -100,6 +101,8 @@ export interface MainPassStep {
    * step out, when it does. The capture itself runs every step regardless.
    */
   notStagedInLane?: string
+  /** The systems whose app has none of these surfaces, and why. The list leaves the step out there. */
+  absentOn?: Partial<Record<NodeJS.Platform, string>>
 }
 
 /**
@@ -123,9 +126,11 @@ async function switchToOverflowLocaleIfNeeded(page: TauriPage): Promise<void> {
 function isolatedStep(step: {
   name: string
   capture: (main: TauriPage, report: PassLedger['report'], failed: string[]) => Promise<void>
+  absentOn?: MainPassStep['absentOn']
 }): MainPassStep {
   return {
     name: step.name,
+    absentOn: step.absentOn,
     run: async (main, { report, failed }) => {
       try {
         await step.capture(main, report, failed)
@@ -137,7 +142,10 @@ function isolatedStep(step: {
   }
 }
 
-export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
+const NO_IMAGE_ENGINE =
+  'a shipped Linux app has no image engine, so no one meets these there (`imageIndexing` capability); the E2E build runs a fake'
+
+const STEPS: readonly MainPassStep[] = [
   // The main dual-pane window. The overflow pass switches the whole app to the
   // pseudolocale here, BEFORE any surface is captured, so every surface renders in
   // the expanded, accented strings.
@@ -194,6 +202,13 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     },
   },
 
+  // The main window's own menus, where the page draws them.
+  isolatedStep({
+    name: 'main-menus',
+    capture: captureMainMenus,
+    absentOn: { darwin: 'the menu bar is the OS’s, outside every webview' },
+  }),
+
   // The Ask Cmdr rail (off gate → empty → one exchange → a tool-running turn → threads). Also a
   // main-window panel, and early for one reason: the off gate shows only until
   // Ask Cmdr is switched on, which persists in `settings.json`, so the only chance
@@ -231,7 +246,7 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
   ...[
     { name: 'image-index-settings', capture: captureImageIndexSettings },
     { name: 'image-index-pane', capture: captureImageIndexPane },
-  ].map(isolatedStep),
+  ].map((step) => isolatedStep({ ...step, absentOn: { linux: NO_IMAGE_ENGINE } })),
 
   // Viewer subsurfaces (search, context menu, pickers). Each opens its own viewer
   // window (own webview context and sink) on a fixture file.
@@ -384,6 +399,7 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     run: async (main, { report, failed }) => {
       await captureQuickLookHint(main, report, failed)
     },
+    absentOn: { linux: 'Quick Look is part of macOS (`quickLook` capability)' },
   },
   {
     name: 'mtp-browse',
@@ -411,7 +427,11 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
   ...[
     { name: 'compare-toasts', capture: captureCompareToasts },
     { name: 'folder-sizes-toast', capture: captureFolderSizesToast },
-    { name: 'get-info-toasts', capture: captureGetInfoToasts },
+    {
+      name: 'get-info-toasts',
+      capture: captureGetInfoToasts,
+      absentOn: { linux: 'the Get info window is Finder’s (`getInfo` capability)' },
+    },
     { name: 'share-link-toast', capture: captureShareLinkToast },
     { name: 'quick-filter', capture: captureQuickFilterSurfaces },
     { name: 'favorite-unreachable', capture: captureFavoriteUnreachable },
@@ -420,7 +440,11 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     { name: 's3-cost-line', capture: captureS3CostLine },
     { name: 'network-surfaces', capture: captureNetworkSurfaces },
     { name: 'server-sheet-refusals', capture: captureServerSheetRefusals },
-    { name: 'managed-surfaces', capture: captureManagedSurfaces },
+    {
+      name: 'managed-surfaces',
+      capture: captureManagedSurfaces,
+      absentOn: { linux: 'Cmdr reads no organization policy there (`src-tauri/src/managed_policy/`)' },
+    },
   ].map(isolatedStep),
 
   // One real friendly-error pane, the representative image for the whole `errors.*`
@@ -502,3 +526,8 @@ export const MAIN_PASS_STEPS: readonly MainPassStep[] = [
     },
   },
 ]
+
+/** The steps this system has surfaces for, in coupling order. */
+export const MAIN_PASS_STEPS: readonly MainPassStep[] = STEPS.filter(
+  ({ absentOn }) => absentOn?.[process.platform] === undefined,
+)

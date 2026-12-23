@@ -134,7 +134,7 @@ fn more_entries_than_the_cap_is_too_large() {
     let bytes = builder.end().build();
     let result = super::parse_capped(&BytesSource::new(bytes.clone()), 5, &TimeZone::UTC, None);
     assert!(
-        matches!(result, Err(ArchiveError::TooLarge(_))),
+        matches!(result, Err(ArchiveError::TooManyItems { max: 5 })),
         "{:?}",
         result.map(|_| ())
     );

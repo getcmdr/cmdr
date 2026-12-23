@@ -13,11 +13,11 @@ use crate::entry::FileEntry;
 use crate::volume::host::listings::ListingHost;
 use crate::volume::patching::{PatchSource, patch_created, patch_deleted, patch_mutation, patch_renamed};
 use crate::volume::scan_walk::Walking;
-use crate::volume::{MutationEvent, Volume};
+use crate::volume::{MutationEvent, Volume, VolumeId};
 
 /// The id the panes file this volume's listings under, and the panes.
 pub(super) struct PanePatches {
-    volume_id: String,
+    volume_id: VolumeId,
     listings: Arc<dyn ListingHost>,
 }
 
@@ -28,7 +28,7 @@ struct Patcher<'a> {
 }
 
 impl PatchSource for Patcher<'_> {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         &self.patches.volume_id
     }
 
@@ -49,11 +49,8 @@ impl PatchSource for Patcher<'_> {
 impl InMemoryVolume {
     /// Patches `listings` (the panes, which file this volume under `volume_id`)
     /// after every write, so a pane showing a folder sees a copy land in it.
-    pub fn with_pane_patches(mut self, volume_id: impl Into<String>, listings: Arc<dyn ListingHost>) -> Self {
-        self.pane_patches = Some(PanePatches {
-            volume_id: volume_id.into(),
-            listings,
-        });
+    pub fn with_pane_patches(mut self, volume_id: VolumeId, listings: Arc<dyn ListingHost>) -> Self {
+        self.pane_patches = Some(PanePatches { volume_id, listings });
         self
     }
 

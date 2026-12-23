@@ -354,7 +354,7 @@ mdns-sd = { version = "0.23.1", features = ["logging"] }
 # SMB2/3 protocol client for share enumeration (pure Rust, pipelined I/O).
 # When bumping: also re-vendor the test containers per
 # apps/desktop/test/smb-servers/.compose/VENDORED.md
-smb2 = { version = "0.44.0", features = ["serde"] }
+smb2 = { version = "0.45.0", features = ["serde"] }
 # The MTP backend: device discovery, the PTP session layer, and the `Volume` over
 # one device storage. No `tauri` in its tree, so `cargo check -p cmdr-mtp`
 # verifies it without building the app. The hotplug watcher, the ptpcamerad
@@ -409,6 +409,8 @@ arboard = { version = "3.7", default-features = false }
 # workspace crates.
 windows-sys = { version = "0.61", features = [
     "Wdk_Storage_FileSystem",
+    # The open-handle table behind "who holds this drive" (`eject/holders/platform/windows/open_files.rs`).
+    "Wdk_System_SystemInformation",
     "Wdk_System_SystemServices",
     "Win32_Devices_DeviceAndDriverInstallation",
     "Win32_Devices_Properties",
@@ -441,6 +443,10 @@ windows-sys = { version = "0.61", features = [
     "Win32_System_Pipes",
     "Win32_System_ProcessStatus",
     "Win32_System_Registry",
+    # Which session a process is in, for the same (`open_files.rs`).
+    "Win32_System_RemoteDesktop",
+    # Who holds a drive that won't eject (`eject/holders/platform/windows/restart_manager.rs`).
+    "Win32_System_RestartManager",
     "Win32_System_SystemInformation",
     "Win32_System_Threading",
     "Win32_UI_Accessibility",
@@ -640,6 +646,9 @@ objc2-io-kit = { version = "0.3.2", default-features = false, features = ["std",
 
 
 [dev-dependencies]
+# The Store build's Explorer handler, a DLL the app never links: only the test that holds its
+# command line to the one `shell_open/platform/windows/request.rs` reads.
+cmdr-explorer-command = { path = "../../../crates/cmdr-explorer-command" }
 # The Linux-only `cocoon` above, again for every platform's tests, so the encrypted credential
 # store's recovery cells (`secrets/encrypted_file.rs`) run on a Mac too. Same package, no new one.
 cocoon = "0.6"

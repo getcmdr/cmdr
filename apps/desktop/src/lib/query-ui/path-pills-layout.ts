@@ -12,6 +12,19 @@
  * paths with the column half-empty. See the `.path-pills` rule in `PathPills.svelte`.
  */
 
+import type { VolumeInfo } from '#lib/file-explorer/types.js'
+import { constructMtpPath, parseMtpPath } from '#lib/mtp/mtp-path-utils.js'
+import { shownName } from '#lib/path/escape.js'
+import {
+  hostPathFlavor,
+  joinPath,
+  parsePath,
+  pathRelativeTo,
+  schemeUrlRoot,
+  type PathFlavor,
+} from '#lib/path/grammar.js'
+import { displayPath, withoutPicks } from '#lib/utils/display-path.js'
+
 export interface Segment {
   label: string
   fullPath: string
@@ -66,13 +79,32 @@ export const PILL_MIN_WIDTH_PX = 24
 export const PILL_SEPARATOR_GAP_PX = 4
 
 /**
- * Splits a POSIX-style path into `{ label, fullPath }` segments. Returns one segment
- * per directory component, each `fullPath` carrying the absolute path up to and
- * including that segment. Empty input returns no segments; a bare `/` returns one "/" pill.
- * macOS and Linux only: splits strictly on `/`, no `\` handling.
+ * Splits a path into `{ label, fullPath }` segments. Returns one segment per directory
+ * component, each `fullPath` carrying the absolute path up to and including that segment.
+ * Empty input returns no segments; a bare `/` returns one "/" pill. On Windows the root is
+ * one pill (`C:`, `//server/share`) whose `fullPath` keeps its slash (`C:/`): `C:` names no
+ * folder. A path on a server or a phone starts with its volume, named as in `volumes`.
  */
-export function splitPath(input: string): Segment[] {
+export function splitPath(
+  input: string,
+  flavor: PathFlavor = hostPathFlavor(),
+  volumes: readonly VolumeInfo[] = [],
+): Segment[] {
   if (!input) return []
+  const parsed = parsePath(input, flavor)
+  if (parsed?.kind === 'scheme') return splitSchemePath(input, volumes)
+  if ((parsed?.kind === 'drive' || parsed?.kind === 'unc') && parsed.root !== null && parsed.names !== null) {
+    const { root, names } = parsed
+    return [
+      { label: root.slice(0, -1), fullPath: root },
+      ...names.map((label, i) => ({ label, fullPath: root + names.slice(0, i + 1).join('/') })),
+    ]
+  }
+  return splitSlashPath(input)
+}
+
+/** A `/`, `~`, or relative path's pills. */
+function splitSlashPath(input: string): Segment[] {
   const isAbsolute = input.startsWith('/')
   const parts = input.split('/').filter((p) => p.length > 0)
   if (parts.length === 0) {
@@ -85,6 +117,42 @@ export function splitPath(input: string): Segment[] {
     out.push({ label: part, fullPath: acc })
   }
   return out
+}
+
+/**
+ * A `scheme://` path's pills: its volume's root, kept whole, then one per folder under it. ❌ Nothing
+ * above that root, since no volume answers `sftp:` or `mtp://0-5`.
+ */
+function splitSchemePath(input: string, volumes: readonly VolumeInfo[]): Segment[] {
+  const root = schemeVolumeRoot(input, volumes)
+  const segments: Segment[] = [root]
+  let folder = root.fullPath
+  for (const name of (pathRelativeTo(input, root.fullPath) ?? '').split('/')) {
+    if (name === '') continue
+    folder = joinPath(folder, name)
+    // A twin's pick names no folder of its own; the next pill's path carries it.
+    if (withoutPicks(name) !== '') segments.push({ label: shownName(name), fullPath: folder })
+  }
+  return segments
+}
+
+/**
+ * The root pill of a `scheme://` path. The deepest listed root holding it wins, the volume the backend
+ * resolves a click to (`server_volume_for_path`): an S3 bucket's own place over its account's. A
+ * volume that left the list has no name to show, so its address stands in.
+ */
+function schemeVolumeRoot(input: string, volumes: readonly VolumeInfo[]): Segment {
+  let best: VolumeInfo | undefined
+  for (const volume of volumes) {
+    // A favorite is a folder on a volume, ❌ not a root.
+    if (volume.category === 'favorite' || pathRelativeTo(input, volume.path) === null) continue
+    if (best === undefined || volume.path.length > best.path.length) best = volume
+  }
+  if (best !== undefined) return { label: best.name, fullPath: best.path }
+  // A phone's storage is part of its root (`mtp://0-5/65537`); for the rest, it's the authority.
+  const mtp = parseMtpPath(input)
+  const root = mtp ? constructMtpPath(mtp.deviceId, mtp.storageId) : (schemeUrlRoot(input) ?? input)
+  return { label: displayPath(root).replace(/\/$/, ''), fullPath: root }
 }
 
 /** Sum of pill widths plus separators between them. */

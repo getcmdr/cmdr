@@ -13,6 +13,7 @@ use crate::file_system::volume::Volume;
 use crate::file_system::volume::{ResolvedVolume, RoutedKind};
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -109,7 +110,7 @@ impl VolumeManager {
         self.register_if_absent(&portal_id, volume);
         self.touch_git_portal_lru(&portal_id);
 
-        match self.get(&portal_id) {
+        match self.get(portal_id.as_str()) {
             Some(volume) => ResolvedVolume {
                 volume: Some(volume),
                 path: path.to_owned(),
@@ -127,26 +128,21 @@ impl VolumeManager {
     /// least-recently-resolved ones past [`GIT_PORTAL_LRU_CAP`]. Unregisters
     /// OUTSIDE the LRU lock, so the LRU and volumes locks are never held at
     /// once. Mirrors the archive LRU.
-    fn touch_git_portal_lru(&self, id: &str) {
+    fn touch_git_portal_lru(&self, id: &VolumeId) {
         let evicted = {
             let mut lru = self.git_portal_lru.lock_ignore_poison();
             super::routing::touch_routed_lru(&mut lru, id, GIT_PORTAL_LRU_CAP)
         };
         for old in evicted {
-            self.unregister(&old);
+            self.unregister(old.as_str());
         }
     }
 }
 
 /// The registry id for the portal over `repo_root`: `git-portal-{hash(root)}`.
-/// Backend-internal only — it never enters frontend state, history, or
-/// persistence (the FE holds the parent drive id for display), so a fixed-seed
-/// hash that's stable within a process is all it needs.
-fn git_portal_volume_id(repo_root: &Path) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    repo_root.hash(&mut hasher);
-    format!("git-portal-{:016x}", hasher.finish())
+/// Backend-internal only, like every [`routed_volume_id`].
+fn git_portal_volume_id(repo_root: &Path) -> VolumeId {
+    routed_volume_id(VolumeRoute::GitPortal, &repo_root)
 }
 
 #[cfg(test)]
@@ -154,6 +150,7 @@ fn git_portal_volume_id(repo_root: &Path) -> String {
 mod tests {
     use super::*;
     use crate::test_support::native_app_path as app;
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
     use cmdr_local::LocalVolume;
 
@@ -174,7 +171,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            "root",
+            &test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -279,7 +276,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            "share",
+            &test_volume_id("share"),
             Arc::new(WatchCoverageVolume::new("Share", WatchCoverage::EveryWriter)),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -361,7 +358,7 @@ mod tests {
             let mut fixture = Fixture::init(dir.clone());
             fixture.commit_file("README.md", b"hello\n", "initial");
             manager.register(
-                "root",
+                &test_volume_id("root"),
                 Arc::new(LocalVolume::local_folder("Root", &dir, crate::volume_host::host())),
             );
             manager.resolve("root", &app(dir.join(".git/branches"))).await;
@@ -371,10 +368,10 @@ mod tests {
         // The parent plus exactly the cap: the oldest portal was evicted.
         assert_eq!(manager.count(), 1 + GIT_PORTAL_LRU_CAP);
         let oldest = git_portal_volume_id(&std::fs::canonicalize(&repos[0]).expect("canonical"));
-        assert!(manager.get(&oldest).is_none());
+        assert!(manager.get(oldest.as_str()).is_none());
 
         manager.register(
-            "root",
+            &test_volume_id("root"),
             Arc::new(LocalVolume::local_folder("Root", &repos[0], crate::volume_host::host())),
         );
         assert_eq!(
@@ -384,7 +381,7 @@ mod tests {
                 .routed,
             Some(RoutedKind::GitPortal)
         );
-        assert!(manager.get(&oldest).is_some(), "re-visiting re-registers it");
+        assert!(manager.get(oldest.as_str()).is_some(), "re-visiting re-registers it");
 
         for dir in &repos {
             cleanup(dir);
@@ -403,7 +400,7 @@ mod tests {
 
         let manager = VolumeManager::new();
         manager.register(
-            "ext",
+            &test_volume_id("ext"),
             Arc::new(LocalVolume::local_folder("Ext", &dir, crate::volume_host::host())),
         );
         git::wiring::set_virtual_portal_enabled(true);
@@ -414,8 +411,8 @@ mod tests {
             Some(RoutedKind::GitPortal)
         );
         assert_eq!(
-            manager.mount_id_for_path(&virtual_path.to_string_lossy()).as_deref(),
-            Some("ext")
+            manager.mount_id_for_path(&virtual_path.to_string_lossy()),
+            Some(test_volume_id("ext"))
         );
 
         cleanup(&dir);

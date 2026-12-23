@@ -26,6 +26,12 @@ pub(crate) struct LeftInSource {
     appeared: u32,
     /// Originals saved over after their copy started, each counted once.
     changed: u32,
+    /// Originals nothing could vouch for, each counted once.
+    unproven: u32,
+    /// Originals wearing something their archive doesn't hold, each counted once.
+    not_held: u32,
+    /// The archive the originals went into wasn't found as it was made.
+    archive_unconfirmed: bool,
     /// The names of the folders holding either kind, one per top-level source
     /// that kept something, in sweep order.
     folders: Vec<String>,
@@ -52,6 +58,28 @@ impl LeftInSource {
         self.folders.push(folder);
     }
 
+    /// Records originals under `folder` that nothing could vouch for, or whose tags or other
+    /// attributes the archive doesn't hold (`delete/packed_sweep.rs`), beside what [`Self::note_named`] counts there.
+    pub(crate) fn note_packed(&mut self, folder: String, appeared: u32, changed: u32, unproven: u32, not_held: u32) {
+        if appeared + changed + unproven + not_held == 0 {
+            return;
+        }
+        self.appeared += appeared;
+        self.changed += changed;
+        self.unproven += unproven;
+        self.not_held += not_held;
+        // Files picked side by side share one folder: the sentence names it alone, ❌ never
+        // "and other source folders".
+        if !self.folders.contains(&folder) {
+            self.folders.push(folder);
+        }
+    }
+
+    /// The archive the originals went into wasn't found as it was made, which is why they stayed.
+    pub(crate) fn note_archive_unconfirmed(&mut self) {
+        self.archive_unconfirmed = true;
+    }
+
     /// The completion event's typed field, or `None` when the move took
     /// everything it was asked to take (the ordinary case).
     pub(crate) fn appeared_during_move(&self) -> Option<AppearedDuringMove> {
@@ -59,6 +87,9 @@ impl LeftInSource {
         Some(AppearedDuringMove {
             item_count: self.appeared,
             changed_count: self.changed,
+            unproven_count: self.unproven,
+            not_held_count: self.not_held,
+            archive_unconfirmed: self.archive_unconfirmed,
             folder_name,
             folder_count: self.folders.len() as u32,
         })

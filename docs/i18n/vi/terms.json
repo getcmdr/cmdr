@@ -4390,5 +4390,16 @@
     "forms": "Hiển thị khác biệt…; Khác biệt đầu tiên; the adjective Different → khác nhau",
     "confidence": "high",
     "sources": "TC vi 6203, git vi; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "metadata": {
+    "chosen": "siêu dữ liệu",
+    "confidence": "tentative",
+    "sources": "shipped catalog: errors.listing.attributeNotFound.explanation, settings.fileOperations.osJunkFiles.keywords (the reference pile wasn’t at hand)",
+    "forms": "siêu dữ liệu bổ sung"
+  },
+  "alternate-data-stream": {
+    "chosen": "luồng dữ liệu thay thế",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it"
   }
 }

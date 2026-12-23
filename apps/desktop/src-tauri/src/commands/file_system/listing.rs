@@ -280,7 +280,14 @@ pub async fn count_folder_sizes(
     let sink = move |event: crate::listing_index_sizes::ListingIndexSizesChanged| {
         let _ = event.emit(&app);
     };
-    crate::listing_index_sizes::count::count(&listing_id, include_hidden, paths.as_deref(), &sink).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(crate::listing_index_sizes::count::count(
+        &listing_id,
+        include_hidden,
+        paths.as_deref(),
+        &sink,
+    ))
+    .await
 }
 
 /// Stops the folder-size count running for `listing_id` (Esc). Reports whether one was running.

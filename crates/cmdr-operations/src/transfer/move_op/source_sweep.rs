@@ -18,8 +18,8 @@
 //! the data until Phase 3 lands and Phase 4 runs, and a recursive delete acts on
 //! what is on disk NOW rather than on what this move carried.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 
 use cmdr_fs::apple_double::SidecarRule;
 use cmdr_fs::os_error::OsErrorClass;
@@ -113,6 +113,9 @@ pub(super) struct SourceSweep {
     /// paths inside a directory merge. Never in `landed_files` either, so this
     /// set only decides what the sweep SAYS about a source, not what it removes.
     skipped: HashSet<PathBuf>,
+    /// Links back up their own path the scan left out
+    /// (`ScanResult::loops_left_out`): known, so no newcomer, and never looked into.
+    loops: HashSet<PathBuf>,
 }
 
 impl SourceSweep {
@@ -155,7 +158,7 @@ impl SourceSweep {
             // The source itself closes its own list. An ordinary scan already
             // names it; a seeded preview may not, and a directory that never
             // gets the chance to go would report itself left behind.
-            if source.is_dir() && !per_source[index].scanned_dirs.iter().any(|dir| dir == source) {
+            if fs::is_dir(source) && !per_source[index].scanned_dirs.iter().any(|dir| dir == source) {
                 per_source[index].scanned_dirs.push(source.clone());
             }
         }
@@ -176,6 +179,7 @@ impl SourceSweep {
             per_source,
             scanned_paths,
             skipped,
+            loops: scan_result.loops_left_out.iter().cloned().collect(),
         }
     }
 }
@@ -367,8 +371,13 @@ pub(super) fn delete_sources_after_move(
                 originals_removed += 1;
             }
             if !source_removed {
-                let appeared =
-                    count_unscanned_entries(source, &sweep.scanned_paths, &SidecarRule::new(), state.os_junk);
+                let appeared = count_unscanned_entries(
+                    source,
+                    &sweep.scanned_paths,
+                    &sweep.loops,
+                    &SidecarRule::new(),
+                    state.os_junk,
+                );
                 leftovers.note(source, is_real_directory(source), appeared, changed);
             }
             events.emit_source_item_done(WriteSourceItemDoneEvent {
@@ -586,7 +595,8 @@ pub(super) fn remove_husk_with(
 /// recognize in the pane. Anything the scan DID see isn't news — a Skip the user
 /// asked for is not a surprise — so it isn't counted. Nor is the AppleDouble
 /// sidecar of an item that stayed: the scan left it out on purpose, and it's
-/// that item's xattrs (`cmdr_fs::apple_double`).
+/// that item's xattrs (`cmdr_fs::apple_double`). Nor is one of `loops`, a link
+/// the scan met and left where it is.
 ///
 /// The scanned folders still to look in wait on a `Vec`, ❌ never a call per
 /// level (#1541, `transfer/volume/DETAILS.md` § "The walk keeps its depth on
@@ -595,6 +605,7 @@ pub(super) fn remove_husk_with(
 fn count_unscanned_entries(
     dir: &Path,
     scanned_paths: &HashSet<PathBuf>,
+    loops: &HashSet<PathBuf>,
     sidecars: &SidecarRule,
     os_junk: OsJunkFiles,
 ) -> u32 {
@@ -607,6 +618,9 @@ fn count_unscanned_entries(
         let device = device_of(&dir_meta);
         for entry in entries.flatten() {
             let path = entry.path();
+            if loops.contains(&path) {
+                continue;
+            }
             if !scanned_paths.contains(&path) {
                 let is_directory = entry.file_type().is_ok_and(|kind| kind.is_dir());
                 if !sidecars.is_sidecar(&dir, device, &entry.file_name())

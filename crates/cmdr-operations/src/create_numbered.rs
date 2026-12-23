@@ -2,7 +2,7 @@
 //! a directory, as one managed instant op: the engine half of "paste clipboard
 //! content as a file" (the clipboard half is `clipboard/paste_file.rs`).
 //!
-//! Naming/dedup reuses the ONE ` (N)` convention via `unique_name::numbered_name`
+//! Naming/dedup reuses the ONE ` (N)` convention via `cmdr_fs::numbered_names`
 //! (the same helper `find_unique_name` uses), and writes atomically through
 //! `Volume::create_file` (`O_CREAT|O_EXCL`): the loop tries `<stem>.<ext>`,
 //! `<stem> (1).<ext>`, … retrying on the TYPED `VolumeError::AlreadyExists`, so
@@ -10,6 +10,7 @@
 //! volume (local or network).
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::numbered_names::numbered_name;
 
 use cmdr_fs::volume::VolumeError;
 use cmdr_operation_log::types::{EntryType, Initiator, OpKind};
@@ -17,7 +18,6 @@ use cmdr_operation_log::types::{EntryType, Initiator, OpKind};
 use super::mutation_error::MutationError;
 use super::routed_writes::{route_serving, routed_mutation_refusal};
 use super::types::WriteOperationType;
-use super::unique_name::numbered_name;
 
 impl super::Operations {
     /// Writes `bytes` into `dir` as `<stem>.<ext>` (numbered on collision) and
@@ -26,7 +26,7 @@ impl super::Operations {
     /// `Path::join` put a `\` between a POSIX volume's folder and the name (`/share\pasted.png`,
     /// one name in `/`).
     ///
-    /// The write loops candidate names from `unique_name::numbered_name`, calling
+    /// The write loops candidate names from `cmdr_fs::numbered_names`, calling
     /// `Volume::create_file` (atomic O_EXCL create+write) and retrying on the typed
     /// `AlreadyExists`. Emits the create synthetic listing diff on success so the
     /// new file lands in the pane and the cursor-land plumbing works like mkfile.
@@ -109,20 +109,25 @@ impl super::Operations {
                 }
             }
         };
+        // Journaled inside the instant op, so the queue never drops an operation the
+        // history still calls running (`DETAILS.md` § "Managed instant ops").
+        let write_and_journal = async {
+            let result = write.await;
+            super::journal::journal_instant_create(
+                &scope,
+                OpKind::CreateFile,
+                EntryType::File,
+                &volume_id_str,
+                result.as_ref().ok().map(|(path_app, _)| &**path_app),
+            );
+            result
+        };
         // Its state waits for nothing: a paste claims its numbered name by the create's own
         // refusal, so a drop fails it at once (`instant_outage.rs`, "Not covered").
         let result = self
             .manager()
-            .run_instant(descriptor, self.instant_state(), write)
+            .run_instant(descriptor, self.instant_state(), write_and_journal)
             .await;
-
-        super::journal::journal_instant_create(
-            &scope,
-            OpKind::CreateFile,
-            EntryType::File,
-            &volume_id_str,
-            result.as_ref().ok().map(|(path_app, _)| &**path_app),
-        );
         let (new_path_app, final_name) = result?;
 
         // Synthetic listing diff so the new file appears and the FE cursor-lands

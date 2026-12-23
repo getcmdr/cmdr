@@ -40,7 +40,8 @@
 
     /**
      * "48 MB of 312 MB", in the live rounded form a readout that moves several times a second uses.
-     * An unpack whose outer archive records no size counts up alone ("48 MB").
+     * An unpack whose outer archive records no size counts up alone ("48 MB"), and so does a
+     * contents list only part of the archive holds: how big a part, nobody knows yet.
      */
     function amountText(p: ListingPhase): string {
         // Reading tags draws its own "Reading tags…" branch (`readingTagsAmountText`); no byte readout here.
@@ -50,15 +51,18 @@
             return tString('ui.loadingIcon.backupIndexAmount', { doneText, totalText: sizeDisplayText(p.totalBytes, true) })
         }
         if (p.totalBytes === null) return doneText
-        return tString('ui.loadingIcon.unpackingAmount', { doneText, totalText: sizeDisplayText(p.totalBytes, true) })
+        const totalText = sizeDisplayText(p.totalBytes, true)
+        return p.kind === 'readingArchive'
+            ? tString('ui.loadingIcon.readingArchiveAmount', { doneText, totalText })
+            : tString('ui.loadingIcon.unpackingAmount', { doneText, totalText })
     }
     const phaseAmountText = $derived(phase ? amountText(phase) : '')
-    // An unpack of unknown size (a lone `.gz`) gets a busy bar: an empty one under a climbing
+    // A read or an unpack of unknown size gets a busy bar: an empty one under a climbing
     // count reads as stuck. An index with nothing to read has no fraction; an empty bar beats NaN.
     const phaseFraction = $derived.by(() => {
         if (!phase) return 0
         if (phase.kind === 'readingTags') return phase.total ? phase.done / phase.total : null
-        if (phase.kind === 'unpackingArchive' && phase.totalBytes === null) return null
+        if (phase.totalBytes === null) return null
         return phase.totalBytes ? phase.doneBytes / phase.totalBytes : 0
     })
 
@@ -125,6 +129,15 @@
     {:else if finalizingCount !== undefined}
         <div class="loading-text type-description">
             {tString('ui.loadingIcon.finalizing', { countText: formatNumber(finalizingCount), count: finalizingCount })}
+        </div>
+    {:else if phase?.kind === 'readingArchive'}
+        <div class="loading-text type-description">{tString('ui.loadingIcon.readingArchive', { amountText: phaseAmountText })}</div>
+        <div class="phase-bar">
+            <ProgressBar
+                value={phaseFraction}
+                ariaLabel={tString('ui.loadingIcon.readingArchiveAria')}
+                ariaValuetext={phaseAmountText}
+            />
         </div>
     {:else if phase?.kind === 'unpackingArchive'}
         <div class="loading-text type-description">{tString('ui.loadingIcon.unpackingArchive', { amountText: phaseAmountText })}</div>

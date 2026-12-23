@@ -77,10 +77,10 @@ dialog after each test so pending debounce work cannot reach another test's mock
 
 Where a symbol lives and who calls it: `codegraph_search` / `codegraph_explore`. The area's shape: `CLAUDE.md` § Module
 map. What the pieces DO is in the sections below: the two dialogs and both state factories in § "How transfer flows",
-the compress components (level slider, estimate line, name helper, dest-exists check) in § "Compress mode", the password
-prompt in § "The unlock prompt (archives and restic repos)", the `..` helpers in § "Index conversion for `..` entry",
-and pause / queue / `backgrounded` in § "Pause, Queue, and auto-queue". Only the layout facts that none of those carry
-live here:
+the compress components (level slider, estimate line, name helper, dest-exists check, move into the archive) in §
+"Compress mode", the password prompt in § "The unlock prompt (archives and restic repos)", the `..` helpers in § "Index
+conversion for `..` entry", and pause / queue / `backgrounded` in § "Pause, Queue, and auto-queue". Only the layout
+facts that none of those carry live here:
 
 - **In `transfer-progress-state.svelte.ts`, `backgrounded` and `destroyed` are plain `let`s, NOT `$state`.** They're
   read on teardown paths that run during synchronous reactive-scope disposal, where a `$state` rune read returns a STALE
@@ -129,9 +129,17 @@ live here:
   Skip-All over `readme.txt` + `docs/` read "Copied 1 folder, skipped 3 files" — the two skipped children ate the
   top-level file that DID copy — and a folder refused onto a same-named file still read "Copied 1 folder". A folder
   counts as skipped only when NOTHING under it landed; one refused child leaves it copied, because it partly arrived.
-  The `?? filesSkipped` fallback is that old heuristic on purpose, for the engines that report no breakdown
-  (cross-volume, in-archive), whose skips are all top-level files today. Backend contract:
-  `crates/cmdr-operations/src/types/events.rs::TopLevelSkipped`.
+  The `?? filesSkipped` fallback is that old heuristic on purpose, for the engines that report no breakdown (in-archive,
+  a same-volume rename), whose skips are all top-level files today. Backend contract:
+  `crates/cmdr-operations/src/types/skipped.rs::TopLevelSkipped`.
+- **A skip the engine knows a reason for gets that reason's own counted sentence, on a line of its own** under the
+  outcome, in the toast and in the done state (`skip-reasons.ts`, off `WriteCompleteEvent.skipReasons`). The outcome's
+  "already at the target" and "already existed" then count only the rest (`unexplainedSkips`): a broken link that a
+  share can't hold was never there (#2287). A line each, ❌ never one paragraph: several reasons at once have to stay
+  readable at a glance (`ToastItem` stacks a string's lines). A completion with one speaks even where clean completions
+  are silenced. A synchronize run (#2289) says its total first, then up to six reasons: a change on either side since
+  the review, what Cmdr couldn't check, a folder that still holds something, a refused name, a broken link, and nothing
+  to copy, the first three short enough for one line. Which files they were is #261's list, ❌ not the toast's.
 - **A move that left something in the source appends a sentence per kind** ("2 items appeared in Work during the move
   and stay there", "1 item changed during the move and stays in Work"), off `WriteCompleteEvent.appearedDuringMove` —
   typed data (`itemCount`, `changedCount`, `folderName`, `folderCount`), never prose crossing IPC. It means a
@@ -401,11 +409,11 @@ destinations".
      exists precisely because the flattened `io_error` version said "Try again. If the problem persists, check the
      technical details below" over a permission refusal that retrying cannot change, with the OS's actual reason folded
      away behind a disclosure. Each reason gets its own explanation and its own way through: permanent delete only for
-     `noTrashForVolume` and `trashNotWritable` (where the TRASH refused, not the item), ❌ never for a permission-shaped
-     reason, since a permanent delete needs the same permission the trash was refused (ERR-JQK62 sent a user from one
-     refusal into the next). When this Mac is ALSO missing Full Disk Access and the reason is permission-shaped, one
-     extra line offers that — additive, never a replacement, and never on a reason Cmdr couldn't classify. The rule and
-     why it's narrow: `#lib/onboarding/DETAILS.md` § "What an error message may add about it".
+     `noTrashForVolume`, `trashNotWritable`, and `nameNotRecyclable` (where the TRASH refused, not the item), ❌ never
+     for a permission-shaped reason, since a permanent delete needs the same permission the trash was refused (ERR-JQK62
+     sent a user from one refusal into the next). When this Mac is ALSO missing Full Disk Access and the reason is
+     permission-shaped, one extra line offers that — additive, never a replacement, and never on a reason Cmdr couldn't
+     classify. The rule and why it's narrow: `#lib/onboarding/DETAILS.md` § "What an error message may add about it".
 
 ## The unlock prompt (archives and restic repos)
 
@@ -614,6 +622,15 @@ copy/move:
   `<basename>.zip`; multiple → `<source-directory-basename>.zip`, falling back to the first selection's basename at a
   volume root. The extension is never stripped, so a `.zip` source becomes `data.zip.zip` (a NEW archive) and a dotted
   folder name is never mangled. `transfer-compress-name.ts` is a pure, unit-tested helper.
+- **A suggested name is a free one** (`suggested-archive-name.svelte.ts`): with `w.zip` taken the box says `w (1).zip`,
+  so replacing an archive takes a typed name. **Why**: a second "Move into the archive" from one folder suggested the
+  same name, and Enter replaced the archive holding the only copy. The backend finds it (`free_archive_path`), over the
+  engine's own ` (N)` numbering and the same probe as the warning below, so it reaches as far as that probe does: this
+  computer, a connected server, a phone. It asks on open, on a switch to Compress, and on another volume or format, each
+  time from the name without its number (`w.7z` may be free where `w.zip` isn't). ❌ Never for a typed name, typed back
+  included: any edit of the box, its folder too, makes the name the person's. A confirm waits for the answer (up to 10
+  seconds, the button spins, Cancel stays live). When the volume can't say, or the first 100 numbers are taken, the
+  plain name stays, with the warning. It claims nothing: an archive another compress is still making isn't there yet.
 - **The archive format is the target's NAME SUFFIX, `.zip` or `.7z`**, exactly as Cmdr's reader decides it, so there is
   no format argument across IPC: `compressFiles` writes a 7z when the destination ends in `.7z` (case-insensitive) and a
   zip for `.zip`. The dialog's zip / 7z `ToggleGroup` (first child of `.compress-extras`, above the level slider;
@@ -703,6 +720,67 @@ copy/move:
   `encryptFilenames: true` only then) and is taken at the same gate (`compressEncryptionForConfirm`), so a later edit
   can't change it. It never reaches a retry: a protected compress has none. Pinned by
   `TransferDialog.compress-format.test.ts`.
+
+#### Move into the archive
+
+A "Move into the archive" checkbox (`CompressMoveToggle.svelte`) sits in the "To" card, under the junk-files row and in
+its small type and tight rhythm, because like that row it decides what happens to the files, not how the archive is
+built. ❌ Never folded under Options: it decides whether the originals stay. Its caption takes room only while the box
+is ticked. ❗ The row aligns its children to the start: a labelled `Checkbox` cancels its click band with a negative
+margin, so a stretched one in a column runs `--spacing-xs` past it and the dialog body scrolls sideways (the gallery's
+`compress` state puts this under `dialog-wrapping.spec.ts`). Off on every open and dropped when the person leaves
+Compress (`CompressOptions.moveSources`, `leaveCompress`), ❌ never remembered: a choice that removes files is made
+afresh each time. Its caption says where the originals go, off `paneOffersTrash` for the source pane: the trash, or a
+permanent delete Cmdr asks about first. Absent where nothing can leave the source (`paneLetsItemsGo`: a tar or 7z, a
+`.git` or restic snapshot, a read-only mount). The choice rides `compressMovesSources` (sent only as `true`) on
+`TransferConfirmPayload` → `TransferProgressPropsData` → `DialogManager` → `TransferProgressDialog` →
+`TransferDispatchConfig`.
+
+**Decision: the removal is the ORDINARY delete flow, run after the compress, ❌ never a delete inside it.** **Why**: the
+person's trash preferences (which volumes have one, online-only cloud files, the Settings switch that turns the trash
+off) all live in the delete flow's doors, and a second copy of them would drift. So a completed moving compress hands
+its sources to `../../file-explorer/pane/file-operations/compress-move-sources.ts`, called from BOTH completions a birth
+context reaches (`dialog-state.svelte.ts::handleTransferComplete` and the background watcher's `onCompleted`):
+
+- **Trash available** (`paneOffersTrash`, no online-only content, the trash not turned off): a background trash, the
+  delete dialog's own F2 path, so its Undo toast follows and nothing modal interrupts. ❗ Started with `keepsSelection`:
+  by then the source pane's selection is one the person made since.
+- **Otherwise**: the delete confirmation through `showDeleteConfirmation`, the one door every delete opens through, so a
+  permanent delete always asks, and a folder that may hold online-only files is settled by the dialog's own scan. Held
+  by `whenDialogsClear` while the progress dialog's done state is still up. ❗ It sets `opensOnItsOwn` (`ModalDialog`'s
+  arming guard): it can appear minutes later under someone typing, and Enter is its delete button. A server's or a
+  phone's paths can't be stat'ed, so its file and folder counts come from the compress's own.
+
+**The originals go only after a COMPLETED compress, and only when nothing was left out.** A completion is a written,
+CHECKED archive: the backend publishes it only after reading it back
+(`crates/cmdr-operations/src/archive_edit/DETAILS.md` § "The driver, op by op"). A cancel, an error, or a window that
+closed mid-way never calls the follow-up, so every one of those keeps the originals (the safe direction). A compress
+that skipped anything (a link, a special file; `filesSkipped` or `topLevelSkipped`) keeps EVERY original and says why in
+a warning toast: half a selection gone is harder to reason about than all of it kept. A flush the disk didn't confirm
+ends the compress as an error (`fresh_pipeline.rs`); the `durabilityUnconfirmed` check and its toast only cover an
+engine that would complete instead. OS junk files the person chose to leave out don't count as skipped, so they go with
+their folder. A moving compress sends `rename`, not the fixed `overwrite`, as its inner-conflict policy: two same-named
+sources (a search result's) then both go in, so no original it removes is missing from the archive.
+
+**The archive says what it's missing** (`compress-left-out.ts`): links, special files, and names no archive can hold
+never go in, moving or not. So a compress's completion carries `leftOut` (a count, the first three names, a typed
+reason), the toast adds "2 items aren't in the archive: a and b." with why, and turns into a warning; the done state
+says the same in place of its "already existed" line. The picked items among them (`topLevelSkipped`) come off
+"Compressed 2 files".
+
+**The question names the archive.** It can open minutes after the compress, when nothing is selected any more, so
+`archiveName` puts "They're in “qa1.zip” now." on top and drops "selected" from the title.
+
+**A permanent delete keeps every original that changed.** The dispatch asks the compress to remember what it read
+(`rememberOriginals`), and the follow-up names that compress (`packedBy`) on both ways out, ❗ even when its id is
+unknown: a delete naming no compress takes whatever is there. The backend then deletes only what's still as it was
+packed (`crates/cmdr-operations/src/delete/DETAILS.md` § "Originals a compress packed"), and what stayed gets a warning
+toast of its own (`planCompletionToasts`' `kept`), in the words an ordinary move uses for the same thing; one whose tags
+or other attributes the archive doesn't hold has a sentence of its own (`notHeldCount`). When the archive itself is gone
+or changed by then (someone undid the compress while Cmdr asked), everything stays and the toast says that instead
+(`archiveUnconfirmed`). The TRASH takes everything, newcomers included, because Undo brings it back. Pinned by
+`compress-move-sources.test.ts`, `dialog-state.compress-move.svelte.test.ts`, `TransferDialog.compress-move.test.ts`,
+`compress-basic.spec.ts` (the trash), and `mtp-move-into-archive.spec.ts` (no trash).
 
 ### Rename mode (F2 on a big S3 folder)
 
@@ -1043,10 +1121,12 @@ identically.
 Two things on `TransferConflictDialog` answer nothing and leave the prompt up:
 
 - **`ConflictCompareLine`**, with the size and date rows because it's a fact about the two files: "Comparing contents…"
-  with a bar, then whether they hold the same bytes, or which one couldn't be read and "Try again". The engine compares
-  by itself, and only when the clash says `comparing`, so the line has its height from the first frame and nothing below
-  it moves. A verdict goes to a live region; the bar carries the comparing text. State:
-  `../operation-session/DETAILS.md` § "A clash's comparison".
+  with a bar, then whether they hold the same bytes, or which one couldn't be read and "Try again". Equal bytes under
+  different tags or other metadata say so, with an info icon: ❌ never the green check, which says skipping leaves
+  nothing behind. A plain "Same contents" claims nothing about metadata Cmdr couldn't read. The engine compares by
+  itself, and only when the clash says `comparing`, so the line has its height from the first frame and nothing below it
+  moves. A verdict goes to a live region; the bar carries the comparing text. State: `../operation-session/DETAILS.md` §
+  "A clash's comparison".
 - **"Show differences…" (V)**, in the button grid over a divider of its own, whenever the clash carries
   `compareVolumes`. It opens the compare window (`#lib/file-compare/open-compare.ts`) with the existing file on the left
   and the incoming one on the right. It's a grid cell like the answers, so it takes their size, but ❌ not inside
@@ -1085,6 +1165,19 @@ in yellow under the path box, ❌ never blocking Confirm:
 - **The one name the dialog names** (rename mode's new name, a compress's zip, a single item's leaf) is checked against
   the same rules: a refusal is the red path error, a warning a yellow line.
 - **Before the rules answer**, POSIX's apply (no warning), and a typed path is held to this OS's limits.
+
+**The box's own spaces go, the item's don't** (`trimmedTarget`): text around the path is trimmed, but a trailing space
+the single item's own name ends in stays. Trimmed too, an untouched box landed `spaced ` as `spaced`, another file's
+name (#1842).
+
+## Extra data the destination can't store
+
+On Windows, a FAT or exFAT stick holds files' own bytes alone, so the alternate data streams other apps keep with them
+don't arrive (#1841; why a line and not a question: `crates/cmdr-operations/src/transfer/DETAILS.md` § "Extra data
+streams"). `transfer-left-behind-streams.svelte.ts` asks `findStreamLeftBehind` once the scan is done, and again as the
+typed destination settles; a yellow line under the path box names one such item, with a move's own ending, since a move
+loses the data. ❌ Never blocks Confirm, and ❌ never waits: a person faster than the answer hears it from the
+completion toast (`alternateStreams`). It asks nothing on macOS and Linux, in rename mode, or for a compress.
 
 ## When the dialog can't find out
 
@@ -1315,9 +1408,17 @@ operation was handed no birth context, so its config's operation type is inert t
 reversal as a delete on exactly the path where nobody could see it coming.
 
 **Level is decided by whether Cmdr CHOSE the leftover.** Drift, an unverifiable snapshot, an occupied spot, and a
-non-empty folder are all Cmdr protecting something, which is `info`. `failed` is the drive turning the undo down, which
-is `warn` and may be worth retrying. ❌ Never colour a deliberate skip as a warning: the whole point of the copy is that
-the user finishes reading it feeling Cmdr did the careful thing.
+non-empty folder are all Cmdr protecting something, which is `info`. `failed`, `locked`, and `inUse` are the undo being
+turned down, which is `warn`. The line over the reasons follows the same split: `leftBehind` ("Cmdr skips anything it
+isn't sure about") only while every reason is Cmdr's own choice, the neutral `stayed` as soon as one isn't. ❌ Never
+colour a deliberate skip as a warning: the whole point of the copy is that the user finishes reading it feeling Cmdr did
+the careful thing.
+
+**The way to try again shows only when it works.** For `inUse` and `failed`, which may pass, a line under the reasons
+sends the user to the operation log, where a canceled operation stays rollbackable and what's already undone counts as
+reversed. `tryAgainLine` asks the log itself (`getOperationLogDetail`, once the operation settled): an operation that
+replaced something can't be rolled back from there, and with recording off there's no row. The toast is up before that
+answer lands, so the line joins it a moment later (`tryAgain`, a promise). ❌ Never state it without asking.
 
 **The reason lines are two keys per reason, named and counted**, for the reason `#lib/ask-cmdr/`'s rename-undo rail
 already found: "name the one file" vs "count them" is a display decision, not a plural category, and a locale with only
@@ -1530,11 +1631,12 @@ keep their own flows, and a backgrounded operation has no dialog to keep. It app
   parent (`../../file-explorer/pane/dialogs/dialog-state.svelte.ts`) holds a duplicate's rename editor until then, so it
   doesn't open under the modal.
 - **What it shows**: a past-tense title off `WriteCompleteEvent` that counts what the operation DID, skips excluded
-  ("Copied 1,234 files", "Nothing copied" when all were skipped); both bars full from the completion's own counts, with
-  no rate or time left; the #483 caption; the tree, when it was showing; then `TransferDoneSummary`: size, time, and
-  average speed (time from the snapshot's `startedAt`, the admission stamp, so an adopted dialog has it too; under a
-  second or unknown, the size alone), the conflict skips ("Skipped 12 files that already existed"), and what the OS
-  refused to trash, in the trash toast's own words.
+  ("Copied 1,234 files", "Nothing copied" when all were skipped); both bars full from the completion's own counts (each
+  from the last tick where that's higher: a folder skipped whole is one item of no size in the completion, and all its
+  files in the bars), with no rate or time left; the #483 caption; the tree, when it was showing; then
+  `TransferDoneSummary`: size, time, and average speed (time from the snapshot's `startedAt`, the admission stamp, so an
+  adopted dialog has it too; under a second or unknown, the size alone), the conflict skips ("Skipped 12 files that
+  already existed"), and what the OS refused to trash, in the trash toast's own words.
 - **Toasts stay quiet about what the dialog says** (`planCompletionToasts`, shared by the started and adopted arms): no
   plain completion toast and no refused-trash toast while kept open, but one that carries something the dialog doesn't
   (items a move left behind, metadata the destination couldn't keep, Locked items) still raises, and so does the

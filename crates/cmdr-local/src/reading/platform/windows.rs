@@ -19,6 +19,7 @@ use std::os::windows::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::UnicodeForms;
 
 use super::super::{AddedAt, ListingDir, ListingTally, Pick, read_dir_entries};
 use super::OsFields;
@@ -251,6 +252,16 @@ pub(crate) fn finish_single_entry(_path: &Path, entry: FileEntry) -> FileEntry {
 }
 
 pub(crate) fn added_is_supported(_dir: &Path) -> bool {
+    false
+}
+
+/// NTFS holds both forms, but a drive letter can be a Mac's share, so nobody can tell from here.
+pub(crate) fn unicode_forms_of(_dir: &Path) -> UnicodeForms {
+    UnicodeForms::CantTell
+}
+
+/// A listing gives a name as the disk or the server holds it.
+pub(crate) fn lists_names_respelled(_dir: &Path) -> bool {
     false
 }
 

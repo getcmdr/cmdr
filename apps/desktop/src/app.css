@@ -210,6 +210,13 @@
      check gates both ratios for every accent. This is Cmdr gold's (dark
      override in the prefers-color-scheme block below). */
   --color-accent-selection: #b08505;
+  /* The accent as a focus ring: shaded only as far as 3:1 needs on every surface (toward black
+     on a light canvas, toward white on a dark one). `--color-focus-ring` and the focused text
+     field read it, and so does a component's own ring; ❌ never the raw `--color-accent`
+     (1.29:1 on `--color-bg-tertiary` with Apple Yellow; `pnpm check focus-ring`). First paint only, as above:
+     `accent-color.ts` writes the active accent's shade (`focusRingShade`), and the contrast
+     check gates it for every accent. */
+  --color-accent-ring: #a07905;
   /* The ink of text selected in a field, over `--color-accent-selection`. A step stronger than
      `--color-text-primary`: the fill needs 3:1 on the field AND 4.5:1 under this, and at the
      primary's `labelColor` strength no dark-mode shade clears both. */
@@ -535,6 +542,30 @@
   --color-size-gb: #c01e1e;
   --color-size-tb: #7a30b0;
 
+  /* === App tiers: the accent they mix from, and how far each steps toward the muted text ===
+     The App palette's tiers mix the accent into the muted text, and a pale accent makes
+     unreadable text. So where they're drawn, two values keep them at 4.5:1 (and the contrast
+     check's Lc 45) on every surface there:
+     - The tier accent: on a light canvas, the accent darkened just until it reads, which keeps
+       its hue. On a dark canvas, the accent itself.
+     - The floor: the smallest muted share that reads. A dark canvas needs it; on a light one
+       the darkened accent already reads, so it's 0% unless a theme's muted text falls short.
+     `accent-color.ts` writes both per place, accent, scheme, and theme (`tierAccent`,
+     `tierFloor`), and the contrast check gates every tier; these values are Cmdr gold's, for
+     the first paint. `--color-tier-accent`, `--tier-floor`, and `--color-tier-muted` name the
+     ones in effect: the window's here, the file list's in § App tiers in the file list. */
+  --color-tier-accent-window: #836304;
+  --color-tier-accent-pane: #8c6a04;
+  --color-tier-accent-pane-tinted: #7f6004;
+  --color-tier-accent-cursor: #7b5d03;
+  --color-tier-accent: var(--color-tier-accent-window);
+  --tier-floor-window: 0%;
+  --tier-floor-pane: 0%;
+  --tier-floor-pane-tinted: 0%;
+  --tier-floor-cursor: 0%;
+  --tier-floor: var(--tier-floor-window);
+  --color-tier-muted: var(--color-text-secondary);
+
   /* === Size tier colors: selected state (gold depth progression) ===
      The pane's muted text mixed into the selection color, like the theme sheet's. */
   --color-size-bytes-selected: color-mix(in srgb, var(--color-pane-text-muted) 40%, var(--color-selection-fg));
@@ -546,20 +577,11 @@
   /* === Date age tier colors ===
      * Three palettes selectable via the `appearance.dateColors` setting,
      * applied as a `data-date-colors` attribute on `<html>` by the settings
-     * applier. The tokens declared here are the App palette; the setting
-     * defaults to None, applied by the `[data-date-colors='none']` block below.
+     * applier: § Date age palette: App (the base declaration), Wilting, and
+     * None, the setting's default, below.
      * Four tiers (fresh / recent / aging / old) applied per date component
      * (year, month, day, time) by the formatter in
-     * `lib/settings/format-utils.ts`.
-     *
-     * The App palette fades from the active app color (newest) toward the
-     * secondary text color (oldest); since both source vars are scheme-aware,
-     * one declaration covers both light and dark. The Wilting palette below
-     * uses explicit per-scheme hex values. */
-  --color-age-fresh: var(--color-accent);
-  --color-age-recent: color-mix(in srgb, var(--color-text-secondary) 45%, var(--color-accent));
-  --color-age-aging: color-mix(in srgb, var(--color-text-secondary) 70%, var(--color-accent));
-  --color-age-old: color-mix(in srgb, var(--color-text-secondary) 90%, var(--color-accent));
+     * `lib/settings/format-utils.ts`. */
   /* No per-tier selection token: selected rows route through the existing
      `.is-selected .col-date` (and equivalent) rules in each view, which
      collapse the whole cell to `--color-selection-fg`. */
@@ -692,11 +714,10 @@
   /* Text-field focus ring: thicker and solid (not a translucent glow), so a
      focused field reads unmistakably even against an accent-tinted surface.
      Sits outside the field's own 1px border, for a 3px accent edge in total. */
-  --shadow-focus-solid: 0 0 0 2px var(--color-accent);
+  --shadow-focus-solid: 0 0 0 2px var(--color-accent-ring);
   /* The ink layer of a two-layer focus ring: near-black in light mode, near-white in
-     dark, so the ring clears 3:1 against any surface whatever the user's accent (the
-     plain accent ring is 1.58:1 on white with Apple Yellow). Used under Increase
-     contrast. */
+     dark, so the ring stands far past the 3:1 `--color-accent-ring` stops at. Used under
+     Increase contrast. */
   --color-focus-ink: var(--color-text-primary);
 
   /* === Transitions === */
@@ -795,13 +816,50 @@
 
 /* === Size tier palette: App ===
    Depth progression based on the active app color, so the gradient tracks
-   whatever the user's system / Cmdr-gold app color resolves to. */
-:root[data-size-colors='app'] {
-  --color-size-bytes: color-mix(in srgb, var(--color-text-secondary) 85%, var(--color-accent));
-  --color-size-kb: color-mix(in srgb, var(--color-text-secondary) 70%, var(--color-accent));
-  --color-size-mb: color-mix(in srgb, var(--color-text-secondary) 55%, var(--color-accent));
-  --color-size-gb: color-mix(in srgb, var(--color-text-secondary) 40%, var(--color-accent));
-  --color-size-tb: var(--color-accent);
+   whatever the user's system / Cmdr-gold app color resolves to. Each tier mixes from the
+   tier accent and stops at the readable floor of where it's drawn. The file list and its
+   focused cursor row re-declare the tiers, because a custom property resolves where it's
+   declared: that's what makes them read their own pair. */
+:root[data-size-colors='app'],
+:root[data-size-colors='app'] .full-list-container,
+:root[data-size-colors='app'] .full-list-container.is-focused .file-entry.is-under-cursor {
+  --color-size-bytes: color-mix(in srgb, var(--color-tier-muted) max(85%, var(--tier-floor)), var(--color-tier-accent));
+  --color-size-kb: color-mix(in srgb, var(--color-tier-muted) max(70%, var(--tier-floor)), var(--color-tier-accent));
+  --color-size-mb: color-mix(in srgb, var(--color-tier-muted) max(55%, var(--tier-floor)), var(--color-tier-accent));
+  --color-size-gb: color-mix(in srgb, var(--color-tier-muted) max(40%, var(--tier-floor)), var(--color-tier-accent));
+  --color-size-tb: color-mix(in srgb, var(--color-tier-muted) var(--tier-floor), var(--color-tier-accent));
+}
+
+/* === Date age palette: App ===
+   Fades from the active app color (newest) toward the muted text (oldest), stepped and
+   re-declared in the file list like the App size tiers above. The base declaration, so
+   Wilting and None override it. No cursor row: a date takes the row's own text there. */
+:root,
+:root[data-date-colors='app'] .full-list-container {
+  --color-age-fresh: color-mix(in srgb, var(--color-tier-muted) var(--tier-floor), var(--color-tier-accent));
+  --color-age-recent: color-mix(in srgb, var(--color-tier-muted) max(45%, var(--tier-floor)), var(--color-tier-accent));
+  --color-age-aging: color-mix(in srgb, var(--color-tier-muted) max(70%, var(--tier-floor)), var(--color-tier-accent));
+  --color-age-old: color-mix(in srgb, var(--color-tier-muted) max(90%, var(--tier-floor)), var(--color-tier-accent));
+}
+
+/* === App tiers in the file list ===
+   The list steps toward its own muted text (a pane can have its own colors under a custom
+   theme), on its own rows: a plain pane, a volume-tinted one, and the focused cursor row,
+   whose accent fill leaves the least room. */
+.full-list-container {
+  --color-tier-accent: var(--color-tier-accent-pane);
+  --tier-floor: var(--tier-floor-pane);
+  --color-tier-muted: var(--color-pane-text-muted);
+}
+
+.file-pane[data-pane-tint] .full-list-container {
+  --color-tier-accent: var(--color-tier-accent-pane-tinted);
+  --tier-floor: var(--tier-floor-pane-tinted);
+}
+
+.full-list-container.is-focused .file-entry.is-under-cursor {
+  --color-tier-accent: var(--color-tier-accent-cursor);
+  --tier-floor: var(--tier-floor-cursor);
 }
 
 /* === Size tier palette: None ===
@@ -914,9 +972,10 @@
     --color-size-kb-selected: #b09337;
     --color-size-mb-selected: #ba9930;
     --color-size-gb-selected: #c49f2a;
-    --color-age-recent: #a38631;
-    --color-age-aging: #877749;
-    --color-age-old: #716c5c;
+    --color-age-fresh: #836304;
+    --color-age-recent: #766430;
+    --color-age-aging: #6f6549;
+    --color-age-old: #69665c;
   }
 }
 
@@ -947,9 +1006,10 @@
   --color-size-kb-selected: #b09337;
   --color-size-mb-selected: #ba9930;
   --color-size-gb-selected: #c49f2a;
-  --color-age-recent: #a38631;
-  --color-age-aging: #877749;
-  --color-age-old: #716c5c;
+  --color-age-fresh: #836304;
+  --color-age-recent: #766430;
+  --color-age-aging: #6f6549;
+  --color-age-old: #69665c;
 }
 
 /* Dark Mode - automatically applied when user's system prefers dark mode */
@@ -1035,6 +1095,12 @@
     /* === Interactive States (fallbacks; see light-mode comment above) === */
     --color-accent: #ffc206;
     --color-accent-text: var(--color-accent); /* Bright accent is already readable on dark backgrounds */
+    /* Cmdr gold reads on every dark surface, so its App tiers never step */
+    --color-tier-accent-window: var(--color-accent);
+    --color-tier-accent-pane: var(--color-accent);
+    --color-tier-accent-pane-tinted: var(--color-accent);
+    --color-tier-accent-cursor: var(--color-accent);
+    --color-accent-ring: var(--color-accent); /* Cmdr gold clears 3:1 on every dark surface */
     --color-accent-hover: color-mix(in oklch, var(--color-accent), white 10%);
     --color-accent-subtle: color-mix(in oklch, var(--color-accent), transparent 85%);
     /* Dark mode: lighten the accent (not darken) so the symlink badge pops against dark icons. */
@@ -1231,6 +1297,10 @@
       --color-size-mb: #c8a57b;
       --color-size-gb: #c89090;
       --color-size-tb: #b598c8;
+      --color-age-fresh: #ffc206;
+      --color-age-recent: #e4c35b;
+      --color-age-aging: #d6c38b;
+      --color-age-old: #cac4b1;
     }
   }
 
@@ -1258,6 +1328,10 @@
     --color-size-mb: #c8a57b;
     --color-size-gb: #c89090;
     --color-size-tb: #b598c8;
+    --color-age-fresh: #ffc206;
+    --color-age-recent: #e4c35b;
+    --color-age-aging: #d6c38b;
+    --color-age-old: #cac4b1;
   }
 }
 
@@ -1289,7 +1363,7 @@ html.increase-contrast {
   --color-text-tertiary: #4f4f4f;
   --color-cursor-outline: var(--color-accent-pop);
   --color-cursor-outline-unfocused: var(--color-control-border);
-  --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent);
+  --shadow-focus-solid: 0 0 0 2px var(--color-focus-ink), 0 0 0 4px var(--color-accent-ring);
   --color-selection-fg-primary: #a80000;
   --color-selection-fg-cursor: #8a0000;
   /* Stronger diff tints and edges; the compare view also outlines the inline spans. */
@@ -1386,7 +1460,7 @@ html.reduce-transparency {
    Global Focus Styles
    ============================================================================= */
 
-/* The one focus ring: a solid `--color-focus-ring` outline (the accent on macOS, WinUI's
+/* The one focus ring: a solid `--color-focus-ring` outline (`--color-accent-ring` on macOS, WinUI's
    focus stroke on Windows, `CanvasText` under a contrast theme; `app-controls*.css`),
    `--spacing-focus-ring-width` thick, `--spacing-focus-ring-offset` outside the element (all
    three tokens live in `app-controls.css`). Buttons and links get it here; any other

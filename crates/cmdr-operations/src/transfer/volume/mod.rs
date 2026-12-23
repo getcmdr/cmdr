@@ -15,6 +15,8 @@ mod cleanup;
 mod conflict;
 mod copy;
 mod copy_concurrent;
+mod copy_concurrent_context;
+mod copy_concurrent_settle;
 mod copy_concurrent_source;
 mod copy_concurrent_task;
 mod copy_serial;
@@ -25,6 +27,8 @@ mod extract_quarantine;
 // concatenates it with the child's header and resolves the merged doc in THIS
 // scope, so the child's links to its own items break.
 mod folder_metadata;
+mod folders_that_stay;
+mod held_file;
 mod held_sweeps;
 mod item_identity;
 mod landed_flags;
@@ -42,12 +46,14 @@ mod r#move;
 /// it so the dispatcher and the engine read as the two decisions they are.
 mod move_cross;
 mod move_file;
+mod move_hints;
 mod move_same;
 mod naming;
 mod piped_file;
 mod preflight;
 mod refused_item;
 mod remembered_source;
+mod rename_carries;
 mod rename_merge;
 mod scan_wait;
 mod sequential_batch;
@@ -70,6 +76,8 @@ pub(crate) use displaced_destination::{DisplacedDestination, displace_destinatio
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
+/// Whether a synchronize run's replacement would clear a place for nothing.
+pub(crate) use link_carry::copy_would_land_nothing;
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
@@ -173,6 +181,15 @@ mod forward_volume_tests;
 #[path = "faulty_volume_test_support.rs"]
 mod faulty_volume;
 
+/// A volume on which something else holds a path (`HeldVolume`).
+#[cfg(test)]
+#[path = "held_volume_test_support.rs"]
+pub(crate) mod held_volume;
+/// A server whose stat follows links (`StatsThroughLinks`).
+#[cfg(test)]
+#[path = "stats_through_links_test_support.rs"]
+pub(crate) mod stats_through_links;
+
 /// A destination's flush report parks its task on the destination (ERR-Z3MBR).
 #[cfg(test)]
 mod flush_wait_tests;
@@ -235,9 +252,18 @@ mod dest_precheck_failure_tests;
 #[cfg(test)]
 mod failure_side_tests;
 
+/// A name copied or moved between volumes that spell names differently lands as itself, or is
+/// refused.
+#[cfg(test)]
+mod cross_alphabet_names_tests;
+
 /// A name the destination refuses asks Skip / Skip all / Stop per item.
 #[cfg(test)]
 mod refused_name_tests;
+
+/// A top-level folder skipped whole still fills both progress bars.
+#[cfg(test)]
+mod skipped_folder_progress_tests;
 
 /// A name the destination's RULES refuse is refused before any write.
 #[cfg(test)]
@@ -250,6 +276,12 @@ mod top_level_name_tests;
 /// Two items of one batch landing on one name never cost the first (#1691).
 #[cfg(test)]
 mod batch_landing_tests;
+/// A link whose target is gone is that skip where links can't be stored (#2287).
+#[cfg(test)]
+mod broken_link_tests;
+/// The local disk behind a stat that follows links, for the broken-link suites.
+#[cfg(all(test, unix))]
+pub(crate) mod follows_links_test_support;
 /// A stopped transfer names the new files its stop kept at the destination.
 #[cfg(test)]
 mod kept_new_data_tests;

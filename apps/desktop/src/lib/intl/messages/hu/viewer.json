@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Ez a fájl egy olyan archívumban van, amely túl nagy ahhoz, hogy a Cmdr el tudja olvasni. Maga az archívum ettől még rendben lehet: próbáld megnyitni egy másik appban.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Ez a fájl archiválva van, ezért a visszaállításáig nincs mit megjeleníteni. Állítsd vissza a tárhelyszolgáltatód konzolján, aztán nyisd meg újra.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

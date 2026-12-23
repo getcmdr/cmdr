@@ -48,7 +48,11 @@ enum Answer {
     NotConnected,
     /// `ETIMEDOUT`: a transient refusal.
     TimedOut,
+    /// Some of an archive arrived, then `ETIMEDOUT`.
+    BytesThenTimedOut,
     NotFound,
+    /// The archive was read, and what's in it is the refusal.
+    Archive(fn() -> VolumeError),
 }
 
 struct Step {
@@ -135,7 +139,7 @@ impl Volume for SilentServerVolume {
     fn list_directory<'a>(
         &'a self,
         _path: &'a AppPath,
-        _on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
     ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
         Box::pin(async move {
             self.calls.fetch_add(1, Ordering::SeqCst);
@@ -150,17 +154,24 @@ impl Volume for SilentServerVolume {
                     std::future::pending::<()>().await;
                 }
             }
+            if let (Answer::BytesThenTimedOut, Some(report)) = (&step.answer, on_progress) {
+                report(ListingProgress::in_phase(ListingPhase::ReadingArchive {
+                    done_bytes: 48,
+                    total_bytes: Some(312),
+                }));
+            }
             match step.answer {
                 Answer::Entries(n) => Ok((0..n).map(entry).collect()),
                 Answer::NotConnected => Err(VolumeError::IoError {
                     message: "Socket is not connected".into(),
                     raw_os_error: OsErrorClass::NotConnected.host_code(),
                 }),
-                Answer::TimedOut => Err(VolumeError::IoError {
+                Answer::TimedOut | Answer::BytesThenTimedOut => Err(VolumeError::IoError {
                     message: "Operation timed out".into(),
                     raw_os_error: OsErrorClass::TimedOut.host_code(),
                 }),
                 Answer::NotFound => Err(VolumeError::NotFound("/".to_string())),
+                Answer::Archive(refusal) => Err(refusal()),
             }
         })
     }
@@ -218,8 +229,12 @@ impl Rig {
     }
 
     fn with_policy(script: Vec<Step>, policy: StallPolicy) -> Self {
+        Self::around(script, policy, |volume| volume)
+    }
+
+    fn around(script: Vec<Step>, policy: StallPolicy, play: fn(SilentServerVolume) -> SilentServerVolume) -> Self {
         let (server, server_back) = watch::channel(false);
-        let volume = Arc::new(SilentServerVolume::new(server_back, script));
+        let volume = Arc::new(play(SilentServerVolume::new(server_back, script)));
         let volume_id = format!("test-stall-{}", uuid::Uuid::new_v4());
         let engine = engine_on_a_local_disk();
         engine
@@ -366,6 +381,35 @@ async fn a_stalled_listing_retries_prompt_transient_refusals_until_it_lands() {
     assert!(rig.volume.calls.load(Ordering::SeqCst) >= 4);
 }
 
+/// A share that comes back for a moment and drops again for good: the bytes it gave up took
+/// the notice off the pane, and every retry is refused at once, so no read ever goes quiet
+/// again. The pane showed "Reading the archive: 48 MB of 312 MB" for as long as the share
+/// was gone, with nothing reading.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_listing_that_moved_and_then_only_gets_refusals_reports_the_stall_again() {
+    let rig = Rig::new(vec![hang_then(Answer::BytesThenTimedOut), prompt(Answer::TimedOut)]);
+    let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-again"));
+    let stalls = || rig.engine.events.stalled.lock_ignore_poison().len();
+
+    let (state, task) = rig.start(listing.id());
+    rig.wait_for_stall(listing.id()).await;
+    rig.bring_server_back();
+    wait_until_async(WITHIN, "the stall to be reported again", || stalls() == 2).await;
+
+    // Said once, ❌ not on every refused retry.
+    let calls = rig.volume.calls.load(Ordering::SeqCst);
+    wait_until_async(WITHIN, "a few more retries", || {
+        rig.volume.calls.load(Ordering::SeqCst) >= calls + 3
+    })
+    .await;
+    assert_eq!(stalls(), 2);
+
+    state.cancel.cancel();
+    task.await
+        .expect("listing task must not panic")
+        .expect("a cancel is not a refusal");
+}
+
 /// A prompt, lasting answer after the stall is the answer: a folder that's gone
 /// once the server is back ends the listing, so the pane can walk up.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -387,6 +431,37 @@ async fn a_prompt_lasting_refusal_after_a_stall_ends_the_listing() {
     let result = task.await.expect("listing task must not panic");
     assert!(matches!(result, Err(VolumeError::NotFound(_))), "got {result:?}");
     assert!(rig.completed(listing.id()).is_none());
+}
+
+/// An archive that takes longer than the stall window to read, and turns out too large or
+/// damaged, says so. Its refusal came from reading it, so it isn't a leftover of an outage:
+/// asking again read the whole archive once more, forever, and the pane blamed the drive.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_slow_archives_refusal_is_the_answer_and_never_reads_it_again() {
+    let refusals: [fn() -> VolumeError; 2] = [
+        || VolumeError::ArchiveTooLarge("too many items".into()),
+        || VolumeError::ArchiveDamaged("bad header".into()),
+    ];
+    for refusal in refusals {
+        // Were the refusal asked again, the second read would list and the pane would never hear it.
+        let rig = Rig::around(
+            vec![hang_then(Answer::Archive(refusal)), prompt(Answer::Entries(1))],
+            TEST_POLICY,
+            SilentServerVolume::playing_an_archive,
+        );
+        let listing = TestListingGuard::adopt(&rig.engine, unique_test_id("stall-archive"));
+
+        let (_state, task) = rig.start(listing.id());
+        rig.wait_for_stall(listing.id()).await;
+        rig.bring_server_back();
+
+        let error = task
+            .await
+            .expect("listing task must not panic")
+            .expect_err("the archive's refusal ends the listing");
+        assert_eq!(std::mem::discriminant(&error), std::mem::discriminant(&refusal()));
+        assert_eq!(rig.volume.calls.load(Ordering::SeqCst), 1, "read it once");
+    }
 }
 
 /// Leaving the folder stops the background retries: no read starts after the cancel.

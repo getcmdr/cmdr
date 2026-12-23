@@ -1,109 +1,48 @@
 //! The concurrent driver behind a volume-to-volume copy.
 //!
 //! A sliding window of spawned tasks (a `JoinSet` on the engine's runtime), one
-//! per top-level source item, sized by `transfer_concurrency`. It is the only
-//! driver in the transfer subsystem that runs several sources at once (moves are
-//! serial, local-FS copy is serial), which is why it lives here rather than
-//! inside `transfer_driver/`: sharing one abstraction with the serial driver
-//! would mean reconciling `Send + 'static` tasks with the serial driver's
+//! per top-level source item, sized by `transfer_concurrency`. The only driver
+//! here that runs several sources at once (moves and local-FS copy are serial),
+//! which is why it isn't inside `transfer_driver/`: sharing one abstraction with
+//! the serial driver would mean reconciling `Send + 'static` tasks with its
 //! per-call `FnMut`, for a 1-of-4 win.
 //!
 //! The tasks are SPAWNED, ❌ never futures only the driver polls: a task moves
 //! whatever the driver is awaiting, so nothing the driver waits on (the
 //! conflict-dispatch mutex a deep merge holds, a person's answer to that merge's
-//! prompt) can wait on the driver in turn. With polled futures that was a
-//! self-deadlock (ERR-8MEX6, pinned by `merge_dispatch_mutex_tests.rs`).
+//! prompt) can wait on the driver in turn (ERR-8MEX6, `merge_dispatch_mutex_tests.rs`).
 //!
-//! Three files, one per stage of a source's life:
+//! Four files, one per stage of a source's life, over one borrowed context
+//! (`copy_concurrent_context.rs`):
 //!
 //! - **This one** owns the window and the state that changes as it turns:
-//!   `ConcurrentDriver::run` fills, waits, records.
+//!   `ConcurrentDriver::run` fills and waits.
 //! - **`copy_concurrent_source.rs`** gets one source ready to spawn, including
 //!   conflict resolution — which runs HERE, on the driver, before the task
 //!   exists, so a Stop prompt holds back the source it asks about and every one
 //!   after it instead of racing per-task prompts.
 //! - **`copy_concurrent_task.rs`** streams one source end to end.
+//! - **`copy_concurrent_settle.rs`** records what came back.
 //!
-//! `copy_volumes_with_progress` owns everything around all three: the phases
+//! `copy_volumes_with_progress` owns everything around them: the phases
 //! before (dest-dir creation, temp reap, preflight, space check), the shared
-//! counters and rollback ledgers, and all post-loop bookkeeping. This module
-//! only drives the window and reports what happened.
+//! counters and rollback ledgers, and all post-loop bookkeeping.
 //!
 //! Semantics, the cancel-drain contract, and the merge invariant: `DETAILS.md`.
 
-use crate::rt::Instant;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::time::Duration;
 
-use crate::rt::task::{Id as TaskId, JoinSet};
-use cmdr_fs::rt::JoinError;
+use crate::rt::task::JoinSet;
 
-use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::host::OperationErrorReport;
-use super::super::super::journal;
-use super::super::super::ledger::WrittenFile;
-use super::super::super::state::{OperationIntent, WriteOperationState};
-use super::super::super::types::{SourceItemOutcome, VolumeCopyConfig, WriteOperationError};
-use super::super::dest_name_index::DestNameIndex;
-use super::super::transfer_driver::{LeafProgressLedger, emit_source_outcome};
-use super::super::transfer_probe::OperationProbe;
-use super::copy::CopyCells;
+use super::super::super::state::OperationIntent;
 use super::copy::drain_deadline as drain_deadline_for;
-use super::copy_concurrent_task::{CopyTask, CopyTaskEnd, CopyTaskFailure, CopyTaskSuccess, run_copy_task};
-use super::listed_name::label_of;
-use super::merge_ctx::CreatedPaths;
-use super::preflight::SourceHint;
-use super::transfer_error::{WriteFailure, failed_path_text};
-use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeError};
-
-/// Everything the concurrent driver needs from its caller.
-///
-/// The `Arc` fields are clones of `copy_volumes_with_progress`'s own shared
-/// counters and ledgers, so the caller keeps reading and unwrapping them after
-/// the driver returns.
-pub(super) struct ConcurrentCopy<'a> {
-    pub(super) events: Arc<dyn OperationEventSink>,
-    pub(super) operation_id: &'a str,
-    pub(super) state: &'a Arc<WriteOperationState>,
-    pub(super) source_volume: Arc<dyn Volume>,
-    pub(super) source_paths: &'a [AppPathBuf],
-    pub(super) dest_volume: Arc<dyn Volume>,
-    pub(super) dest_path: &'a AppPath,
-    pub(super) config: &'a VolumeCopyConfig,
-    /// Window width, from `transfer_concurrency`.
-    pub(super) concurrency: usize,
-    /// The operation's file-copy window, the same width as `concurrency` and
-    /// shared with every merge walker under it. A top-level FILE task takes a
-    /// permit for its own write, and a DIRECTORY task's leaves take theirs, so
-    /// the operation never has more than `concurrency` files in flight no matter
-    /// how the batch is shaped. ❌ Never a second, per-walker width: `W` sources
-    /// × `W` leaves is `W²` files on one connection.
-    pub(super) file_window: super::merge_ctx::FileWindow,
-    /// The destination directory was created by THIS operation (Phase 0.5), so
-    /// nothing the user already had can be inside it and every pre-check is a
-    /// guaranteed miss.
-    pub(super) dest_dir_is_ours: bool,
-    /// The one destination listing Phase 0.6 already paid for, indexed for name
-    /// lookups. `None` ⇒ probe per file.
-    pub(super) dest_index: &'a Option<DestNameIndex>,
-    pub(super) pre_skip_paths: &'a HashSet<AppPathBuf>,
-    pub(super) source_hints: &'a HashMap<AppPathBuf, SourceHint>,
-    pub(super) progress_interval: Duration,
-    /// Real (source, dest) volume ids for the operation-log journal. `None` for
-    /// the both-local shortcut and in tests that install no journal.
-    pub(super) journal_volumes: &'a Option<(String, String)>,
-    pub(super) op_probe: &'a Option<Arc<OperationProbe>>,
-    pub(super) leaf_ledger: Arc<LeafProgressLedger>,
-    pub(super) files_skipped_atomic: Arc<AtomicUsize>,
-    pub(super) bytes_skipped_atomic: Arc<AtomicU64>,
-    pub(super) last_progress_mutex: Arc<std::sync::Mutex<Instant>>,
-    pub(super) cells: CopyCells,
-}
+pub(super) use super::copy_concurrent_context::ConcurrentCopy;
+use super::copy_concurrent_settle::{CopyTaskOutput, Joined, Settlements, UnsettledSource};
+use super::copy_concurrent_task::{CopyTask, run_copy_task};
+use super::transfer_error::WriteFailure;
 
 /// What the driver leaves for the caller's post-loop bookkeeping. The counters
 /// aren't in here: they live in the shared atomics the caller already holds.
@@ -115,6 +54,8 @@ pub(super) struct ConcurrentOutcome {
     /// The first failure, if any: a task's, a panic, or conflict resolution's.
     /// The driver stops starting new work and drains on one.
     pub(super) copy_error: Option<WriteFailure>,
+    /// Whether every source came back, none failed or cancelled (`IntentCell::leaves_done`).
+    pub(super) went_through_all: bool,
 }
 
 /// Runs the sliding window to completion, cancellation, or the first failure
@@ -134,13 +75,6 @@ pub(super) async fn drive_transfer_concurrent(ctx: ConcurrentCopy<'_>) -> Concur
     driver.run().await;
     driver.finish().await
 }
-
-/// What one task per top-level source item hands back (`copy_concurrent_task.rs`).
-type CopyTaskOutput = Result<CopyTaskEnd, Box<CopyTaskFailure>>;
-
-/// One task out of the window: its result, or why it has none (a panic, or the
-/// driver's own abort).
-type Joined = Result<(TaskId, CopyTaskOutput), JoinError>;
 
 /// How long the driver waits for the tasks it aborted to stop, so their teardown
 /// (a backend writer's abort, the probe row) runs before the post-loop sweeps.
@@ -172,35 +106,6 @@ struct ConcurrentDriver<'a> {
     /// cooperative cancel's. Latched, so the abort re-arms the deadline once.
     drain_shortened: bool,
     settled: Settlements,
-}
-
-/// What the window's settled tasks left for the caller, and which are still
-/// out.
-///
-/// Kept apart from the rest of the driver so a task that lands while a source
-/// is being prepared is recorded on the spot: preparing borrows `ctx` for as
-/// long as it waits, and recording needs only that same `ctx`, read-only,
-/// beside this.
-// DEFAULT-OK: the empty value is the truth before the first task settles: no
-// failure, nothing in flight.
-#[derive(Default)]
-struct Settlements {
-    /// Handed back to the caller's post-loop; see `ConcurrentOutcome`.
-    copy_error: Option<WriteFailure>,
-    /// A handle on every in-flight task's own rollback ledger, keyed by its
-    /// task and dropped when the task settles. What's left at
-    /// [`ConcurrentDriver::finish`] belongs to tasks the driver aborted, whose
-    /// hand-over at the end of `run_copy_task` never ran. In spawn order, so
-    /// the journal rows they hand over come out in the user's order.
-    unsettled: Vec<(TaskId, UnsettledSource)>,
-}
-
-/// One in-flight source's ledger, as the driver holds it.
-struct UnsettledSource {
-    source_path: AppPathBuf,
-    dest_path: AppPathBuf,
-    source_is_dir: bool,
-    created: Arc<CreatedPaths>,
 }
 
 /// How one trip through the driver's await ended.
@@ -478,12 +383,15 @@ impl<'a> ConcurrentDriver<'a> {
         // they're only in its own ledger. Hand them over exactly as
         // `record_failure` does for one that came back, or a Rollback can't see
         // them and a reversal from history has no row for them.
+        let went_through_all =
+            self.sources.len() == 0 && self.settled.unsettled.is_empty() && self.settled.copy_error.is_none();
         for (_, abandoned) in std::mem::take(&mut self.settled.unsettled) {
             abandoned.hand_over(&self.ctx);
         }
 
         ConcurrentOutcome {
             copy_error: self.settled.copy_error,
+            went_through_all,
         }
     }
 
@@ -518,270 +426,6 @@ impl<'a> ConcurrentDriver<'a> {
                 }
             }
         }
-    }
-}
-
-impl UnsettledSource {
-    /// Hands what an aborted or panicked DIRECTORY source already landed to the
-    /// operation's ledger. A FILE source's is empty; its temp is the staged-write
-    /// cleanup's.
-    fn hand_over(self, ctx: &ConcurrentCopy<'_>) {
-        if !self.source_is_dir {
-            return;
-        }
-        let files = std::mem::take(&mut *self.created.files.lock_ignore_poison());
-        let dirs = std::mem::take(&mut *self.created.dirs.lock_ignore_poison());
-        if let Some((src_vol, dst_vol)) = ctx.journal_volumes.as_ref() {
-            journal::record_volume_transfer_source(
-                ctx.state.scope(),
-                src_vol,
-                &self.source_path,
-                dst_vol,
-                &self.dest_path,
-                true,
-                &files,
-                None,
-                &crate::journal_landed::LandedReadBack::default(),
-                self.created.any_overwrote(),
-            );
-        }
-        ctx.cells.copied_paths.lock_ignore_poison().extend(files);
-        ctx.cells.created_dirs.lock_ignore_poison().extend(dirs);
-    }
-}
-
-impl Settlements {
-    /// One task came back out of the window, however it ended.
-    fn record_joined(&mut self, ctx: &ConcurrentCopy<'_>, joined: Joined) {
-        match joined {
-            Ok((id, Ok(CopyTaskEnd::Landed(success)))) => {
-                self.settle(id);
-                self.record_success(ctx, success);
-            }
-            // A source left out whole (`CopyTaskEnd::Skipped`): counted like a
-            // conflict Skip, and nothing of it is in
-            // any ledger but the folders its walk made before the refusal.
-            Ok((
-                id,
-                Ok(CopyTaskEnd::Skipped {
-                    source_path,
-                    created_dirs,
-                }),
-            )) => {
-                self.settle(id);
-                ctx.cells.created_dirs.lock_ignore_poison().extend(created_dirs);
-                ctx.account_skipped_file(&source_path);
-            }
-            Ok((id, Err(failure))) => {
-                self.settle(id);
-                self.record_failure(ctx, *failure);
-            }
-            Err(ended) if ended.is_panic() => {
-                if let Some(unsettled) = self.settle(ended.id()) {
-                    self.record_panic(ctx, unsettled, &ended);
-                }
-            }
-            // Only the driver aborts a task, and only in `finish`: its ledger
-            // stays in `unsettled` and hands over there.
-            Err(_) => {}
-        }
-    }
-
-    /// One source landed: fold its tallies in, drop its in-flight partial,
-    /// journal it, record what it wrote for rollback, and emit the milestone.
-    fn record_success(&mut self, ctx: &ConcurrentCopy<'_>, success: CopyTaskSuccess) {
-        let CopyTaskSuccess {
-            recorded_path,
-            source_is_dir,
-            bytes,
-            overwrote,
-            created_files,
-            created_dirs: task_created_dirs,
-            landed,
-            source_path: done_source,
-            skipped_count: task_skipped_count,
-            skipped_bytes: task_skipped_bytes,
-        } = success;
-        // A folder whose every file was declined landed nothing: a skip, the
-        // way the local engine reports one. A copy leaves its source in place.
-        let verdict = if source_is_dir && task_skipped_count > 0 && created_files.is_empty() {
-            SourceItemOutcome::Skipped
-        } else {
-            SourceItemOutcome::Done
-        };
-        emit_source_outcome(&*ctx.events, ctx.operation_id, &done_source, verdict, false);
-
-        // Fold this source's deep-merge skips into the op-wide tally, and — when
-        // the source landed with ZERO skips — record it as fully extracted so
-        // the out-of-zip move op may drop it.
-        ctx.cells
-            .deep_skipped_files
-            .fetch_add(task_skipped_count, Ordering::Relaxed);
-        ctx.cells
-            .deep_skipped_bytes
-            .fetch_add(task_skipped_bytes, Ordering::Relaxed);
-        if task_skipped_count == 0 {
-            ctx.events.note_source_landed_clean(&done_source);
-        }
-        // Record what the op wrote for rollback.
-        // Whatever this source set aside is now fully replaced.
-        ctx.cells.displaced.landed_under(&recorded_path);
-        let file_name_done = label_of(&recorded_path);
-        // Journal the per-leaf `rollback_unit` rows under the REAL volume ids (a
-        // file source → one leaf at `recorded_path`; a dir source → one leaf per
-        // `created_files` entry, source rebased from `done_source`). Created dirs
-        // journal post-loop (after all files, so their `seq` follows the
-        // contents). No-ops for the both-local shortcut (that path journals via
-        // `copy_files_start`) and in tests that don't set a journal target.
-        if let Some((src_vol, dst_vol)) = ctx.journal_volumes.as_ref() {
-            journal::record_volume_transfer_source(
-                ctx.state.scope(),
-                src_vol,
-                &done_source,
-                dst_vol,
-                &recorded_path,
-                source_is_dir,
-                &created_files,
-                (!source_is_dir).then_some(bytes as i64),
-                &landed,
-                overwrote,
-            );
-        }
-        // For a DIRECTORY source, record the individual files and the
-        // newly-created subdirs the op wrote — never the directory root — so
-        // rollback can't recursively delete a merged directory and destroy
-        // dest-only files. For a FILE source, record the landed path;
-        // `created_*` are empty.
-        if source_is_dir {
-            ctx.cells.copied_paths.lock_ignore_poison().extend(created_files);
-            ctx.cells.created_dirs.lock_ignore_poison().extend(task_created_dirs);
-        } else {
-            ctx.cells
-                .copied_paths
-                .lock_ignore_poison()
-                .push(WrittenFile::volume_at(recorded_path, bytes));
-        }
-        // Per-file milestone emit. The task's `on_file_complete` bumped
-        // the ledger's `files_done`; the FE's files-axis needs a Copying event that
-        // observes the bumped value, but no chunked emit fires after
-        // `on_file_complete` (the file's transfer is over). Mirrors the serial
-        // path's milestone in `transfer_driver.rs::drive_transfer_serial_async`.
-        // Through the ledger, ❌ never a hand-built event: the other tasks are
-        // still streaming, so only the ledger's ordered emit keeps this one from
-        // landing behind (or under) theirs.
-        *ctx.last_progress_mutex.lock_ignore_poison() = crate::rt::now();
-        ctx.leaf_ledger.emit(file_name_done, ctx.leaf_ledger.current());
-    }
-
-    /// One source failed: thread its rollback ledger out.
-    fn record_failure(&mut self, ctx: &ConcurrentCopy<'_>, failure: CopyTaskFailure) {
-        let CopyTaskFailure {
-            failed_path: failed_dest,
-            failure: reported,
-            source_path: done_source,
-            source_is_dir,
-            overwrote,
-            created_files,
-            created_dirs: task_created_dirs,
-        } = failure;
-        // A cancel decided nothing about the source, so it gets no verdict.
-        if !matches!(reported.error, VolumeError::Cancelled(_)) {
-            emit_source_outcome(
-                &*ctx.events,
-                ctx.operation_id,
-                &done_source,
-                SourceItemOutcome::Failed,
-                false,
-            );
-        }
-
-        if source_is_dir {
-            // DIRECTORY source interrupted mid-stream. Record the per-file
-            // partials and newly-created subdirs the op wrote, NOT the dir root
-            // `failed_dest`. The post-loop then cleans/rolls back per-file (and
-            // prunes created dirs empty-only), so a merged dir holding a
-            // pre-existing dest-only file survives — recursively deleting the
-            // root would be silent data loss.
-            //
-            // Journal those same children: a cancel keeps every one this task
-            // finished, and the journal is the only record a later reversal from
-            // history has. `failed_dest` is the dest dir ROOT for a directory
-            // source (safe-replace is file→file only), which is the root the leaf
-            // sources rebase off.
-            if let Some((src_vol, dst_vol)) = ctx.journal_volumes.as_ref() {
-                journal::record_volume_transfer_source(
-                    ctx.state.scope(),
-                    src_vol,
-                    &done_source,
-                    dst_vol,
-                    &failed_dest,
-                    true,
-                    &created_files,
-                    None,
-                    &crate::journal_landed::LandedReadBack::default(),
-                    overwrote,
-                );
-            }
-            ctx.cells.copied_paths.lock_ignore_poison().extend(created_files);
-            ctx.cells.created_dirs.lock_ignore_poison().extend(task_created_dirs);
-        }
-        // `PathedVolumeError`'s conversion owns the branch: the side it carries
-        // picks the wording, and `new_data_at` says where the user's new file is.
-        self.keep_the_first_failure(ctx, WriteFailure::from(reported));
-    }
-
-    /// The FIRST failure is the one that stopped the operation, so it stays its
-    /// error: a sibling's later one, the stop the drain itself caused included,
-    /// is logged and dropped. The first also starts the drain, unless a person's
-    /// stop already stopped the work (its own result is then this failure).
-    fn keep_the_first_failure(&mut self, ctx: &ConcurrentCopy<'_>, failure: WriteFailure) {
-        if self.copy_error.is_some() {
-            log::debug!(
-                target: "copy",
-                "copy_volumes_with_progress: op={} keeps its first failure; a draining sibling ended with detail={:?}",
-                ctx.operation_id,
-                failure.error.log_detail(),
-            );
-            return;
-        }
-        self.copy_error = Some(failure);
-        if !ctx.state.work_stopped() {
-            ctx.state.stop_work_after_failure();
-        }
-    }
-
-    /// A task panicked: a failure like any other, ❌ never lost. What it had
-    /// landed hands over like an aborted task's.
-    fn record_panic(&mut self, ctx: &ConcurrentCopy<'_>, unsettled: UnsettledSource, ended: &JoinError) {
-        log::error!(
-            target: "copy",
-            "copy_volumes_with_progress: op={} copy task for {} panicked: {ended}",
-            ctx.operation_id,
-            LogPrivate::path(&unsettled.source_path),
-        );
-        emit_source_outcome(
-            &*ctx.events,
-            ctx.operation_id,
-            &unsettled.source_path,
-            SourceItemOutcome::Failed,
-            false,
-        );
-        let path = failed_path_text(&unsettled.source_path);
-        unsettled.hand_over(ctx);
-        self.keep_the_first_failure(
-            ctx,
-            WriteFailure::synthetic(WriteOperationError::IoError {
-                path,
-                message: ended.to_string().into(),
-            }),
-        );
-    }
-
-    /// The task `id` came back: stop holding its ledger. Its own result carries
-    /// the ledger, unless it panicked, which is why the handle is returned.
-    fn settle(&mut self, id: TaskId) -> Option<UnsettledSource> {
-        let at = self.unsettled.iter().position(|(task, _)| *task == id)?;
-        Some(self.unsettled.remove(at).1)
     }
 }
 

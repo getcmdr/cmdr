@@ -61,7 +61,7 @@ impl TrashCleanup {
 }
 
 fn track(source: &Path) -> Option<Tracked> {
-    let meta = std::fs::symlink_metadata(source).ok()?;
+    let meta = cmdr_fs::disk::symlink_metadata(source).ok()?;
     Some(Tracked {
         trash_dir: crate::trash_dir_for_path(source)?,
         name: source.file_name()?.to_string_lossy().into_owned(),
@@ -88,7 +88,7 @@ impl Tracked {
             && path
                 .file_name()
                 .is_some_and(|name| name.to_string_lossy().starts_with(&self.name))
-            && std::fs::symlink_metadata(path).is_ok_and(|meta| FileId::of(&meta) == Some(self.node))
+            && cmdr_fs::disk::symlink_metadata(path).is_ok_and(|meta| FileId::of(&meta) == Some(self.node))
     }
 }
 
@@ -106,11 +106,11 @@ fn find_by_listing(item: &Tracked) -> Option<PathBuf> {
 }
 
 fn remove(path: &Path) {
-    let is_dir = std::fs::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir());
+    let is_dir = cmdr_fs::disk::symlink_metadata(path).is_ok_and(|meta| meta.file_type().is_dir());
     let _ = if is_dir {
         cmdr_fs::dir_read::remove_dir_all(path)
     } else {
-        std::fs::remove_file(path)
+        cmdr_fs::disk::remove_file(path)
     };
 }
 
@@ -126,20 +126,26 @@ mod tests {
         let file = tmp.join("cleanup-probe.txt");
         let dir = tmp.join("cleanup-probe-dir");
         std::fs::write(&file, "content").unwrap();
-        std::fs::create_dir(&dir).unwrap();
+        cmdr_fs::disk::create_dir(&dir).unwrap();
         std::fs::write(dir.join("inner.txt"), "data").unwrap();
 
         let guard = TrashCleanup::of(&[&file, &dir]);
         let file_in_trash = crate::move_to_trash_sync(&file).unwrap().expect("an in-Trash path");
         let dir_in_trash = crate::move_to_trash_sync(&dir).unwrap().expect("an in-Trash path");
         assert!(
-            file_in_trash.exists() && dir_in_trash.exists(),
+            cmdr_fs::disk::exists(&file_in_trash) && cmdr_fs::disk::exists(&dir_in_trash),
             "both landed in the Trash"
         );
 
         drop(guard);
-        assert!(!file_in_trash.exists(), "the file is gone from the Trash");
-        assert!(!dir_in_trash.exists(), "the folder is gone from the Trash");
+        assert!(
+            !cmdr_fs::disk::exists(&file_in_trash),
+            "the file is gone from the Trash"
+        );
+        assert!(
+            !cmdr_fs::disk::exists(&dir_in_trash),
+            "the folder is gone from the Trash"
+        );
     }
 
     #[test]
@@ -148,7 +154,7 @@ mod tests {
         let first = tmp.join("a").join("cleanup-same-name.txt");
         let second = tmp.join("b").join("cleanup-same-name.txt");
         for path in [&first, &second] {
-            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            cmdr_fs::disk::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(path, "content").unwrap();
         }
         // The other test's item, under the same name, already in the Trash.
@@ -159,8 +165,11 @@ mod tests {
         let mine_in_trash = crate::move_to_trash_sync(&second).unwrap().expect("an in-Trash path");
         drop(mine);
 
-        assert!(!mine_in_trash.exists(), "its own item is gone");
-        assert!(others_in_trash.exists(), "the same-named item that isn't its own stays");
+        assert!(!cmdr_fs::disk::exists(&mine_in_trash), "its own item is gone");
+        assert!(
+            cmdr_fs::disk::exists(&others_in_trash),
+            "the same-named item that isn't its own stays"
+        );
         drop(others);
     }
 }

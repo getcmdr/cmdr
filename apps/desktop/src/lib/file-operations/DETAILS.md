@@ -179,9 +179,10 @@ rewrite), surfaced through the same transfer/queue UI as any write:
   the two upload phases also end any edit of a zip on a remote volume (a copy, move, or delete inside it uploads the
   rewritten archive under the op's own type). When the backend numbers the phase (`WriteProgressEvent.step`, set only
   when a compress zips locally and then uploads), the label takes its `*Step` variant, "Step 1 of 2: Compressing"; the
-  frontend never decides the step itself. It has no scan-title arm. `Compressing` shows source-byte bars, `Transferring`
-  shows completed-archive output bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate.
-  `isIndeterminateProgressPhase` is the one classifier shared by dialog, queue, and corner.
+  frontend never decides the step itself. A mutation's scan title (`scanTitleArchiveEdit`) names no verb, since the wire
+  type doesn't say which edit it is. `Compressing` shows source-byte bars, `Transferring` shows completed-archive output
+  bytes, and `FinishingCompression` / `FinishingTransfer` are indeterminate. `isIndeterminateProgressPhase` is the one
+  classifier shared by dialog, queue, and corner.
 
 ## `TransferProgressReadout.svelte`
 
@@ -211,6 +212,12 @@ catalog keys.
   and the percentage until a real total lands — the same answer `hasBytesRow` gives the size axis, and the same one the
   corner chip gives a scanning operation. Both callers gate the whole readout on the phase anyway; this is here so a
   third surface that forgets can't invent "(0%)" over an operation that's moving.
+- **100% means finished.** Both bars, and their percentages, stop at 99% while bytes OR files are left
+  (`progress-readout.ts::shownFraction`): one big file landing early leaves 99.8% of the bytes done with most of the
+  files to come, and rounding that to a full bar reads as finished or stuck. The corner chip measures through the same
+  function. The dialog's done view passes `finished`, which lifts the cap: a skipped file can stay uncounted for good.
+  Work that outgrew the scan's count (`outgrewTotals`) holds at 99% too: its totals are raised to what's done, so they
+  match while more may come, and a full bar would contradict the "Found more than first counted" beside it.
 - **A size estimate shows the bytes WRITTEN, and says it's an estimate.** A transfer holding a file whose length shows
   only at its end (a single `.gz`) carries `sizeEstimate` on its progress: the bar and the time left then run on the
   compressed bytes read (`bytesDone` / `bytesTotal`), and the size cell shows `sizeEstimate.bytesWritten` against its
@@ -623,10 +630,15 @@ hadn't, so the two could contradict each other two seconds apart.
 - `rollbackConfirmVariant(kind)`: `OpKind` → `RollbackConfirmVariant`, mirroring `inverse_kind`. Moved here from
   `#lib/operation-log/operation-log-labels.ts` so `queue/` and `#lib/status-corner/` can reach it without depending on
   the operation-log module (which depends on this one).
-- `reversalLabelKey(variant)`: the count-free name, for the queue row's label and the corner chip's action word. Both
-  sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
-- `reversalTitleKey(variant)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm for
-  the frames before the journal count lands, so it never reads "0 files".
+- `reversalLabelKey(variant, phase)`: the count-free name, for the queue row's label and the corner chip's action word.
+  Both sit next to a readout or tooltip that already carries the numbers, so a count here would only repeat them.
+- `reversalTitleKey(variant, phase)`: the counted progress-dialog title ("Putting 1,240 files back..."), with a `=0` arm
+  for the frames before the journal count lands, so it never reads "0 files".
+
+Both take the `phase`, for the one step that isn't the reversal itself: undoing a compress first checks that everything
+it packed is still there (`checking_originals`), and "Deleting…" over a check that can take minutes named a delete that
+hadn't started. The phase wins over the variant, and its title has no count: the bar counts the originals there. ❗ Ask
+`isReversalPhase` (`progress-readout.ts`), ❌ never `phase === 'rolling_back'`, whether an operation is reversing.
 
 Because the confirmation body and both progress keys are picked from ONE variant, the only way they can disagree is a
 copy edit to one of them, which `reversal-wording.test.ts` asserts against per `OpKind`.

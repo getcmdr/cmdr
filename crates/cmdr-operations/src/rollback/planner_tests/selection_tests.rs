@@ -416,6 +416,7 @@ async fn contents_rows_and_foreign_folders_are_normalized_away() {
                 dest_identity: None,
                 tags: None,
                 attributes: None,
+                source_mtime: None,
             }],
         )
         .expect("record");

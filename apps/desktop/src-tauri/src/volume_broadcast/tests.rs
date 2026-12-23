@@ -22,7 +22,7 @@ use tokio::time::Instant;
 
 fn volume(id: &str) -> LocationInfo {
     LocationInfo {
-        id: id.to_string(),
+        id: cmdr_fs::testing::test_volume_id(id),
         name: id.to_string(),
         path: format!("/Volumes/{id}"),
         category: LocationCategory::MainVolume,

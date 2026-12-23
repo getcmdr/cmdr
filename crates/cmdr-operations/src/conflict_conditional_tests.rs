@@ -13,6 +13,7 @@
 //! the user expected to keep, so the tests below are exhaustive across the
 //! comparison axes.
 use super::*;
+use std::fs;
 use std::time::{Duration, SystemTime};
 use tempfile::TempDir;
 use uuid::Uuid;

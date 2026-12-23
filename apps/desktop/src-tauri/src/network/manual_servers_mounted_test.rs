@@ -158,12 +158,16 @@ fn a_second_pass_saves_nothing_new() {
     ];
 
     let first = servers_to_save(&mounts, &read_store_from_path(&path).servers, &[], &[]);
-    assert_eq!(save_at_path(&path, &first), 2);
+    assert_eq!(save_at_path(&path, &first, &[]), 2);
 
     let hosts = [discovered("Testnas", "testnas.local", "10.0.0.4")];
     let second = servers_to_save(&mounts, &read_store_from_path(&path).servers, &[], &hosts);
     assert!(second.is_empty(), "{second:?}");
-    assert_eq!(save_at_path(&path, &first), 0, "a stale batch writes nothing twice");
+    assert_eq!(
+        save_at_path(&path, &first, &[]),
+        0,
+        "a stale batch writes nothing twice"
+    );
 
     let store = read_store_from_path(&path);
     assert_eq!(store.servers.len(), 2);
@@ -184,18 +188,32 @@ fn a_second_pass_saves_nothing_new() {
 #[test]
 fn a_mount_through_cmdr_makes_it_ordinary() {
     let (_dir, path) = temp_store();
-    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)]);
+    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]);
     assert!(note_first_connect_at_path(&path, &SmbServer::new("10.0.0.4", 445), &[]));
     let store = read_store_from_path(&path);
     assert!(!store.servers[0].saved_from_mount);
     assert_eq!(discoverable(&store.servers).count(), 1);
 }
 
+/// ❗ Linux runs a pass at launch, one when GVFS's shares are known, and one per share that comes,
+/// so two can decide side by side: one saw the share mounted by name, the other by address.
+#[test]
+fn a_pass_that_lost_the_race_saves_no_second_row_for_one_server() {
+    let (_dir, path) = temp_store();
+    let hosts = [discovered("Testnas", "testnas.local", "10.0.0.4")];
+    let by_name = servers_to_save(&[mount("testnas.local", 445, "public")], &[], &[], &hosts);
+    let by_address = servers_to_save(&[mount("10.0.0.4", 445, "media")], &[], &[], &hosts);
+
+    assert_eq!(save_at_path(&path, &by_name, &hosts), 1);
+    assert_eq!(save_at_path(&path, &by_address, &hosts), 0);
+    assert_eq!(read_store_from_path(&path).servers.len(), 1);
+}
+
 /// A person adding the same address makes it theirs.
 #[test]
 fn a_persons_add_of_the_address_makes_it_ordinary() {
     let (_dir, path) = temp_store();
-    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)]);
+    save_at_path(&path, &[SmbServer::new("10.0.0.4", 445)], &[]);
     add_server_entry_to_path(&path, typed("10.0.0.4", 445));
     let store = read_store_from_path(&path);
     assert_eq!(store.servers.len(), 1);
@@ -215,6 +233,7 @@ fn editing_one_address_of_a_mounted_nas_never_merges_it_into_the_other() {
     save_at_path(
         &path,
         &[SmbServer::new("10.0.0.4", 445), SmbServer::new("100.64.0.10", 445)],
+        &[],
     );
     let tailscale = generate_server_id("100.64.0.10", 445);
 

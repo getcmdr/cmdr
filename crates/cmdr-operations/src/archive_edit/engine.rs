@@ -19,11 +19,12 @@ use super::super::state::WriteOperationState;
 use super::super::transfer::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::transfer::recovered_name::{KeptNewData, take_kept_originals, with_originals_kept};
 use super::super::types::{
-    AppearedDuringMove, CancelRollback, ProgressStep, RecoveredOriginal, StagedLeftoverFate, StagedLeftovers,
-    WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError, WriteOperationPhase,
-    WriteOperationType, WriteProgressEvent,
+    AppearedDuringMove, CancelRollback, LeftOutOfArchive, ProgressStep, RecoveredOriginal, StagedLeftoverFate,
+    StagedLeftovers, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteErrorEvent, WriteOperationError,
+    WriteOperationPhase, WriteOperationType, WriteProgressEvent,
 };
 use super::edit_error::EditError;
+use super::left_out::LeftOut;
 use super::remote::pull_apply_upload_swap;
 use super::remote_tail::{LandedNote, RemoteCommit, RemoteCommitProgress, RemoteProgressObserver};
 use cmdr_archive::mutator::{MutationError, MutationHooks, MutationProgress, TailRewrite};
@@ -173,9 +174,20 @@ pub(super) struct EditLeftovers {
     scratch: Vec<StagedLeftovers>,
     /// The drive's name, for the line that says where they are.
     volume_name: String,
+    /// What a compress left out of its new archive; `None` for every other edit.
+    left_out: Option<LeftOutOfArchive>,
+    /// Which of the items the person picked those are; `None` for every other edit.
+    top_level_skipped: Option<TopLevelSkipped>,
 }
 
 impl EditLeftovers {
+    /// Adds what a compress left out.
+    pub(super) fn leaving_out(mut self, left_out: &LeftOut) -> Self {
+        self.left_out = left_out.for_event();
+        self.top_level_skipped = Some(left_out.tops);
+        self
+    }
+
     /// What a `write-cancelled` names: the temps it couldn't delete and the
     /// new archives it kept.
     pub(super) fn on_cancel(self) -> CancelRollback {
@@ -222,6 +234,8 @@ impl EditLeftovers {
             originals,
             scratch,
             volume_name,
+            left_out: None,
+            top_level_skipped: None,
         }
     }
 }
@@ -297,10 +311,10 @@ fn hand_off_temps(
 /// `write-complete`, the new archives a stop kept on `write-cancelled`, and on
 /// `write-error` beside its cause.
 ///
-/// ❗ An archive edit tracks no top-level SELECTION, so `top_level_skipped` is
-/// `None`: its `skipped_count` is unrepresentable entries and in-zip clashes,
-/// not items the user picked in a pane. The FE words the summary from
-/// `files_skipped` alone for these.
+/// ❗ Only a compress knows which of the items the person picked it left out
+/// ([`EditLeftovers::leaving_out`]). Every other edit's `top_level_skipped` is
+/// `None`: its `skipped_count` is unrepresentable entries and in-zip clashes, not
+/// items picked in a pane. The FE words the summary from `files_skipped` alone for these.
 pub(super) fn emit_archive_terminal(
     events: &dyn OperationEventSink,
     op_id: &str,
@@ -318,13 +332,15 @@ pub(super) fn emit_archive_terminal(
             files_skipped: skipped_count,
             bytes_processed: final_progress.bytes_total,
             appeared_during_move: left.appeared_during_move,
-            top_level_skipped: None,
+            top_level_skipped: left.top_level_skipped,
             refused: None,
             metadata_left_behind: None,
             durability_unconfirmed: None,
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
+            left_out: left.left_out,
+            skip_reasons: Vec::new(),
         }),
         Err(EditError::Cancelled) => events.emit_cancelled(WriteCancelledEvent {
             operation_id: op_id.to_string(),
@@ -514,6 +530,12 @@ impl MutatorHooks {
             progress: Some(self.remote_progress_observer()),
             landed: self.landed.clone(),
         }
+    }
+
+    /// Tells a remote edit's commit that there was nothing to change, so it uploads nothing
+    /// (`LandedNote::record_unchanged`).
+    pub(super) fn note_unchanged(&self) {
+        self.landed.record_unchanged();
     }
 
     fn emit_remote_progress(&self, progress: RemoteCommitProgress) {

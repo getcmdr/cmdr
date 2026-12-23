@@ -94,6 +94,10 @@ async fn ensure_direct_smb(volume_id: &str) -> Result<AppPathBuf, DriveIndexRefu
             log::info!(target: "indexing::smb_index", "SMB index gate: '{volume_id}' needs credentials for a direct smb2 connection");
             return Err(DriveIndexRefusal::CredentialsNeeded);
         }
+        Err(SmbUpgradeRefusal::DirectConnectionOff) => {
+            log::info!(target: "indexing::smb_index", "SMB index gate: '{volume_id}' stays on the OS mount, direct connections are switched off for it");
+            return Err(DriveIndexRefusal::DirectConnectionOff);
+        }
         Err(SmbUpgradeRefusal::Failed(reason)) => {
             log::warn!(target: "indexing::smb_index", "SMB index gate: upgrade failed for '{volume_id}': {reason}");
             return Err(DriveIndexRefusal::UpgradeFailed);
@@ -298,6 +302,7 @@ mod tests {
             DriveIndexRefusal::CloudDrive,
             DriveIndexRefusal::UpgradeFailed,
             DriveIndexRefusal::CredentialsNeeded,
+            DriveIndexRefusal::DirectConnectionOff,
             DriveIndexRefusal::Disconnected,
             DriveIndexRefusal::IndexingDisabled,
         ];

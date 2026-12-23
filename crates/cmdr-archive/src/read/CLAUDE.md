@@ -10,13 +10,13 @@ the `Volume` trait, capability flags, and any write path.
 ## Module map
 
 - `index.rs`: `ArchiveIndex` (tree + query surface), `ArchiveNode`, the generic `build_index<H>` seam, and `EntryStore`,
-  the per-format dispatcher. `raw.rs`: the parser contract, `RawEntry` + `MAX_TREE_NODES`. Nothing imports back from
-  `index` (DETAILS § Layering).
+  the per-format dispatcher. `fits.rs`: would a plan open? `raw.rs`: the parser contract, caps. Nothing imports back
+  from `index` (DETAILS § Layering).
 - `format.rs`: `open_decoder` (every codec), plus a re-export of the naming vocabulary (`ArchiveFormat`,
   `format_for_name`), which lives in `crates/cmdr-fs/src/archive_format.rs` because `FileEntry.is_archive` reads it.
 - `zip.rs` / `tar.rs` / `sevenz.rs` / `compressed.rs` (a bare `.gz` as a one-file folder) / `lha.rs` / `cab.rs`: per-
   format parse + producer + `EntryStore` arm (LZH, cab: + a sans-IO `*_header.rs`, a `*_codec.rs` seam). `zip_times.rs`:
-  DOS times. `name_encoding.rs`: legacy name code pages.
+  DOS times. `name_{decode,detect,encoding}.rs`: legacy name code pages.
 - `source.rs`: the `ArchiveByteSource` seam + `LocalFileSource` / `BytesSource` / `TailCachedSource`.
 - `reader.rs`: `ArchiveEntryReader`, chunked off-executor decompression. `extract.rs`: `SubtreeExtractReader`, the
   decode-once bulk extract for sequential formats.
@@ -46,10 +46,9 @@ the `Volume` trait, capability flags, and any write path.
 - **`ArchiveNode::mode` is what the archive RECORDED, `None` when it recorded nothing.** ❌ Never a plausible `0o644`:
   the copy engine puts it on what an extract writes. Low nine bits only; setuid/setgid/sticky drop at the parser.
 - **Index cache key: `(path, size, mtime)`**, plus a RAR set's later parts; `index_for_local` blocks.
-- **DoS caps**: per-entry depth (`name::MAX_COMPONENT_DEPTH`, over-deep entries quarantine), total node count
-  (`raw::MAX_TREE_NODES`), an xz block's dictionary (`format::XZ_MEMORY_LIMIT_KIB`, zip's too), an LZH member's buffer
-  (`lha_codec::MAX_BUFFERED_BYTES`), and RAR's decoder and KDF caps (`format::RAR*`) fail as `TooLarge`; one sidecar's
-  and one index's held xattr bytes drop metadata. ❌ Don't remove any. DETAILS § "Resource caps".
+- **DoS caps**: an entry too deep or too long (`name.rs`) quarantines. Total nodes and path bytes (`raw.rs`), a tar
+  member's metadata, a 7z's header, an xz dictionary, an LZH member's buffer, and RAR's decoder and KDF caps fail typed;
+  xattrs past theirs drop. ❌ Don't remove any. DETAILS § "Resource caps".
 - **AppleDouble sidecars (`__MACOSX/._x`, a tar's `._x`) pair AFTER the sanitizer and never become nodes**: their xattrs
   ride the item (`item_xattrs`). DETAILS § "AppleDouble sidecars".
 

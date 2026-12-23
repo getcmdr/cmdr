@@ -202,9 +202,36 @@ fn no_key_or_header_value_reaches_a_log_an_error_or_the_llm_log() {
             texts
         })
     });
-    // The writer threads land the request files; give them a moment to finish.
-    crate::test_support::wait_until(std::time::Duration::from_secs(3), "llm_log files to land", || {
-        !llm_log_files(dir.path()).is_empty()
+    // Every file lands on a thread of its own, so wait for all of them: a file not read below is a
+    // leak not looked for. Numbers are handed out in call order, so one more call's number is the
+    // count, and once that many files are there, none is on its way.
+    let last = llm_log::RequestInfo {
+        provider: "openai".into(),
+        model: "gateway-model".into(),
+        adapter_kind: "OpenAI".into(),
+        fidelity: llm_log::Fidelity::RequestStruct,
+        user_message: "the last call".into(),
+    };
+    let _last =
+        llm_log::log_request(&LlmLogContext::folder_suggestions(), last, serde_json::json!({})).expect("logging is on");
+    let session_dir = dir.path().join("llm-logs").join("folder-suggestions");
+    crate::test_support::wait_until(std::time::Duration::from_secs(5), "every llm_log file to land", || {
+        let Ok(entries) = cmdr_fs::dir_read::read_dir(&session_dir) else {
+            return false;
+        };
+        // Only the ones written to their end: a file has its name before it has its text.
+        let names: Vec<_> = entries
+            .flatten()
+            .filter(|entry| {
+                std::fs::read(entry.path()).is_ok_and(|text| serde_json::from_slice::<serde_json::Value>(&text).is_ok())
+            })
+            .filter_map(|entry| entry.file_name().into_string().ok())
+            .collect();
+        let count = names
+            .iter()
+            .find(|name| name.ends_with("the-last-call.json"))
+            .and_then(|name| name.split('_').next()?.parse::<usize>().ok());
+        count == Some(names.len())
     });
 
     assert!(!texts.is_empty() && !records.is_empty(), "the paths ran and logged");

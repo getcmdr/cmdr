@@ -28,6 +28,7 @@ import { getDirStatsBatch } from '#lib/tauri-commands/index.js'
 import { noteRenderedFolderSizes } from '#lib/indexing/first-size-timing.js'
 import {
   createParentEntry,
+  createRowKeys,
   getEntryAt as getEntryAtUtil,
   indexOfEntry as indexOfEntryUtil,
   fetchVisibleRange as fetchVisibleRangeUtil,
@@ -86,6 +87,8 @@ export interface RowsSort {
 
 /** A row ready to render: the entry plus its UI index (`..` included when `hasParent`). */
 export interface WindowRow {
+  /** Unique in the window, unlike the path (`createRowKeys`). */
+  key: string
   file: FileEntry
   globalIndex: number
 }
@@ -118,7 +121,7 @@ export interface FullListCache {
   /** The entry at a UI index, or `undefined` when it isn't in the window. */
   getEntryAt: (globalIndex: number) => FileEntry | undefined
   /** The UI index of a loaded row, or `undefined` when it isn't in the window. */
-  indexOfEntry: (path: string) => number | undefined
+  indexOfEntry: (path: string, cursorIndex: number) => number | undefined
   /** The rows to render for a virtual window, skipping indices not yet fetched. */
   windowRows: (args: VisibleWindowRange) => WindowRow[]
   /** Fetches the window's range. `force` skips the "already cached" short-circuit. */
@@ -288,7 +291,8 @@ export function createFullListCache(deps: FullListCacheDeps): FullListCache {
         parentDirStats ?? undefined,
       ),
 
-    indexOfEntry: (path: string) => indexOfEntryUtil(path, deps.hasParent(), actionableEntries(), range),
+    indexOfEntry: (path, cursorIndex) =>
+      indexOfEntryUtil(path, deps.hasParent(), actionableEntries(), range, cursorIndex),
 
     windowRows: ({ startIndex, endIndex }: VisibleWindowRange) => {
       // Read the live props either way, so the caller's `$derived` re-runs when they move.
@@ -302,6 +306,7 @@ export function createFullListCache(deps: FullListCacheDeps): FullListCache {
       const rangeEnd = range.end
 
       const rows: WindowRow[] = []
+      const keyOf = createRowKeys()
       for (let i = startIndex; i < endIndex; i++) {
         let entry: FileEntry | undefined
         if (hasParent && i === 0) {
@@ -313,7 +318,7 @@ export function createFullListCache(deps: FullListCacheDeps): FullListCache {
           }
         }
         if (entry) {
-          rows.push({ file: entry, globalIndex: i })
+          rows.push({ key: keyOf(entry.path), file: entry, globalIndex: i })
         }
       }
       return rows

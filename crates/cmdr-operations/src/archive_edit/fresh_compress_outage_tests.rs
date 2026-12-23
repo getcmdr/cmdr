@@ -258,7 +258,7 @@ async fn compress(direct: bool, atomic: bool, replace: bool, cut: Cut, meanwhile
     during.abort();
     Ran {
         label,
-        result,
+        result: result.map(|ran| ran.left_out.count),
         nas,
         inner,
         _source_dir: source_dir,

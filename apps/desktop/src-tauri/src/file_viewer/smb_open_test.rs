@@ -57,7 +57,10 @@ fn smb_integration_viewer_jumps_in_a_big_file_on_a_share() {
     .unwrap();
     let volume = Arc::new(volume);
     let id = format!("viewer-vsrc-smb-{dir}");
-    get_volume_manager().register(&id, Arc::clone(&volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::clone(&volume) as Arc<dyn Volume>,
+    );
 
     let opened = viewer()
         .open_session(&app_path_of_wire(&share_path(&relative)), &id)

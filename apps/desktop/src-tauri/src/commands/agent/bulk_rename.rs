@@ -218,7 +218,8 @@ pub async fn apply_bulk_rename(
     let reporting = db.open_write_connection().map_err(store_hiccup)?;
     let memory = crate::agent::memory::store_for(&app);
     // Routed: where a rename copies (an S3 folder), the batch runs as one move.
-    let started = crate::agent::suggested_ops::bridge::start_reviewed_renames(
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    let started = Box::pin(crate::agent::suggested_ops::bridge::start_reviewed_renames(
         conn,
         reporting,
         Arc::new(crate::operations_host::TauriEventSink::new(app)),
@@ -228,7 +229,7 @@ pub async fn apply_bulk_rename(
         initiator,
         memory,
         now_secs(),
-    )
+    ))
     .await
     .map_err(|reason| BulkRenameError::CouldntStart { reason })?;
     Ok(BulkRenameStarted {

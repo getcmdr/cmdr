@@ -196,55 +196,24 @@ func lineStartOffsets(source string) []int {
 }
 
 // findRustTestRegions returns the byte ranges of test-gated items (`#[cfg(test)]`,
-// `#[test]`, `#[tokio::test]`). The item is whatever the attribute decorates: a
-// braced one (`mod tests { … }`, a test fn) yields its range, and an out-of-line
-// one (`#[cfg(test)] mod tests;`, a gated `use`) yields nothing, since its code
-// lives in another file.
+// `#[test]`, `#[tokio::test]`), from the attribute to the end of whatever it decorates: a
+// module or function with its body, an out-of-line `mod tests;`, a `use`, a single field.
 func findRustTestRegions(masked string) [][2]int {
 	var regions [][2]int
 	for _, marker := range []string{"#[cfg(test)]", "#[test]", "#[tokio::test"} {
-		search := 0
-		for {
-			idx := strings.Index(masked[search:], marker)
+		for from := 0; ; {
+			idx := strings.Index(masked[from:], marker)
 			if idx < 0 {
 				break
 			}
-			start := search + idx
-			search = start + len(marker)
-			open := testItemBodyBrace(masked, search)
-			if open < 0 {
-				continue
-			}
-			if end := matchBrace(masked, open); end >= 0 {
-				regions = append(regions, [2]int{start, end})
+			start := from + idx
+			from = start + len(marker)
+			if closeAt := matchDelim(masked, start+1, '[', ']'); closeAt >= 0 {
+				regions = append(regions, [2]int{start, endOfRustItem(masked, closeAt+1)})
 			}
 		}
 	}
 	return regions
-}
-
-// testItemBodyBrace returns the `{` that opens the item a test attribute
-// decorates, or -1 when the item ends at a `;` first. Brackets are tracked so a
-// `;` inside `[u8; 4]` or the rest of `#[tokio::test(…)]` doesn't end the item.
-func testItemBodyBrace(masked string, from int) int {
-	depth := 0
-	for i := from; i < len(masked); i++ {
-		switch masked[i] {
-		case '(', '[':
-			depth++
-		case ')', ']':
-			if depth > 0 {
-				depth--
-			}
-		case ';':
-			if depth == 0 {
-				return -1
-			}
-		case '{':
-			return i
-		}
-	}
-	return -1
 }
 
 func inRegions(regions [][2]int, offset int) bool {
@@ -294,4 +263,142 @@ func matchDelim(masked string, open int, openCh, closeCh byte) int {
 		}
 	}
 	return -1
+}
+
+// rustWords yields the offset of each whole-word occurrence of word.
+func rustWords(masked, word string) func(yield func(int) bool) {
+	return func(yield func(int) bool) {
+		for from := 0; ; {
+			idx := strings.Index(masked[from:], word)
+			if idx < 0 {
+				return
+			}
+			at := from + idx
+			from = at + len(word)
+			if at > 0 && isRustIdentByte(masked[at-1]) || from < len(masked) && isRustIdentByte(masked[from]) {
+				continue
+			}
+			if !yield(at) {
+				return
+			}
+		}
+	}
+}
+
+// rustIdentAfter reads the identifier at or after the offset, whitespace aside, and where it
+// ends. The name is "" when something else comes first.
+func rustIdentAfter(masked string, at int) (name string, end int) {
+	start := skipRustSpace(masked, at)
+	end = start
+	for end < len(masked) && isRustIdentByte(masked[end]) {
+		end++
+	}
+	return masked[start:end], end
+}
+
+// skipRustPathSep returns the offset after a `::` and the whitespace around it, or -1 when
+// there's none.
+func skipRustPathSep(masked string, at int) int {
+	at = skipRustSpace(masked, at)
+	if !strings.HasPrefix(masked[at:], "::") {
+		return -1
+	}
+	return skipRustSpace(masked, at+2)
+}
+
+// skipPast returns the offset after the next occurrence of b, or the end of the source.
+func skipPast(masked string, at int, b byte) int {
+	if idx := strings.IndexByte(masked[at:], b); idx >= 0 {
+		return at + idx + 1
+	}
+	return len(masked)
+}
+
+// endOfRustItem returns the offset where the thing an outer attribute decorates ends, given the
+// offset after that attribute. Three shapes:
+//
+//   - `use`, `let`, `const`, `static`, and `type` run to their `;`, braces and all.
+//   - A function, module, type, or impl runs to the end of its body, or to its `;`.
+//   - Anything else is a field, a match arm, or a statement: it ends at its body, `;`, or `,`, or
+//     where the block around it closes.
+func endOfRustItem(masked string, at int) int {
+	at = skipRustAttributes(masked, at)
+	toSemicolon, commaEnds := rustItemShape(masked, at)
+	depth, angles := 0, 0
+	for i := at; i < len(masked); i++ {
+		switch c := masked[i]; c {
+		case '(', '[', '{':
+			depth++
+		case ')', ']', '}':
+			depth--
+			bodyEnds := c == '}' && depth == 0 && !toSemicolon && !elseFollows(masked, i+1)
+			if depth < 0 || bodyEnds {
+				return i
+			}
+		case '<', '>':
+			angles = max(0, angles+angleStep(masked, i))
+		case ';', ',':
+			if depth == 0 && (c == ';' || commaEnds && angles == 0) {
+				return i
+			}
+		}
+	}
+	return len(masked)
+}
+
+// skipRustAttributes returns the offset of the item after any further outer attributes.
+func skipRustAttributes(masked string, at int) int {
+	at = skipRustSpace(masked, at)
+	for strings.HasPrefix(masked[at:], "#[") {
+		closeAt := matchDelim(masked, at+1, '[', ']')
+		if closeAt < 0 {
+			return len(masked)
+		}
+		at = skipRustSpace(masked, closeAt+1)
+	}
+	return at
+}
+
+func elseFollows(masked string, at int) bool {
+	next, _ := rustIdentAfter(masked, at)
+	return next == "else"
+}
+
+// angleStep is how the `<` or `>` at the offset moves the generics depth: the `>` of `->` and
+// `=>` closes nothing.
+func angleStep(masked string, at int) int {
+	switch {
+	case masked[at] == '<':
+		return 1
+	case at > 0 && (masked[at-1] == '-' || masked[at-1] == '='):
+		return 0
+	}
+	return -1
+}
+
+// rustItemShape says how the item at the offset ends, from its leading keywords.
+func rustItemShape(masked string, at int) (toSemicolon, commaEnds bool) {
+	for {
+		word, end := rustIdentAfter(masked, at)
+		switch word {
+		case "pub":
+			at = skipRustSpace(masked, end)
+			if at < len(masked) && masked[at] == '(' {
+				at = skipPast(masked, at, ')')
+			}
+			continue
+		case "const", "static":
+			// `const fn` and friends are functions.
+			next, _ := rustIdentAfter(masked, end)
+			if next != "fn" && next != "async" && next != "unsafe" && next != "extern" {
+				return true, false
+			}
+			return false, false
+		case "use", "let", "type":
+			return true, false
+		case "async", "unsafe", "extern", "fn", "mod", "struct", "enum", "union", "impl", "trait", "macro_rules":
+			return false, false
+		}
+		return false, true
+	}
 }

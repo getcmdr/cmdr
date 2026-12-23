@@ -801,7 +801,7 @@
   "@settings.fileOperations.defaultConflictPolicy.opt.stop": {
     "sourceHash": "5d74b49"
   },
-  "settings.archives.card.archives": "壓縮檔",
+  "settings.archives.card.archives": "封存檔",
   "@settings.archives.card.archives": {
     "sourceHash": "e404aa8"
   },
@@ -809,7 +809,7 @@
   "@settings.openingFiles.card.enter": {
     "sourceHash": "44afc6a"
   },
-  "settings.archives.zip.label": "壓縮檔",
+  "settings.archives.zip.label": "封存檔",
   "@settings.archives.zip.label": {
     "sourceHash": "e404aa8"
   },
@@ -965,9 +965,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "這一切完全在你的 Mac 上，透過 Apple 內建的 Vision 框架執行。你的影像絕不離開你的電腦，也不涉及任何 AI 提供者或 API 金鑰。",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {這一切完全在你的 Mac 上，透過 Apple 內建的 Vision 框架執行。你的影像絕不離開你的電腦，也不涉及任何 AI 提供者或 API 金鑰。} windows {這一切完全在你的電腦上執行。你的影像絕不會離開它，也不涉及任何 AI 提供者或 API 金鑰。} other {這一切完全在你的電腦上執行。你的影像絕不會離開它，也不涉及任何 AI 提供者或 API 金鑰。}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "語意搜尋",
   "@settings.mediaIndex.clip.title": {
@@ -2900,7 +2900,7 @@
   "@settings.behavior.openTerminalHereToastSeen.keywords": {
     "sourceHash": "a7e75dc"
   },
-  "settings.section.archives": "壓縮檔",
+  "settings.section.archives": "封存檔",
   "@settings.section.archives": {
     "sourceHash": "e404aa8"
   },
@@ -3392,11 +3392,11 @@
   "@settings.summary.navigationAndFileOps": {
     "sourceHash": "68e38d0"
   },
-  "settings.summary.archives": "製作 zip 和 7z 壓縮檔：格式和壓縮層級。",
+  "settings.summary.archives": "製作 zip 和 7z 封存檔：格式和壓縮層級。",
   "@settings.summary.archives": {
     "sourceHash": "50a9931"
   },
-  "settings.summary.openingFiles": "在壓縮檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
+  "settings.summary.openingFiles": "在封存檔和 App 套件上按 Enter 鍵時的行為，以及每種檔案類型要用哪個 App 開啟。",
   "@settings.summary.openingFiles": {
     "sourceHash": "9439c22"
   },
@@ -3690,9 +3690,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "在你的裝置上完整執行一個小型語言模型。隱私最大化：沒有任何內容離開你的電腦。可以離線運作。佔用約 2 GB 磁碟空間和約 400 MB 記憶體（隨上下文大小而變）。需要 Apple 晶片（M1 以上）和 macOS 14 或以上版本。",
+  "settings.ai.tooltipLocal": "在你的裝置上完整執行一個小型語言模型。隱私最大化：沒有任何內容離開你的電腦。可以離線運作。佔用約 2 GB 磁碟空間和約 7 GB 記憶體（隨上下文大小而變）。需要 Apple 晶片（M1 以上）和 macOS 14 或以上版本。",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "本機 AI 需要 Apple 晶片（M1 或更新）。請改用雲端 AI。",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {傳輸和建立索引會繼續進行，Cmdr 會留在選單列中。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {傳輸和建立索引會繼續進行，Cmdr 會留在通知區域中。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。} other {傳輸和建立索引會繼續進行，Cmdr 會留在系統匣中。要停止它，請在那裡選擇「結束 Cmdr」，或按下 Ctrl+Q。}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {傳輸和建立索引會繼續進行，Cmdr 會留在選單列中。要停止它，請在那裡選擇「結束 Cmdr」，或按下 ⌘Q。} windows {傳輸和建立索引會繼續進行，Cmdr 會留在通知區域中。要停止它，請在那裡選擇「結束 Cmdr」。} other {傳輸和建立索引會繼續進行，Cmdr 會留在系統匣中。要停止它，請在那裡選擇「結束 Cmdr」。}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "背景, 常駐, 選單列, 系統匣, 通知區域, 托盤, 工作列, 關閉視窗, 不結束, 隱藏, 結束",
   "@settings.behavior.keepRunningInBackground.keywords": {

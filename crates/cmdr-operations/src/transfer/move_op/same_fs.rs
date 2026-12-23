@@ -10,8 +10,8 @@
 //! between them, and the conflict-landing and directory-merge helpers both
 //! engines share, live in `move_op` itself.
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -23,7 +23,7 @@ use crate::durability::flush_touched_directories;
 use crate::error_classification::IoResultExt;
 use crate::event_sinks::OperationEventSink;
 use crate::locked_sources::{LockedScan, plan_locked_local};
-use crate::state::{OperationIntent, WriteOperationState};
+use crate::state::{OperationIntent, WindDown, WriteOperationState};
 use crate::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use crate::types::{
     CancelRollback, SourceItemOutcome, TopLevelSkipped, WriteCancelledEvent, WriteCompleteEvent, WriteOperationConfig,
@@ -237,7 +237,9 @@ pub(super) fn move_with_rename(
             // instead of replacing (which would destroy dest-only files). A
             // symlink on either side is a leaf and takes the conflict branch.
             // `source_is_dir` is this item's fresh `lstat`, the one the ledger keeps.
-            if clashed && source_is_dir && is_real_directory(&dest_path) && state.skips_folder_merges() {
+            // The second look is for a share the OS mounted, where that `lstat` calls a link a folder.
+            let merges = clashed && source_is_dir && is_real_directory(source) && is_real_directory(&dest_path);
+            if merges && state.skips_folder_merges() {
                 // An agent's move leaves the folder where it is: a merge would end the undo
                 // (`DirectoryMerge`), and nothing has moved yet to take back. Skipped as the
                 // clash it is, so the outcome names it with the folder that stayed.
@@ -246,7 +248,7 @@ pub(super) fn move_with_rename(
                 files_skipped += 1;
                 top_level_skipped.folders += 1;
                 continue;
-            } else if clashed && source_is_dir && is_real_directory(&dest_path) {
+            } else if merges {
                 // Same-FS merge operates on the original tree directly, so a
                 // skipped child just leaves the source non-empty; no skip-set
                 // bookkeeping is needed (there's no later source-delete phase).
@@ -340,6 +342,7 @@ pub(super) fn move_with_rename(
                 Some(&landed_path),
                 source_size,
                 source_mtime,
+                None,
                 item_overwrote,
                 cmdr_operation_log::types::ItemOutcome::Done,
                 source_node_landed
@@ -410,7 +413,7 @@ pub(super) fn move_with_rename(
     // so we must emit the event here.
     if let Err(WriteOperationError::Cancelled { .. }) = &result {
         let rollback = match state.intent().load() {
-            OperationIntent::RollingBack => move_tx.rollback().into_cancel_rollback(),
+            OperationIntent::RollingBack => move_tx.rollback(&WindDown::of(state)).into_cancel_rollback(),
             _ => CancelRollback::none(),
         };
 
@@ -440,7 +443,7 @@ pub(super) fn move_with_rename(
             operation_id,
             move_tx.renamed_items().count()
         );
-        let rollback = move_tx.rollback().into_cancel_rollback();
+        let rollback = move_tx.rollback(&WindDown::of(state)).into_cancel_rollback();
         events.emit_cancelled(WriteCancelledEvent {
             operation_id: operation_id.to_string(),
             operation_type: WriteOperationType::Move,
@@ -490,6 +493,8 @@ pub(super) fn move_with_rename(
         locked_kept: locked.kept(),
         already_gone: None,
         attribute_skips: None,
+        left_out: None,
+        skip_reasons: Vec::new(),
     });
 
     Ok(())

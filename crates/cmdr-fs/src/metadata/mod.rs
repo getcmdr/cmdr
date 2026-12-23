@@ -42,6 +42,9 @@ mod blockers;
 mod caps;
 mod carried;
 mod classes;
+// The browser has no local files to compare, nor the tag codec.
+#[cfg(cmdr_host)]
+mod compared;
 mod flags;
 mod items;
 mod listed;
@@ -51,6 +54,7 @@ mod local_carried;
 mod mode;
 mod platform;
 mod staged;
+mod strict_xattrs;
 
 use std::path::Path;
 
@@ -65,14 +69,19 @@ pub use blockers::{
 pub use caps::{MetadataAsk, MetadataCaps};
 pub use carried::CarriedMetadata;
 pub use classes::MetadataClasses;
+#[cfg(cmdr_host)]
+pub use compared::compare_local_metadata;
 pub use flags::UserFlags;
-pub use items::{MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark};
+pub use items::{
+    MARK_OF_THE_WEB_XATTR, QUARANTINE_XATTR, StagedItem, StagedTimes, Xattr, is_download_mark, is_download_record,
+};
 pub use listed::ListedFlags;
 #[cfg(cmdr_host)]
 pub use local_attributes::{read_local_attributes, write_local_attributes};
 pub use local_carried::{FORK_STREAM_THRESHOLD, LocalCarried};
 pub use mode::{default_file_mode, default_folder_mode, routed_mode};
 pub use staged::{apply_staged, apply_staged_local};
+pub use strict_xattrs::{XattrValue, read_xattr_at, read_xattr_of, xattr_names_at, xattr_names_of};
 
 // The blockers' public doors sit here, not in `blockers.rs`: that module holds the types the
 // per-OS arms answer in, so a door there would make it and `platform/` import each other.
@@ -170,6 +179,20 @@ impl ClassOutcome {
             (a, _) => a,
         }
     }
+}
+
+/// What comparing two files' metadata found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MetadataComparison {
+    /// Everything that counts matches.
+    Same,
+    /// The Finder tags differ, and nothing else that counts does.
+    TagsDiffer,
+    /// Something other than the tags differs. The tags may too.
+    OthersDiffer,
+    /// A side couldn't report its metadata (a filesystem without attributes, a refused read,
+    /// Windows), or the comparison was stopped, so nothing is known.
+    Unknown,
 }
 
 /// Per class, what one apply call did. Returned by every apply function in

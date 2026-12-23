@@ -16,8 +16,8 @@ use std::time::{Duration, UNIX_EPOCH};
 
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::in_flight_temps;
-use super::super::super::ledger::{WrittenFile, WrittenIdentity};
-use super::super::super::reversal::{PresentRecheck, ReversalTally, drained, recheck_volume, recheck_volume_link};
+use super::super::super::ledger::WrittenFile;
+use super::super::super::reversal::{ReversalTally, drained, waited_to_retry};
 use super::super::super::state::{WindDown, WriteOperationState};
 use super::super::super::types::{
     StagedLeftoverFate, StagedLeftovers, WriteOperationError, WriteOperationPhase, WriteOperationType,
@@ -26,6 +26,7 @@ use super::super::super::types::{
 use super::super::super::unblocked_removal::{NodeKind, RemovalRefused, delete_clearing_blockers};
 use super::super::leftover_cleanup::{LeftBehind, finish_in_background};
 use super::super::recovered_name::KeptNewData;
+use super::held_file::{HeldFile, LinksOnTheWay};
 use super::listed_name::{ListedName, label_of, listed_path};
 use super::transfer_error::{PathRole, PathedVolumeError};
 use cmdr_fs::entry::FileEntry;
@@ -34,7 +35,7 @@ use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::rt::Runtime as Handle;
 use cmdr_fs::volume::{ConnectionState, EntryKind, Volume, VolumeError};
-use cmdr_operation_log::rollback::ItemResult;
+use cmdr_operation_log::rollback::{InUseWaits, ItemResult};
 use cmdr_operation_log::types::SkipReason;
 
 use cmdr_fs::staging::STAGING_TEMP_MARKER as TEMP_INFIX;
@@ -70,6 +71,9 @@ const STALE_TEMP_MIN_AGE: Duration = Duration::from_secs(60 * 60);
 /// bar drains over the LEDGER's own length, so it reaches zero whether an entry was removed,
 /// left alone, or refused to go. What got left, and why, comes back in the returned
 /// [`ReversalTally`].
+///
+/// A file something else holds is tried again on the spot, then once more after every other
+/// file and before the folders (`reversal.rs`), each time rechecked first.
 #[allow(
     clippy::too_many_arguments,
     reason = "Needs the full progress state at cancellation time to emit reverse progress"
@@ -108,6 +112,21 @@ pub(super) async fn volume_rollback_with_progress(
     };
     emit(None, files_at_cancel, bytes_at_cancel);
 
+    let stop = || wind_down.stop_requested();
+    let mut waits = InUseWaits::default();
+    let mut links = LinksOnTheWay::under(created_dirs);
+    let mut held: Vec<HeldFile> = Vec::new();
+    // Throttled progress events with decreasing values. The counters advance
+    // for every entry the reversal decided, removed or not.
+    let mut show_progress = |tally: &ReversalTally, path: &AppPath| {
+        if crate::rt::since(last_progress_time) < wind_down.progress_interval() {
+            return;
+        }
+        let (files_left, bytes_left) = drained(files_at_cancel, bytes_at_cancel, tally.processed(), paths_to_process);
+        emit(Some(label_of(path).unwrap_or_default()), files_left, bytes_left);
+        last_progress_time = crate::rt::now();
+    };
+
     // Delete newest first, draining the ledger as they go. The intent is read
     // BEFORE the pop: an entry taken off the ledger and then left standing would
     // be a file on the volume nothing claims any more.
@@ -119,27 +138,36 @@ pub(super) async fn volume_rollback_with_progress(
                 tally.processed(),
                 paths_to_process,
             );
+            // These were found in use, whatever the stop left unlooked at.
+            for file in &held {
+                tally.record_named(ItemResult::Skipped(SkipReason::InUse), || {
+                    label_of(file.path()).unwrap_or_default()
+                });
+            }
             tally.mark_canceled();
             return tally;
         }
 
-        let Some(entry) = copied_paths.pop() else {
+        let Some(mut file) = copied_paths.pop().map(HeldFile::from) else {
             break;
         };
         // Rechecked here, one item before the act — ❌ never in a batch, where a
         // verification would age while other items were processed.
-        let result = reverse_written_file(&runtime, volume, &entry).await;
-        tally.record_named(result, || label_of(&entry.path).unwrap_or_default());
-
-        // Throttled progress events with decreasing values. The counters advance
-        // for every entry the reversal walked past, removed or not.
-        if crate::rt::since(last_progress_time) >= wind_down.progress_interval() {
-            let (files_left, bytes_left) =
-                drained(files_at_cancel, bytes_at_cancel, tally.processed(), paths_to_process);
-            let current_file_name = label_of(&entry.path).unwrap_or_default();
-            emit(Some(current_file_name), files_left, bytes_left);
-            last_progress_time = crate::rt::now();
+        let mut retries = 0;
+        let result = loop {
+            let result = file.reverse(&runtime, volume, &mut links).await;
+            if !waited_to_retry(&mut waits, wind_down, &result, &mut retries).await {
+                break result;
+            }
+            links.forget();
+        };
+        if matches!(result, ItemResult::Skipped(SkipReason::InUse)) {
+            // Its last try comes once the others are done, so it isn't decided yet.
+            held.push(file);
+            continue;
         }
+        tally.record_named(result, || label_of(file.path()).unwrap_or_default());
+        show_progress(&tally, file.path());
 
         // E2E-only, like the local reversal's: the host's rollback pace.
         if let Some(pause) = wind_down.pace() {
@@ -147,94 +175,48 @@ pub(super) async fn volume_rollback_with_progress(
         }
     }
 
+    if !held.is_empty() {
+        let mut trying = InUseWaits::settle(&stop).await;
+        links.forget();
+        for mut file in held {
+            trying = trying && !stop();
+            let result = if trying {
+                file.reverse(&runtime, volume, &mut links).await
+            } else {
+                ItemResult::Skipped(SkipReason::InUse)
+            };
+            tally.record_named(result, || label_of(file.path()).unwrap_or_default());
+            show_progress(&tally, file.path());
+        }
+        if !trying {
+            tally.mark_canceled();
+            return tally;
+        }
+    }
+
     // Prune the directories this operation newly created, deepest-first.
     // `created_dirs` is in creation order (shallowest first), so iterating in
     // reverse empties leaves before their parents are tried.
+    let mut waits = InUseWaits::default();
     for dir in created_dirs.iter().rev() {
         if wind_down.stop_requested() {
             tally.mark_canceled();
             return tally;
         }
-        tally.record_named(prune_created_dir_if_empty(&runtime, volume, dir).await, || {
-            label_of(dir).unwrap_or_default()
-        });
+        let mut retries = 0;
+        let result = loop {
+            let result = prune_created_dir_if_empty(&runtime, volume, dir).await;
+            if !waited_to_retry(&mut waits, wind_down, &result, &mut retries).await {
+                break result;
+            }
+        };
+        tally.record_named(result, || label_of(dir).unwrap_or_default());
     }
 
     // The frame that lands on zero, so a run whose last items fell inside the
     // throttle window still ends where it ended.
     emit(None, 0, 0);
     tally
-}
-
-/// Remove ONE destination file this operation wrote, if the backend still reports
-/// the file this operation wrote.
-async fn reverse_written_file(
-    runtime: &Handle,
-    volume: &Arc<dyn Volume>,
-    entry: &WrittenFile<AppPathBuf>,
-) -> ItemResult {
-    let couldnt_recheck = |e: &VolumeError| match e {
-        // Already gone ⇒ the end state we wanted already holds.
-        VolumeError::NotFound(_) => ItemResult::Skipped(SkipReason::AlreadyGone),
-        e => {
-            log::warn!(
-                "volume_rollback_with_progress: couldn't recheck {}: {e}",
-                LogPrivate::file_path(&entry.path),
-                e = LogError(e)
-            );
-            ItemResult::Skipped(SkipReason::UnverifiablePrecondition)
-        }
-    };
-    let written_at = &entry.path;
-    let recheck = if let WrittenIdentity::VolumeLink { target } = &entry.identity {
-        match volume.read_link_target(written_at).await {
-            Ok(live) => recheck_volume_link(target, live.as_deref()),
-            Err(e) => return couldnt_recheck(&e),
-        }
-    } else {
-        match volume.get_metadata(written_at).await {
-            Ok(live) => recheck_volume(&entry.identity, live.size, &entry.path),
-            Err(e) => return couldnt_recheck(&e),
-        }
-    };
-    match recheck {
-        PresentRecheck::Act => {}
-        PresentRecheck::Skip(reason) => {
-            log::info!(
-                "volume_rollback_with_progress: leaving {} alone ({reason:?})",
-                LogPrivate::file_path(&entry.path)
-            );
-            return ItemResult::Skipped(reason);
-        }
-    }
-    // One node each: these are the FILES this operation wrote, verified just
-    // above, so a Locked one is ours to unlock (invariant 9).
-    removal_result(
-        &entry.path,
-        delete_clearing_blockers(runtime, volume, &entry.path, NodeKind::File).await,
-    )
-}
-
-/// What one verified removal came to, as a rollback item.
-fn removal_result(path: &AppPath, removed: Result<(), RemovalRefused>) -> ItemResult {
-    match removed {
-        Ok(()) | Err(RemovalRefused::Volume(VolumeError::NotFound(_))) => ItemResult::Reversed,
-        Err(RemovalRefused::Locked) => {
-            log::warn!(
-                "volume_rollback_with_progress: {} wears a lock this process can't clear",
-                LogPrivate::file_path(path)
-            );
-            ItemResult::Skipped(SkipReason::Locked)
-        }
-        Err(RemovalRefused::Volume(e)) => {
-            log::warn!(
-                "volume_rollback_with_progress: couldn't delete {}: {e}",
-                LogPrivate::file_path(path),
-                e = LogError(&e)
-            );
-            ItemResult::Skipped(SkipReason::Failed)
-        }
-    }
 }
 
 /// Removes the staged `.cmdr-tmp-*` partials this operation's stopped tasks
@@ -485,7 +467,7 @@ async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, 
                         LogPrivate::dir_path(dir_app),
                         LogError(&e)
                     );
-                    ItemResult::Skipped(SkipReason::Failed)
+                    ItemResult::Skipped(SkipReason::of_refusal(&e))
                 }
             }
         }
@@ -504,7 +486,7 @@ async fn prune_created_dir_if_empty(runtime: &Handle, volume: &Arc<dyn Volume>, 
                 LogPrivate::dir_path(dir_app),
                 LogError(&e)
             );
-            ItemResult::Skipped(SkipReason::Failed)
+            ItemResult::Skipped(SkipReason::of_refusal(&e))
         }
     }
 }

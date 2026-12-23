@@ -88,10 +88,12 @@ export function createTransferPaneEffects(
     /** Drops the source pane's operation snapshot and its selection, the tail every
      *  settled transfer runs. Skipped for a pane that has navigated since the
      *  operation was born: the selection there is one the user made somewhere
-     *  else, and this operation has no business clearing it. */
+     *  else, and this operation has no business clearing it. The same goes for a
+     *  selection a tool made here since. */
     clearSourcePaneAfterTransfer(): void {
       if (!sourcePaneStillShowsBirthFolder()) return
-      getSourcePaneRef()?.clearOperationSnapshot()
+      // A tool selected something else meanwhile: that's what its next call acts on.
+      if (getSourcePaneRef()?.clearOperationSnapshot() === 'released') return
       getSourcePaneRef()?.clearSelection()
     },
 
@@ -101,6 +103,7 @@ export function createTransferPaneEffects(
       // folder has a selection that isn't this operation's to restore or clear.
       if (!sourcePaneStillShowsBirthFolder()) return
       const prevSnapshot = getSourcePaneRef()?.clearOperationSnapshot()
+      if (prevSnapshot === 'released') return
       if (prevSnapshot === 'all' && op !== 'copy' && op !== 'compress' && op !== 'attributes') {
         // Re-select all survivors (move/delete/trash changed the source listing;
         // copy, compress, and Change attributes leave its rows intact, so indices still hold)

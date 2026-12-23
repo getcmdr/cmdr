@@ -168,6 +168,7 @@ export const transferFixtures: Record<string, DiskFixtureBuilder<TransferFixture
   copy: (disk) => transferFixture(disk, 'copy', 5),
   move: (disk) => transferFixture(disk, 'move', 5),
   'copy-single': (disk) => transferFixture(disk, 'copy', 1),
+  compress: (disk) => transferFixture(disk, 'compress', 5),
 }
 
 /** Keyed by the `mkdir-confirmation` entry's state ids in `gallery-registry.ts`. */

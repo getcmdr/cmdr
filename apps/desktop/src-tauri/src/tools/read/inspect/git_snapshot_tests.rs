@@ -25,7 +25,7 @@ fn repo_registered_as_the_local_drive(name: &str) -> std::path::PathBuf {
     let mut fixture = Fixture::init(dir.clone());
     fixture.commit_file("notes.txt", b"line one\nline two\n", "initial");
     get_volume_manager().register(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Root",
             dir.to_str().unwrap(),

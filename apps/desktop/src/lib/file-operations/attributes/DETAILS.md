@@ -100,7 +100,7 @@
   bars carry no bytes. The engine's `notify_mutation` refreshes the listings, so the pane tail re-reads nothing and a
   cancel restores the selection like a copy's (`transfer-pane-effects.ts`).
 - Done: `attributesOutcome` ("Changed the attributes of 3 items." plus one sentence per `AttributeSkips` reason) in the
-  completion toast and the kept-open done state (`doneSkippedLine`). The toast carries Undo
+  completion toast and the kept-open done state (`doneSkippedLines`). The toast carries Undo
   (`AttributesCompleteToastContent`, no question first, like a trash's: it changes nothing but attributes and is itself
   journaled); the done state's Undo is the shared `createDoneUndo`. A cancel keeps what changed; History undoes it.
 - The op-type selects that needed an `attributes` arm: `transferProgress.titleActive` / `titleDone` /

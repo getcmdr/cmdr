@@ -356,7 +356,7 @@ impl SmbVolumeInner {
         // when retired: the index for this id belongs to whoever holds it now, which
         // ran the same hook when it registered.
         if !self.is_retired() {
-            self.host.indexing().resume_after_reconnect(&self.volume_id);
+            self.host.indexing().resume_after_reconnect(self.volume_id.as_str());
         }
 
         info!(

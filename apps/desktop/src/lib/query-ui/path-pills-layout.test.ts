@@ -9,10 +9,12 @@ import {
   computePathPillsLayout,
   PILL_MIN_WIDTH_PX,
   scheduleStableWidthMeasure,
+  splitPath,
   totalWidth,
   type Segment,
   type ReMeasureScheduler,
 } from './path-pills-layout'
+import type { VolumeInfo } from '#lib/file-explorer/types.js'
 
 function seg(label: string, fullPath: string): Segment {
   return { label, fullPath }
@@ -47,6 +49,120 @@ describe('the pill floor', () => {
     expect(
       computePathPillsLayout(short, { ...metrics, pillMinWidth: PILL_MIN_WIDTH_PX }).collapsed.length,
     ).toBeGreaterThan(0)
+  })
+})
+
+describe('splitPath', () => {
+  it('gives each folder of a path its own pill', () => {
+    expect(splitPath('/Users/test_user_10', 'posix')).toEqual([
+      seg('Users', '/Users'),
+      seg('test_user_10', '/Users/test_user_10'),
+    ])
+    expect(splitPath('/', 'posix')).toEqual([seg('/', '/')])
+    expect(splitPath('~/projects', 'posix')).toEqual([seg('~', '~'), seg('projects', '~/projects')])
+  })
+
+  it('points a drive pill at the drive root, since `C:` names no folder', () => {
+    expect(splitPath('C:/', 'windows')).toEqual([seg('C:', 'C:/')])
+    expect(splitPath('C:/Users/test_user_10', 'windows')).toEqual([
+      seg('C:', 'C:/'),
+      seg('Users', 'C:/Users'),
+      seg('test_user_10', 'C:/Users/test_user_10'),
+    ])
+  })
+
+  it('keeps a server and its share in one pill, the root of a share path', () => {
+    expect(splitPath('//testnas.local/photos/2024', 'windows')).toEqual([
+      seg('//testnas.local/photos', '//testnas.local/photos/'),
+      seg('2024', '//testnas.local/photos/2024'),
+    ])
+  })
+
+  describe('on a server or a phone', () => {
+    const volume = (name: string, path: string, category: VolumeInfo['category'] = 'network'): VolumeInfo =>
+      ({ id: name, name, path, category }) as VolumeInfo
+
+    it('makes the volume’s root the first pill, under the volume’s name', () => {
+      const volumes = [
+        volume('Test NAS', 'sftp://test_user_1@testnas.local:22/'),
+        volume('Test cloud', 'webdav://test_user_1@testdav.local:443/remote.php/dav'),
+        volume('Test phone', 'mtp://0-5/65537', 'mobile_device'),
+        volume('Test tablet', 'adb://R58M12345', 'mobile_device'),
+      ]
+      expect(splitPath('sftp://test_user_1@testnas.local:22/srv/docs', 'posix', volumes)).toEqual([
+        seg('Test NAS', 'sftp://test_user_1@testnas.local:22/'),
+        seg('srv', 'sftp://test_user_1@testnas.local:22/srv'),
+        seg('docs', 'sftp://test_user_1@testnas.local:22/srv/docs'),
+      ])
+      expect(splitPath('webdav://test_user_1@testdav.local:443/remote.php/dav/a/b', 'posix', volumes)).toEqual([
+        seg('Test cloud', 'webdav://test_user_1@testdav.local:443/remote.php/dav'),
+        seg('a', 'webdav://test_user_1@testdav.local:443/remote.php/dav/a'),
+        seg('b', 'webdav://test_user_1@testdav.local:443/remote.php/dav/a/b'),
+      ])
+      expect(splitPath('mtp://0-5/65537/DCIM/Camera', 'windows', volumes)).toEqual([
+        seg('Test phone', 'mtp://0-5/65537'),
+        seg('DCIM', 'mtp://0-5/65537/DCIM'),
+        seg('Camera', 'mtp://0-5/65537/DCIM/Camera'),
+      ])
+      expect(splitPath('adb://R58M12345/sdcard', 'posix', volumes)).toEqual([
+        seg('Test tablet', 'adb://R58M12345'),
+        seg('sdcard', 'adb://R58M12345/sdcard'),
+      ])
+    })
+
+    it('gives a result at the volume’s root one pill, with or without the root’s slash', () => {
+      const root = 'sftp://test_user_1@testnas.local:22/'
+      const volumes = [volume('Test NAS', root), volume('Test phone', 'mtp://0-5/65537', 'mobile_device')]
+      expect(splitPath(root, 'posix', volumes)).toEqual([seg('Test NAS', root)])
+      // How a row at the server's own root spells its parent (`home_relative_parent`).
+      expect(splitPath(root.slice(0, -1), 'posix', volumes)).toEqual([seg('Test NAS', root)])
+      expect(splitPath('mtp://0-5/65537', 'posix', volumes)).toEqual([seg('Test phone', 'mtp://0-5/65537')])
+    })
+
+    it('starts at the volume a click lands on: the deepest root, never a favorite or a sibling', () => {
+      const volumes = [
+        volume('Account', 's3://test_key@s3.test:443/'),
+        volume('Photos', 's3://test_key@s3.test:443/photos'),
+        volume('Album', 's3://test_key@s3.test:443/photos/album', 'favorite'),
+      ]
+      expect(splitPath('s3://test_key@s3.test:443/photos/album', 'posix', volumes).map((s) => s.label)).toEqual([
+        'Photos',
+        'album',
+      ])
+      expect(splitPath('s3://test_key@s3.test:443/photos-1', 'posix', volumes).map((s) => s.label)).toEqual([
+        'Account',
+        'photos-1',
+      ])
+    })
+
+    it('still keeps the root whole when its volume has left the list', () => {
+      expect(splitPath('sftp://test_user_1@testnas.local:22/srv', 'posix')).toEqual([
+        seg('sftp://test_user_1@testnas.local:22', 'sftp://test_user_1@testnas.local:22/'),
+        seg('srv', 'sftp://test_user_1@testnas.local:22/srv'),
+      ])
+      expect(splitPath('mtp://0-5/65537/DCIM', 'posix')).toEqual([
+        seg('mtp://0-5/65537', 'mtp://0-5/65537'),
+        seg('DCIM', 'mtp://0-5/65537/DCIM'),
+      ])
+      // An access key id names the account, so no one reads it (`displayPath`).
+      expect(splitPath('s3://test_key@s3.test:443/photos', 'posix')[0]).toEqual(
+        seg('s3://s3.test:443', 's3://test_key@s3.test:443/'),
+      )
+    })
+
+    it('shows a same-named twin without the pick its path needs', () => {
+      const volumes = [volume('Test phone', 'mtp://0-5/65537', 'mobile_device')]
+      const twin = 'mtp://0-5/65537/\u00004242/DCIM/Camera'
+      expect(splitPath(twin, 'posix', volumes)).toEqual([
+        seg('Test phone', 'mtp://0-5/65537'),
+        seg('DCIM', 'mtp://0-5/65537/\u00004242/DCIM'),
+        seg('Camera', twin),
+      ])
+    })
+  })
+
+  it('reads `C:` as a plain folder name on macOS and Linux', () => {
+    expect(splitPath('/C:/x', 'posix')).toEqual([seg('C:', '/C:'), seg('x', '/C:/x')])
   })
 })
 

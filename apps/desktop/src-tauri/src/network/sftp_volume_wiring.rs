@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_sftp::auth::UnattendedReconnect;
 use cmdr_sftp::volume::HostKeyApproval;
 use cmdr_sftp::{SftpConnectError, SftpConnectOutcome, SftpConnectionParams, SftpVolume};
@@ -34,7 +34,7 @@ pub enum SftpConnection {
     /// A live volume, registered under `volume_id`.
     Connected {
         /// The id every listing, tab, and index entry is filed under.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The server's host key needs a human. ❗ No session is held across the
     /// prompt: this dial has already been dropped.
@@ -81,7 +81,7 @@ pub fn cancel_connect(attempt_id: &str) -> bool {
 
 /// Calls off every connect dialing `place`, for a move that took it to a new
 /// address (`server_move.rs`). Answers how many were running.
-pub fn cancel_dials_to(place: &str) -> usize {
+pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
@@ -229,7 +229,7 @@ pub async fn save_without_connecting(server: KnownSftpServer) -> SavedServerOutc
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // Typed rather than a guess at the id's shape, the same way `disconnect` asks.
     let Some(live) = manager
-        .get(&volume_id)
+        .get(volume_id.as_str())
         .filter(|volume| volume.as_any().is::<SftpVolume>())
     else {
         // Not connected: the store is the only copy, and the next connect dials it.
@@ -292,7 +292,7 @@ pub fn apply_auto_reconnect(host: &str, port: u16, username: &str, on: bool) -> 
     }
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, port, username);
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    if let Some(live) = manager.get(&volume_id)
+    if let Some(live) = manager.get(volume_id.as_str())
         && let Some(sftp) = live.as_any().downcast_ref::<SftpVolume>()
     {
         sftp.set_auto_reconnect(on);

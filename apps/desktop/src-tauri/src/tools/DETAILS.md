@@ -569,7 +569,9 @@ question in front of a person and waits up to five minutes; with nobody there, s
 
 ## The `Session` tier
 
-`upgrade_smb_to_direct` moves a share that's already mounted to a direct session.
+`upgrade_smb_to_direct` moves a share that's already mounted to a direct session, and refuses `directConnectionOff` while a
+person keeps direct connections switched off, for the share or for all of them: no question goes up for this tier, so ❌ it
+never overrides a switch.
 `connect_volume` connects a saved place without taking a pane over; `select_volume` on one (a pinned server or share in
 `cmdr://state`) switches a pane to it, and the pane brings it to life itself (`place-connect.svelte.ts`, through
 `servers/connect-flow.ts`), with the sign-in sheet for anything missing. Handler and rules: § Connecting a saved place.
@@ -784,7 +786,8 @@ tool-result JSON the model reads.
 - **`folder_importance`** (`read/importance.rs`) — `path` + optional `volumeId`; the resolver picks ONE volume and only
   its store answers (`snapshot_path_on`), so `/documents` on one share never answers for another's. Scored (score +
   `Explanation` breakdown + `stale` from asOf vs the volume's current `recompute_generation`), Floored (with reason), or
-  Unscored, each with its `location`. Offline-capable: a named saved share resolves and its store still answers.
+  Unscored, each with its `location`. A folder with no row floors by its own volume's kind (`floor_kind`), so a share's
+  own `Library` or `tmp` isn't called the OS's. Offline-capable: a named saved share resolves and its store still answers.
 - **`inspect_file`** (`read/inspect/`) — "what's in this file?" for up to 200 paths in one call. Each row: metadata
   (`sizeBytes` + `sizeHuman`, `modified` + `modifiedHuman`), the extension's `mime` beside `content.kind` (so a lying
   extension shows), and a typed `content` per kind. Text is a line window (`startLine` + `maxLines`, default 200, max
@@ -811,12 +814,14 @@ tool-result JSON the model reads.
   image row and every `photoDates` entry: the way to leave `gps` out, and an unknown or empty list is
   `INVALID_PARAMS` naming the valid ones. An archive (`.zip`, tar, 7z), or a directory inside
   one, lists its immediate children (`format`, `inner`, up to 200 `entries` with `isDir`, `size` + `sizeHuman`,
-  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`), and
-  with `photoDates: true` adds `photoDates`, when every photo and video under it at any depth was taken (§ Reading a
+  `modified` + `modifiedHuman`, `encrypted`, plus `total` / `returned` / `truncated` and `hasEncryptedEntries`); with
+  `find`, `nameMatches` takes the listing's place: the entries at any depth whose own name matches, each with its `path`
+  from the archive's root. `offset` pages either one (resume with `offset` + `returned`). With
+  `photoDates: true` the row adds `photoDates`, when every photo and video under it at any depth was taken (§ Reading a
   file the way the viewer does, Photo dates), and a
   FILE inside an archive is read as its own kind through the viewer's bounded temp; empty and binary carry metadata
   only. Per-path statuses: `ok` / `folder` / `missing` / `noVolumeAtPath` /
-  `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToExtract }` / `unreachable` /
+  `unreadable { permission | io | encrypted | corrupt | unsupported | tooLargeToBrowse | tooLargeToExtract }` / `unreachable` /
   `unsupportedVolume` / `protected { reason, note }` (§ The sensitive-content gate), and every row echoes the
   `volumeId` it's on (§ The location contract). The call reports
   `total` / `returned` / `truncated` and names every path with no row in `unanswered`. One of three disk readers among the handlers (beside `list_dir`'s live source and `about_item`'s metadata reads); how it reads and how it times out: § Reading a
@@ -1090,7 +1095,7 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   twice as far along a line of emoji. `matchesCapped` is `totalMatches ≥ 10,000`; `scanIncomplete` is a flag-stopped
   scan that didn't reach the cap or the end (`bytesScanned` / `totalBytes` say where, spoken twins beside them). A
   `find` row never sets `lineNumbersApproximate` (nothing in it is estimated) and has `totalLines` only for a FullLoad
-  file. Non-text rows are untouched by `find`.
+  file. PDFs, spreadsheets, and archives answer `find` their own way (below); an image row ignores it.
 - **PDF** (`pdf.rs`): the one kind the viewer doesn't decode for us, so it rides `pdf-extract` 0.12.0 (which
   re-exports `lopdf` 0.42, so page tree, header, and Info dict come through the same crate) with every parser call
   inside `crash_reporter::contain_panics` (`crash_reporter/DETAILS.md` § The one exemption): the closures wrap the
@@ -1171,8 +1176,9 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   (`ArchiveVolume::index()`, the seam the volume opened for this: `FileEntry` has no `encrypted` field, and
   `list_directory` is a thin map over the same nodes; the key is the inner path the boundary candidate split off): a
   directory node (the root, or one inside) →
-  `Content::Archive` from `index.list(inner)`, cut at `MAX_ARCHIVE_ENTRIES` (200), dirs first as the pane lists them,
-  format from `ArchiveFormat::label()`; the archive root's row metadata is the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
+  `Content::Archive` from `index.list(inner)`, a page of `MAX_ARCHIVE_ENTRIES` (200) from
+  `offset` on, dirs first as the pane lists them, format from `ArchiveFormat::label()`; the archive root's row metadata is
+  the `.zip` file's own `std::fs` stat (crossing `to_native`; an archive with
   no native form, on a phone, reports none), an
   inner directory's `sizeBytes` is absent (never a zero). A file node → refused `unreadable { encrypted }` from the
   node's flag BEFORE extraction (the tool has no password path), else
@@ -1182,10 +1188,26 @@ The tool re-derives nothing the viewer already ships. Per behavior, the symbol i
   `read_content` runs the normal per-kind pipeline on `temp_file` (so `find` and the window work inside a zip), and
   `TempCleanup` removes `cleanup_dir` in `Drop`, so an early return or a panic can't leak it. A zip inside a zip is
   `binary`: the boundary is the leftmost archive component, as in the pane. The parse errors map typed:
-  `NeedsPassword` (a header-encrypted 7z) → `encrypted`, `IoError` (a damaged structure) → `corrupt`, `NotSupported`
-  (the archive layer's unsupported-codec / non-archive / over-cap collapse) → `unsupported`: an unsupported codec is
-  not a damaged file. `materialize` preserves that same distinction when the codec refusal appears only at EXTRACT
+  `NeedsPassword` (a header-encrypted 7z) → `encrypted`, `ArchiveDamaged` → `corrupt`, `NotSupported` (the archive
+  layer's unsupported-codec / non-archive collapse) → `unsupported`, `ArchiveTooLarge` (past the archive layer's limits)
+  → `tooLargeToBrowse`, as `list_dir` words it: neither of the last two is a damaged file. `materialize` preserves that same distinction when the codec refusal appears only at EXTRACT
   time. The extract step is injected (`ExtractFn`) so the tests shrink the cap and watch the temp dir.
+- **`find` on an archive matches entry NAMES** (`archive_entries.rs`): files and folders at any depth below the archive or
+  the folder asked about, each by its own name (`docs` matches the folder, not `docs/notes.txt`), with the call's one
+  `Matcher`. It walks the cached index (`walk_below`, shared with photo dates), so nothing is opened or extracted, an
+  encrypted entry's name still matches, and an archive inside the archive counts by its own name. The page sits in
+  `nameMatches`, ❌ never `find`: a model that took a name match for a content match would claim a file mentions what only
+  its name says. A name is tried as stored, composed, and decomposed (`every_form`): a Mac's archive may hold `é`
+  decomposed where a typed query doesn't, and a name copied off a share is the other way around. `total` counts every match past the page. The walk checks the path's cancel flag per entry, and a stopped one
+  says `scanIncomplete`, with `total` a floor. A workbook's root still answers its rows (Spreadsheets above).
+  - **Paging** (`EntryPage`): the listing and the matches share `offset`, and both orders are the index's own, so pages
+    neither skip nor repeat. A page is up to 200 entries, cut further by `fit_to_result_budget` when long paths would
+    outgrow one tool result. An `offset` past the end returns no entries and the true `total`.
+  - **A name of any length**: an archive can record one no disk could hold, and a page always carries at least one entry,
+    so a name or path past `MAX_ENTRY_TEXT_CHARS` (4,096, past what macOS or Linux opens) is cut, with `nameCut`.
+  - **A matched path leads only into the archive**: the sanitizer drops a `..` name and clamps an absolute one before the
+    tree exists, and the next call on it meets `path_gate`, so `.ssh/id_rsa` in a backup's zip matches by name and still
+    answers `protected`. Pinned by `a_matched_path_leads_nowhere_but_into_the_archive`.
 - **Photo dates** (`photo_dates.rs`, `photoDates: true` on an archive or a folder inside one): every photo and video
   under the folder at any depth (`cmdr_media_meta::media_kind`, music skipped), a folder's own files first, then each
   subfolder's. A name with a time (`IMG_20261128_143012`) dates its entry with no I/O (`cmdr_media_meta::date_in_name`):
@@ -1581,7 +1603,7 @@ valid next input. `path` is always the APP path: the string the panes, `search` 
   drive in `~/Library/CloudStorage` is its own volume but `root`'s index walks it. A live volume's index is wherever
   the index routes its ROOT; a volume that isn't live has only its own (routing a dead mount point answers `root`).
   `location` keeps the volume's id; index reads use the index's.
-- **An importance store keeps its index's paths** (volume-relative, absolute only on the boot disk), so the importance
+- **An importance store keeps its index's paths** (volume-relative, absolute only on a boot disk rooted at `/`), so the importance
   tools translate at one seam (`apps/desktop/src-tauri/src/location/store_path.rs`, shared with the visit recorder): strip the resolved volume's root on
   the way in, join it back on the way out. A cloud drive's store is relative to the drive's OWN root although `root`'s
   index walks it, so the seam always takes the importance volume's root, ❌ never the index's routing.

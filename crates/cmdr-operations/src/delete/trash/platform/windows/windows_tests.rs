@@ -74,6 +74,119 @@ fn a_file_lands_in_the_recycle_bin_with_its_bytes() {
     );
 }
 
+/// Many deletes in parallel, each from its own thread and apartment: every file lands, and none
+/// reads as "no Recycle Bin". On a drive whose bin doesn't exist yet (a fresh CI runner), the
+/// first of them race to make it, which is what #2161 was.
+#[test]
+fn many_files_at_once_all_land() {
+    const THREADS: usize = 8;
+    const EACH: usize = 5;
+    let dir = TestDir::new("recycle_stress");
+    let barrier = std::sync::Barrier::new(THREADS);
+
+    let refused: Vec<String> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..THREADS)
+            .map(|thread| {
+                let (dir, barrier) = (&dir, &barrier);
+                scope.spawn(move || {
+                    let files: Vec<PathBuf> = (0..EACH).map(|i| dir.join(format!("{thread}-{i}.txt"))).collect();
+                    for file in &files {
+                        fs::write(file, file.to_string_lossy().as_bytes()).unwrap();
+                    }
+                    barrier.wait();
+                    let mut refused = Vec::new();
+                    for file in &files {
+                        match move_to_trash_sync(file) {
+                            Ok(Some(landed)) => {
+                                let landed = InBin(landed);
+                                assert_eq!(fs::read_to_string(&landed.0).unwrap(), file.to_string_lossy());
+                            }
+                            other => refused.push(format!("{other:?}")),
+                        }
+                    }
+                    refused
+                })
+            })
+            .collect();
+        handles.into_iter().flat_map(|handle| handle.join().unwrap()).collect()
+    });
+
+    assert!(refused.is_empty(), "{} refused: {}", refused.len(), refused.join(" | "));
+}
+
+/// The sink's veto of an item the Shell offered no recycle for, or of a later announcement.
+fn vetoed(trigger: VetoTrigger) -> Stopped {
+    Stopped::Shell(Refusal::NoRecycleBin(Veto {
+        trigger,
+        flags: 0x202,
+        first_flags: 0x202,
+        first_result: None,
+        same_item: true,
+    }))
+}
+
+/// While a drive's bin is being made, the Shell says it wouldn't recycle (#2161): asked again, it does.
+#[test]
+fn a_bin_being_made_is_asked_again() {
+    let mut answers = vec![
+        Ok("landed"),
+        Err(vetoed(VetoTrigger::NotRecycling)),
+        Err(vetoed(VetoTrigger::NotRecycling)),
+    ];
+    let mut waited = Vec::new();
+
+    let result = ask_until_settled(|| answers.pop().unwrap(), |pause| waited.push(pause));
+
+    assert_eq!(result, Ok("landed"));
+    assert_eq!(waited, WAITS[..2]);
+}
+
+/// A Shell that keeps saying so is believed: the refusal stands, and the item stays.
+#[test]
+fn a_shell_that_never_offers_the_bin_is_refused_in_the_end() {
+    let mut tries = 0;
+
+    let result: Result<(), _> = ask_until_settled(
+        || {
+            tries += 1;
+            Err(vetoed(VetoTrigger::NotRecycling))
+        },
+        |_| {},
+    );
+
+    assert_eq!(result, Err(vetoed(VetoTrigger::NotRecycling)));
+    assert_eq!(tries, 1 + WAITS.len());
+}
+
+/// Only that one answer may pass: a folder that can't move whole, a drive with no bin, an item
+/// past the limit, and one held open are settled the first time.
+#[test]
+fn every_other_refusal_is_final_at_once() {
+    use windows::core::HRESULT;
+
+    for stopped in [
+        vetoed(VetoTrigger::SecondAnnouncement),
+        vetoed(VetoTrigger::NoLongerFits),
+        Stopped::KeepsNone,
+        Stopped::PastLimit,
+        Stopped::Unread,
+        Stopped::Shell(Refusal::Refused(HRESULT::from_win32(32))),
+        Stopped::Shell(Refusal::Setup(HRESULT::from_win32(5))),
+    ] {
+        let mut tries = 0;
+
+        let result: Result<(), _> = ask_until_settled(
+            || {
+                tries += 1;
+                Err(stopped)
+            },
+            |_| {},
+        );
+
+        assert_eq!((result, tries), (Err(stopped), 1));
+    }
+}
+
 #[test]
 fn a_folder_lands_whole() {
     let dir = TestDir::new("recycle_folder");
@@ -214,11 +327,87 @@ fn the_sink_vetoes_a_delete_the_shell_would_not_recycle() {
     let result = shell::recycle(&through_share);
 
     assert!(
-        matches!(result, Err(shell::Refusal::NoRecycleBin)),
+        matches!(result, Err(Refusal::NoRecycleBin(_))),
         "{:?}",
         result.as_ref().err()
     );
     assert_eq!(fs::read_to_string(&file).unwrap(), "keep", "never deleted for good");
+}
+
+/// `TRANSFER_SOURCE_FLAGS` as the Shell announces a recycle, and as it announces a delete for good.
+const RECYCLE: u32 = windows::Win32::UI::Shell::TSF_DELETE_RECYCLE_IF_POSSIBLE.0 as u32;
+const FOR_GOOD: u32 = 0x202;
+
+/// One recycle gets through and nothing else ever does, whatever came before it: not a delete for
+/// good, not a second announcement, and not a recycle announced after a veto.
+#[test]
+fn the_sink_lets_one_recycle_through_and_nothing_else() {
+    let dir = TestDir::new("recycle_sink_alone");
+    let file = dir.join("a.txt");
+    fs::write(&file, "x").unwrap();
+
+    for (announced, let_through, trigger) in [
+        (vec![RECYCLE], vec![true], None),
+        (vec![FOR_GOOD], vec![false], Some(VetoTrigger::NotRecycling)),
+        (
+            vec![RECYCLE, RECYCLE],
+            vec![true, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+        (
+            vec![RECYCLE, FOR_GOOD],
+            vec![true, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+        (
+            vec![FOR_GOOD, RECYCLE],
+            vec![false, false],
+            Some(VetoTrigger::SecondAnnouncement),
+        ),
+    ] {
+        let (answers, veto) = shell::announce(&shell_spelling(&file).unwrap(), &announced);
+
+        assert_eq!(answers, let_through, "{announced:#x?}");
+        assert_eq!(veto.map(|v| v.trigger), trigger, "{announced:#x?}");
+    }
+}
+
+/// An item nobody can read isn't taken for a folder, which would skip its weighing: neither wall
+/// lets it by.
+#[test]
+fn an_item_that_cant_be_read_is_never_handed_to_the_shell() {
+    let dir = TestDir::new("recycle_unread");
+    let gone = shell_spelling(&dir.join("gone.txt")).unwrap();
+
+    assert_eq!(bin::verdict(&gone), Bin::Unread);
+    assert_eq!(weigh_and_recycle(&gone).err(), Some(Stopped::Unread));
+    assert_eq!(
+        shell::announce(&gone, &[RECYCLE]).1.map(|v| v.trigger),
+        Some(VetoTrigger::NoLongerFits)
+    );
+}
+
+/// A file that outgrew the bin after it was weighed is announced as a recycle all the same, and
+/// the Shell would delete it for good: the sink weighs it once more. Thirty limits long, so it's
+/// past the one another test's first recycle writes too.
+#[test]
+#[expect(clippy::print_stderr, reason = "a skip says why")]
+fn the_sink_stops_a_file_that_outgrew_the_bin_since_it_was_weighed() {
+    let dir = TestDir::new("recycle_outgrown");
+    let file = dir.join("growing.bin");
+    fs::write(&file, "head").unwrap();
+    let plain = shell_spelling(&file).unwrap();
+    assert_eq!(bin::verdict(&plain), Bin::Takes, "it fits when it's weighed");
+    let past_any_limit = bin::limit_of(&plain).unwrap() * 30;
+    if !sparse_of_len(&file, past_any_limit) {
+        eprintln!("{SKIP_MARKER}this volume can't hold a sparse file");
+        return;
+    }
+
+    let (let_through, veto) = shell::announce(&plain, &[RECYCLE]);
+
+    assert_eq!(let_through, [false]);
+    assert_eq!(veto.map(|v| v.trigger), Some(VetoTrigger::NoLongerFits));
 }
 
 /// Marks `file` sparse (`fsutil`) and stretches it to `len` bytes, which takes no disk
@@ -247,8 +436,13 @@ fn sparse_file(dir: &Path, name: &str, len: u64) -> Option<PathBuf> {
     sparse_of_len(&file, len).then_some(file)
 }
 
-/// The Recycle Bin limit of the drive `dir` sits on, as `bin.rs` reads it.
+/// The Recycle Bin limit of the drive `dir` sits on, as `bin.rs` reads it. Recycles a file first:
+/// Windows writes the limit at a drive's first recycle, and it's twice what `bin.rs` takes before
+/// that, so another test's first recycle would otherwise move the line under this one.
 fn bin_limit(dir: &Path) -> u64 {
+    let settles = dir.join("settles-the-limit.txt");
+    fs::write(&settles, "x").unwrap();
+    drop(recycled(&settles));
     bin::limit_of(&PathBuf::from(dir.to_string_lossy().replace('/', "\\"))).expect("a fixed drive has a bin limit")
 }
 

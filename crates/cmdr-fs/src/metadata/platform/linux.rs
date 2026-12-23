@@ -18,8 +18,8 @@ use crate::log_private::LogPrivate;
 
 pub use super::unix::Acl;
 pub(crate) use super::unix::{
-    local_xattr_names, mode_of, open_parent_folder, probe_umask, write_mode_at, write_mode_staged, write_xattrs,
-    xattrs_at,
+    list_xattrs, list_xattrs_at, local_xattr_names, mode_of, open_parent_folder, probe_umask, read_xattr,
+    read_xattr_at, write_mode_at, write_mode_staged, write_xattrs, xattrs_at,
 };
 
 /// Only `user.*`: `system.posix_acl_*` is the ACL (`exacl` carries it), and `trusted.*` and
@@ -33,7 +33,7 @@ pub(crate) fn local_xattrs(file: &File) -> Vec<Xattr> {
     super::unix::local_xattrs_with(file, |_| None).0
 }
 
-pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, stream_fork};
+pub(crate) use super::no_forks::{local_xattrs_leaving_large_fork, measure_fork, read_fork_at, stream_fork};
 
 pub(crate) fn flags_of(_meta: &Metadata) -> UserFlags {
     UserFlags::NONE

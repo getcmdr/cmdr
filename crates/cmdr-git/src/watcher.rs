@@ -560,8 +560,9 @@ fn is_shared_ref_path(common_dir: &Path, path: &Path) -> bool {
 
 /// The direct children of the gitdir whose contents decide a [`RepoInfo`].
 /// `config` names each branch's upstream, so `--set-upstream-to` moves the chip's
-/// upstream and ahead/behind.
-const STATE_FILES: [&str; 7] = [
+/// upstream and ahead/behind, and `status.showUntrackedFiles`, which decides what the
+/// status column lists; `config.worktree` is one worktree's own say in it.
+const STATE_FILES: [&str; 8] = [
     "HEAD",
     "ORIG_HEAD",
     "MERGE_HEAD",
@@ -569,6 +570,7 @@ const STATE_FILES: [&str; 7] = [
     "packed-refs",
     "index",
     "config",
+    "config.worktree",
 ];
 
 /// The directories under the gitdir whose whole subtree matters, as first path

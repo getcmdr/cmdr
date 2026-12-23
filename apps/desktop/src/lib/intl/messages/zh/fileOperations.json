@@ -151,9 +151,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} 个{count, plural, other {文件}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} 个{count, plural, other {文件夹}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, other {现在已在}}“{archiveName}”中。",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {这个项目是链接。只会删除链接本身，不会删除它指向的内容。} other {这个项目是符号链接。只会删除链接本身，不会删除它指向的目标。}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -343,6 +351,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "移入压缩文件",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {压缩文件写入并检查完毕后，原文件会移到回收站。} other {压缩文件写入并检查完毕后，原文件会移到废纸篓。}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "压缩文件写入并检查完毕后，Cmdr 会先问你，再彻底删除原文件。",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "用密码保护",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -431,9 +451,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "存放这些文件的手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {存放这些文件的驱动器、手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。} other {存放这些文件的驱动器、手机或服务器已经断开连接了，所以 Cmdr 无法从那里拷贝。}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "我们无法检查目标位置已有的内容。遇到重名时会逐个询问你。",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -619,6 +639,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "编辑压缩文件前正在核对…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "正在统计要删除的项目…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -674,6 +698,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {正在删除新建的内容} other {正在删除新建的 {countText} 个文件}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "正在检查原文件是否还在…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {正在恢复原来的标签} other {正在恢复 {countText} 个文件原来的标签}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -943,6 +971,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "内容相同，标签不同",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "内容相同，元数据不同",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "内容不同",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1199,6 +1235,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "原文件留在了原处：{count, plural, other {有 {countText} 个项目无法放进压缩文件。}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "原文件留在了原处：Cmdr 无法确认压缩文件是否已安全保存到磁盘上。",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "后台运行",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1347,6 +1391,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "这些都保持了原样：",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "想稍后重试，可以在操作日志里回滚这次操作。",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr 已将 {path} 的原文件保存在 {keptAt}。",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1398,6 +1450,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "保留了 {countText} {count, plural, other {个项目}}：它们被锁定了，Cmdr 无法解锁。",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "保留了 {name}：它正在使用中，可能是另一个 App 在用。",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "保留了 {countText} {count, plural, other {个项目}}：它们正在使用中，可能是另一个 App 在用。",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "没能删除 {name}，这是留在目标位置的一个不完整副本。你可以放心删掉它，Cmdr 下次连接到那里时会再试一次。",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1610,6 +1670,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, other {{alsoLinux, select, yes {这里有 {countText} 个名称在 Windows 或 Linux 上无法使用，比如“{example}”} other {这里有 {countText} 个名称在 Windows 上无法使用，比如“{example}”}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {这个驱动器无法存储某些 App 随文件保存的额外数据（备用数据流），比如“{example}”上的。移动后，这些数据会丢失。} other {这个驱动器无法存储某些 App 随文件保存的额外数据（备用数据流），比如“{example}”上的。副本里不会有这些数据。}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "这次传输中的文件",
   "@fileOperations.transferTree.treeLabel": {

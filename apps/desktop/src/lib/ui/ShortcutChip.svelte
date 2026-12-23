@@ -151,9 +151,4 @@
         border-color: var(--color-accent);
         color: var(--color-accent-text);
     }
-
-    .shortcut-chip.clickable:focus-visible {
-        outline: none;
-        box-shadow: var(--shadow-focus);
-    }
 </style>

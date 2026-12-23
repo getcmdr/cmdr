@@ -233,6 +233,28 @@ async fn folder_fulfillment_lands_recursive_content() {
     assert_eq!(std::fs::read(dest.join("sub").join("b.jpg")).unwrap(), b"bbbb");
 }
 
+/// A share spells a name holding a plane-16 code point in UTF-16 units and this disk in bytes
+/// (#1244): the file lands under that same text, and a folder of such a name does too.
+#[tokio::test]
+async fn folder_fulfillment_lands_a_name_the_source_spells_in_the_other_alphabet() {
+    use cmdr_fs::app_path::{AppNameBuf, Namer};
+    let text = "x\u{10FEFF}.jpg";
+    let units = AppNameBuf::from_native_text(text, Namer::Units).expect("a plain name");
+    let v = InMemoryVolume::new("Share").with_backend_kind(cmdr_fs::volume::BackendKind::Smb);
+    add_dir(&v, "/DCIM").await;
+    add_dir(&v, &format!("/DCIM/{}", units.wire())).await;
+    add_file(&v, &format!("/DCIM/{0}/{0}", units.wire()), b"aaa").await;
+
+    let dest_dir = tempfile::tempdir().unwrap();
+    let dest = dest_dir.path().join("DCIM");
+    let resolver = FixedResolver(Some(Arc::new(v)));
+    fulfill_with_resolver(&resolver, "share", cmdr_fs::app_path!("/DCIM"), &dest)
+        .await
+        .expect("folder fulfillment should succeed");
+
+    assert_eq!(std::fs::read(dest.join(text).join(text)).unwrap(), b"aaa");
+}
+
 // ---- Busy-volume seam: source registered during, released after ----
 
 /// A volume whose `open_read_stream` blocks on a barrier so the test can

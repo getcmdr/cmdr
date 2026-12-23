@@ -6,6 +6,7 @@ use super::smb_hosts::smb_hosts;
 use super::webdav_params;
 use super::wire::{SavedPlace, SavedServer, ServerNameSource, ServerProtocol};
 use crate::network::{known_shares, manual_servers, sftp_known_servers, webdav_known_servers};
+use cmdr_fs::volume::VolumeId;
 
 /// The listing, over a manual-server list the caller supplies.
 ///
@@ -25,7 +26,7 @@ pub(crate) fn listing(
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // The app roots, from the module that mints them for the volume listing, so
     // the Servers list's rows and the switcher's rows spell one prefix.
-    let app_roots: std::collections::HashMap<String, String> = crate::server_volumes::server_places()
+    let app_roots: std::collections::HashMap<VolumeId, String> = crate::server_volumes::server_places()
         .into_iter()
         .map(|place| (place.id, place.app_root))
         .collect();
@@ -37,29 +38,23 @@ pub(crate) fn listing(
             log::warn!(target: "volume", "a saved SFTP server has no place in the volume listing; leaving it out");
             continue;
         };
-        let label = entry.label();
-        servers.push(SavedServer {
-            places: vec![SavedPlace {
-                connected: manager.get(&volume_id).is_some(),
-                volume_id: volume_id.clone(),
-                name: label.clone(),
-                pinned: entry.pinned,
-                app_root,
-                username: Some(entry.username.clone()),
-                auto_reconnect: Some(entry.auto_reconnect),
-            }],
-            id: volume_id,
-            protocol: ServerProtocol::Sftp,
-            display_name: label,
-            name_source: ServerNameSource::of_account(&entry.display_name),
-            address: format!("{}:{}", entry.host, entry.port),
-            username: Some(entry.username),
+        let place = SavedPlace {
+            connected: manager.get(volume_id.as_str()).is_some(),
+            volume_id: volume_id.into_unswept(),
+            name: entry.label(),
             pinned: entry.pinned,
-            last_connected_at: Some(entry.last_connected_at),
+            app_root,
+            username: Some(entry.username),
             auto_reconnect: Some(entry.auto_reconnect),
-            awaiting_first_connect: false,
-            saved_from_mount: false,
-        });
+        };
+        let name_source = ServerNameSource::of_account(&entry.display_name);
+        servers.push(server_of_only_place(
+            place,
+            ServerProtocol::Sftp,
+            name_source,
+            format!("{}:{}", entry.host, entry.port),
+            entry.last_connected_at,
+        ));
     }
 
     for entry in webdav_known_servers::all() {
@@ -72,35 +67,54 @@ pub(crate) fn listing(
             log::warn!(target: "volume", "a saved WebDAV server has no place in the volume listing; leaving it out");
             continue;
         };
-        let label = entry.label();
-        servers.push(SavedServer {
-            places: vec![SavedPlace {
-                connected: manager.get(&volume_id).is_some(),
-                volume_id: volume_id.clone(),
-                name: label.clone(),
-                pinned: entry.pinned,
-                app_root,
-                username: Some(entry.username.clone()),
-                auto_reconnect: Some(entry.auto_reconnect),
-            }],
-            id: volume_id,
-            protocol: ServerProtocol::Webdav,
-            display_name: label,
-            name_source: ServerNameSource::of_account(&entry.display_name),
-            address: entry.url,
-            username: Some(entry.username),
+        let place = SavedPlace {
+            connected: manager.get(volume_id.as_str()).is_some(),
+            volume_id: volume_id.into_unswept(),
+            name: entry.label(),
             pinned: entry.pinned,
-            last_connected_at: Some(entry.last_connected_at),
+            app_root,
+            username: Some(entry.username),
             auto_reconnect: Some(entry.auto_reconnect),
-            awaiting_first_connect: false,
-            saved_from_mount: false,
-        });
+        };
+        let name_source = ServerNameSource::of_account(&entry.display_name);
+        servers.push(server_of_only_place(
+            place,
+            ServerProtocol::Webdav,
+            name_source,
+            entry.url,
+            entry.last_connected_at,
+        ));
     }
 
     servers.extend(s3_accounts(manager, &app_roots));
     servers.extend(nfs_servers(manager, &app_roots));
     servers.extend(smb_hosts(manual, known, hosts));
     servers
+}
+
+/// The server row of an account that is one place (SFTP, WebDAV): the two are one saved
+/// entry, so the row takes its id, name, pin, and switch from the place.
+fn server_of_only_place(
+    place: SavedPlace,
+    protocol: ServerProtocol,
+    name_source: ServerNameSource,
+    address: String,
+    last_connected_at: String,
+) -> SavedServer {
+    SavedServer {
+        id: place.volume_id.clone(),
+        protocol,
+        display_name: place.name.clone(),
+        name_source,
+        address,
+        username: place.username.clone(),
+        pinned: place.pinned,
+        last_connected_at: Some(last_connected_at),
+        auto_reconnect: place.auto_reconnect,
+        awaiting_first_connect: false,
+        saved_from_mount: false,
+        places: vec![place],
+    }
 }
 
 /// Every saved server as the Servers list reads it, plus each SMB host with the store rows

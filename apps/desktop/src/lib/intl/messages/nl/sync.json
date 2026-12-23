@@ -529,7 +529,7 @@
   },
   "sync.guard.tooManyRemovals": "Hiermee zou {side, select, left {links} other {rechts}} {removingText} van de {totalText} vergeleken onderdelen worden verwijderd, meer dan de limiet van {limitText}%. Pas het plan aan, of verhoog de limiet in Instellingen.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "De {side, select, left {linkermap} other {rechtermap}} is leeg, dus spiegelen zou alles aan de andere kant verwijderen. Controleer of de juiste schijf is aangesloten.",
   "@sync.guard.emptySideWouldMirror": {

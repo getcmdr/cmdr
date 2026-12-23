@@ -188,7 +188,10 @@ async fn decide_volume_conflict(
     // what was asked. Nothing propagates the new name: the merge walk joins each
     // child onto the destination it was handed, so a renamed root carries its
     // whole subtree. `../DETAILS.md` § "Self-collision (duplicating in place)".
-    if is_the_same_item(source_volume, source_app, dest_volume, dest_app) {
+    // A rename to other capitals only gets here where that names ANOTHER item
+    // (`item_identity::is_already_at`), so it's an ordinary clash.
+    let renamed_apart = source_app != dest_app && state.target_names.chosen_for(source_app).is_some();
+    if !renamed_apart && is_the_same_item(source_volume, source_app, dest_volume, dest_app) {
         let unique = find_unique_volume_name(dest_volume, dest_app, source_is_directory, &state.claimed_names).await;
         let kind = if source_is_directory {
             LogKind::DirPath

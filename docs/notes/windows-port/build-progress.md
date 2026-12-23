@@ -492,7 +492,7 @@ Builder hygiene (one agent at a time, `CARGO_BUILD_JOBS=2`, but `1` for `-p cmdr
   unchanged at 162 entries (nothing listed went green); four task 35 cells un-gated (three conformance cells, plus the
   nine restic walker cells' file gate), one left ignored under #1375. Gotchas: the hosted runner's token holds
   `SeBackupPrivilege` enabled, so a folder opened with backup semantics and `FILE_ADD_FILE` opens whatever the DACL says
-  (the probe asks `AccessCheck` now; the engine's `write_probe` still opens, #1377); nextest's 8 s cap ends a
+  (the probe asks `AccessCheck` now, and so does the engine's `write_probe`, #1377); nextest's 8 s cap ends a
   measurement cell before it prints, so give one a `slow-timeout` override, and its output survives in the junit report
   only (`store-success-output`, artifact `windows-test-report`). Decided against: owner names, ADS xattrs (#1375). Left
   for the engine: its Windows `symlink` stub (#1376).

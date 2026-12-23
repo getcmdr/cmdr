@@ -6,7 +6,7 @@ use super::*;
 #[test]
 fn every_constructor_reads_back_as_its_own_scheme() {
     let cases = [
-        (DEFAULT_VOLUME_ID.to_string(), VolumeScheme::Root),
+        (root_volume_id(), VolumeScheme::Root),
         (
             local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup"),
             VolumeScheme::Local,
@@ -20,17 +20,17 @@ fn every_constructor_reads_back_as_its_own_scheme() {
             VolumeScheme::S3,
         ),
         (nfs_volume_id("testnas", 2049, "/Public"), VolumeScheme::Nfs),
-        (mtp_device_id("39041FDJH00A0K"), VolumeScheme::Mtp),
+        (VolumeId::from_wire(mtp_device_id("39041FDJH00A0K")), VolumeScheme::Mtp),
         (
             mtp_volume_id(&mtp_device_id("39041FDJH00A0K"), 65537),
             VolumeScheme::Mtp,
         ),
         (adb_volume_id("39041FDJH00A0K"), VolumeScheme::Adb),
-        ("cloud-dropbox".to_string(), VolumeScheme::Cloud),
-        ("fav-1".to_string(), VolumeScheme::Favorite),
+        (cloud_provider_volume_id("dropbox"), VolumeScheme::Cloud),
+        (favorite_volume_id("1"), VolumeScheme::Favorite),
     ];
     for (id, scheme) in cases {
-        assert_eq!(VolumeScheme::of(&id), scheme, "{id}");
+        assert_eq!(VolumeScheme::of(id.as_str()), scheme, "{id}");
     }
 }
 
@@ -54,11 +54,11 @@ fn an_id_no_constructor_mints_is_unknown() {
 fn a_lookalike_mount_path_keeps_its_own_scheme() {
     // The slug carries the mount path, so the tag must be read off the FRONT only.
     assert_eq!(
-        VolumeScheme::of(&path_volume_id("/Volumes/smb-lookalike")),
+        VolumeScheme::of(path_volume_id("/Volumes/smb-lookalike").as_str()),
         VolumeScheme::Path
     );
     assert_eq!(
-        VolumeScheme::of(&local_volume_id(None, "/Volumes/adb")),
+        VolumeScheme::of(local_volume_id(None, "/Volumes/adb").as_str()),
         VolumeScheme::Path
     );
 }
@@ -69,20 +69,19 @@ fn only_the_ids_minted_for_a_mount_are_mount_backed() {
     // never a mount (a cloud drive's plain folder) is never listed, which says
     // nothing about whether it's still there.
     let mount_backed = |id: &str| VolumeScheme::of(id).is_mount_backed();
-    assert!(mount_backed(&local_volume_id(
-        Some("5C1A2D4E-0000-4000-8000-00000000BEEF"),
-        "/Volumes/Backup"
-    )));
-    assert!(mount_backed(&path_volume_id("/Volumes/NO NAME")));
-    assert!(mount_backed(&smb_volume_id("testnas", 445, "public")));
+    assert!(mount_backed(
+        local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup").as_str()
+    ));
+    assert!(mount_backed(path_volume_id("/Volumes/NO NAME").as_str()));
+    assert!(mount_backed(smb_volume_id("testnas", 445, "public").as_str()));
 
     assert!(!mount_backed(DEFAULT_VOLUME_ID));
     assert!(!mount_backed("cloud-dropbox"));
     assert!(!mount_backed("fav-1"));
-    assert!(!mount_backed(&sftp_volume_id("testnas", 22, "test_user_1")));
-    assert!(!mount_backed(&webdav_volume_id("testnas", 443, "test_user_1")));
-    assert!(!mount_backed(&nfs_volume_id("testnas", 2049, "/Public")));
-    assert!(!mount_backed(&adb_volume_id("R58M12345")));
+    assert!(!mount_backed(sftp_volume_id("testnas", 22, "test_user_1").as_str()));
+    assert!(!mount_backed(webdav_volume_id("testnas", 443, "test_user_1").as_str()));
+    assert!(!mount_backed(nfs_volume_id("testnas", 2049, "/Public").as_str()));
+    assert!(!mount_backed(adb_volume_id("R58M12345").as_str()));
 }
 
 #[test]
@@ -91,24 +90,20 @@ fn os_path_schemes_are_mount_rooted_and_namespaces_are_not() {
     // phone spells its tree in its own namespace, which doesn't move with anything.
     let mount_rooted = |id: &str| VolumeScheme::of(id).is_mount_rooted();
     assert!(mount_rooted(DEFAULT_VOLUME_ID));
-    assert!(mount_rooted(&local_volume_id(
-        Some("5C1A2D4E-0000-4000-8000-00000000BEEF"),
-        "/Volumes/Backup"
-    )));
-    assert!(mount_rooted(&path_volume_id("/Volumes/NO NAME")));
-    assert!(mount_rooted(&smb_volume_id("testnas", 445, "public")));
+    assert!(mount_rooted(
+        local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup").as_str()
+    ));
+    assert!(mount_rooted(path_volume_id("/Volumes/NO NAME").as_str()));
+    assert!(mount_rooted(smb_volume_id("testnas", 445, "public").as_str()));
     assert!(mount_rooted("cloud-dropbox"));
 
-    assert!(!mount_rooted(&sftp_volume_id("testnas", 22, "test_user_1")));
-    assert!(!mount_rooted(&webdav_volume_id("testnas", 443, "test_user_1")));
-    assert!(!mount_rooted(&s3_volume_id(
-        "s3.example.com",
-        443,
-        "AKIA",
-        Some("photos")
-    )));
-    assert!(!mount_rooted(&nfs_volume_id("testnas", 2049, "/Public")));
-    assert!(!mount_rooted(&adb_volume_id("R58M12345")));
+    assert!(!mount_rooted(sftp_volume_id("testnas", 22, "test_user_1").as_str()));
+    assert!(!mount_rooted(webdav_volume_id("testnas", 443, "test_user_1").as_str()));
+    assert!(!mount_rooted(
+        s3_volume_id("s3.example.com", 443, "AKIA", Some("photos")).as_str()
+    ));
+    assert!(!mount_rooted(nfs_volume_id("testnas", 2049, "/Public").as_str()));
+    assert!(!mount_rooted(adb_volume_id("R58M12345").as_str()));
     assert!(!mount_rooted("mtp-abc-1234:65537"));
     assert!(!mount_rooted("fav-1"));
     assert!(!mount_rooted("search-results"));
@@ -224,7 +219,7 @@ fn a_folder_below_a_share_is_its_own_smb_id() {
     let share = smb_volume_id("testnas", 445, "media");
     let folder = smb_folder_volume_id("testnas", 445, "media", "photos/2026");
     assert_ne!(folder, share);
-    assert_eq!(VolumeScheme::of(&folder), VolumeScheme::Smb);
+    assert_eq!(VolumeScheme::of(folder.as_str()), VolumeScheme::Smb);
     assert_ne!(folder, smb_folder_volume_id("testnas", 445, "media", "photos"));
     assert_ne!(
         folder,
@@ -306,7 +301,7 @@ fn component_boundaries_cannot_be_shifted() {
 #[test]
 fn schemes_are_domain_separated() {
     // The same canonical text under two schemes must not produce one ID.
-    assert_ne!(path_volume_id("abc"), mtp_device_id("abc"));
+    assert_ne!(path_volume_id("abc").as_str(), mtp_device_id("abc"));
 }
 
 // ── Stability: the same volume keeps its ID ───────────────────────────
@@ -365,9 +360,70 @@ fn a_volume_without_a_uuid_falls_back_to_its_path() {
 fn the_boot_volume_keeps_its_literal_id() {
     // `root` is special-cased across the app (space polling, rollback lanes,
     // index retention), so it must survive every constructor.
-    assert_eq!(path_volume_id("/"), DEFAULT_VOLUME_ID);
-    assert_eq!(local_volume_id(None, "/"), DEFAULT_VOLUME_ID);
-    assert_eq!(local_volume_id(Some("A1B2-C3D4"), "/"), DEFAULT_VOLUME_ID);
+    assert_eq!(path_volume_id("/"), root_volume_id());
+    assert_eq!(local_volume_id(None, "/"), root_volume_id());
+    assert_eq!(local_volume_id(Some("A1B2-C3D4"), "/"), root_volume_id());
+}
+
+/// The exact text of an ID of every kind. Settings, tabs, favorites, grants, and
+/// `index-{id}.db` file names all hold these, so a changed spelling orphans them: a
+/// drive's index starts over and its grants stop matching. ❌ Never update a literal here
+/// to make a change pass; that's a migration.
+#[test]
+fn every_id_keeps_the_spelling_saved_state_holds() {
+    let by_serial = device_id_for(Some("SER/IAL:1"), 0);
+    let by_port = device_id_for(None, 336_592_896);
+    assert_eq!(by_serial, "mtp-ser-ial-1-c1e7cbfbbce52014");
+    assert_eq!(by_port, "mtp-336592896-2f8132dcd419d4e8");
+    let spelled = [
+        (
+            local_volume_id(Some("5C1A2D4E-0000-4000-8000-00000000BEEF"), "/Volumes/Backup"),
+            "vol-5c1a2d4e-0000-4000-8000-0-f4fb0db9c2360b73",
+        ),
+        (
+            path_volume_id("/Volumes/My Disk"),
+            "path-volumes-my-disk-ac674a8c73ea7092",
+        ),
+        (path_volume_id("/…/·"), "path-670a1ebefba9b1b3"),
+        (
+            smb_volume_id("TestNAS.local", 445, "Media"),
+            "smb-testnas-local-445-media-ae784d148a61e28f",
+        ),
+        (
+            smb_folder_volume_id("testnas.local", 445, "media", "photos/2026"),
+            "smb-testnas-local-media-phot-ab093182f867d3ca",
+        ),
+        (
+            sftp_volume_id("testnas.local", 22, "test_user_1"),
+            "sftp-testnas-local-22-test-us-8f02cbbbe1da3b00",
+        ),
+        (
+            webdav_volume_id("testnas.local", 443, "test_user_1"),
+            "webdav-testnas-local-443-test-u-570b3719f2f9df00",
+        ),
+        (
+            s3_volume_id("s3.example.com", 443, "AKIAEXAMPLE", Some("photos")),
+            "s3-photos-s3-example-com-76bf9e8475e6bd16",
+        ),
+        (
+            s3_volume_id("s3.example.com", 443, "AKIAEXAMPLE", None),
+            "s3-s3-example-com-1640a3d5f9a9df74",
+        ),
+        (
+            nfs_volume_id("testnas.local", 2049, "/Public/"),
+            "nfs-public-testnas-local-db01161fb8cea4f1",
+        ),
+        (adb_volume_id("R58M12345"), "adb-r58m12345-d9ed90a3443edbb0"),
+        (mtp_volume_id(&by_serial, 65537), "mtp-ser-ial-1-c1e7cbfbbce52014:65537"),
+        (mtp_volume_id(&by_port, 65537), "mtp-336592896-2f8132dcd419d4e8:65537"),
+        (
+            cloud_account_volume_id(&cloud_provider_volume_id("onedrive-business"), "OneDrive-Test Org AB"),
+            "cloud-onedrive-test-org-ab-d19625d1996fec8a",
+        ),
+    ];
+    for (id, text) in spelled {
+        assert_eq!(id.as_str(), text);
+    }
 }
 
 // ── Shape: these IDs become filenames ─────────────────────────────────
@@ -382,19 +438,19 @@ fn every_id_is_filename_safe_and_bounded() {
         smb_volume_id("testnas.local", 445, "Some Share/With Slash"),
         sftp_volume_id("testnas.local", 22, "test_user_1/with:punct"),
         webdav_volume_id("testnas.local", 443, "test_user_1/with:punct"),
-        mtp_device_id("SERIAL/WITH:PUNCT.uation"),
+        VolumeId::from_wire(mtp_device_id("SERIAL/WITH:PUNCT.uation")),
         local_volume_id(Some("A1B2-C3D4"), "/Volumes/X"),
     ];
     for id in ids {
         assert!(
-            id.chars().all(|c| c.is_alphanumeric() || c == '-'),
+            id.as_str().chars().all(|c| c.is_alphanumeric() || c == '-'),
             "id must be alphanumerics and dashes only: {id}",
         );
         assert!(
-            id.len() <= 64,
+            id.as_str().len() <= 64,
             "id must stay far under the 255-byte filename limit: {id}"
         );
-        assert!(!id.is_empty());
+        assert!(!id.as_str().is_empty());
     }
 }
 
@@ -402,8 +458,12 @@ fn every_id_is_filename_safe_and_bounded() {
 fn an_id_stays_readable_enough_to_recognize() {
     // The slug is why a data dir is eyeballable. Cosmetic, but it's the reason
     // we don't just use a bare digest, so it's worth a test.
-    assert!(path_volume_id("/Volumes/Photos").contains("volumes-photos"));
-    assert!(smb_volume_id("testnas", 445, "testshare").contains("testnas-445-testshare"));
+    assert!(path_volume_id("/Volumes/Photos").as_str().contains("volumes-photos"));
+    assert!(
+        smb_volume_id("testnas", 445, "testshare")
+            .as_str()
+            .contains("testnas-445-testshare")
+    );
 }
 
 #[test]
@@ -411,8 +471,8 @@ fn an_unsluggable_identity_still_gets_an_id() {
     // A mount path of pure punctuation leaves no slug; the ID must not end up
     // as a bare `path-` with a dangling dash.
     let id = path_volume_id("/…/·");
-    assert!(id.starts_with("path-"), "got: {id}");
-    assert!(!id.ends_with('-'));
+    assert!(id.as_str().starts_with("path-"), "got: {id}");
+    assert!(!id.as_str().ends_with('-'));
     assert_ne!(id, path_volume_id("/·/…"));
 }
 
@@ -426,11 +486,11 @@ fn ids_from_different_schemes_never_collide() {
     let sftp = sftp_volume_id("localhost", 12480, "test_user_1");
     let webdav = webdav_volume_id("localhost", 12480, "test_user_1");
     let local = path_volume_id("/Volumes/Smb");
-    let mtp = mtp_device_id("SERIAL");
-    assert!(sftp.starts_with("sftp-"), "got: {sftp}");
+    let mtp = mtp_volume_id(&mtp_device_id("SERIAL"), 65537);
+    assert!(sftp.as_str().starts_with("sftp-"), "got: {sftp}");
     // Same triple as the SFTP one above, and still a different volume: the
     // scheme prefix is what keeps two backends on one host apart.
-    assert!(webdav.starts_with("webdav-"), "got: {webdav}");
+    assert!(webdav.as_str().starts_with("webdav-"), "got: {webdav}");
     assert_ne!(webdav, sftp);
     assert_ne!(webdav, smb);
     assert_ne!(webdav, local);
@@ -438,9 +498,9 @@ fn ids_from_different_schemes_never_collide() {
     assert_ne!(sftp, smb);
     assert_ne!(sftp, local);
     assert_ne!(sftp, mtp);
-    assert!(smb.starts_with("smb-"), "got: {smb}");
-    assert!(local.starts_with("path-"), "got: {local}");
-    assert!(mtp.starts_with("mtp-"), "got: {mtp}");
+    assert!(smb.as_str().starts_with("smb-"), "got: {smb}");
+    assert!(local.as_str().starts_with("path-"), "got: {local}");
+    assert!(mtp.as_str().starts_with("mtp-"), "got: {mtp}");
     assert_ne!(smb, local);
     assert_ne!(local, mtp);
     assert_ne!(smb, mtp);
@@ -524,21 +584,24 @@ fn recognizes_ids_from_the_retired_scheme() {
 #[test]
 fn accepts_every_id_the_current_scheme_can_mint() {
     for id in [
-        DEFAULT_VOLUME_ID.to_string(),
-        "cloud-icloud".to_string(),
-        "fav-3".to_string(),
+        root_volume_id(),
+        cloud_provider_volume_id("icloud"),
+        favorite_volume_id("3"),
         path_volume_id("/Volumes/X"),
         path_volume_id("/…/·"),
         smb_volume_id("testnas", 445, "testshare"),
         sftp_volume_id("testnas", 22, "test_user_1"),
         webdav_volume_id("testnas", 443, "test_user_1"),
         local_volume_id(Some("A1B2-C3D4"), "/Volumes/X"),
-        mtp_device_id("SERIAL"),
+        VolumeId::from_wire(mtp_device_id("SERIAL")),
         mtp_volume_id(&device_id_for(Some("SERIAL"), 0), 65537),
         mtp_volume_id(&device_id_for(Some("AA:BB:CC"), 0), 65537),
         mtp_volume_id(&device_id_for(None, 336_592_896), 65537),
     ] {
-        assert!(!is_legacy_volume_id(&id), "current-scheme ID misread as legacy: {id}");
+        assert!(
+            !is_legacy_volume_id(id.as_str()),
+            "current-scheme ID misread as legacy: {id}"
+        );
     }
 }
 
@@ -566,7 +629,7 @@ fn every_s3_place_under_one_account_has_its_own_id() {
     let backups = s3_volume_id("s3.eu-west-1.amazonaws.com", 443, "AKIAEXAMPLE", Some("backups"));
     assert_ne!(root, photos);
     assert_ne!(photos, backups);
-    assert!(root.starts_with("s3-"), "got: {root}");
+    assert!(root.as_str().starts_with("s3-"), "got: {root}");
 }
 
 #[test]
@@ -601,8 +664,11 @@ fn an_s3_id_keeps_the_access_key_out_of_its_readable_half() {
     // The slug lands in logs and data-dir names; the key id has no business
     // there, and the digest already carries it.
     let id = s3_volume_id("127.0.0.1", 14480, "GK00000000000000000000c0de", Some("cmdr-test"));
-    assert!(!id.to_lowercase().contains("gk0000"), "got: {id}");
-    assert!(id.contains("cmdr-test"), "the bucket still reads in it; got: {id}");
+    assert!(!id.as_str().to_lowercase().contains("gk0000"), "got: {id}");
+    assert!(
+        id.as_str().contains("cmdr-test"),
+        "the bucket still reads in it; got: {id}"
+    );
 }
 
 // ── NFS: one place per export ─────────────────────────────────────────
@@ -614,7 +680,7 @@ fn every_export_on_one_nfs_server_has_its_own_id() {
     let public = nfs_volume_id("testnas", 2049, "/Public");
     assert_ne!(public, nfs_volume_id("testnas", 2049, "/Multimedia"));
     assert_ne!(public, nfs_volume_id("testnas", 15481, "/Public"));
-    assert!(public.starts_with("nfs-"), "got: {public}");
+    assert!(public.as_str().starts_with("nfs-"), "got: {public}");
 }
 
 #[test]

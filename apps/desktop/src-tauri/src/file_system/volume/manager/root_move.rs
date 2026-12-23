@@ -11,6 +11,7 @@ use std::path::Path;
 use super::VolumeManager;
 use super::roots::{mount_root_from_os, same_root};
 use crate::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::volume::VolumeId;
 
 /// What [`VolumeManager::move_root`] did.
 #[derive(Debug, PartialEq, Eq)]
@@ -19,13 +20,13 @@ pub enum RootMove {
     Unknown,
     /// The ACTIVE root moved: the volume serves the id from the new root now, and
     /// the old one left the entry's root set.
-    Moved { id: String },
+    Moved { id: VolumeId },
     /// A FALLBACK root moved; the active root and the volume are untouched.
-    SiblingMoved { id: String },
+    SiblingMoved { id: VolumeId },
     /// The active root moved, but the backend can't be re-rooted, so it stays
     /// anchored to the old root, now gone and marked stale. No shipping local
     /// backend declines (`LocalPosixVolume` re-roots), so this is the safety net.
-    BackendCantReroot { id: String },
+    BackendCantReroot { id: VolumeId },
 }
 
 impl VolumeManager {

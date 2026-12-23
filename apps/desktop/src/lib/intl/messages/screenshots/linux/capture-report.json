@@ -1,0 +1,211 @@
+{
+  "main-menu-menu-file": {
+    "screenshot": "main-menu-menu-file.png",
+    "keys": ["menu.app.settings", "menu.file.showInFileManager"]
+  },
+  "ask-cmdr-errors": {
+    "screenshot": "ask-cmdr-errors.png",
+    "keys": ["askCmdr.error.authFailed", "askCmdr.error.noKey", "askCmdr.error.notConfigured"]
+  },
+  "ask-cmdr-provider-off": {
+    "screenshot": "ask-cmdr-provider-off.png",
+    "keys": ["askCmdr.providerNotice.off"]
+  },
+  "settings-appearance": {
+    "screenshot": "settings-appearance.png",
+    "keys": [
+      "settings.appearance.appColorHintLink",
+      "settings.appearance.appColorHintPrefix",
+      "settings.appearance.themeColorSwatchAria",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-behavior-notifications": {
+    "screenshot": "settings-behavior-notifications.png",
+    "keys": [
+      "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos",
+      "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos",
+      "settings.behavior.fileSystemWatching.lowDiskSpaceThresholdPercent.description",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-indexing-image-indexing": {
+    "screenshot": "settings-indexing-image-indexing.png",
+    "keys": [
+      "settings.mediaIndex.enabled.summary",
+      "settings.mediaIndex.privacyNote",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-ai-mcp-server": {
+    "screenshot": "settings-ai-mcp-server.png",
+    "keys": [
+      "settings.agents.enabled.description",
+      "settings.developer.mcpPort.summary",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-keyboard-shortcuts": {
+    "screenshot": "settings-keyboard-shortcuts.png",
+    "keys": [
+      "commands.appSettings.label",
+      "commands.fileShowInFileManager.label",
+      "commands.viewToggleFullScreen.label",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-keyboard-shortcuts-page-4": {
+    "screenshot": "settings-keyboard-shortcuts-page-4.png",
+    "keys": [
+      "commands.appSettings.label",
+      "commands.fileShowInFileManager.label",
+      "commands.viewToggleFullScreen.label",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-keyboard-shortcuts-page-12": {
+    "screenshot": "settings-keyboard-shortcuts-page-12.png",
+    "keys": [
+      "commands.appSettings.label",
+      "commands.fileShowInFileManager.label",
+      "commands.viewToggleFullScreen.label",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
+  },
+  "settings-updates": {
+    "screenshot": "settings-updates.png",
+    "keys": [
+      "settings.dataWipe.card",
+      "settings.dataWipe.description",
+      "settings.securityLog.enabled.summary",
+      "settings.securityLog.showInFinder",
+      "settings.sidebar.sections",
+      "settings.updates.crashReports.description",
+      "settings.updates.emailPrivacyNote",
+      "settings.window.title"
+    ]
+  },
+  "settings-license": {
+    "screenshot": "settings-license.png",
+    "keys": ["licensing.section.includedMacs", "settings.sidebar.sections", "settings.window.title"]
+  },
+  "onboarding-ai": {
+    "screenshot": "onboarding-ai.png",
+    "keys": ["onboarding.stepAi.cloudConsentOffNote", "onboarding.stepAi.off.help"]
+  },
+  "mtp-connected-toast": {
+    "screenshot": "mtp-connected-toast.png",
+    "keys": ["mtp.connectedToast.body"]
+  },
+  "quick-filter-intro": {
+    "screenshot": "quick-filter-intro.png",
+    "keys": ["fileExplorer.quickFilter.intro.jumpNote", "fileExplorer.quickFilter.intro.openSettings"]
+  },
+  "network-sign-in-sheet": {
+    "screenshot": "network-sign-in-sheet.png",
+    "keys": ["servers.sheet.remember"]
+  },
+  "error-message-example": {
+    "screenshot": "error-message-example.png",
+    "keys": ["errors.listing.couldntReadUnknown.suggestion"]
+  },
+  "tell-me-about-this-downloaded": {
+    "screenshot": "tell-me-about-this-downloaded.png",
+    "keys": ["aboutThis.action.showInFileManager", "aboutThis.download.fromSite", "aboutThis.removal.recordedDownload"]
+  },
+  "tell-me-about-this-app": {
+    "screenshot": "tell-me-about-this-app.png",
+    "keys": ["aboutThis.action.showInFileManager", "aboutThis.download.noSource"]
+  },
+  "tell-me-about-this-notable-a": {
+    "screenshot": "tell-me-about-this-notable-a.png",
+    "keys": ["aboutThis.unknown.permissionDenied"]
+  },
+  "tell-me-about-this-archive-entry": {
+    "screenshot": "tell-me-about-this-archive-entry.png",
+    "keys": ["aboutThis.download.archiveRecord", "aboutThis.download.fromSite"]
+  },
+  "delete-confirmation-trash-turned-off": {
+    "screenshot": "delete-confirmation-trash-turned-off.png",
+    "keys": ["fileOperations.delete.trashTurnedOffWarningStrong"]
+  },
+  "change-attributes-os-mount": {
+    "screenshot": "change-attributes-os-mount.png",
+    "keys": ["fileOperations.attributes.unavailable.throughOsMount"]
+  },
+  "transfer-error-permission_denied": {
+    "screenshot": "transfer-error-permission_denied.png",
+    "keys": ["errors.write.permissionDenied.suggestion.delete"]
+  },
+  "transfer-error-smb_encryption_required": {
+    "screenshot": "transfer-error-smb_encryption_required.png",
+    "keys": ["errors.write.smbEncryptionRequired.suggestion"]
+  },
+  "transfer-error-links_not_supported": {
+    "screenshot": "transfer-error-links_not_supported.png",
+    "keys": ["errors.write.linksNotSupported.suggestion"]
+  },
+  "transfer-error-file_locked": {
+    "screenshot": "transfer-error-file_locked.png",
+    "keys": ["errors.write.fileLocked.suggestion"]
+  },
+  "transfer-error-home_folder-move": {
+    "screenshot": "transfer-error-home_folder-move.png",
+    "keys": ["errors.write.homeFolderMove.message.isHome", "errors.write.homeFolderMove.suggestion.isHome"]
+  },
+  "transfer-error-home_folder-rename": {
+    "screenshot": "transfer-error-home_folder-rename.png",
+    "keys": ["errors.write.homeFolderRename.message.isHome", "errors.write.homeFolderRename.suggestion.isHomeWithKey"]
+  },
+  "transfer-error-landing_not_recorded": {
+    "screenshot": "transfer-error-landing_not_recorded.png",
+    "keys": ["errors.write.landingNotRecorded.suggestion"]
+  },
+  "transfer-error-source_not_removed": {
+    "screenshot": "transfer-error-source_not_removed.png",
+    "keys": ["errors.write.permissionDenied.suggestion.systemProtected"]
+  },
+  "transfer-error-trash_refused": {
+    "screenshot": "transfer-error-trash_refused.png",
+    "keys": ["errors.write.trashRefused.message.notPermitted", "errors.write.trashRefused.suggestion.notPermitted"]
+  },
+  "extension-change-removed-extension": {
+    "screenshot": "extension-change-removed-extension.png",
+    "keys": ["fileExplorer.extensionChange.descriptionRemove"]
+  },
+  "extension-change-added-extension": {
+    "screenshot": "extension-change-added-extension.png",
+    "keys": ["fileExplorer.extensionChange.descriptionAdd"]
+  },
+  "archive-password-repo-first-attempt": {
+    "screenshot": "archive-password-repo-first-attempt.png",
+    "keys": ["fileOperations.resticPassword.remember"]
+  },
+  "smb-link-consent-default": {
+    "screenshot": "smb-link-consent-default.png",
+    "keys": ["fileExplorer.smbLinkConsent.note"]
+  },
+  "server-sign-in-certificate-first-contact": {
+    "screenshot": "server-sign-in-certificate-first-contact.png",
+    "keys": ["servers.certificate.firstContactTitle"]
+  },
+  "ptpcamerad-known-process": {
+    "screenshot": "ptpcamerad-known-process.png",
+    "keys": ["mtp.ptpcameradDialog.explanation", "mtp.ptpcameradDialog.helpText"]
+  },
+  "background-close-default": {
+    "screenshot": "background-close-default.png",
+    "keys": ["main.backgroundClose.body", "main.backgroundClose.title"]
+  },
+  "crash-report-panic": {
+    "screenshot": "crash-report-panic.png",
+    "keys": ["crashReporter.dialog.privacyNote"]
+  }
+}

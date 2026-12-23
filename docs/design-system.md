@@ -40,9 +40,12 @@ Differentiate without color, and the focused tab's accent band under the latter.
 
 **Accent-colored TEXT always uses `--color-accent-text`, never `--color-accent`.** That's the one accent variant
 darkened far enough to clear 4.5:1 on a light background (a pale user accent, say Apple Yellow, fails AA as plain text),
-and it's what `LinkButton` and every accent label, link, and disclosure toggle uses. `--color-accent` is for fills,
-borders, and focus rings, where the 3:1 non-text threshold applies. Hover doesn't lighten accent text: the lighter
-`--color-accent-hover` drops below AA, so state comes from the underline or the surface, not the color.
+and it's what `LinkButton` and every accent label, link, and disclosure toggle uses. `--color-accent` is for fills and
+borders. Hover doesn't lighten accent text: the lighter `--color-accent-hover` drops below AA, so state comes from the
+underline or the surface, not the color.
+
+**A focus ring always uses `--color-accent-ring`, never `--color-accent`** (`pnpm check focus-ring` fails on the raw
+one). It's the accent shaded only as far as 3:1 needs on every surface: § App shadows, "Focus ring accessibility".
 
 The folder color setting (System Settings > Appearance > Folder color) is separate from the accent color. We use the
 accent (theme) color for interactive UI chrome. This matches macOS intent: accent is for controls, folder tint is
@@ -233,13 +236,40 @@ File sizes can be color-coded by magnitude (`--color-size-bytes` … `--color-si
 setting picks one of three palettes, applied as `data-size-colors` on `<html>`:
 
 - **None** (the default): every tier is `--color-text-secondary`.
-- **App**: a depth progression from `--color-text-secondary` toward the accent, so it follows the user's accent color.
+- **App**: a depth progression from the muted text toward the accent, so it follows the user's accent color, stepped
+  until it reads (§ App tiers).
 - **Rainbow**: green, yellow, orange, red, violet. Light mode uses saturated dark hexes (`#097309` … `#7a30b0`); dark
   mode mixes 70% `--color-text-secondary` with bright hues. Every value clears AA on the surfaces sizes render on.
 
 When a file is **selected**, the tiers mix `--color-text-secondary` toward `--color-selection-fg` (40% down to 0% gray,
 TB is the full selection red), and the date column turns `--color-selection-fg` too, so "selected = red" holds across
 name, size, and date. The None palette flattens every selected tier to `--color-selection-fg`.
+
+### App tiers
+
+The App palettes of the size tiers and of the date tiers (`--color-age-fresh` … `--color-age-old`,
+`appearance.dateColors`) must clear AA with any accent: 4.5:1, and the contrast check's Lc 45, on every surface they're
+drawn on. Each tier is
+`color-mix(in srgb, var(--color-tier-muted) max(<the tier's share>, var(--tier-floor)), var(--color-tier-accent))`, and
+two values keep it readable:
+
+- **The tier accent**, on a light canvas: the accent darkened just until it reads. That keeps its hue, and the tiers
+  fade from it to the muted text. (Stepping toward the muted gray instead took most of the color out of pale accents.)
+  On a dark canvas it's the accent itself.
+- **The floor**, on a dark canvas: the smallest muted share that reads. On a light one it's 0%, unless a theme's muted
+  text falls short itself. A tier that already reads keeps its color.
+- **One pair per place**, since the surfaces differ: `--color-tier-accent-window` and `--tier-floor-window` (toward
+  `--color-text-secondary`), and three in the file list (toward `--color-pane-text-muted`): `-pane`, `-pane-tinted`, and
+  `-cursor` (the focused cursor row). `app.css` points `--color-tier-accent`, `--tier-floor`, and `--color-tier-muted`
+  at the right ones and re-declares the tiers in each place, because a custom property resolves where it's declared.
+  Dates have no cursor tier: there they take the row's own text.
+- **Computed at runtime** per accent, scheme, theme, and Increase contrast: `accent-color.ts`, through `tierAccent` and
+  `tierFloor` (`apps/desktop/src/lib/utils/accent-contrast.ts`) over the surfaces
+  `apps/desktop/src/lib/accent-surfaces.ts` measures. Gated for every accent and built-in theme by
+  `scripts/check-a11y-contrast/README.md` § Color tiers.
+- **What it costs**: in light mode pale accents get dark. On a plain pane Cmdr gold's top tier is `#8c6a04`, Apple
+  Blue's `#076be0`, and Purple's all but the accent; on the window's surfaces, whose darkest leaves less room, gold's is
+  `#836304`. Dark mode keeps gold and yellow whole.
 
 ### Pane surfaces
 
@@ -492,23 +522,27 @@ Dark mode shadows use higher opacity because dark-on-dark has less perceived con
 shadows in `app.css` § Frosted-glass material: `--shadow-glass` (menus, selects), `--shadow-tooltip` (a strong, tight
 lift like a native tooltip), `--shadow-toast`, and the `--shadow-glass-rim` inset top highlight added to each.
 
-**Focus ring accessibility.** The default ring is the plain accent, which falls under the 3:1 non-text minimum on white
-with pale accents (Apple Yellow 1.58:1, Cmdr gold 2.38:1, Green 2.41:1, Orange 2.58:1). Under Increase contrast it gains
-an ink layer, `--color-focus-ink` (`--color-text-primary`: 17.4:1 on white, 13.6:1 on `#1e1e1e`), inside the accent:
+**Focus ring accessibility.** The ring is `--color-accent-ring`: the accent, shaded per accent only until it clears 3:1
+(WCAG 1.4.11) on the page, cards, raised fills, dialogs, and an accent-tinted row. A light canvas darkens it (Apple
+Yellow `#ffc601` → `#a27e01`, Cmdr gold `#d4a006` → `#a07905`; Purple already clears and stays), a dark one lightens it,
+which only Purple needs in the house look (`#a54fa7` → `#ad5faf`). `accent-color.ts` writes it (`focusRingShade` in
+`apps/desktop/src/lib/utils/accent-contrast.ts`, over the surfaces `apps/desktop/src/lib/accent-surfaces.ts` measures,
+so custom themes get it too), and the contrast check gates it for every accent and built-in theme. Under Increase
+contrast the ring gains an ink layer, `--color-focus-ink` (`--color-text-primary`: 17.4:1 on white, 13.6:1 on
+`#1e1e1e`), inside the accent:
 
 ```css
 /* buttons and links: the ink fills the 2px gap inside the accent outline */
-outline: 2px solid var(--color-accent);
+outline: 2px solid var(--color-accent-ring);
 outline-offset: 2px;
 box-shadow: 0 0 0 2px var(--color-focus-ink);
 /* text fields: --shadow-focus-solid */
 box-shadow:
   0 0 0 2px var(--color-focus-ink),
-  0 0 0 4px var(--color-accent);
+  0 0 0 4px var(--color-accent-ring);
 ```
 
-The default ring stays the single accent outline: VoiceOver draws its own high-contrast ring, and the ink layer is for
-Increase contrast only.
+The default ring stays a single outline; the ink layer is for Increase contrast only.
 
 ### Z-index scale (app)
 
@@ -573,23 +607,24 @@ Every interactive element needs a visible focus indicator. This is a keyboard-dr
 (use `:focus`, not `:focus-visible`, for inputs).
 
 - **The shared ring**: `outline: var(--spacing-focus-ring-width) solid var(--color-focus-ring)` at
-  `outline-offset: var(--spacing-focus-ring-offset)` (2px and 2px; the colour is the accent on macOS and WinUI's focus
-  stroke on Windows), plus the ink layer under Increase contrast. `app.css` § Global Focus Styles.
+  `outline-offset: var(--spacing-focus-ring-offset)` (2px and 2px; the colour is `--color-accent-ring` on macOS and
+  WinUI's focus stroke on Windows), plus the ink layer under Increase contrast. `app.css` § Global Focus Styles.
 - **Buttons and links**: the global `button` / `a` / `[role='button']` `:focus-visible` rule draws the shared ring
   (automatic, no per-component work needed)
 - **Any other focusable element** (a `tabindex="0"` card, row, or chip): add the `.focus-ring` class. Don't write an
   `outline` in a component: `pnpm check focus-ring` fails on it, and on an `outline: none` with no replacement indicator
-  (opt out with `/* allowed-focus-ring: <reason> */`)
+  (opt out with `/* allowed-focus-ring: <reason> */`). A ring drawn by hand for a good reason still paints in
+  `--color-accent-ring`, and a `--shadow-focus` glow alone is no indicator (about 1.2:1)
 - **Inputs, selects, textareas**: Each component provides its own `:focus` rule:
-  `border-color: var(--color-accent); box-shadow: var(--shadow-focus);`
+  `border-color: var(--color-accent-ring); box-shadow: var(--shadow-focus);`
 - **File list containers (BriefList, FullList)**: Cursor/selection highlight serves as the focus indicator.
   `outline: none` is intentional
 - **Non-interactive containers (`<div>` without tabindex, or tabindex=-1)**: May use `outline: none` freely (no focus
   indicator needed)
 
 **Standard pattern for inputs:** Set `outline: none` on the base selector, then pair it with a `:focus` rule that
-applies `border-color: var(--color-accent)` and `box-shadow: var(--shadow-focus)`. If the element has `border: none`,
-add `border: 1px solid transparent` to the base so the border-color change is visible on focus.
+applies `border-color: var(--color-accent-ring)` and `box-shadow: var(--shadow-focus)`. If the element has
+`border: none`, add `border: 1px solid transparent` to the base so the border-color change is visible on focus.
 
 **Why `:focus` instead of `:focus-visible`:** Browsers only apply `:focus-visible` to keyboard-initiated focus, hiding
 the ring on click. In a keyboard-first file manager, users constantly switch between mouse and keyboard mid-action,
@@ -818,12 +853,12 @@ primitives already do, not a recipe to copy into a component. The chrome itself 
 | `--radius-input`       | `var(--radius-lg)` (8px)  | Resting corner, ~25% of the field height: the macOS text field  |
 | `--spacing-input`      | `var(--spacing-sm)` (8px) | Equal on all four sides, so the field reads evenly weighted     |
 | `--font-size-input`    | `var(--font-size-md)`     | 14px, with `line-height: 1.2` (the frame's padding sets height) |
-| `--shadow-focus-solid` | `0 0 0 2px accent`        | The focus ring: thicker and solid, not the translucent glow     |
+| `--shadow-focus-solid` | `0 0 0 2px` accent ring   | The focus ring: thicker and solid, not the translucent glow     |
 
 Resting: a 1px `--color-field-border` edge (the 3:1 control border, 3.7:1 on white) on `--color-bg-primary`. Focus
 (`:focus-within` on the frame, so a leading icon or trailing button is inside the ring):
-`border-color: var(--color-accent)` plus `--shadow-focus-solid`, a 3px solid accent edge in total. Invalid swaps both
-for `--color-error`; the caution state swaps both for `--color-warning`.
+`border-color: var(--color-accent-ring)` plus `--shadow-focus-solid`, a 3px solid accent edge in total. Invalid swaps
+both for `--color-error`; the caution state swaps both for `--color-warning`.
 
 Two conventions the fields establish app-wide, both global rules in `app.css`:
 

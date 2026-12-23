@@ -73,11 +73,16 @@ impl Rig {
     /// The local disk (a scratch folder under `root`) on the left, an in-memory
     /// volume on the right: two different volume kinds.
     pub(super) async fn local_mem() -> Self {
+        Self::local_mem_with(in_memory("Right")).await
+    }
+
+    /// [`Self::local_mem`] with the right volume built by the caller.
+    pub(super) async fn local_mem_with(right: InMemoryVolume) -> Self {
         let log = TestOperationLog::opened("synchronize-local");
         let engine = TestOperations::journaling_into(&log);
         let tmp = TestDir::new("synchronize_local");
         let left = crate::host::testing::scratch_disk_root();
-        let right: Arc<dyn Volume> = Arc::new(in_memory("Right"));
+        let right: Arc<dyn Volume> = Arc::new(right);
         engine.volumes().register("root", Arc::clone(&left));
         engine.volumes().register("right", Arc::clone(&right));
         let left_root = app_path_of(&tmp.join("L"));
@@ -258,6 +263,13 @@ pub(super) fn verdicts(events: &CollectorEventSink) -> Vec<(String, SourceItemOu
         .iter()
         .map(|e| (e.source_path.clone(), e.outcome, e.skip_reason))
         .collect()
+}
+
+/// How many items the finished run says it left out, per reason, in the order they came up.
+pub(super) fn reasons(events: &CollectorEventSink) -> Vec<(SkipReason, usize)> {
+    let complete = events.complete.lock_ignore_poison();
+    let counted = complete.first().expect("it completed").skip_reasons.iter();
+    counted.map(|counted| (counted.reason, counted.count)).collect()
 }
 
 /// The verdict reported for `path`.

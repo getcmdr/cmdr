@@ -40,12 +40,12 @@
         closeOperationLog,
         loadMoreOperations,
         markOperationRollingBack,
-        refreshOperation,
     } from './operation-log-trigger.svelte'
     import {
         rollbackAction,
         rollbackActionLabel,
         rollbackRefusalNotice,
+        rowRollbackAction,
         rowStandingNotice,
         selectedCountText,
         type RollbackAction,
@@ -96,9 +96,9 @@
      */
     const bar = $derived.by(() => {
         if (op === undefined) return null
-        if (!narrowed || tally !== null) return rollbackAction(op.rollbackState, tally, narrowed)
+        if (!narrowed || tally !== null) return rollbackAction(op, tally, narrowed)
         const lastTally = tree.view !== null && !tree.view.readOnly ? tree.view.tally : null
-        const stale = rollbackAction(op.rollbackState, lastTally, true)
+        const stale = rollbackAction(op, lastTally, true)
         return stale === null ? null : { ...stale, disabled: true }
     })
     /**
@@ -108,7 +108,7 @@
     const reasonShown = $derived(
         op !== undefined &&
             !refusals.has(op.opId) &&
-            rowStandingNotice(op.rollbackState, op.notRollbackableReason, op.kind) !== null,
+            rowStandingNotice(op) !== null,
     )
 
     /**
@@ -122,7 +122,7 @@
         if (asked === null) return null
         const question = asked
         const row = entries.find((entry) => entry.opId === question.opId)
-        if (row === undefined || rollbackAction(row.rollbackState, null, false) === null) return null
+        if (row === undefined || rollbackAction(row, null, false) === null) return null
         return { ...question, op: row }
     })
 
@@ -146,8 +146,6 @@
         try {
             const dispatch = await rollbackOperation(opId, 'user', selection)
             markOperationRollingBack(opId, dispatch.inverseOpId)
-            // The tree goes read-only while the reversal runs: the backend now says `rolling_back`.
-            if (tree.opId === opId) tree.refresh()
             return { status: 'dispatched', inverseOpId: dispatch.inverseOpId }
         } catch (e) {
             const refusal = asRollbackRefusal(e)
@@ -163,14 +161,27 @@
     }
 
     /**
-     * The operation's reversal has ended: re-read its header, and its tree when it's the
-     * one shown, since outcomes changed. The picks go with it: they described a state
-     * that's gone, and "Roll back the rest" is the natural next press.
+     * The shown operation moved on (it ended, a reversal started or ended), so its tree reads
+     * again: the outcomes changed, and it goes read-only while a reversal runs. An ending takes
+     * the picks with it: they described a state that's gone, and "Roll back the rest" is the
+     * natural next press. The reversal's id counts too: a retry that began and ended between
+     * two reads leaves the same state behind, over other outcomes.
      */
-    function handleReversalEnded(ended: OperationRow): void {
-        void refreshOperation(ended.opId)
-        if (tree.opId === ended.opId) tree.refresh({ resetSelection: true })
-    }
+    let shownBefore: OperationRow | undefined
+    $effect(() => {
+        const before = shownBefore
+        const now = op
+        shownBefore = now
+        if (now === undefined || before?.opId !== now.opId) return
+        const same =
+            before.executionStatus === now.executionStatus &&
+            before.rollbackState === now.rollbackState &&
+            before.inverseOpId === now.inverseOpId
+        if (same) return
+        untrack(() => {
+            if (tree.opId === now.opId) tree.refresh({ resetSelection: now.rollbackState !== 'rollingBack' })
+        })
+    })
 
     /** Narrower than this, the list stacks above the detail: side by side, the tree would be too thin to read. */
     const STACK_BELOW_PX = 640
@@ -179,6 +190,24 @@
     function focusOperationList(): void {
         document.querySelector<HTMLElement>('#operation-log-body .op-list [role="grid"]')?.focus()
     }
+
+    /**
+     * Opening puts focus on the list, so the arrow keys work without a Tab: once, when the
+     * first page lands with operations in it. Only from the dialog's own resting place
+     * (`ModalDialog` parks focus on the overlay) or from outside any dialog (the page landed
+     * before that); a control someone already moved to keeps focus.
+     */
+    let openingFocusSettled = false
+    $effect(() => {
+        if (openingFocusSettled || operationLogState.loading) return
+        openingFocusSettled = true
+        if (entries.length === 0) return
+        untrack(() => {
+            const focused = document.activeElement
+            const dialogWithFocus = focused?.closest('.modal-overlay') ?? null
+            if (dialogWithFocus === null || dialogWithFocus === focused) focusOperationList()
+        })
+    })
 
     /**
      * → or Enter in the list. A tree that has no rows yet (the cursor is settling, or it's
@@ -325,14 +354,7 @@
                  and stopped from here. It commands that operation, never this one;
                  `RollbackControls.svelte` holds the reasoning. -->
             {#if op !== undefined && op.rollbackState === 'rollingBack' && op.inverseOpId !== null}
-                {@const shown = op}
-                <RollbackControls
-                    inverseOpId={op.inverseOpId}
-                    describedBy="op-head-{op.opId}"
-                    onEnded={() => {
-                        handleReversalEnded(shown)
-                    }}
-                />
+                <RollbackControls inverseOpId={op.inverseOpId} describedBy="op-head-{op.opId}" />
             {/if}
             <Button variant={bar === null ? 'primary' : 'secondary'} onclick={closeOperationLog}
                 >{tString('operationLog.dialog.close')}</Button
@@ -361,7 +383,7 @@
     {@const question = rollbackAsked}
     <RollbackConfirmDialog
         variant={rollbackConfirmVariant(question.op.kind)}
-        rest={question.op.rollbackState === 'partiallyRolledBack'}
+        rest={rowRollbackAction(question.op) === 'rest'}
         subset={question.action.kind === 'selected' && question.action.subset}
         onConfirm={() => confirmRollback(question.opId, question.selection)}
         onCancel={() => (asked = null)}

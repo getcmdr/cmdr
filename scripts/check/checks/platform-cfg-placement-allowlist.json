@@ -120,7 +120,6 @@
       "outsideSeam": 16
     },
     "apps/desktop/src-tauri/src/file_system/volume/drive_release/mod.rs": {
-      "negated": 1,
       "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/volume/drive_release/release.rs": {
@@ -140,7 +139,7 @@
       "outsideSeam": 3
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/holders/scan.rs": {
-      "outsideSeam": 3
+      "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/file_system/volume/eject/in_flight.rs": {
       "outsideSeam": 1
@@ -320,9 +319,6 @@
     "apps/desktop/src-tauri/src/volume_listing.rs": {
       "outsideSeam": 3
     },
-    "crates/cmdr-archive/src/mutation/mutator.rs": {
-      "outsideSeam": 4
-    },
     "crates/cmdr-fs/src/apple_double.rs": {
       "outsideSeam": 3
     },
@@ -487,9 +483,6 @@
     },
     "crates/cmdr-operations/src/transfer/mod.rs": {
       "outsideSeam": 3
-    },
-    "crates/cmdr-operations/src/transfer/move_op/mod.rs": {
-      "outsideSeam": 1
     },
     "crates/cmdr-update-trust/src/lib.rs": {
       "outsideSeam": 4

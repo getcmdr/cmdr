@@ -27,6 +27,28 @@ async fn test_scan_for_copy_counts_a_nested_link_as_one_entry_without_following_
     assert_eq!(scan.total_bytes, 4, "the file's bytes alone");
 }
 
+/// A SELECTED link whose target is gone is one entry too, beside whatever else was picked, and
+/// what isn't there at all still fails the scan (#2287).
+#[tokio::test]
+async fn test_scan_for_copy_counts_a_selected_broken_link_as_one_entry() {
+    use cmdr_fs::volume::ScanBoundary;
+
+    let test_dir = TestDir::new("scan_broken_link");
+    std::fs::write(test_dir.join("a.txt"), b"abc").unwrap();
+    cmdr_fs::testing::symlink("no/such/target", test_dir.join("gone")).unwrap();
+    let volume = LocalPosixVolume::local_folder("Test", test_dir.to_path_buf(), VolumeHost::detached());
+    let picked = [app_path!("/gone").to_owned(), app_path!("/a.txt").to_owned()];
+
+    let boundary = ScanBoundary::new(None);
+    let batch = volume
+        .scan_for_copy_batch_with_boundary(&picked, &boundary)
+        .await
+        .unwrap();
+
+    assert_eq!((batch.aggregate.file_count, batch.aggregate.total_bytes), (2, 3));
+    assert!(volume.scan_for_copy(app_path!("/nope")).await.is_err());
+}
+
 /// A filesystem that can't hold a link (the error `exFAT` answers with) reads as
 /// exactly that, and a missing folder as the plain failure it is.
 #[tokio::test]

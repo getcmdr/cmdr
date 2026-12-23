@@ -13,7 +13,8 @@
  * skipped clashing files, the skipped count appears as a suffix (skips are
  * always file-level because folders always merge). When the per-type split is
  * unknown (a top-level kind probe came back partial), it falls back to the
- * file-count wording. Trash and delete keep the historic short wording.
+ * file-count wording. Trash splits the same way, falling back to "items", and
+ * delete keeps the historic short wording.
  *
  * Two restructurings ICU needs (raw counts alone can't express the wording):
  *  - The "N files and M folders" join omits a zero part. ICU plural branches are
@@ -28,7 +29,7 @@
 
 import { offersAskFinder } from '../delete/ask-finder'
 import { formatNumber } from '#lib/file-explorer/selection/selection-info-utils.js'
-import { formatConjunctionList } from '#lib/intl/list-format.js'
+import { formatConjunctionList, formatUnitList } from '#lib/intl/list-format.js'
 import { joinSentences } from '#lib/intl/sentence-join.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
 import { tString } from '#lib/intl/messages.svelte.js'
@@ -38,15 +39,19 @@ import type {
   AttributeSkips,
   DurabilityUnconfirmed,
   LockedKept,
+  LeftOutOfArchive,
   LostMetadataClass,
   MetadataLeftBehind,
+  SkipReasonCount,
   TopLevelSkipped,
   TrashRefusedItems,
 } from '#lib/ipc/bindings.js'
 import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
+import { leftOutSentences } from './compress-left-out'
 import { trashRefusedCountSentence } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
+import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
 
 export interface TransferCompleteToastInput {
   operationType: TransferOperationType
@@ -87,12 +92,24 @@ export interface TransferCompleteToastInput {
   /** What a Change attributes run left as it was, per typed reason. Its sentences follow the
    *  count; the done state says them too, so a kept-open dialog's toast stays quiet. */
   attributeSkips?: AttributeSkips | null
+  /** What a compress left out of its new archive. Adds which items, and why. */
+  leftOut?: LeftOutOfArchive | null
+  /** Why items were left out, counted per typed reason. Each reason's sentence takes a line of its
+   *  own under the outcome; the done state says them too, so a kept-open dialog's toast stays quiet. */
+  skipReasons?: SkipReasonCount[] | null
 }
 
-/** Composes the copy/move/trash/delete completion toast from catalog keys. */
+/**
+ * Composes the copy/move/trash/delete completion toast from catalog keys.
+ *
+ * The sentences about the outcome run together. Each reason something was skipped takes a line
+ * of its own below them (`ToastItem` stacks a string's lines), so six at once still read as a short
+ * list, ❌ never as one paragraph.
+ */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
-  const toast = withLeftBehind(composeOutcome(input), input.appearedDuringMove)
-  return withLockedKept(withMetadataLeftBehind(toast, input.metadataLeftBehind), input.lockedKept)
+  const sentences = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
+  const outcome = withLockedKept(withMetadataLeftBehind(sentences, input.metadataLeftBehind), input.lockedKept)
+  return [outcome, ...skipReasonSentences(input.skipReasons)].join('\n')
 }
 
 /** The toasts a completion raises, for the started and the adopted progress dialog alike. */
@@ -105,6 +122,9 @@ export interface CompletionToastPlan {
   /** A copy whose files aren't confirmed on the disk, or `null`. Raised whatever the dialog does:
    *  the done state doesn't say it. */
   durability: string | null
+  /** What a "Move into the archive" delete kept because it changed, or may have, since the archive
+   *  was made, or `null`. Raised whatever the dialog does, for the same reason. */
+  kept: string | null
 }
 
 /** Where a completion lands: what else on screen already says it, and what the person asked for. */
@@ -117,8 +137,8 @@ export interface CompletionToastContext {
 
 /**
  * Plans the toasts for a completed operation. A trash the OS refused part of, or a copy whose
- * files aren't confirmed on the disk, takes the level down to `warn`: nothing about either may
- * read as a clean success. `info` for the all-skipped case (nothing moved; a neutral outcome),
+ * files aren't confirmed on the disk, or an archive that's missing items, takes the level down to
+ * `warn`: nothing about any of them may read as a clean success. `info` for the all-skipped case (nothing moved; a neutral outcome),
  * `success` everywhere else, including mixed. `keptOpen`: the progress dialog stays on its done
  * state, which says the counts, the skips, and what the OS refused, so only a completion toast
  * carrying something more still speaks. `doneToasts` off (the person's "Show a notification when a
@@ -134,23 +154,52 @@ export function planCompletionToasts(
 ): CompletionToastPlan {
   const refused = composeTrashRefusedToast(input.refused)
   const durability = composeDurabilityUnconfirmedToast(input.durabilityUnconfirmed)
-  const allSkipped = input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed
-  const level: NonErrorToastLevel = refused !== null || durability !== null ? 'warn' : allSkipped ? 'info' : 'success'
+  const level = completionLevel(input, refused !== null || durability !== null)
+  const kept = composeKeptOriginalsToast(input)
   const saysOnlyCounts = !completionToastCarriesMore(input)
   const quiet =
     (keptOpen && saysOnlyCounts) ||
-    (!doneToasts &&
-      level === 'success' &&
-      saysOnlyCounts &&
-      attributeSkipSentences(input.attributeSkips).length === 0) ||
-    everyItemWasAlreadyGone(input.alreadyGone)
+    (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhyItSkipped(input)) ||
+    nothingWent(input, kept)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
     level,
     // The done state says what stayed, but it can't offer Finder, so that toast still speaks.
     refused: keptOpen && !offersAskFinder(input.refused?.finderMayTrash) ? null : refused,
     durability,
+    kept,
   }
+}
+
+/** `warn` for an ending that mustn't read as a clean success, `info` when every item was skipped. */
+function completionLevel(input: TransferCompleteToastInput, somethingUnsettled: boolean): NonErrorToastLevel {
+  if (somethingUnsettled || leftOutSentences(input.leftOut).length > 0) return 'warn'
+  return input.filesSkipped > 0 && input.filesSkipped === input.filesProcessed ? 'info' : 'success'
+}
+
+/** Whether the toast has a sentence on why something was skipped. */
+function saysWhyItSkipped(input: Pick<TransferCompleteToastInput, 'attributeSkips' | 'skipReasons'>): boolean {
+  return attributeSkipSentences(input.attributeSkips).length > 0 || skipReasonSentences(input.skipReasons).length > 0
+}
+
+/** A "Move into the archive" delete that kept originals which changed, or may have, since the
+ *  archive was made, or wear tags or other details it can't hold (`crates/cmdr-operations/src/delete/packed_sweep.rs`). */
+function composeKeptOriginalsToast(
+  input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove'>,
+): string | null {
+  if (input.operationType !== 'delete') return null
+  // Every original stayed, whatever became of each, so the archive is the whole story.
+  if (input.appearedDuringMove?.archiveUnconfirmed) return tString('fileOperations.compressMove.keptNotConfirmed')
+  const sentences = leftBehindSentences(input.appearedDuringMove)
+  return sentences.length > 0 ? joinSentences(sentences) : null
+}
+
+/** Whether the count would be a zero another toast explains: every item stayed, or was already gone. */
+function nothingWent(
+  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'alreadyGone'>,
+  kept: string | null,
+): boolean {
+  return (kept !== null && input.filesProcessed === 0) || everyItemWasAlreadyGone(input.alreadyGone)
 }
 
 /** A delete or trash that found every one of its items already gone: nothing left for it to do. */
@@ -164,12 +213,11 @@ function everyItemWasAlreadyGone(alreadyGone: AlreadyGone | null | undefined): b
  * state says the counts and the skips, never these, so a toast carrying one still has to speak.
  */
 function completionToastCarriesMore(
-  input: Pick<TransferCompleteToastInput, 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept'>,
+  input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove' | 'metadataLeftBehind' | 'lockedKept'>,
 ): boolean {
-  const { appearedDuringMove, metadataLeftBehind, lockedKept } = input
+  const { metadataLeftBehind, lockedKept } = input
   return (
-    (appearedDuringMove?.itemCount ?? 0) > 0 ||
-    (appearedDuringMove?.changedCount ?? 0) > 0 ||
+    leftBehindInCompletion(input).length > 0 ||
     (metadataLeftBehind?.classes.length ?? 0) > 0 ||
     (lockedKept?.skipped ?? 0) > 0 ||
     (lockedKept?.systemLocked ?? 0) > 0
@@ -199,6 +247,7 @@ const METADATA_CLASS_KEYS: Record<LostMetadataClass, MessageKey> = {
   lockedAndHidden: 'transfer.metadataClass.lockedAndHidden',
   extendedAttributes: 'transfer.metadataClass.extendedAttributes',
   folderDates: 'transfer.metadataClass.folderDates',
+  alternateStreams: 'transfer.metadataClass.alternateStreams',
 }
 
 /**
@@ -245,11 +294,20 @@ export function composeDurabilityUnconfirmedToast(
     : tString('transfer.durabilityUnconfirmedUnnamed')
 }
 
-/** Appends what the move left in the source, when it left anything: what appeared there, then what changed. */
-function withLeftBehind(toast: string, left: AppearedDuringMove | null | undefined): string {
-  if (!left) return toast
+/** The completion's own sentences about what stayed. A delete says them in a toast of its own
+ *  (`composeKeptOriginalsToast`), so its completion is counts alone. */
+function leftBehindInCompletion(
+  input: Pick<TransferCompleteToastInput, 'operationType' | 'appearedDuringMove'>,
+): string[] {
+  return input.operationType === 'delete' ? [] : leftBehindSentences(input.appearedDuringMove)
+}
+
+/** What a move left in the source, a sentence per kind: what appeared there, what changed, what may have, then
+ *  what the archive can't hold all of. */
+function leftBehindSentences(left: AppearedDuringMove | null | undefined): string[] {
+  if (!left) return []
   const where = { scope: left.folderCount > 1 ? 'manyFolders' : 'oneFolder', folderName: left.folderName }
-  const sentences = [toast]
+  const sentences: string[] = []
   if (left.itemCount > 0) {
     sentences.push(
       tString('transfer.appearedDuringMove', {
@@ -268,40 +326,111 @@ function withLeftBehind(toast: string, left: AppearedDuringMove | null | undefin
       }),
     )
   }
-  return sentences.join(' ')
+  if (left.unprovenCount > 0) {
+    sentences.push(
+      tString('transfer.unprovenDuringMove', {
+        ...where,
+        countText: formatNumber(left.unprovenCount),
+        count: left.unprovenCount,
+      }),
+    )
+  }
+  if (left.notHeldCount > 0) {
+    sentences.push(
+      tString('transfer.notHeldByArchive', {
+        ...where,
+        countText: formatNumber(left.notHeldCount),
+        count: left.notHeldCount,
+      }),
+    )
+  }
+  return sentences
 }
 
-/** Compress's sentence: the items packed, split by kind when both counts are known. */
-function composeCompressOutcome(
+/** Compress's sentences: the items packed, split by kind when both counts are known, then what the
+ *  archive is missing. */
+function composeCompressOutcome({
+  fileCount,
+  folderCount,
+  filesProcessed,
+  topLevelSkipped,
+  leftOut,
+}: TransferCompleteToastInput): string {
+  const missing = leftOutSentences(leftOut)
+  if (fileCount !== undefined && folderCount !== undefined) {
+    const phrase = describeCounts(
+      fileCount - (topLevelSkipped?.files ?? 0),
+      folderCount - (topLevelSkipped?.folders ?? 0),
+    )
+    if (phrase !== null) return joinSentences([tString('transfer.compress.split', { phrase }), ...missing])
+    // Everything picked was left out: that's the whole story.
+    if (missing.length > 0) return joinSentences(missing)
+  }
+  return joinSentences([
+    tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed }),
+    ...missing,
+  ])
+}
+
+/** Trash's sentence: "1 file and 1 folder" when Cmdr can tell which of them went. */
+function composeTrashOutcome({ fileCount, folderCount, filesProcessed }: TransferCompleteToastInput): string {
+  const phrase = trashedPhrase(filesProcessed, fileCount, folderCount)
+  return phrase === null
+    ? tString('transfer.trash', { countText: formatNumber(filesProcessed), count: filesProcessed })
+    : tString('transfer.trashSplit', { phrase })
+}
+
+/**
+ * The files and folders among `trashed` top-level items, as a phrase. `null` when that isn't known:
+ * no counts, or a mix the OS refused part of.
+ */
+export function trashedPhrase(
+  trashed: number,
   fileCount: number | undefined,
   folderCount: number | undefined,
-  filesProcessed: number,
-): string {
-  if (fileCount !== undefined && folderCount !== undefined) {
-    const phrase = describeCounts(fileCount, folderCount)
-    if (phrase !== null) return tString('transfer.compress.split', { phrase })
-  }
-  return tString('transfer.compress.fileOnly', { countText: formatNumber(filesProcessed), count: filesProcessed })
+): string | null {
+  if (fileCount === undefined || folderCount === undefined || trashed > fileCount + folderCount) return null
+  if (folderCount === 0) return describeCounts(trashed, 0)
+  if (fileCount === 0) return describeCounts(0, trashed)
+  return trashed === fileCount + folderCount ? describeCounts(fileCount, folderCount) : null
+}
+
+/**
+ * A synchronize run copies and deletes both ways, and a zip edit rewrites one file: neither is the copy or
+ * move the other wordings know, and neither skips only what's "already at the target". The total
+ * stands here, and each reason's own line follows it.
+ */
+function composeRunOutcome(type: 'sync' | 'archive_edit', filesProcessed: number, filesSkipped: number): string {
+  const count = Math.max(0, filesProcessed - filesSkipped)
+  const done = tString('fileOperations.transferProgress.titleDone', { type, count, countText: formatNumber(count) })
+  if (filesSkipped <= 0) return done
+  const skipped = tString('fileOperations.transferTree.skippedCount', {
+    count: filesSkipped,
+    countText: formatNumber(filesSkipped),
+  })
+  return formatUnitList([done, skipped])
+}
+
+/** A tag renamed in place: the items it changed, then the ones it couldn't read. */
+function composeTagOutcome(filesProcessed: number, filesSkipped: number): string {
+  const changed = Math.max(0, filesProcessed - filesSkipped)
+  const done = tString('fileOperations.transferProgress.titleDoneTagRename', {
+    count: changed,
+    countText: formatNumber(changed),
+  })
+  if (filesSkipped <= 0) return done
+  const skipped = tString('fileOperations.transferProgress.tagRenameSkipped', {
+    count: filesSkipped,
+    countText: formatNumber(filesSkipped),
+  })
+  return joinSentences([done, skipped])
 }
 
 /** The outcome sentence itself: what went, and what was skipped on the way. */
 function composeOutcome(input: TransferCompleteToastInput): string {
-  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount, topLevelSkipped } = input
+  const { operationType, filesProcessed, filesSkipped } = input
 
-  // A tag renamed in place: the items it changed, then the ones it couldn't read.
-  if (operationType === 'tag') {
-    const changed = Math.max(0, filesProcessed - filesSkipped)
-    const done = tString('fileOperations.transferProgress.titleDoneTagRename', {
-      count: changed,
-      countText: formatNumber(changed),
-    })
-    if (filesSkipped <= 0) return done
-    const skipped = tString('fileOperations.transferProgress.tagRenameSkipped', {
-      count: filesSkipped,
-      countText: formatNumber(filesSkipped),
-    })
-    return joinSentences([done, skipped])
-  }
+  if (operationType === 'tag') return composeTagOutcome(filesProcessed, filesSkipped)
 
   // Items changed in place, folders included, then why any stayed as they were: never the
   // copy/move verb the fall-through below would pick ("Moved 3 files").
@@ -315,15 +444,32 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   }
 
   if (operationType === 'trash') {
-    return tString('transfer.trash', { countText: formatNumber(filesProcessed), count: filesProcessed })
+    return composeTrashOutcome(input)
   }
   if (operationType === 'delete') {
     return tString('transfer.delete', { countText: formatNumber(filesProcessed), count: filesProcessed })
   }
-  // Compress packs sources into ONE new zip and never skips, so it gets its own
-  // dedicated wording rather than the copy/move "Copied/Moved" verb select.
-  if (operationType === 'compress') return composeCompressOutcome(fileCount, folderCount, filesProcessed)
+  // Compress packs sources into ONE new archive, so it gets its own dedicated wording
+  // rather than the copy/move "Copied/Moved" verb select.
+  if (operationType === 'compress') return composeCompressOutcome(input)
 
+  if (operationType === 'sync' || operationType === 'archive_edit') {
+    return composeRunOutcome(operationType, filesProcessed, filesSkipped)
+  }
+
+  return composeTransferOutcome(input)
+}
+
+/** A copy's or a move's outcome, by the items the person picked where that split is known.
+ *
+ *  Its own wordings call a skipped file one that's "already at the target", so they take only the
+ *  skips no reason explains: a link with nothing to copy is nowhere near the target, and its
+ *  sentence follows on a line of its own. */
+function composeTransferOutcome(input: TransferCompleteToastInput): string {
+  const { operationType, fileCount, folderCount, topLevelSkipped } = input
+  const filesSkipped = unexplainedSkips(input.filesSkipped, input.skipReasons)
+  const filesProcessed = input.filesProcessed - (input.filesSkipped - filesSkipped)
+  if (filesProcessed === 0 && input.filesProcessed > 0) return nothingLanded(operationType)
   const verb = verbParam(operationType)
 
   // Selection split: report the top-level items the user picked, so each count
@@ -337,7 +483,7 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   // knows reports `topLevelSkipped`, and each count is reduced by its own kind.
   //
   // The fallback is that same old heuristic, kept deliberately: an engine that
-  // doesn't report (cross-volume, in-archive) is one whose skips ARE top-level
+  // doesn't report (in-archive, a same-volume rename) is one whose skips ARE top-level
   // files today, so it keeps the wording it has rather than silently switching
   // to "nothing was skipped".
   if (fileCount !== undefined && folderCount !== undefined) {
@@ -365,6 +511,11 @@ function composeOutcome(input: TransferCompleteToastInput): string {
 
   // Fallback (clipboard paste): no selection split available, report file counts.
   return composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+}
+
+/** "Nothing copied": every item was left out for a reason its own sentence says. */
+function nothingLanded(type: TransferOperationType): string {
+  return tString('fileOperations.transferProgress.titleDone', { type, count: 0, countText: formatNumber(0) })
 }
 
 /** `'copy'` stays `'copy'`; everything else maps to the `other` (move) ICU branch. */

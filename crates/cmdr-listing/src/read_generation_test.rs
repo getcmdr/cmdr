@@ -268,7 +268,7 @@ fn refresh_queued(engine: &Listings, volume_id: &str, dir: &AppPath) -> bool {
         .refresh_slots
         .read_ignore_poison()
         .get(&(volume_id.to_string(), dir.to_owned()))
-        .is_some_and(|slot| slot.queued.load(Ordering::Acquire))
+        .is_some_and(|slot| slot.queued.lock_ignore_poison().is_some())
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]

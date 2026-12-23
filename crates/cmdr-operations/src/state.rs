@@ -93,6 +93,8 @@ pub struct WriteOperationState {
     /// starts (`name_rules.rs::DestinationNames`), so the engine refuses one
     /// before any write instead of letting the driver strip or rewrite it.
     pub(crate) destination_names: crate::name_rules::DestinationNames,
+    /// Whether this transfer's destination drops extra data streams (`stream_losses.rs`).
+    pub(crate) destination_streams: crate::stream_losses::DestinationStreams,
     /// The question a queued operation asks when sources left while it waited:
     /// armed by `queued_sources.rs`, answered by `continue_without_gone_sources`,
     /// and abandoned by a cancel exactly like [`conflict_slot`](Self::conflict_slot).
@@ -258,6 +260,9 @@ pub struct WriteOperationState {
     /// moved still holds. `Include` for everything but a copy, move, or
     /// compress the person asked to skip them.
     pub(crate) os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// Whether this is a compress that will move its sources, so its plan looks at each
+    /// one closely ([`super::packed_originals`]).
+    pub(crate) remembers_originals: bool,
     /// What it answers by itself, nobody being there to ask (`state/answers.rs`).
     pub(crate) answers: Option<super::types::StartAnswers>,
     /// The byte budget `answers` set, counted across every read of this operation.
@@ -266,6 +271,8 @@ pub struct WriteOperationState {
     pub(crate) protected: Option<Arc<dyn super::host::ProtectedEntries>>,
     /// Which items it left out, and why ([`super::skip_list`]), shared with the settle guard.
     pub(crate) skips: Arc<super::skip_list::SkipList>,
+    /// How many items it left out per typed reason, for its completion ([`super::skip_counts`]).
+    pub(crate) skip_counts: super::skip_counts::SkipCounts,
     /// The local engine's `.cmdr-tmp-*` paths this operation is CURRENTLY
     /// streaming bytes into. Local copies register here synchronously, and only
     /// the startup sweep answers for what they leave. A volume's are
@@ -382,6 +389,7 @@ impl WriteOperationState {
             conflict_dispatch_lock: tokio::sync::Mutex::new(()),
             refused_names: Arc::default(),
             destination_names: crate::name_rules::DestinationNames::default(),
+            destination_streams: crate::stream_losses::DestinationStreams::default(),
             sources_gone: SourcesGoneSlot::default(),
             locked_sources: LockedSourcesSlot::new(Arc::clone(&human_wait)),
             waited_in_queue: AtomicBool::new(false),
@@ -404,10 +412,12 @@ impl WriteOperationState {
             expected_targets: None,
             conflict_policy: super::conflict_policy_cell::ConflictPolicyCell::default(),
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            remembers_originals: false,
             answers: None,
             budget: None,
             protected: None,
             skips: Arc::default(),
+            skip_counts: super::skip_counts::SkipCounts::default(),
             in_flight_temps: std::sync::Mutex::new(Vec::new()),
             in_flight_volume_temps: std::sync::Mutex::new(Vec::new()),
             kept_landings: std::sync::Mutex::new(Vec::new()),
@@ -598,6 +608,13 @@ impl WriteOperationState {
     /// [`os_junk`](Self::os_junk)). Chained before wrapping the state in an `Arc`.
     pub(crate) fn leaving_out(mut self, os_junk: cmdr_fs::os_junk_files::OsJunkFiles) -> Self {
         self.os_junk = os_junk;
+        self
+    }
+
+    /// Look closely at what this compress packs, for the delete of its originals.
+    /// Chained before wrapping the state in an `Arc`.
+    pub(crate) fn remembering_originals(mut self, remembers: bool) -> Self {
+        self.remembers_originals = remembers;
         self
     }
 

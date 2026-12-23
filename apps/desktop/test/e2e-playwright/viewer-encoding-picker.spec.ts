@@ -17,8 +17,9 @@ import { test, expect } from './fixtures.js'
 import { closeScopedWindow, openViewerWindow, pointerClick, selectContentExpr } from './helpers.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 
-const ENC_FIXTURE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-enc-'))
-const ENC_FIXTURE_PATH = path.join(ENC_FIXTURE_DIR, 'six-mb-utf16le.txt')
+// Made in `beforeAll`, ❌ not at import: Playwright's main process imports every spec too, and never runs `afterAll`.
+let fixtureDir: string
+let fixturePath: string
 
 /**
  * Build a 6 MB UTF-16 LE text fixture: roughly 250k repetitions of
@@ -49,19 +50,21 @@ test.describe('File viewer encoding picker', () => {
   let viewerLabel: string
 
   test.beforeAll(() => {
-    fs.writeFileSync(ENC_FIXTURE_PATH, buildSixMbUtf16Le())
+    fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-enc-'))
+    fixturePath = path.join(fixtureDir, 'six-mb-utf16le.txt')
+    fs.writeFileSync(fixturePath, buildSixMbUtf16Le())
   })
 
   test.afterAll(() => {
     try {
-      fs.rmSync(ENC_FIXTURE_DIR, { recursive: true, force: true })
+      fs.rmSync(fixtureDir, { recursive: true, force: true })
     } catch {
       // best-effort cleanup
     }
   })
 
   test.beforeEach(async ({ tauriPage }) => {
-    viewer = await openViewerForFile(tauriPage as TauriPage, ENC_FIXTURE_PATH)
+    viewer = await openViewerForFile(tauriPage as TauriPage, fixturePath)
     const wl = viewer.targetWindow
     if (!wl) throw new Error('Scoped viewer page has no targetWindow label')
     viewerLabel = wl

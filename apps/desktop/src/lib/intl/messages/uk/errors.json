@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Цей архів завеликий для перегляду",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "У ньому так багато елементів або для його читання потрібно так багато памʼяті, що Cmdr зупинився, щоб не сповільнити ваш компʼютер. Із самим архівом, можливо, усе гаразд.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Спробуйте відкрити його в іншій програмі або розпакуйте в папку й перегляньте її.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Цей архів вкладено надто глибоко",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Його запаковано в інший архів, тому Cmdr розпаковує його, перш ніж показати вміст, а він більший за місце, яке Cmdr відводить для цього на вашому диску.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Потрібного файлу чи папки більше немає.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Файлу чи папки, які ви намагалися скопіювати, більше немає.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Файлу чи папки, які ви намагалися заархівувати, більше немає.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Уже переміщено",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "Папки призначення більше немає, тож ваші файли не було куди покласти.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "Папки, у яку ви копіюєте, більше немає, тож ваші файли не було куди покласти. Оригінали не змінено.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Можливо, її перейменовано чи видалено, або диск відʼєднався. Виберіть інше місце призначення або знову відкрийте папку й спробуйте ще раз.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "Папки, у яку ви зберігаєте архів, більше немає, тож його не було куди покласти. Оригінали не змінено.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Заважає файл",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Телефон чи сервер, де зберігаються ці файли, більше не підʼєднано, тож нічого не змінилося.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Диск, телефон чи сервер, де зберігаються ці файли, більше не підʼєднано, тож нічого не змінилося.} other {Диск, телефон чи сервер, де зберігаються ці файли, більше не підʼєднано, тож нічого не змінилося.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Знову підʼєднайте телефон кабелем або відкрийте сервер у перемикачі томів, а тоді спробуйте ще раз.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Знову підʼєднайте диск, телефон чи сервер, а тоді спробуйте ще раз.} other {Знову підʼєднайте диск, телефон чи сервер, а тоді спробуйте ще раз.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Файл уже існує",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Неможливо зберегти архів у папку, яка до нього входить",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Ви намагаєтеся зберегти архів в одну з папок, які архівуєте.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Виберіть місце призначення поза папкою, яку ви архівуєте.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Виявлено цикл посилань",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "У структурі папок є посилання, що ведуть по колу. Можливо, доведеться видалити деякі символічні посилання.",
+  "errors.write.symlinkLoop.suggestion": "Одне із символічних посилань веде до папки, у якій воно саме розташоване. Спершу видаліть це посилання. Якщо це спільна папка в мережі, можливо, доведеться зробити це на самому сервері.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Копіювання скасовано",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Переміщення в Кошик скасовано} other {Переміщення в Смітник скасовано}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "Операцію скасовано, перш ніж вона завершилася.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Операцію копіювання скасовано.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Архівування скасовано",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Операцію архівування скасовано.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Пристрій відʼєднано",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Пристрій відʼєднано, перш ніж операція завершилася.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Пристрій відʼєднано під час копіювання.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Переконайтеся, що пристрій надійно підʼєднано, і спробуйте ще раз.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Пристрій відʼєднано під час архівування.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, =1 {«{volumeName}» відʼєднано, коли Cmdr уже скопіював туди {done} з # файлу. Ваш оригінал не змінено, і він там, де й був, тож нічого не втрачено.} one {«{volumeName}» відʼєднано, коли Cmdr уже скопіював туди {done} з # файлу. Ваші оригінали не змінено, і вони там, де й були, тож нічого не втрачено.} few {«{volumeName}» відʼєднано, коли Cmdr уже скопіював туди {done} з # файлів. Ваші оригінали не змінено, і вони там, де й були, тож нічого не втрачено.} many {«{volumeName}» відʼєднано, коли Cmdr уже скопіював туди {done} з # файлів. Ваші оригінали не змінено, і вони там, де й були, тож нічого не втрачено.} other {«{volumeName}» відʼєднано, коли Cmdr уже скопіював туди {done} з # файлу. Ваші оригінали не змінено, і вони там, де й були, тож нічого не втрачено.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Не вдалося заархівувати",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Не вдалося скопіювати",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Не вдалося заархівувати",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Задовга назва",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Така назва не підходить для zip-архіву",
+  "errors.write.archiveEntryNameRefused.title": "Така назва не підходить для архіву",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Назва елемента «{entry}» вказує за межі zip-архіву, якщо зворотну скісну риску вважати роздільником папок, а саме так її читають програми для zip-архівів. Якщо відкрити архів, цей елемент буде приховано, а деякі програми розпакують його поза папкою, яку для цього вибрано.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Назва елемента «{entry}» вказує за межі архіву, якщо зворотну скісну риску вважати роздільником папок, а саме так її читають програми для архівів. Якщо відкрити архів, цей елемент буде приховано, а деякі програми розпакують його поза папкою, яку для цього вибрано.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Елемент «{entry}» вкладено в більше папок, ніж zip-архів може безпечно вмістити, тож якщо відкрити архів, цей елемент буде приховано.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Елемент «{entry}» вкладено в більше папок, ніж архів може безпечно вмістити, тож якщо відкрити архів, цей елемент буде приховано.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Назва елемента «{entry}» у zip-архіві стає порожньою, тож якщо відкрити архів, цей елемент буде приховано.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Шлях до елемента «{entry}» довший, ніж може вмістити архів.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "Назва елемента «{entry}» в архіві стає порожньою, тож якщо відкрити архів, цей елемент буде приховано.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Перейменуйте його або приберіть із вибраного, а тоді створіть архів ще раз.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Два елементи отримали б одну назву в zip-архіві",
+  "errors.write.archiveEntryNamesCollide.title": "Два елементи отримали б одну назву в архіві",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Елементи «{entry}» і «{other}» обидва потрапили б у zip-архіві за шляхом «{archivePath}», бо програми для zip-архівів читають зворотну скісну риску як роздільник папок. Якщо відкрити архів, буде показано лише один із них.",
+  "errors.write.archiveEntryNamesCollide.message": "Елементи «{entry}» і «{other}» обидва потрапили б в архіві за шляхом «{archivePath}», бо програми для архівів читають зворотну скісну риску як роздільник папок. Якщо відкрити архів, буде показано лише один із них.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Перейменуйте один із них або приберіть один із вибраного, а тоді створіть архів ще раз.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Для одного архіву цього забагато",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr може відкривати лише архіви, у яких менше ніж {max} елементів разом із папками, тому цей архів після створення відкрити не вдалося б.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Назви вибраних елементів і їхніх папок разом займають більше ніж {max} — максимум, який Cmdr може відкрити в одному архіві.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Щоб прочитати список файлів у цьому архіві 7z, знадобилося б більше ніж {max} памʼяті — максимум, який Cmdr для цього використовує.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Вибирайте менше елементів за раз і стискайте їх у кілька архівів.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Створіть натомість zip-архів, який не має цього обмеження, або вибирайте менше елементів за раз.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "У цьому zip-архіві є два елементи з однаковою назвою",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Кошик не може прийняти # елемент через його назву, тож він лишився на місці.} few {Кошик не може прийняти # елементи через їхні назви, тож вони лишилися на місці.} many {Кошик не може прийняти # елементів через їхні назви, тож вони лишилися на місці.} other {Кошик не може прийняти # елемента через їхні назви, тож вони лишилися на місці.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# елемент відкритий в іншій програмі, тож лишився на місці.} few {# елементи відкриті в іншій програмі, тож лишилися на місці.} many {# елементів відкрито в іншій програмі, тож вони лишилися на місці.} other {# елемента відкрито в іншій програмі, тож вони лишилися на місці.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {Деякі місця не мають власного Кошика, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».} other {Деякі місця не мають власного Смітника, зокрема хмарні папки й більшість мережевих дисків. Ви все одно можете видалити ці елементи командою «Видалити остаточно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх остаточно, натиснувши {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Назву, що закінчується крапкою чи пробілом, або зарезервовану назву, як-от «aux», Windows сприймає як щось інше. Спершу перейменуйте елементи або видаліть їх командою «Видалити остаточно».",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше хмарне сховище не дозволило Cmdr перемістити # елемент у Смітник.} few {Ваше хмарне сховище не дозволило Cmdr перемістити # елементи у Смітник.} many {Ваше хмарне сховище не дозволило Cmdr перемістити # елементів у Смітник.} other {Ваше хмарне сховище не дозволило Cmdr перемістити # елемента у Смітник.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "З одним із елементів щось пішло не так.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Не вдалося скопіювати файл.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Не вдалося заархівувати",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Не вдалося створити архів.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Не вдалося отримати доступ до цього розташування",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "У вас немає привілеїв, щоб робити це тут.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "У вас немає привілеїв, щоб копіювати файли сюди.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS захищає цей елемент сама, тож права адміністратора тут нічого не змінять. Можливо, елемент замкнено: виберіть його у Finder, відкрийте «Досьє» і зніміть позначку «Замкнено».} windows {Windows захищає цей елемент сама, тож самі лише права адміністратора тут нічого не змінять. Системні файли зазвичай належать Windows, і їх краще не чіпати.} other {Система захищає цей елемент сама, тож права адміністратора тут нічого не змінять. Можливо, на елементі стоїть прапорець захисту, який спершу треба зняти.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "У вас немає привілеїв, щоб створити архів тут.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "У вас немає привілеїв, щоб прочитати цей елемент, тож скопіювати його неможливо.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Цей архів завеликий, щоб його прочитати",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "У ньому так багато елементів або для його читання потрібно так багато памʼяті, що Cmdr зупинився, щоб не сповільнити ваш компʼютер. Із самим архівом, можливо, усе гаразд.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Спробуйте розпакувати його іншою програмою.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Цей архів завеликий, щоб відкрити його тут",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Архів «{path}» запаковано в інший архів, тому Cmdr розпаковує його, перш ніж прочитати вміст, а він більший за місце, яке Cmdr відводить для цього на вашому диску.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Скопіюйте його із зовнішнього архіву в папку, а тоді скопіюйте з цієї копії те, що вам потрібно.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Один із файлів у цьому архіві пошкоджено",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Видаліть ці елементи в консолі свого постачальника сховища або в іншій програмі для S3, а тоді спробуйте ще раз.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Цей сервер не може захистити наявні файли",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Сервер не гарантує, що новий файл не замінить уже наявний, тож Cmdr не створив файл за шляхом {path}. Там нічого не змінилося.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Виберіть інше місце призначення або попросіть того, хто керує сервером, увімкнути метод WebDAV MOVE із заголовком Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Можливо, це той самий файл, який ви копіюєте",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Файл змінився під час архівування",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Файл {path} змінився, поки Cmdr його архівував, тож Cmdr не зберіг архів. Ваші файли лишаються там, де були.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Якщо інша програма досі записує дані в цей файл, наприклад викачує його чи веде в ньому журнал, зачекайте, доки вона закінчить, або не додавайте цей файл до архіву. Потім спробуйте ще раз.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr не замінив цей файл",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Перемістіть це самостійно або попросіть агента ще раз і погодьтеся, коли Cmdr запитає.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "Два елементи тут мають однакову назву",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "У цій папці є два елементи з назвою «{name}». Назви виглядають однаково, але збережені по-різному, і звідси відкривається лише один із двох. Cmdr не може визначити, який із них ви вибрали, тож нічого не змінилося.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Якщо це спільна папка в мережі, підʼєднайтеся до неї в Cmdr напряму, щоб мати доступ до обох елементів, або перейменуйте один із них на сервері.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Ваш новий файл має іншу назву",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "У процесі щось пішло не так.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "Під час копіювання щось пішло не так.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Спробуйте ще раз або перевірте розділ «Технічні деталі» нижче, щоб отримати більше інформації.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Не вдалося заархівувати",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "Під час архівування щось пішло не так.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "За шляхом «{path}» більше нічого немає.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Цей архів завеликий, тому Cmdr не може його прочитати. Спробуйте розпакувати його іншою програмою.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "Архів «{path}» вкладено в забагато архівів, тому Cmdr не може його відкрити.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Архів «{path}» завеликий, щоб відкрити його всередині іншого архіву. Спершу скопіюйте його звідти, а тоді спробуйте ще раз.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "За шляхом «{path}» є файл, а там має бути папка.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "Папка «{path}» здається порожньою, але сховище зберігає в ній елементи з назвами, які Cmdr не може показати. Спершу видаліть їх в іншій програмі для S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Цей сервер не гарантує, що наявні файли залишаться недоторканими, тож Cmdr нічого не створив.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Файл «{path}» змінився, поки Cmdr його копіював, тож Cmdr нічого не зберіг. Спробуйте ще раз, щоб скопіювати нову версію.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Для цього потрібні права адміністратора. Попросіть адміністратора вийняти диск або ввійдіть як адміністратор і спробуйте ще раз.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Для цього потрібні права адміністратора. Попросіть адміністратора вийняти диск або ввійдіть як адміністратор і спробуйте ще раз.} windows {Для цього потрібні права адміністратора. Попросіть адміністратора вийняти диск або ввійдіть як адміністратор і спробуйте ще раз.} other {Відмонтувати це може лише адміністратор, наприклад командою sudo в терміналі.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "Диск ще не відповів, тож він, можливо, ще вийметься сам.",
+  "errors.eject.timedOut": "{platform, select, macos {Диск ще не відповів, тож він, можливо, ще вийметься сам.} windows {Диск ще не відповів, тож він, можливо, ще вийметься сам.} other {Відповіді ще немає, тож операція, можливо, ще завершиться сама.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Диск не відповідає, тож він досі підʼєднаний. Спробуйте ще раз за мить.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Перемістіть їх по одному або спершу перейменуйте один із них.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Заархівуйте їх по одному або спершу перейменуйте один із них.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Неможливо скопіювати елемент поверх його власного архіву",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

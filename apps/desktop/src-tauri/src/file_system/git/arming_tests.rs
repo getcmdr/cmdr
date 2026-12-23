@@ -50,7 +50,7 @@ impl Repo {
             Path::new("/"),
             crate::volume_host::host(),
         ));
-        get_volume_manager().register(&volume_id, volume);
+        get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&volume_id), volume);
 
         Self { dir, root, volume_id }
     }

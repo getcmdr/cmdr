@@ -26,7 +26,7 @@ use crate::volumes::{DEFAULT_VOLUME_ID, LocationCategory, LocationInfo, NetworkM
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::volume::path_grammar::{self, PathFlavor, PathKind, app_spelling};
 use cmdr_fs::volume::windows_volume_ids::{WindowsDrive, WindowsDriveKind, alias_roots_of, covering_drive};
-use cmdr_fs::volume::{SpaceInfo, Volume, path_volume_id};
+use cmdr_fs::volume::{SpaceInfo, Volume, VolumeId, favorite_volume_id, path_volume_id, root_volume_id};
 use cmdr_local::LocalVolume;
 
 /// What the synthetic `network` volume reports as its `fs_type`, and what a mapped share's row
@@ -118,11 +118,11 @@ pub(crate) fn list_locations() -> Vec<LocationInfo> {
         .map(|favorite| favorite_location(favorite, &drives, |path| path.exists()))
         .collect();
     let system_root = system_drive_root();
-    if !drives.iter().any(|drive| drive.id == DEFAULT_VOLUME_ID) {
+    if !drives.iter().any(|drive| drive.id.as_str() == DEFAULT_VOLUME_ID) {
         // Windows always lists its system drive; a sweep that came back without it (a
         // refused call) still publishes the volume the default pane is on.
         locations.push(row(
-            DEFAULT_VOLUME_ID,
+            root_volume_id(),
             &system_root,
             crate::volumes::os_mount_path(&system_root),
             LocationCategory::MainVolume,
@@ -151,7 +151,7 @@ pub(crate) fn root_volume() -> Arc<dyn Volume> {
 
 /// A switcher row for one drive, folder mount, or share.
 fn drive_row(drive: &WindowsDrive) -> LocationInfo {
-    let category = if drive.id == DEFAULT_VOLUME_ID {
+    let category = if drive.id.as_str() == DEFAULT_VOLUME_ID {
         LocationCategory::MainVolume
     } else if drive.kind == WindowsDriveKind::Network {
         LocationCategory::Network
@@ -173,7 +173,12 @@ fn drive_row(drive: &WindowsDrive) -> LocationInfo {
         // (`eject_target`), so a row can't offer an eject the eject then refuses.
         is_ejectable: storage::route_of(drive).is_some(),
         supports_trash: has_recycle_bin(drive),
-        ..row(&drive.id, &drive.display_name(), Path::new(&drive.root), category)
+        ..row(
+            drive.id.clone(),
+            &drive.display_name(),
+            Path::new(&drive.root),
+            category,
+        )
     }
 }
 
@@ -207,7 +212,6 @@ fn favorite_location(
     };
     let on_disk = on_disk(&favorite.path, probe, exists);
     LocationInfo {
-        id: format!("fav-{}", favorite.id),
         name: favorite.name,
         path: favorite.path,
         fs_type: drive.and_then(|drive| match drive.kind {
@@ -216,13 +220,18 @@ fn favorite_location(
         }),
         supports_trash: drive.is_some_and(has_recycle_bin),
         favorite_target: Some(FavoriteTarget::discovered(favorite.volume, on_disk)),
-        ..row("", "", Path::new(""), LocationCategory::Favorite)
+        ..row(
+            favorite_volume_id(&favorite.id),
+            "",
+            Path::new(""),
+            LocationCategory::Favorite,
+        )
     }
 }
 
-fn row(id: &str, name: &str, path: &Path, category: LocationCategory) -> LocationInfo {
+fn row(id: VolumeId, name: &str, path: &Path, category: LocationCategory) -> LocationInfo {
     LocationInfo {
-        id: id.to_string(),
+        id,
         name: name.to_string(),
         path: app_spelling(&path.to_string_lossy(), PathFlavor::Windows),
         category,
@@ -264,7 +273,7 @@ pub(crate) struct EjectTarget {
     /// then answers it isn't possible).
     pub(crate) key: Option<device_tree::UnitKey>,
     /// Every volume the request takes down, as `(volume id, app root)`, the one asked about first.
-    pub(crate) unit: Vec<(String, String)>,
+    pub(crate) unit: Vec<(VolumeId, String)>,
     /// Whether the unit's volume opens for writing to be locked (a VHD), ❌ not read-only (an ISO).
     pub(crate) locks_for_writing: bool,
 }
@@ -329,7 +338,7 @@ pub(crate) fn network_mount_under(_path: &Path) -> Option<NetworkMount> {
 pub(crate) fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = manager.get(vol.id.as_str()) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -350,6 +359,12 @@ pub(crate) fn smb_mounts() -> Option<Vec<(String, SmbMountInfo)>> {
     Some(Vec::new())
 }
 
+/// Nothing comes late: the mount table lists every share.
+pub(crate) fn once_late_shares_are_known(_pass: impl FnOnce() + Send + 'static) {}
+
+/// Every unmount has its own event, which takes the volume with it.
+pub(crate) fn let_go_if_unmounted(_mount_path: &str) {}
+
 /// Every volume root as `(mount point, source, fs type)`: a share's source is its UNC root,
 /// a local volume's its own root.
 pub(crate) fn mount_rows() -> Option<Vec<(String, String, String)>> {
@@ -368,7 +383,7 @@ pub(crate) fn registrable_mount_roots() -> Option<Vec<String>> {
     Some(
         fresh_drive_table()
             .iter()
-            .filter(|drive| drive.id != DEFAULT_VOLUME_ID)
+            .filter(|drive| drive.id.as_str() != DEFAULT_VOLUME_ID)
             .map(|drive| drive.root.clone())
             .collect(),
     )
@@ -393,19 +408,19 @@ fn source_of(drive: &WindowsDrive) -> String {
 
 /// The id of the volume at `mount_path`: its drive table row's, else for a root the table
 /// doesn't list (a share nobody mapped) the ladder's answer from the path alone.
-pub(crate) fn volume_id_for_mount(mount_path: &str) -> String {
+pub(crate) fn volume_id_for_mount(mount_path: &str) -> VolumeId {
     match drive_for(mount_path) {
         Some(drive) => drive.id,
         None => path_grammar::native_to_app(mount_path, PathFlavor::Windows)
             .and_then(|app| path_grammar::root_of(&app, PathFlavor::Windows))
-            .map_or_else(|| DEFAULT_VOLUME_ID.to_string(), |root| path_volume_id(&root)),
+            .map_or_else(root_volume_id, |root| path_volume_id(&root)),
     }
 }
 
 /// The id of the volume a path lies on, from the drive table (cached, so no syscall in the
 /// common case): `root` on the system drive, a drive's GUID id elsewhere, a share's `smb-` id
 /// under either spelling.
-pub(crate) fn local_volume_id_for_path(path: &str) -> String {
+pub(crate) fn local_volume_id_for_path(path: &str) -> VolumeId {
     volume_id_for_mount(path)
 }
 
@@ -435,7 +450,7 @@ mod tests {
     #[test]
     fn a_row_publishes_the_app_path() {
         let desktop = row(
-            "fav-desktop",
+            favorite_volume_id("desktop"),
             "Desktop",
             Path::new(r"C:\Users\test_user_1\Desktop"),
             LocationCategory::Favorite,
@@ -452,11 +467,11 @@ mod tests {
             format!(r"\\?\{}", system.replace('/', "\\")),
         ] {
             let volume = resolve_path_volume_fast(&path).unwrap_or_else(|| panic!("no volume for {path}"));
-            assert_eq!(volume.id, DEFAULT_VOLUME_ID, "{path}");
+            assert_eq!(volume.id, root_volume_id(), "{path}");
             assert_eq!(volume.path, system, "{path}");
             assert_eq!(volume.category, LocationCategory::MainVolume, "{path}");
         }
-        assert_eq!(local_volume_id_for_path(&format!("{system}Users")), DEFAULT_VOLUME_ID);
+        assert_eq!(local_volume_id_for_path(&format!("{system}Users")), root_volume_id());
     }
 
     #[test]
@@ -489,7 +504,7 @@ mod tests {
     fn local(id: &str, root: &str) -> WindowsDrive {
         WindowsDrive {
             root: root.to_string(),
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             kind: WindowsDriveKind::Removable,
             label: None,
             share_root: None,
@@ -527,7 +542,7 @@ mod tests {
             drive("vol-test-d", "D:/", WindowsDriveKind::Fixed),
         ];
         let row = favorite_location(favorite("9f1c", "Desktop", "D:/test_redir/Desktop"), &drives, |_| true);
-        assert_eq!(row.id, "fav-9f1c");
+        assert_eq!(row.id.as_str(), "fav-9f1c");
         assert_eq!(row.name, "Desktop");
         assert_eq!(row.path, "D:/test_redir/Desktop");
         assert_eq!(row.category, LocationCategory::Favorite);
@@ -576,7 +591,7 @@ mod tests {
             "vol-g" => Some(device_tree::UnitKey::Device(9)),
             _ => None,
         };
-        let ids = |unit: Vec<WindowsDrive>| unit.into_iter().map(|d| d.id).collect::<Vec<_>>();
+        let ids = |unit: Vec<WindowsDrive>| unit.into_iter().map(|d| d.id.to_string()).collect::<Vec<_>>();
         assert_eq!(ids(unit_members(&e, &drives, key_of, Some(stick))), ["vol-e", "vol-f"]);
         assert_eq!(ids(unit_members(&f, &drives, key_of, Some(stick))), ["vol-f", "vol-e"]);
         assert_eq!(

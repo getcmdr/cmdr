@@ -16,6 +16,7 @@ import {
   guestServerIp,
   setupSmb,
   teardownSmb,
+  unmountGuestShareFrom,
   smbGuestCommands,
   smbWriteFile,
   SMB_E2E_SUITE_DIR,
@@ -114,8 +115,7 @@ describeSmb('Attributes column on an SMB share', () => {
           `window.__TAURI_INTERNALS__.invoke('forget_saved_smb_host', { id: ${JSON.stringify(added.host.id)} })`,
         )
         .catch(() => {})
-      // ❌ No `unmountGuestShareFrom` here: Cmdr doesn't notice a GVFS unmount from outside (#348), so the next spec to open
-      // this share (`smb.spec.ts`'s by-IP test) would land on the dead mount and bounce back to the share list.
+      unmountGuestShareFrom(address)
     }
   })
 })

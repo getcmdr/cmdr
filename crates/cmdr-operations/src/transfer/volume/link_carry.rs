@@ -24,11 +24,16 @@ use futures_util::stream;
 use tokio::sync::OnceCell;
 
 use super::super::super::state::{ScanResult, WriteOperationState};
+use super::super::super::types::WriteOperationError;
 use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
-use super::listed_name::ListedName;
+use super::super::volume_outage::through_outages;
+use super::listed_name::{ListedName, listed_path};
+use super::transfer_error::{AtPath, FailureCause, PathRole, PathedVolumeError};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::link_walk::{Descending, RootLinks, descend_into, walk_root};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// How many selected sources the preflight reads a link target from at once.
 const SELECTED_READS_AT_ONCE: usize = 16;
@@ -157,6 +162,29 @@ impl LinkCarry {
                 .any(|link| link.as_deref().is_none_or(|link| !counted_as_links.contains(link)))
     }
 
+    /// What `link` would come to. `Err` when that can't be told: the copy would stop on it.
+    async fn lands_as(
+        &self,
+        state: &Arc<WriteOperationState>,
+        source_volume: &Arc<dyn Volume>,
+        dest_volume: &Arc<dyn Volume>,
+        link: &AppPath,
+    ) -> Result<LandsAs, PathedVolumeError> {
+        let Err(failure) = opens(state, source_volume, link).await else {
+            return Ok(LandsAs::Something);
+        };
+        if let Ok(Some(_)) = self.target_of_listed(state, source_volume, dest_volume, link).await {
+            return Ok(LandsAs::Something);
+        }
+        match failure.error {
+            VolumeError::NotFound(_) => Ok(LandsAs::Nothing(SkipReason::BrokenLink)),
+            VolumeError::NoContent(_) => Ok(LandsAs::Nothing(SkipReason::NoContent)),
+            // A link to a folder opens as no file on any backend: it lands as the folder.
+            _ if source_volume.list_directory(link, None).await.is_ok() => Ok(LandsAs::Folder),
+            _ => Err(failure),
+        }
+    }
+
     async fn destination_holds_links(&self, state: &Arc<WriteOperationState>, dest_volume: &Arc<dyn Volume>) -> bool {
         let Some(dest_root) = &self.dest_root else {
             return false;
@@ -166,6 +194,138 @@ impl LinkCarry {
             .get_or_init(|| prove_it_holds_links(state, dest_volume, dest_root))
             .await
     }
+}
+
+/// What a link comes to in a copy ([`LinkCarry::lands_as`]).
+enum LandsAs {
+    /// The link itself, or the file it leads to.
+    Something,
+    /// The folder it leads to, with whatever of that lands.
+    Folder,
+    /// Nothing: the copy leaves it out for this reason.
+    Nothing(SkipReason),
+}
+
+/// The skip for a source `link` whose target is gone, which `refused_item.rs::no_content_reason`
+/// reads as `BrokenLink`; `text` names it.
+pub(super) fn leads_nowhere(link: &AppPath, text: String) -> PathedVolumeError {
+    let mut skip = PathedVolumeError::new(PathRole::Source, link, VolumeError::NoContent(text));
+    skip.cause = Some(Box::new(FailureCause::LeadsNowhere));
+    skip
+}
+
+/// Why a copy of `source` into `dest_folder` would land nothing at all, or `None` when
+/// something would arrive: `source` is a link whose target is gone (and the destination
+/// can't hold the link itself), or a folder holding at least one link the copy leaves out
+/// and no file. An empty folder is something to land.
+///
+/// It goes where the copy's walk goes, by the same rule (`cmdr_fs::volume::link_walk`): into
+/// a folder a link leads to, and ❌ never into a link back up its own path, which the copy
+/// leaves out. A walk that went there would find a file the copy won't land, and the old entry
+/// would go for nothing.
+///
+/// For a caller about to clear the destination FOR that copy (a synchronize run's
+/// type replacement), before anything goes. So a file, link, or folder that can't be
+/// READ is the `Err` the copy would stop on, met while the old entry still stands. A
+/// walk ends at the first file or link that lands (nothing after it is opened), and a stopped operation answers `None`: its
+/// caller checks for that before it clears anything.
+pub(crate) async fn copy_would_land_nothing(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_folder: &AppPath,
+) -> Result<Option<SkipReason>, WriteOperationError> {
+    nothing_to_land(state, source_volume, source, dest_volume, dest_folder)
+        .await
+        .map_err(PathedVolumeError::into_write_error)
+}
+
+/// Opens `file` for reading and lets it go again: whether a copy could start on it.
+async fn opens(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    file: &AppPath,
+) -> Result<(), PathedVolumeError> {
+    through_outages(state, &[source_volume], || async {
+        source_volume.open_read_stream(file).await.map(drop).at_source(file)
+    })
+    .await
+}
+
+/// [`copy_would_land_nothing`], naming what couldn't be read.
+async fn nothing_to_land(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_folder: &AppPath,
+) -> Result<Option<SkipReason>, PathedVolumeError> {
+    // Selects nothing: each link is asked about where the walk meets it.
+    let links = LinkCarry::for_copy(state, source_volume, &[], dest_volume, dest_folder).await;
+    let kind = through_outages(state, &[source_volume], || async {
+        source_volume.entry_kind(source).await.at_source(source)
+    })
+    .await?;
+    let mut pending = match kind {
+        EntryKind::File => return opens(state, source_volume, source).await.map(|()| None),
+        EntryKind::Symlink => match links.lands_as(state, source_volume, dest_volume, source).await? {
+            LandsAs::Something => return Ok(None),
+            LandsAs::Nothing(reason) => return Ok(Some(reason)),
+            LandsAs::Folder => vec![(source.to_owned(), walk_root(&**source_volume, source).await)],
+        },
+        EntryKind::Directory => vec![(source.to_owned(), walk_root(&**source_volume, source).await)],
+    };
+    let mut root_links = RootLinks::default();
+    let mut why = None;
+    while let Some((folder, here)) = pending.pop() {
+        if state.stop_or_park_async().await {
+            return Ok(None);
+        }
+        let entries = through_outages(state, &[source_volume], || async {
+            source_volume
+                .list_directory_as_source(&folder)
+                .await
+                .at_source(&*folder)
+        })
+        .await?;
+        for entry in &entries {
+            let path = listed_path(entry).at_source(&*folder)?;
+            let is_folder = if entry.is_symlink {
+                match links.lands_as(state, source_volume, dest_volume, &path).await? {
+                    LandsAs::Something => return Ok(None),
+                    LandsAs::Nothing(reason) => {
+                        why = why.or(Some(reason));
+                        continue;
+                    }
+                    LandsAs::Folder => true,
+                }
+            } else {
+                entry.is_directory
+            };
+            if is_folder {
+                let volume = &**source_volume;
+                match descend_into(
+                    volume,
+                    &path,
+                    entry.is_symlink,
+                    entry.node_id,
+                    &here,
+                    source,
+                    &mut root_links,
+                )
+                .await
+                .at_source(&*path)?
+                {
+                    Descending::Into(at) => pending.push((path.into_owned(), at)),
+                    Descending::LoopsBack => why = why.or(Some(SkipReason::NoContent)),
+                }
+            } else if !state.os_junk.leaves_out_str(&entry.name.wire(), false) {
+                return opens(state, source_volume, &path).await.map(|()| None);
+            }
+        }
+    }
+    Ok(why)
 }
 
 /// Makes one link in `folder` on a tracked temp and takes it away again, so a

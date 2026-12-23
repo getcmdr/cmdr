@@ -51,6 +51,7 @@ impl Journal {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some("v".into()),
                 dest_volume_id: None,
@@ -214,6 +215,7 @@ pub(super) fn item(
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 

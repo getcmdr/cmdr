@@ -8,10 +8,10 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
 - `operation-log-trigger.svelte.ts`: the reactive state and the open/close seam, modeled on the What's-new trigger
   (`$state` needs a `.svelte.ts` file, and `routes/(main)/+page.svelte` mounts the dialog against
   `operationLogState.open`). Reads the newest 50 on open, appends 50 per "Load more", and exposes
-  `markOperationRollingBack` and `refreshOperation` (one header, re-read in place). A failed append keeps `hasMore`, so
-  Load more stays up as the retry rather than making the list read as the whole history. Decision/Why an array plus
-  offset paging and not a windowed source: the journal has no cheap total, and windowing over offset pages buys nothing
-  at 50 per page.
+  `markOperationRollingBack` and `catchUp` (the listed rows kept true, § "Caching and staleness"). A failed append keeps
+  `hasMore`, so Load more stays up as the retry rather than making the list read as the whole history. Decision/Why an
+  array plus offset paging and not a windowed source: the journal has no cheap total, and windowing over offset pages
+  buys nothing at 50 per page.
 - `OperationLogDialog.svelte`: the shell. Holds the list cursor (by `opId`, so the list can refresh under it), one tree
   source, the action bar (`ModalDialog`'s footer: "N of M selected", `RollbackControls`, Close, the rollback button),
   the pending rollback question, and per-operation refusals.
@@ -39,8 +39,7 @@ Depth behind `CLAUDE.md`. The durable journal, its schema, and the rollback engi
   "comes back with its folder", why a folder won't unfold, the other end), the route line, and the blank notices.
 - `operation-tree-test-fixtures.ts`: rows and windows in the wire shape, for the component and source tests.
 - `RollbackControls.svelte`: the Pause / Resume and Cancel the action bar carries while the shown operation's reversal
-  runs, binding a session to that operation's `inverseOpId`, and reporting the reversal's end (`onEnded`) so the dialog
-  re-reads the header and the tree.
+  runs, binding a session to that operation's `inverseOpId`.
 - `rollback-refusal.ts`: `RollbackRefusalFailure` / `throwRollbackRefusal` / `asRollbackRefusal`, the three-line
   `TypedFailure` family (`#lib/ipc/typed-failure.ts` is the pattern).
 - `recording.ts`: `isOperationLogRecording()`, the one check every right-after-the-operation Undo makes before offering
@@ -74,6 +73,10 @@ The mockup's map, every key a fixed registry command in `Main window/Operation l
 (`#lib/commands/sources/operation-log.ts`, so Settings and the Help window list them) read through
 `eventMatchesCommand`, beside the two pure cursor modules:
 
+- **Opening** puts focus on the list once the first page lands with operations in it, so the arrows work without a Tab.
+  It happens once, and only while focus still rests where `ModalDialog` parked it (or hasn't reached a dialog yet): a
+  control someone moved to during a slow load keeps it. With no list to focus (empty, or the read didn't work), focus
+  stays on the overlay, where Escape works.
 - **The list**: ↑ ↓ Home End PgUp PgDn are the grid's own (`list-cursor.ts`), the cursor IS the pick. → and Enter
   (`operationLog.goToItems`) focus the tree. A tree with no rows yet (settling, loading, backfilling) remembers the ask
   for that operation (`treeFocusFor`) and takes focus when its rows arrive; moving the list cursor drops it.
@@ -237,6 +240,14 @@ phrase covers both an item someone left unchecked and one a cancelled pass never
 same way (a `done` row still awaiting reversal), so one honest phrase beats a guess. ❌ Don't reword either into a
 promise that the rest will come back.
 
+**When nothing came back, the dialog says that instead.** A pass that skipped every item also lands on
+`partiallyRolledBack`, which keeps the explanation on screen and admits another try, but nothing was "partly" rolled
+back. The row's `nothingRolledBack` (journal truth, `crates/cmdr-operation-log/src/store/brought_back.rs`) makes the
+badge "Nothing rolled back" and the press a fresh "Roll back" rather than "the rest"; the counted notice says what was
+skipped, as ever. A pass that kept every file but swept an empty folder away did change something, so it stays "Partly
+rolled back". ❌ Never word the state without it: the label functions take both (`RollbackStanding`). The badge avoids
+"Couldn't roll back", one word away from the permanent "Can't roll back".
+
 ### Decision: the confirmation is worded by the inverse, not by the operation
 
 `RollbackConfirmDialog` takes a `RollbackConfirmVariant` (`#lib/file-operations/reversal-wording.ts`), and
@@ -336,20 +347,32 @@ Two copy constraints that outlive any wording pass:
 ## Caching and staleness
 
 The tree is read per window and never cached past the operation it shows: picking another operation starts fresh. The
-operation HEADERS drift (a rollback anywhere changes `rollbackState`). Two things keep them honest while the dialog is
-open, and nothing polls:
+operation HEADERS drift: an operation ends, a rollback starts or ends anywhere. While the dialog is open,
+`operation-log-trigger.svelte.ts` listens to `operations-changed`, the snapshot of what the queue holds, and brings the
+listed rows up to it (`catchUp`). Nothing polls, and no event was added:
 
-- **The local flip in step 4**, when this dialog starts a reversal.
-- **A re-read when the shown operation's reversal ends.** `RollbackControls` fires `onEnded` once, off the same session
-  readings that take its buttons away (`settled`, `leftRegistry`, or a `done` status; a session seeded as gone counts,
-  since the journal read on open is then behind). The dialog calls `refreshOperation`, which reads the header alone
-  (`getOperationLogDetail(id, 0, 0)`) and swaps it in, and re-reads the tree. That's safe on the signal because
-  `execute_rollback` writes the final `rollback_state` over the writer's synchronous reply channel before `on_settled`
-  drops the reversal from the registry.
+- **A row that waits on an operation the queue no longer holds is read again**, its header alone
+  (`getOperationLogDetail(id, 0, 0)`). A queued or running row waits on itself, a rolling-back one on its reversal. One
+  read is enough, because the backend journals every ending before the queue lets go
+  (`crates/cmdr-operations/src/journal_before_queue_tests.rs`). A retained failure counts as gone, though it's listed.
+- **A reversal started elsewhere** (an agent's, the queue's) names no operation in the snapshot, so its first sight
+  reads the listed rows once more, which finds the one that's rolling back. While it waits in the queue the journal has
+  no row for it, so `inverseOpId` is `null` and the row is read again at each event until it runs.
+- **A row keeps the reversal it names** until a read names a live one (`adopt`): the journal names a reversal only once
+  it runs, so a read while it waits finds none, or an earlier try's, and the undo someone just asked for would lose its
+  Cancel exactly while it's still free to stop.
+- **The flip in step 4** runs a pass too: a quick reversal can be over, event and all, before its dispatch answers. So
+  do the first page and "Load more", for what ended during the read; the dialog subscribes before it reads.
+- **One pass at a time** (`createCoalesced`), or a slow older answer could land over a newer one.
 
-What still drifts until it's picked: a reversal of an operation the cursor isn't on (its controls mount, seed as gone,
-and re-read the moment it's picked) and one started ELSEWHERE while the dialog is open. A subscription to every header
-change would close both; it was judged not worth a feed on a rarely open dialog.
+The list keeps its length and order, so the cursor and the scroll stay put; operations that start meanwhile wait for the
+next open. The dialog watches the shown row's two states and its reversal's id (a retry can begin and end between two
+reads, leaving the same state over other outcomes) and re-reads its tree when any moves; an ending drops the picks,
+which described a state that's gone. `RollbackControls` only follows the live reversal and reports nothing back.
+
+What can still be missed: a reversal started elsewhere that is over so quickly that the backend's registration snapshot
+is dropped as stale (`crates/cmdr-operations/src/manager.rs`, `emit_changed`). The row then says "Can roll back" until
+the next open, and a press on it is refused with the reason.
 
 **Rollbacks are never listed.** A rollback is not itself undoable (`crates/cmdr-operation-log/DETAILS.md`), so the
 backend leaves inverse operations out of the list and search; the original's `inverseOpId` still names its running

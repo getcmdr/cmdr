@@ -51,6 +51,7 @@
  * need no reactivity. Don't convert them to `$state`.
  */
 
+import { isReversalPhase } from '../progress-readout'
 import {
   getOperationLogDetail,
   releaseTransferTree,
@@ -151,6 +152,8 @@ function completionPayload(event: WriteCompleteEvent): TransferCompletePayload {
     durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
     alreadyGone: event.alreadyGone ?? null,
     attributeSkips: event.attributeSkips ?? null,
+    leftOut: event.leftOut ?? null,
+    skipReasons: event.skipReasons ?? [],
   }
 }
 
@@ -300,7 +303,8 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
 
   /** A rollback is under way whichever surface asked for it: this view's own
    *  in-flight command, or the backend reporting the phase. */
-  const isRollingBack = (): boolean => (bound.current?.rollingBack ?? false) || bound.current?.phase === 'rolling_back'
+  const isRollingBack = (): boolean =>
+    (bound.current?.rollingBack ?? false) || isReversalPhase(bound.current?.phase ?? null)
 
   /** How many files the backend has told us about, for a close-out that has to
    *  report a number before the operation finished saying. */
@@ -445,7 +449,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
     const pending = pendingCancelAck
     if (pending === null) return
     pendingCancelAck = null
-    raiseCancelRollbackToast(pending.event.rollback, pending.event.operationType)
+    raiseCancelRollbackToast(pending.event)
     close(() => {
       config.onCancelled(pending.event.filesProcessed)
     }, false)
@@ -566,7 +570,7 @@ export function createTransferProgressState(config: TransferProgressStateConfig)
         // cancelled event, and both the started and the adopted arms reach this
         // one place. Raised before the close so the summary is already up when
         // the dialog gets out of the way.
-        raiseCancelRollbackToast(event.rollback, event.operationType)
+        raiseCancelRollbackToast(event)
         close(() => {
           config.onCancelled(event.filesProcessed)
         })

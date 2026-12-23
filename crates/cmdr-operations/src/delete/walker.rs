@@ -1,7 +1,7 @@
 //! The local-FS delete: a depth-first scan, then `fs::remove_*` per entry.
 //! The volume-aware twin is `volume_walker.rs`.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -50,6 +50,7 @@ fn remove_one_leaf(
             path,
             None,
             Some(progress_bytes as i64),
+            None,
             None,
             false,
             cmdr_operation_log::types::ItemOutcome::Done,
@@ -105,6 +106,15 @@ pub(crate) fn delete_files_with_progress_inner(
     } else {
         scan_sources(sources, None, state, events, operation_id, WriteOperationType::Delete)?
     };
+
+    // A link back up its own path can't go: the mount calls it the folder it
+    // leads to, and that one isn't empty. Refused whole, before anything is
+    // removed, ❌ never a delete that reports itself done with the folder still there.
+    if let Some(link) = scan_result.loops_left_out.first() {
+        return Err(WriteOperationError::SymlinkLoop {
+            path: crate::wire_paths::engine_text(link),
+        });
+    }
 
     // Handle dry-run mode (delete has no conflicts)
     if config.dry_run {
@@ -294,6 +304,8 @@ pub(crate) fn delete_files_with_progress_inner(
         locked_kept: None,
         already_gone: None,
         attribute_skips: None,
+        left_out: None,
+        skip_reasons: Vec::new(),
     });
 
     Ok(())

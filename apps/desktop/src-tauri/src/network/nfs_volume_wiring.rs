@@ -19,7 +19,7 @@ use std::path::Path;
 use std::pin::Pin;
 use std::sync::Arc;
 
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 use cmdr_nfs::{NfsConnectError, NfsConnectionParams, NfsVolume};
 use tokio_util::sync::CancellationToken;
 
@@ -37,7 +37,7 @@ pub enum NfsConnection {
     /// A live volume, registered under `volume_id`: the RESOLVED export's id.
     Connected {
         /// The id every listing and tab is filed under.
-        volume_id: String,
+        volume_id: VolumeId,
     },
     /// The server has no export by that path.
     ExportNotFound,
@@ -136,7 +136,7 @@ pub fn cancel_connect(attempt_id: &str) -> bool {
 
 /// Calls off every connect dialing `place`, for a move that took it to a new
 /// address (`server_move.rs`). Answers how many were running.
-pub fn cancel_dials_to(place: &str) -> usize {
+pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
@@ -283,7 +283,7 @@ pub(crate) async fn save_without_connecting_with(
     // Typed rather than a guess at the id's shape: only this backend's volume
     // has an identity to compare.
     let connected = manager
-        .get(&volume_id)
+        .get(volume_id.as_str())
         .and_then(|live| Some((backend.params_of(&*live)?, live)));
     let Some((live_params, live)) = connected else {
         // Not connected: the store is the only copy, and the next connect dials it.
@@ -292,7 +292,7 @@ pub(crate) async fn save_without_connecting_with(
         return SavedServerOutcome::Saved;
     };
     let label = nfs_known_places::place_label_named(&server_name_for(display_name, &place), &place);
-    let saved_start_folder = nfs_known_places::find(&volume_id).and_then(|saved| saved.start_folder);
+    let saved_start_folder = nfs_known_places::find(volume_id.as_str()).and_then(|saved| saved.start_folder);
     let connected_place = |live: Arc<dyn Volume>| ConnectedPlace {
         volume_id: volume_id.clone(),
         live,

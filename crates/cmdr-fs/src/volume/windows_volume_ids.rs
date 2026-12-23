@@ -4,7 +4,7 @@
 //!
 //! A volume's id is the disk's identity and its root is only its address:
 //!
-//! 1. The system drive is `root` ([`DEFAULT_VOLUME_ID`]), whatever its GUID.
+//! 1. The system drive is `root` ([`DEFAULT_VOLUME_ID`](super::DEFAULT_VOLUME_ID)), whatever its GUID.
 //! 2. A mapped network drive (`Z:`) and the share's own UNC root (`//server/share/`) key on
 //!    `(server, port, share)` through [`smb_volume_id`](super::smb_volume_id), so they and Cmdr's direct SMB
 //!    connection to the share are ONE volume, as an OS mount and the direct backend are on
@@ -17,8 +17,7 @@
 //! 4. Anything else (a `subst` drive, whose `GetVolumeNameForVolumeMountPointW` fails with
 //!    `ERROR_INVALID_PARAMETER`) keys on its root path through [`path_volume_id`].
 
-use super::DEFAULT_VOLUME_ID;
-use super::ids::{local_volume_id, path_volume_id, smb_folder_volume_id};
+use super::ids::{VolumeId, local_volume_id, path_volume_id, root_volume_id, smb_folder_volume_id};
 
 /// The port Windows' SMB redirector reaches every mapped drive and UNC share on.
 pub const WINDOWS_SMB_PORT: u16 = 445;
@@ -45,9 +44,9 @@ pub enum WindowsVolumeIdentity {
 /// The volume id for the drive, folder mount, or share at the app root `root` (`D:/`,
 /// `C:/mnt/data`, `//server/share/`), following the ladder in the module docs.
 /// `system_root` is the system drive's app root (`C:/`).
-pub fn windows_volume_id(root: &str, identity: &WindowsVolumeIdentity, system_root: &str) -> String {
+pub fn windows_volume_id(root: &str, identity: &WindowsVolumeIdentity, system_root: &str) -> VolumeId {
     if same_root(root, system_root) {
-        return DEFAULT_VOLUME_ID.to_string();
+        return root_volume_id();
     }
     match identity {
         WindowsVolumeIdentity::Share { unc } => match unc_target(unc) {
@@ -247,7 +246,7 @@ pub struct WindowsDrive {
     /// Its app root: `D:/`, a folder mount's `C:/mnt/data`, or a share's `//server/share/`.
     pub root: String,
     /// Its volume id.
-    pub id: String,
+    pub id: VolumeId,
     /// What it is.
     pub kind: WindowsDriveKind,
     /// The volume label (`build`), or for a share its name; `None` when it has none.

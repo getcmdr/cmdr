@@ -1,6 +1,7 @@
 //! How to reach one NFS export, and how to reach it again.
 
 use crate::proto::rpc::MAX_GIDS;
+use cmdr_fs::volume::VolumeId;
 
 /// The port an NFS server listens on when nothing says otherwise, and the port
 /// a volume id and an app path carry when the address named none.
@@ -161,7 +162,7 @@ impl NfsConnectionParams {
     }
 
     /// The id this place registers under (`cmdr_fs::volume::nfs_volume_id`).
-    pub fn volume_id(&self) -> String {
+    pub fn volume_id(&self) -> VolumeId {
         cmdr_fs::volume::nfs_volume_id(&self.server.host, self.server.identity_port(), &self.export)
     }
 

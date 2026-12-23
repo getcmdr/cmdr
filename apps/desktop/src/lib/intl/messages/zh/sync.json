@@ -525,7 +525,7 @@
   },
   "sync.guard.tooManyRemovals": "这会删除{side, select, left {左侧} other {右侧}}已比较的 {totalText} 个项目中的 {removingText} 个，超过了 {limitText}% 的上限。请更改计划，或者在“设置”中提高上限。",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {左侧} other {右侧}}文件夹是空的，用它做镜像会删除另一侧的所有内容。请确认连接的是正确的驱动器。",
   "@sync.guard.emptySideWouldMirror": {

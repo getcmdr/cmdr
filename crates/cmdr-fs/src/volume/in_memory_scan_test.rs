@@ -30,7 +30,7 @@ async fn test_scan_for_copy_empty_directory() {
 
     let result = volume.scan_for_copy(app_path!("/empty")).await.unwrap();
     assert_eq!(result.file_count, 0);
-    assert_eq!(result.dir_count, 0);
+    assert_eq!(result.dir_count, 1, "the scanned folder itself");
     assert_eq!(result.total_bytes, 0);
 }
 
@@ -49,7 +49,7 @@ async fn test_scan_for_copy_directory_with_files() {
 
     let result = volume.scan_for_copy(app_path!("/docs")).await.unwrap();
     assert_eq!(result.file_count, 2);
-    assert_eq!(result.dir_count, 0);
+    assert_eq!(result.dir_count, 1, "the scanned folder itself");
     assert_eq!(result.total_bytes, 17); // 7 + 10
 }
 
@@ -71,7 +71,7 @@ async fn test_scan_for_copy_nested_directory_tree() {
 
     let result = volume.scan_for_copy(app_path!("/root")).await.unwrap();
     assert_eq!(result.file_count, 3);
-    assert_eq!(result.dir_count, 2); // sub + deep (root not counted)
+    assert_eq!(result.dir_count, 3, "the scanned folder, sub, and deep");
     assert_eq!(result.total_bytes, 9); // 3 + 5 + 1
 }
 
@@ -119,7 +119,7 @@ async fn test_scan_for_copy_batch_mixed_files_and_dirs() {
     ];
     let result = volume.scan_for_copy_batch(&paths).await.unwrap();
     assert_eq!(result.aggregate.file_count, 2); // readme.txt + deep.txt
-    assert_eq!(result.aggregate.dir_count, 0); // subdir's children don't include extra dirs
+    assert_eq!(result.aggregate.dir_count, 1, "the selected subdir");
     assert_eq!(result.aggregate.total_bytes, 55); // 5 + 50
     assert_eq!(result.per_path.len(), 2);
     // The file entry should report top_level_is_directory=false; the dir one true.

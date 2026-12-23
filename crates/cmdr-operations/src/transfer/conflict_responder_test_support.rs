@@ -43,7 +43,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 /// pattern of a `CollectorEventSink` plus a separately-spawned polling responder
 /// task. Because it answers synchronously inside `emit_conflict` (the sender is
 /// already stored by then), there is no task to abort and no polling window.
-pub(super) struct ConflictResponderSink {
+pub(crate) struct ConflictResponderSink {
     pub inner: CollectorEventSink,
     state: Arc<WriteOperationState>,
     answer: Answer,
@@ -70,7 +70,7 @@ enum Answer {
 
 impl ConflictResponderSink {
     /// Answers every prompt with `resolution` / `apply_to_all`.
-    pub(super) fn new(state: &Arc<WriteOperationState>, resolution: ConflictResolution, apply_to_all: bool) -> Self {
+    pub(crate) fn new(state: &Arc<WriteOperationState>, resolution: ConflictResolution, apply_to_all: bool) -> Self {
         Self {
             inner: CollectorEventSink::new(),
             state: Arc::clone(state),
@@ -84,7 +84,7 @@ impl ConflictResponderSink {
 
     /// Refuses every prompt by cancelling `operation_id` on `engine` (without
     /// rollback), the way a person pressing Cancel on the conflict dialog does.
-    pub(super) fn cancelling(engine: &Operations, state: &Arc<WriteOperationState>, operation_id: &str) -> Self {
+    pub(crate) fn cancelling(engine: &Operations, state: &Arc<WriteOperationState>, operation_id: &str) -> Self {
         Self {
             inner: CollectorEventSink::new(),
             state: Arc::clone(state),
@@ -97,7 +97,7 @@ impl ConflictResponderSink {
     }
 
     /// Runs `probe` as each prompt arrives, before it's answered.
-    pub(super) fn on_prompt(mut self, probe: impl Fn() + Send + Sync + 'static) -> Self {
+    pub(crate) fn on_prompt(mut self, probe: impl Fn() + Send + Sync + 'static) -> Self {
         self.on_prompt = Some(Box::new(probe));
         self
     }
@@ -157,6 +157,9 @@ impl OperationEventSink for ConflictResponderSink {
     fn emit_scan_conflict(&self, _c: ConflictInfo) {}
     fn emit_dry_run_complete(&self, _r: DryRunResult) {}
     fn emit_settled(&self, _e: WriteSettledEvent) {}
+    fn note_source_landed_clean(&self, source: &cmdr_fs::app_path::AppPath) {
+        self.inner.note_source_landed_clean(source);
+    }
 }
 
 /// Waits for the prompt an operation is parked on and hands back its
@@ -169,7 +172,7 @@ impl OperationEventSink for ConflictResponderSink {
 /// re-creating the very confusion the id exists to prevent. The slot is armed
 /// before the event is emitted, so an observed event always has a live sender
 /// behind it.
-pub(super) async fn await_prompted_clash(events: &CollectorEventSink) -> ConflictId {
+pub(crate) async fn await_prompted_clash(events: &CollectorEventSink) -> ConflictId {
     cmdr_fs::testing::wait_until_async(std::time::Duration::from_secs(5), "the conflict prompt", || {
         !events.conflicts.lock_ignore_poison().is_empty()
     })
@@ -189,7 +192,7 @@ pub(super) async fn await_prompted_clash(events: &CollectorEventSink) -> Conflic
 /// emit), so this equals the total emitted conflicts in a pure file-clash merge;
 /// filtering to file-vs-file keeps it honest if a cross-type clash is ever mixed
 /// in.
-pub(super) fn file_conflict_count(events: &CollectorEventSink) -> usize {
+pub(crate) fn file_conflict_count(events: &CollectorEventSink) -> usize {
     events
         .conflicts
         .lock_ignore_poison()
@@ -202,7 +205,7 @@ pub(super) fn file_conflict_count(events: &CollectorEventSink) -> usize {
 /// directories — i.e. a true dir-vs-dir folder-level prompt. This is the
 /// contract the cross-volume COPY merge defends: dir-vs-dir always merges
 /// silently, so this count must be ZERO. Use this from `volume/merge_tests.rs`.
-pub(super) fn folder_conflict_count_both_dirs(events: &CollectorEventSink) -> usize {
+pub(crate) fn folder_conflict_count_both_dirs(events: &CollectorEventSink) -> usize {
     events
         .conflicts
         .lock_ignore_poison()
@@ -215,7 +218,7 @@ pub(super) fn folder_conflict_count_both_dirs(events: &CollectorEventSink) -> us
 /// i.e. any folder-touching prompt (including a file-vs-folder type mismatch).
 /// This is the contract the same-volume RENAME-MERGE defends: a folder merge
 /// must raise ZERO of these. Use this from `volume/rename_merge_tests.rs`.
-pub(super) fn folder_conflict_count_any_dir(events: &CollectorEventSink) -> usize {
+pub(crate) fn folder_conflict_count_any_dir(events: &CollectorEventSink) -> usize {
     events
         .conflicts
         .lock_ignore_poison()

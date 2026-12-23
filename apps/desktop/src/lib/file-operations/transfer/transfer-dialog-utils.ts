@@ -321,6 +321,19 @@ export function splitPathLeaf(path: string): { folder: string; leaf: string } {
 }
 
 /**
+ * The destination box's text without the stray spaces around it. ❗ A trailing space the item's OWN
+ * name ends in stays: `spaced ` and `spaced` are two files, so an untouched box that lost it would
+ * land the item under the other's name, over it with an Overwrite (#1842).
+ */
+export function trimmedTarget(path: string, ownName = ''): string {
+  if (ownName !== ownName.trimEnd()) {
+    const kept = path.trimStart()
+    if (typedSeparators(kept).split('/').at(-1) === ownName) return kept
+  }
+  return path.trim()
+}
+
+/**
  * Split a complete transfer target, resolving relative paths against the source folder.
  * A trailing slash means "into this folder": the item keeps `intoFolderName` (its own name),
  * so a pasted folder path never turns into the item's new name.
@@ -332,7 +345,7 @@ export function resolveTransferFilename(
   intoFolderName?: string,
 ): { parent: string; name: string } | null {
   // On Windows a typed `\` separates too (`C:\Users\`); elsewhere it's a name character.
-  const trimmed = typedSeparators(path.trim())
+  const trimmed = typedSeparators(trimmedTarget(path, intoFolderName))
   const entered = trimmed.endsWith('/') && intoFolderName ? `${trimmed}${intoFolderName}` : trimmed
   const leaf = entered.split('/').at(-1)
   if (!leaf || leaf === '.' || leaf === '..' || entered === '~') return null

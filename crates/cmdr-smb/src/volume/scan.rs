@@ -275,7 +275,7 @@ impl SmbVolume {
                         self.inner
                             .host()
                             .listings()
-                            .authoritative_listing(&self.inner.volume_id, original_parent)
+                            .authoritative_listing(self.inner.volume_id.as_str(), original_parent)
                     });
 
                     let Some(cached_entries) = entries.as_ref() else {

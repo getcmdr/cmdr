@@ -8,7 +8,7 @@
  */
 
 import { isInstantOperation, type OperationRow } from '#lib/file-operations/queue/operations-store.svelte.js'
-import { isIndeterminateProgressPhase } from '#lib/file-operations/progress-readout.js'
+import { isAllWorkDone, isIndeterminateProgressPhase, shownFraction } from '#lib/file-operations/progress-readout.js'
 
 /**
  * How long an operation has to last before the chip appears for the first time.
@@ -50,19 +50,17 @@ export interface ChipOperation {
  * same-volume move renames server-side, so `bytesTotal` is 0 and a bytes bar
  * would sit at zero for the whole operation. The file count is what's actually
  * progressing there. With neither, the bar sits empty rather than dividing by
- * zero.
+ * zero. Like the readout's bars, it stops at 99% while bytes or files are left,
+ * or once the work outgrew the scan's count.
  */
 function barFraction(progress: OperationRow['progress']): number {
   if (!progress) return 0
-  const fraction =
-    progress.bytesTotal > 0
-      ? progress.bytesDone / progress.bytesTotal
-      : progress.filesTotal > 0
-        ? progress.filesDone / progress.filesTotal
-        : 0
-  // A total revised downward mid-operation can overshoot; the bar clamps rather
-  // than overflowing its track.
-  return Math.min(1, Math.max(0, fraction))
+  const allDone = isAllWorkDone(progress)
+  // A total revised downward mid-operation can overshoot; `shownFraction` clamps
+  // rather than letting the bar overflow its track.
+  return progress.bytesTotal > 0
+    ? shownFraction({ done: progress.bytesDone, total: progress.bytesTotal, allDone })
+    : shownFraction({ done: progress.filesDone, total: progress.filesTotal, allDone })
 }
 
 /**

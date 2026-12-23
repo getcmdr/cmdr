@@ -28,14 +28,14 @@ use cmdr_operation_log::rollback::{RollbackReport, execute_rollback, rollback_op
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind};
 
 /// An engine journaling into a temp DB, and the volumes the rollback reaches.
-struct UndoRig {
-    engine: TestOperations,
+pub(super) struct UndoRig {
+    pub(super) engine: TestOperations,
     log: TestOperationLog,
-    vm: FakeVolumes,
+    pub(super) vm: FakeVolumes,
 }
 
 impl UndoRig {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let log = TestOperationLog::new("named-leaf-undo");
         UndoRig {
             engine: TestOperations::journaling_into(&log),
@@ -45,7 +45,7 @@ impl UndoRig {
     }
 
     /// Ask for the reversal the way the app does: the gate decides, then the engine runs.
-    async fn undo(&self, op_id: &str) -> RollbackReport {
+    pub(super) async fn undo(&self, op_id: &str) -> RollbackReport {
         let writer = self.log.writer();
         let plan = rollback_operation(&self.vm, writer, &OperationId::from_wire(op_id), |_plan| Ok(()))
             .expect("the named transfer reverses");

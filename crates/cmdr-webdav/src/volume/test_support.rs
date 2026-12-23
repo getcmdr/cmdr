@@ -9,6 +9,7 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
 use url::Url;
 
+use super::new_file::OverwriteGuards;
 use super::unknown_length::UnknownLengths;
 use super::{WebdavVolume, WebdavVolumeInner};
 use crate::params::WebdavConnectionParams;
@@ -39,12 +40,15 @@ pub(super) fn make_test_volume_with(root: &str, host: VolumeHost) -> WebdavVolum
         ),
         inner: Arc::new_cyclic(|me| WebdavVolumeInner {
             session: HttpSession::new(me, "webdav-test", &host, None, true),
-            volume_id: "webdav-test".to_string(),
+            volume_id: cmdr_fs::testing::test_volume_id("webdav-test"),
             params: std::sync::RwLock::new(params),
             keeps_dates: AtomicBool::new(false),
+            last_sign_in: crate::transport::LastSignIn::default(),
             unknown_lengths: UnknownLengths::new(),
+            overwrite_guards: OverwriteGuards::default(),
             upload_chunk: AtomicU64::new(crate::chunking::CHUNK_SIZE),
             upload_chunk_limit: AtomicU32::new(crate::chunking::MAX_CHUNKS),
+            upload_read_ahead: AtomicU64::new(super::read_ahead::READ_AHEAD),
             host,
         }),
     }

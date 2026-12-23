@@ -83,7 +83,7 @@ export function writeFlatTree(dir: string, tree: FlatTree): void {
   for (const [name, content] of Object.entries(tree)) fs.writeFileSync(path.join(dir, name), content)
 }
 
-/** On both sides of {@link PAIR_LEFT} / {@link PAIR_RIGHT}, the same. Four keep two deletes under the 50 % limit. */
+/** On both sides of {@link PAIR_LEFT} / {@link PAIR_RIGHT}, the same. Four keep two deletes under the 50% limit. */
 const PAIR_SHARED: FlatTree = {
   'alpha.txt': 'test content alpha\n',
   'kilo.txt': 'test content kilo\n',

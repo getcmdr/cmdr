@@ -21,16 +21,12 @@
 //! arithmetic, a malformed part is skipped (never a panic, never an error), and a
 //! name reaches a file only if the kernel would read it as the same name
 //! ([`admissible_name`]). The caller bounds the input itself
-//! ([`MAX_SIDECAR_BYTES`]).
+//! ([`MAX_SIDECAR_BYTES`]), and what comes out is bounded by it ([`Found`]).
 
-#![allow(
-    dead_code,
-    reason = "the compress side, `build` and `worth_keeping`, is wired by the next commit"
-)]
-
+use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
 
-use cmdr_fs::metadata::Xattr;
+use cmdr_fs::metadata::{Xattr, is_download_mark, is_download_record};
 
 /// The folder a Finder-made zip keeps its sidecars in, at the archive root.
 pub(crate) const MACOSX_FOLDER: &str = "__MACOSX";
@@ -43,7 +39,7 @@ pub(crate) const MAX_SIDECAR_BYTES: u64 = 16 * 1024 * 1024;
 
 /// The 32 bytes of Finder Info: Finder flags (the custom-icon bit among them),
 /// type and creator codes.
-pub(crate) const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
+pub const FINDER_INFO_XATTR: &str = "com.apple.FinderInfo";
 
 /// A file's resource fork, as macOS presents it through the xattr calls.
 pub(crate) const RESOURCE_FORK_XATTR: &str = "com.apple.ResourceFork";
@@ -58,6 +54,9 @@ const QUARANTINE_XATTR: &str = "com.apple.quarantine";
 /// When LaunchServices last opened the file: on most files a person has
 /// opened. Carried, but never by itself a reason to write a sidecar.
 const LAST_USED_DATE_XATTR: &str = "com.apple.lastuseddate#PS";
+
+/// The names macOS 27 also keeps a last-used date under (`com.apple.last-used.time#PS`).
+const LAST_USED_PREFIX: &str = "com.apple.last-used.";
 
 /// The protected namespace (`com.apple.system.Security` is the ACL): the kernel
 /// refuses a user write, so a sidecar naming one is either confused or hostile.
@@ -86,16 +85,18 @@ const ATTR_ENTRY_FIXED_LEN: usize = 4 + 4 + 2 + 1;
 
 /// Reads the xattrs a sidecar carries: the Finder Info (unless all zero), the
 /// resource fork (unless empty), and every admissible name in the `ATTR` block,
-/// first occurrence winning. Provenance and the protected namespace never come
-/// back. Total over any input: a malformed part is skipped.
+/// first occurrence winning, table entries of one kind included. Provenance and
+/// the protected namespace never come back. Total over any input: a malformed
+/// part is skipped, and what's copied out never outgrows `bytes` ([`Found`]).
 pub(crate) fn parse(bytes: &[u8]) -> Vec<Xattr> {
-    let mut out: Vec<Xattr> = Vec::new();
+    let mut found = Found::new(bytes.len());
     if read_u32(bytes, 0) != Some(MAGIC) {
-        return out;
+        return found.xattrs;
     }
     let Some(entry_count) = read_u16(bytes, 24) else {
-        return out;
+        return found.xattrs;
     };
+    let (mut finder_info_seen, mut resource_fork_seen) = (false, false);
     // An entry is 12 bytes; a count past what the input holds stops at its end.
     for index in 0..usize::from(entry_count) {
         let Some(at) = index.checked_mul(12).and_then(|offset| offset.checked_add(26)) else {
@@ -110,25 +111,71 @@ pub(crate) fn parse(bytes: &[u8]) -> Vec<Xattr> {
             continue;
         };
         match id {
-            ENTRY_FINDER_INFO => {
+            ENTRY_FINDER_INFO if !finder_info_seen => {
+                finder_info_seen = true;
                 if let Some(finder_info) = body.get(..FINDER_INFO_LEN)
                     && finder_info.iter().any(|byte| *byte != 0)
                 {
-                    push_unique(&mut out, FINDER_INFO_XATTR, finder_info);
+                    found.add(FINDER_INFO_XATTR, finder_info);
                 }
-                parse_attr_block(bytes, offset as usize, body, &mut out);
+                parse_attr_block(bytes, offset as usize, body, &mut found);
             }
-            ENTRY_RESOURCE_FORK if !body.is_empty() => push_unique(&mut out, RESOURCE_FORK_XATTR, body),
+            ENTRY_RESOURCE_FORK if !resource_fork_seen => {
+                resource_fork_seen = true;
+                if !body.is_empty() {
+                    found.add(RESOURCE_FORK_XATTR, body);
+                }
+            }
             _ => {}
         }
     }
-    out
+    found.xattrs
+}
+
+/// [`parse`], telling a sidecar that holds nothing from bytes that aren't one (`None`).
+pub(crate) fn parse_known(bytes: &[u8]) -> Option<Vec<Xattr>> {
+    (read_u32(bytes, 0) == Some(MAGIC)).then(|| parse(bytes))
+}
+
+/// The xattrs [`parse`] has read so far. Nothing in the layout keeps two
+/// attributes from pointing at the same bytes, so a small sidecar could ask for
+/// thousands of copies of itself. In a real one every value has bytes of its own,
+/// so the values together may take as many bytes as the sidecar has, and one past
+/// that is skipped.
+struct Found<'a> {
+    xattrs: Vec<Xattr>,
+    names: HashSet<&'a str>,
+    room: usize,
+}
+
+impl<'a> Found<'a> {
+    fn new(room: usize) -> Self {
+        Self {
+            xattrs: Vec::new(),
+            names: HashSet::new(),
+            room,
+        }
+    }
+
+    /// Copies `value` out under `name`, unless the name is there already or the
+    /// value outgrows the room left.
+    fn add(&mut self, name: &'a str, value: &[u8]) {
+        if value.len() > self.room || !self.names.insert(name) {
+            return;
+        }
+        self.room -= value.len();
+        self.xattrs.push(Xattr {
+            // allowed-native-text: an xattr key, not a path
+            name: OsString::from(name),
+            value: value.to_vec(),
+        });
+    }
 }
 
 /// The `ATTR` block inside the Finder Info entry `finder_info_entry`, which
 /// starts at `entry_offset` in the sidecar: every xattr but the Finder Info and
 /// the resource fork.
-fn parse_attr_block(bytes: &[u8], entry_offset: usize, finder_info_entry: &[u8], out: &mut Vec<Xattr>) {
+fn parse_attr_block<'a>(bytes: &[u8], entry_offset: usize, finder_info_entry: &'a [u8], found: &mut Found<'a>) {
     let header_at = FINDER_INFO_LEN + 2;
     if read_u32(finder_info_entry, header_at) != Some(ATTR_MAGIC) {
         return;
@@ -168,7 +215,7 @@ fn parse_attr_block(bytes: &[u8], entry_offset: usize, finder_info_entry: &[u8],
             continue;
         }
         if let Some(value) = slice(bytes, offset as usize, length as usize) {
-            push_unique(out, name, value);
+            found.add(name, value);
         }
     }
 }
@@ -196,17 +243,6 @@ pub(crate) fn admissible_xattr_name(name: &str) -> bool {
         && !name.contains('\0')
         && name != PROVENANCE_XATTR
         && !name.starts_with(SYSTEM_NAMESPACE)
-}
-
-fn push_unique(out: &mut Vec<Xattr>, name: &str, value: &[u8]) {
-    if out.iter().any(|xattr| xattr.name == name) {
-        return;
-    }
-    out.push(Xattr {
-        // allowed-native-text: an xattr key, not a path
-        name: OsString::from(name),
-        value: value.to_vec(),
-    });
 }
 
 /// Writes the sidecar `copyfile(3)` would for `xattrs`: the Finder Info entry
@@ -327,14 +363,66 @@ pub(crate) fn sidecar_for(names: Vec<OsString>, mut get: impl FnMut(&OsStr) -> O
 
 /// Whether the xattr `name` with `value` is a reason to write a sidecar at all
 /// (David's call: an ordinary zip stays free of `__MACOSX` for Windows users).
-/// Provenance, quarantine, and the last-used date aren't, and neither is a
-/// Finder Info that's all zeros; everything else is. A sidecar that IS written
+/// Provenance, a download's mark, and the last-used date aren't, and neither is a
+/// Finder Info that's all zeros or a fork that says nothing ([`is_blank_fork`]);
+/// everything else is. A sidecar that IS written
 /// carries the quarantine and the last-used date too.
 pub(crate) fn worth_keeping(name: &str, value: &[u8]) -> bool {
     match name {
-        PROVENANCE_XATTR | QUARANTINE_XATTR | LAST_USED_DATE_XATTR => false,
+        PROVENANCE_XATTR | LAST_USED_DATE_XATTR => false,
+        // allowed-native-text: an xattr key, not a path
+        _ if is_download_mark(OsStr::new(name)) => false,
+        RESOURCE_FORK_XATTR => !is_blank_fork(value),
         FINDER_INFO_XATTR => value.iter().any(|byte| *byte != 0),
         _ => true,
+    }
+}
+
+/// Whether a fork is none at all: empty, or the 286 bytes macOS puts in every `._name` it
+/// makes on a disk without forks (xnu `vfs_xattr.c`, `RF_EMPTY_TAG`), which its own
+/// `getxattr` answers as "no fork".
+fn is_blank_fork(fork: &[u8]) -> bool {
+    const BLANK_LEN: usize = 286;
+    const BLANK_TAG: &[u8] = b"This resource fork intentionally left blank";
+    fork.is_empty() || (fork.len() == BLANK_LEN && fork.get(16..16 + BLANK_TAG.len()) == Some(BLANK_TAG))
+}
+
+/// Whether a person would miss the xattr `name` with `value` once the item is deleted for good:
+/// [`worth_keeping`], minus where a file was downloaded and macOS 27's second last-used date.
+/// Narrower than what a sidecar is written for, because every browser download on a Mac says
+/// where it came from, and an ordinary download has to go. ❌ Never the list comparing two files
+/// ignores (`cmdr_fs::metadata`'s `SYSTEM_KEPT`): that one takes names that do say something.
+pub fn would_be_missed(name: &str, value: &[u8]) -> bool {
+    // allowed-native-text: an xattr key, not a path
+    let download_record = is_download_record(OsStr::new(name));
+    worth_keeping(name, value) && !download_record && !name.starts_with(LAST_USED_PREFIX)
+}
+
+/// What the xattrs of an item that [`would_be_missed`] come to: equal prints mean equal names and
+/// values.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct AttributesPrint([u8; 32]);
+
+impl AttributesPrint {
+    /// `None` when nobody would miss any of them.
+    pub(crate) fn of(xattrs: &[Xattr]) -> Option<Self> {
+        use sha2::Digest as _;
+
+        let mut worth: Vec<(&[u8], &[u8])> = xattrs
+            .iter()
+            .filter(|xattr| would_be_missed(&xattr.name.to_string_lossy(), &xattr.value))
+            .map(|xattr| (xattr.name.as_encoded_bytes(), xattr.value.as_slice()))
+            .collect();
+        if worth.is_empty() {
+            return None;
+        }
+        worth.sort_unstable();
+        let mut hasher = sha2::Sha256::new();
+        for part in worth.iter().flat_map(|(name, value)| [name, value]) {
+            hasher.update((part.len() as u64).to_be_bytes());
+            hasher.update(part);
+        }
+        Some(Self(hasher.finalize().into()))
     }
 }
 

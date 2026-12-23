@@ -38,12 +38,20 @@
 //! [`VolumeScheme::of`] reads the scheme back, and it's the only thing that
 //! may: route on the enum, never on a `starts_with` of your own.
 //!
-//! ❌ Never build a volume ID by hand, and never build one by STRIPPING
-//! characters. Stripping is a many-to-one map, so it hands two volumes the same
+//! An ID is a [`VolumeId`], which only this module can mint, so every way an ID
+//! comes to exist is a function here. ❌ Never build one by STRIPPING characters.
+//! Stripping is a many-to-one map, so it hands two volumes the same
 //! identity: `/Volumes/My Disk` and `/Volumes/My_Disk` both reduce to
 //! `volumesmydisk`. Add a constructor here instead.
 
 use super::DEFAULT_VOLUME_ID;
+
+mod volume_id;
+
+pub use volume_id::{VolumeId, stored_volume_id};
+
+/// The Network row's id: the server list, one virtual volume.
+pub const NETWORK_VOLUME_ID: &str = "network";
 
 /// Hex chars of BLAKE3 that every derived ID ends in: 64 bits. A birthday
 /// collision needs ~2^32 volumes on one machine, and a *chosen* collision (name
@@ -103,7 +111,13 @@ fn digest(scheme: &str, parts: &[&str]) -> String {
 /// `slug_source` is cosmetic; `canonical_parts` is the identity. Pass every part
 /// that distinguishes this volume from another, already case-folded wherever
 /// folding is semantically right (see [`smb_volume_id`]).
-fn derived_id(scheme: VolumeScheme, slug_source: &str, canonical_parts: &[&str]) -> String {
+fn derived_id(scheme: VolumeScheme, slug_source: &str, canonical_parts: &[&str]) -> VolumeId {
+    VolumeId::minted(derived_text(scheme, slug_source, canonical_parts))
+}
+
+/// [`derived_id`]'s text, for the one derived id that names no volume by itself
+/// ([`mtp_device_id`]).
+fn derived_text(scheme: VolumeScheme, slug_source: &str, canonical_parts: &[&str]) -> String {
     let scheme = scheme.minted_tag();
     let digest = digest(scheme, canonical_parts);
     let slug = slug(slug_source);
@@ -112,6 +126,82 @@ fn derived_id(scheme: VolumeScheme, slug_source: &str, canonical_parts: &[&str])
     } else {
         format!("{scheme}-{slug}-{digest}")
     }
+}
+
+/// The boot volume's ID, [`DEFAULT_VOLUME_ID`].
+pub fn root_volume_id() -> VolumeId {
+    VolumeId::minted(DEFAULT_VOLUME_ID.to_owned())
+}
+
+/// The Network row's ID, [`NETWORK_VOLUME_ID`].
+pub fn network_volume_id() -> VolumeId {
+    VolumeId::minted(NETWORK_VOLUME_ID.to_owned())
+}
+
+/// The ID of the switcher row a favorite shows as, from the favorite's own id. It
+/// names the row, never the volume the favorite's folder is on.
+pub fn favorite_volume_id(favorite_id: &str) -> VolumeId {
+    VolumeId::minted(literal_id(VolumeScheme::Favorite, favorite_id))
+}
+
+/// A cloud-sync provider's literal ID (`cloud-dropbox`), which saved state names.
+/// `provider` is its slug, or the folder name of one Cmdr doesn't know. Lowercased:
+/// the folders sit in one directory of a case-insensitive volume.
+pub fn cloud_provider_volume_id(provider: &str) -> VolumeId {
+    VolumeId::minted(literal_id(VolumeScheme::Cloud, &provider.to_lowercase()))
+}
+
+/// `{scheme}-{name}`, for the schemes whose IDs are names rather than digests.
+fn literal_id(scheme: VolumeScheme, name: &str) -> String {
+    format!("{}-{name}", scheme.minted_tag())
+}
+
+/// How a volume minted over another one was reached: the half of a
+/// [`routed_volume_id`] that says what kind of view it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum VolumeRoute {
+    /// An archive file on a drive or a server.
+    Archive,
+    /// The archive inside a self-extracting `.exe`, `offset` bytes in. The offset is
+    /// identity: a file replaced by one whose archive starts elsewhere is another
+    /// volume, never the old one's offset.
+    SelfExtractingArchive {
+        /// Where the archive starts.
+        offset: u64,
+    },
+    /// An archive inside a restic snapshot.
+    ArchiveInSnapshot,
+    /// An archive inside another archive.
+    NestedArchive,
+    /// A repo's `.git` portal.
+    GitPortal,
+    /// A restic repo's snapshot view.
+    ResticView,
+}
+
+/// Build the registry ID for a volume a ROUTE minted over another one: an archive, a
+/// repo's portal, a snapshot view.
+///
+/// `identity` is everything that tells this volume from another on the same route,
+/// hashed whole. Pass the parent beside the path (a tuple) wherever one path on two
+/// parents is two volumes.
+///
+/// ❗ Good for one run of the app: the hash isn't stable across Rust versions, and an
+/// identity may hold a live volume's address. These IDs never reach the frontend,
+/// saved state, or history (which name the parent drive), so nothing outlives them.
+pub fn routed_volume_id(route: VolumeRoute, identity: &impl std::hash::Hash) -> VolumeId {
+    use std::hash::Hasher;
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    identity.hash(&mut hasher);
+    let hash = hasher.finish();
+    VolumeId::minted(match route {
+        VolumeRoute::Archive => format!("archive-{hash:016x}"),
+        VolumeRoute::SelfExtractingArchive { offset } => format!("archive-{hash:016x}-sfx{offset}"),
+        VolumeRoute::ArchiveInSnapshot => format!("archive-in-snapshot-{hash:016x}"),
+        VolumeRoute::NestedArchive => format!("nested-archive-{hash:016x}"),
+        VolumeRoute::GitPortal => format!("git-portal-{hash:016x}"),
+        VolumeRoute::ResticView => format!("restic-{hash:016x}"),
+    })
 }
 
 /// Build the ID for one ACCOUNT of a cloud-sync provider: its folder under
@@ -124,8 +214,8 @@ fn derived_id(scheme: VolumeScheme, slug_source: &str, canonical_parts: &[&str])
 /// OneDrive's personal one, keep the provider's literal ID
 /// (`cmdr_fs::cloud_provider::CloudDrive::volume_id`), which saved state already
 /// names.
-pub fn cloud_account_volume_id(provider_id: &str, folder_name: &str) -> String {
-    derived_id(VolumeScheme::Cloud, folder_name, &[provider_id, folder_name])
+pub fn cloud_account_volume_id(provider_id: &VolumeId, folder_name: &str) -> VolumeId {
+    derived_id(VolumeScheme::Cloud, folder_name, &[provider_id.as_str(), folder_name])
 }
 
 /// Build the ID for a local volume, preferring its filesystem UUID.
@@ -145,9 +235,9 @@ pub fn cloud_account_volume_id(provider_id: &str, folder_name: &str) -> String {
 /// Two clones mounted at once genuinely collide, and no UUID scheme can tell
 /// them apart. `VolumeManager::register` catches it (same ID, two different
 /// roots) and logs it rather than silently cross-wiring their state.
-pub fn local_volume_id(uuid: Option<&str>, mount_path: &str) -> String {
+pub fn local_volume_id(uuid: Option<&str>, mount_path: &str) -> VolumeId {
     if mount_path == "/" {
-        return DEFAULT_VOLUME_ID.to_string();
+        return root_volume_id();
     }
     match uuid.map(str::trim).filter(|u| !u.is_empty()) {
         // UUIDs are case-insensitive hex, so fold before hashing: the same volume
@@ -169,9 +259,9 @@ pub fn local_volume_id(uuid: Option<&str>, mount_path: &str) -> String {
 /// one. The path goes into the digest verbatim (no Unicode normalization): it
 /// comes from the kernel, which is self-consistent about how it spells a mount
 /// point.
-pub fn path_volume_id(mount_path: &str) -> String {
+pub fn path_volume_id(mount_path: &str) -> VolumeId {
     if mount_path == "/" {
-        return DEFAULT_VOLUME_ID.to_string();
+        return root_volume_id();
     }
     derived_id(VolumeScheme::Path, mount_path, &[mount_path])
 }
@@ -199,7 +289,7 @@ pub fn path_volume_id(mount_path: &str) -> String {
 /// paths as two byte strings. Two IDs for one share splits its `index-{id}.db`,
 /// its `lastUsedPaths`, and every tab's `volumeId` down whichever path happened
 /// to register it first.
-pub fn smb_volume_id(server: &str, port: u16, share: &str) -> String {
+pub fn smb_volume_id(server: &str, port: u16, share: &str) -> VolumeId {
     use crate::name_fold::fold_name;
 
     let server = fold_name(server);
@@ -222,7 +312,7 @@ pub fn smb_volume_id(server: &str, port: u16, share: &str) -> String {
 ///
 /// macOS keys a sub-mount on its share instead (`SmbMountInfo::subpath`), and mounts sharing
 /// an id collapse to one root there (`canonical_root`).
-pub fn smb_folder_volume_id(server: &str, port: u16, share: &str, folder: &str) -> String {
+pub fn smb_folder_volume_id(server: &str, port: u16, share: &str, folder: &str) -> VolumeId {
     use crate::name_fold::fold_name;
 
     let folder = fold_name(folder.trim_matches('/'));
@@ -258,7 +348,7 @@ pub fn smb_folder_volume_id(server: &str, port: u16, share: &str, folder: &str) 
 /// The host is lowercased, because DNS hostnames are case-insensitive. The
 /// username is NOT: POSIX accounts are case-sensitive, so `Test_user_1` and `test_user_1` can be
 /// two people. The port is literal.
-pub fn sftp_volume_id(host: &str, port: u16, username: &str) -> String {
+pub fn sftp_volume_id(host: &str, port: u16, username: &str) -> VolumeId {
     let host = host.to_lowercase();
     let port = port.to_string();
     derived_id(
@@ -282,7 +372,7 @@ pub fn sftp_volume_id(host: &str, port: u16, username: &str) -> String {
 ///
 /// The host is lowercased (DNS hostnames are case-insensitive); the username is
 /// NOT (an account may be case-sensitive on the server). The port is literal.
-pub fn webdav_volume_id(host: &str, port: u16, username: &str) -> String {
+pub fn webdav_volume_id(host: &str, port: u16, username: &str) -> VolumeId {
     let host = host.to_lowercase();
     let port = port.to_string();
     derived_id(
@@ -309,7 +399,7 @@ pub fn webdav_volume_id(host: &str, port: u16, username: &str) -> String {
 /// ❗ The slug is the bucket and the host (bucket first, so the slug's cap cuts
 /// the host), ❌ never the key id: an id lands in logs and data-dir names, and
 /// the digest already carries the key.
-pub fn s3_volume_id(host: &str, port: u16, access_key_id: &str, bucket: Option<&str>) -> String {
+pub fn s3_volume_id(host: &str, port: u16, access_key_id: &str, bucket: Option<&str>) -> VolumeId {
     let host = host.to_lowercase();
     let port = port.to_string();
     let bucket = bucket.unwrap_or_default();
@@ -335,7 +425,7 @@ pub fn s3_volume_id(host: &str, port: u16, access_key_id: &str, bucket: Option<&
 /// NAS stores as bytes. Only its spelling is made canonical
 /// ([`canonical_nfs_export`]), so `/Public/` and `/Public` are one export. The
 /// port is literal.
-pub fn nfs_volume_id(host: &str, port: u16, export: &str) -> String {
+pub fn nfs_volume_id(host: &str, port: u16, export: &str) -> VolumeId {
     let host = host.to_lowercase();
     let port = port.to_string();
     let export = canonical_nfs_export(export);
@@ -356,7 +446,9 @@ pub fn canonical_nfs_export(export: &str) -> String {
         .into_owned()
 }
 
-/// Build the ID for an MTP device from its (opaque, verbatim) serial.
+/// Build the ID for an MTP device from its (opaque, verbatim) serial. It names the
+/// DEVICE, so it's text and no [`VolumeId`]: each storage on it is a volume
+/// ([`super::mtp_ids::mtp_volume_id`]).
 ///
 /// Called by [`super::mtp_ids::device_id_for`], which owns the serial-vs-topology
 /// choice; this is only the encoding half. Routing the serial through the funnel
@@ -364,7 +456,23 @@ pub fn canonical_nfs_export(export: &str) -> String {
 /// `.` can't break the `index-{id}.db` filename or the `{device}:{storage}`
 /// split.
 pub fn mtp_device_id(serial_or_location: &str) -> String {
-    derived_id(VolumeScheme::Mtp, serial_or_location, &[serial_or_location])
+    derived_text(VolumeScheme::Mtp, serial_or_location, &[serial_or_location])
+}
+
+/// Build the ID for one storage on an MTP device: `{device_id}:{storage_id}`.
+///
+/// [`super::mtp_ids::mtp_volume_id`] is the name to call; the shape and its split
+/// are documented there.
+pub(super) fn mtp_storage_volume_id(device_id: &str, storage_id: u32) -> VolumeId {
+    VolumeId::minted(format!("{device_id}:{storage_id}"))
+}
+
+/// Build the ID for a phone's row before its storages are known.
+///
+/// [`super::mtp_ids::mtp_waiting_volume_id`] is the name to call, beside the shape it must not
+/// match.
+pub(super) fn mtp_waiting_row_id(device_id: &str) -> VolumeId {
+    VolumeId::minted(format!("{device_id}:waiting"))
 }
 
 /// Build the ID for an Android device reached over ADB from its (opaque,
@@ -376,7 +484,7 @@ pub fn mtp_device_id(serial_or_location: &str) -> String {
 /// different indexes. Keying both on the serial would let one's cache answer
 /// for the other. Routing the serial through the funnel keeps a `/`, `:`, or
 /// `.` in it out of the `index-{id}.db` filename.
-pub fn adb_volume_id(serial: &str) -> String {
+pub fn adb_volume_id(serial: &str) -> VolumeId {
     derived_id(VolumeScheme::Adb, serial, &[serial])
 }
 
@@ -420,7 +528,7 @@ pub enum VolumeScheme {
     /// `cloud-`: a cloud-sync folder (iCloud Drive, Dropbox, …): a provider's
     /// literal ID, or one account's ([`cloud_account_volume_id`]).
     Cloud,
-    /// `fav-`: a favorite shown as a volume, a literal ID.
+    /// `fav-`: a favorite shown as a volume ([`favorite_volume_id`]).
     Favorite,
     /// No current scheme: a pre-scheme ID, or a frontend-only virtual one.
     Unknown,

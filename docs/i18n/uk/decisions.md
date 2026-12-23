@@ -117,7 +117,8 @@ Finder's «Створити архів».
 
 Put Back «Повернути назад»; moving back «Повернення … на місце»; renaming back «Повернення старих назв». Rollback: prose
 «відкат», title «Відкочування…», button «Відкотити». Skip reasons «Залишено як є: {name}. …». "No longer in the Trash"
-is «зник(ли) зі Смітника», which agrees after any count.
+is «зник(ли) зі Смітника», which agrees after any count. In use is active («щось використовує, можливо, інша програма»):
+a -ся verb names no actor.
 
 ### Existing / incoming (`fileOperations.transferProgress.existing*Label`, `new*Label`)
 

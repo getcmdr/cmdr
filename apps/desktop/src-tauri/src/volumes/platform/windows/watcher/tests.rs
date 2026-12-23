@@ -222,16 +222,19 @@ fn windows_own_broadcast_structs_decode() {
 fn an_announced_arrival_and_removal_register_and_unregister_the_volume() {
     let root = format!("{}:/", free_letter('J'..='O'));
     let id = crate::volumes::volume_id_for_mount(&root);
-    get_volume_manager().unregister(&id);
+    get_volume_manager().unregister(id.as_str());
 
     Lifecycle.arrived(&root);
     assert!(
-        get_volume_manager().get(&id).is_some(),
+        get_volume_manager().get(id.as_str()).is_some(),
         "the arrival registers {id} at {root}"
     );
 
     Lifecycle.left(&root);
-    assert!(get_volume_manager().get(&id).is_none(), "the removal unregisters {id}");
+    assert!(
+        get_volume_manager().get(id.as_str()).is_none(),
+        "the removal unregisters {id}"
+    );
 }
 
 /// Takes a `subst` letter down however the cell ends.
@@ -356,14 +359,14 @@ fn a_drive_mapped_to_a_folder_arrives_and_leaves_as_its_own_share() {
         "a folder below the share isn't the share"
     );
     Lifecycle.arrived(&root);
-    let registered = get_volume_manager().get(&id).expect("the arrival registers it");
+    let registered = get_volume_manager().get(id.as_str()).expect("the arrival registers it");
     assert_eq!(
         registered.root().wire(),
         root,
         "rooted at its letter, the folder it maps"
     );
     // By id, as `list_volumes` reads a Windows row (`tools/resources/volumes.rs::index_statuses`).
-    let status = crate::index_host::index().volume_status(&id);
+    let status = crate::index_host::index().volume_status(id.as_str());
     assert!(
         !status.enabled && status.freshness.is_none(),
         "nothing indexes a mapped share uninvited"
@@ -428,11 +431,11 @@ fn unmapping_a_whole_share_keeps_the_share_a_unc_pane_is_on() {
         "the share still answers, so its UNC root doesn't leave"
     );
     let volume = get_volume_manager()
-        .get(&id)
+        .get(id.as_str())
         .expect("the share's volume stays registered");
     assert_eq!(volume.root().wire(), share_root, "at the share's own root");
     drop(watch);
-    get_volume_manager().unregister(&id);
+    get_volume_manager().unregister(id.as_str());
 }
 
 /// A folder above `drive`, which NTFS refuses to rename while any handle is open below it.

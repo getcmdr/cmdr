@@ -5,21 +5,26 @@
 
 use super::fs_type::supports_trash_for_mount;
 use super::{LocationCategory, LocationInfo, MountEntry, linux_mounts};
+use cmdr_fs::volume::cloud_provider_volume_id;
 use std::path::Path;
 
 /// Get cloud drives by checking common locations.
 pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
-    let home = dirs::home_dir().unwrap_or_default();
+    cloud_drives_in(&dirs::home_dir().unwrap_or_default(), mounts)
+}
+
+/// [`get_cloud_drives`] for the home folder `home`.
+fn cloud_drives_in(home: &Path, mounts: &[MountEntry]) -> Vec<LocationInfo> {
     let mut drives = Vec::new();
 
     let candidates = [
-        (home.join("Dropbox"), "Dropbox", "cloud-dropbox"),
-        (home.join("Google Drive"), "Google Drive", "cloud-google-drive"),
-        (home.join(".local/share/Nextcloud"), "Nextcloud", "cloud-nextcloud"),
-        (home.join("OneDrive"), "OneDrive", "cloud-onedrive"),
+        (home.join("Dropbox"), "Dropbox", "dropbox"),
+        (home.join("Google Drive"), "Google Drive", "google-drive"),
+        (home.join(".local/share/Nextcloud"), "Nextcloud", "nextcloud"),
+        (home.join("OneDrive"), "OneDrive", "onedrive"),
     ];
 
-    for (path, name, id) in candidates {
+    for (path, name, provider) in candidates {
         if path.is_dir() {
             let path_str = path.to_string_lossy().to_string();
             let mount = linux_mounts::mount_entry_for_path_from_entries(Path::new(&path_str), mounts);
@@ -27,7 +32,7 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
             let supports_trash =
                 mount.is_some_and(|mount| supports_trash_for_mount(Some(&mount.device), Some(&mount.fstype)));
             drives.push(LocationInfo {
-                id: id.to_string(),
+                id: cloud_provider_volume_id(provider),
                 name: name.to_string(),
                 path: path_str,
                 category: LocationCategory::CloudDrive,
@@ -56,4 +61,30 @@ pub(super) fn get_cloud_drives(mounts: &[MountEntry]) -> Vec<LocationInfo> {
 
     drives.sort_by_key(|d| d.name.to_lowercase());
     drives
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::TestDir;
+
+    /// Saved tabs and favorites name these ids, so their text can't move.
+    #[test]
+    fn every_client_keeps_the_id_saved_state_names() {
+        let home = TestDir::new("linux-cloud-drives");
+        for folder in ["Dropbox", "Google Drive", ".local/share/Nextcloud", "OneDrive"] {
+            std::fs::create_dir_all(home.join(folder)).expect("a client's folder");
+        }
+        let rows = cloud_drives_in(&home, &[]);
+        let ids: Vec<&str> = rows.iter().map(|row| row.id.as_str()).collect();
+        assert_eq!(
+            ids,
+            [
+                "cloud-dropbox",
+                "cloud-google-drive",
+                "cloud-nextcloud",
+                "cloud-onedrive"
+            ]
+        );
+    }
 }

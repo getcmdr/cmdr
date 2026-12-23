@@ -276,7 +276,7 @@ fn a_phone(id: &str) -> (Arc<InMemoryVolume>, AppPathBuf) {
         &[7u8; 500],
     ))
     .expect("seed the file");
-    get_volume_manager().register(id, volume.clone());
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(id), volume.clone());
     (volume, app_path_of_wire(&path))
 }
 

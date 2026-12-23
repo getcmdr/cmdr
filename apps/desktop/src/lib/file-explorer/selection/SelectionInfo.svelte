@@ -417,8 +417,7 @@
                     {tString('fileExplorer.summary.percentSelectedIn', { percent: sizePercentage })}
                 {/if}
                 {formatNumber(selectedDirs)} {tString('fileExplorer.summary.of')} {formatNumber(totalDirs)}
-                {tString('fileExplorer.summary.dirNoun', { count: totalDirs })}{#if totalSize === 0}
-                    {tString('fileExplorer.summary.selectedSuffix')}{/if}.
+                {tString('fileExplorer.summary.dirNoun', { count: totalDirs })}{totalSize === 0 ? ` ${tString('fileExplorer.summary.selectedSuffix')}` : ''}.
                 {#if showSelectionStale}
                     <span
                         class="stale-indicator stale-icon"

@@ -51,6 +51,22 @@ pub enum ArchiveError {
     /// Browsing is refused rather than risking an out-of-memory abort.
     TooLarge(String),
 
+    /// The archive holds more items than one tree may: `max` of them, folders its
+    /// paths imply and the root included (`raw::MAX_TREE_NODES`). Refused like
+    /// [`Self::TooLarge`], and apart from it so Compress can say which limit a
+    /// selection would run into.
+    TooManyItems {
+        /// The most the tree may hold.
+        max: usize,
+    },
+
+    /// The archive's paths add up to more than `max` bytes (`raw::MAX_PATH_BYTES`),
+    /// refused like [`Self::TooManyItems`].
+    PathsTooLong {
+        /// The most bytes the paths may take.
+        max: usize,
+    },
+
     /// No entry exists at the requested inner path.
     NotFound(String),
 
@@ -93,6 +109,8 @@ impl ErrorLogText for ArchiveError {
             Self::WrongPassword => out.write_str("archive password is incorrect"),
             Self::Unsupported(msg) => write!(out, "unsupported archive feature: {msg}"),
             Self::TooLarge(msg) => write!(out, "archive is too large to browse: {msg}"),
+            Self::TooManyItems { max } => write!(out, "archive exceeds the {max}-item limit"),
+            Self::PathsTooLong { max } => write!(out, "archive's paths exceed the {max}-byte limit"),
             Self::NotFound(path) => {
                 out.write_str("no such entry: ")?;
                 out.value(LogPrivate::path(path))
@@ -122,12 +140,13 @@ impl From<std::io::Error> for ArchiveError {
         // means a truncated archive, not a live I/O fault, so classify it as
         // Corrupt rather than Io.
         // A decoder refusing a memory limit before allocating (the xz reader's
-        // `new_mem_limit`) says so with `OutOfMemory`. A decoder or the tar
+        // `new_mem_limit`) says so with `OutOfMemory`; one with an errno is the
+        // system's (`ENOMEM` from a read), a fault. A decoder or the tar
         // parser refusing bytes its source delivered fine carries the
         // `DamagedStream` mark, whatever kind its author picked.
         if err.kind() == std::io::ErrorKind::UnexpectedEof {
             Self::Corrupt(err.to_string())
-        } else if err.kind() == std::io::ErrorKind::OutOfMemory {
+        } else if err.kind() == std::io::ErrorKind::OutOfMemory && err.raw_os_error().is_none() {
             Self::TooLarge(err.to_string())
         } else if DamagedStream::marks(&err) {
             Self::Corrupt(err.to_string())

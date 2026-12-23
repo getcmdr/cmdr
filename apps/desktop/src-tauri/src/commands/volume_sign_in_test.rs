@@ -23,7 +23,10 @@ use super::get_volume_sign_in_state;
 async fn a_volume_with_no_sign_in_story_of_its_own_asks_for_a_password() {
     let volume_id = "sign-in-state-plain-volume";
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    manager.register(volume_id, Arc::new(InMemoryVolume::new("Plain")) as Arc<dyn Volume>);
+    manager.register(
+        &cmdr_fs::testing::test_volume_id(volume_id),
+        Arc::new(InMemoryVolume::new("Plain")) as Arc<dyn Volume>,
+    );
 
     assert_eq!(
         get_volume_sign_in_state(volume_id.to_string()).await,

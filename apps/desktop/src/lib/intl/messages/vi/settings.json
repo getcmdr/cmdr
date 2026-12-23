@@ -964,9 +964,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Việc này chạy hoàn toàn trên máy Mac của bạn bằng Vision framework tích hợp của Apple. Hình ảnh của bạn không bao giờ rời khỏi máy tính, và không có nhà cung cấp AI hay khóa API nào tham gia.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Việc này chạy hoàn toàn trên máy Mac của bạn bằng Vision framework tích hợp của Apple. Hình ảnh của bạn không bao giờ rời khỏi máy tính, và không có nhà cung cấp AI hay khóa API nào tham gia.} windows {Việc này chạy hoàn toàn trên PC của bạn. Hình ảnh của bạn không bao giờ rời khỏi đó, và không có nhà cung cấp AI hay khóa API nào tham gia.} other {Việc này chạy hoàn toàn trên máy tính của bạn. Hình ảnh của bạn không bao giờ rời khỏi đó, và không có nhà cung cấp AI hay khóa API nào tham gia.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Tìm kiếm ngữ nghĩa",
   "@settings.mediaIndex.clip.title": {
@@ -3691,9 +3691,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Chạy một mô hình ngôn ngữ nhỏ hoàn toàn trên thiết bị của bạn. Riêng tư tối đa: không gì rời khỏi máy tính của bạn. Hoạt động ngoại tuyến. Dùng ~2 GB dung lượng đĩa và ~400 MB bộ nhớ (thay đổi theo cỡ ngữ cảnh). Cần Apple silicon (M1+) và macOS 14 trở lên.",
+  "settings.ai.tooltipLocal": "Chạy một mô hình ngôn ngữ nhỏ hoàn toàn trên thiết bị của bạn. Riêng tư tối đa: không gì rời khỏi máy tính của bạn. Hoạt động ngoại tuyến. Dùng ~2 GB dung lượng đĩa và ~7 GB bộ nhớ (thay đổi theo cỡ ngữ cảnh). Cần Apple silicon (M1+) và macOS 14 trở lên.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "AI cục bộ cần Apple silicon (M1 trở lên). Hãy dùng AI đám mây thay vào đó.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4409,9 +4409,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trên thanh menu. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó hoặc nhấn ⌘Q.} windows {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khu vực thông báo. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.} other {Việc truyền tệp và lập chỉ mục vẫn tiếp tục, và Cmdr ở lại trong khay hệ thống. Muốn dừng hẳn, hãy chọn Thoát Cmdr ở đó.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "nền, khay, biểu tượng, đóng cửa sổ, ẩn cửa sổ, vẫn chạy, luôn mở, thoát, chạy ngầm",
   "@settings.behavior.keepRunningInBackground.keywords": {

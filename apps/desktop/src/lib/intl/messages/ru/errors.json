@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "Этот архив слишком большой для просмотра",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "В нем так много объектов или для его чтения нужно так много памяти, что Cmdr остановился, чтобы не замедлить ваш компьютер. С самим архивом, возможно, все в порядке.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "Попробуйте открыть его другим приложением или распакуйте в папку и просматривайте ее.",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "Этот архив вложен слишком глубоко",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "Этот архив слишком большой, чтобы открыть его здесь",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "Он лежит внутри другого архива, поэтому Cmdr распаковывает его, прежде чем показать содержимое. Но он больше, чем место, которое Cmdr отводит для этого на вашем диске.",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1213,6 +1225,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "Нужный файл или папка больше не существует.",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "Файл или папка для копирования больше не существует.",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1233,6 +1249,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "Файл или папка для сжатия больше не существует.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "Уже перемещено",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1249,6 +1269,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "Папка назначения больше не существует, поэтому файлы некуда поместить.",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "Папка назначения для копирования больше не существует, поэтому файлы некуда поместить. Оригиналы не изменены.",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1260,6 +1284,10 @@
   "errors.write.destinationNotFound.suggestion": "Возможно, папка переименована, удалена или диск отключен. Выберите другое место либо откройте папку заново и повторите попытку.",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "Папка, в которую вы сохраняете архив, больше не существует, поэтому его некуда поместить. Оригиналы не изменены.",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "Мешает файл",
   "@errors.write.destinationNotAFolder.title": {
@@ -1293,13 +1321,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "Телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {Диск, телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.} other {Диск, телефон или сервер с этими файлами больше не подключен, поэтому ничего не изменено.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "Подключите телефон снова или откройте сервер через переключатель томов и повторите попытку.",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {Снова подключите диск, телефон или сервер и повторите попытку.} other {Снова подключите диск, телефон или сервер и повторите попытку.}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "Файл уже существует",
   "@errors.write.destinationExists.title": {
@@ -1337,6 +1365,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "Нельзя сохранить архив в папку, которая в него входит",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "Вы пытаетесь сохранить архив в одну из папок, которые сжимаете.",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "Выберите место вне сжимаемой папки.",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "Обнаружен цикл ссылок",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1345,9 +1385,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "В структуре папок есть циклические ссылки. Возможно, нужно удалить некоторые символические ссылки.",
+  "errors.write.symlinkLoop.suggestion": "Одна из символических ссылок ведет в папку, внутри которой находится сама. Сначала удалите эту ссылку. Если это общая папка в сети, возможно, это нужно сделать на самом сервере.",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "Копирование отменено",
   "@errors.write.cancelled.title.copy": {
@@ -1364,6 +1404,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {Перемещение в Корзину отменено} other {Перемещение в Корзину отменено}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "Операция отменена до завершения.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "Операция копирования отменена.",
   "@errors.write.cancelled.message.copy": {
@@ -1385,9 +1429,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "Сжатие отменено",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "Операция сжатия отменена.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "Устройство отключено",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "Устройство отключилось до того, как операция завершилась.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "Устройство отключилось во время копирования.",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1408,6 +1464,10 @@
   "errors.write.deviceDisconnected.suggestion": "Проверьте подключение устройства и повторите попытку.",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Устройство отключилось во время сжатия.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, =1 {Том {volumeName} отключился, когда Cmdr скопировал на него {done} из # файла. Оригинал остался на месте без изменений, так что ничего не потеряно.} one {Том {volumeName} отключился, когда Cmdr скопировал на него {done} из # файла. Оригиналы остались на месте без изменений, так что ничего не потеряно.} few {Том {volumeName} отключился, когда Cmdr скопировал на него {done} из # файлов. Оригиналы остались на месте без изменений, так что ничего не потеряно.} many {Том {volumeName} отключился, когда Cmdr скопировал на него {done} из # файлов. Оригиналы остались на месте без изменений, так что ничего не потеряно.} other {Том {volumeName} отключился, когда Cmdr скопировал на него {done} из # файла. Оригиналы остались на месте без изменений, так что ничего не потеряно.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1593,6 +1653,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "Не удалось сжать",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "Не удалось скопировать",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1617,6 +1681,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "Не удалось сжать",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "Слишком длинное имя",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1629,37 +1697,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "Это имя нельзя использовать в zip",
+  "errors.write.archiveEntryNameRefused.title": "Это имя нельзя использовать в архиве",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Имя объекта {entry} указывает за пределы zip, если считать обратную косую черту разделителем папок, а именно так ее читают инструменты для zip. При открытии zip объект будет скрыт, а некоторые инструменты распакуют его за пределы папки назначения.",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "Имя объекта {entry} указывает за пределы архива, если считать обратную косую черту разделителем папок, а именно так ее читают инструменты для архивов. При открытии архива объект будет скрыт, а некоторые инструменты распакуют его за пределы папки назначения.",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "Объект {entry} находится глубже, чем zip может безопасно хранить, поэтому при открытии zip он будет скрыт.",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "Объект {entry} находится глубже, чем архив может безопасно хранить, поэтому при открытии архива объект будет скрыт.",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "Имя объекта {entry} превращается в пустое имя внутри zip, поэтому при открытии zip объект будет скрыт.",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "Путь к объекту {entry} длиннее, чем может хранить архив.",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "Имя объекта {entry} превращается в пустое имя внутри архива, поэтому при открытии архива объект будет скрыт.",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "Переименуйте объект или исключите из выделения и повторите сжатие.",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "Два объекта получат одно имя в zip",
+  "errors.write.archiveEntryNamesCollide.title": "Два объекта получат одно имя в архиве",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "Объекты {entry} и {other} займут один и тот же путь {archivePath} внутри zip, потому что инструменты для zip читают обратную косую черту как разделитель папок. При открытии zip будет показан только один из них.",
+  "errors.write.archiveEntryNamesCollide.message": "Объекты {entry} и {other} займут один и тот же путь {archivePath} внутри архива, потому что инструменты для архивов читают обратную косую черту как разделитель папок. При открытии архива будет показан только один из них.",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "Переименуйте один объект или исключите из выделения и повторите сжатие.",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "Для одного архива это слишком много",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr может открывать только архивы, в которых меньше {max} объектов, считая папки, поэтому этот архив после создания открыть не получилось бы.",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "Имена выделенных объектов и их папок вместе занимают больше {max} — максимума, который Cmdr может открыть в одном архиве.",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "Чтобы прочитать список файлов в этом архиве 7z, понадобилось бы больше {max} памяти — максимума, который Cmdr на это отводит.",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "Выделяйте меньше объектов за раз и сжимайте их в несколько архивов.",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "Создайте вместо него zip-архив, у которого нет такого ограничения, или выделяйте меньше объектов за раз.",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "В этом zip два объекта с одинаковым именем",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1741,6 +1837,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {Корзина не может принять # объект из-за его имени, поэтому он остался на месте.} few {Корзина не может принять # объекта из-за их имен, поэтому они остались на месте.} many {Корзина не может принять # объектов из-за их имен, поэтому они остались на месте.} other {Корзина не может принять # объекта из-за их имен, поэтому они остались на месте.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {# объект открыт в другом приложении, поэтому остался на месте.} few {# объекта открыты в другом приложении, поэтому остались на месте.} many {# объектов открыто в другом приложении, поэтому они остались на месте.} other {# объекта открыто в другом приложении, поэтому они остались на месте.}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1780,6 +1880,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».} other {В некоторых местах нет своей Корзины, в том числе в облачных папках и на большинстве сетевых дисков. Объекты все равно можно удалить командой «Удалить безвозвратно».}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Имя, которое заканчивается точкой или пробелом, или зарезервированное имя, например «aux», Windows принимает за что-то другое. Сначала переименуйте объекты или удалите их безвозвратно, нажав {deletePermanentlyKey}.",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Имя, которое заканчивается точкой или пробелом, или зарезервированное имя, например «aux», Windows принимает за что-то другое. Сначала переименуйте объекты или удалите их командой «Удалить безвозвратно».",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, one {Ваше облачное хранилище не позволило Cmdr переместить # объект в Корзину.} few {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.} many {Ваше облачное хранилище не позволило Cmdr переместить # объектов в Корзину.} other {Ваше облачное хранилище не позволило Cmdr переместить # объекта в Корзину.}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1829,6 +1937,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "С одним из объектов возникла проблема.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "Не удалось скопировать файл.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1849,9 +1961,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "Не удалось сжать",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "Не удалось создать архив.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "Не удалось получить доступ к этому месту",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "У вас нет разрешения делать это здесь.",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "У вас нет разрешения копировать сюда файлы.",
   "@errors.write.permissionDenied.message.copy": {
@@ -1904,6 +2028,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {macOS защищает этот объект сама, поэтому права администратора не помогут. Возможно, у объекта стоит флажок «Защита»: выделите его в Finder, выберите «Свойства» и снимите этот флажок.} windows {Windows защищает этот объект сама, поэтому одних прав администратора недостаточно. Системные файлы обычно принадлежат Windows, и их лучше не трогать.} other {Объект защищен самой системой, поэтому права администратора не помогут. Возможно, сначала нужно снять флаг защиты объекта.}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "У вас нет разрешения создавать здесь архивы.",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "У вас нет разрешения читать этот объект, поэтому его нельзя скопировать.",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2061,6 +2189,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "Этот архив слишком большой, чтобы его прочитать",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "В нем так много объектов или для его чтения нужно так много памяти, что Cmdr остановился, чтобы не замедлить ваш компьютер. С самим архивом, возможно, все в порядке.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "Попробуйте распаковать его другим приложением.",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "Этот архив слишком большой, чтобы открыть его здесь",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "Архив {path} лежит внутри другого архива, поэтому Cmdr распаковывает его, прежде чем прочитать содержимое. Но он больше, чем место, которое Cmdr отводит для этого на вашем диске.",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "Скопируйте его из внешнего архива в папку, а затем скопируйте из этой копии то, что вам нужно.",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "Файл в этом архиве поврежден",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2096,6 +2248,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "Удалите эти объекты в консоли поставщика хранилища или в другом инструменте для S3 и попробуйте еще раз.",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "Этот сервер не может защитить существующие файлы",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "Сервер не гарантирует, что новый файл не заменит уже существующий, поэтому Cmdr не стал создавать файл по пути {path}. Там ничего не изменилось.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "Выберите другое место либо попросите того, кто управляет сервером, включить метод WebDAV MOVE с заголовком Overwrite.",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "Возможно, это тот же файл, который вы копируете",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2237,6 +2401,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "Файл изменился во время сжатия",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "Файл {path} изменился, пока Cmdr его сжимал, поэтому Cmdr не сохранил архив. Ваши файлы остались на месте.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "Если другое приложение еще записывает данные в этот файл, например скачивает его или ведет в нем журнал, подождите, пока оно закончит, или не добавляйте этот файл в архив. Затем повторите попытку.",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr не заменил этот файл",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2296,6 +2472,18 @@
   "errors.write.landsProtected.suggestion": "Переместите это сами или попросите агента еще раз и нажмите «Разрешить», когда Cmdr спросит.",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "У двух объектов здесь одинаковое имя",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "В этой папке два объекта с именем «{name}». Имена выглядят одинаково, но хранятся по-разному, и отсюда открывается только один из двух. Cmdr не может определить, какой из них вы выбрали, поэтому ничего не изменилось.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "Если это общая папка в сети, подключитесь к ней в Cmdr напрямую, чтобы работать с обоими объектами, или переименуйте один из них на сервере.",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "Новый файл сохранен под другим именем",
   "@errors.write.newDataKeptAt.title": {
@@ -2389,6 +2577,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "В процессе возникла проблема.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "При копировании возникла проблема.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2408,6 +2600,14 @@
   "errors.write.fallback.suggestion": "Повторите попытку или посмотрите подробности в разделе «Технические подробности» ниже.",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "Не удалось сжать",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "При сжатии возникла проблема.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "По пути «{path}» больше ничего нет.",
   "@errors.mutation.notFound": {
@@ -2529,13 +2729,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "Этот архив слишком большой, поэтому Cmdr не может его прочитать. Попробуйте распаковать его другим приложением.",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "Архив «{path}» вложен в слишком много других архивов, поэтому Cmdr не может его открыть.",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "Архив «{path}» слишком большой, чтобы открыть его внутри другого архива. Сначала скопируйте его из внешнего архива, затем попробуйте еще раз.",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "По пути «{path}», где нужна папка, находится файл.",
   "@errors.volume.notADirectory": {
@@ -2564,6 +2768,10 @@
   "errors.volume.holdsUnlistedItems": "Папка «{path}» выглядит пустой, но в хранилище в ней лежат объекты с именами, которые Cmdr не может показать. Сначала удалите их в другом инструменте для S3.",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "Этот сервер не гарантирует, что существующие файлы останутся нетронутыми, поэтому Cmdr ничего не создал.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "Файл «{path}» изменился во время копирования, поэтому Cmdr ничего не сохранил. Повторите попытку, чтобы скопировать новую версию.",
   "@errors.volume.sourceChanged": {
@@ -2701,13 +2909,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "Для этого нужны права администратора. Попросите администратора извлечь диск или войдите как администратор и повторите попытку.",
+  "errors.eject.needsAdministrator": "{platform, select, macos {Для этого нужны права администратора. Попросите администратора извлечь диск или войдите как администратор и повторите попытку.} windows {Для этого нужны права администратора. Попросите администратора извлечь диск или войдите как администратор и повторите попытку.} other {Отключить это может только администратор, например с помощью sudo в терминале.}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "Диск еще не ответил, поэтому извлечение все еще может завершиться само.",
+  "errors.eject.timedOut": "{platform, select, macos {Диск еще не ответил, поэтому извлечение все еще может завершиться само.} windows {Диск еще не ответил, поэтому извлечение все еще может завершиться само.} other {Ответа пока нет, поэтому операция все еще может завершиться сама.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Диск не отвечает и остается подключенным. Попробуйте еще раз чуть позже.",
   "@errors.eject.notResponding": {
@@ -2880,6 +3088,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "Перемещайте по одному или сначала переименуйте один объект.",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "Сжимайте по одному или сначала переименуйте один объект.",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "Нельзя скопировать объект поверх его собственного архива",
   "@errors.write.landsOnItsOwnArchive.title.copy": {

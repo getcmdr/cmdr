@@ -14,6 +14,7 @@ use cmdr_archive::mutator::{MutationHooks, MutationProgress};
 use super::super::OperationEventSink;
 use super::super::Operations;
 use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSummaryText};
+use super::super::packed_originals::{MadeArchive, PackedOriginals, look_at_archive_holding_the_sources};
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
@@ -32,8 +33,13 @@ use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, 
 use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
-use super::fresh_validate::{ExpectedIndex, check_entry_names, validate_stage};
+use super::fresh_validate::{
+    ExpectedIndex, check_entry_names, check_readable_size, refuse_unholdable_folder_of, validate_stage,
+};
+use super::fresh_zip::HeldXattrs;
+use super::left_out::LeftOut;
 use super::outage_wait::{Next, StepError, wait_out};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{
     BackendKind, LaneKey, MutationEvent, StreamLength, StreamWriteProgress, Volume, VolumeError, VolumeReadStream,
     WriteMode,
@@ -144,7 +150,8 @@ pub(super) async fn start(
             .with_journal_volumes(source_volume_id.clone(), parent_volume_id.clone())
             .leaving_out(os_junk)
             .answering(answers)
-            .leaving_out_protected(),
+            .leaving_out_protected()
+            .remembering_originals(settings.remember_originals_on.is_some()),
     );
     let mut lanes = vec![source_volume.lane_key(), dest_lane];
     lanes.dedup();
@@ -252,7 +259,10 @@ pub(super) async fn start(
                 Err(EditError::Cancelled) => ExecutionStatus::Canceled,
                 Err(EditError::Op(_)) => ExecutionStatus::Failed,
             };
-            let skipped = outcome.as_ref().map_or(0, |count| *count);
+            let (left_out, packed, outcome) = match outcome {
+                Ok(Ran { left_out, packed }) => (left_out, packed, Ok(())),
+                Err(ended) => (LeftOut::default(), None, Err(ended)),
+            };
             let final_progress = hooks.latest_progress();
             if execution_status == ExecutionStatus::Done {
                 // Split by the app path: Windows' `Path` read a POSIX server's `a\\b.zip` as
@@ -273,6 +283,11 @@ pub(super) async fn start(
                         .await;
                 }
                 let meta = dest_volume.get_metadata(archive_app).await.ok();
+                // Before the terminal event, which starts the delete that asks for it.
+                if let Some(mut packed) = packed {
+                    packed.went_into(MadeArchive::new(&parent_volume_id, archive_app, meta.as_ref()));
+                    state.scope().stores().packed_originals().keep(op_id.as_str(), packed);
+                }
                 super::super::journal::record_compress_archive(
                     state.scope(),
                     &parent_volume_id,
@@ -301,9 +316,9 @@ pub(super) async fn start(
                 events.as_ref(),
                 op_id.as_str(),
                 WriteOperationType::Compress,
-                outcome.map(|_| ()),
-                skipped,
-                EditLeftovers::of(&state, &parent_volume_id, None),
+                outcome,
+                left_out.count,
+                EditLeftovers::of(&state, &parent_volume_id, None).leaving_out(&left_out),
                 &final_progress,
             );
             task_guard.disarm();
@@ -333,8 +348,12 @@ async fn run(
     settings: CompressSettings,
     events: &dyn OperationEventSink,
     operation_id: &str,
-) -> Result<usize, EditError> {
+) -> Result<Ran, EditError> {
+    refuse_unholdable_folder_of(&archive_path, &dest_volume, &state).await?;
     let report_walk = |tick: PlanProgress<'_>| hooks.emit_scan_progress(tick, Some(tick.current_dir), false);
+    let read_from = crate::rt::wall_now();
+    let source_archive =
+        look_at_archive_holding_the_sources(&state, settings.remember_originals_on.as_deref(), &source_paths).await;
     let plan = plan_sources(
         &source_volume,
         &source_paths,
@@ -346,6 +365,8 @@ async fn run(
         &report_walk,
     )
     .await?;
+    // The size first: names would be checked again on the smaller selection anyway.
+    check_readable_size(&plan, settings.format, settings.read_limits).map_err(EditError::Op)?;
     check_entry_names(&plan).map_err(EditError::Op)?;
     // Before the packing, so a big list drains to the journal while the bytes stream. A
     // compress that replaces an archive is never undone, so its originals serve nobody.
@@ -405,6 +426,7 @@ async fn run(
         total_entries: plan.entries.len(),
         total_bytes: plan.source_bytes,
         settings,
+        held: state.remembers_originals.then(HeldXattrs::default),
     };
     MutationHooks::on_progress(
         &*hooks,
@@ -426,7 +448,30 @@ async fn run(
     } else {
         produce_via_spool(&plan, &target, &state, &hooks, &runs).await?;
     }
-    Ok(plan.skipped)
+    let packed = runs.held.as_ref().map(|held| {
+        let held = held.lock_ignore_poison();
+        PackedOriginals::of(
+            &*source_volume,
+            state.os_junk,
+            read_from,
+            source_archive,
+            plan.entries
+                .iter()
+                .enumerate()
+                .map(|(index, entry)| (entry.packed_original(), held.get(&index).copied())),
+        )
+    });
+    Ok(Ran {
+        left_out: plan.left_out,
+        packed,
+    })
+}
+
+/// How a compress that published its archive went.
+struct Ran {
+    left_out: LeftOut,
+    /// What it packed, when it will move its sources.
+    packed: Option<PackedOriginals>,
 }
 
 /// Generates the archive straight into a tracked stage on the destination,
@@ -473,7 +518,7 @@ async fn produce_direct(
                 .await
                 .map(|()| written)
             }
-            _ => Err(pipeline_failure(end, &stage_path, state)),
+            _ => Err(pipeline_failure(end, plan, &stage_path, state)),
         };
         let written = match checked {
             Ok(written) => written,
@@ -539,7 +584,7 @@ async fn produce_via_spool(
         let started_on = StartedOn::now(&source_volumes);
         // A run after an outage starts on an empty spool: the producer writes
         // it `CreateNew`.
-        if let Err(error) = std::fs::remove_file(&spool_full)
+        if let Err(error) = cmdr_fs::disk::remove_file(&spool_full)
             && error.kind() != std::io::ErrorKind::NotFound
         {
             return Err(io_write_error(&spool_path, error));
@@ -566,7 +611,7 @@ async fn produce_via_spool(
                     Err(failed) => failed,
                 }
             }
-            _ => pipeline_failure(end, &spool_path, state),
+            _ => pipeline_failure(end, plan, &spool_path, state),
         };
         match wait_out(state, failed, &source_volumes, &started_on, &mut outages, archive_path).await {
             Next::Again => {}

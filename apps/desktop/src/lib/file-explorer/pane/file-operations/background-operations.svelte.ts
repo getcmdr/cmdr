@@ -106,6 +106,8 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
             durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
             alreadyGone: event.alreadyGone ?? null,
             attributeSkips: event.attributeSkips ?? null,
+            leftOut: event.leftOut ?? null,
+            skipReasons: event.skipReasons ?? [],
           },
           operationId,
         )
@@ -127,8 +129,11 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
    * Starts `props` in the background: no modal, no foreground claim, no queue
    * window. On success a quiet toast says where the job went (with a button to
    * the queue), and the source pane's selection is dropped, as a Queue press does.
+   *
+   * `keepsSelection`: a start nobody pressed a key for ("Move into the archive" trashing its
+   * originals, minutes later). What's selected by then was picked for something else.
    */
-  async function start(props: TransferProgressPropsData): Promise<void> {
+  async function start(props: TransferProgressPropsData, { keepsSelection = false } = {}): Promise<void> {
     // A permanent delete is the one operation nothing undoes, so it never starts
     // where nobody watches it. No caller sends one (the delete dialog's background
     // path builds a trash, Queue doesn't flag a delete); this holds the line.
@@ -142,7 +147,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       deps.onStartRefused(props, result.error)
       return
     }
-    createTransferPaneEffects(deps, () => props).clearSourcePaneAfterTransfer()
+    if (!keepsSelection) createTransferPaneEffects(deps, () => props).clearSourcePaneAfterTransfer()
     showQueueHandoffToast(tString('fileOperations.backgroundStart.startedToast'), result.operationId)
     watch(props, result.operationId)
   }

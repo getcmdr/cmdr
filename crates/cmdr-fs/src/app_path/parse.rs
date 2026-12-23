@@ -435,8 +435,14 @@ impl AppPath {
 
 /// Whether a listed row is empty or climbs: a `..` name, split where `flavor`'s host
 /// splits this row (`\` too only for a Windows host's native, non-POSIX, non-scheme row).
+///
+/// Every row a walk descends into asks this, so a row with no `..` anywhere is answered by one
+/// search, and only one that has it is split into names.
 fn climbs(text: &str, flavor: PathFlavor) -> bool {
+    if !text.contains("..") {
+        return text.is_empty();
+    }
     let backslash_separates = flavor == PathFlavor::Windows && !text.starts_with('/') && !is_scheme_url(text);
     let mut names = text.split(|c: char| c == '/' || (backslash_separates && c == '\\'));
-    text.is_empty() || names.any(|name| name == "..")
+    names.any(|name| name == "..")
 }

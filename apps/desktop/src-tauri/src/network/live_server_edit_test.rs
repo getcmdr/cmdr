@@ -132,7 +132,7 @@ impl Volume for DeadSession {
 
 fn place(id: &str, live: &Arc<dyn Volume>, saved_start_folder: Option<&str>) -> ConnectedPlace {
     ConnectedPlace {
-        volume_id: id.to_string(),
+        volume_id: cmdr_fs::testing::test_volume_id(id),
         live: Arc::clone(live),
         app_prefix: PREFIX.to_string(),
         saved_start_folder: saved_start_folder.map(str::to_string),
@@ -141,7 +141,7 @@ fn place(id: &str, live: &Arc<dyn Volume>, saved_start_folder: Option<&str>) -> 
 
 fn registered(id: &str, live: &Arc<dyn Volume>) -> VolumeManager {
     let manager = VolumeManager::new();
-    manager.register(id, Arc::clone(live));
+    manager.register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(live));
     manager
 }
 
@@ -385,7 +385,7 @@ async fn a_place_that_reconnected_before_the_install_keeps_its_fresh_connection(
         .await
         .unwrap_or_else(|refusal| panic!("the server has /srv/data, refused with {refusal:?}"));
     let fresh = server_at("test_user_1@testnas.local", "/srv/data/tmp");
-    manager.register(id, Arc::clone(&fresh));
+    manager.register(&cmdr_fs::testing::test_volume_id(id), Arc::clone(&fresh));
     accepted.install(&manager);
 
     assert!(

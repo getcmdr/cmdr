@@ -967,9 +967,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Isto roda inteiramente no seu Mac usando o framework Vision integrado da Apple. Suas imagens nunca saem do seu computador e nenhum provedor de IA ou chave de API está envolvido.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Isto roda inteiramente no seu Mac usando o framework Vision integrado da Apple. Suas imagens nunca saem do seu computador e nenhum provedor de IA ou chave de API está envolvido.} windows {Isto roda inteiramente no seu PC. Suas imagens nunca saem dele e nenhum provedor de IA ou chave de API está envolvido.} other {Isto roda inteiramente no seu computador. Suas imagens nunca saem dele e nenhum provedor de IA ou chave de API está envolvido.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Busca semântica",
   "@settings.mediaIndex.clip.title": {
@@ -3692,9 +3692,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Roda um pequeno modelo de linguagem inteiramente no seu dispositivo. Privacidade máxima: nada sai do seu computador. Funciona offline. Usa ~2 GB de espaço em disco e ~400 MB de memória (varia com o tamanho do contexto). Requer Apple silicon (M1+) e macOS 14 ou posterior.",
+  "settings.ai.tooltipLocal": "Roda um pequeno modelo de linguagem inteiramente no seu dispositivo. Privacidade máxima: nada sai do seu computador. Funciona offline. Usa ~2 GB de espaço em disco e ~7 GB de memória (varia com o tamanho do contexto). Requer Apple silicon (M1+) e macOS 14 ou posterior.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "A IA local requer Apple silicon (M1 ou posterior). Use a IA na nuvem.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4412,9 +4412,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {As transferências e a indexação continuam, e o Cmdr fica na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {As transferências e a indexação continuam, e o Cmdr fica na área de notificação. Para sair, escolha “Sair do Cmdr” ali ou pressione Ctrl+Q.} other {As transferências e a indexação continuam, e o Cmdr fica na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {As transferências e a indexação continuam, e o Cmdr fica na barra de menus. Para encerrar, escolha “Encerrar Cmdr” ali ou pressione ⌘Q.} windows {As transferências e a indexação continuam, e o Cmdr fica na área de notificação. Para sair, escolha “Sair do Cmdr” ali.} other {As transferências e a indexação continuam, e o Cmdr fica na bandeja do sistema. Para encerrar, escolha “Encerrar Cmdr” ali.}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "fundo, bandeja, área de notificação, barra de menus, fechar janela, continuar aberto, residente, minimizar, encerrar, sair",
   "@settings.behavior.keepRunningInBackground.keywords": {

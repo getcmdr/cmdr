@@ -1,17 +1,20 @@
 /**
- * The friendly messages for an edit INSIDE a zip that Cmdr refuses: each names
- * the entry (and the zip) at fault, since it's rarely the one the user touched.
- * Composed like the rest of `transfer-error-messages.ts`, which calls in here.
+ * The friendly messages for a compress Cmdr refuses from its plan (a zip or a
+ * 7z, so they say "archive"), and for an edit INSIDE a zip: each names the entry
+ * at fault, since it's rarely the one the user touched. Composed like the rest of `transfer-error-messages.ts`, which calls in here.
  */
 import type { WriteOperationError } from '#lib/file-explorer/types.js'
+import { colorizeSize } from '#lib/file-explorer/selection/selection-info-utils.js'
+import { formatInteger } from '#lib/intl/number-format.js'
 import { escapeHtml } from '#lib/tooltip/tooltip.js'
+import { formatByteSizeTiered } from '#lib/units/index.js'
 import { pathHtml } from './path-html.js'
 import { w, type FriendlyErrorMessage } from './transfer-error-catalog.js'
 
-/** The message for a refused zip edit, or `null` for any other error. */
+/** The message for a refused compress or zip edit, or `null` for any other error. */
 export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMessage | null {
   switch (error.type) {
-    // A zip entry the archive reader would hide. Named, because one entry deep
+    // An entry the archive reader would hide. Named, because one entry deep
     // in a selected folder is the whole problem, and the reason picks the
     // sentence since each one needs a different picture of what's wrong.
     case 'archive_entry_name_refused':
@@ -31,6 +34,19 @@ export function archiveEditMessage(error: WriteOperationError): FriendlyErrorMes
           archivePath: pathHtml(error.archivePath),
         }),
         suggestion: w('archiveEntryNamesCollide.suggestion'),
+      }
+    // The limit itself, so the person can tell how far over they are and split
+    // the selection to fit. Only the item count isn't a size.
+    case 'archive_too_big_to_open':
+      return {
+        title: w('archiveTooBigToOpen.title'),
+        message: w(`archiveTooBigToOpen.message.${error.limit}`, {
+          max: error.limit === 'items' ? formatInteger(error.max) : colorizeSize(formatByteSizeTiered(error.max)),
+        }),
+        // Only a 7z's list has a memory limit, so the same items make a zip.
+        suggestion: w(
+          error.limit === 'listMemory' ? 'archiveTooBigToOpen.suggestionZip' : 'archiveTooBigToOpen.suggestion',
+        ),
       }
     // Both the zip and the shared name: the name alone doesn't say which zip,
     // and Cmdr's own listing shows only one of the two. The name is null when

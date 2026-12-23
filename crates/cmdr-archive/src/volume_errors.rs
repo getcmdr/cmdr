@@ -10,13 +10,14 @@ use crate::ArchiveError;
 /// The path-shaped errors map to their native `VolumeError` twins so
 /// path-aware callers keep working. Encryption maps to the typed
 /// `NeedsPassword { wrong_attempt }` the frontend prompts on; the rejection
-/// family (not-a-zip / unsupported / too-large) collapses to
-/// `NotSupported`, damaged data to `ArchiveDamaged`, and a faulted byte
-/// source to `IoError`: this is the mid-browse **backstop**. A listing words
-/// all of them as one "damaged archive" copy
-/// (`ListingErrorReason::ArchiveUnreadable`): `ArchiveDamaged` by its type, the
-/// other two from the path at the listing seam (`listing_host/events.rs`). A
-/// copy words `ArchiveDamaged` as its own "this archive entry is damaged".
+/// family (not-a-zip / unsupported) collapses to `NotSupported`, damaged data to
+/// `ArchiveDamaged`, an archive past one of our limits to `ArchiveTooLarge`, and
+/// a faulted byte source to `IoError`: this is the mid-browse **backstop**. A
+/// listing words the first two as one "damaged archive" copy
+/// (`ListingErrorReason::ArchiveUnreadable`): `ArchiveDamaged` by its type,
+/// `NotSupported` from the path at the listing seam (`listing_host/events.rs`).
+/// `ArchiveTooLarge` has words of its own, since that archive may be fine. A copy
+/// words `ArchiveDamaged` as its own "this archive entry is damaged".
 pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {
     // EXHAUSTIVE on purpose (no wildcard): a new `ArchiveError` variant must fail
     // to compile here and force a conscious mapping, rather than silently
@@ -49,14 +50,17 @@ pub(super) fn to_volume_error(err: ArchiveError) -> VolumeError {
             container: LockedContainer::Archive,
             wrong_attempt: true,
         },
-        // The rejection family — "this backend can't or won't serve this
-        // archive": not-a-zip, an unsupported codec, or a synthesized tree past
-        // the node-count DoS cap. All collapse to `NotSupported`.
         // A multi-volume set without one of its parts: typed, naming the part,
         // so the listing and a copy both say which one to bring back.
         ArchiveError::MissingVolume(name) => VolumeError::MissingArchivePart(name),
-        ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) | ArchiveError::TooLarge(_) => {
-            VolumeError::NotSupported
+        // Fine, but past what Cmdr spends on one archive: typed, so the pane says
+        // that and never "damaged".
+        ArchiveError::TooLarge(message) => VolumeError::ArchiveTooLarge(message.into()),
+        limit @ (ArchiveError::TooManyItems { .. } | ArchiveError::PathsTooLong { .. }) => {
+            VolumeError::ArchiveTooLarge(cmdr_fs::error_detail::ErrorDetail::of(limit))
         }
+        // The rejection family — "this backend can't serve this archive":
+        // not-a-zip, or an unsupported codec. Both collapse to `NotSupported`.
+        ArchiveError::NotAnArchive | ArchiveError::Unsupported(_) => VolumeError::NotSupported,
     }
 }

@@ -1,6 +1,7 @@
 //! What both Unixes answer the same way: POSIX modes, the `xattr` calls, the umask probe, and
 //! opening a parent folder for one removal.
 
+use std::ffi::{OsStr, OsString};
 use std::fs::{File, Metadata};
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
@@ -82,10 +83,7 @@ pub(super) enum OwnRead {
 /// Every carried xattr of the open `file`, each name first offered to `own`: a name it answers is
 /// read its own way, one it ignores goes through `fgetxattr`. Answers the length of the
 /// xattr `own` left at the source, if one.
-pub(super) fn local_xattrs_with(
-    file: &File,
-    own: impl Fn(&std::ffi::OsStr) -> Option<OwnRead>,
-) -> (Vec<Xattr>, Option<u64>) {
+pub(super) fn local_xattrs_with(file: &File, own: impl Fn(&OsStr) -> Option<OwnRead>) -> (Vec<Xattr>, Option<u64>) {
     use xattr::FileExt as _;
     let names = match file.list_xattr() {
         Ok(names) => names,
@@ -133,6 +131,24 @@ pub(crate) fn local_xattr_names(file: &File) -> Vec<Xattr> {
             Vec::new()
         }
     }
+}
+
+pub(crate) fn list_xattrs(file: &File) -> std::io::Result<Vec<OsString>> {
+    use xattr::FileExt as _;
+    Ok(file.list_xattr()?.filter(super::carries_xattr).collect())
+}
+
+pub(crate) fn read_xattr(file: &File, name: &OsStr) -> std::io::Result<Option<Vec<u8>>> {
+    use xattr::FileExt as _;
+    file.get_xattr(name)
+}
+
+pub(crate) fn list_xattrs_at(path: &Path) -> std::io::Result<Vec<OsString>> {
+    Ok(xattr::list(path)?.filter(super::carries_xattr).collect())
+}
+
+pub(crate) fn read_xattr_at(path: &Path, name: &OsStr) -> std::io::Result<Option<Vec<u8>>> {
+    xattr::get(path, name)
 }
 
 pub(crate) fn xattrs_at(path: &Path) -> Vec<Xattr> {

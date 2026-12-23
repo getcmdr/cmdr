@@ -214,6 +214,11 @@ impl FakeVolumes {
         self.announce(volume_id);
     }
 
+    /// The volume registered under `volume_id` left, as an ejected drive does.
+    pub fn unregister(&self, volume_id: &str) {
+        self.volumes.lock_ignore_poison().remove(volume_id);
+    }
+
     /// The volume registered under `volume_id` reconnected in place: tells
     /// every arrival listener, as the app's registry does on a `Connected`
     /// transition. Silent for an id it doesn't hold.
@@ -283,8 +288,8 @@ impl OperationVolumes for FakeVolumes {
     fn routes_over_its_parent(&self, path: &AppPath) -> bool {
         self.route_for(path, false).is_some()
     }
-    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
-        Box::pin(async { false })
+    fn path_is_inside_archive<'a>(&'a self, _volume_id: &'a str, path: &'a AppPath) -> VolumeAnswer<'a, bool> {
+        Box::pin(async move { matches!(self.route_for(path, false), Some((RoutedKind::Archive, _))) })
     }
     fn path_crosses_archive_boundary<'a>(&'a self, _volume_id: &'a str, _path: &'a AppPath) -> VolumeAnswer<'a, bool> {
         Box::pin(async { false })
@@ -343,7 +348,7 @@ impl RecordingOwnWrites {
 
 impl OwnWrites for RecordingOwnWrites {
     fn announce(&self, path: &Path) {
-        let existed = path.symlink_metadata().is_ok();
+        let existed = cmdr_fs::disk::symlink_metadata(path).is_ok();
         self.announced.lock_ignore_poison().push((path.to_path_buf(), existed));
     }
 }

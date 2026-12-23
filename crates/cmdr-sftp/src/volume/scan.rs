@@ -17,7 +17,7 @@ use super::SftpVolume;
 
 impl ScanSource for SftpVolume {
     fn scan_stat<'a>(&'a self, path: &'a AppPath) -> Walking<'a, FileEntry> {
-        Box::pin(async move { self.get_metadata_impl(path).await })
+        Box::pin(async move { self.metadata_or_the_link_impl(path).await })
     }
 
     fn scan_list<'a>(&'a self, path: &'a AppPath) -> Walking<'a, Vec<FileEntry>> {

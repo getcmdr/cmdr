@@ -26,6 +26,7 @@ import { getForegroundOperationId } from '#lib/file-operations/foreground-operat
 import { addToast } from '#lib/ui/toast/index.js'
 import { getSetting } from '#lib/settings/index.js'
 import { tString } from '#lib/intl/messages.svelte.js'
+import { KEPT_ORIGINALS_TOAST } from './compress-move-sources'
 import { planCompletionToasts } from '#lib/file-operations/transfer/transfer-complete-toast.js'
 import { maybeShowAlreadyGoneToast } from '#lib/file-operations/delete/already-gone-toast.js'
 import { offersAskFinder } from '#lib/file-operations/delete/ask-finder.js'
@@ -162,6 +163,8 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
         durabilityUnconfirmed,
         alreadyGone,
         attributeSkips,
+        leftOut,
+        skipReasons,
       }: TransferCompletePayload,
       view: CompletionView = { keptOpen: false },
     ): void {
@@ -192,12 +195,15 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
           durabilityUnconfirmed,
           alreadyGone,
           attributeSkips,
+          leftOut,
+          skipReasons,
         },
         { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
       )
       if (plan.message !== null) addToast(plan.message, { level: plan.level, timeoutMs: 7000 })
       if (plan.refused !== null) raiseTrashRefusedToast(plan.refused, askFinderAction(refused?.finderMayTrash))
       if (plan.durability !== null) addToast(plan.durability, { level: 'warn', dismissal: 'persistent' })
+      if (plan.kept !== null) addToast(plan.kept, KEPT_ORIGINALS_TOAST)
       maybeShowAlreadyGoneToast(alreadyGone)
 
       if (view.keptOpen) return

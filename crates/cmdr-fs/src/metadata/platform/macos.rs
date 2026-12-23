@@ -20,8 +20,8 @@ use crate::volume::EntryKind;
 
 pub use super::unix::Acl;
 pub(crate) use super::unix::{
-    local_xattr_names, mode_of, open_parent_folder, probe_umask, write_mode_at, write_mode_staged, write_xattrs,
-    xattrs_at,
+    list_xattrs, list_xattrs_at, local_xattr_names, mode_of, open_parent_folder, probe_umask, read_xattr,
+    read_xattr_at, write_mode_at, write_mode_staged, write_xattrs, xattrs_at,
 };
 
 /// The xattr macOS stamps on every file a process writes. The kernel ignores a
@@ -106,9 +106,14 @@ fn fork_len(file: &File) -> Option<u64> {
     u64::try_from(len).ok()
 }
 
+/// [`fork_len`], with why it can't be measured.
+pub(crate) fn measure_fork(file: &File) -> std::io::Result<u64> {
+    fork_len(file).ok_or_else(std::io::Error::last_os_error)
+}
+
 /// Up to `buf.len()` bytes of `file`'s resource fork from `position` into `buf`: how many,
 /// `0` past its end.
-fn read_fork_at(file: &File, buf: &mut [u8], position: usize) -> std::io::Result<usize> {
+pub(crate) fn read_fork_at(file: &File, buf: &mut [u8], position: usize) -> std::io::Result<usize> {
     use std::os::fd::AsRawFd as _;
     let position = u32::try_from(position)
         .map_err(|_| std::io::Error::other("a resource fork past the 4 GiB macOS can address"))?;

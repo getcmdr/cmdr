@@ -22,7 +22,7 @@
 //! set lands on the FINAL name through `cmdr_fs::metadata::apply_landed`, or
 //! goes back to a caller that renames the item again later ([`PostLanding`]).
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -313,7 +313,7 @@ where
     // leaves the user's original on disk under a scratch name, and the sweep's
     // exact-size rule then settles it against the file that took its place.
     if let Some(aside) = &aside {
-        let removed = if aside.path().is_dir() {
+        let removed = if fs::is_dir(aside.path()) {
             cmdr_fs::dir_read::remove_dir_all(aside.path())
         } else {
             fs::remove_file(aside.path())
@@ -568,7 +568,7 @@ where
         Ok(()) => {
             // Step 3: Remove the aside. Best-effort; a leftover is recognizable
             // and keeps its record, so a sweep gives it a real name.
-            let removed = if aside_path.is_dir() {
+            let removed = if fs::is_dir(aside_path) {
                 cmdr_fs::dir_read::remove_dir_all(aside_path)
             } else {
                 fs::remove_file(aside_path)

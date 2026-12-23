@@ -22,6 +22,23 @@ green, or renames or deletes a listed test, gets a warning on its light run that
 run's ID: run it, commit the list, land. It doesn't block, but the nightly goes red on a list that can shrink. The lane
 and the list's rules: `docs/tooling/ci.md` § Windows lane.
 
+### Windows tests from Linux, under Wine
+
+A cross-built test binary runs under Wine in seconds, a first read on path spelling before CI's Windows lane, ❌ never
+instead of it (all of this on Ubuntu 24.04, Wine 9.0, `x86_64-pc-windows-gnu`, 2026-12-23):
+
+- **Setup**: `apt-get install mingw-w64 wine64 nasm`, `rustup target add x86_64-pc-windows-gnu`, and the `Windows.h`
+  link from `scripts/check/checks/desktop-rust-linux-container.go`. Build with
+  `cargo test --no-run --lib -p <crate> --target x86_64-pc-windows-gnu` into a target dir of its own, then run the
+  `.exe` with `wine64`, a test filter, and the crate's folder as the working directory.
+- **Start Wine with a small environment and a UTF-8 locale** (`env -i … LC_ALL=C.UTF-8`): a long environment aborts it
+  (`free(): invalid pointer`), and without the locale every non-ASCII filename is "File not found".
+- **The app crate needs a linker wrapper** first on `PATH` as `x86_64-w64-mingw32-gcc`: it skips
+  `tauri-plugin-mcp-bridge`'s DLL (past mingw's export cap, and unused), and adds a stub for `_set_abort_behavior` plus
+  a trailing `-lmingw32`. Put `WebView2Loader.dll` and mingw's `libstdc++-6.dll` beside the exe.
+- **What fails there and passes on Windows**: symlinks and junctions, the Recycle Bin, local zip edits, and deleting a
+  read-only file. Compare with a run of the same cells before your change.
+
 ### `pnpm check disk-images` (real APFS and HFS+ disk images)
 
 The opt-in macOS lane for tests that need a real removable volume: the `cmdr_fs::testing::disk_images` harness's own
@@ -83,8 +100,9 @@ them with production figures.
 A dependency of `cmdr-lib` and `cmdr-index`. Use for pure functions where the input space is large enough that example
 tests miss edge cases: comparators, parsers, transforms, generators. State a property (round-trip, idempotence, "output
 is valid for the consumer"), let proptest fuzz inputs. Patterns to copy: `indexing/aggregator/tests.rs` (topological
-sort), `crates/cmdr-search/src/query.rs` (glob_to_regex + scope parsing), `indexing/store/tests/path_resolution.rs`
-(platform_case_compare comparator laws). Keep properties **tight**: "function doesn't panic" is too weak.
+sort), `crates/cmdr-scope/src/glob.rs` (glob_to_regex), `crates/cmdr-search/src/query.rs` (scope parsing),
+`indexing/store/tests/path_resolution.rs` (platform_case_compare comparator laws). Keep properties **tight**: "function
+doesn't panic" is too weak.
 
 ### `cargo-fuzz` (fuzzing the parsers that read untrusted bytes)
 

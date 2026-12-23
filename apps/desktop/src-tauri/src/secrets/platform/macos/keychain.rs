@@ -66,7 +66,7 @@ const ERR_SEC_AUTH_FAILED: i32 = -25293;
 const ERR_SEC_USER_CANCELED: i32 = -128;
 const ERR_SEC_INTERACTION_NOT_ALLOWED: i32 = -25308;
 
-fn classify_security_error(key: &str, error: security_framework::base::Error) -> SecretStoreError {
+pub(super) fn classify_security_error(key: &str, error: security_framework::base::Error) -> SecretStoreError {
     match error.code() {
         ERR_SEC_ITEM_NOT_FOUND => SecretStoreError::NotFound(format!("No secret found for key: {}", key)),
         ERR_SEC_AUTH_FAILED | ERR_SEC_USER_CANCELED | ERR_SEC_INTERACTION_NOT_ALLOWED => {

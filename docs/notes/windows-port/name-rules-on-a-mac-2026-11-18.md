@@ -50,7 +50,8 @@ new names.
   reserved name is only Windows' problem.
 - **Writing**: both drivers refuse `:`, `?`, `*`, and a control character with `EINVAL`. vfat refuses a trailing space;
   exfat takes one. Both STRIP a trailing period: `touch dup.` beside an existing `dup` "succeeded" and the folder still
-  held only `dup`, so a write to `dup.` lands on `dup`. `LPT1` and `nul.txt` are created as themselves.
+  held only `dup`, so a write to `dup.` lands on `dup`. `LPT1` and `nul.txt` are created as themselves. Folders do the
+  same, and ntfs3 keeps the period: `docs/notes/fat-folder-names-on-linux-2026-12-23.md`.
 
 ## Whether the SMB specs forbid a reserved device name
 

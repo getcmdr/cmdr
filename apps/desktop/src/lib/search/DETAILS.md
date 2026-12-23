@@ -105,9 +105,10 @@ Everything Search-specific sits in a module beside it, one per job, each unit-te
   `excludeSystemDirs` leak into the chip's tooltip), plus pick (LOADS, never runs) and remove.
 
 What's left in the wrapper: the props, the `QueryDialogConfig`, the two snippets (coverage note, image grid), the "Go to
-file" / path-pill / row-menu exits through `onNavigate`, `onClearState` wiring ⌘N to `clearSearchState()`, and the live
-AI-provider subscription so the AI chip appears / disappears with the setting. It does not own the overlay element, the
-keyboard handler, the IME guard, the auto-apply debounce, the popover toggle, or any other orchestration concern.
+file" exit through `onNavigate`, the path pills' through `onOpenFolder`, the row menu, `onClearState` wiring ⌘N to
+`clearSearchState()`, and the live AI-provider subscription so the AI chip appears / disappears with the setting. It
+does not own the overlay element, the keyboard handler, the IME guard, the auto-apply debounce, the popover toggle, or
+any other orchestration concern.
 
 The wrapper holds the two locals a run outlives: `liveRun` (the run the dialog is FOLLOWING, plain and not `$state` — it
 changes per batch and nothing renders it) and `handedOffRun` (the run a pane is now fed by, so the close can name it).
@@ -119,8 +120,8 @@ stopped following never reports its ending there, so a stale `liveRun` is a hand
 pane under a "Still searching" toast that never ended. Pinned by `live-search-source.test.ts` and
 `SearchDialog.handoff.svelte.test.ts`.
 
-The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onClose`, `scopePresets`, `searchVolume`,
-`onShowAllInMainWindow`.
+The route (`+page.svelte`) mounts SearchDialog with its props: `onNavigate`, `onOpenFolder`, `onClose`, `scopePresets`,
+`searchVolume`, `onShowAllInMainWindow`.
 
 ### Which volumes each search covers
 

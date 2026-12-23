@@ -1,7 +1,6 @@
 //! Undo, rollback, and the operation log's reads (`commands/operation_log.rs`
 //! in the app), on the real journal and rollback planner.
 
-use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::rt::task;
@@ -122,7 +121,7 @@ impl DemoOperations {
         if self.engine.operation_log().writer().is_none() {
             return Ok(empty);
         }
-        let conn = open_read_connection(Path::new(&self.log_db)).map_err(|e| e.to_string())?;
+        let conn = open_read_connection(&self.log_db.path).map_err(|e| e.to_string())?;
         read(&conn).map_err(|e| e.to_string())
     }
 }

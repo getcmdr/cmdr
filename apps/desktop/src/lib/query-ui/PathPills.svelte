@@ -17,7 +17,8 @@
      *     whose children are presentational, and Tab stops would break its arrow-key flow. The
      *     row reads the path from the `sr-only` copy, and the keyboard route to a result's
      *     folder is Enter on the row, then going up. `lib/query-ui/DETAILS.md`.
-     *   - macOS and Linux only: split strictly on `/`. No `\` handling.
+     *   - A pill's `fullPath` is where a click goes; people read `displayPath` of it. How a path splits
+     *     (drives, shares, servers, phones): `path-pills-layout.ts`'s `splitPath`.
      *   - Pill chrome: `--radius-sm`, `--spacing-xxs / --spacing-xs` padding,
      *     `--font-size-xs`, hover background = `--color-bg-tertiary`.
      */
@@ -30,9 +31,11 @@
         PILL_MIN_WIDTH_PX,
         PILL_SEPARATOR_GAP_PX,
         scheduleStableWidthMeasure,
-        splitPath,
         type Layout,
     } from './path-pills-layout'
+    import { resultPathSegments } from './result-path-segments'
+    import { schemeUrlRoot } from '#lib/path/grammar.js'
+    import { displayPath } from '#lib/utils/display-path.js'
 
     interface Props {
         /** Path to render (typically `entry.parentPath`; may also be the entry's own path). */
@@ -46,7 +49,15 @@
 
     const { path, onPick }: Props = $props()
 
-    const segments = $derived(splitPath(path))
+    const segments = $derived(resultPathSegments(path))
+
+    /**
+     * The path as the row's option reads it: what the strip shows. A server or phone path goes by its
+     * volume's name, since `mtp://0-5/65537/DCIM` read aloud names nothing the person knows.
+     */
+    const readPath = $derived(
+        schemeUrlRoot(path) === null ? displayPath(path) : segments.map((segment) => segment.label).join('/'),
+    )
 
     // ── Measure-driven collapse ────────────────────────────────────────────────
     //
@@ -94,17 +105,20 @@
         }),
     )
 
+    /** Names this strip in the shared tooltip, which every strip in the list listens to. */
+    const uid = $props.id()
+
     /**
      * HTML for the `…` pill's tooltip. Hidden pills render as clickable buttons; a
-     * delegated `mousedown` handler routes the click back to `onPick`.
+     * delegated `mousedown` handler routes the click back to `onPick`. Each button names its
+     * strip and its place in it, ❌ never the path: a same-named twin's holds a NUL, which HTML can't carry.
      */
     const collapsedTooltipHtml = $derived.by(() => {
         if (layout.collapsed.length === 0) return ''
         const items = layout.collapsed
-            .map((seg) => {
+            .map((seg, i) => {
                 const safeLabel = escapeHtml(seg.label)
-                const safePath = escapeHtml(seg.fullPath)
-                return `<button type="button" class="hidden-pill" data-path="${safePath}" tabindex="-1">${safeLabel}</button>`
+                return `<button type="button" class="hidden-pill" data-strip="${uid}" data-index="${String(i)}" tabindex="-1">${safeLabel}</button>`
             })
             .join('<span class="hidden-sep type-fine-print" aria-hidden="true">/</span>')
         return `<div class="hidden-pills">${items}</div>`
@@ -129,17 +143,18 @@
 
     /**
      * Delegated mousedown handler for the tooltip's hidden-pill buttons. The tooltip
-     * body lives in a singleton container appended to `<body>`; we route any click
-     * inside a `.hidden-pill` to `onPick(path)`.
+     * body lives in a singleton container appended to `<body>`; we route a click inside
+     * one of THIS strip's `.hidden-pill`s to `onPick`. ❗ Every row's strip hears the press, so
+     * without the check one click opened the folder once per row on screen.
      */
     function handleTooltipMouseDown(e: MouseEvent): void {
         const target = (e.target as HTMLElement | null)?.closest('.hidden-pill') as HTMLElement | null
-        if (!target) return
-        const p = target.dataset.path
-        if (!p) return
+        if (!target || target.dataset.strip !== uid) return
+        const hidden = layout.collapsed.at(Number(target.dataset.index))
+        if (!hidden) return
         e.preventDefault()
         e.stopPropagation()
-        onPick(p)
+        onPick(hidden.fullPath)
     }
 
     let resizeObserver: ResizeObserver | undefined
@@ -190,13 +205,13 @@
 
 {#if segments.length > 0}
     <!-- The row's option reads the whole path from here; the strip below is the mouse's. -->
-    <span class="sr-only">{path}</span>
+    <span class="sr-only">{readPath}</span>
     <span class="path-pills" bind:this={container} aria-hidden="true" onclick={handleStripClick}>
         {#each layout.leading as seg, i (seg.fullPath)}
             {#if i > 0}
                 <span class="sep">/</span>
             {/if}
-            <span class="pill" data-path={seg.fullPath} use:tooltip={seg.fullPath}>{seg.label}</span>
+            <span class="pill" data-path={seg.fullPath} use:tooltip={displayPath(seg.fullPath)}>{seg.label}</span>
         {/each}
         {#if layout.collapsed.length > 0}
             {#if layout.leading.length > 0}
@@ -208,7 +223,7 @@
             {#if i > 0 || layout.leading.length > 0 || layout.collapsed.length > 0}
                 <span class="sep">/</span>
             {/if}
-            <span class="pill" data-path={seg.fullPath} use:tooltip={seg.fullPath}>{seg.label}</span>
+            <span class="pill" data-path={seg.fullPath} use:tooltip={displayPath(seg.fullPath)}>{seg.label}</span>
         {/each}
     </span>
 {/if}

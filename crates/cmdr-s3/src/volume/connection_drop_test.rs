@@ -63,7 +63,7 @@ async fn through_a_proxy() -> Proxied {
         .build();
     let volume = connect_s3_volume(
         "fixture",
-        &format!("s3-test-proxied-{}", proxy.port()),
+        &cmdr_fs::testing::test_volume_id(&format!("s3-test-proxied-{}", proxy.port())),
         params,
         host,
         CancellationToken::new(),

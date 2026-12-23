@@ -56,6 +56,7 @@
 //! the pause, so it caps every park (`crates/cmdr-operations/src/transfer/checkpoint_stream.rs`)
 //! where a download parks for as long as the user needs.
 
+use cmdr_fs::volume::VolumeId;
 use std::time::Duration;
 
 use cmdr_fs::volume::host::VolumeHost;
@@ -76,8 +77,8 @@ pub(crate) const TRANSFER_FOREGROUND_IDLE_THRESHOLD: Duration = Duration::from_m
 ///
 /// True while any foreground operation holds a lease on the share, and for
 /// [`TRANSFER_FOREGROUND_IDLE_THRESHOLD`] after the last one ends.
-pub(crate) fn foreground_pending(host: &VolumeHost, volume_id: &str) -> bool {
-    activity::volume_busy_for_user(host.activity(), volume_id, TRANSFER_FOREGROUND_IDLE_THRESHOLD)
+pub(crate) fn foreground_pending(host: &VolumeHost, volume_id: &VolumeId) -> bool {
+    activity::volume_busy_for_user(host.activity(), volume_id.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD)
 }
 
 /// Park until `volume_id` has been quiet for [`TRANSFER_FOREGROUND_IDLE_THRESHOLD`].
@@ -88,14 +89,15 @@ pub(crate) fn foreground_pending(host: &VolumeHost, volume_id: &str) -> bool {
 /// later. Serves both arms of `CheckpointStream`: the source arm races it against
 /// cancellation and the destination arm races it against cancellation AND its hard
 /// cap, so it never needs awareness of either itself.
-pub(crate) async fn wait_until_foreground_idle(host: &VolumeHost, volume_id: &str) {
-    activity::wait_until_volume_free(host.activity(), volume_id, TRANSFER_FOREGROUND_IDLE_THRESHOLD).await;
+pub(crate) async fn wait_until_foreground_idle(host: &VolumeHost, volume_id: &VolumeId) {
+    activity::wait_until_volume_free(host.activity(), volume_id.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD).await;
 }
 
 #[cfg(test)]
 mod tests {
     use std::sync::Arc;
 
+    use cmdr_fs::testing::test_volume_id;
     use cmdr_fs::volume::host::activity::BusyVolumes;
 
     use super::*;
@@ -109,16 +111,16 @@ mod tests {
     /// an untouched share never is.
     #[test]
     fn navigating_a_share_makes_a_transfer_on_it_yield() {
-        let browsed = "test://smb_yield/browsed";
+        let browsed = test_volume_id("test://smb_yield/browsed");
         let idle = Arc::new(BusyVolumes::new());
         assert!(
-            !foreground_pending(&host_watching(Arc::clone(&idle)), browsed),
+            !foreground_pending(&host_watching(Arc::clone(&idle)), &browsed),
             "nothing noted yet ⇒ nothing to yield to"
         );
 
-        let busy = Arc::new(BusyVolumes::new().is_busy(browsed));
+        let busy = Arc::new(BusyVolumes::new().is_busy(browsed.as_str()));
         assert!(
-            foreground_pending(&host_watching(busy), browsed),
+            foreground_pending(&host_watching(busy), &browsed),
             "the user is browsing this share"
         );
     }
@@ -129,17 +131,17 @@ mod tests {
     /// competed for the rest of the user's wait.
     #[test]
     fn a_listing_in_flight_keeps_a_transfer_yielding_however_long_it_takes() {
-        let browsed = "test://smb_yield/slow_listing";
-        let listing = Arc::new(BusyVolumes::new().holds_a_lease(browsed));
+        let browsed = test_volume_id("test://smb_yield/slow_listing");
+        let listing = Arc::new(BusyVolumes::new().holds_a_lease(browsed.as_str()));
         let host = host_watching(Arc::clone(&listing));
         assert!(
-            activity::volume_idle_for(host.activity(), browsed, TRANSFER_FOREGROUND_IDLE_THRESHOLD),
+            activity::volume_idle_for(host.activity(), browsed.as_str(), TRANSFER_FOREGROUND_IDLE_THRESHOLD),
             "the timestamp half has already decayed, which is the case this covers"
         );
-        assert!(foreground_pending(&host, browsed), "the listing is still running");
+        assert!(foreground_pending(&host, &browsed), "the listing is still running");
 
-        listing.releases_a_lease(browsed);
-        assert!(!foreground_pending(&host, browsed), "the listing finished");
+        listing.releases_a_lease(browsed.as_str());
+        assert!(!foreground_pending(&host, &browsed), "the listing finished");
     }
 
     /// THE scope guarantee for transfers: a copy from the NAS must not park because
@@ -147,19 +149,19 @@ mod tests {
     /// for; only contention on its own share earns a yield.
     #[test]
     fn navigating_a_different_volume_never_yields_this_transfer() {
-        let copying_from = "test://smb_yield/copy_source";
+        let copying_from = test_volume_id("test://smb_yield/copy_source");
         let busy_elsewhere = Arc::new(BusyVolumes::new().is_busy("test://smb_yield/some_other_place"));
-        assert!(!foreground_pending(&host_watching(busy_elsewhere), copying_from));
+        assert!(!foreground_pending(&host_watching(busy_elsewhere), &copying_from));
     }
 
     /// Resume: the park ends on its own once the share goes quiet, with no
     /// re-arming and no dependence on another navigation arriving.
     #[tokio::test]
     async fn the_park_ends_once_the_share_goes_quiet() {
-        let volume_id = "test://smb_yield/goes_quiet";
-        let busy = Arc::new(BusyVolumes::new().is_busy(volume_id));
+        let volume_id = test_volume_id("test://smb_yield/goes_quiet");
+        let busy = Arc::new(BusyVolumes::new().is_busy(volume_id.as_str()));
         let host = host_watching(Arc::clone(&busy));
-        assert!(foreground_pending(&host, volume_id));
+        assert!(foreground_pending(&host, &volume_id));
 
         let quieting = Arc::clone(&busy);
         let volume = volume_id.to_string();
@@ -170,9 +172,9 @@ mod tests {
             quieting.goes_quiet(&volume);
         });
 
-        tokio::time::timeout(Duration::from_secs(5), wait_until_foreground_idle(&host, volume_id))
+        tokio::time::timeout(Duration::from_secs(5), wait_until_foreground_idle(&host, &volume_id))
             .await
             .expect("the park must end on its own, not hang until the next navigation");
-        assert!(!foreground_pending(&host, volume_id));
+        assert!(!foreground_pending(&host, &volume_id));
     }
 }

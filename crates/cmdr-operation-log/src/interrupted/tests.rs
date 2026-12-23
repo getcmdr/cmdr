@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use crate::OperationLog;
 use crate::store::{OperationRow, open_read_connection, operation_log_db_path, read_operation};
 use crate::types::{
-    EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState, RowRole,
-    SearchCoverage, SearchCoverageReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, RollbackState,
+    RowRole, SearchCoverage, SearchCoverageReason,
 };
 use crate::writer::{FinalizeOperation, JournalItem, OpenOperation, OperationLogWriter, PruneRequest};
 
@@ -40,6 +40,7 @@ impl Crashed {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind,
+                archive_subkind: (kind == OpKind::ArchiveEdit).then_some(ArchiveSubkind::Compress),
                 initiator: Initiator::User,
                 source_volume_id: Some("v".to_string()),
                 dest_volume_id: Some("v".to_string()),
@@ -82,6 +83,7 @@ fn row(overwrote: bool) -> JournalItem {
         dest_identity: None,
         tags: None,
         attributes: None,
+        source_mtime: None,
     }
 }
 
@@ -137,6 +139,18 @@ fn every_kind_ends_failed_at_its_start_with_only_the_rollback_its_rows_allow() {
     let queued = read(&path, "queued");
     assert_eq!(queued.execution_status, ExecutionStatus::Failed);
     assert_eq!(queued.rollback_state, RollbackState::Rollbackable);
+}
+
+/// The history words an archive edit by its subkind, so a compress the crash cut off
+/// must still read as one (#2263).
+#[test]
+fn a_compress_cut_off_by_a_crash_is_still_a_compress() {
+    let crashed = Crashed::new();
+    crashed.left("compress", OpKind::ArchiveEdit, ExecutionStatus::Running, None, false);
+    let (_log, path, _dir) = crashed.relaunch();
+    let op = read(&path, "compress");
+    assert_eq!(op.execution_status, ExecutionStatus::Failed);
+    assert_eq!(op.archive_subkind, Some(ArchiveSubkind::Compress));
 }
 
 /// A crash between a staged move's rows and the retraction of one of its sources leaves a journal
@@ -225,6 +239,7 @@ fn an_op_this_launch_journals_is_never_taken_for_an_interrupted_one() {
     let journal = log.journal_open(OpenOperation {
         op_id: OperationId::from_wire("fresh"),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: Some("v".to_string()),
         dest_volume_id: Some("v".to_string()),

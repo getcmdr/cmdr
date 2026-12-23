@@ -8,16 +8,16 @@
  */
 
 import { describe, it, expect, beforeEach } from 'vitest'
-import { mount, flushSync } from 'svelte'
+import { mount, flushSync, tick } from 'svelte'
 import CancelRollbackToastContent from './CancelRollbackToastContent.svelte'
 import type { CancelRollbackReadout } from './cancel-rollback-toast'
 
 let target: HTMLElement
 
-function render(readout: CancelRollbackReadout): void {
+function render(readout: CancelRollbackReadout, tryAgain: Promise<string | null> = Promise.resolve(null)): void {
   target = document.createElement('div')
   document.body.appendChild(target)
-  mount(CancelRollbackToastContent, { target, props: { readout } })
+  mount(CancelRollbackToastContent, { target, props: { readout, tryAgain } })
   flushSync()
 }
 
@@ -60,6 +60,30 @@ describe('CancelRollbackToastContent', () => {
       'Left notes.md alone: it changed after Cmdr put it there.',
       'Left 3 folders alone: they have something in them now.',
     ])
+  })
+
+  it('says how to try again under the reasons, once that’s known', async () => {
+    const readout: CancelRollbackReadout = {
+      headline: 'Removed 9 items.',
+      leftBehind: 'These stayed where they are:',
+      reasons: ['Left notes.md where it is: it’s in use, maybe by another app.'],
+      recovered: [],
+      staged: [],
+      level: 'warn',
+    }
+    let resolve: (line: string | null) => void = () => {}
+    const promise = new Promise<string | null>((settle) => {
+      resolve = settle
+    })
+    render(readout, promise)
+    expect(target.querySelector('.try-again')).toBeNull()
+
+    resolve('To try again later, roll back this operation.')
+    await promise
+    await tick()
+    expect(target.querySelector('.reasons + .try-again')?.textContent).toBe(
+      'To try again later, roll back this operation.',
+    )
   })
 
   it('sets the expectation BEFORE the reasons, so leftovers read as care rather than as a shortfall', () => {

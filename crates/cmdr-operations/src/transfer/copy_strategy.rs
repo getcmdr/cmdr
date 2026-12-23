@@ -37,7 +37,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 #[cfg(target_os = "linux")]
-use super::linux_copy::copy_single_file_linux;
+use super::linux_copy::{KernelCopy, copy_single_file_linux};
 #[cfg(target_os = "macos")]
 use super::macos_copy::{CopyProgressContext, copy_single_file_native};
 
@@ -68,19 +68,19 @@ fn is_same_apfs_volume(source: &Path, dest: &Path) -> bool {
     use cmdr_fs::file_identity::{Sameness, same_device};
 
     // Check same volume via device ID (works even when dest doesn't exist: we check parent)
-    let src_meta = match std::fs::metadata(source) {
+    let src_meta = match cmdr_fs::disk::metadata(source) {
         Ok(m) => m,
         Err(_) => return false,
     };
-    let dest_check_path = if dest.exists() {
+    let dest_check_path = if cmdr_fs::disk::exists(dest) {
         dest.to_path_buf()
     } else {
         match dest.parent() {
-            Some(p) if p.exists() => p.to_path_buf(),
+            Some(p) if cmdr_fs::disk::exists(p) => p.to_path_buf(),
             _ => return false,
         }
     };
-    let dest_meta = match std::fs::metadata(&dest_check_path) {
+    let dest_meta = match cmdr_fs::disk::metadata(&dest_check_path) {
         Ok(m) => m,
         Err(_) => return false,
     };
@@ -275,16 +275,24 @@ pub(super) fn copy_file_using(
             // `copy_file_range(2)` doesn't flush (and reflink shares CoW extents,
             // but we can't cheaply tell here), so the caller flushes the dest.
             // The source's POSIX ACL goes on after the landing, as on every arm.
+            // Where the kernel can't copy between the two, the chunked loop does, and hands its
+            // data to the operation's barriers as its own arm says.
+            let mut chunked = false;
             let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
-                let bytes = copy_single_file_linux(source, target, false, state, progress_callback)?;
-                Ok(super::super::overwrite::Staged {
-                    bytes,
-                    landed: LandedMetadata::of_source_acl(source),
-                })
+                match copy_single_file_linux(source, target, false, state, progress_callback)? {
+                    KernelCopy::Copied(bytes) => Ok(super::super::overwrite::Staged {
+                        bytes,
+                        landed: LandedMetadata::of_source_acl(source),
+                    }),
+                    KernelCopy::CantApply => {
+                        chunked = true;
+                        chunked_copy_with_metadata(source, target, state, progress_callback)
+                    }
+                }
             })?;
             Ok(StrategyCopyOutcome {
                 bytes: landed.bytes,
-                data_covered: false,
+                data_covered: chunked,
                 handed_back: landed.handed_back,
             })
         }
@@ -292,10 +300,17 @@ pub(super) fn copy_file_using(
         LocalCopyStrategy::WindowsCopyFileEx => {
             // Both paths flush the temp through the operation's barriers
             // (`note_written`), so the data is covered either way.
+            let mut dropped_streams = false;
             let landed = stage_and_land_file(state, dest, needs_safe_overwrite, post_landing, |target| {
                 use super::windows_copy::{NativeCopy, copy_single_file_windows};
                 match copy_single_file_windows(source, target, state, progress_callback)? {
-                    NativeCopy::Copied(staged) => Ok(staged),
+                    NativeCopy::Copied {
+                        staged,
+                        dropped_streams: dropped,
+                    } => {
+                        dropped_streams = dropped;
+                        Ok(staged)
+                    }
                     NativeCopy::CantApply(why) => {
                         log::info!(
                             "copy_strategy: CopyFileExW can't copy {} (os error {:?}), so {:?} does",
@@ -303,6 +318,8 @@ pub(super) fn copy_file_using(
                             why.refusal.raw_os_error(),
                             LocalCopyStrategy::Chunked
                         );
+                        // The loop copies the file's own bytes alone, whatever the drive holds.
+                        dropped_streams = cmdr_fs::extra_streams::holds_extra_stream_at(source);
                         // The loop counts from zero; the bar never goes back.
                         let reported = why.reported;
                         let forward = |done: u64, total: u64| {
@@ -314,6 +331,10 @@ pub(super) fn copy_file_using(
                     }
                 }
             })?;
+            // Only what landed counts (`metadata_losses.rs`).
+            if dropped_streams {
+                state.metadata_losses.note_streams();
+            }
             Ok(StrategyCopyOutcome {
                 bytes: landed.bytes,
                 data_covered: true,

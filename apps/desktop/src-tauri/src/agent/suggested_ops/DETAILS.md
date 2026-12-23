@@ -37,8 +37,13 @@ and "everything in this folder" is a legitimate proposal, unlike an unbounded se
 
 Paths: a non-root volume's index stores them relative to its mount root, so the root is mapped in with
 `Index::read_path` and every hit is mapped back out with the mount root from `search::volumes::registry_mount_root`
-(the one place that answers "where is this volume mounted", so nothing forks it). Resolution sorts by path, so the same
+(the one place that answers "where is this volume mounted", so nothing forks it). On Windows the boot volume is
+mount-rooted too (`C:/`, `search::volumes::boot_mount_root`): without it a selector proposed `/Users/…`, a path on no
+drive. Resolution sorts by path, so the same
 selector over the same index freezes the same op sequence twice running.
+
+A volume that went away while its selector resolved has no mount root left, so `mount_root_to_join` refuses with
+`NotOnVolume`: a match named `/Downloads/a.dmg`, with no drive, would be the boot disk's file.
 
 A volume with no live index can still be answered by a sleeping share member's index on disk:
 `SelectorIndex::resolve_stored` reads it through `Index::list_children` (read-only, app paths in, listed folders only),

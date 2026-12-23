@@ -246,6 +246,8 @@
             osJunkFiles={transferProgressProps.osJunkFiles}
             compressPassword={transferProgressProps.compressPassword}
             compressEncryptFilenames={transferProgressProps.compressEncryptFilenames}
+            compressMovesSources={transferProgressProps.compressMovesSources}
+            packedBy={transferProgressProps.packedBy}
             spaceShortfall={transferProgressProps.spaceShortfall}
             askFinderToTrash={transferProgressProps.askFinderToTrash}
             itemSizes={transferProgressProps.itemSizes}
@@ -279,6 +281,8 @@
                 isFromCursor={deleteDialogProps.isFromCursor}
                 sourceVolumeId={deleteDialogProps.sourceVolumeId}
                 startedBy={startedByWhenGuarded(deleteDialogProps.initiator, deleteDialogProps.guard)}
+                opensOnItsOwn={deleteDialogProps.opensOnItsOwn}
+                archiveName={deleteDialogProps.archiveName}
                 onConfirm={onDeleteConfirm}
                 onConfirmInBackground={onTrashInBackground}
                 registerConfirmer={registerDeleteConfirmer}

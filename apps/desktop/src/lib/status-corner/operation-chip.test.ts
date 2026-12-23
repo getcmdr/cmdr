@@ -74,6 +74,24 @@ describe('pickChipOperation', () => {
     expect(picked?.percent).toBe(42)
   })
 
+  it('holds short of 100% while bytes or files are left (#2237)', () => {
+    const measured = (counts: Parameters<typeof progress>[0]) => {
+      const picked = pickChipOperation([row({}, progress(counts))], null)
+      return [picked?.fraction, picked?.percent]
+    }
+    // 99.8% of the bytes, with nine small files left.
+    expect(measured({ bytesDone: 7_400_000, bytesTotal: 7_415_000, filesDone: 4, filesTotal: 13 })).toEqual([0.99, 99])
+    // Every byte, with empty files left.
+    expect(measured({ bytesDone: 1000, bytesTotal: 1000, filesDone: 4, filesTotal: 13 })).toEqual([0.99, 99])
+    // No bytes to move: the file count, one short of a thousand.
+    expect(measured({ bytesDone: 0, bytesTotal: 0, filesDone: 999, filesTotal: 1000 })).toEqual([0.99, 99])
+    expect(measured({ bytesDone: 1000, bytesTotal: 1000, filesDone: 13, filesTotal: 13 })).toEqual([1, 100])
+    // The work outgrew the scan's count, so its totals were raised to what's done: how much is left is unknown.
+    expect(measured({ bytesDone: 1000, bytesTotal: 1000, filesDone: 13, filesTotal: 13, outgrewTotals: true })).toEqual(
+      [0.99, 99],
+    )
+  })
+
   it('falls back to the file count when the operation moves no bytes', () => {
     // A same-volume move renames server-side: zero bytes cross the wire, so a
     // bytes bar would sit at 0% for the whole operation and lie about it.
@@ -164,7 +182,7 @@ describe('pickChipOperation', () => {
 
   it('clamps a bar that overshoots its total', () => {
     // The scan can revise a total downward mid-copy; the bar must not overflow.
-    const picked = pickChipOperation([row({}, progress({ bytesDone: 1500, bytesTotal: 1000 }))], null)
+    const picked = pickChipOperation([row({}, progress({ bytesDone: 1500, bytesTotal: 1000, filesDone: 10 }))], null)
     expect(picked?.fraction).toBe(1)
     expect(picked?.percent).toBe(100)
   })

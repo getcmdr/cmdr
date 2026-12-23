@@ -12,7 +12,12 @@
 //! bin holds 5,831 MB, came back `PostDeleteItem` `0x00270008` with no new item and was
 //! gone from disk and from the bin; a folder holding it fell back to its children, which
 //! the sink vetoed.)
+//!
+//! Weighed twice: before the Shell is asked, and again as the Shell announces the recycle
+//! (`shell.rs`): a file still being written grows, the limit is a setting anyone can change,
+//! and a call takes a while to get there. A change in the instant after that still gets by.
 
+use cmdr_fs::disk as fs;
 use std::path::Path;
 
 use cmdr_local::recycle_bin::drive_bin;
@@ -22,26 +27,32 @@ use cmdr_local::recycle_bin::drive_bin;
 pub(super) enum Bin {
     /// It takes it.
     Takes,
-    /// There's no bin that would keep it: the drive keeps none (`cmdr_local::recycle_bin`), or
-    /// the item is bigger than its limit.
-    WouldDeleteForGood,
+    /// The drive keeps none (`cmdr_local::recycle_bin`), so the Shell would delete it for good.
+    KeepsNone,
+    /// The item is bigger than the bin's limit, so the Shell would delete it for good.
+    PastLimit,
+    /// The item can't be read, so nobody knows whether it's a file past the limit.
+    Unread,
 }
 
-/// What the bin of the drive holding `plain` does with an item of `size` bytes (`None`
-/// for a folder, which the Shell weighs itself: it falls back to the folder's children,
-/// and the sink vetoes that).
-pub(super) fn verdict(plain: &Path, size: Option<u64>) -> Bin {
+/// What the bin of the drive holding `plain` does with the item there, as it is now. A folder
+/// is the Shell's to weigh: it falls back to the folder's children, and the sink vetoes that.
+pub(super) fn verdict(plain: &Path) -> Bin {
     let Some(bin) = drive_bin(plain) else {
-        return Bin::WouldDeleteForGood;
+        return Bin::KeepsNone;
     };
-    let Some(size) = size else {
+    // ❗ Never read a failed look as "a folder": a file would skip its weighing.
+    let Ok(meta) = fs::symlink_metadata(plain) else {
+        return Bin::Unread;
+    };
+    if !meta.is_file() {
         return Bin::Takes;
-    };
+    }
     // At the limit still recycles, past it doesn't (verified on Windows 10 22H2:
     // a 5,831 MiB file into a 5,831 MB bin landed, one 1 MiB bigger was deleted for good).
     match bin.limit_bytes() {
-        Some(limit) if size <= limit => Bin::Takes,
-        _ => Bin::WouldDeleteForGood,
+        Some(limit) if meta.len() <= limit => Bin::Takes,
+        _ => Bin::PastLimit,
     }
 }
 

@@ -340,10 +340,14 @@ fn an_unconfirmed_negotiation_reaches_the_security_seam() {
     let unconfirmed = smb2::Error::NegotiateValidationFailed {
         reason: "the server answered a different dialect".to_string(),
     };
-    crate::volume::session::report_security_refusal(vol.inner.host(), RECORDED_ID, &unconfirmed);
     crate::volume::session::report_security_refusal(
         vol.inner.host(),
-        RECORDED_ID,
+        &cmdr_fs::testing::test_volume_id(RECORDED_ID),
+        &unconfirmed,
+    );
+    crate::volume::session::report_security_refusal(
+        vol.inner.host(),
+        &cmdr_fs::testing::test_volume_id(RECORDED_ID),
         &smb2::Error::EncryptionUnavailable { share: None },
     );
     assert_eq!(

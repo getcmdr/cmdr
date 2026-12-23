@@ -1,9 +1,9 @@
 //! The `find` ask: which lines of a text file match a query, found with the viewer's own
-//! search. One `Matcher` per call (built at param time, so a bad regex is `INVALID_PARAMS`
-//! before any file is opened), `backend.search` streaming the file under the path's cancel
-//! flag, then the matches grouped by line, capped at [`MAX_FIND_LINES`], each carried
-//! line fetched by the byte offset the scan reported and cut to a snippet around its
-//! first match. The UTF-16 column the scan hands back (the viewer's JS-facing unit) is
+//! search (an archive matches entry names instead: `archive_entries.rs`). One `Matcher` per
+//! call (built at param time, so a bad regex is `INVALID_PARAMS` before any file is opened),
+//! `backend.search` streaming the file under the path's cancel flag, then the matches grouped
+//! by line, capped at [`MAX_FIND_LINES`], each carried line fetched by the byte offset the
+//! scan reported and cut to a snippet around its first match. The UTF-16 column the scan hands back (the viewer's JS-facing unit) is
 //! turned into a byte index by `range_read::clamp_utf16_offset_to_byte`, the one such
 //! conversion in the tree.
 
@@ -42,7 +42,7 @@ pub(super) fn find_schema() -> Value {
         },
         "required": ["query"],
         "additionalProperties": false,
-        "description": "Search text files, PDFs, and spreadsheets; matching lines or rows replace the window."
+        "description": "Search text files, PDFs, spreadsheets, and an archive's entry names at any depth (nameMatches); matches replace the window or listing."
     })
 }
 

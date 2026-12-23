@@ -51,9 +51,9 @@
   "@fileOperations.delete.confirmMoveToTrash": {
     "sourceHash": "362a813"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "The phone or server holding these files isn’t connected any more, so Cmdr can’t copy from it.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {The drive, phone, or server holding these files isn’t connected any more, so Cmdr can’t copy from it.} other {The drive, phone, or server holding these files isn’t connected any more, so Cmdr can’t copy from it.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.titleVerbOnly": "{platform, select, windows {{verb, select, copy {Copy} move {Move} compress {Compress} delete {Delete} attributes {Change attributes} other {Move to the Recycle Bin}}} other {{verb, select, copy {Copy} move {Move} compress {Compress} delete {Delete} attributes {Change attributes} other {Move to Bin}}}}",
   "@fileOperations.transferDialog.titleVerbOnly": {
@@ -118,5 +118,9 @@
   "fileOperations.delete.trashTurnedOffWarningStrong": "{platform, select, windows {The Recycle Bin is turned off in Settings.} linuxGnome {The Bin is turned off in Preferences.} linuxKde {The Bin is turned off in Configure Cmdr.} other {The Bin is turned off in Settings.}}",
   "@fileOperations.delete.trashTurnedOffWarningStrong": {
     "sourceHash": "c3d016a"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Once the archive is written and checked, the originals go to the Recycle Bin.} other {Once the archive is written and checked, the originals go to the Bin.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
   }
 }

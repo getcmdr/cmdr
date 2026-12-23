@@ -467,9 +467,10 @@ pub fn execute_remove_manual_server<R: Runtime>(app: &AppHandle<R>, params: &Val
 }
 
 /// Execute `upgrade_smb_to_direct`: upgrade an OS-mounted SMB volume to a direct
-/// smb2 session through `network::smb_connect_directly::connect_directly`, the same
-/// code the "Connect directly" button runs, so agents get what users get: stored
-/// Keychain credentials, and the same typed answer. On `CredentialsNeeded`, agents
+/// smb2 session through `network::smb_connect_directly::connect_directly_unless_switched_off`,
+/// the code behind the "Connect directly" button, so agents get what users get: stored
+/// Keychain credentials, and the same typed answer. ❗ Except over a switch: a share a person
+/// keeps off the direct connection is refused, since only their click may override it. On `CredentialsNeeded`, agents
 /// are out of luck for now: credential prompts are interactive, and a future tool
 /// could take credentials inline through `connect_directly_with_credentials`. A
 /// volume that's gone or isn't an SMB mount means the `volumeId` is wrong, so both
@@ -480,13 +481,26 @@ pub async fn execute_upgrade_smb_to_direct<R: Runtime>(_app: &AppHandle<R>, para
         .and_then(|v| v.as_str())
         .ok_or_else(|| ToolError::invalid_params("Missing 'volumeId' parameter"))?;
 
-    use crate::network::smb_connect_directly::{UpgradeResult, connect_directly};
+    use crate::network::smb_connect_directly::{
+        DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
+    };
     use crate::network::smb_connect_failure::CredentialsNeededReason;
     // The upgrade takes no `AppHandle`, which is what lets this generic executor
     // call it. What it can't do is kick mDNS (that needs a concrete handle), so
     // hostname-keyed Keychain creds need mDNS already running; the
     // `CredentialsNeeded` answer below says so.
-    match connect_directly(volume_id).await {
+    let answer = connect_directly_unless_switched_off(volume_id)
+        .await
+        .map_err(|DirectConnectionOff| {
+            ToolError::refused(
+                refusal_tokens::DIRECT_CONNECTION_OFF,
+                format!(
+                    "Direct connections are switched off for {volume_id}, so it stays on its OS mount, which still \
+                     works. Only a person can change that: 'Connect directly' in the share's menu in Cmdr."
+                ),
+            )
+        })?;
+    match answer {
         UpgradeResult::Success => Ok(json!(format!("OK: Upgraded {} to direct smb2", volume_id))),
         UpgradeResult::CredentialsNeeded {
             server,

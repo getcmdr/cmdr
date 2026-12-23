@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // RunRustTests runs Rust tests using cargo-nextest.
@@ -29,6 +30,8 @@ func RunRustTests(ctx *CheckContext) (CheckResult, error) {
 	// `CLICOLOR_FORCE`), and everything below reads it with line-anchored patterns, so
 	// the lane normalises it once at the boundary rather than trusting "not a TTY" to
 	// mean "no colour".
+	sweepStaleCheckArtifacts(time.Now())
+	tempBefore := listTempFolder(ctx)
 	lane, output, wall, err := runNextestLane(ctx.RootDir, nextestRunOptions{}, "")
 	if lane == nil {
 		return rustLaneNotRun(err)
@@ -90,7 +93,7 @@ func RunRustTests(ctx *CheckContext) (CheckResult, error) {
 	result := Success(message)
 	result.Total = count
 	result.Details = details
-	return result, nil
+	return tempBefore.warnAboutLeftovers(result), nil
 }
 
 // withFailureDiagnosis prefixes nextest output with the deadline-class breakdown, so a

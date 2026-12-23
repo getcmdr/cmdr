@@ -49,16 +49,17 @@ pub fn remember_mounted_servers() {
     if mounts.is_empty() {
         return;
     }
+    let hosts = crate::network::fresh_discovered_hosts();
     let to_save = servers_to_save(
         &mounts,
         &read_store_from_path(&path).servers,
         &crate::network::known_shares::get_all_known_shares(),
-        &crate::network::fresh_discovered_hosts(),
+        &hosts,
     );
     if to_save.is_empty() {
         return;
     }
-    let saved = save_at_path(&path, &to_save);
+    let saved = save_at_path(&path, &to_save, &hosts);
     if saved > 0 {
         info!("Saved {saved} SMB server(s) a share was mounted from, so they stay in the Servers list");
         crate::volume_broadcast::emit_volumes_changed();
@@ -76,10 +77,7 @@ pub(super) fn servers_to_save(
     let mut to_save: Vec<SmbServer> = Vec::new();
     for info in mounts {
         let server = keyed_server(info);
-        let id = generate_server_id(server.host(), server.port());
-        let saved = entries
-            .iter()
-            .any(|entry| entry.id == id || SmbServer::new(&entry.address, entry.port).is(&server, hosts));
+        let saved = is_saved(&server, entries, hosts);
         let in_history = known
             .iter()
             .any(|row| history_names(row).iter().any(|named| named.is(&server, hosts)));
@@ -89,6 +87,14 @@ pub(super) fn servers_to_save(
         }
     }
     to_save
+}
+
+/// Whether an entry already is `server`, under any name discovery pairs it with.
+fn is_saved(server: &SmbServer, entries: &[ManualServerEntry], hosts: &[NetworkHost]) -> bool {
+    let id = generate_server_id(server.host(), server.port());
+    entries
+        .iter()
+        .any(|entry| entry.id == id || SmbServer::new(&entry.address, entry.port).is(server, hosts))
 }
 
 /// The server a mount is from, spelled the way it's saved: the mount's own spelling,
@@ -111,19 +117,19 @@ fn history_names(row: &KnownNetworkShare) -> Vec<SmbServer> {
     names
 }
 
-/// Writes an entry for each of `servers` the store at `path` doesn't hold yet (by id,
-/// under the lock), and answers how many it wrote.
-pub(super) fn save_at_path(path: &Path, servers: &[SmbServer]) -> usize {
+/// Writes an entry for each of `servers` the store at `path` doesn't hold yet, and answers how
+/// many it wrote. ❗ Asked again under the lock, and as [`servers_to_save`] asks it: several passes
+/// can run at once, and another may have saved the same server by another of its names meanwhile.
+pub(super) fn save_at_path(path: &Path, servers: &[SmbServer], hosts: &[NetworkHost]) -> usize {
     let _guard = get_store_lock().lock().unwrap_or_else(|e| e.into_inner());
     let mut store = read_store_from_path(path);
     let mut wrote = 0;
     for server in servers {
-        let id = generate_server_id(server.host(), server.port());
-        if store.servers.iter().any(|entry| entry.id == id) {
+        if is_saved(server, &store.servers, hosts) {
             continue;
         }
         store.servers.push(ManualServerEntry {
-            id,
+            id: generate_server_id(server.host(), server.port()),
             display_name: String::new(),
             address: server.host().to_string(),
             port: server.port(),

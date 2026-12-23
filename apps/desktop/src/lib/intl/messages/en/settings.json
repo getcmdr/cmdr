@@ -869,11 +869,13 @@
   },
   "settings.fileOperations.useTrash.label": "{platform, select, windows {Use the Recycle Bin} other {Use the trash}}",
   "@settings.fileOperations.useTrash.label": {
-    "description": "Settings switch label, on by default. On: Delete moves items to the trash, where they can be restored. Off: Delete removes them for good. In Settings > Behavior > Navigation & file ops > File operations. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name)."
+    "description": "Settings switch label, on by default. On: Delete moves items to the trash, where they can be restored. Off: Delete removes them for good. In Settings > Behavior > Navigation & file ops > File operations. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name).",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
   },
   "settings.fileOperations.useTrash.description": "{platform, select, windows {When on, Delete moves items to the Recycle Bin, so you can get them back. When off, Delete removes them for good, and nothing brings them back, not even Undo. The delete dialog always asks first.} other {When on, Delete moves items to the trash, so you can get them back. When off, Delete removes them for good, and nothing brings them back, not even Undo. The delete dialog always asks first.}}",
   "@settings.fileOperations.useTrash.description": {
-    "description": "Description under the “Use the trash” switch (settings.fileOperations.useTrash.label). “Delete” is Cmdr’s command by the name its command palette shows (commands.fileDelete.label); use the same name. “for good” = permanently, with no way to restore. “Undo” is Cmdr’s own command that puts trashed files back. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name)."
+    "description": "Description under the “Use the trash” switch (settings.fileOperations.useTrash.label). “Delete” is Cmdr’s command by the name its command palette shows (commands.fileDelete.label); use the same name. “for good” = permanently, with no way to restore. “Undo” is Cmdr’s own command that puts trashed files back. The windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “the trash” (use that OS’s localized name).",
+    "screenshot": "settings-behavior-navigation-and-file-ops.png"
   },
   "settings.fileOperations.useTrash.turnOffConfirmTitle": "{platform, select, windows {Turn off the Recycle Bin?} other {Turn off the trash?}}",
   "@settings.fileOperations.useTrash.turnOffConfirmTitle": {
@@ -894,12 +896,12 @@
   "settings.fileOperations.defaultConflictPolicy.label": "When files already exist",
   "@settings.fileOperations.defaultConflictPolicy.label": {
     "description": "Label for the picker choosing which option the copy and move dialog starts on when files with the same names are already at the destination. In Settings > Behavior > Navigation & file ops > File operations.",
-    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+    "screenshot": "settings-behavior-navigation-and-file-ops-page-2.png"
   },
   "settings.fileOperations.defaultConflictPolicy.description": "The choice the copy and move dialog starts on. Check “Remember this choice” there to change it.",
   "@settings.fileOperations.defaultConflictPolicy.description": {
     "description": "Help text for the 'When files already exist' setting. Explains that the copy/move (F5/F6) dialog opens on this choice, and that the dialog's 'Remember this choice' checkbox (fileOperations.transferDialog.rememberChoice) also sets it. Quote that checkbox label exactly as translated.",
-    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+    "screenshot": "settings-behavior-navigation-and-file-ops-page-2.png"
   },
   "settings.fileOperations.defaultConflictPolicy.keywords": "conflict, clash, exists, duplicate, same name, replace, overwrite, skip, ask, copy, move, remember, default",
   "@settings.fileOperations.defaultConflictPolicy.keywords": {
@@ -946,7 +948,7 @@
   "settings.fileOperations.defaultConflictPolicy.opt.stop": "Ask later",
   "@settings.fileOperations.defaultConflictPolicy.opt.stop": {
     "description": "Option of the 'When files already exist' setting: decide per clashing file during the copy or move. This is the default. Must match the copy dialog's radio for a single clash, 'Ask later' (fileOperations.transferDialog.policyStop, its one-clash form).",
-    "screenshot": "settings-behavior-navigation-and-file-ops.png"
+    "screenshot": "settings-behavior-navigation-and-file-ops-page-2.png"
   },
   "settings.archives.card.archives": "Archives",
   "@settings.archives.card.archives": {
@@ -998,7 +1000,7 @@
   "settings.archives.bundle.enterDescription": "What pressing Enter does on an app bundle.",
   "@settings.archives.bundle.enterDescription": {
     "description": "Help text under the “App bundles” row (settings.archives.bundle.label) in Settings > Behavior > Opening files. An app bundle is a macOS folder shown as one app. \"Enter\" is the Return/Enter key. The extensions themselves are in the editable list right under this row (settings.archiveExtensions.bundle.label).",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.archiveExtensions.zip.label": "Archive extensions",
   "@settings.archiveExtensions.zip.label": {
@@ -1031,7 +1033,7 @@
   "settings.archiveExtensions.bundle.label": "App bundle extensions",
   "@settings.archiveExtensions.bundle.label": {
     "description": "Row label in Settings > Behavior > Opening files, right under the “App bundles” row (settings.archives.bundle.label). The row holds an editable, comma-separated list of the extensions of macOS app bundles (.app, .bundle, .framework). “Extensions” are folder name endings like .app.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.archiveExtensions.bundle.description": "Folders ending in these count as app bundles. Separate them with commas.",
   "@settings.archiveExtensions.bundle.description": {
@@ -1048,29 +1050,25 @@
     "placeholders": {
       "extension": "the extension in both lists, with its dot, never translated (for example “.cbz”)",
       "list": "the other list's own row name, already translated (for example “Document and package extensions”, settings.archiveExtensions.ooxml.label)"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.reserved": "{extension} can’t be added here. Cmdr already browses the .exe files that hold an archive.",
   "@settings.archiveExtensions.problem.reserved": {
     "description": "Message under an extension list in Settings > Behavior > Opening files when someone types .exe into it. Windows programs can carry an archive inside (self-extracting archives), and Cmdr already checks each .exe for one and browses it like a folder when it does, so the extension can't be in a list. “Browses” means stepping inside like a folder, not running the program. Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
     "placeholders": {
       "extension": "the extension, with its dot, never translated (“.exe”)"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.invalid": "“{text}” can’t be an extension. Take out any spaces, slashes, and extra dots.",
   "@settings.archiveExtensions.problem.invalid": {
     "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item can't be a filename ending (it has a space inside, a slash, or two dots in a row). Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
     "placeholders": {
       "text": "the item as the person typed it (for example “.tar gz”), never translated"
-    },
-    "screenshot": "settings-behavior-opening-files.png"
+    }
   },
   "settings.archiveExtensions.problem.onlyDots": "A dot on its own isn’t an extension. Add the rest of the extension after it, or remove it.",
   "@settings.archiveExtensions.problem.onlyDots": {
-    "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item is only a dot (“.”). “The rest of the extension” is its letters, like “zip” in .zip. Nothing is saved until it's fixed. Never use the words “error” or “failed”.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "description": "Message under an extension list in Settings > Behavior > Opening files when one comma-separated item is only a dot (“.”). “The rest of the extension” is its letters, like “zip” in .zip. Nothing is saved until it's fixed. Never use the words “error” or “failed”."
   },
   "settings.archives.hint.openInstead": "Press <openKey></openKey> to open one in its app instead.",
   "@settings.archives.hint.openInstead": {
@@ -1162,7 +1160,7 @@
   "@settings.indexing.enabled.keywords": {
     "description": "Search keywords for the “Drive indexing” setting (settings.indexing.enabled.label) in Settings > Indexing > Drive indexing. What it does: turns on background indexing of a drive, which gives instant folder sizes. Never shown. Search already matches its label and description, so add OTHER words people might type: synonyms, everyday words, any count, not a 1:1 translation. Comma-separated; no brand names, protocols, or file formats (those match in every language). Chinese, Japanese, Korean: short, common words, since a query must appear unbroken in one keyword, with no typo tolerance."
   },
-  "settings.mediaIndex.privacyNote": "This runs entirely on your Mac using Apple’s built-in Vision framework. Your images never leave your computer, and no AI provider or API key is involved.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {This runs entirely on your Mac using Apple’s built-in Vision framework. Your images never leave your computer, and no AI provider or API key is involved.} windows {This runs entirely on your PC. Your images never leave it, and no AI provider or API key is involved.} other {This runs entirely on your computer. Your images never leave it, and no AI provider or API key is involved.}}",
   "settings.mediaIndex.clip.title": "Semantic search",
   "@settings.mediaIndex.clip.title": {
     "description": "Title of the control (inside the Image search settings card) for the natural-language photo search feature, where you find a photo by describing what’s in it.",
@@ -1272,8 +1270,9 @@
     "screenshot": "settings-image-indexing-on.png"
   },
   "@settings.mediaIndex.privacyNote": {
-    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"Mac\" is the Apple computer; \"Vision\" is Apple’s framework name (do not translate); \"API key\" is a credential for a cloud AI provider.",
-    "screenshot": "settings-indexing-image-indexing.png"
+    "description": "Privacy reassurance shown in Settings > Indexing > Image indexing, under the master toggle. Clarifies that this AI feature is on-device only, unlike the provider-backed AI features. \"API key\" is a credential for a cloud AI provider. In the macOS branch, \"Mac\" is the Apple computer and \"Vision\" is Apple’s framework name (do not translate). The Windows branch (“your PC”) and the Linux branch (“your computer”) name no framework: only the Mac app has an image engine so far, and elsewhere the released app hides this page.",
+    "screenshot": "settings-indexing-image-indexing.png",
+    "screenshotLinux": "linux/settings-indexing-image-indexing.png"
   },
   "settings.mediaIndex.enabled.label": "Index image contents",
   "@settings.mediaIndex.enabled.label": {
@@ -1289,7 +1288,8 @@
   "settings.mediaIndex.enabled.summary": "{platform, select, macos {Makes the text in your images searchable. It never leaves your Mac.} windows {Makes the text in your images searchable. It never leaves your PC.} other {Makes the text in your images searchable. It never leaves your computer.}}",
   "@settings.mediaIndex.enabled.summary": {
     "description": "Short line under the “Index image contents” switch. Says what it does and reassures the user it is on-device: the text read from images is never uploaded. \"OCR\" is not used in the copy on purpose; keep it plain. The machine is “your Mac” on macOS, “your PC” on Windows, and “your computer” on Linux.",
-    "screenshot": "settings-indexing-image-indexing.png"
+    "screenshot": "settings-indexing-image-indexing.png",
+    "screenshotLinux": "linux/settings-indexing-image-indexing.png"
   },
   "settings.mediaIndex.enabled.keywords": "image, photo, text, search, index, picture, screenshot, content",
   "@settings.mediaIndex.enabled.keywords": {
@@ -1742,7 +1742,8 @@
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {System}}",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.macos": {
     "description": "Downloads-notification option: use the system's own notifications, named after the OS. \"macOS\" and \"Windows\" are brand names; keep them. The Linux branch says \"System\". Short toggle-button label. The screenshot shows the macOS wording.",
-    "screenshot": "settings-behavior-notifications.png"
+    "screenshot": "settings-behavior-notifications.png",
+    "screenshotLinux": "linux/settings-behavior-notifications.png"
   },
   "settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": "Both",
   "@settings.behavior.fileSystemWatching.downloadsNotifications.opt.both": {
@@ -1822,11 +1823,13 @@
   },
   "settings.behavior.notifications.operationDone.label": "Show a notification when a copy, move, or delete finishes",
   "@settings.behavior.notifications.operationDone.label": {
-    "description": "Label for an on/off switch in Settings > Behavior > Notifications, on the “On-screen notifications” card. When on (the default), Cmdr shows a short message at the top right of its window after a copy, move, or delete finishes, like “Copied 2 files.” or “Moved 1 file to trash”. When off, those “it worked” messages don't appear. “notification” is Cmdr's own small in-window message box, not a system notification."
+    "description": "Label for an on/off switch in Settings > Behavior > Notifications, on the “On-screen notifications” card. When on (the default), Cmdr shows a short message at the top right of its window after a copy, move, or delete finishes, like “Copied 2 files.” or “Moved 1 file to trash”. When off, those “it worked” messages don't appear. “notification” is Cmdr's own small in-window message box, not a system notification.",
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.behavior.notifications.operationDone.description": "Warnings and anything that needs you still show.",
   "@settings.behavior.notifications.operationDone.description": {
-    "description": "Short line under the “Show a notification when a copy, move, or delete finishes” switch. Explains that turning the switch off only hides the success messages: warnings, problems, and questions that need the user still appear."
+    "description": "Short line under the “Show a notification when a copy, move, or delete finishes” switch. Explains that turning the switch off only hides the success messages: warnings, problems, and questions that need the user still appear.",
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.behavior.notifications.operationDone.keywords": "toast, notification, done, finished, success, complete, copied, moved, deleted, quiet, distracting, hide",
   "@settings.behavior.notifications.operationDone.keywords": {
@@ -1845,7 +1848,8 @@
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": "{platform, select, macos {macOS} windows {Windows} other {System}}",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.macos": {
     "description": "Low-disk-space option: use a system notification, named after the OS. \"macOS\" and \"Windows\" are brand names; keep them. The Linux branch says \"System\". Short toggle-button label. The screenshot shows the macOS wording.",
-    "screenshot": "settings-behavior-notifications.png"
+    "screenshot": "settings-behavior-notifications.png",
+    "screenshotLinux": "linux/settings-behavior-notifications.png"
   },
   "settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": "Off",
   "@settings.behavior.fileSystemWatching.lowDiskSpaceNotifications.opt.off": {
@@ -2059,11 +2063,14 @@
   },
   "settings.network.smbInAppOnly.label": "Keep SMB shares inside Cmdr only",
   "@settings.network.smbInAppOnly.label": {
-    "description": "Label for the toggle that keeps SMB shares Cmdr connects to off the system: no mount appears in the file manager. \"SMB\" is a protocol name; keep it. In Settings > File systems > SMB/Network shares, right below \"Connect directly to SMB shares\" (settings.network.directSmbConnection.label)."
+    "description": "Label for the toggle that keeps SMB shares Cmdr connects to off the system: no mount appears in the file manager. \"SMB\" is a protocol name; keep it. In Settings > File systems > SMB/Network shares, right below \"Connect directly to SMB shares\" (settings.network.directSmbConnection.label).",
+    "screenshot": "settings-file-systems-smb.png"
   },
   "settings.network.smbInAppOnly.description": "{platform, select, macos {When this is on, shares Cmdr connects to never appear on your Mac: no mount in Finder, and files there open only inside Cmdr. Shares your Mac mounted on its own stay as they are.} windows {When this is on, shares Cmdr connects to never appear on your PC: no connection in File Explorer, and files there open only inside Cmdr. Shares your PC connected on its own stay as they are.} other {When this is on, shares Cmdr connects to never appear on your computer: no mount in your file manager, and files there open only inside Cmdr. Shares your computer mounted on its own stay as they are.}}",
   "@settings.network.smbInAppOnly.description": {
-    "description": "Help text for the in-app-only SMB toggle. \"Cmdr\" and \"SMB\" are names; keep both. Each branch names what the person would otherwise see: on macOS no mount appears in Finder (\"Finder\" as your language's macOS shows it); on Windows no connection appears in File Explorer (Windows' name in your language); on Linux no mount in your file manager. \"Shares your Mac connected on its own\" (your PC on Windows, your computer on Linux) are shares the system itself mounted, which this setting never touches. The trade-off is stated plainly: files on such a share open only inside Cmdr, never in another app."
+    "description": "Help text for the in-app-only SMB toggle. \"Cmdr\" and \"SMB\" are names; keep both. Each branch names what the person would otherwise see: on macOS no mount appears in Finder (\"Finder\" as your language's macOS shows it); on Windows no connection appears in File Explorer (Windows' name in your language); on Linux no mount in your file manager. \"Shares your Mac connected on its own\" (your PC on Windows, your computer on Linux) are shares the system itself mounted, which this setting never touches. The trade-off is stated plainly: files on such a share open only inside Cmdr, never in another app.",
+    "screenshot": "settings-file-systems-smb.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.network.smbInAppOnly.keywords": "in-app, internal, private, hidden, finder, mount, system mount, only in cmdr, no mount",
   "@settings.network.smbInAppOnly.keywords": {
@@ -2097,7 +2104,7 @@
   "settings.network.showShareParentRow.description": "“..” takes you to the server’s list of shares. Change it per share from its menu in the volume switcher.",
   "@settings.network.showShareParentRow.description": {
     "description": "Help text under the “Show “..” in each share’s top folder” switch (settings.network.showShareParentRow.label). “..” is the parent-folder row; keep it as written. “Its menu in the volume switcher” is the → submenu of the share’s row in the drive list that opens from the pane’s header chip.",
-    "screenshot": "settings-file-systems-smb.png"
+    "screenshot": "settings-file-systems-smb-page-2.png"
   },
   "settings.network.showShareParentRow.keywords": "parent, up, back, other shares, top folder, root, server, sibling, double dot",
   "@settings.network.showShareParentRow.keywords": {
@@ -2352,11 +2359,14 @@
   },
   "settings.agents.enabled.label": "Let agents use Cmdr",
   "@settings.agents.enabled.label": {
-    "description": "Label for the switch that lets AI agents (apps like coding assistants) connect to and control Cmdr. \"Agents\" = AI apps that act on the user's behalf; keep the same word the rest of the app uses for them. In Settings > AI > MCP server. Short, an invitation to turn it on."
+    "description": "Label for the switch that lets AI agents (apps like coding assistants) connect to and control Cmdr. \"Agents\" = AI apps that act on the user's behalf; keep the same word the rest of the app uses for them. In Settings > AI > MCP server. Short, an invitation to turn it on.",
+    "screenshot": "settings-ai-mcp-server.png"
   },
   "settings.agents.enabled.description": "{platform, select, macos {Agents connect with the `cmdr mcp` command. While this is on, closing the window keeps Cmdr running in the menu bar, so agents stay connected.} windows {Agents connect with the `cmdr mcp` command. While this is on, closing the window keeps Cmdr running in the notification area, so agents stay connected.} other {Agents connect with the `cmdr mcp` command. While this is on, closing the window keeps Cmdr running in the system tray, so agents stay connected.}}",
   "@settings.agents.enabled.description": {
-    "description": "Help text under the agents switch. \"Agents\" = AI apps that act on the user's behalf. Keep `cmdr mcp` exactly as written, with the backticks: it's a command people type. The platform branches name where Cmdr stays while the window is closed: the menu bar on macOS, the notification area on Windows, the system tray elsewhere; use each OS's own word for it, matching the background-mode setting (settings.behavior.keepRunningInBackground.description)."
+    "description": "Help text under the agents switch. \"Agents\" = AI apps that act on the user's behalf. Keep `cmdr mcp` exactly as written, with the backticks: it's a command people type. The platform branches name where Cmdr stays while the window is closed: the menu bar on macOS, the notification area on Windows, the system tray elsewhere; use each OS's own word for it, matching the background-mode setting (settings.behavior.keepRunningInBackground.description).",
+    "screenshot": "settings-ai-mcp-server.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.agents.enabled.keywords": "ai, assistant, agent, automation, connect, access, allow, mcp",
   "@settings.agents.enabled.keywords": {
@@ -2391,7 +2401,8 @@
   "settings.developer.mcpPort.summary": "{platform, select, macos {Leave at 0 to let your Mac pick a free port.} windows {Leave at 0 to let your PC pick a free port.} other {Leave at 0 to let your computer pick a free port.}}",
   "@settings.developer.mcpPort.summary": {
     "description": "Short line under the MCP server’s Port field. \"0\" is a literal value meaning “pick one for me”; keep the digit. \"port\" is the networking term. Each branch names the machine in its OS’s word: Mac on macOS, PC on Windows, computer on Linux.",
-    "screenshot": "settings-ai-mcp-server.png"
+    "screenshot": "settings-ai-mcp-server.png",
+    "screenshotLinux": "linux/settings-ai-mcp-server.png"
   },
   "settings.developer.mcpPort.keywords": "port, network, ephemeral",
   "@settings.developer.mcpPort.keywords": {
@@ -2762,7 +2773,7 @@
   "settings.advanced.exitFullScreenOnEscapeHintShown.label": "Suppress the Escape full-screen hint",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.label": {
     "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time toast saying Escape took Cmdr out of full screen (main.escapeFullScreenHint.message). “Escape” is the keyboard key; use the locale’s key name. On means the hint was already shown and won’t show again; the app turns it on by itself the moment the hint appears, and turning it off makes the hint show once more.",
-    "screenshot": "settings-advanced-page-3.png"
+    "screenshot": "settings-advanced-page-4.png"
   },
   "settings.advanced.exitFullScreenOnEscapeHintShown.description": "The first time Escape takes Cmdr out of full screen, Cmdr says so and offers the switch that turns this off. Turn this off to see the hint once more.",
   "@settings.advanced.exitFullScreenOnEscapeHintShown.description": {
@@ -2862,7 +2873,7 @@
   "settings.sync.noTrashTarget.label": "{platform, select, windows {When a synced folder has no Recycle Bin} other {When a synced folder has no trash}}",
   "@settings.sync.noTrashTarget.label": {
     "description": "Label for a choice in Settings > Advanced > File operations about Synchronize folders (the ⌥⇧F5 tool that makes two folders match). Some places, like a network share or a phone, have no trash, so a file the sync removes there can't go to one. This picks what happens instead. The Windows branch names the Recycle Bin (use your language’s Windows name for it); the other branch (macOS and Linux) says “trash” (use that OS’s localized name).",
-    "screenshot": "settings-advanced-page-6.png"
+    "screenshot": "settings-advanced-page-7.png"
   },
   "settings.sync.noTrashTarget.description": "{platform, select, windows {When Synchronize folders removes files on a drive, share, or phone that has no Recycle Bin, delete them for good, or keep them in a dated folder on that side so you can still get them back.} other {When Synchronize folders removes files on a drive, share, or phone that has no trash, delete them for good, or keep them in a dated folder on that side so you can still get them back.}}",
   "@settings.sync.noTrashTarget.description": {
@@ -2873,12 +2884,12 @@
   "settings.sync.noTrashTarget.opt.deletePermanently": "Delete them for good",
   "@settings.sync.noTrashTarget.opt.deletePermanently": {
     "description": "Radio-button option for the no-trash choice in Settings > Advanced > File operations: files a sync removes where there's no trash are deleted and can't be brought back. The default; the sync's confirmation lists them in a group of their own.",
-    "screenshot": "settings-advanced-page-6.png"
+    "screenshot": "settings-advanced-page-7.png"
   },
   "settings.sync.noTrashTarget.opt.keepInDatedFolder": "Keep them in a dated folder",
   "@settings.sync.noTrashTarget.opt.keepInDatedFolder": {
     "description": "Radio-button option for the no-trash choice in Settings > Advanced > File operations: files a sync removes where there's no trash move into a folder named after the sync's date and time, on the same drive, instead of being deleted.",
-    "screenshot": "settings-advanced-page-6.png"
+    "screenshot": "settings-advanced-page-7.png"
   },
   "settings.sync.noTrashTarget.keywords": "sync, synchronize, mirror, delete, remove, bin, recycle, permanent, backup, keep",
   "@settings.sync.noTrashTarget.keywords": {
@@ -2887,7 +2898,7 @@
   "settings.sync.maxRemovalPercent.label": "Most a sync may delete (%)",
   "@settings.sync.maxRemovalPercent.label": {
     "description": "Label for a number field in Settings > Advanced > File operations: the largest share of a folder's items, in percent, that one run of Synchronize folders (the ⌥⇧F5 tool) may delete. “(%)” is the percent sign; keep it.",
-    "screenshot": "settings-advanced-page-6.png"
+    "screenshot": "settings-advanced-page-7.png"
   },
   "settings.sync.maxRemovalPercent.description": "Synchronize folders won’t run when it would delete more than this share of the items on one side. It catches a mirror from an empty or wrong folder before it empties the other one. 100 turns the check off.",
   "@settings.sync.maxRemovalPercent.description": {
@@ -3077,7 +3088,7 @@
   "settings.advanced.updateCheckInterval.label": "Update check interval",
   "@settings.advanced.updateCheckInterval.label": {
     "description": "Advanced-section label for the control setting how often background update checks run.",
-    "screenshot": "settings-advanced-page-7.png"
+    "screenshot": "settings-advanced-page-8.png"
   },
   "settings.advanced.updateCheckInterval.keywords": "update, interval, background, check",
   "@settings.advanced.updateCheckInterval.keywords": {
@@ -3223,8 +3234,8 @@
   },
   "settings.finderExtension.card": "Open in Cmdr",
   "@settings.finderExtension.card": {
-    "description": "The name of a menu item in Finder's right-click menu, which opens the chosen files or folders in Cmdr. It appears there exactly as written here, and also as the heading of a settings card about that item. A short verb phrase, the way your locale's macOS names an \"Open in…\" menu item. \"Cmdr\" is the product name and stays verbatim.",
-    "screenshot": "settings-behavior-navigation-and-file-ops-page-2.png"
+    "description": "The name of a menu item in Finder's right-click menu on macOS and File Explorer's on Windows, which opens the chosen files or folders (on Windows, folders only) in Cmdr. It appears there exactly as written here, and also as the heading of a settings card about the Finder item. A short verb phrase, the way your locale's macOS and Windows name an \"Open in…\" menu item. \"Cmdr\" is the product name and stays verbatim.",
+    "screenshot": "settings-behavior-navigation-and-file-ops-page-3.png"
   },
   "settings.finderExtension.label": "Show at the top of Finder’s right-click menu",
   "@settings.finderExtension.label": {
@@ -3260,22 +3271,22 @@
   "settings.openRules.card.title": "Apps for file types",
   "@settings.openRules.card.title": {
     "description": "Heading of the card in Settings > Behavior > Opening files that lists Cmdr's own \"open with\" rules: files with these extensions open in this app. A noun phrase, not a command. Sits under the \"What Enter does\" card (settings.openingFiles.card.enter). macOS only for now, so the card is absent on other platforms.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.openRules.intro": "{platform, select, macos {Pick the app some kinds of files open in. Your rules win over the app macOS picks.} windows {Pick the app some kinds of files open in. Your rules win over the app Windows picks.} other {Pick the app some kinds of files open in. Your rules win over the app your system picks.}}",
   "@settings.openRules.intro": {
     "description": "Explanation at the top of the card of Cmdr's own \"open with\" rules (settings.openRules.card.title). A rule says: files with these extensions open in this app (on Enter, double-click, Open, and Open in app), whatever app the operating system would have picked. Where Enter browses inside a type instead, the rule's row says so (settings.openRules.enterBrowses).",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.openRules.empty": "No rules yet, so every file opens in its usual app.",
   "@settings.openRules.empty": {
     "description": "Shown in Settings > Behavior > Opening files, in the \"Apps for file types\" card (settings.openRules.card.title) instead of the list when the user has no rules. \"Its usual app\" means the app the operating system opens that kind of file with.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.openRules.add": "Add a rule…",
   "@settings.openRules.add": {
     "description": "Button under the rule list in Settings > Behavior > Opening files, in the \"Apps for file types\" card (settings.openRules.card.title). Opens a small form right below to type extensions and pick an app. The ellipsis says more input follows.",
-    "screenshot": "settings-behavior-opening-files.png"
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.openRules.edit": "Edit",
   "@settings.openRules.edit": {
@@ -3410,15 +3421,18 @@
   },
   "settings.sendTo.card.title": "Remembered apps",
   "@settings.sendTo.card.title": {
-    "description": "Heading of the card in Settings > Behavior > Opening files that lists the apps the file context menu's \"Open with\" submenu remembers: apps the user opened a folder (or a mix of files and folders) with, or picked with \"Other…\", show first in that submenu next time. A noun phrase, not a command: \"remembered\" as in \"the apps Cmdr remembers\". Sits under the \"Apps for file types\" card (settings.openRules.card.title). Sentence case. macOS only for now, so the card is absent on other platforms."
+    "description": "Heading of the card in Settings > Behavior > Opening files that lists the apps the file context menu's \"Open with\" submenu remembers: apps the user opened a folder (or a mix of files and folders) with, or picked with \"Other…\", show first in that submenu next time. A noun phrase, not a command: \"remembered\" as in \"the apps Cmdr remembers\". Sits under the \"Apps for file types\" card (settings.openRules.card.title). Sentence case. macOS only for now, so the card is absent on other platforms.",
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.sendTo.intro": "Apps you open folders with, or pick with Open with → Other…, show first in Open with next time.",
   "@settings.sendTo.intro": {
-    "description": "Explanation at the top of the \"Remembered apps\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows, both times \"Open with\" appears. \"Apps you open folders with\" means apps the user picked in that submenu for a folder (or a selection with a folder in it)."
+    "description": "Explanation at the top of the \"Remembered apps\" card (settings.sendTo.card.title) in Settings > Behavior > Opening files. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows, both times \"Open with\" appears. \"Apps you open folders with\" means apps the user picked in that submenu for a folder (or a selection with a folder in it).",
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.sendTo.empty": "No apps yet. Open a folder with an app, or pick one with Open with → Other…, and it shows here.",
   "@settings.sendTo.empty": {
-    "description": "Shown in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title) instead of the list when no app is remembered yet. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"It\" is the app the user picks. There is no Add button on purpose: apps only come from that menu."
+    "description": "Shown in Settings > Behavior > Opening files, in the \"Remembered apps\" card (settings.sendTo.card.title) instead of the list when no app is remembered yet. \"Open with\" is the file context menu's submenu (menu.context.openWith) and \"Other…\" its last item that opens the system's app picker; use the exact labels your translation of those two menus shows. \"It\" is the app the user picks. There is no Add button on purpose: apps only come from that menu.",
+    "screenshot": "settings-behavior-opening-files-page-2.png"
   },
   "settings.sendTo.remove": "Remove",
   "@settings.sendTo.remove": {
@@ -3530,7 +3544,7 @@
   "settings.behavior.textEditorHintSeen.label": "Suppress the text editor hint",
   "@settings.behavior.textEditorHintSeen.label": {
     "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time toast after F4 (edit) mentioning that the user can pick a different text editor. On means the hint was already shown and won’t show again; the app turns it on by itself the moment the hint appears, and turning it off makes the hint show once more.",
-    "screenshot": "settings-advanced-page-4.png"
+    "screenshot": "settings-advanced-page-5.png"
   },
   "settings.behavior.textEditorHintSeen.descriptionWithKey": "The first time {combo} opens a file in the default editor while another editor is installed, Cmdr mentions that you can pick a different one. Turn this off to see the hint once more.",
   "@settings.behavior.textEditorHintSeen.descriptionWithKey": {
@@ -3572,9 +3586,7 @@
   },
   "settings.behavior.openTerminalHereApp.checking": "Checking your apps…",
   "@settings.behavior.openTerminalHereApp.checking": {
-    "description": "Placeholder shown in the \"Open terminal here uses\" dropdown for the moment before Cmdr has finished asking macOS which terminal apps are installed. The dropdown is disabled while it reads this. \"your apps\" = the apps on this Mac. Usually gone within a few milliseconds.",
-    "screenshot": "settings-behavior-navigation-and-file-ops.png",
-    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
+    "description": "Placeholder shown in the \"Open terminal here uses\" dropdown for the moment before Cmdr has finished asking macOS which terminal apps are installed. The dropdown is disabled while it reads this. \"your apps\" = the apps on this Mac. Usually gone within a few milliseconds."
   },
   "settings.behavior.openTerminalHereApp.keywords": "terminal, shell, console, command line",
   "@settings.behavior.openTerminalHereApp.keywords": {
@@ -3722,15 +3734,18 @@
   },
   "settings.keyboard.card.functionKeys": "Function keys",
   "@settings.keyboard.card.functionKeys": {
-    "description": "Heading of the card holding the F-keys switch at the top of Settings > Keyboard shortcuts (macOS only). \"Function keys\" are the F1–F12 keys along the top of the keyboard; use your language's usual name for them."
+    "description": "Heading of the card holding the F-keys switch at the top of Settings > Keyboard shortcuts (macOS only). \"Function keys\" are the F1–F12 keys along the top of the keyboard; use your language's usual name for them.",
+    "screenshot": "settings-keyboard-shortcuts.png"
   },
   "settings.keyboard.standardFunctionKeys.label": "Use F1, F2, and the rest as F-keys in Cmdr",
   "@settings.keyboard.standardFunctionKeys.label": {
-    "description": "Label of the switch in Settings > Keyboard shortcuts (macOS only) that makes the keyboard's top row send F1–F12 while Cmdr is the app in front, on Macs where those keys control brightness and volume unless Fn is held. \"F1, F2\" are key names and stay as they are; \"F-keys\" means function keys."
+    "description": "Label of the switch in Settings > Keyboard shortcuts (macOS only) that makes the keyboard's top row send F1–F12 while Cmdr is the app in front, on Macs where those keys control brightness and volume unless Fn is held. \"F1, F2\" are key names and stay as they are; \"F-keys\" means function keys.",
+    "screenshot": "settings-keyboard-shortcuts.png"
   },
   "settings.keyboard.standardFunctionKeys.description": "While Cmdr is in front, the top row sends F1–F12, and Fn gives you brightness and volume. Switch to another app and the keys go back to how you set them up.",
   "@settings.keyboard.standardFunctionKeys.description": {
-    "description": "Helper text under that switch. Two beats: what changes while Cmdr is in front (the keys send F1–F12; holding the Fn key gives the screen brightness and sound volume controls), and that it's temporary (switching to another app restores the person's own setting). \"Fn\" is the key's label and stays verbatim."
+    "description": "Helper text under that switch. Two beats: what changes while Cmdr is in front (the keys send F1–F12; holding the Fn key gives the screen brightness and sound volume controls), and that it's temporary (switching to another app restores the person's own setting). \"Fn\" is the key's label and stays verbatim.",
+    "screenshot": "settings-keyboard-shortcuts.png"
   },
   "settings.keyboard.standardFunctionKeys.keywords": "function keys, f-keys, fn, media keys, brightness, volume, top row, standard keys",
   "@settings.keyboard.standardFunctionKeys.keywords": {
@@ -3822,7 +3837,7 @@
   "settings.section.ai": "AI",
   "@settings.section.ai": {
     "description": "Top-level Settings section title: AI (artificial intelligence). Sidebar and page heading. Keep short.",
-    "screenshot": "settings-appearance.png"
+    "screenshot": "settings-appearance-zoom.png"
   },
   "settings.section.aiProvider": "Provider",
   "@settings.section.aiProvider": {
@@ -4096,17 +4111,17 @@
   "settings.section.fileSystems": "File systems",
   "@settings.section.fileSystems": {
     "description": "Top-level Settings section title: File systems (network shares, USB devices, git). Sidebar and page heading.",
-    "screenshot": "settings-appearance.png"
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.section.smbNetworkShares": "SMB/Network shares",
   "@settings.section.smbNetworkShares": {
     "description": "Settings subsection title under File systems: SMB/Network shares. \"SMB\" is a protocol name; keep it. Sidebar and page heading.",
-    "screenshot": "settings-file-systems-smb.png"
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.section.servers": "Servers (SFTP, WebDAV, NFS, S3)",
   "@settings.section.servers": {
     "description": "Settings subsection title under File systems: the page for SFTP, WebDAV, NFS, and S3 servers (whether their top folder shows a “..” row, plus the SSH host keys and HTTPS certificates this computer trusts). \"SFTP\", \"WebDAV\", \"NFS\", and \"S3\" are protocol names; keep all four as-is, parentheses and order included. Sidebar and page heading.",
-    "screenshot": "settings-summary-file-systems.png"
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.section.adb": "Android (ADB)",
   "@settings.section.adb": {
@@ -4116,7 +4131,7 @@
   "settings.section.mtp": "MTP (Android/Kindle/cameras)",
   "@settings.section.mtp": {
     "description": "Settings subsection title under File systems: MTP support for USB devices. \"MTP\" is a protocol abbreviation; \"Android\" and \"Kindle\" are product names; keep all three as-is. Sidebar and page heading.",
-    "screenshot": "settings-file-systems-mtp.png"
+    "screenshot": "settings-behavior-notifications.png"
   },
   "settings.section.git": "Git",
   "@settings.section.git": {
@@ -4571,7 +4586,8 @@
     "screenshot": "settings-appearance.png",
     "identicalBranches": {
       "windows": "The link after this prefix is a Settings path on Windows (Settings > Personalization > Colors) but a plain phrase on Linux, so a language whose path wants a colon or a case ending before it needs its own Windows branch."
-    }
+    },
+    "screenshotLinux": "linux/settings-appearance.png"
   },
   "settings.appearance.appColorHintLink": "{platform, select, macos {{systemSettings} > {appearance}} windows {Settings > Personalization > Colors} other {your system appearance settings}}",
   "@settings.appearance.appColorHintLink": {
@@ -4580,7 +4596,8 @@
       "systemSettings": "the OS-localized name of the macOS \"System Settings\" app",
       "appearance": "the OS-localized name of the macOS \"Appearance\" settings pane"
     },
-    "screenshot": "settings-appearance.png"
+    "screenshot": "settings-appearance.png",
+    "screenshotLinux": "linux/settings-appearance.png"
   },
   "settings.appearance.datePreviewLabel": "Preview:",
   "@settings.appearance.datePreviewLabel": {
@@ -4688,9 +4705,9 @@
     "screenshot": "settings-ai-provider-managed.png",
     "visibility": "tooltip"
   },
-  "settings.ai.tooltipLocal": "Runs a small language model entirely on your device. Maximum privacy: nothing leaves your computer. Works offline. Uses ~2 GB disk space and ~400 MB memory (varies with context size). Requires Apple silicon (M1+) and macOS 14 or later.",
+  "settings.ai.tooltipLocal": "Runs a small language model entirely on your device. Maximum privacy: nothing leaves your computer. Works offline. Uses ~2 GB disk space and ~7 GB memory (varies with context size). Requires Apple silicon (M1+) and macOS 14 or later.",
   "@settings.ai.tooltipLocal": {
-    "description": "Tooltip for the AI \"Local LLM\" provider option. \"~2 GB\" and \"~400 MB\" are rough decimal sizes: keep the tilde and write the units as your common.sizeUnit.gigabyte and common.sizeUnit.megabyte. \"M1\" is an Apple chip name; keep it. \"Apple silicon\" is Apple’s name for its own M-series Mac chips: use the form your language’s termbase settles, since Apple frames it in its own words in some languages. \"M1+\" means M1 or later. \"context size\" ties to the local context-window setting.",
+    "description": "Tooltip for the AI \"Local LLM\" provider option. \"~2 GB\" and \"~7 GB\" are rough decimal sizes: keep the tilde and write the unit as your common.sizeUnit.gigabyte. The memory is what the model takes while it’s loaded, at the default context size. \"M1\" is an Apple chip name; keep it. \"Apple silicon\" is Apple’s name for its own M-series Mac chips: use the form your language’s termbase settles, since Apple frames it in its own words in some languages. \"M1+\" means M1 or later. \"context size\" ties to the local context-window setting.",
     "screenshot": "settings-ai-provider-managed.png",
     "visibility": "tooltip"
   },
@@ -4819,11 +4836,14 @@
   },
   "settings.fileOperations.trashThroughFinder.label": "Ask Finder to delete what a cloud drive won’t let Cmdr move to the trash",
   "@settings.fileOperations.trashThroughFinder.label": {
-    "description": "Settings switch label in Settings > Advanced > File operations. Some cloud drives (OneDrive, for example) don’t let Cmdr move files it didn’t create to the trash. When this is on, Cmdr asks Finder (the macOS file manager) to move them to the trash for it, without asking the person first. Keep “Finder” as is: it’s the name of the macOS app."
+    "description": "Settings switch label in Settings > Advanced > File operations. Some cloud drives (OneDrive, for example) don’t let Cmdr move files it didn’t create to the trash. When this is on, Cmdr asks Finder (the macOS file manager) to move them to the trash for it, without asking the person first. Keep “Finder” as is: it’s the name of the macOS app.",
+    "screenshot": "settings-advanced-page-6.png"
   },
   "settings.fileOperations.trashThroughFinder.description": "Some cloud drives, like OneDrive, don’t let Cmdr move files it didn’t create to the trash. Cmdr then asks Finder to do it, and with this on, it does so without asking you each time. The first time, macOS asks whether Cmdr may control Finder.",
   "@settings.fileOperations.trashThroughFinder.description": {
-    "description": "Help text (in an info tip) for the switch that lets Cmdr ask Finder to move to the trash what a cloud drive won’t let Cmdr move itself. “It” in “do it” is moving the files to the trash. The last sentence warns about macOS’s one-time permission question (“Cmdr wants access to control Finder”). Keep “Finder” and “OneDrive” as is."
+    "description": "Help text (in an info tip) for the switch that lets Cmdr ask Finder to move to the trash what a cloud drive won’t let Cmdr move itself. “It” in “do it” is moving the files to the trash. The last sentence warns about macOS’s one-time permission question (“Cmdr wants access to control Finder”). Keep “Finder” and “OneDrive” as is.",
+    "screenshot": "settings-advanced.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.fileOperations.trashThroughFinder.keywords": "trash, delete, cloud, refused, permission, automation, fallback",
   "@settings.fileOperations.trashThroughFinder.keywords": {
@@ -4905,7 +4925,8 @@
   "settings.securityLog.enabled.summary": "{platform, select, macos {A small local record of security events. It never leaves your Mac.} windows {A small local record of security events. It never leaves your PC.} other {A small local record of security events. It never leaves your computer.}}",
   "@settings.securityLog.enabled.summary": {
     "description": "Short line under the “Record security events” switch. Reassures that the record is a small file that stays on this machine. Each branch names the machine in its OS’s word: Mac on macOS, PC on Windows, computer on Linux.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.securityLog.enabled.keywords": "security, log, audit, record, events, access, privacy",
   "@settings.securityLog.enabled.keywords": {
@@ -4914,7 +4935,8 @@
   "settings.securityLog.showInFinder": "{platform, select, macos {Show in Finder} windows {Show in File Explorer} linuxGnome {Show in Files} linuxKde {Show in Dolphin} other {Show in file manager}}",
   "@settings.securityLog.showInFinder": {
     "description": "Button under the 'Record security events' switch that opens the file manager at the security event log file (or its folder when there's no file yet). Each branch names its OS's file manager: 'Finder' on macOS (the name your language's macOS shows), 'File Explorer' on Windows (Windows' name in your language), and a generic file manager on Linux. The screenshot shows the macOS wording. The `linuxGnome` branch names GNOME’s file manager, Files, and the `linuxKde` branch KDE’s, Dolphin: use the names those desktops give them in your language (GNOME translates “Files”, KDE keeps “Dolphin”).",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.updates.showSecurityLog.keywords": "security, log, audit, events, file, open, reveal, show, folder, location",
   "@settings.updates.showSecurityLog.keywords": {
@@ -5000,7 +5022,8 @@
   "settings.updates.emailPrivacyNote": "{platform, select, macos {Stored only on your Mac. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.} windows {Stored only on your PC. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.} other {Stored only on your computer. We never send it together with your usage stats, so those can’t be tied back to you. Used only to reach out and to optionally attach to a report you send. To stop getting emails, use the unsubscribe link in any message we send.}}",
   "@settings.updates.emailPrivacyNote": {
     "description": "Privacy note under the beta-email field, reassuring the user about how the email is stored and used. The macOS branch's \"Mac\" is the Apple computer brand name; keep it. The Windows branch says \"PC\" and the Linux branch \"computer\". \"stats\" = statistics. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates.png"
+    "screenshot": "settings-updates.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.logging.openLogFile": "Open log file",
   "@settings.logging.openLogFile": {
@@ -5039,7 +5062,8 @@
   },
   "settings.mcp.listeningForAgents": "Agents connect with the `cmdr mcp` command",
   "@settings.mcp.listeningForAgents": {
-    "description": "Status line shown when the MCP server is on in a build with no network port: AI agents reach Cmdr by running the terminal command `cmdr mcp`. Keep `cmdr mcp` exactly as written, with the backticks: it's a command people type. In Settings > AI > MCP server."
+    "description": "Status line shown when the MCP server is on in a build with no network port: AI agents reach Cmdr by running the terminal command `cmdr mcp`. Keep `cmdr mcp` exactly as written, with the backticks: it's a command people type. In Settings > AI > MCP server.",
+    "screenshot": "settings-ai-mcp-server.png"
   },
   "settings.mcp.ephemeral": "(ephemeral)",
   "@settings.mcp.ephemeral": {
@@ -5202,6 +5226,7 @@
   "settings.window.title": "{platform, select, windows {Settings} linuxGnome {Preferences} linuxKde {Configure – Cmdr} other {Settings}}",
   "@settings.window.title": {
     "description": "Name of Cmdr's own Settings window: the operating-system window title (shown in the window list and the Window menu) and the window's screen-reader-only page heading. A NOUN, the name of the window. This is the word the rest of the app uses whenever it points the user at Cmdr's preferences (\"Edit shortcuts in Settings\"), so match whatever an app's own preferences window is called in your language. It is NOT the operating system's own settings app (System Settings on macOS, Settings on Windows), which has its own localized name. The `linuxGnome` branch is GNOME’s name for an app’s preferences window (“Preferences”, as GNOME Files titles its own); the `linuxKde` branch follows KDE apps, whose settings window is titled “Configure” plus the app’s name (Dolphin’s dialog), here with Cmdr’s own “–” separator. Every key that points the user here follows these branches, and the menu row (menu.app.settings) starts with the same word. The `windows` branch repeats the English on purpose: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
+    "visibility": "screenReader",
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
@@ -5338,12 +5363,14 @@
   "settings.dataWipe.card": "{platform, select, macos {Your data on this Mac} windows {Your data on this PC} other {Your data on this computer}}",
   "@settings.dataWipe.card": {
     "description": "Heading of a card in Settings > Updates & privacy that holds the button deleting everything Cmdr has stored on this computer. Sentence case. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.dataWipe.description": "{platform, select, macos {Delete everything Cmdr keeps on this Mac: settings, saved passwords, histories, indexes, and downloaded models. Cmdr quits afterwards.} windows {Delete everything Cmdr keeps on this PC: settings, saved passwords, histories, indexes, and downloaded models. Cmdr closes afterwards.} other {Delete everything Cmdr keeps on this computer: settings, saved passwords, histories, indexes, and downloaded models. Cmdr quits afterwards.}}",
   "@settings.dataWipe.description": {
     "description": "Explanation under that heading, beside the delete button. It describes what the button does; it isn’t an instruction to the user, so a descriptive form (“Deletes everything…”) is fine. \"Cmdr\" is the app's name; don't translate it. The screenshot shows the macOS wording.",
-    "screenshot": "settings-updates-page-2.png"
+    "screenshot": "settings-updates-page-2.png",
+    "screenshotLinux": "linux/settings-updates.png"
   },
   "settings.dataWipe.button": "Delete all Cmdr data",
   "@settings.dataWipe.button": {
@@ -5556,17 +5583,19 @@
   },
   "settings.section.background": "Background",
   "@settings.section.background": {
-    "description": "Settings subsection title under Behavior: Background, for keeping Cmdr running with its window closed and opening it at login. Sidebar and page heading."
+    "description": "Settings subsection title under Behavior: Background, for keeping Cmdr running with its window closed and opening it at login. Sidebar and page heading.",
+    "screenshot": "settings-appearance.png"
   },
   "settings.summary.background": "Keep Cmdr running with its window closed, and open it at login.",
   "@settings.summary.background": {
-    "description": "One-line summary shown under the \"Background\" subsection heading on the Behavior overview."
+    "description": "One-line summary shown under the \"Background\" subsection heading on the Behavior overview.",
+    "screenshot": "settings-summary-behavior.png"
   },
   "settings.behavior.keepRunningInBackground.label": "Keep Cmdr running when you close the window",
   "@settings.behavior.keepRunningInBackground.label": {
     "description": "In Settings > Behavior > Background, which holds what happens when someone closes Cmdr's window. Label for the switch that, when on, makes closing the main window leave Cmdr running in the background (with an icon in the menu bar or the system tray) instead of quitting it."
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Transfers and indexing keep going, and Cmdr stays in the menu bar. To stop it, choose Quit there or press ⌘Q.} windows {Transfers and indexing keep going, and Cmdr stays in the notification area. To stop it, choose Exit there or press Ctrl+Q.} other {Transfers and indexing keep going, and Cmdr stays in the system tray. To stop it, choose Quit there or press Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Transfers and indexing keep going, and Cmdr stays in the menu bar. To stop it, choose Quit there or press ⌘Q.} windows {Transfers and indexing keep going, and Cmdr stays in the notification area. To stop it, choose Exit there.} other {Transfers and indexing keep going, and Cmdr stays in the system tray. To stop it, choose Quit there.}}",
   "@settings.behavior.keepRunningInBackground.description": {
     "description": "In Settings > Behavior > Background, which holds what happens when someone closes Cmdr's window. Help text under the \"Keep Cmdr running when you close the window\" switch (settings.behavior.keepRunningInBackground.label). \"Transfers\" are file copies and moves; \"indexing\" is Cmdr reading the drive to know folder sizes. Each branch names where the icon lives on that system: the macOS menu bar, the Windows notification area, the Linux system tray; use the term your system uses. \"Quit\" (Windows: \"Exit\") is the icon menu's item, menu.tray.quit."
   },
@@ -5596,11 +5625,14 @@
   },
   "settings.behavior.backgroundCloseSheetShown.label": "Suppress the “keeps running” note",
   "@settings.behavior.backgroundCloseSheetShown.label": {
-    "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time note saying Cmdr keeps running after its window closes (main.backgroundClose.title). On means the note was already shown and won't show again; the app turns it on by itself the moment the note appears, and turning it off makes the note show once more."
+    "description": "Advanced-section label (in the Hints and warnings card) for the switch that silences the one-time note saying Cmdr keeps running after its window closes (main.backgroundClose.title). On means the note was already shown and won't show again; the app turns it on by itself the moment the note appears, and turning it off makes the note show once more.",
+    "screenshot": "settings-advanced-page-3.png"
   },
   "settings.behavior.backgroundCloseSheetShown.description": "The first time you close the window while Cmdr keeps running in the background, Cmdr says where it went. Turn this off to see that note once more.",
   "@settings.behavior.backgroundCloseSheetShown.description": {
-    "description": "Help text for the \"Suppress the “keeps running” note\" switch (settings.behavior.backgroundCloseSheetShown.label) in Settings > Advanced."
+    "description": "Help text for the \"Suppress the “keeps running” note\" switch (settings.behavior.backgroundCloseSheetShown.label) in Settings > Advanced.",
+    "screenshot": "settings-advanced.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "settings.behavior.backgroundCloseSheetShown.keywords": "background, close window, menu bar, tray, note, hint",
   "@settings.behavior.backgroundCloseSheetShown.keywords": {

@@ -8,7 +8,8 @@ and the tree itself are `crates/cmdr-operation-log/CLAUDE.md`.
 
 ## Module map
 
-- `operation-log-trigger.svelte.ts`: `operationLogState` plus open / close / page-more, and `markOperationRollingBack`.
+- `operation-log-trigger.svelte.ts`: `operationLogState` plus open / close / page-more, `markOperationRollingBack`, and
+  `catchUp`.
 - `OperationLogDialog.svelte`: the shell. Owns the list cursor, the tree source, the action bar, and the pending
   rollback question (stacks `#lib/file-operations/RollbackConfirmDialog.svelte`). Panes: `OperationList.svelte`,
   `OperationDetail.svelte`, `OperationTree.svelte`.
@@ -29,12 +30,16 @@ and the tree itself are `crates/cmdr-operation-log/CLAUDE.md`.
   it, so a plain press behaves exactly like a whole-operation rollback.
 - **The action bar offers a press on exactly the states `check_rollbackable` admits** (`rollbackAction` over
   `rowRollbackAction`): `rollbackable` says "Roll back selected (N)" (or "Roll back" at 0 of 0 or with no tree), and
-  `partiallyRolledBack` says "Roll back the rest" until narrowed. ❌ Never widen it, ❌ never word the rest as a fresh
-  rollback, and ❌ never a dead end at 0 of 0. Why the re-entry is safe: `DETAILS.md`.
+  `partiallyRolledBack` says "Roll back the rest" until narrowed, unless `nothingRolledBack`: then nothing came back, so
+  it reads and offers what a fresh one does. ❌ Never widen it, ❌ never word the rest as a fresh rollback, and ❌ never
+  a dead end at 0 of 0. Why the re-entry is safe: `DETAILS.md`.
 - **Roll back dispatches and lets go. ❌ Don't grow a progress dialog here.** The status corner and the queue own the
   reversal; `RollbackControls` are the queue's own commands.
 - **The controls command the REVERSAL, on `inverseOpId`, ❌ never the operation's `opId`.** Which control shows follows
-  the SESSION; its end (`onEnded`) re-reads the header and the tree. ❌ No polling.
+  the SESSION.
+- **The listed rows follow `operations-changed`** (`catchUp` in the trigger): a row whose operation left the queue is
+  read again. It holds because the backend journals an ending BEFORE the queue lets go. ❌ No polling, one pass at a
+  time.
 - **The badge flip to "Rolling back" is journal truth**: the backend writes `rolling_back` before the dispatch returns.
 - **The confirmation's `variant` must match what the inverse DOES** (`rollbackConfirmVariant`), and it says "selected"
   only for a subset. ❌ No copy may promise a complete reversal.

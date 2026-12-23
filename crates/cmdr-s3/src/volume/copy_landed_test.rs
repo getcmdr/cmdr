@@ -83,10 +83,16 @@ async fn a_one_request_copy_keeps_the_sources_date_beside_its_own_token() {
         .expect("the copy is there")
         .modified_at;
     assert_eq!(headed, Some(1_354_040_105));
-    assert_eq!(
-        outcome.map(|written| written.landed_modified()).ok(),
-        Some(LandedModified::Known(headed))
-    );
+    let written = outcome.expect("copied");
+    assert_eq!(written.landed_modified(), LandedModified::Known(headed));
+    // And the source's own, as a HEAD of it answers: a copy with no stream to read it off
+    // would otherwise record the listing's upload time, and its undo would keep every file.
+    let source = volume
+        .get_metadata(&at(&volume, "src.txt"))
+        .await
+        .expect("the source is there")
+        .modified_at;
+    assert_eq!(written.source_modified(), source);
     let meta = s3.object("dst.txt").expect("copied").meta;
     let lowered: Vec<String> = meta.iter().map(|line| line.to_ascii_lowercase()).collect();
     assert!(

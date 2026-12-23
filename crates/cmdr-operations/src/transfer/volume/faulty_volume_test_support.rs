@@ -111,6 +111,8 @@ pub struct FaultyVolume<V: Volume> {
     /// than `n` UTF-8 bytes is refused with `InvalidName`, the way an
     /// eCryptfs-backed share answers one (cmdr-reports#83).
     name_cap: Option<usize>,
+    /// Whether the cap also refuses a `get_metadata`, before anything is written.
+    lookups_capped: bool,
     /// How many names the cap refused.
     names_refused: std::sync::atomic::AtomicUsize,
 }
@@ -126,16 +128,25 @@ impl<V: Volume + 'static> FaultyVolume<V> {
             journal: StdMutex::new(Vec::new()),
             concurrency: None,
             name_cap: None,
+            lookups_capped: false,
             names_refused: std::sync::atomic::AtomicUsize::new(0),
         }
     }
 
     /// Refuses every name longer than `max_bytes` UTF-8 bytes at a `rename`'s
-    /// destination and at a `create_directory`, with `InvalidName`: a share
+    /// destination and at a `create_directory` (any level of a
+    /// `create_directory_all`), with `InvalidName`: a share
     /// with a short name limit, where the staged temp (at most 143 bytes) fits
     /// and the final name doesn't.
     pub fn refusing_names_longer_than(mut self, max_bytes: usize) -> Self {
         self.name_cap = Some(max_bytes);
+        self
+    }
+
+    /// Makes the cap refuse a `get_metadata` too, the way Samba and a local disk answer one for
+    /// a name they can't hold: they never get as far as looking.
+    pub fn refusing_them_on_lookup(mut self) -> Self {
+        self.lookups_capped = true;
         self
     }
 
@@ -288,6 +299,9 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         // The server's own answers, so a copy over a wrapped one-step replace or
         // server-side copy takes the route the inner volume offers.
         supports_atomic_replace_rename, supports_copy_within, copy_within, may_copy_on_server_from,
+        // So a move over a wrapped object store copies then deletes, as it does unwrapped. Its
+        // batched `delete_files` stays the trait's loop over `delete`, where the fault is.
+        rename_work, renames_can_copy,
     );
 
     fn read_link_target<'a>(
@@ -359,7 +373,8 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<FileEntry, VolumeError>> + Send + 'a>> {
-        match self.fault_for(FaultyOp::GetMetadata, path) {
+        let capped = || self.lookups_capped.then(|| self.over_name_cap(path)).flatten();
+        match self.fault_for(FaultyOp::GetMetadata, path).or_else(capped) {
             Some(e) => Box::pin(async move { Err(e) }),
             None => self.inner.get_metadata(path),
         }
@@ -392,7 +407,8 @@ impl<V: Volume + 'static> Volume for FaultyVolume<V> {
         &'a self,
         path: &'a AppPath,
     ) -> Pin<Box<dyn Future<Output = Result<DirectoryCreation, VolumeError>> + Send + 'a>> {
-        match self.fault_for(FaultyOp::CreateDirectory, path) {
+        let capped = || std::iter::successors(Some(path), |p| p.parent()).find_map(|p| self.over_name_cap(p));
+        match self.fault_for(FaultyOp::CreateDirectory, path).or_else(capped) {
             Some(e) => Box::pin(async move { Err(e) }),
             None => self.inner.create_directory_all(path),
         }

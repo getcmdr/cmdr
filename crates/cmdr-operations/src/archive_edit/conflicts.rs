@@ -164,12 +164,15 @@ fn prompt_archive_conflict(
     if state.withdraw_question_if_stopped() {
         return Err(EditError::Cancelled);
     }
+    // Both edges of the wait, over the planning walk's own tick (`copy_into_plan.rs`).
+    state.announce_human_wait(events);
     events.emit_conflict(event);
 
     // Blocking recv: the planner runs on the blocking pool (like the local-FS Stop
     // path), so parking this thread on the oneshot is correct. A dropped sender
     // (cancel) returns `Err` → `Cancelled`.
     let response = rx.blocking_recv().map_err(|_| EditError::Cancelled)?;
+    state.announce_human_wait(events);
     // Answered, so every surface showing this clash can take it down — including
     // the ones that answered nothing. Only on `Ok`: a cancel leaves no answer,
     // and the operation going away is what clears the prompt there.
@@ -212,7 +215,7 @@ fn destination_in_archive(archive_path: &Path, inner: &str) -> ArchiveDestinatio
 }
 
 fn local_facts(path: &Path, is_directory: bool) -> (Option<u64>, Option<i64>) {
-    let meta = std::fs::metadata(path).ok();
+    let meta = cmdr_fs::disk::metadata(path).ok();
     let size = meta.as_ref().filter(|_| !is_directory).map(std::fs::Metadata::len);
     let modified = meta
         .as_ref()

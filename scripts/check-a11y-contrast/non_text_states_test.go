@@ -32,6 +32,11 @@ func nonTextFixtureWithBand(t *testing.T, fieldBorder, dwcBand string) *VarTable
 	vt.Dark["color-text-on-selection"] = "#e8e8e8"
 	vt.Light["color-accent-selection"] = "#b08505"
 	vt.Dark["color-accent-selection"] = "#836403"
+	vt.Light["color-bg-tertiary"], vt.Dark["color-bg-tertiary"] = "#e8e8e8", "#333333"
+	vt.Light["color-accent-subtle"] = "color-mix(in srgb, var(--color-accent), transparent 85%)"
+	vt.Light["color-accent-ring"], vt.Dark["color-accent-ring"] = "#a07905", "#ffc206"
+	vt.Light["color-focus-ring"] = "var(--color-accent-ring)"
+	vt.Light["color-field-border-focus"] = "var(--color-accent-ring)"
 	vt.Light["color-server-icon"] = "var(--color-accent-pop)"
 	vt.Dark["color-server-icon"] = "var(--color-accent)"
 	// The pinned Finder tag colors (`tag-colors.ts` computes them; app.css holds them).
@@ -68,6 +73,23 @@ func TestAnalyzeNonTextStatesFlagsARawAccentServerGlyphInLightMode(t *testing.T)
 		}
 	}
 	t.Error("a raw-accent server glyph passed the 3:1 gate on a white pane")
+}
+
+// TestAnalyzeNonTextStatesFlagsARawAccentFocusRing is the regression anchor for
+// #454: the plain accent ring was 1.58:1 on white with Apple Yellow, and 2.57:1
+// on a dark raised fill with Apple Purple.
+func TestAnalyzeNonTextStatesFlagsARawAccentFocusRing(t *testing.T) {
+	vt := nonTextFixture(t, "#858585")
+	vt.Light["color-focus-ring"], vt.Dark["color-focus-ring"] = "var(--color-accent)", "var(--color-accent)"
+	worst := map[Mode]string{}
+	for _, f := range failingNonText(gatedNonText(vt)) {
+		if f.Selector == "focus ring on color-bg-tertiary" {
+			worst[f.Mode] = f.AccentVariant
+		}
+	}
+	if worst[ModeLight] != "yellow" || worst[ModeDark] != "purple" {
+		t.Errorf("want yellow caught in light mode and purple in dark, got %v", worst)
+	}
 }
 
 // TestAnalyzeNonTextStatesFlagsAPaleTagColor: Finder-style yellow (#e6b93f) is 1.9:1 on white, so a tag

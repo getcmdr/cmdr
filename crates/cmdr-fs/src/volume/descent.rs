@@ -97,6 +97,16 @@ impl<N: PartialEq> Descent<N> {
         }
     }
 
+    /// How far up this folder's path each folder with node id `node` sits, nearest
+    /// first: 0 is this folder, 1 the one holding it. For a caller that proves a
+    /// repeat before it believes it.
+    pub fn levels_up_to<'a>(&'a self, node: &'a N) -> impl Iterator<Item = usize> + 'a {
+        std::iter::successors(self.tip.as_deref(), |step| step.up.as_deref())
+            .enumerate()
+            .filter(move |(_, step)| step.node.as_ref() == Some(node))
+            .map(|(levels, _)| levels)
+    }
+
     /// The child folder with node id `node`, one level down, or why the walk
     /// shouldn't go there: a loop by node, or past [`MAX_WALK_DEPTH`] with no
     /// node to check.
@@ -111,7 +121,7 @@ impl<N: PartialEq> Descent<N> {
     /// bounds them itself (the copy walk's links-followed backstop): the node
     /// check alone, at any depth.
     pub fn child_seen_through(&self, node: Option<N>) -> Result<Self, Refusal> {
-        if node.is_some() && self.passes_through(&node) {
+        if self.passes_through(&node) {
             return Err(Refusal::LinkLoop);
         }
         Ok(Self {
@@ -124,14 +134,8 @@ impl<N: PartialEq> Descent<N> {
     }
 
     fn passes_through(&self, node: &Option<N>) -> bool {
-        let mut step = self.tip.as_deref();
-        while let Some(current) = step {
-            if current.node == *node {
-                return true;
-            }
-            step = current.up.as_deref();
-        }
-        false
+        node.as_ref()
+            .is_some_and(|node| self.levels_up_to(node).next().is_some())
     }
 }
 
@@ -169,6 +173,15 @@ mod tests {
 
         assert!(a.child(Some(3)).is_ok(), "b reached again from inside a");
         assert!(b.child(Some(2)).is_ok());
+    }
+
+    #[test]
+    fn a_repeat_says_how_far_up_it_sits() {
+        let a = Descent::root_under([Some(1)], Some(2)).child(Some(3)).unwrap();
+
+        assert_eq!(a.levels_up_to(&3).collect::<Vec<_>>(), [0]);
+        assert_eq!(a.levels_up_to(&1).collect::<Vec<_>>(), [2], "above the walk's root");
+        assert_eq!(a.levels_up_to(&4).count(), 0);
     }
 
     #[test]

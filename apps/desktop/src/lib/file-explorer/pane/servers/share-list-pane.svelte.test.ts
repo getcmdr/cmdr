@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   resolved: new Map<string, NetworkHost>(),
   findFileIndex: vi.fn(),
   getFileAt: vi.fn(),
+  getSelectionSnapshot: vi.fn(),
   askToSignInToList: vi.fn(),
   showShareParentHintOnce: vi.fn(),
   addToast: vi.fn(() => 'id'),
@@ -24,6 +25,7 @@ vi.mock('#lib/tauri-commands/index.js', () => ({
   mountNetworkShare: h.mountNetworkShare,
   findFileIndex: h.findFileIndex,
   getFileAt: h.getFileAt,
+  getSelectionSnapshot: h.getSelectionSnapshot,
   newServerAttemptId: () => 'attempt-1',
   cancelServerConnect: vi.fn(() => Promise.resolve(true)),
   resolvePathVolume: vi.fn(() => Promise.resolve({ volume: null })),
@@ -44,6 +46,7 @@ vi.mock('#lib/settings/network-settings.js', () => ({ getMountTimeoutMs: () => 1
 vi.mock('#lib/servers/sign-in-sheet-state.svelte.js', () => ({ openSignInSheet: vi.fn() }))
 
 import { createShareListPane, type ShareListPane } from './share-list-pane.svelte'
+import { createPaneRowState } from '../listing/pane-row-state'
 import { dropShareListArrivalOff, queueShareListArrival, shareListArrivalFor } from './share-list-arrival.svelte'
 
 const testnas: NetworkHost = {
@@ -95,6 +98,7 @@ beforeEach(() => {
   h.mountNetworkShare.mockReturnValue(new Promise(() => {}))
   h.findFileIndex.mockResolvedValue(0)
   h.getFileAt.mockResolvedValue(shareRow('public'))
+  h.getSelectionSnapshot.mockResolvedValue({ paths: [], fileCount: 0, folderCount: 0 })
 })
 
 function create(initial: { volumeId?: string; path?: string } = {}) {
@@ -111,14 +115,20 @@ function create(initial: { volumeId?: string; path?: string } = {}) {
     onVolumeChange: vi.fn(),
     syncMcp: vi.fn(),
   }
+  const rowState = createPaneRowState({
+    getListingId: () => 'listing-1',
+    getLoading: () => false,
+    getOperationActive: () => false,
+    getIncludeHidden: () => false,
+  })
+  rowState.initialize()
   let pane!: ShareListPane
   dispose = $effect.root(() => {
     pane = createShareListPane({
       getPaneId: () => 'left',
       getVolumeId: () => state.volumeId,
       getCurrentPath: () => state.path,
-      getListingId: () => 'listing-1',
-      getIncludeHidden: () => false,
+      getRowState: () => rowState,
       getFriendlyError: () => state.friendly,
       getListingFailed: () => state.failed,
       ...deps,
@@ -190,6 +200,26 @@ describe('a door’s arrival', () => {
     await vi.waitFor(() => {
       expect(h.mountNetworkShare).toHaveBeenCalledOnce()
     })
+  })
+
+  it('mounts the share it was asked for when the list changes between finding its row and reading it', async () => {
+    // `backup` appears above `public` right after the lookup, so row 0 is another share by the read.
+    const rows = ['public']
+    h.findFileIndex.mockImplementation((_id: string, name: string) => {
+      const index = rows.indexOf(name)
+      if (rows.length === 1) rows.unshift('backup')
+      return Promise.resolve(index)
+    })
+    h.getFileAt.mockImplementation((_id: string, index: number) => Promise.resolve(shareRow(rows[index])))
+    h.getSelectionSnapshot.mockRejectedValueOnce(new Error('changed'))
+    const { pane } = create()
+    queueShareListArrival('left', { path: 'smb://testnas', origin: 'smb://', mount: 'public' })
+    pane.landed('smb://testnas')
+    await vi.waitFor(() => {
+      expect(h.mountNetworkShare).toHaveBeenCalledOnce()
+    })
+    expect(JSON.stringify(h.mountNetworkShare.mock.lastCall)).toContain('public')
+    expect(JSON.stringify(h.mountNetworkShare.mock.lastCall)).not.toContain('backup')
   })
 
   it('asks the backend nothing when a host here stands for the listed server', () => {

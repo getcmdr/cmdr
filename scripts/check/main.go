@@ -58,6 +58,7 @@ type cliFlags struct {
 	graph             bool   // render the DependsOn graph (with weights + lanes) and exit
 	graphFormat       string // tree (default) | mermaid | dot
 	docsGraph         bool   // render the doc-discoverability tree (rooted at AGENTS.md) and exit
+	moduleMap         bool   // print the app crate's top-level module map and exit
 	printNightly      bool   // print the pinned nightly toolchain (used by CI) and exit
 	printCargoModules bool   // print the pinned cargo-modules version (used by CI) and exit
 	installNextest    bool   // install the pinned cargo-nextest (used by CI) and exit
@@ -316,6 +317,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		graph             = fs.Bool("graph", false, "Render the check dependency graph (with CPU weights + size lanes) and exit")
 		graphFormat       = fs.String("graph-format", "tree", "Graph output format: tree | mermaid | dot")
 		docsGraph         = fs.Bool("docs-graph", false, "Render the doc-discoverability tree (CLAUDE.md / DETAILS.md / docs, rooted at AGENTS.md) and exit")
+		moduleMap         = fs.Bool("module-map", false, "Print which top-level module of the app crate uses which, with the two-way pairs, and exit")
 		printNightly      = fs.Bool("print-nightly", false, "Print the pinned nightly toolchain cargo-udeps runs on, and exit")
 		printCargoModules = fs.Bool("print-cargo-modules-version", false, "Print the pinned cargo-modules version module-cycles runs on, and exit")
 		installNextest    = fs.Bool("install-nextest", false, "Install the pinned cargo-nextest the test lanes run on, unless it's there, and exit")
@@ -375,6 +377,7 @@ func parseFlags(args []string) (*cliFlags, error) {
 		graph:              *graph,
 		graphFormat:        *graphFormat,
 		docsGraph:          *docsGraph,
+		moduleMap:          *moduleMap,
 		printNightly:       *printNightly,
 		printCargoModules:  *printCargoModules,
 		installNextest:     *installNextest,
@@ -700,6 +703,7 @@ func showUsage() {
 	fmt.Println("    --graph                  Render the check dependency graph (weights + lanes) and exit")
 	fmt.Println("    --graph-format FORMAT    Graph output format: tree (default) | mermaid | dot")
 	fmt.Println("    --docs-graph             Render the doc-discoverability tree (rooted at AGENTS.md) and exit")
+	fmt.Println("    --module-map             Print which top-level module of the app crate uses which, with the two-way pairs, and exit")
 	fmt.Println("    --print-nightly          Print the pinned nightly toolchain cargo-udeps runs on, and exit")
 	fmt.Println("    --print-cargo-modules-version  Print the pinned cargo-modules version module-cycles runs on, and exit")
 	fmt.Println("    --install-nextest        Install the pinned cargo-nextest the test lanes run on, unless it's there, and exit")

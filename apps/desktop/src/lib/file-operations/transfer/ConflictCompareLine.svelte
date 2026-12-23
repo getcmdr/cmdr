@@ -1,7 +1,8 @@
 <script lang="ts">
     /**
-     * Whether a clash's two files hold the same bytes, under the clash prompt's size
-     * and date rows. The engine compares by itself, only where that's free
+     * Whether a clash's two files hold the same bytes, and when they do, whether their
+     * tags or other metadata differ, under the clash prompt's size and date rows. The
+     * engine compares by itself, only where that's free
      * (`crates/cmdr-operations/DETAILS.md`), and the clash says so up front
      * (`comparing`), so the line has its room before there's a word to put in it.
      */
@@ -11,6 +12,8 @@
     import LiveAnnouncer from '#lib/ui/LiveAnnouncer.svelte'
     import ProgressBar from '#lib/ui/ProgressBar.svelte'
     import { tString } from '#lib/intl/messages.svelte.js'
+    import type { IconName } from '#lib/ui/icons/icon-map.js'
+    import type { ConflictCompareVerdict } from '#lib/ipc/bindings.js'
     import type { WriteConflictEvent } from '#lib/tauri-commands/index.js'
     import { bindOperationSession } from '../operation-session/bind-operation-session.svelte'
 
@@ -40,12 +43,25 @@
                 return null
             case 'same':
                 return tString('fileOperations.transferProgress.compareSame')
+            case 'sameExceptTags':
+                return tString('fileOperations.transferProgress.compareSameExceptTags')
+            case 'sameExceptMetadata':
+                return tString('fileOperations.transferProgress.compareSameExceptMetadata')
             case 'differs':
                 return tString('fileOperations.transferProgress.compareDiffers')
             case 'unreadable':
                 return tString('fileOperations.transferProgress.compareUnreadable', { side: verdict.side })
         }
     })
+
+    /** ❗ The check mark says skipping leaves nothing behind, so it's `same`'s alone. */
+    const VERDICT_ICONS = {
+        same: 'circle-check',
+        sameExceptTags: 'info',
+        sameExceptMetadata: 'info',
+        differs: 'equal-not',
+        unreadable: 'circle-alert',
+    } as const satisfies Record<ConflictCompareVerdict['type'], IconName>
 
     let announcer: { announce(message: string): void } | undefined = $state()
     /** What's been said about which clash. A VALUE, so the host handing over the same
@@ -84,10 +100,7 @@
                 class:same={verdict.type === 'same'}
                 class:unreadable={verdict.type === 'unreadable'}
             >
-                <Icon
-                    name={verdict.type === 'same' ? 'circle-check' : verdict.type === 'differs' ? 'equal-not' : 'circle-alert'}
-                    size={14}
-                />
+                <Icon name={VERDICT_ICONS[verdict.type]} size={14} />
             </span>
             <span class="compare-verdict">{verdictText}</span>
             {#if verdict.type === 'unreadable'}

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use super::*;
+use crate::testing::test_volume_id;
 use crate::volume::VolumeError;
 use crate::volume::host::listings::RecordingListings;
 
@@ -17,6 +18,7 @@ struct FakeBackend {
     /// Paths this backend refuses to translate, standing in for "not on this
     /// volume".
     off_volume: Vec<String>,
+    volume_id: VolumeId,
 }
 
 impl FakeBackend {
@@ -25,6 +27,7 @@ impl FakeBackend {
             listings: Arc::new(RecordingListings::default()),
             entries: entries.iter().map(|(p, d)| ((*p).to_string(), *d)).collect(),
             off_volume: Vec::new(),
+            volume_id: test_volume_id("test-volume"),
         }
     }
 
@@ -44,8 +47,8 @@ impl FakeBackend {
 }
 
 impl PatchSource for FakeBackend {
-    fn patch_volume_id(&self) -> &str {
-        "test-volume"
+    fn patch_volume_id(&self) -> &VolumeId {
+        &self.volume_id
     }
 
     fn patch_listings(&self) -> &dyn ListingHost {

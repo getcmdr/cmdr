@@ -8,7 +8,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpListener;
 use url::Url;
 
-use super::{Auth, Depth, Judged, PropfindOutcome, SignInOffer, WebdavClient};
+use super::{Auth, Depth, PropfindOutcome, WebdavClient};
+use crate::digest::{Judged, SignInOffer};
 
 /// `cmdr stores these bytes verbatim\n` gzipped (`gzip -9n`): a file a server
 /// hands out with `Content-Encoding: gzip`, as one serving `.gz` files or
@@ -236,8 +237,8 @@ fn a_digest_signature_is_marked_sensitive() {
     let SignInOffer::Digest(challenge) = SignInOffer::read([header]) else {
         panic!("a challenge Cmdr answers");
     };
-    client.sign_in_with_digest(challenge, Judged::Everything, base.clone());
-    let Auth::Digest(sign_in) = &client.auth else {
+    client.sign_in_with_digest(challenge, Judged::Everything, base.clone(), None);
+    let Auth::Digest(sign_in) = &*client.auth else {
         panic!("signed in with Digest");
     };
     let mut request = client.request(Method::GET, base).build().unwrap();

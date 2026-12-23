@@ -6,13 +6,23 @@
 //! lists it once its own change has granted access. `DETAILS.md` § "The walk".
 
 use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::dir_read::hidden_loops::{Entering, Place};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::metadata::AttributeModelAnswer;
 use cmdr_fs::volume::{EntryKind, VolumeError};
 
 use super::skips::{Skip, Verdict, verdict_for};
 use super::walk::{Listing, Node, Stop, Walker};
+use crate::mounted_walk;
 use crate::transfer::volume::{PathRole, failed_path_text, listed_path, map_volume_error};
+
+/// Whether the walk takes a folder it found.
+enum Entered {
+    /// It does, standing here ([`Node::place`]).
+    At(Option<Place>),
+    /// It's counted as a skip.
+    LeftOut,
+}
 
 impl Walker<'_> {
     /// Reads each top-level source (a link is skipped, and so is one on a filesystem where
@@ -37,6 +47,17 @@ impl Walker<'_> {
                 self.count_skip(Skip::Link);
                 continue;
             }
+            // The mount called it a folder: the change would land on what it leads to (#2224).
+            let place = if state.kind == EntryKind::Directory {
+                let runtime = self.state.scope().host().runtime();
+                let entering = mounted_walk::enter_selected(self.volume.as_ref(), source, &runtime).await;
+                match self.entered(source, entering)? {
+                    Entered::At(place) => place,
+                    Entered::LeftOut => continue,
+                }
+            } else {
+                None
+            };
             let enters = state.kind == EntryKind::Directory && self.inside.is_some();
             roots.push(self.push_node(Node {
                 path: source.clone(),
@@ -46,6 +67,7 @@ impl Walker<'_> {
                 model: *model,
                 listing: Listing::NotYet,
                 enters,
+                place,
             }));
         }
 
@@ -88,6 +110,8 @@ impl Walker<'_> {
         };
         let inside = self.inside.expect("only a walk reaching inside lists a folder");
         let marks_links = self.volume.backend_kind().listings_mark_links();
+        let here = self.nodes[folder].place.clone();
+        let runtime = self.state.scope().host().runtime();
         let mut children = Vec::with_capacity(entries.len());
         for entry in &entries {
             // A row holding a `..` name (a hostile `../x`) stops the operation: walked, it
@@ -106,6 +130,15 @@ impl Walker<'_> {
                 self.count_skip(Skip::OtherDrive);
                 continue;
             }
+            let place = if kind == EntryKind::Directory {
+                let entering = mounted_walk::enter(self.volume.as_ref(), &child_path, here.as_ref(), &runtime).await;
+                match self.entered(&child_path, entering)? {
+                    Entered::At(place) => place,
+                    Entered::LeftOut => continue,
+                }
+            } else {
+                None
+            };
             let target = inside.takes(kind);
             children.push(self.push_node(Node {
                 path: child_path,
@@ -115,11 +148,28 @@ impl Walker<'_> {
                 model,
                 listing: Listing::NotYet,
                 enters: kind == EntryKind::Directory,
+                place,
             }));
         }
         self.nodes[folder].listing = Listing::Listed(children);
         self.note_listed(&path);
         Ok(())
+    }
+
+    /// What `entering` the folder at `path` came to. A link back up its own path that a share
+    /// the OS mounted calls a folder (#2224) is counted as the link it is, and so is a folder
+    /// that can't be told from one; one that wouldn't answer is counted by its refusal.
+    fn entered(
+        &mut self,
+        path: &cmdr_fs::app_path::AppPath,
+        entering: Result<Entering, VolumeError>,
+    ) -> Result<Entered, Stop> {
+        match entering {
+            Ok(Entering::Into(place)) => return Ok(Entered::At(place)),
+            Ok(Entering::LoopsBack | Entering::TooDeep) => self.count_skip(Skip::Link),
+            Err(error) => self.skip_or_stop(verdict_for(error, None), path)?,
+        }
+        Ok(Entered::LeftOut)
     }
 
     /// Whether the folder at `path` is another drive: one mounted there (the mount table), or

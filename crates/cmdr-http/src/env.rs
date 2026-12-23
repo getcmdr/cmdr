@@ -1,45 +1,73 @@
 //! The `HTTP_PROXY` / `HTTPS_PROXY` / `ALL_PROXY` / `NO_PROXY` environment variables, read once.
 //!
 //! Same names, precedence, and lowercase twins as reqwest's own reader (hyper-util's
-//! `Matcher::from_env`), so a setup that worked before this crate keeps working. A GUI app rarely
-//! has them (launchd doesn't pass a shell's), but `launchctl setenv` and a Terminal launch do.
+//! `Matcher::from_env`), so a setup that worked before this crate keeps working. Two
+//! differences: an address reqwest can't use is refused, ❌ not read as "no proxy", and `socks://`
+//! means `socks5h://`. A GUI app rarely has them (launchd doesn't pass a shell's), but
+//! `launchctl setenv` and a Terminal launch do.
 
+use std::ffi::{OsStr, OsString};
 use std::net::IpAddr;
 
 use reqwest::Url;
 use url::Host;
 
-use crate::Route;
+use crate::entries::is_usable;
+use crate::{Refusal, Route};
 
 /// The proxy environment, snapshotted when the first client is built.
 #[derive(Debug, Default)]
 pub(crate) struct EnvProxies {
-    http: Option<String>,
-    https: Option<String>,
+    http: Option<EnvProxy>,
+    https: Option<EnvProxy>,
     no_proxy: NoProxy,
+}
+
+/// The variable that decides for a scheme, and where it sends requests.
+#[derive(Debug, Clone)]
+struct EnvProxy {
+    /// Named in the log, ❌ never with its value, which can hold a password.
+    variable: &'static str,
+    route: Route,
+}
+
+impl EnvProxy {
+    /// ❗ An address reqwest can't use is refused, ❌ never handed on: reqwest reads one as "no
+    /// proxy" and would go direct, around the proxy the person set.
+    fn new(variable: &'static str, value: &OsStr) -> Self {
+        let route = value
+            .to_str()
+            .map(|value| with_scheme(value.trim()))
+            .filter(|proxy| is_usable(proxy))
+            .map_or(Route::Refused(Refusal::UnreadableProxy), Route::Proxy);
+        Self { variable, route }
+    }
 }
 
 impl EnvProxies {
     pub(crate) fn from_process() -> Self {
-        Self::from_vars(|name| std::env::var(name).ok())
+        // ❌ Not `std::env::var`: it answers a value that isn't Unicode like an unset one.
+        Self::from_vars(|name| std::env::var_os(name))
     }
 
     /// Builds from a variable lookup; an empty value counts as unset.
-    pub(crate) fn from_vars(get: impl Fn(&str) -> Option<String>) -> Self {
-        let first = |names: &[&str]| {
-            names.iter().find_map(|name| {
+    pub(crate) fn from_vars(get: impl Fn(&str) -> Option<OsString>) -> Self {
+        let first = |names: &[&'static str]| {
+            names.iter().find_map(|&name| {
                 get(name)
-                    .map(|value| value.trim().to_string())
-                    .filter(|v| !v.is_empty())
+                    .filter(|value| !value.to_string_lossy().trim().is_empty())
+                    .map(|value| (name, value))
             })
         };
-        let all = first(&["ALL_PROXY", "all_proxy"]);
+        let proxy = |names: &[&'static str]| first(names).map(|(name, value)| EnvProxy::new(name, &value));
+        let all = proxy(&["ALL_PROXY", "all_proxy"]);
+        let no_proxy = first(&["NO_PROXY", "no_proxy"])
+            .map(|(_, value)| value)
+            .unwrap_or_default();
         Self {
-            http: first(&["HTTP_PROXY", "http_proxy"])
-                .or_else(|| all.clone())
-                .map(with_scheme),
-            https: first(&["HTTPS_PROXY", "https_proxy"]).or(all).map(with_scheme),
-            no_proxy: NoProxy::parse(&first(&["NO_PROXY", "no_proxy"]).unwrap_or_default()),
+            http: proxy(&["HTTP_PROXY", "http_proxy"]).or_else(|| all.clone()),
+            https: proxy(&["HTTPS_PROXY", "https_proxy"]).or(all),
+            no_proxy: NoProxy::parse(&no_proxy.to_string_lossy()),
         }
     }
 
@@ -53,17 +81,26 @@ impl EnvProxies {
             "https" => self.https.as_ref(),
             "http" => self.http.as_ref(),
             _ => None,
-        };
-        proxy.map(|proxy| Route::Proxy(proxy.clone()))
+        }?;
+        if matches!(proxy.route, Route::Refused(_)) {
+            log::warn!(
+                target: "cmdr_http",
+                "refusing this connection rather than going direct: {} holds a proxy address Cmdr can't use",
+                proxy.variable
+            );
+        }
+        Some(proxy.route.clone())
     }
 }
 
-/// `proxy.corp:3128` means `http://proxy.corp:3128`, as in curl and reqwest.
-fn with_scheme(value: String) -> String {
-    if value.contains("://") {
-        value
-    } else {
-        format!("http://{value}")
+/// `proxy.corp:3128` means `http://proxy.corp:3128`, as in curl and reqwest. ❗ And `socks://`
+/// means `socks5h://`: GNOME Terminal writes a SOCKS proxy that way, and reqwest reads it as "no
+/// proxy" (`DETAILS.md` § "`socks://`").
+fn with_scheme(value: &str) -> String {
+    match value.split_once("://") {
+        None => format!("http://{value}"),
+        Some((scheme, address)) if scheme.eq_ignore_ascii_case("socks") => format!("socks5h://{address}"),
+        Some(_) => value.to_string(),
     }
 }
 

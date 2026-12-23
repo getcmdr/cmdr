@@ -215,12 +215,14 @@ Three things keep that seed honest:
   one call per cold open structural rather than merely likely. The cost is one round trip added to a window open, in
   exchange for one per row removed.
 
-**A session seeds itself only when the attach told it nothing**, which is what recovers an operation that outlived the
-window watching it: operations survive a reload, and a reloaded main window that couldn't recover them would show
-nothing for a transfer that is very much still running. The test for "heard nothing" is whether the attach delivered
-anything, and it gates the CALL, not just the result. It stays the fallback for the three things the window's snapshot
-can't cover: a view that acquired while `init()` was still in flight (the registry is published before it resolves, so
-the main window's dispatch → dialog → session sequence can beat it), a fan-out seed that failed, and the miss case.
+**A session seeds itself only when the attach couldn't tell where the operation stands**, which is what recovers an
+operation that outlived the window watching it: operations survive a reload, and a reloaded main window that couldn't
+recover them would show nothing for a transfer that is very much still running. The test is whether the attach delivered
+the registry row or an ending, and it gates the CALL, not just the result. ❗ A buffered tick is neither: a rollback
+emits no terminal event, so one that was over before a view claimed it left a session with a tick and no end, and the
+operation log read "Rolling back" for good. It stays the fallback for the three things the window's snapshot can't
+cover: a view that acquired while `init()` was still in flight (the registry is published before it resolves, so the
+main window's dispatch → dialog → session sequence can beat it), a fan-out seed that failed, and the miss case.
 
 The **miss case** is a real path, not a defensive branch: a terminal operation leaves the snapshot entirely (retained
 failures are the one exception), so an operation that finished between the click and the mount seeds nothing. That
@@ -229,6 +231,12 @@ nothing delivered: `list_operations()` answers on the command channel and the te
 channel, so a miss can overtake the `write-cancelled` the backend sent before it dropped the record, and an outcome is
 write-once. A Cancel pressed the moment an operation started is exactly that race. Settle detection otherwise comes from
 the terminal events only, for the same reason absence carries no information.
+
+❗ **What a session hears while it asks can put the answer off, never take the question back.** A tick that trails the
+miss, or a snapshot without the operation, may be the last word a rollback ever gets, and a session that stopped asking
+there read "Rolling back" for good. So only the registry row or an ending stops the seed: a row that crossed with an
+absence is asked for again (it was written before the operation left, or the absence before it arrived), and a tick
+within the second after a miss asks again too. A rollback that is still running has its row, so it's never called over.
 
 A seed that throws leaves the session live and event-driven, which is the safe direction: a running operation still
 reports itself.
@@ -291,8 +299,8 @@ alone cannot tell you.
   "A row parked on a clash"). The pause is the other half, and the lifecycle status names that one already.
 - `conflict`: the conflict the operation is parked on, set from the event and cleared once the backend has ruled on the
   clash that was ANSWERED, whichever surface asked. A newer clash that arrived mid-answer stays (see below).
-- `conflictCompare`: whether a clash's two files hold the same bytes, as far as the engine has said (§ "A clash's
-  comparison").
+- `conflictCompare`: whether a clash's two files hold the same bytes (and tags and other metadata), as far as the engine
+  has said (§ "A clash's comparison").
 - `outcome` / `settled` / `settleEventReceived`: how it ended, whether it ended, and whether the backend task has torn
   down. The last is separate because `write-settled` says the task is gone, not how it finished. `outcome` is
   write-once, so a cancel racing a completion cannot flip an answer a view already rendered. A `cancelled` outcome

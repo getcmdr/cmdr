@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "本地模型比云端模型笨不少，而且要占用大约 2 GB 空间，每次使用还会吃掉一些 RAM 和 CPU。\n作为回报，没有任何数据离开你的电脑。\nCmdr 会尽量通过更新，让你用上当下最好的小模型。但如果你既想要隐私<em>又</em>想要一个像样的模型，那最好的选择是自己跑一个 ollama 服务器，再用下面的 <strong>要，我想用 AI</strong> 选项把它设置好。",
+  "onboarding.stepAi.local.tooltip": "本地模型比云端模型笨不少，而且要占用大约 2 GB 空间，使用期间还会吃掉大约 7 GB RAM 和一些 CPU。\n作为回报，没有任何数据离开你的电脑。\nCmdr 会尽量通过更新，让你用上当下最好的小模型。但如果你既想要隐私<em>又</em>想要一个像样的模型，那最好的选择是自己跑一个 ollama 服务器，再用下面的 <strong>要，我想用 AI</strong> 选项把它设置好。",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "已经开始在后台下载本地模型。你现在就可以完成入门引导；角落里的提示会随时告诉你进展。",
   "@onboarding.stepAi.local.note": {

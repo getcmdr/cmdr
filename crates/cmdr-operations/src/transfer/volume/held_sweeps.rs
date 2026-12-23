@@ -10,7 +10,7 @@
 //! `../DETAILS.md` § Durability,
 //! "Cross-volume move".
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -20,9 +20,9 @@ use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
-use super::super::super::types::{SourceItemOutcome, TransferRole, WriteOperationError};
+use super::super::super::types::{TransferRole, WriteOperationError};
 use super::super::left_in_source::LeftInSource;
-use super::super::transfer_driver::emit_source_outcome;
+use super::super::transfer_driver::{SourceVerdict, emit_source_outcome};
 use super::displaced_destination::DisplacedLedger;
 use super::local_mounts::LocalMounts;
 use super::source_sweep::{CarriedSource, leftover_folder_name, sweep_carried_source};
@@ -46,12 +46,14 @@ pub(super) struct HeldSource {
     /// destination root otherwise.
     pub(super) landed: AppPathBuf,
     /// The verdict its first `source_item_done` already gave.
-    pub(super) verdict: SourceItemOutcome,
+    pub(super) verdict: SourceVerdict,
     /// The files and folders the copy created, for the journal.
     pub(super) created_files: Vec<WrittenFile<AppPathBuf>>,
     pub(super) created_dirs: Vec<AppPathBuf>,
     /// The bytes a FILE source's copy wrote, for its journal row.
     pub(super) bytes: u64,
+    /// When a FILE source was last modified, for its journal row.
+    pub(super) source_modified: Option<u64>,
     /// Whether it replaced anything at the destination (move eligibility).
     pub(super) overwrote: bool,
 }
@@ -120,6 +122,12 @@ impl HeldSweeps {
     /// How many landed sources are still unswept, so in both places.
     pub(super) fn unswept(&self) -> usize {
         self.held.lock_ignore_poison().len()
+    }
+
+    /// Whether a landed source still stands at `path`, waiting for its sweep. A chain of renames
+    /// (`a → b, b → c`) lands `a` on the name `b` moved out of, which only a sweep frees.
+    pub(super) fn holds(&self, path: &AppPath) -> bool {
+        self.held.lock_ignore_poison().iter().any(|held| *held.source == *path)
     }
 
     /// Sweeps the batch when the barrier interval has gone by since the last
@@ -271,12 +279,14 @@ impl HeldSweeps {
         journal::record_volume_transfer_source(
             self.state.scope(),
             src_vol,
+            self.source_volume.namer(),
             &held.source,
             dst_vol,
             &held.landed,
             held.is_dir,
             &held.created_files,
             (!held.is_dir).then_some(held.bytes as i64),
+            held.source_modified,
             &landed,
             held.overwrote,
         );

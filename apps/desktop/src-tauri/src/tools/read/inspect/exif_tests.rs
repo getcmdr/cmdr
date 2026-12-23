@@ -257,6 +257,7 @@ fn an_image_row_keeps_only_the_fields_the_call_named() {
             photo_dates: false,
         },
         sheet: None,
+        offset: 0,
     };
     let row = inspect_path_asking(
         &crate::test_support::native_app_path(&jpeg).wire(),
@@ -389,7 +390,7 @@ fn a_broken_or_truncated_exif_block_is_an_image_row_with_no_exif_key() {
 #[test]
 fn an_image_inside_a_zip_carries_its_exif() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
     );
     let dir = TestDir::new("inspect_exif_zip");

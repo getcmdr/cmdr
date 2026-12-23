@@ -40,14 +40,37 @@ pub(super) const REATTACH_BACKOFF: [Duration; 4] = [
     Duration::from_secs(10),
 ];
 
+/// Shorter steps for a test that spends them all.
+#[cfg(test)]
+pub(super) static TEST_BACKOFF: std::sync::Mutex<Option<&'static [Duration]>> = std::sync::Mutex::new(None);
+
+fn backoff() -> &'static [Duration] {
+    #[cfg(test)]
+    if let Some(steps) = *cmdr_fs::ignore_poison::IgnorePoison::lock_ignore_poison(&TEST_BACKOFF) {
+        return steps;
+    }
+    &REATTACH_BACKOFF
+}
+
 /// The tries a handle gets at a session newer than the one it lost. Each
 /// [`next`](Self::next) waits out a step of [`REATTACH_BACKOFF`] and brings the
 /// share back first when it reads `Disconnected`; the caller then leases and
-/// reopens, and an error that ends THAT session goes through the funnel and
-/// on to the next try.
+/// reopens, and an error that ends THAT session, or says a DFS link's target is
+/// away ([`link_target_is_away`]), goes through the funnel and on to the next try.
 pub(super) struct Reattach<'a> {
     share: &'a SmbVolumeInner,
     steps: std::slice::Iter<'static, Duration>,
+}
+
+/// Whether a failed try says the DFS link's target is out of reach, which the next try may
+/// find back: smb2 drops the target's connection on this error and dials a fresh one on the
+/// next call, so the first try can fail on a connection that died with the handle (#2242).
+///
+/// ❌ Not `ends_the_session`'s business: the share itself is up, and a dead link must never
+/// mark it disconnected (vdavid/smb2#28). A target nobody allowed (`DfsTargetNotAllowed`) is
+/// a person's to answer, so it stays final.
+pub(super) fn link_target_is_away(err: &smb2::Error) -> bool {
+    matches!(err, smb2::Error::DfsTargetUnreachable { .. })
 }
 
 /// Why a [`Reattach`] stopped trying.
@@ -64,7 +87,7 @@ impl<'a> Reattach<'a> {
     pub(super) fn new(share: &'a SmbVolumeInner) -> Self {
         Self {
             share,
-            steps: REATTACH_BACKOFF.iter(),
+            steps: backoff().iter(),
         }
     }
 

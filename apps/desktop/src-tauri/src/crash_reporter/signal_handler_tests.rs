@@ -1,5 +1,40 @@
 use super::signal_handler;
 use std::io::Write as _;
+use std::os::unix::process::ExitStatusExt as _;
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// Set by a child about to fault for real: the handler then restores [`exit_action`] where the app
+/// restores the default action.
+static EXIT_ON_CRASH: AtomicBool = AtomicBool::new(false);
+
+/// The child's exit code is this plus the signal, clear of libtest's own 101 for SIGSEGV.
+const EXIT_CODE_BASE: libc::c_int = 100;
+
+/// What stands in for the default action in a child that asked for it, else `None`. The signal still
+/// arrives, and the process ends with an exit code, so macOS's crash reporter never hears of it.
+/// Called from the signal handler: an atomic load and plain writes.
+pub(super) fn exit_action() -> Option<libc::sigaction> {
+    extern "C" fn exit_with(sig: libc::c_int) {
+        // SAFETY: `_exit` is async-signal-safe and never returns.
+        unsafe { libc::_exit(EXIT_CODE_BASE + sig) }
+    }
+    EXIT_ON_CRASH.load(Ordering::SeqCst).then(|| {
+        // SAFETY: an all-zero `sigaction` is valid: no flags, an empty mask.
+        let mut action: libc::sigaction = unsafe { std::mem::zeroed() };
+        action.sa_sigaction = exit_with as *const () as usize;
+        action
+    })
+}
+
+/// Runs `test_path` alone in a new process of this test binary, with `dir_env` naming `dir`.
+fn run_child(test_path: &str, dir_env: &str, dir: &Path) -> std::process::Output {
+    std::process::Command::new(std::env::current_exe().expect("current test binary"))
+        .args(["--exact", test_path, "--nocapture", "--test-threads=1"])
+        .env(dir_env, dir)
+        .output()
+        .expect("re-launch the test binary")
+}
 
 /// A v2 file, the format before the fault record: still read, so a crash just before an
 /// update isn't lost to the updated build.
@@ -61,6 +96,9 @@ fn raw_crash_v3_carries_the_fault_record() {
 
 /// The end-to-end proof that the handler records where a real fault happened: a child process
 /// installs the real handler and reads address 0x10 on a background thread.
+///
+/// The child exits where the app would die of the signal ([`exit_action`]); the test below covers
+/// that last step. DETAILS.md § "A test that faults on purpose exits instead of dying".
 #[test]
 fn a_real_segfault_records_its_address_instruction_and_thread() {
     const TEST_PATH: &str =
@@ -68,6 +106,7 @@ fn a_real_segfault_records_its_address_instruction_and_thread() {
     const CHILD_DIR_ENV: &str = "CMDR_TEST_SEGFAULT_CHILD_DIR";
 
     if let Some(dir) = crate::native_text::env_path(CHILD_DIR_ENV) {
+        EXIT_ON_CRASH.store(true, Ordering::SeqCst);
         signal_handler::install(&dir.join("crash-report.raw"));
         std::thread::spawn(|| {
             // SAFETY: none: reading an unmapped address is the crash under test.
@@ -80,15 +119,12 @@ fn a_real_segfault_records_its_address_instruction_and_thread() {
     }
 
     let dir = tempfile::tempdir().expect("tempdir");
-    let exe = std::env::current_exe().expect("current test binary");
-    let output = std::process::Command::new(exe)
-        .args(["--exact", TEST_PATH, "--nocapture", "--test-threads=1"])
-        .env(CHILD_DIR_ENV, dir.path())
-        .output()
-        .expect("re-launch the test binary");
-    assert!(
-        !output.status.success(),
-        "the child must crash.\nstderr:\n{}",
+    let output = run_child(TEST_PATH, CHILD_DIR_ENV, dir.path());
+    assert_eq!(
+        output.status.code(),
+        Some(EXIT_CODE_BASE + libc::SIGSEGV),
+        "the handler hands the SIGSEGV on, to the child's exit ({}).\nstderr:\n{}",
+        output.status,
         String::from_utf8_lossy(&output.stderr)
     );
 
@@ -108,6 +144,39 @@ fn a_real_segfault_records_its_address_instruction_and_thread() {
             "the faulting read is in our own code, inside the recorded extent"
         );
     }
+}
+
+/// The handler's last step as the app runs it, with no [`exit_action`]: the process dies of the
+/// signal, which is what makes macOS file its own report for a real crash.
+///
+/// SIGTERM, because its default action ends the process without a crash report. The handler treats
+/// every signal alike once `recover` has passed on it.
+#[test]
+fn the_handler_hands_the_signal_on_and_the_process_dies_of_it() {
+    const TEST_PATH: &str =
+        "crash_reporter::signal_handler_tests::the_handler_hands_the_signal_on_and_the_process_dies_of_it";
+    const CHILD_DIR_ENV: &str = "CMDR_TEST_HAND_ON_CHILD_DIR";
+
+    if let Some(dir) = crate::native_text::env_path(CHILD_DIR_ENV) {
+        signal_handler::install(&dir.join("crash-report.raw"));
+        signal_handler::register(libc::SIGTERM);
+        // SAFETY: `raise` takes a valid signal number; ending this process is the point.
+        unsafe { libc::raise(libc::SIGTERM) };
+        unreachable!("the child died of the signal above");
+    }
+
+    let dir = tempfile::tempdir().expect("tempdir");
+    let output = run_child(TEST_PATH, CHILD_DIR_ENV, dir.path());
+    assert_eq!(
+        output.status.signal(),
+        Some(libc::SIGTERM),
+        "the child dies of the signal itself ({}).\nstderr:\n{}",
+        output.status,
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let crash =
+        signal_handler::read_raw_crash(&dir.path().join("crash-report.raw")).expect("the child left its record");
+    assert_eq!(crash.signal, libc::SIGTERM, "the handler ran before the process died");
 }
 
 #[test]

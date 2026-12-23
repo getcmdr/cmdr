@@ -908,10 +908,11 @@ later PR happened to fix it.
   after everything below it, while the run was ~5 min on four cores, so handing binaries to run-only shards would have
   saved about what the hand-off costs. Split by crate, neither runner compiles the other's tests.
 - **Retries and flakes**: nextest runs with `--retries 2`. A test that fails a try and then passes is green, and the
-  ratchet names it loudly (a `::warning` per test and a "Passed on a retry" section in the summary) so someone fixes it
-  or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still counts as failing. Retries
-  cost little: the 238 known failures took 67 s of test time in all (run 44941795618), and the slowest passing cells
-  (7–8 s against the 8 s cap: the `cmdr-index` disconnect storms) are the ones a busy runner tips over.
+  ratchet names it loudly with why its first try failed (a `::warning` per test and a "Passed on a retry" section in the
+  summary) so someone fixes it or lists it `flaky`; it never blocks a landing. A `fails` entry that failed any try still
+  counts as failing. Retries cost little: the 238 known failures took 67 s of test time in all (run 44941795618), and
+  the slowest passing cells (7–8 s against the 8 s cap: the `cmdr-index` disconnect storms) are the ones a busy runner
+  tips over.
 - **The tests write on D:**: `Run the tests` sets `TMP`/`TEMP` to `runner.temp` (D:), so every `TestDir` and `tempfile`
   lands on the runner's local disk. C: is network-attached and its flushes cost 12x or more: a `sync_all` 4 ms against
   0.33 ms, a fresh operation-log database 70–190 ms against 6 ms (verified on `windows-latest`, timing cells in
@@ -1014,8 +1015,9 @@ later PR happened to fix it.
   - The console prints one line per failing test and no output (`--failure-output never`): the known failures' panics
     filled GitHub's log limit on the first run, and the JUnit report (the `windows-test-report-*` artifacts) holds each
     one whole.
-- **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and shrink the
-  known-failures list as the last app path test cells (#1899) and tasks 34 and 35 land.
+- **What's next**: retire the break report (`windowsPending` is empty, so it has nothing left to report), and read the
+  causes still open on the known-failures list.
+- **A Windows test run from Linux**: `docs/tooling/testing.md` § "Windows tests from Linux, under Wine".
 - **Windows 10 on real hardware: `ssh mami`**, a 2-core laptop on Windows 10 22H2 with MSVC. Read
   `~/projects-git/vdavid/infra/mami-laptop/CLAUDE.md` first: the `D:` build drive needs unlocking, and the toolchain and
   the checkout (`D:\src\cmdr`) live on it. To run Cmdr's GUI on its desktop from the Mac, use
@@ -1086,9 +1088,12 @@ the in-page menu bar, and Quit from it, after which the script requires the proc
   build, and no dependency cache saves it.
 - **The build is cut down, the app isn't**: profile `e2e-light` (root `Cargo.toml`), `e2e` with our crates at
   `opt-level = 1` and no LTO, so it's still optimized, without debug assertions, with the frontend embedded. ❌ Not
-  `opt-level = 0`: the app overflowed its 1 MB main-thread stack on the smoke's rename (runs 50929697662 and
-  50941896839). The script also compiles the crates below the app while vite builds the frontend
-  (`build_below_the_app`).
+  `opt-level = 0`: the stack bullet below measures frames shaped like a release's. The script also compiles the crates
+  below the app while vite builds the frontend (`build_below_the_app`).
+- **It holds the main thread's stack to half of Windows' 1 MB** (macOS and Linux give 8, which hides a deep one). The
+  app logs each new depth (`ipc_dispatch.rs`), and the script prints them and fails past 512 KB. An unoptimized app once
+  overflowed on the smoke's rename (runs 50929697662 and 50941896839); why, and how to reproduce one on Linux:
+  `apps/desktop/src-tauri/src/commands/DETAILS.md` § "What a dispatch costs the main thread".
 - **Non-blocking**: outside `CI OK`'s `needs` (`ciOKGateExempt` in `scripts/check/checks/ci-ok-gate.go`), so a red smoke
   shows on the PR without holding a land. Promote it into the gate once it has a green track record: drop the exemption
   and add `desktop-e2e-windows` to `ci-ok`'s `needs`.

@@ -134,6 +134,8 @@ export type ListingErrorReason =
   | { reason: 'isADirectory'; path: string }
   // ── archive (browsing a `.zip` that can't be read) ──
   | { reason: 'archiveUnreadable' }
+  // ── an archive past what Cmdr spends on one, which may be fine ──
+  | { reason: 'archiveTooLarge' }
   // ── an archive inside another archive, which isn't browsable yet (getcmdr/cmdr#1549) ──
   | { reason: 'nestedArchive'; path: string }
   // ── an archive inside an archive, too large to unpack for browsing ──

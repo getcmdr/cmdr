@@ -969,9 +969,9 @@
   "@settings.indexing.enabled.keywords": {
     "sourceHash": "186f2f6"
   },
-  "settings.mediaIndex.privacyNote": "Tout cela fonctionne entièrement sur votre Mac grâce au framework Vision intégré d’Apple. Vos images ne quittent jamais votre ordinateur, et aucun fournisseur d’IA ni clé d’API n’est impliqué.",
+  "settings.mediaIndex.privacyNote": "{platform, select, macos {Tout cela fonctionne entièrement sur votre Mac grâce au framework Vision intégré d’Apple. Vos images ne quittent jamais votre ordinateur, et aucun fournisseur d’IA ni clé d’API n’est impliqué.} windows {Tout cela fonctionne entièrement sur votre PC. Vos images ne le quittent jamais, et aucun fournisseur d’IA ni clé d’API n’est impliqué.} other {Tout cela fonctionne entièrement sur votre ordinateur. Vos images ne le quittent jamais, et aucun fournisseur d’IA ni clé d’API n’est impliqué.}}",
   "@settings.mediaIndex.privacyNote": {
-    "sourceHash": "9e5a87f"
+    "sourceHash": "3c0531f"
   },
   "settings.mediaIndex.clip.title": "Recherche sémantique",
   "@settings.mediaIndex.clip.title": {
@@ -3705,9 +3705,9 @@
   "@settings.ai.tooltipCloud": {
     "sourceHash": "9cfff88"
   },
-  "settings.ai.tooltipLocal": "Exécute un petit modèle de langage entièrement sur votre appareil. Confidentialité maximale : rien ne quitte votre ordinateur. Fonctionne hors ligne. Utilise ~2 Go d’espace disque et ~400 Mo de mémoire (varie selon la taille du contexte). Nécessite Apple Silicon (M1+) et macOS 14 ou version ultérieure.",
+  "settings.ai.tooltipLocal": "Exécute un petit modèle de langage entièrement sur votre appareil. Confidentialité maximale : rien ne quitte votre ordinateur. Fonctionne hors ligne. Utilise ~2 Go d’espace disque et ~7 Go de mémoire (varie selon la taille du contexte). Nécessite Apple Silicon (M1+) et macOS 14 ou version ultérieure.",
   "@settings.ai.tooltipLocal": {
-    "sourceHash": "826d931"
+    "sourceHash": "9080b94"
   },
   "settings.ai.tooltipLocalDisabled": "L’IA locale nécessite Apple Silicon (M1 ou ultérieur). Utilisez plutôt l’IA dans le cloud.",
   "@settings.ai.tooltipLocalDisabled": {
@@ -4424,9 +4424,9 @@
   "@settings.behavior.keepRunningInBackground.label": {
     "sourceHash": "19e5dce"
   },
-  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Les transferts et l’indexation continuent, et Cmdr reste dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Les transferts et l’indexation continuent, et Cmdr reste dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.} other {Les transferts et l’indexation continuent, et Cmdr reste dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur Ctrl+Q.}}",
+  "settings.behavior.keepRunningInBackground.description": "{platform, select, macos {Les transferts et l’indexation continuent, et Cmdr reste dans la barre des menus. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr » ou appuyez sur ⌘Q.} windows {Les transferts et l’indexation continuent, et Cmdr reste dans la zone de notification. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».} other {Les transferts et l’indexation continuent, et Cmdr reste dans la barre d’état système. Pour arrêter Cmdr, choisissez-y « Quitter Cmdr ».}}",
   "@settings.behavior.keepRunningInBackground.description": {
-    "sourceHash": "125ce42"
+    "sourceHash": "73af373"
   },
   "settings.behavior.keepRunningInBackground.keywords": "arrière-plan, tâche de fond, barre d’état, zone de notification, icône, fermer la fenêtre, rester ouvert, continuer, quitter, minimiser",
   "@settings.behavior.keepRunningInBackground.keywords": {

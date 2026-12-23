@@ -479,13 +479,16 @@ export function smbWriteFile(host: string, port: number, share: string, remoteNa
 
 /**
  * Runs `smbclient` commands (`mkdir dir`, `deltree dir`) on the guest share, straight on the server like
- * {@link smbWriteFile}. Throws when `smbclient` reports a failure.
+ * {@link smbWriteFile}, and answers what it printed. Throws when `smbclient` reports a failure.
  */
-export function smbGuestCommands(commands: string): void {
-  execSync(`smbclient '//${SMB_GUEST_HOST}/${SMB_GUEST_SHARE}' -N -p ${String(SMB_GUEST_PORT)} -c '${commands}'`, {
-    encoding: 'utf-8',
-    timeout: 15_000,
-  })
+export function smbGuestCommands(commands: string): string {
+  return execSync(
+    `smbclient '//${SMB_GUEST_HOST}/${SMB_GUEST_SHARE}' -N -p ${String(SMB_GUEST_PORT)} -c '${commands}'`,
+    {
+      encoding: 'utf-8',
+      timeout: 15_000,
+    },
+  )
 }
 
 // Allow running directly: npx tsx apps/desktop/test/e2e-shared/smb-fixtures.ts

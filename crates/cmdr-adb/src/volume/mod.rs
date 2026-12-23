@@ -33,7 +33,7 @@ use std::time::Duration;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
 use cmdr_fs::volume::remote_paths::RemoteRoot;
-use cmdr_fs::volume::{ConnectionReporter, VolumeError, adb_app_root, adb_volume_id};
+use cmdr_fs::volume::{ConnectionReporter, VolumeError, VolumeId, adb_app_root, adb_volume_id};
 use tokio_util::sync::CancellationToken;
 
 use crate::devices::{AdbDeviceState, list_devices};
@@ -102,7 +102,7 @@ fn app_root_for(serial: &str) -> (AppPathBuf, RemoteRoot) {
 struct AdbVolumeInner {
     /// From `adb_volume_id(serial)`, the key every piece of durable per-volume
     /// state is filed under.
-    volume_id: String,
+    volume_id: VolumeId,
     /// The device this volume is, as the ADB server names it.
     serial: String,
     /// The ADB server every socket is opened against.
@@ -125,7 +125,7 @@ struct AdbVolumeInner {
 
 impl AdbVolume {
     /// The volume id every listing-cache lookup and connection event uses.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -166,7 +166,7 @@ impl AdbVolume {
 impl AdbVolumeInner {
     async fn open_sync(&self, path: &str) -> Result<SyncSession, VolumeError> {
         if self.unmounted.load(std::sync::atomic::Ordering::Relaxed) {
-            return Err(VolumeError::DeviceDisconnected(self.volume_id.clone().into()));
+            return Err(VolumeError::DeviceDisconnected(self.volume_id.to_string().into()));
         }
         SyncSession::open(&self.endpoint, &self.serial, self.features)
             .await
@@ -177,7 +177,7 @@ impl AdbVolumeInner {
     /// a `DeviceGone` describes.
     pub(super) fn map_adb_error(&self, error: AdbError, path: &str) -> VolumeError {
         match error {
-            AdbError::DeviceGone => VolumeError::DeviceDisconnected(self.volume_id.clone().into()),
+            AdbError::DeviceGone => VolumeError::DeviceDisconnected(self.volume_id.to_string().into()),
             other => crate::errors::volume_error_from_adb(other, path),
         }
     }
@@ -243,7 +243,7 @@ pub async fn connect_adb_volume(
 
     let volume_id = adb_volume_id(&params.serial);
     let inner = Arc::new(AdbVolumeInner {
-        connection: ConnectionReporter::new(&volume_id, &host, ConnectionState::Connected),
+        connection: ConnectionReporter::new(volume_id.as_str(), &host, ConnectionState::Connected),
         volume_id,
         serial: params.serial.clone(),
         endpoint: params.endpoint.clone(),

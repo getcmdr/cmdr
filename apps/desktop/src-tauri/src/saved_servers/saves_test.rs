@@ -21,8 +21,8 @@ async fn saved_without_contact(target: ServerTarget) -> String {
         "no dial was filed"
     );
     let manager = crate::file_system::volume::manager::get_volume_manager();
-    assert!(manager.get(&id).is_none(), "nothing was registered");
-    id
+    assert!(manager.get(id.as_str()).is_none(), "nothing was registered");
+    id.into_unswept()
 }
 
 /// ❗ **Every protocol's add without a dial is a store write and nothing else.** The
@@ -130,7 +130,7 @@ async fn an_edit_without_a_dial_keeps_the_last_connected_time() {
 
     let sftp = sftp_entry("192.0.2.85", true);
     sftp_known_servers::remember(sftp.clone());
-    let id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username);
+    let id = cmdr_fs::volume::sftp_volume_id(&sftp.host, sftp.port, &sftp.username).into_unswept();
     let renamed = ServerTarget::Sftp {
         display_name: "Renamed box".to_string(),
         host: sftp.host.clone(),
@@ -158,7 +158,7 @@ async fn an_edit_without_a_dial_keeps_the_last_connected_time() {
         auto_reconnect: true,
     };
     let id = place_id(target.clone()).expect("an id");
-    assert_eq!(save_edit(&id, target).await, SavedServerOutcome::Saved);
+    assert_eq!(save_edit(id.as_str(), target).await, SavedServerOutcome::Saved);
     let saved = webdav_known_servers::find(&webdav.url, &webdav.username).expect("saved");
     assert_eq!(saved.display_name, "Renamed dav");
     assert_eq!(saved.last_connected_at, webdav.last_connected_at);

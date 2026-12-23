@@ -1,6 +1,7 @@
 //! `move_root`'s cells: a drive renamed while it's mounted.
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -19,11 +20,11 @@ const NEW: &str = "/Volumes/New";
 fn a_renamed_drive_keeps_its_id_at_its_new_root() {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at(OLD);
-    manager.register(ID, volume as Arc<dyn Volume>);
+    manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::Moved { id: ID.to_string() }
+        RootMove::Moved { id: test_volume_id(ID) }
     );
 
     let serving = manager.get(ID).expect("still registered under its id");
@@ -34,8 +35,8 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
     );
     assert!(manager.find_by_root(Path::new(OLD)).is_none(), "the old root is gone");
     assert_eq!(
-        manager.mount_id_for_path("/Volumes/New/photos").as_deref(),
-        Some(ID),
+        manager.mount_id_for_path("/Volumes/New/photos"),
+        Some(test_volume_id(ID)),
         "a path under the new root routes to the drive"
     );
     assert!(!is_retired(), "the same mount goes on, so nothing is retired");
@@ -46,12 +47,15 @@ fn a_renamed_drive_keeps_its_id_at_its_new_root() {
 fn a_renamed_sibling_root_moves_in_the_set_only() {
     let manager = VolumeManager::new();
     let (volume, _) = RetiringVolume::at("/Volumes/Active");
-    manager.register(ID, volume as Arc<dyn Volume>);
-    manager.register(ID, Arc::new(InMemoryVolume::new("Spare").with_root(OLD)));
+    manager.register(&test_volume_id(ID), volume as Arc<dyn Volume>);
+    manager.register(
+        &test_volume_id(ID),
+        Arc::new(InMemoryVolume::new("Spare").with_root(OLD)),
+    );
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::SiblingMoved { id: ID.to_string() }
+        RootMove::SiblingMoved { id: test_volume_id(ID) }
     );
     assert_eq!(
         manager.get(ID).expect("registered").root().wire(),
@@ -59,8 +63,8 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
         "the active root stays"
     );
     assert_eq!(
-        manager.find_by_root(Path::new(NEW)).map(|(id, _)| id).as_deref(),
-        Some(ID),
+        manager.find_by_root(Path::new(NEW)).map(|(id, _)| id),
+        Some(test_volume_id(ID)),
         "the spare is findable at its new root"
     );
     assert!(manager.find_by_root(Path::new(OLD)).is_none());
@@ -71,11 +75,14 @@ fn a_renamed_sibling_root_moves_in_the_set_only() {
 #[test]
 fn a_backend_that_cant_reroot_stays_anchored_to_the_old_root() {
     let manager = VolumeManager::new();
-    manager.register(ID, Arc::new(InMemoryVolume::new("Fixed").with_root(OLD)));
+    manager.register(
+        &test_volume_id(ID),
+        Arc::new(InMemoryVolume::new("Fixed").with_root(OLD)),
+    );
 
     assert_eq!(
         manager.move_root(Path::new(OLD), Path::new(NEW)),
-        RootMove::BackendCantReroot { id: ID.to_string() }
+        RootMove::BackendCantReroot { id: test_volume_id(ID) }
     );
     assert_eq!(manager.get(ID).expect("still registered").root().wire(), OLD);
 }

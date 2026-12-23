@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Lomtárba} other {{countText} {count, plural, one {fájl} other {fájl}} áthelyezve a Kukába}}",
+  "transfer.trash": "{platform, select, windows {{countText} {count, plural, one {elem} other {elem}} áthelyezve a Lomtárba} other {{countText} {count, plural, one {elem} other {elem}} áthelyezve a Kukába}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {{phrase} áthelyezve a Lomtárba} other {{phrase} áthelyezve a Kukába}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Törlés kész: {countText} {count, plural, one {fájl} other {fájl}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "{countText} {count, plural, one {fájl} other {fájl}} tömörítve.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "{countText} {count, plural, one {elem} other {elem}} nincs az archívumban: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {további {countText}} other {további {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {A Cmdr nem tesz linkeket archívumba.} special {A Cmdr nem tesz speciális fájlokat archívumba.} other {A Cmdr nem tesz sem linkeket, sem speciális fájlokat archívumba.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {fájl} other {fájl}} és {foldersText} {folders, plural, one {mappa} other {mappa}}} foldersOnly {{foldersText} {folders, plural, one {mappa} other {mappa}}} other {{filesText} {files, plural, one {fájl} other {fájl}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. A Cmdr nem tudta megállapítani, hogy {count, plural, one {az elem módosult-e} other {az elemek módosultak-e}} az áthelyezés közben.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{countText} {count, plural, one {elem} other {elem}} itt marad: {scope, select, manyFolders {{folderName} és további forrásmappák} other {{folderName}}}. Az archívum nem tartalmazza {count, plural, one {az elem címkéit vagy egyéb attribútumait} other {az elemek címkéit vagy egyéb attribútumait}}.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "A Cmdr nem tudta ellenőrizni, hogy a másolatok teljesen kiíródtak-e ide: {volumeName}. Ha a meghajtó leválasztódott vagy meghibásodóban van, ellenőrizd a másolatokat, mielőtt számítanál rájuk.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} elem módosult az áttekintés óta.} other {{countText} elem módosult az áttekintés óta.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {A Cmdr nem tudott ellenőrizni {countText} elemet.} other {A Cmdr nem tudott ellenőrizni {countText} elemet.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {{countText} mappában még vannak elemek.} other {{countText} mappában még vannak elemek.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {{countText} elem kihagyva egy olyan név miatt, amelyet a célhely nem tud tárolni.} other {{countText} elem kihagyva olyan nevek miatt, amelyeket a célhely nem tud tárolni.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {{countText} elem kihagyva egy olyan szimbolikus link vagy speciális fájl miatt, amelynek nincs átmásolható tartalma.} other {{countText} elem kihagyva olyan szimbolikus linkek vagy speciális fájlok miatt, amelyeknek nincs átmásolható tartalmuk.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {{countText} elem kihagyva egy törött szimbolikus link miatt.} other {{countText} elem kihagyva törött szimbolikus linkek miatt.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "létrehozási dátumok",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "mappák dátumai",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "más appok kiegészítő adatai (alternatív adatfolyamok)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

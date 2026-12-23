@@ -12,7 +12,8 @@ use std::sync::atomic::AtomicBool;
 
 use serde_json::json;
 
-use super::archive::{ArchiveContent, ArchiveEntry, MAX_ARCHIVE_ENTRIES, TempCleanup, status_for_volume};
+use super::archive::{ArchiveContent, TempCleanup, status_for_volume};
+use super::archive_entries::{ArchiveEntries, ArchiveEntry, EntryPage, MAX_ARCHIVE_ENTRIES};
 use super::tests::assert_text_only;
 use super::*;
 use crate::file_system::volume::manager::get_volume_manager;
@@ -30,7 +31,7 @@ use cmdr_local::LocalPosixVolume;
 /// on-demand `ArchiveVolume`. Idempotent; the shape `materialize_test.rs` uses.
 fn ensure_root_volume() {
     get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(LocalPosixVolume::local_folder(
             "Test root",
             "/",
@@ -119,6 +120,13 @@ fn archive_of(row: &FileRow) -> &ArchiveContent {
     }
 }
 
+fn listing_of(archive: &ArchiveContent) -> &EntryPage<ArchiveEntry> {
+    match &archive.entries {
+        ArchiveEntries::Listing(page) => page,
+        other => panic!("expected a listing, got {other:?}"),
+    }
+}
+
 fn names(entries: &[ArchiveEntry]) -> Vec<&str> {
     entries.iter().map(|e| e.name.as_str()).collect()
 }
@@ -150,30 +158,34 @@ fn the_zip_path_itself_lists_the_root_dirs_first_with_sizes_and_dates_spoken() {
     let archive = archive_of(&row);
     assert_eq!(archive.format, "zip");
     assert_eq!(archive.inner, "", "the root");
+    let listing = listing_of(archive);
     assert_eq!(
-        names(&archive.entries),
+        names(&listing.entries),
         ["docs", "readme.txt"],
         "dirs first, as the pane lists"
     );
-    assert_eq!((archive.total, archive.returned, archive.truncated), (2, 2, false));
+    assert_eq!((listing.total, listing.returned, listing.truncated), (2, 2, false));
     assert!(!archive.has_encrypted_entries);
 
-    let docs = &archive.entries[0];
-    assert!(docs.is_dir);
+    let docs = &listing.entries[0];
+    assert!(docs.facts.is_dir);
     assert_eq!(
-        docs.size, None,
+        docs.facts.size, None,
         "a directory has no size, and the row doesn't invent one"
     );
-    let readme = &archive.entries[1];
-    assert!(!readme.is_dir);
-    assert_eq!((readme.size, readme.size_human.as_deref()), (Some(5), Some("5 B")));
-    assert!(readme.modified.is_some(), "the zip records an mtime per entry");
-    assert!(
-        readme.modified_human.as_deref().is_some_and(|d| d.len() == 10),
-        "spoken as YYYY-MM-DD: {:?}",
-        readme.modified_human
+    let readme = &listing.entries[1];
+    assert!(!readme.facts.is_dir);
+    assert_eq!(
+        (readme.facts.size, readme.facts.size_human.as_deref()),
+        (Some(5), Some("5 B"))
     );
-    assert!(!readme.encrypted);
+    assert!(readme.facts.modified.is_some(), "the zip records an mtime per entry");
+    assert!(
+        readme.facts.modified_human.as_deref().is_some_and(|d| d.len() == 10),
+        "spoken as YYYY-MM-DD: {:?}",
+        readme.facts.modified_human
+    );
+    assert!(!readme.facts.encrypted);
 }
 
 #[test]
@@ -202,10 +214,11 @@ fn a_root_listing_is_cut_at_the_entry_cap_and_says_so() {
     let zip = write_bytes(&dir, "many.zip", &build_zip(&fixtures));
 
     let archive = archive_of(&inspect(&zip)).clone();
-    assert_eq!(archive.total, MAX_ARCHIVE_ENTRIES + 5);
-    assert_eq!(archive.returned, MAX_ARCHIVE_ENTRIES);
-    assert!(archive.truncated);
-    assert_eq!(archive.entries.len(), MAX_ARCHIVE_ENTRIES);
+    let listing = listing_of(&archive);
+    assert_eq!(listing.total, MAX_ARCHIVE_ENTRIES + 5);
+    assert_eq!(listing.returned, MAX_ARCHIVE_ENTRIES);
+    assert!(listing.truncated);
+    assert_eq!(listing.entries.len(), MAX_ARCHIVE_ENTRIES);
 }
 
 // ── Inside the archive ────────────────────────────────────────────────────────
@@ -226,8 +239,8 @@ fn an_inner_directory_lists_its_children_and_carries_no_size() {
     assert_eq!(file.size_human, None);
     let archive = archive_of(&row);
     assert_eq!(archive.inner, "docs");
-    assert_eq!(names(&archive.entries), ["notes.txt"]);
-    assert_eq!(archive.total, 1);
+    assert_eq!(names(&listing_of(archive).entries), ["notes.txt"]);
+    assert_eq!(listing_of(archive).total, 1);
 }
 
 #[test]
@@ -339,9 +352,9 @@ fn an_encrypted_entry_is_flagged_in_the_listing_and_refused_before_extraction() 
 
     let archive = archive_of(&inspect(&zip)).clone();
     assert!(archive.has_encrypted_entries);
-    let by_name = |name: &str| archive.entries.iter().find(|e| e.name == name).unwrap();
-    assert!(by_name("secret.txt").encrypted);
-    assert!(!by_name("open.txt").encrypted);
+    let by_name = |name: &str| listing_of(&archive).entries.iter().find(|e| e.name == name).unwrap();
+    assert!(by_name("secret.txt").facts.encrypted);
+    assert!(!by_name("open.txt").facts.encrypted);
 
     // The tool has no password path, so the entry is refused typed, with no temp written.
     let row = inspect_extracting_to(&zip.join("secret.txt"), &extract_dir, PREVIEW_CAP_BYTES);
@@ -386,23 +399,28 @@ fn a_header_encrypted_7z_is_unreadable_encrypted_and_a_content_encrypted_one_lis
     let archive = archive_of(&inspect(&open)).clone();
     assert_eq!(archive.format, "7z");
     assert!(archive.has_encrypted_entries);
-    assert_eq!(names(&archive.entries), ["a.txt", "b.txt"]);
-    assert!(archive.entries.iter().all(|e| e.encrypted));
+    assert_eq!(names(&listing_of(&archive).entries), ["a.txt", "b.txt"]);
+    assert!(listing_of(&archive).entries.iter().all(|e| e.facts.encrypted));
 }
 
 // ── Parse errors, typed ───────────────────────────────────────────────────────
 
 #[test]
-fn an_unsupported_archive_is_unsupported_and_a_broken_one_is_corrupt() {
-    // The archive layer collapses "can't or won't serve this" (an unsupported codec, a
-    // non-archive, a tree past its DoS cap) to `NotSupported` and a damaged parse to
-    // `ArchiveDamaged`. Only the second is a damaged file; the model relays the word.
+fn an_archive_that_cant_be_read_says_whether_its_unsupported_too_large_or_damaged() {
+    // The archive layer collapses "can't serve this" (an unsupported codec, a
+    // non-archive) to `NotSupported`, one past its limits to `ArchiveTooLarge`, and a
+    // damaged parse to `ArchiveDamaged`. Only the last is a damaged file, and one past
+    // our limits may open fine elsewhere; the model relays the word.
     // A faulted byte source (`IoError`) is no verdict on the file.
     let reason = |err| match status_for_volume("/a.7z".into(), err) {
         FileRow::Unreadable { reason, .. } => reason,
         other => panic!("expected an unreadable row, got {other:?}"),
     };
     assert_eq!(reason(VolumeError::NotSupported), UnreadableReason::Unsupported);
+    assert_eq!(
+        reason(VolumeError::ArchiveTooLarge("its paths exceed the limit".into())),
+        UnreadableReason::TooLargeToBrowse
+    );
     assert_eq!(
         reason(VolumeError::ArchiveDamaged("bad central directory".into())),
         UnreadableReason::Corrupt

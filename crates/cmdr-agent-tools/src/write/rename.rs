@@ -13,8 +13,10 @@
 //! gate only ever sees a path that really is `folder/name`. A taken name refuses before anything
 //! moves; a chain (`a` to `b`, `b` to `c`) and a swap are the engine's batch executor's.
 //!
-//! One rename runs through `rename_managed_as` (instant, answers `renamed`); several start the
-//! engine's batch (`start_renames`, an operation `operation_status` follows). ❌ Never `force`: a
+//! One rename the volume does in one call runs through `rename_managed_as` (instant, answers
+//! `renamed`); one that copies (an object store's folder or big file, `Volume::rename_work`) and
+//! several start the engine's batch (`start_renames`, an operation `operation_status` follows),
+//! with an agent's answers, so none waits for a person or merges a folder. ❌ Never `force`: a
 //! forced rename over a file can't be undone (#2100). The new names ride the intent
 //! (`WriteIntent::new_names`), so what a person says yes to is exactly what runs.
 
@@ -22,8 +24,10 @@ use std::collections::HashSet;
 
 use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::name_fold::fold_name;
+use cmdr_fs::volume::RenameWork;
 use cmdr_operations::{
-    BulkRenameRow, ConflictResolution, MutationError, PlannedWrite, RenameStartError, RenameTarget, Reversibility,
+    BulkRenameRow, ClashAnswer, ConflictResolution, MutationError, Operations, PlannedWrite, RenameStartError,
+    RenameTarget, Reversibility,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -35,8 +39,8 @@ use super::intent::{ReversibilityView, plan as plan_reversibility};
 use super::place::{PlacedMiss, Side, app_path, leaf_of};
 use super::start_from::require_undoable_or_agreed;
 use super::transfer::{
-    Planned, Seams, fingerprint, held_to_the_yes, hold_sources, intent_to_run, is_folder, is_taken, place_the_sources,
-    seams_over,
+    Planned, Seams, answers_for, fingerprint, held_to_the_yes, hold_sources, intent_to_run, is_folder, is_taken,
+    place_the_sources, seams_over,
 };
 use super::transfer_refusal::{SourceState, TransferRefusal};
 use crate::ctx::{CallCtx, Caution, ToolAnswer, ToolFailure, WriteIntent};
@@ -81,7 +85,8 @@ pub(crate) enum RenameAnswer {
         operation_id: String,
         reversibility: Reversibility,
     },
-    /// Several renames run as one operation of the engine's, which isn't over yet.
+    /// Several renames, or one that copies, run as one operation of the engine's, which isn't
+    /// over yet.
     Started {
         renames: usize,
         operation_id: String,
@@ -254,12 +259,10 @@ pub(crate) async fn plan(
         if !landing_keys.insert(key.clone()) {
             return Err(Failure::Tool(TransferRefusal::AlreadyExists { name: name.clone() }));
         }
-        let own_name = source
-            .file_name()
-            .map(|own| own.wire().into_owned())
-            .unwrap_or_default();
-        let case_only = fold_name(&own_name) == fold_name(name);
-        if !case_only && !source_keys.contains(&key) && is_taken(engine, &volume_id, &landing.wire()).await {
+        if !is_case_only(source, name)
+            && !source_keys.contains(&key)
+            && is_taken(engine, &volume_id, &landing.wire()).await
+        {
             return Err(Failure::Tool(TransferRefusal::AlreadyExists { name: name.clone() }));
         }
     }
@@ -279,6 +282,62 @@ pub(crate) async fn plan(
     intent.cautions = cautions;
     intent.new_names = new_names;
     Ok(Planned::Ready(Box::new(intent)))
+}
+
+/// Whether only the letters' case (or Unicode form) of `source`'s own name changes: the same name
+/// on most disks, so the item itself is what holds it.
+fn is_case_only(source: &AppPathBuf, new_name: &str) -> bool {
+    source
+        .file_name()
+        .is_some_and(|own| fold_name(&own.wire()) == fold_name(new_name))
+}
+
+/// Whether renaming `source` copies on its volume, so it runs as a move with progress. A volume
+/// that can't say refuses: guessed as one call, the engine could still start a move nobody
+/// follows.
+async fn rename_copies(
+    engine: &Operations,
+    volume_id: &str,
+    source: &AppPathBuf,
+) -> Result<bool, Failure<TransferRefusal>> {
+    // Resolved by path: an entry inside a zip is the archive's own, one call to start. A volume
+    // that left is the rename's own refusal.
+    let Some((volume, _)) = engine.resolve_source_volume(volume_id, Some(source)).await else {
+        return Ok(false);
+    };
+    match volume.rename_work(source).await {
+        Ok(work) => Ok(work == RenameWork::CopyThenDelete),
+        Err(error) => Err(refused(MutationError::Volume { error })),
+    }
+}
+
+/// One rename the volume does in one call: over when it answers.
+async fn rename_in_one_call(
+    engine: &Operations,
+    call: &CallCtx,
+    intent: &WriteIntent,
+    source: &AppPathBuf,
+    landing: &AppPathBuf,
+    new_name: &str,
+) -> Result<RenameAnswer, Failure<TransferRefusal>> {
+    let operation_id = cmdr_operation_log::new_operation_id();
+    engine
+        .rename_managed_as(
+            operation_id.clone(),
+            source.clone(),
+            RenameTarget::edited_name(new_name.to_string()),
+            false,
+            intent.volume_id.clone(),
+            call.initiator,
+        )
+        .await
+        .map_err(refused)?;
+    Ok(RenameAnswer::Renamed {
+        from: intent.sources[0].path.clone(),
+        to: landing.wire().into_owned(),
+        operation_id: operation_id.as_str().to_string(),
+        reversibility: intent.reversibility,
+    })
 }
 
 /// The refusal a volume's answer to one rename becomes. A rename that timed out may have landed,
@@ -333,25 +392,16 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
     hold_sources(engine, &intent, &source_paths).await?;
 
     let volume_id = intent.volume_id.clone();
-    if let ([source], [new_name]) = (&source_paths[..], &intent.new_names[..]) {
-        let operation_id = cmdr_operation_log::new_operation_id();
-        engine
-            .rename_managed_as(
-                operation_id.clone(),
-                source.clone(),
-                RenameTarget::edited_name(new_name.clone()),
-                false,
-                volume_id,
-                call.initiator,
-            )
-            .await
-            .map_err(refused)?;
-        return Ok(RenameAnswer::Renamed {
-            from: intent.sources[0].path.clone(),
-            to: landings[0].wire().into_owned(),
-            operation_id: operation_id.as_str().to_string(),
-            reversibility: intent.reversibility,
-        });
+    if let ([source], [landing], [new_name]) = (&source_paths[..], &landings[..], &intent.new_names[..]) {
+        let copies = rename_copies(engine, &volume_id, source).await?;
+        // The move this one starts would only skip a name taken since the plan: refused now, as
+        // the one-call rename refuses it.
+        if copies && !is_case_only(source, new_name) && is_taken(engine, &volume_id, &landing.wire()).await {
+            return Err(Failure::Tool(TransferRefusal::AlreadyExists { name: new_name.clone() }));
+        }
+        if !copies {
+            return rename_in_one_call(engine, call, &intent, source, landing, new_name).await;
+        }
     }
 
     let rows: Vec<BulkRenameRow> = source_paths
@@ -376,8 +426,11 @@ async fn start(host: &Host, call: &CallCtx, request: &RenameRequest) -> Result<R
         .host()
         .operation_sink()
         .ok_or(Failure::Unavailable("operationSink"))?;
+    // Where the renames run as a move (one of them copies), nobody is there to ask: it answers
+    // as an agent's move does. A taken name keeps its owner, the batch executor's rule too.
+    let answers = answers_for(ClashAnswer::Skip, &intent, call.agreed().is_some());
     let started = engine
-        .start_renames(sink, volume_id, rows, call.initiator)
+        .start_renames(sink, volume_id, rows, call.initiator, Some(answers))
         .await
         .map_err(|error| match error {
             RenameStartError::Engine { error } => {

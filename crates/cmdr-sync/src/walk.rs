@@ -16,8 +16,8 @@
 //! - Each listing lands as ONE `SyncTreeBuilder::add_children` call; a failed one
 //!   is `mark_unreadable`, and the walk goes on. Only a root that can't be listed
 //!   ends the walk ([`WalkError::RootUnreadable`]).
-//! - A symlink is a leaf, never followed. Where listings don't mark links (Samba
-//!   lists a Unix symlink as the folder it points to), a stat asks about each
+//! - A symlink is a leaf, never followed. Where listings may not mark links (Samba
+//!   lists a Unix symlink as the folder it points to, through an OS mount too), a stat asks about each
 //!   folder before the walk enters it, and one it calls a link is `Unreadable`;
 //!   `Descent` refuses a folder already on the path down. A refused folder is
 //!   `Unreadable`, ❌ never empty, so no run acts inside it.
@@ -150,8 +150,8 @@ struct Pending {
     id: NodeId,
     path: AppPathBuf,
     descent: Descent<FileId>,
-    /// The listing that showed this folder may show a link as one (Samba): a stat
-    /// asks before it's entered.
+    /// The listing that showed this folder may show a link as one (Samba, mounted by the OS
+    /// or not): a stat asks before it's entered.
     ask_kind: bool,
 }
 
@@ -260,6 +260,9 @@ impl<'a> SideWalk<'a> {
     /// subfolders the walk goes into next.
     fn land(&mut self, folder: Pending, entries: Vec<FileEntry>) -> Result<(), WalkError> {
         let marks_links = self.volume.backend_kind().listings_mark_links();
+        // A share the OS mounted is a volume over a local path, whose rows call a link a folder
+        // too: `entry_kind` proves one that leads back up its own path (#2224).
+        let ask_kind = !marks_links || self.volume.local_path().is_some();
         let mut nodes = Vec::with_capacity(entries.len());
         // (position among `nodes`, the folder's path, its node as listed)
         let mut subfolders = Vec::new();
@@ -319,7 +322,7 @@ impl<'a> SideWalk<'a> {
                     id,
                     path,
                     descent,
-                    ask_kind: !marks_links,
+                    ask_kind,
                 }),
                 (Err(refusal), _) => {
                     log::debug!(
@@ -409,7 +412,7 @@ enum Listing {
 
 /// Lists `path` in its own task on the host's runtime, giving up once it has gone
 /// `reads.stall_limit` without an answer or a progress tick. With `ask_kind`
-/// (a backend whose listings don't mark links), a stat asks first whether the
+/// (a volume whose listings may not mark links), a stat asks first whether the
 /// folder row is really a link, as a delete walker does before it descends
 /// (`BackendKind::listings_mark_links`).
 ///

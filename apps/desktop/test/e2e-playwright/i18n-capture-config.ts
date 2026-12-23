@@ -13,6 +13,7 @@
  * and surface modules all read it without an import cycle.
  */
 
+import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -40,7 +41,12 @@ export function isStageOnly(): boolean {
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
-const baseScreenshotsDir = join(here, '..', '..', 'src', 'lib', 'intl', 'messages', 'screenshots')
+/**
+ * The system whose own set this run photographs (`linux`), or empty for the macOS one. A folder
+ * under `screenshots/`, set by the orchestrator (`scripts/capture-platforms.ts`).
+ */
+export const capturePlatform = process.env.CMDR_I18N_CAPTURE_PLATFORM ?? ''
+const baseScreenshotsDir = join(here, '..', '..', 'src', 'lib', 'intl', 'messages', 'screenshots', capturePlatform)
 
 /**
  * The locale this run captures in for OVERFLOW review (the pseudolocale `en-XA`),
@@ -84,6 +90,11 @@ export const screenshotsDir = isWorstCasePass
   : isOverflowPass
     ? join(baseScreenshotsDir, 'overflow')
     : baseScreenshotsDir
+/**
+ * Where the app itself writes each raw shot, before the harness checks it and writes the final
+ * file. The app of a containerized run can't see the checkout (`e2e-linux/docker/launch-alone.sh`).
+ */
+export const stagingDir = capturePlatform === '' ? screenshotsDir : tmpdir()
 export const reportPath = join(screenshotsDir, 'capture-report.json')
 /** Sibling list of surfaces that FAILED to capture this run (coverage honesty). */
 export const failedPath = join(screenshotsDir, 'capture-failed.json')

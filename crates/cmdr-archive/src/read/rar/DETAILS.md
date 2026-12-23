@@ -34,10 +34,11 @@ design came from `docs/specs/rar-read-plan.md`, since wiped).
 - **SFX `.exe` archives** open through a probe, not by name (`../../../DETAILS.md` § "Self-extracting RAR"). **Out of
   scope**: RAR 1.4 (its `RE~^` signature doesn't confirm, so Enter opens it with the default app), RAR 1.5 data
   (compcol's `rar1` isn't license-clean), and the ARM filter (compcol lacks it; #1593).
-- **The user sees generic copy for named refusals**: `volume.rs::to_volume_error` collapses `Unsupported` and `TooLarge`
-  into `NotSupported`, so `Unsupported("RAR 7 large dictionary")` and the caps' names are log text. ❌ Don't promise
-  them in UI copy. `MissingVolume` is the exception, typed end to end (`MissingArchivePart` in the listing reason and
-  `WriteOperationError::ArchiveMissingPart`, ❌ never `NestedArchive`'s English `IoError` fallback).
+- **The user sees generic copy for named refusals**: `volume_errors.rs::to_volume_error` collapses `Unsupported` into
+  `NotSupported` and every cap into `ArchiveTooLarge`, so `Unsupported("RAR 7 large dictionary")` and the caps' names
+  are log text. ❌ Don't promise them in UI copy. `MissingVolume` is the exception, typed end to end
+  (`MissingArchivePart` in the listing reason and `WriteOperationError::ArchiveMissingPart`, ❌ never `NestedArchive`'s
+  English `IoError` fallback).
 - **One password per archive**, like 7z. RAR allows a different password per file (rare); a member that fails with the
   archive's is `WrongPassword` for that member only.
 - **Tests never need RARLAB tools**: fixtures and goldens are checked in, and the tools only regenerate them (§ "The
@@ -59,8 +60,8 @@ design came from `docs/specs/rar-read-plan.md`, since wiped).
   password is `Encrypted`; a hard link with no earlier regular file to point at, a solid member with no group to
   continue, encrypted data that isn't whole AES blocks, and a stored entry whose packed and unpacked sizes differ (past
   an encrypted one's padding) are `Corrupt`. A decoder that refuses mid-stream is `Corrupt`, or `Unsupported` for a
-  feature compcol lacks (RAR 5's ARM filter, a custom RAR 3 VM program). To the user, `Unsupported` and `TooLarge` are
-  the generic "not supported" copy (`volume.rs::to_volume_error` collapses them).
+  feature compcol lacks (RAR 5's ARM filter, a custom RAR 3 VM program). To the user, `Unsupported` is the generic "not
+  supported" copy, and `TooLarge` an archive too large to read (`volume_errors.rs::to_volume_error`).
 - **Unknown size (RAR 5 file flag 0x8, what `rar -si` writes) reads like a single `.gz`**: the tree lists no size
   (`RawEntry::size` `None`, ❌ never a made-up `0`), `ArchiveIndex::unknown_length_files` counts it for the copy's scan,
   and `open_read` declares no length and reports `stored_progress` over the entry's packed bytes (counted by
@@ -351,7 +352,9 @@ and the fixtures, verified 2026-11-29).
 
 ## Caps
 
-- Entries: `raw::MAX_TREE_NODES` file headers, `TooLarge` past it (`parse_capped` takes a smaller cap in tests).
+- Entries: `raw::MAX_TREE_NODES` file headers, `TooManyItems` past it (`parse_capped` takes a smaller cap in tests).
+- Names: `raw::MAX_PATH_BYTES` over all of them, `PathsTooLong` past it. One name can run to its header's 2 MiB; past
+  `name::MAX_ENTRY_PATH_BYTES` its entry quarantines.
 - Header size: three-byte vint, so under 2 MiB, which also bounds the read-ahead's one oversized fetch.
 - Every header advances the walk by at least seven bytes, so no header can make it spin.
 - Decoders: the RAR 5 window and RAR 3's buffered input (§ "Decoding"), and an entry of unknown size's output

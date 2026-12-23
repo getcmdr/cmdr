@@ -251,8 +251,8 @@ drift:
 - Where English matches `askCmdr.renameUndo.skipReason.*`, values match word for word.
 - after Cmdr put it there → `đưa nó tới đó` over `ghi nó vào đó` (copy only). `failed.*` leaves the frame (the drive
   refused).
-- `leftBehind` and the four `rollbackConfirm.body*` share one sentence. `stagedLeftover.*` retries
-  `vào lần kết nối tới đó tiếp theo`, never a time.
+- `leftBehind` and the four `rollbackConfirm.body*` share one sentence; `stayed` is its second half alone.
+  `stagedLeftover.*` retries `vào lần kết nối tới đó tiếp theo`, never a time.
 
 ## WebKit quá cũ (`main.oldWebkit.*`)
 

@@ -77,9 +77,8 @@ Top gaps, each with its issue:
    without color dash the unfocused hairline and lift both hairlines to 3:1. Left: by default both hairlines are solid
    and subtle (1.09:1 accent, 1.41:1 gray worst), so the default focused-pane cue is hue, fill, and the tab band,
    deliberately below 3:1 and with no shape cue until the user asks macOS for one (David's pick), hidden files differ by
-   color alone (#452), and the default focus ring is under 3:1 with yellow, orange, green, or Cmdr gold in light mode
-   (kept on purpose: VoiceOver draws its own ring; the ink ring is the Increase contrast tier). The default-contrast
-   items are #454.
+   color alone (#452), and the default focus ring was under 3:1 with pale accents in light mode until #454 (2026-12-23).
+   The outlines and tab bands stay as they are for good (David, 2026-12-22, on #454).
 5. **Pointer and keyboard leftovers** (#441, closed in code 2026-10-15; #817, 2026-10-31): tab reorder was drag-only,
    sub-24px targets, tooltips not hoverable, viewer bare-key shortcuts not remappable, zoom topped out at 150%.
 6. **Quick fixes** (#442, closed in code 2026-10-15): Reduce motion misses, hard-coded English labels and window titles,
@@ -258,11 +257,13 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 - **1.4.3 Contrast (minimum)**: Partially supports. Every text token pair is gated at 4.5:1 (3:1 large) in CI in light
   and dark mode under all nine accent variants and all pane tints; marked filenames measure 4.52:1 worst case (light)
   and 4.71:1 (dark). The checker also sweeps the Increase contrast tier (`html.increase-contrast` tokens, 15% / 25%
-  tints); the 4.16:1 brown-tint corner it found there closed with #440 on 2026-10-15 (deeper light reds). Exception: the
-  opt-in "App" date and size palettes put the raw accent on text (gold about 2.4:1). Core tokens on `#ffffff` /
+  tints); the 4.16:1 brown-tint corner it found there closed with #440 on 2026-10-15 (deeper light reds). The opt-in
+  "App" size and date palettes step to 4.5:1 with every accent since #1865 and #454 (2026-12-23), gated on the window's
+  surfaces and every file-list row by `size_tiers.go`. Exceptions, both opt-in and measured only: Rainbow sizes on some
+  tinted and cursor rows (3.5:1 worst), and Wilting dates (3.3:1 worst, light, brown tint). Core tokens on `#ffffff` /
   `#1e1e1e`: primary 17.40 / 13.61, secondary 5.74 / 9.56, tertiary 5.74 / 7.18, error text 6.47 / 8.78, warning text
   7.31 / 9.89. Evidence: `pnpm check a11y-contrast` (green), `scripts/check-a11y-contrast/row_state_matrix.go`,
-  `app.css` § Increase contrast. #454.
+  `app.css` § Increase contrast.
 - **1.4.4 Resize text**: Supports. App zoom (⌘+ / ⌘−, 75–200%; the ceiling rose from 150% with #441, 2026-10-15) reaches
   200% alone and compounds with the macOS Accessibility text size (0.82–3.12×) beyond it; tokens are rem-based and rows
   grow with text. 2.0 adds no new effective scale: 150% × the system's 1.35+ sizes was already past it. Evidence:
@@ -283,11 +284,12 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   are solid and measured not gated: the accent one stays subtle by design at 1.09:1 worst (light, Apple Yellow, brown
   tint), the faint gray one (the control border at 35%) is 1.41:1 worst light and 1.52:1 dark (brown and lime tints),
   4.26:1 under Increase contrast as the full-strength border; the tab accent bands are 1.45:1 (focused) and 1.22:1
-  (unfocused) worst by default, 5.26:1 for the focused one under Differentiate without color. By default the 2px accent
-  focus ring is under 3:1 on white with Apple Yellow (1.58), Cmdr gold (2.38), Green (2.41), and Orange (2.58).
-  Evidence: `app-field.css` (`--color-field-border`), `app.css` `button:focus-visible`, `--shadow-focus-solid`, §
-  Differentiate without color, `app-file-list.css` cursor rules; ratios from `pnpm check a11y-contrast` (`-- --verbose`
-  lists the measured ones) and `accent_matrix.go` hexes. #454.
+  (unfocused) worst by default, 5.26:1 for the focused one under Differentiate without color. The outlines and tab bands
+  stay subtle for good (David, 2026-12-22, on #454). The 2px focus ring clears 3:1 with every accent since #454
+  (2026-12-23): `--color-accent-ring`, the accent shaded per accent, 3.01:1 worst across page, card, raised, dialog, and
+  accent-tinted surfaces in both modes, gated. Evidence: `app-field.css` (`--color-field-border`), `app.css`
+  `button:focus-visible`, `--shadow-focus-solid`, § Differentiate without color, `app-file-list.css` cursor rules;
+  ratios from `pnpm check a11y-contrast` (`-- --verbose` lists the measured ones) and `accent_matrix.go` hexes.
 - **1.4.12 Text spacing**: Partially supports. Rows have fixed pixel heights with `overflow: hidden`; a 1.5 line height
   fits the Comfortable density but clips in Compact (16 px rows), and middle truncation measures with canvas metrics
   that ignore letter and word spacing overrides. Pending a manual text-spacing test. Evidence: `BriefList.svelte`,
@@ -309,7 +311,7 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   pane's cursor hairline is accent and the other's gray, and the focused pane's active tab carries the full accent band
   (the other half). By default both cues stay under 3:1 on purpose (see 1.4.11): the panes differ by hue and the tab
   band's strength rather than by contrast. Increase contrast and Differentiate without color dash the unfocused hairline
-  and lift both past 3:1. Evidence: `app.css`, `app-field.css`, `app-file-list.css`, `tabs/TabBar.svelte`. #454.
+  and lift both past 3:1. Evidence: `app.css`, `app-field.css`, `app-file-list.css`, `tabs/TabBar.svelte`.
 - **2.4.11 Focus not obscured (minimum)**: Supports. Dialogs are modal and centered. Toasts sit at the top right and
   move to the bottom right while they would cover the focused element's cursor row (`aria-activedescendant`) or the
   focused element (#439, 2026-10-15). Evidence: `ui/toast/toast-placement.ts` (+ test), `ToastContainer.svelte`.
@@ -378,12 +380,12 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
   (see 4.1.2), and since 0.57.0 the rename field is a real text field (#449 closed). Left: Full view's columns not being
   a table (#451). V1–V12 heard on 0.53.0-era `main`; § Re-hear lists what changed since. #451.
 - **302.2 With limited vision**: Partially supports. App zoom alone to 200%, past it with macOS text size, dark mode, AA
-  text contrast in CI. Weak focused-pane and focus-ring contrast with some accents unless Increase contrast or
-  Differentiate without color is on. #454.
+  text contrast in CI. Focused-pane cues subtle by design unless Increase contrast or Differentiate without color is on
+  (see 1.4.11).
 - **302.3 Without perception of color**: Partially supports. Marked rows carry a bar and a text stroke (#440,
   2026-10-15), and the focused pane's tab band is stronger; the panes' cursor hairlines differ by color alone unless
   Differentiate without color or Increase contrast is on, which dashes the unfocused one. Hidden files still rely on
-  color alone. The rest uses glyphs and text. #452, #454.
+  color alone. The rest uses glyphs and text. #452.
 - **302.4 Without hearing**: Supports. Cmdr uses no audio cues.
 - **302.5 With limited hearing**: Supports. Same as 302.4.
 - **302.6 Without speech**: Supports. No speech input needed.
@@ -482,8 +484,8 @@ video, flashing, or time limits beyond toasts; native menu bar and context menus
 ### Clause 4: functional performance statements
 
 - **4.2.1 Usage without vision**: Partially supports. See 508 302.1. #451.
-- **4.2.2 Usage with limited vision**: Partially supports. See 508 302.2. #454.
-- **4.2.3 Usage without perception of colour**: Partially supports. See 508 302.3. #452, #454.
+- **4.2.2 Usage with limited vision**: Partially supports. See 508 302.2.
+- **4.2.3 Usage without perception of colour**: Partially supports. See 508 302.3. #452.
 - **4.2.4 Usage without hearing**: Supports. No audio.
 - **4.2.5 Usage with limited hearing**: Supports. No audio.
 - **4.2.6 Usage with no or limited vocal capability**: Supports. No speech input.
@@ -690,6 +692,19 @@ of the shipped build until then:
 - **2.1.1, 4.1.2, 502.3.1, 11.5.2.5**: Partially supports → Supports. 302.1 and 4.2.1 lose #824 and stay "Partially
   supports" for #451.
 - **2.5.8, 302.7, 4.2.7**: Partially supports → Supports (#817).
+
+### Focus ring and App colors (2026-12-23, on a branch from `main`)
+
+The website deploys from `main`, so the page can't claim these before a release ships them
+(`docs/guides/trust-page-review.md`). Its remarks give the old gaps a version bound, "In Cmdr 0.65.0 and earlier", which
+holds before and after the release (#454, #1865). If a release goes out before this work lands, raise that number. Once
+the fix is out, the next re-evaluation drops the bounded sentences and states the new numbers from the rows above.
+
+- **1.4.3**: the App palettes read with every accent. Still "Partially supports" for the Rainbow and Wilting palettes,
+  which no row counted before: the checker now measures them on the file list's rows, and Wilting everywhere.
+- **1.4.11, 2.4.7, 302.2, 4.2.2**: the focus ring clears 3:1. Still "Partially supports" for the pane outlines and tab
+  bands, now worded as a design choice, with no issue behind it. Increase contrast alone lifts the outlines; only
+  Differentiate without color lifts the focused tab band.
 
 ## How to re-evaluate
 

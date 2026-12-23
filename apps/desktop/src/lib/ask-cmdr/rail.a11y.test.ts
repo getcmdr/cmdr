@@ -690,6 +690,7 @@ describe('AskCmdrToolLine a11y', () => {
               sizeBytes: 1200,
               line: 4,
               snippet: 'hello',
+              matches: ['docs/hello.txt'],
               status: null,
             },
             {
@@ -699,6 +700,7 @@ describe('AskCmdrToolLine a11y', () => {
               sizeBytes: null,
               line: null,
               snippet: null,
+              matches: [],
               status: 'missing',
             },
           ],

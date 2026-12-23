@@ -163,7 +163,9 @@ keys and the rights. `integration_test.rs` pins both servers' answers.
   restates the source's date). The operation log records it for each copied file, and an undo rechecks with a HEAD, so
   the two agree with no request at all. ❗ The listing's `LastModified` would not: every file of a folder copy then read
   as edited since, and its undo reversed nothing (#651). A write that sent no date reports `Unknown` (the HEAD falls
-  back to `Last-Modified`, which only the server knows), and the log lists that folder instead. Pinned by
+  back to `Last-Modified`, which only the server knows), and the log lists that folder instead. A server-side copy also
+  reports its SOURCE's date as a HEAD answers it (`StreamWritten::copied_from`), which the undo checks the original
+  against; a streamed copy reads the same date off its GET. Pinned by
   `query_test.rs::a_write_reports_the_date_its_head_will_answer`, `copy_landed_test.rs`, and the shared
   `conformance::assert_landed_time_agrees_with_get_metadata` on both fixtures.
 - **Errors** (`src/volume/errors.rs`): not found (`NoSuchKey`, `NoSuchBucket`, a bodyless 404) is `NotFound(path)`; a
@@ -455,6 +457,8 @@ in two runs. Full per-cell findings: `docs/notes/s3/live-verification-2026-10.md
   everywhere but R2 (`AccessDenied`); a bucket through another region's endpoint is `WrongRegion { region }` on AWS and
   Wasabi, `NoSuchBucket` on Hetzner and Spaces, `KeysRejected` on B2; a B2 key scoped to one bucket opens it, gets
   `AccessDenied` on another, and `BucketListRefused` on the account root.
+- **NFC and NFD keys** below are what `ProviderProfile::unicode_forms` claims, so a preset added without a live run must
+  stay out of its `TwoNames` arm.
 - **Two gotchas the fixtures hid**: GCS answers `411` to a bodyless POST (`CreateMultipartUpload`), and R2, Hetzner, and
   GCS to a zero-byte PUT (a folder marker), when it carries no `Content-Length`; hyper sends none for an empty body, so
   `S3Client::send` adds `content-length: 0` (`transport_test.rs`).

@@ -509,8 +509,11 @@ the capture walks, one test per step.
 - **What's left out, and why.** A step carrying `notStagedInLane` says why: `mtp-browse` needs the virtual MTP device,
   which the non-MTP shards don't register, and `gallery-dialogs` never fails on staging (an unopenable state is a
   documented skip). The license and FDA passes each need an app launched with their own mock env, and a shard launches
-  its app once. Linux skips the whole spec: the capture runs on macOS only, and its staging branches on the platform
-  (the FDA onboarding step, the Shift glyph, the Quick Look hint).
+  its app once. Linux skips the whole spec: its capture (`pnpm i18n:shots:linux`) walks the same steps, so the macOS
+  lane proves them for both, and a second staging took about 50 s of every landing (2026-12-23). The one Linux-only
+  step, GNOME's main menu (`main-menus`), is proven by the capture alone, since the lane's desktop isn't GNOME.
+- **A step whose surfaces a system's app doesn't have** says so in `absentOn`, and `MAIN_PASS_STEPS` leaves it out
+  there.
 - **A surface whose trigger is a backend state no fixture produces stubs that one IPC answer**
   (`i18n-capture-ipc-stub.ts`: a server wanting an account, Finder's Automation refusal, an S3 price, a slot with no
   provider). A webview can't replace Tauri's `invoke`, so the `playwright-e2e` backend holds the stub, and the

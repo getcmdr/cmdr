@@ -142,8 +142,24 @@ pub enum ArchiveNameRefusal {
     ParentTraversal,
     /// Deeper than the reader's component limit.
     TooDeep,
+    /// A longer path than the reader takes, which is also more than a zip can hold.
+    TooLong,
     /// Nothing left once separators and `.` components go.
     Empty,
+}
+
+/// Which limit of the archive reader a fresh archive would run into, for
+/// [`super::WriteOperationError::ArchiveTooBigToOpen`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub enum ArchiveReadLimit {
+    /// The number of items, folders and the archive's own root included, so an
+    /// archive opens with fewer than `max` of them.
+    Items,
+    /// The bytes every item's path adds up to.
+    PathBytes,
+    /// The memory a 7z's list of files takes to read, in bytes.
+    ListMemory,
 }
 
 /// Why a transfer that names its items one by one refused to start, for
@@ -255,6 +271,10 @@ pub enum TrashRefusalKind {
     /// a File Provider folder the app can't reach, which is why the UI treats it as
     /// permission-adjacent rather than as a fact about the disk.
     NoTrashForVolume,
+    /// The Recycle Bin can't take an item with this name: Windows' Shell reads a name ending in
+    /// a period or space, or a device name (`aux.txt`), as another file, so Cmdr never asks it.
+    /// A permanent delete still works, and so does a rename first. Only Windows reports it.
+    NameNotRecyclable,
     /// A permission-shaped refusal (or a missing trash) for an item strictly inside a
     /// known cloud drive (`~/Library/CloudStorage/<domain>/`), after every in-process
     /// route was tried. macOS's File Provider daemon refuses `trashItemAtURL` from an

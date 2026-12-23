@@ -81,6 +81,8 @@
     interface Props {
         /** Called when user selects a result: receives the full path. */
         onNavigate: (path: string) => void
+        /** Called when the user clicks a folder in a result's path: receives that folder's path. */
+        onOpenFolder: (path: string) => void
         /** Called when dialog is closed. */
         onClose: () => void
         /**
@@ -129,6 +131,7 @@
 
     const {
         onNavigate,
+        onOpenFolder,
         onClose,
         scopePresets,
         onShowAllInMainWindow,
@@ -280,12 +283,11 @@
     }
 
     /**
-     * Path-pill click: route the active pane to the ancestor path and close the dialog.
-     * Reuses the same `onNavigate` exit path as a result click so close + history-push
-     * are handled uniformly.
+     * Path-pill click: open that folder in the active pane. The host closes the dialog, as it does
+     * for `onNavigate`. ❌ Not `onNavigate`, which reveals its path inside the PARENT folder.
      */
     function pickPath(ancestorPath: string): void {
-        onNavigate(ancestorPath)
+        onOpenFolder(ancestorPath)
     }
 
     // QueryDialog already wrote the chip's query + mode into state and triggered the

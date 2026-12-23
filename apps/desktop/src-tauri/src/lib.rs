@@ -772,6 +772,13 @@ pub fn run() {
             if test_mode::may_adopt_preexisting_network_mounts() {
                 tauri::async_runtime::spawn_blocking(network::manual_servers::remember_mounted_servers);
             }
+            // Linux learns of GVFS's shares after this point, so both look again then.
+            volumes::once_late_shares_are_known(|| {
+                file_system::upgrade_existing_smb_mounts();
+                if test_mode::may_adopt_preexisting_network_mounts() {
+                    std::thread::spawn(network::manual_servers::remember_mounted_servers);
+                }
+            });
 
             menu::install::at_startup(app, &saved_settings)?;
 

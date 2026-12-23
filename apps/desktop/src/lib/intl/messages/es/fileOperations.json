@@ -151,9 +151,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {archivo} many {archivos} other {archivos}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {carpeta} many {carpetas} other {carpetas}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Ahora está} many {Ahora están} other {Ahora están}} en “{archiveName}”.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Este elemento es un enlace. Solo se eliminará el enlace, no aquello a lo que apunta.} other {Este elemento es un enlace simbólico. Solo se eliminará el enlace, no su destino.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -344,6 +352,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Mover al archivo comprimido",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la Papelera de reciclaje.} other {Cuando el archivo comprimido esté escrito y comprobado, los originales se moverán a la papelera.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Cuando el archivo comprimido esté escrito y comprobado, Cmdr te preguntará antes de eliminar los originales para siempre.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Proteger con contraseña",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -432,9 +452,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "El teléfono o servidor que contiene estos archivos ya no está conectado, así que Cmdr no puede copiar nada de ahí.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que Cmdr no puede copiar nada de ahí.} other {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que Cmdr no puede copiar nada de ahí.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "No hemos podido comprobar qué hay ya en el destino. Te preguntaremos por cada coincidencia.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -620,6 +640,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Verificando antes de editar el archivo comprimido…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Contando elementos para eliminar…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -675,6 +699,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Eliminando lo creado} one {Eliminando el archivo creado} many {Eliminando los {countText} archivos creados} other {Eliminando los {countText} archivos creados}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Comprobando que los originales siguen en su sitio…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Restaurando las etiquetas anteriores} one {Restaurando las etiquetas anteriores de {countText} archivo} many {Restaurando las etiquetas anteriores de {countText} archivos} other {Restaurando las etiquetas anteriores de {countText} archivos}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -944,6 +972,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Mismo contenido, etiquetas diferentes",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Mismo contenido, metadatos diferentes",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Contenido diferente",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1202,6 +1238,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Los originales se han quedado donde estaban: {count, plural, one {{countText} elemento no se ha podido guardar en el archivo comprimido.} many {{countText} elementos no se han podido guardar en el archivo comprimido.} other {{countText} elementos no se han podido guardar en el archivo comprimido.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Los originales se han quedado donde estaban: Cmdr no ha podido confirmar que el archivo comprimido esté a salvo en la unidad.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "En segundo plano",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1350,6 +1394,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Estos elementos se han quedado donde están:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Para volver a intentarlo más tarde, revierte esta operación desde el registro de operaciones.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr ha conservado el original de “{path}” en “{keptAt}”.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1401,6 +1453,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} elemento se ha quedado donde está: tiene un bloqueo que Cmdr no puede quitar.} many {{countText} elementos se han quedado donde están: tienen un bloqueo que Cmdr no puede quitar.} other {{countText} elementos se han quedado donde están: tienen un bloqueo que Cmdr no puede quitar.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} se ha quedado donde está: está en uso, quizá por otra app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} elemento se ha quedado donde está: está en uso, quizá por otra app.} many {{countText} elementos se han quedado donde están: están en uso, quizá por otra app.} other {{countText} elementos se han quedado donde están: están en uso, quizá por otra app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr no ha podido eliminar {name}, una copia parcial que se ha quedado en el destino. Puedes borrarla sin problema, y Cmdr lo volverá a intentar la próxima vez que se conecte a ese sitio.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1613,6 +1673,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {En el destino, {countText} nombre no funcionará en Windows ni en Linux: “{example}”} other {En el destino, {countText} nombre no funcionará en Windows: “{example}”}}} many {{alsoLinux, select, yes {En el destino, {countText} nombres no funcionarán en Windows ni en Linux, como “{example}”} other {En el destino, {countText} nombres no funcionarán en Windows, como “{example}”}}} other {{alsoLinux, select, yes {En el destino, {countText} nombres no funcionarán en Windows ni en Linux, como “{example}”} other {En el destino, {countText} nombres no funcionarán en Windows, como “{example}”}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Esta unidad no puede guardar los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos), como en “{example}”. Al mover, se pierden.} other {Esta unidad no puede guardar los datos adicionales que algunas apps guardan junto a los archivos (flujos de datos alternativos), como en “{example}”. Las copias no los tendrán.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Archivos de esta operación",
   "@fileOperations.transferTree.treeLabel": {

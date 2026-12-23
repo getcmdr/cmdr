@@ -33,7 +33,7 @@ use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::mkdir_all::{self, LeadsTo, MakesDirectories};
 use cmdr_fs::volume::patching::{PatchSource, patch_created, patch_deleted, patch_renamed};
 use cmdr_fs::volume::scan_walk::Walking;
-use cmdr_fs::volume::{DirectoryCreation, VolumeError};
+use cmdr_fs::volume::{DirectoryCreation, VolumeError, VolumeId};
 use log::debug;
 
 use super::NfsVolume;
@@ -354,7 +354,7 @@ impl MakesDirectories for NfsVolume {
 }
 
 impl PatchSource for NfsVolume {
-    fn patch_volume_id(&self) -> &str {
+    fn patch_volume_id(&self) -> &VolumeId {
         self.volume_id()
     }
 

@@ -170,9 +170,12 @@ pub(super) fn forget_volume_letters(store: &mut FavoritesStore, volume_ids: &[St
 /// the rest.
 pub(super) fn row_letters(store: &FavoritesStore) -> BTreeMap<String, String> {
     let favorites = store.favorites.iter().filter_map(|f| {
-        f.shortcut
-            .as_ref()
-            .map(|letter| (format!("{}{}", super::FAVORITE_ROW_PREFIX, f.id), letter.clone()))
+        f.shortcut.as_ref().map(|letter| {
+            (
+                cmdr_fs::volume::favorite_volume_id(&f.id).into_unswept(),
+                letter.clone(),
+            )
+        })
     });
     favorites
         .chain(

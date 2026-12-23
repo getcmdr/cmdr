@@ -7,6 +7,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::*;
 use crate::read::name::QuarantineReason;
+use crate::read::name_lists::{EUROPEAN, EUROPEAN_READ_AS_JAPANESE, JAPANESE, JAPANESE_READ_AS_LATIN, encoded};
 use crate::test_fixtures::{
     CAB_FILE1, CAB_FILE2, CAB_GCAB_README, CAB_QUANTUM_BLOCK, CAB_QUANTUM_TEXT, CAB_QUANTUM_ZEROS_LEN, CabFixtureFile,
     CabFixtureFolder, CabFixtureMethod, CabFixtureOptions, cab_archive, cab_fixture, cab_gcab_lines,
@@ -214,6 +215,156 @@ fn shift_jis_names_decode_whole_even_with_a_backslash_trail_byte() {
     // libarchive's expectation, `test_read_format_cab_filename.c`.
     assert_eq!(names(&index, ""), ["表だよ"]);
     assert_eq!(names(&index, "表だよ"), ["一覧表.txt", "漢字.txt"]);
+}
+
+/// An accented byte and the letter after it are often one clean Shift_JIS
+/// character, so each of these cabinets, all written by `lcab`, used to list its
+/// one name as Japanese, a letter short (#2215).
+#[tokio::test]
+async fn an_accented_name_alone_in_a_cabinet_never_reads_as_japanese() {
+    for (fixture, name, data) in [
+        ("lcab-bokmal", "bokmål.txt", "norsk\n"),
+        ("lcab-portugues", "português.txt", "lusofono\n"),
+        ("lcab-espanol", "español.txt", "hispano\n"),
+        ("lcab-ubersicht", "Übersicht.pdf", "deutsch\n"),
+    ] {
+        let (index, source) = index_of(cab_fixture(fixture)).expect("parses");
+        assert_eq!(names(&index, ""), [name], "{fixture}");
+        assert_eq!(
+            read_all(&index, source, name).await.expect("reads"),
+            data.as_bytes(),
+            "{fixture}"
+        );
+    }
+}
+
+fn as_text(files: Vec<(String, Vec<u8>)>) -> Vec<(String, String)> {
+    files
+        .into_iter()
+        .map(|(path, bytes)| (path, String::from_utf8(bytes).expect("UTF-8")))
+        .collect()
+}
+
+/// What an extract delivers when each file of a cabinet holds its own path, so one
+/// that reads another's bytes shows.
+fn holding_their_own_paths(paths: &[&str]) -> Vec<(String, String)> {
+    paths
+        .iter()
+        .map(|path| (path.to_string(), format!("{path}\n")))
+        .collect()
+}
+
+#[tokio::test]
+async fn a_russian_and_a_chinese_cabinet_list_and_extract_their_own_names() {
+    for (fixture, folder, files) in [
+        ("lcab-cp1251", "Документы", ["Привет.txt", "Фото.jpg", "Музыка.mp3"]),
+        ("lcab-gbk", "文件", ["照片.jpg", "文档.doc", "音乐.mp3"]),
+    ] {
+        let (index, source) = index_of(cab_fixture(fixture)).expect("parses");
+        let nested = format!("{folder}/{}", files[0]);
+        let mut paths: Vec<&str> = files.into_iter().chain([nested.as_str()]).collect();
+        paths.sort_unstable();
+
+        let mut extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+        extracted.sort();
+        assert_eq!(extracted, holding_their_own_paths(&paths), "{fixture}");
+        assert_eq!(names(&index, folder), [files[0]], "{fixture}");
+    }
+}
+
+/// gcab sets the UTF-8 flag on every name outside ASCII and writes its bytes as they
+/// are, so the flag alone made `bokm\xE5l.txt` and `bokm\xF8l.txt` one row.
+#[tokio::test]
+async fn a_name_flagged_utf8_that_isnt_reads_in_the_cabinets_code_page() {
+    let (index, source) = index_of(cab_fixture("gcab-latin1-flagged")).expect("parses");
+    let extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+    assert_eq!(
+        extracted,
+        holding_their_own_paths(&["bokmål.txt", "bokmøl.txt", "español.txt"])
+    );
+}
+
+/// Two files whose names decode alike: neither may vanish from an extract.
+#[tokio::test]
+async fn a_name_that_decodes_to_a_flagged_one_keeps_a_row_of_its_own() {
+    let cab = cab_archive(
+        &one_folder(
+            CabFixtureMethod::Stored,
+            vec![
+                CabFixtureFile {
+                    name: b"caf\xE9.txt",
+                    ..CabFixtureFile::new("", b"code page")
+                },
+                CabFixtureFile {
+                    attributes: 0xA0,
+                    ..CabFixtureFile::new("café.txt", b"flagged")
+                },
+            ],
+        ),
+        &CabFixtureOptions::default(),
+    );
+    let (index, source) = index_of(&cab).expect("parses");
+    let extracted = as_text(extract_all(&index, source, "").await.expect("extracts"));
+    assert_eq!(
+        extracted,
+        [("café (1).txt", "code page"), ("café.txt", "flagged")].map(|(name, data)| (name.into(), data.into()))
+    );
+}
+
+/// A name whose flag is wrong has no say in how the files without the flag read.
+#[test]
+fn a_wrong_utf8_flag_leaves_the_other_names_as_they_were() {
+    let file = |name, attributes| CabFixtureFile {
+        name,
+        attributes,
+        ..CabFixtureFile::new("", b"")
+    };
+    let cab = cab_archive(
+        &one_folder(
+            CabFixtureMethod::Stored,
+            vec![
+                file(b"bokm\xE5l.txt", 0xA0),
+                file("løfte.txt".as_bytes(), 0xA0),
+                file("žába.txt".as_bytes(), 0x20),
+            ],
+        ),
+        &CabFixtureOptions::default(),
+    );
+    let (index, _) = index_of(&cab).expect("parses");
+    assert_eq!(names(&index, ""), ["bokmål.txt", "løfte.txt", "žába.txt"]);
+}
+
+/// How `name`, encoded in `encoding`, lists when it's alone in a cabinet.
+fn listed_alone(name: &str, encoding: &'static encoding_rs::Encoding) -> String {
+    let bytes = encoded(name, encoding);
+    let file = CabFixtureFile {
+        name: &bytes,
+        ..CabFixtureFile::new("", b"")
+    };
+    let cab = cab_archive(
+        &[CabFixtureFolder {
+            method: CabFixtureMethod::Stored,
+            files: vec![file],
+        }],
+        &CabFixtureOptions::default(),
+    );
+    let (index, _) = index_of(&cab).expect("parses");
+    names(&index, "").concat()
+}
+
+#[test]
+fn european_and_japanese_names_each_alone_read_right_but_for_the_known_ones() {
+    for (list, encoding, misread) in [
+        (EUROPEAN, encoding_rs::WINDOWS_1252, EUROPEAN_READ_AS_JAPANESE),
+        (JAPANESE, encoding_rs::SHIFT_JIS, JAPANESE_READ_AS_LATIN),
+    ] {
+        let wrong: Vec<&str> = list
+            .iter()
+            .copied()
+            .filter(|name| listed_alone(name, encoding) != *name)
+            .collect();
+        assert_eq!(wrong, misread, "{}", encoding.name());
+    }
 }
 
 #[test]

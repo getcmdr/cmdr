@@ -57,27 +57,32 @@ fn bin_of(path: impl Iterator<Item = u16>) -> Option<DriveBin> {
     }
     let guid = volume_guid(&root)?;
     let settings = format!(r"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\{guid}");
-    if dword(HKEY_CURRENT_USER, &settings, "NukeOnDelete") == Some(1) || policy("NoRecycleFiles") == Some(1) {
+    if dword(HKEY_CURRENT_USER, &settings, "NukeOnDelete") == Some(1) || policies("NoRecycleFiles").any(|off| off == 1)
+    {
         return None;
     }
     Some(DriveBin { root, settings })
 }
 
 impl DriveBin {
-    /// The bin's size limit: Explorer's per-drive `MaxCapacity` (MB), a policy's percentage of
-    /// the drive, whichever is smaller; with neither written yet, 5% of the drive, at or below
-    /// what Windows starts a drive's bin at. `None` when the drive's size can't be read.
+    /// The bin's size limit ([`strictest_limit`]), or `None` when the drive's size can't be read.
     pub fn limit_bytes(&self) -> Option<u64> {
-        const MIB: u64 = 1 << 20;
         let total = drive_bytes(&self.root)?;
-        let from_setting = dword(HKEY_CURRENT_USER, &self.settings, "MaxCapacity").map(|mb| u64::from(mb) * MIB);
-        let from_policy = policy("RecycleBinSize").map(|percent| total / 100 * u64::from(percent.min(100)));
-        match (from_setting, from_policy) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (Some(a), None) | (None, Some(a)) => Some(a),
-            (None, None) => Some(total / 20),
-        }
+        let max_capacity = dword(HKEY_CURRENT_USER, &self.settings, "MaxCapacity");
+        Some(strictest_limit(total, max_capacity, policies("RecycleBinSize")))
     }
+}
+
+/// The smallest limit set on the bin of a drive of `total` bytes: Explorer's per-drive
+/// `MaxCapacity` (MB) and each policy's percentage of the drive. With none written yet, 5% of the
+/// drive, at or below what Windows starts a drive's bin at.
+fn strictest_limit(total: u64, max_capacity: Option<u32>, percents: impl Iterator<Item = u32>) -> u64 {
+    const MIB: u64 = 1 << 20;
+    percents
+        .map(|percent| total / 100 * u64::from(percent.min(100)))
+        .chain(max_capacity.map(|mb| u64::from(mb) * MIB))
+        .min()
+        .unwrap_or(total / 20)
 }
 
 /// The NUL-terminated root of the volume holding the path spelled `path` (`C:\`,
@@ -104,11 +109,14 @@ fn volume_root(path: impl Iterator<Item = u16>) -> Option<Vec<u16>> {
     Some(root)
 }
 
-/// A Recycle Bin policy value (`NoRecycleFiles`, `RecycleBinSize`), the user's first, then
-/// the machine's.
-fn policy(value: &str) -> Option<u32> {
+/// A Recycle Bin policy (`NoRecycleFiles`, `RecycleBinSize`) wherever it's set: the user's value,
+/// the machine's, or both. ❗ Callers take the strictest: where the two differ Windows goes by the
+/// machine's, and a looser reading would let the Shell delete a file for good.
+fn policies(value: &str) -> impl Iterator<Item = u32> {
     const POLICIES: &str = r"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer";
-    dword(HKEY_CURRENT_USER, POLICIES, value).or_else(|| dword(HKEY_LOCAL_MACHINE, POLICIES, value))
+    [HKEY_CURRENT_USER, HKEY_LOCAL_MACHINE]
+        .into_iter()
+        .filter_map(move |hive| dword(hive, POLICIES, value))
 }
 
 /// The `{GUID}` of the volume at `root`, as the bin's settings key names it.

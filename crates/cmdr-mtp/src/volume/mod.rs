@@ -69,7 +69,7 @@ pub use streams::volume_read_stream_to_chunk_stream;
 use crate::connection::MtpConnectionManager;
 use crate::connection::storage_path::{storage_path, storage_url, url_of};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, Namer, PathFlavor};
-use cmdr_fs::volume::VolumeError;
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use std::borrow::Cow;
 use std::sync::Arc;
 
@@ -91,7 +91,7 @@ pub struct MtpVolume {
     /// The storage's URL, `mtp://{device_id}/{storage_id}`: this volume's root.
     root: AppPathBuf,
     /// Volume ID for listing cache lookups (format: "{device_id}:{storage_id}").
-    volume_id: String,
+    volume_id: VolumeId,
 }
 
 impl MtpVolume {
@@ -103,7 +103,7 @@ impl MtpVolume {
     /// * `storage_id` - The storage ID within the device
     /// * `name` - Display name for the storage (for example, "Internal shared storage")
     pub fn new(manager: Arc<MtpConnectionManager>, device_id: &str, storage_id: u32, name: &str) -> Self {
-        let volume_id = format!("{}:{}", device_id, storage_id);
+        let volume_id = cmdr_fs::volume::mtp_ids::mtp_volume_id(device_id, storage_id);
         Self {
             name: name.to_string(),
             manager,

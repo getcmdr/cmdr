@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "A Cmdr ezt egy olyan név miatt hagyta ki, amelyet a célhely nem tud tárolni.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "A Cmdr ezt egy olyan szimbolikus link vagy speciális fájl miatt hagyta ki, amelynek nincs átmásolható tartalma.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "A Cmdr ezt egy törött szimbolikus link miatt hagyta ki.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Ez már úgy volt, ahogy korábban.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Az eredeti már nincs meg, ezért a Cmdr megtartotta ezt a másolatot, ahelyett hogy törölné az egyetlen megmaradt példányt.",
+  "operationLog.skipReason.originalGone": "Az eredeti már nincs meg, vagy megváltozott a másolás óta. Lehet, hogy ez az egyetlen megmaradt példány, ezért a Cmdr megtartotta.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Ez az elem már nincs meg, vagy megváltozott, mióta a Cmdr ebbe az archívumba tömörítette: {path}. Lehet, hogy ebben az archívumban van az egyetlen másolat, ezért a Cmdr megtartotta.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Ez úgy van zárolva, hogy csak rendszergazda távolíthatja el, ezért a Cmdr nem nyúlt hozzá.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Ez használatban volt, talán egy másik app használta, ezért a Cmdr nem nyúlt hozzá.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "A Cmdr a műveletnaplóból nem tudta pontosan megállapítani, hol van ez az elem, ezért nem nyúlt hozzá.",
   "@operationLog.skipReason.unreadablePath": {
@@ -367,6 +383,14 @@
   "operationLog.rollback.partiallyRolledBack": "Részben visszagörgetve",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Semmi sincs visszagörgetve",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "A Cmdr mindent kihagyott, amiben nem volt biztos, így semmi sem lett visszagörgetve. Az újabb visszagörgetéshez még egy kör kell, és amiben a Cmdr továbbra sem biztos, azt megint kihagyja.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "A Cmdr visszagörgette, amit tudott, a többit pedig úgy hagyta, ahogy volt. A többi visszagörgetéséhez még egy kör kell, és amiben a Cmdr továbbra sem biztos, azt megint kihagyja.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

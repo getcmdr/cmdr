@@ -582,6 +582,8 @@ struct Journaled {
     root: std::path::PathBuf,
     archive: std::path::PathBuf,
     id: String,
+    /// Declared after `engine`, so the log's database goes once the engine is gone.
+    _log: cmdr_operations::testing::TestOperationLog,
     _dir: tempfile::TempDir,
 }
 
@@ -592,7 +594,7 @@ async fn journaled_extract(name: &str, bytes: &[u8], format: ArchiveFormat, pers
     use cmdr_operations::host::OperationEventSink;
     use cmdr_operations::testing::{CollectorEventSink, TestOperationLog, TestOperations};
 
-    let log = Box::leak(Box::new(TestOperationLog::opened("extract-rollback")));
+    let log = TestOperationLog::opened("extract-rollback");
     let sink = Arc::new(CollectorEventSink::new());
     let gate = Arc::new(crate::write::host_tests::FsGate::default());
     let (factory_sink, hook) = (
@@ -667,6 +669,7 @@ async fn journaled_extract(name: &str, bytes: &[u8], format: ArchiveFormat, pers
         root,
         archive,
         id,
+        _log: log,
         _dir: dir,
     }
 }

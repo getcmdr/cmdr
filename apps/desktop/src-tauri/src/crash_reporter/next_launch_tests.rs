@@ -138,8 +138,8 @@ fn a_signal_crash_with_no_os_report_says_where_it_faulted_from_its_own_record() 
     let raw = dir.path().join(super::RAW_CRASH_FILE_NAME);
     let file = std::fs::File::create(&raw).expect("create the record");
     std::io::Write::write_all(&mut &file, &super::platform::sample_raw_crash()).expect("write");
-    // Far from any real `.ips` this machine wrote, so none matches: a crashing test (the real
-    // segfault in `tests.rs`) leaves one for this very binary moments ago.
+    // Far from any real `.ips` this machine wrote, so none matches: a test binary that really
+    // crashed moments ago would leave one under this very name.
     file.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs(1_000_000_000))
         .expect("age it");
     drop(file);

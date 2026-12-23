@@ -18,6 +18,7 @@
 //! ❌ not its identity, so changing one keeps the id, the tabs, and the
 //! favorites.
 
+use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
@@ -94,12 +95,12 @@ impl KnownNfsPlace {
     }
 
     /// The volume id this place registers under (`NfsConnectionParams::volume_id`).
-    pub fn volume_id(&self) -> String {
+    pub fn volume_id(&self) -> VolumeId {
         self.params().volume_id()
     }
 
     /// The id of the server this place belongs to ([`server_id`]).
-    pub fn server_id(&self) -> String {
+    pub fn server_id(&self) -> VolumeId {
         server_id(&self.server())
     }
 
@@ -137,7 +138,7 @@ pub struct KnownNfsServer {
 }
 
 impl KnownNfsServer {
-    fn id(&self) -> String {
+    fn id(&self) -> VolumeId {
         server_id(&NfsServer::new(&self.host, self.port))
     }
 }
@@ -146,7 +147,7 @@ impl KnownNfsServer {
 /// folds the host and the port exactly the way every place id under it does,
 /// whether or not that export is saved. The S3 store's account id, for the same
 /// reason.
-pub fn server_id(server: &NfsServer) -> String {
+pub fn server_id(server: &NfsServer) -> VolumeId {
     cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), "/")
 }
 
@@ -202,7 +203,7 @@ pub fn all() -> Vec<KnownNfsPlace> {
 
 /// The entry whose place id is `volume_id`.
 pub fn find(volume_id: &str) -> Option<KnownNfsPlace> {
-    all().into_iter().find(|entry| entry.volume_id() == volume_id)
+    all().into_iter().find(|entry| entry.volume_id().as_str() == volume_id)
 }
 
 /// The saved place an OS mount of `mounted` reaches: the one whose place id its
@@ -216,11 +217,7 @@ pub fn find(volume_id: &str) -> Option<KnownNfsPlace> {
 /// miss only opens the add sheet.
 pub fn saved_place_for_mount(mounted: &cmdr_fs::volume::friendly_error::NfsMountSource) -> Option<KnownNfsPlace> {
     let server = NfsServer::new(&mounted.host, None);
-    find(&cmdr_fs::volume::nfs_volume_id(
-        &server.host,
-        server.identity_port(),
-        &mounted.export,
-    ))
+    find(cmdr_fs::volume::nfs_volume_id(&server.host, server.identity_port(), &mounted.export).as_str())
 }
 
 /// The name a person gave the server `place` is on, or empty when nobody did.
@@ -321,7 +318,7 @@ fn update(volume_id: &str, change: impl FnOnce(&mut KnownNfsPlace)) -> bool {
         match store
             .known_nfs_places
             .iter_mut()
-            .find(|entry| entry.volume_id() == volume_id)
+            .find(|entry| entry.volume_id().as_str() == volume_id)
         {
             Some(entry) => {
                 change(entry);
@@ -353,8 +350,10 @@ pub fn forget(volume_id: &str) -> bool {
     let removed = {
         let mut store = known().lock_ignore_poison();
         let before = store.known_nfs_places.len();
-        store.known_nfs_places.retain(|entry| entry.volume_id() != volume_id);
-        let still_saved: std::collections::HashSet<String> =
+        store
+            .known_nfs_places
+            .retain(|entry| entry.volume_id().as_str() != volume_id);
+        let still_saved: std::collections::HashSet<VolumeId> =
             store.known_nfs_places.iter().map(KnownNfsPlace::server_id).collect();
         store
             .known_nfs_servers

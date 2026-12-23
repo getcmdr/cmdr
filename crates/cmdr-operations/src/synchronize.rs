@@ -19,6 +19,7 @@
 //! - `parts.rs`: each kind of work as an operation of its own in the journal,
 //!   which is what keeps undo's eligibility rules unchanged.
 //! - `part_sink.rs`: the sink a part's driver speaks into.
+//! - `tally.rs`: what the finished run counted, its skips per reason included.
 //!
 //! DETAILS § "Synchronize" holds the decisions and their why.
 
@@ -33,6 +34,7 @@ mod parts;
 mod retry;
 mod run;
 mod start;
+mod tally;
 
 /// One of the two folders a run synchronizes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -198,8 +200,16 @@ fn volume_id_of(run: &SyncRun, side: SyncSide) -> &str {
     }
 }
 
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod broken_link_tests;
 #[cfg(test)]
 mod control_tests;
+#[cfg(test)]
+mod real_fat_tests;
+#[cfg(test)]
+mod refused_by_rules_tests;
+#[cfg(test)]
+mod refused_folder_tests;
 #[cfg(test)]
 mod test_support;
 #[cfg(test)]

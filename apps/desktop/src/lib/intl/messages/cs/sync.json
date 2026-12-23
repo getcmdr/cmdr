@@ -527,7 +527,7 @@
   },
   "sync.guard.tooManyRemovals": "Tímto by se {side, select, left {vlevo} other {vpravo}} smazalo {removingText} z {totalText} porovnaných položek, víc než limit {limitText} %. Změňte plán, nebo zvyšte limit v Nastavení.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Levá} other {Pravá}} složka je prázdná, takže zrcadlení z ní by smazalo všechno na druhé straně. Zkontrolujte, že je připojený správný disk.",
   "@sync.guard.emptySideWouldMirror": {

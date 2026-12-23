@@ -31,9 +31,9 @@ use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
 use super::name::{QuarantineReason, SanitizedName, sanitize_entry_name};
-use super::raw::{MAX_TREE_NODES, RawEntry};
+use super::raw::{PathBudget, RawEntry, TreeLimits, held_name};
 use super::reader::ArchiveEntryReader;
-use super::sidecars::{self, EntryRole, HeldXattrs, LazySidecar, MAX_HELD_XATTR_BYTES, SidecarLayout};
+use super::sidecars::{self, EntryRole, HeldXattrs, LazySidecar, SidecarLayout};
 use super::source::ArchiveByteSource;
 use crate::apple_double;
 
@@ -72,18 +72,46 @@ pub struct ArchiveNode {
     pub mode: Option<u32>,
 }
 
-impl ArchiveNode {
-    fn root() -> Self {
+/// What the tree holds for one node. Its path is the map key and its name the
+/// path's last part, so a path is stored once however many places name it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct NodeFacts {
+    is_dir: bool,
+    is_symlink: bool,
+    size: Option<u64>,
+    compressed_size: Option<u64>,
+    modified: Option<i64>,
+    encrypted: bool,
+    mode: Option<u32>,
+}
+
+impl NodeFacts {
+    /// A directory dated `modified` (`None` for one only implied by a deeper
+    /// entry's path). Nothing recorded a mode for a synthesized one.
+    fn dir(modified: Option<i64>) -> Self {
         Self {
-            name: String::new(),
-            path: String::new(),
             is_dir: true,
             is_symlink: false,
             size: None,
             compressed_size: None,
-            modified: None,
+            modified,
             encrypted: false,
             mode: None,
+        }
+    }
+
+    /// The node as callers see it, at `path`.
+    fn at(&self, path: &str) -> ArchiveNode {
+        ArchiveNode {
+            name: leaf_name(path).to_string(),
+            path: path.to_string(),
+            is_dir: self.is_dir,
+            is_symlink: self.is_symlink,
+            size: self.size,
+            compressed_size: self.compressed_size,
+            modified: self.modified,
+            encrypted: self.encrypted,
+            mode: self.mode,
         }
     }
 }
@@ -94,14 +122,8 @@ impl ArchiveNode {
 #[derive(Debug, Clone)]
 struct NodeSeed {
     /// Sanitized inner path: non-empty, no leading/trailing slash, no `..`.
-    path: String,
-    is_dir: bool,
-    is_symlink: bool,
-    size: Option<u64>,
-    compressed_size: Option<u64>,
-    modified: Option<i64>,
-    encrypted: bool,
-    mode: Option<u32>,
+    path: Arc<str>,
+    facts: NodeFacts,
 }
 
 /// Where a file comes in a one-pass extract's decode, comparable only within
@@ -114,7 +136,7 @@ pub(crate) struct StreamPosition(u64, u64);
 /// dispatches. The zip store IS the rc-zip entry map; tar and 7z carry their own
 /// location/metadata handles plus the format state their reader needs.
 pub(super) enum EntryStore {
-    Zip(HashMap<String, super::zip::ZipHandle>),
+    Zip(HashMap<Arc<str>, super::zip::ZipHandle>),
     Tar(super::tar::TarStore),
     SevenZ(super::sevenz::SevenZStore),
     Compressed(super::compressed::CompressedStore),
@@ -228,13 +250,13 @@ impl EntryStore {
 /// The output of the shared tree builder plus the pruned per-format handle map,
 /// before it's wrapped into an [`ArchiveIndex`] with a concrete [`EntryStore`].
 pub(super) struct BuiltIndex<H> {
-    nodes: HashMap<String, ArchiveNode>,
-    children: HashMap<String, Vec<String>>,
+    nodes: HashMap<Arc<str>, NodeFacts>,
+    children: HashMap<Arc<str>, Vec<Arc<str>>>,
     quarantined: Vec<(String, QuarantineReason)>,
     has_encrypted: bool,
     /// Read handles for the entries that ended up as real file nodes, plus each
     /// lazy sidecar's (keyed by the sidecar's own path, which no node has).
-    files: HashMap<String, H>,
+    files: HashMap<Arc<str>, H>,
     held_xattrs: HashMap<String, Vec<Xattr>>,
     lazy_sidecars: HashMap<String, LazySidecar>,
 }
@@ -242,7 +264,7 @@ pub(super) struct BuiltIndex<H> {
 impl<H> BuiltIndex<H> {
     /// Wraps the built tree into an [`ArchiveIndex`], turning the handle map into
     /// a concrete [`EntryStore`] via `wrap`.
-    pub(super) fn into_index(self, wrap: impl FnOnce(HashMap<String, H>) -> EntryStore) -> ArchiveIndex {
+    pub(super) fn into_index(self, wrap: impl FnOnce(HashMap<Arc<str>, H>) -> EntryStore) -> ArchiveIndex {
         ArchiveIndex {
             nodes: self.nodes,
             children: self.children,
@@ -260,11 +282,12 @@ impl<H> BuiltIndex<H> {
 /// read handles live behind [`EntryStore`]. Cheap to share (`Arc`) and immutable
 /// once built.
 pub struct ArchiveIndex {
-    /// Every node (files and directories, including the root) by inner path.
-    nodes: HashMap<String, ArchiveNode>,
+    /// Every node (files and directories, including the root) by inner path. Each
+    /// path is one shared string, here, in `children`, and in the store.
+    nodes: HashMap<Arc<str>, NodeFacts>,
     /// Directory path -> its children's inner paths, pre-sorted (directories
     /// first, then case-insensitive by name).
-    children: HashMap<String, Vec<String>>,
+    children: HashMap<Arc<str>, Vec<Arc<str>>>,
     /// Raw names dropped by the sanitizer, with the reason. Kept for diagnostics
     /// and tests (a hostile `../evil` never reaches the tree, but we record it).
     quarantined: Vec<(String, QuarantineReason)>,
@@ -388,14 +411,19 @@ impl ArchiveIndex {
             Some(paths) => paths,
             None => return Some(Vec::new()),
         };
-        Some(child_paths.iter().filter_map(|p| self.nodes.get(p).cloned()).collect())
+        Some(
+            child_paths
+                .iter()
+                .filter_map(|path| Some(self.nodes.get(path)?.at(path)))
+                .collect(),
+        )
     }
 
     /// Metadata for the node at `inner_path` (a file or a directory), or `None`
     /// if nothing exists there. The archive root (`""`) is a directory node.
     pub fn get(&self, inner_path: &str) -> Option<ArchiveNode> {
         let key = normalize_lookup(inner_path);
-        self.nodes.get(key).cloned()
+        self.nodes.get(key).map(|node| node.at(key))
     }
 
     /// Whether `inner_path` exists in the archive.
@@ -549,11 +577,11 @@ impl ArchiveIndex {
 
     /// Every FILE node at or under `root` (a file root is just itself), with its
     /// inner path. Directories carry no bytes, so they're never yielded.
-    fn files_under<'a>(&'a self, root: &'a str) -> impl Iterator<Item = (&'a str, &'a ArchiveNode)> + 'a {
+    fn files_under<'a>(&'a self, root: &'a str) -> impl Iterator<Item = (&'a str, &'a NodeFacts)> + 'a {
         let mut pending: Vec<&'a str> = Vec::new();
-        let mut files: Vec<(&'a str, &'a ArchiveNode)> = Vec::new();
+        let mut files: Vec<(&'a str, &'a NodeFacts)> = Vec::new();
         match self.nodes.get_key_value(root) {
-            Some((path, node)) if !node.is_dir => files.push((path.as_str(), node)),
+            Some((path, node)) if !node.is_dir => files.push((&**path, node)),
             Some(_) => pending.push(root),
             None => {}
         }
@@ -565,8 +593,8 @@ impl ArchiveIndex {
                 let dir = pending.pop()?;
                 for child in self.children.get(dir).into_iter().flatten() {
                     match self.nodes.get(child) {
-                        Some(node) if node.is_dir => pending.push(child.as_str()),
-                        Some(node) => files.push((child.as_str(), node)),
+                        Some(node) if node.is_dir => pending.push(&**child),
+                        Some(node) => files.push((&**child, node)),
                         None => {}
                     }
                 }
@@ -610,6 +638,31 @@ impl ArchiveIndex {
         xattrs
     }
 
+    /// The names of the xattrs the archive carries for the item at `inner_path`, or `None` when
+    /// its sidecar couldn't be read whole: [`item_xattrs`](Self::item_xattrs) for a caller about
+    /// to delete the item, which mustn't take "couldn't read" for "none".
+    pub(crate) async fn item_xattr_names(
+        &self,
+        inner_path: &str,
+        source: Arc<dyn ArchiveByteSource>,
+        password: Option<&str>,
+        runtime: &Runtime,
+    ) -> Option<Vec<String>> {
+        let key = normalize_lookup(inner_path);
+        let mut xattrs = self.held_xattrs.get(key).cloned().unwrap_or_default();
+        if let Some(sidecar) = self.lazy_sidecars.get(key) {
+            let bytes = self.read_sidecar(sidecar, source, password, runtime).await?;
+            xattrs.extend(apple_double::parse_known(&bytes)?);
+        }
+        Some(
+            xattrs
+                .into_iter()
+                .filter(|xattr| apple_double::would_be_missed(&xattr.name.to_string_lossy(), &xattr.value))
+                .map(|xattr| xattr.name.to_string_lossy().into_owned())
+                .collect(),
+        )
+    }
+
     /// `sidecar`'s bytes, or `None` (logged) when it can't be read whole within
     /// the cap. The claimed size is checked BEFORE the entry opens, so an
     /// oversized sidecar never starts a decode.
@@ -629,7 +682,7 @@ impl ArchiveIndex {
         {
             Ok(reader) => reader,
             Err(e) => {
-                log::debug!(target: "archive", "Couldn't open the sidecar {}: {e}", LogPrivate::file_path(&sidecar.key), e = LogError(&e));
+                log::debug!(target: "archive", "Couldn't open the sidecar {}: {e}", LogPrivate::file_path(&*sidecar.key), e = LogError(&e));
                 return None;
             }
         };
@@ -692,7 +745,7 @@ impl ArchiveIndex {
 
     /// The one-pass member for the file `node` at `path`, of exact length `size`:
     /// its tree size (so it matches the copy scan totals), date, mode, and xattrs.
-    fn member(&self, path: &str, node: &ArchiveNode, size: u64) -> SubtreeMember {
+    fn member(&self, path: &str, node: &NodeFacts, size: u64) -> SubtreeMember {
         SubtreeMember {
             inner_path: path.to_string(),
             size,
@@ -725,30 +778,43 @@ pub(super) fn build_index<H>(
     entries: Vec<(RawEntry, H)>,
     layout: SidecarLayout,
 ) -> Result<BuiltIndex<H>, ArchiveError> {
+    build_index_within(entries, layout, TreeLimits::READER)
+}
+
+/// [`build_index`] under `limits`: a parse's own, or a check's (`fits.rs`).
+pub(super) fn build_index_within<H>(
+    entries: Vec<(RawEntry, H)>,
+    layout: SidecarLayout,
+    limits: TreeLimits,
+) -> Result<BuiltIndex<H>, ArchiveError> {
     let mut quarantined: Vec<(String, QuarantineReason)> = Vec::new();
     let mut has_encrypted = false;
 
     // Pass 1: sanitize every name once and say what it is.
-    let mut accepted: Vec<(String, EntryRole, RawEntry, H)> = Vec::with_capacity(entries.len());
-    for (raw, handle) in entries {
+    let mut names = PathBudget::new(limits.path_bytes);
+    let mut accepted: Vec<(Arc<str>, EntryRole, RawEntry, H)> = Vec::with_capacity(entries.len());
+    for (mut raw, handle) in entries {
         has_encrypted |= raw.encrypted;
-        match sanitize_entry_name(&raw.name) {
-            SanitizedName::Quarantined(reason) => quarantined.push((raw.name, reason)),
+        // Taken, so the raw name goes once it's sanitized.
+        let name = std::mem::take(&mut raw.name);
+        names.take(name.len())?;
+        match sanitize_entry_name(&name) {
+            SanitizedName::Quarantined(reason) => quarantined.push((held_name(&name).to_string(), reason)),
             SanitizedName::Accepted(path) => {
                 let role = sidecars::entry_role(&path, &raw, layout);
-                accepted.push((path, role, raw, handle));
+                accepted.push((Arc::from(path), role, raw, handle));
             }
         }
     }
 
     // A `._name` pairs only when `name` is there; otherwise it's the only copy
     // of what it holds.
-    let present = sidecars::present_siblings(accepted.iter().map(|(path, role, _, _)| (path.as_str(), role)));
+    let present = sidecars::present_siblings(accepted.iter().map(|(path, role, _, _)| (&**path, role)));
 
     // Pass 2, in archive order: the tree's collisions are first-writer-wins.
     let mut seeds: Vec<NodeSeed> = Vec::with_capacity(accepted.len());
-    let mut files: HashMap<String, H> = HashMap::new();
-    let mut sidecar_handles: HashMap<String, H> = HashMap::new();
+    let mut files: HashMap<Arc<str>, H> = HashMap::new();
+    let mut sidecar_handles: HashMap<Arc<str>, H> = HashMap::new();
     let mut lazy_sidecars: HashMap<String, LazySidecar> = HashMap::new();
     let mut held = HeldXattrs::default();
     for (path, role, raw, handle) in accepted {
@@ -765,26 +831,28 @@ pub(super) fn build_index<H>(
                 sidecar_handles.insert(path, handle);
             }
             EntryRole::MacosxOther => {}
-            EntryRole::SiblingCandidate(target) if present.contains(&target) => match raw.sidecar_bytes {
-                Some(bytes) => held.add(&target, apple_double::parse(&bytes)),
+            EntryRole::SiblingCandidate(target) if present.contains(&target) => match raw.sidecar_xattrs {
+                Some(xattrs) => held.add(&target, xattrs),
                 None => log::warn!(
                     target: "archive",
                     "Skipped the {}-byte sidecar {}: past the cap, so its item lands without its xattrs",
                     raw.size.unwrap_or(0),
-                    LogPrivate::file_path(&path)
+                    LogPrivate::file_path(&*path)
                 ),
             },
             EntryRole::Item | EntryRole::SiblingCandidate(_) => {
                 held.add(&path, raw.xattrs);
                 seeds.push(NodeSeed {
                     path: path.clone(),
-                    is_dir: raw.is_dir,
-                    is_symlink: raw.is_symlink,
-                    size: if raw.is_dir { None } else { raw.size },
-                    compressed_size: if raw.is_dir { None } else { Some(raw.compressed_size) },
-                    modified: raw.modified,
-                    encrypted: raw.encrypted,
-                    mode: raw.mode,
+                    facts: NodeFacts {
+                        is_dir: raw.is_dir,
+                        is_symlink: raw.is_symlink,
+                        size: if raw.is_dir { None } else { raw.size },
+                        compressed_size: if raw.is_dir { None } else { Some(raw.compressed_size) },
+                        modified: raw.modified,
+                        encrypted: raw.encrypted,
+                        mode: raw.mode,
+                    },
                 });
                 if !raw.is_dir {
                     // Later duplicate wins (some archives carry repeat names).
@@ -793,28 +861,21 @@ pub(super) fn build_index<H>(
             }
         }
     }
-    if held.dropped > 0 {
-        log::warn!(
-            target: "archive",
-            "Dropped {} xattrs past the {MAX_HELD_XATTR_BYTES}-byte cap; their items land without them",
-            held.dropped
-        );
-    }
 
-    let (nodes, children) = build_tree(seeds, MAX_TREE_NODES)?;
+    let (nodes, children) = build_tree(seeds, limits.nodes, PathBudget::new(limits.path_bytes))?;
     // A file the tree dropped (shadowed by a directory, or blocked by a file
     // ancestor) must not stay readable via `open_read`: keep a handle only for
     // paths that ended up as real file nodes.
     files.retain(|path, _| nodes.get(path).is_some_and(|node| !node.is_dir));
     // A sidecar matters only beside an item the tree holds.
-    lazy_sidecars.retain(|target, _| nodes.contains_key(target));
+    lazy_sidecars.retain(|target, _| nodes.contains_key(target.as_str()));
     for sidecar in lazy_sidecars.values() {
         if let Some(handle) = sidecar_handles.remove(&sidecar.key) {
             files.insert(sidecar.key.clone(), handle);
         }
     }
-    let mut held_xattrs = held.by_path;
-    held_xattrs.retain(|path, xattrs| !xattrs.is_empty() && nodes.contains_key(path));
+    let mut held_xattrs = held.into_by_path();
+    held_xattrs.retain(|path, _| nodes.contains_key(path.as_str()));
     Ok(BuiltIndex {
         nodes,
         children,
@@ -826,160 +887,135 @@ pub(super) fn build_index<H>(
     })
 }
 
+/// The built tree: every node by inner path (files and dirs, the root `""`
+/// included), plus each directory's child paths, pre-sorted directories-first
+/// then by case-insensitive name.
+type BuiltTree = (HashMap<Arc<str>, NodeFacts>, HashMap<Arc<str>, Vec<Arc<str>>>);
+
 /// Builds the directory tree from accepted entry seeds. Pure — no I/O — so the
 /// synthetic-dir logic (implied ancestors, explicit-vs-implied, collisions) is
-/// unit-tested directly.
-///
-/// Returns the node map (every path, files and dirs, including the root `""`)
-/// and the per-directory child lists, pre-sorted directories-first then by
-/// case-insensitive name.
-/// The built tree: every node by inner path, plus each directory's pre-sorted
-/// child-path list.
-type BuiltTree = (HashMap<String, ArchiveNode>, HashMap<String, Vec<String>>);
-
-fn build_tree(seeds: Vec<NodeSeed>, max_nodes: usize) -> Result<BuiltTree, ArchiveError> {
-    let mut nodes: HashMap<String, ArchiveNode> = HashMap::new();
-    let mut child_paths: HashMap<String, Vec<String>> = HashMap::new();
-    // Every path whose parent link is already recorded. A path has exactly one
-    // parent, so this global set prevents double-linking.
-    let mut linked: HashSet<String> = HashSet::new();
-
-    nodes.insert(String::new(), ArchiveNode::root());
+/// unit-tested directly. `TooManyItems` past `max_nodes` nodes, `PathsTooLong`
+/// past `paths`.
+fn build_tree(seeds: Vec<NodeSeed>, max_nodes: usize, mut paths: PathBudget) -> Result<BuiltTree, ArchiveError> {
+    let mut tree = Tree::default();
+    tree.nodes.insert(Arc::from(""), NodeFacts::dir(None));
 
     for seed in seeds {
+        let held = tree.path_bytes;
+        tree.place(seed);
+
+        // Backstops against the many-entries amplification axis: refuse an
+        // oversized tree rather than risk an OOM. One seed adds at most
+        // MAX_COMPONENT_DEPTH nodes, each path within MAX_ENTRY_PATH_BYTES, so we
+        // overshoot a cap by a bounded margin before catching it here.
+        if tree.nodes.len() > max_nodes {
+            return Err(ArchiveError::TooManyItems { max: max_nodes });
+        }
+        paths.take(tree.path_bytes - held)?;
+    }
+
+    tree.sort_children();
+    Ok((tree.nodes, tree.children))
+}
+
+/// A directory tree being built. Every path in it is one shared string.
+// DEFAULT-OK: an empty tree, which `build_tree` gives its root.
+#[derive(Default)]
+struct Tree {
+    nodes: HashMap<Arc<str>, NodeFacts>,
+    children: HashMap<Arc<str>, Vec<Arc<str>>>,
+    /// The length of every node's path, summed.
+    path_bytes: usize,
+}
+
+impl Tree {
+    /// Places one entry and the ancestors its path implies.
+    fn place(&mut self, seed: NodeSeed) {
         // Path collisions are resolved first-writer-wins. If an ancestor path is
         // already a FILE, this entry can't be placed under it — drop it rather
         // than leaving it as an unreachable orphan.
-        if !ensure_ancestors(&seed.path, &mut nodes, &mut child_paths, &mut linked) {
-            continue;
+        if !self.ensure_ancestors(&seed.path) {
+            return;
         }
-
-        if seed.is_dir {
+        if seed.facts.is_dir {
             // Create the dir, or upgrade an implied one with its real mtime. If a
             // file already holds this exact path, `upsert_dir` returns false and
             // the file wins — drop the dir entry.
-            upsert_dir(&seed.path, seed.modified, &mut nodes, &mut child_paths, &mut linked);
-        } else {
+            self.upsert_dir(&seed.path, seed.facts.modified);
+            return;
+        }
+        match self.nodes.get_mut(&seed.path) {
             // Yield to an existing directory at this path (the directory, with
-            // children, wins). Otherwise create the file node, or overwrite an
-            // earlier file of the same name (a later duplicate wins).
-            let occupied_by_dir = nodes.get(&seed.path).is_some_and(|n| n.is_dir);
-            if !occupied_by_dir {
-                let node = ArchiveNode {
-                    name: leaf_name(&seed.path).to_string(),
-                    path: seed.path.clone(),
-                    is_dir: false,
-                    is_symlink: seed.is_symlink,
-                    size: seed.size,
-                    compressed_size: seed.compressed_size,
-                    modified: seed.modified,
-                    encrypted: seed.encrypted,
-                    mode: seed.mode,
+            // children, wins).
+            Some(node) if node.is_dir => {}
+            // An earlier file of the same name: the later duplicate wins.
+            Some(node) => *node = seed.facts,
+            None => self.insert(seed.path, seed.facts),
+        }
+    }
+
+    /// Ensures every ancestor directory of `path` exists as a synthetic dir node,
+    /// shallowest-first, so a parent is always created before its child. Returns
+    /// `false` if an ancestor path is already occupied by a FILE (so `path` can't
+    /// be placed under it); the caller drops the entry.
+    fn ensure_ancestors(&mut self, path: &str) -> bool {
+        path.match_indices('/')
+            .all(|(end, _)| self.upsert_dir(&path[..end], None))
+    }
+
+    /// Inserts a directory node at `dir_path` (creating it if absent) and links it
+    /// into its parent. If it already exists as a synthetic dir and `modified` is
+    /// `Some` (an explicit entry), upgrades its timestamp. Returns `false` if a FILE
+    /// already holds this exact path (first-writer-wins: the file keeps it).
+    fn upsert_dir(&mut self, dir_path: &str, modified: Option<i64>) -> bool {
+        match self.nodes.get_mut(dir_path) {
+            Some(node) if node.is_dir => {
+                // Existing dir: let an explicit entry fill in the real mtime.
+                if node.modified.is_none() {
+                    node.modified = modified;
+                }
+                true
+            }
+            Some(_) => false, // a file already claimed this path
+            None => {
+                self.insert(Arc::from(dir_path), NodeFacts::dir(modified));
+                true
+            }
+        }
+    }
+
+    /// Adds a node at a path the tree doesn't hold yet, and links it into its
+    /// parent, whose node is already there.
+    fn insert(&mut self, path: Arc<str>, facts: NodeFacts) {
+        self.path_bytes += path.len();
+        let parent = parent_path(&path);
+        match self.children.get_mut(parent) {
+            Some(siblings) => siblings.push(Arc::clone(&path)),
+            None => {
+                let parent = match self.nodes.get_key_value(parent) {
+                    Some((shared, _)) => Arc::clone(shared),
+                    None => Arc::from(parent),
                 };
-                link_child(&seed.path, &mut child_paths, &mut linked);
-                nodes.insert(seed.path.clone(), node);
+                self.children.insert(parent, vec![Arc::clone(&path)]);
             }
         }
-
-        // Backstop against the many-entries amplification axis: refuse an
-        // oversized tree rather than risk an OOM. One seed adds at most
-        // MAX_COMPONENT_DEPTH nodes, so we overshoot the cap by a bounded margin
-        // before catching it here.
-        if nodes.len() > max_nodes {
-            return Err(ArchiveError::TooLarge(format!(
-                "directory tree exceeds the {max_nodes}-node limit"
-            )));
-        }
+        self.nodes.insert(path, facts);
     }
 
-    sort_children(&mut child_paths, &nodes);
-    Ok((nodes, child_paths))
-}
-
-/// Ensures every ancestor directory of `path` exists as a synthetic dir node,
-/// shallowest-first, so a parent is always created before its child. Returns
-/// `false` if an ancestor path is already occupied by a FILE (so `path` can't be
-/// placed under it); the caller drops the entry.
-fn ensure_ancestors(
-    path: &str,
-    nodes: &mut HashMap<String, ArchiveNode>,
-    child_paths: &mut HashMap<String, Vec<String>>,
-    linked: &mut HashSet<String>,
-) -> bool {
-    let parts: Vec<&str> = path.split('/').collect();
-    for depth in 1..parts.len() {
-        let dir_path = parts[..depth].join("/");
-        if !upsert_dir(&dir_path, None, nodes, child_paths, linked) {
-            return false;
+    /// Sorts every directory's children: directories first, then case-insensitive
+    /// by name. Deterministic output for a stable listing.
+    fn sort_children(&mut self) {
+        let nodes = &self.nodes;
+        for paths in self.children.values_mut() {
+            paths.sort_by(|a, b| {
+                let (na, nb) = (leaf_name(a), leaf_name(b));
+                nodes[b]
+                    .is_dir
+                    .cmp(&nodes[a].is_dir)
+                    .then_with(|| na.to_lowercase().cmp(&nb.to_lowercase()))
+                    .then_with(|| na.cmp(nb))
+            });
         }
-    }
-    true
-}
-
-/// Inserts a directory node at `dir_path` (creating it if absent) and links it
-/// into its parent. If it already exists as a synthetic dir and `modified` is
-/// `Some` (an explicit entry), upgrades its timestamp. Returns `false` if a FILE
-/// already holds this exact path (first-writer-wins: the file keeps it).
-fn upsert_dir(
-    dir_path: &str,
-    modified: Option<i64>,
-    nodes: &mut HashMap<String, ArchiveNode>,
-    child_paths: &mut HashMap<String, Vec<String>>,
-    linked: &mut HashSet<String>,
-) -> bool {
-    match nodes.get_mut(dir_path) {
-        Some(node) if node.is_dir => {
-            // Existing dir: let an explicit entry fill in the real mtime.
-            if node.modified.is_none() {
-                node.modified = modified;
-            }
-            true
-        }
-        Some(_) => false, // a file already claimed this path
-        None => {
-            let node = ArchiveNode {
-                name: leaf_name(dir_path).to_string(),
-                path: dir_path.to_string(),
-                is_dir: true,
-                is_symlink: false,
-                size: None,
-                compressed_size: None,
-                modified,
-                encrypted: false,
-                // A synthesized directory node: nothing recorded a mode for it.
-                mode: None,
-            };
-            link_child(dir_path, child_paths, linked);
-            nodes.insert(dir_path.to_string(), node);
-            true
-        }
-    }
-}
-
-/// Records `path` as a child of its parent directory, once.
-fn link_child(path: &str, child_paths: &mut HashMap<String, Vec<String>>, linked: &mut HashSet<String>) {
-    if !linked.insert(path.to_string()) {
-        return;
-    }
-    let parent = parent_path(path);
-    child_paths
-        .entry(parent.to_string())
-        .or_default()
-        .push(path.to_string());
-}
-
-/// Sorts every directory's children: directories first, then case-insensitive
-/// by name. Deterministic output for a stable listing.
-fn sort_children(child_paths: &mut HashMap<String, Vec<String>>, nodes: &HashMap<String, ArchiveNode>) {
-    for paths in child_paths.values_mut() {
-        paths.sort_by(|a, b| {
-            let na = &nodes[a];
-            let nb = &nodes[b];
-            nb.is_dir
-                .cmp(&na.is_dir)
-                .then_with(|| na.name.to_lowercase().cmp(&nb.name.to_lowercase()))
-                .then_with(|| na.name.cmp(&nb.name))
-        });
     }
 }
 

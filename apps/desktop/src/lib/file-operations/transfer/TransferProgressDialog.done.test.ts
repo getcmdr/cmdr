@@ -124,7 +124,10 @@ afterEach(() => {
   destroyOperationSessions()
 })
 
-async function mountFinished(operationType: 'copy' | 'attributes' = 'copy') {
+async function mountFinished(
+  operationType: 'copy' | 'attributes' = 'copy',
+  counts = { filesDone: 3, bytesDone: 300, filesProcessed: 5, filesSkipped: 1, bytesProcessed: 500 },
+) {
   const onComplete = vi.fn()
   const onDoneClosed = vi.fn()
   const target = document.createElement('div')
@@ -166,17 +169,17 @@ async function mountFinished(operationType: 'copy' | 'attributes' = 'copy') {
     operationType,
     phase: operationType === 'attributes' ? 'changing_attributes' : 'copying',
     currentFile: 'a.txt',
-    filesDone: 3,
+    filesDone: counts.filesDone,
     filesTotal: 5,
-    bytesDone: 300,
+    bytesDone: counts.bytesDone,
     bytesTotal: 500,
   })
   hooks.complete({
     operationId: 'op-1',
     operationType,
-    filesProcessed: 5,
-    filesSkipped: 1,
-    bytesProcessed: 500,
+    filesProcessed: counts.filesProcessed,
+    filesSkipped: counts.filesSkipped,
+    bytesProcessed: counts.bytesProcessed,
   })
   await flushPromises()
   return { component, target, onComplete, onDoneClosed }
@@ -220,6 +223,44 @@ describe('TransferProgressDialog, done state', () => {
     const bars = [...target.querySelectorAll('[role="progressbar"]')]
     expect(bars.length).toBeGreaterThan(0)
     for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+
+    void unmount(component)
+  })
+
+  it('fills the bars when a folder of files was skipped as one item', async () => {
+    // The bars' last tick counts the folder's four files; the completion counts one item of no size.
+    const { component, target } = await mountFinished('copy', {
+      filesDone: 5,
+      bytesDone: 500,
+      filesProcessed: 2,
+      filesSkipped: 1,
+      bytesProcessed: 100,
+    })
+
+    const bars = [...target.querySelectorAll('[role="progressbar"]')]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+    expect(title(target)).toBe('Copied 1 file')
+
+    void unmount(component)
+  })
+
+  it('fills the bars, and no further, when a file grew while it copied', async () => {
+    // The last tick is past the totals the scan counted.
+    const { component, target } = await mountFinished('copy', {
+      filesDone: 6,
+      bytesDone: 700,
+      filesProcessed: 5,
+      filesSkipped: 0,
+      bytesProcessed: 500,
+    })
+
+    const bars = [...target.querySelectorAll('[role="progressbar"]')]
+    expect(bars.length).toBeGreaterThan(0)
+    for (const bar of bars) expect(bar.getAttribute('aria-valuenow')).toBe(bar.getAttribute('aria-valuemax'))
+    const sizes = target.querySelector('.progress-section')?.textContent ?? ''
+    expect(sizes).toContain('700')
+    expect(sizes).not.toContain('500')
 
     void unmount(component)
   })

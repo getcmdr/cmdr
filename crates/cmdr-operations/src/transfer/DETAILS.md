@@ -39,8 +39,8 @@ included, § "One-pass sequential extract"). Only the layout facts that none of 
   invariant swept over both engines × every resolution), and `move_op/move_journal_tests.rs` (the journal + reversal
   full loop), over the rig in `move_op/test_support.rs`.
 - **`volume/` holds the whole cross-volume engine and is a facade** (`volume/mod.rs`): copy phases (`copy.rs` + the two
-  drivers, serial in `copy_serial.rs` and concurrent across `copy_concurrent{,_source,_task}.rs`), move (`move.rs`,
-  declared `mod r#move;` because `move` is a keyword, and only the strategy dispatcher; the cross-volume
+  drivers, serial in `copy_serial.rs` and concurrent across `copy_concurrent{,_context,_source,_task,_settle}.rs`), move
+  (`move.rs`, declared `mod r#move;` because `move` is a keyword, and only the strategy dispatcher; the cross-volume
   copy-then-delete engine it routes to is `move_cross.rs`, plus `move_same.rs` and `rename_merge.rs` for the same-volume
   rename path), the merge/staging engine (`strategy.rs`, `stream_pipe.rs`, `sequential_extract.rs`), and the supporting
   `conflict.rs`, `cleanup.rs`, `preflight.rs` (with `scan_wait.rs`, its outage wait), `transfer_error.rs`. Every one of
@@ -195,9 +195,9 @@ explains why the history engine's loop has the same shape.
 
 **One vocabulary with the history path.** `operation_log::rollback::verify_snapshot` decides what "the size changed"
 means for both, and the verdicts are `SkipReason`s (`Drift`, `UnverifiablePrecondition`, `RestoreTargetOccupied`,
-`DirNotEmpty`, `AlreadyGone`, `Failed`, `Locked`). ❌ Don't fork either: a user shouldn't meet two answers to one
-question. Locally the node id is checked first (exact), then the size through `verify_snapshot`; on a volume the size is
-all there is.
+`DirNotEmpty`, `AlreadyGone`, `Failed`, `Locked`, `InUse`). ❌ Don't fork either: a user shouldn't meet two answers to
+one question. Locally the node id is checked first (exact), then the size through `verify_snapshot`; on a volume the
+size is all there is.
 
 **`AlreadyGone` counts as reversed**, not as a skip: the end state the reversal wanted already holds, and a person
 doesn't need telling about it.
@@ -212,6 +212,27 @@ reversal then removes goes the same way. A plain item costs exactly the removal 
 (`schg`, root-only) is `SkipReason::Locked`. ❌ Never clear inside `LocalPosixVolume::delete`: that's also F8's path,
 and F8 must never unlock the user's own file. Why and how: `crates/cmdr-fs/DETAILS.md` § "`metadata`: what a copy keeps,
 and when it goes on".
+
+**What something else holds is tried again.** `EBUSY`, a Windows sharing violation, and a server's "in use" mostly pass
+within a second, so all three reversals try such a file again on the spot, then once more after every other file and
+before the folders; a folder is tried again on the spot. Waits, bounds, and the why are the history engine's
+(`cmdr_operation_log::rollback::InUseWaits`; `crates/cmdr-operation-log/DETAILS.md` § "An item something else holds").
+❗ Each try is the whole item, recheck first (`reversal.rs`: `LocalRetries::run`, `waited_to_retry` for a volume, and
+`try_held_once_more`): a file replaced while it was held stays. A stop ends the waiting at once, and a file already
+found held is reported as `InUse`. The local removals and the move's rename are seams (`Removals`, `RenameBack`),
+because no portable test can make the OS call a file busy.
+
+**A retry also needs what the last try saw to hold still.** The ledger knows a file by its size (and its node, on a
+disk), so a save during the wait that keeps the size passes the recheck, and the one holding the file is who would save
+it. So a removal remembers its last look:
+
+- **On a disk**, the date (`reversal.rs::LastTry`): two stats of the landed file, so the reasons the ledger holds no
+  mtime don't apply. A move back needs none of this, since its rename loses nothing.
+- **On a volume**, the whole stamp (`volume/held_file.rs::HeldFile`), plus the folders above it (`LinksOnTheWay`). A
+  server's stat follows links, so once the copy's folder has become a link to the originals, "the copy" is an original.
+  By what changed, ❌ never by a link's date: a server's clock is off by more than these waits last.
+
+A file nothing holds pays for none of it: folders are looked at only from the first refusal on.
 
 **The move path carries a SECOND guard**, the one the history engine pins alongside the recheck: the restore is
 non-destructive. `fs::rename` replaces its target silently and there is no backup to put back, so an original source
@@ -590,7 +611,9 @@ runs it:
 - macOS, same APFS volume → `LocalCopyStrategy::AppleClone`, `copyfile(3)` with `COPYFILE_CLONE` for instant clonefile
 - macOS, everything else → `Chunked` (`chunked_copy_with_metadata`, 1 MB chunks, cancel and pause between chunks)
 - Linux, network → `Chunked`
-- Linux, local → `KernelCopyRange` (`copy_single_file_linux`, `copy_file_range(2)`, reflink on btrfs/XFS)
+- Linux, local → `KernelCopyRange` (`copy_single_file_linux`, `copy_file_range(2)`, reflink on btrfs/XFS), and per file
+  the chunked loop where the kernel refuses the pair (`KernelCopy::CantApply`): since Linux 5.19 it answers `EXDEV`
+  between two filesystems, a USB stick's included (seen on 6.18, ext4 to tmpfs, 2026-12-23)
 - Windows → `WindowsCopyFileEx` (`windows_copy.rs`, `CopyFileExW` onto the temp). One call carries every alternate data
   stream (Mark of the Web's `Zone.Identifier` among them), every attribute, and extended attributes, block-clones on
   ReFS and Dev Drive, and lets an SMB server copy server-side. Its progress routine runs on the copying thread after
@@ -620,6 +643,45 @@ The split exists so the landing discipline is written once instead of once per b
 mechanism the machine's own filesystems would never select — on a Mac every tempdir pair is one APFS volume, so without
 `copy_file_using` nothing would ever exercise the chunked branch that runs for an external drive or a Finder-mounted
 NAS.
+
+### Extra data streams
+
+`../stream_losses.rs` (#1841). An NTFS file or folder can hold data beside its own bytes: Windows' alternate data
+streams, where a tagger, a sync client, or a backup tool keeps its own. `CopyFileExW` carries a file's streams, except
+onto a drive that has none (FAT, exFAT, some shares), where it drops them and reports success. File Explorer asks first
+there; Cmdr says it, twice:
+
+- **Before anything is copied or moved**: once the dialog's scan is done, `Operations::find_stream_left_behind` looks
+  through its items for one that holds a stream, and the dialog shows a yellow line naming it, with a move's own words
+  (the originals go, so the data goes). Never a block.
+- **On completion**: `LostMetadataClass::AlternateStreams` joins the one calm note every lost class gets
+  (`volume/DETAILS.md` § "Copies keep the source's metadata"), counted per landed file and created folder off the
+  SOURCE, so a move has its count before Phase 4 deletes the originals.
+
+- **Decision: a line and a note, ❌ no question mid-transfer.** **Why**: the note's own rule (same section): a prompt
+  with one answer interrupts every copy to a stick. A move is the case that loses something for good, which is why the
+  line comes before it. Someone who confirms before the scan is done hears it from the note alone.
+- **Decision: `Zone.Identifier` never counts** (`cmdr_fs::extra_streams`): it's Windows' download mark, not a person's
+  data, and on every downloaded file it would turn the note into noise. File Explorer drops it on a stick too. Any other
+  name counts, an empty stream included, since Cmdr can't know what it means to its app.
+- **A copy onto NTFS pays one question per operation, ❌ nothing per file.** `DestinationStreams` asks the volume for
+  its `FILE_NAMED_STREAMS` flag at the first item (one open, one call), and every later file reads that answer from
+  memory. Only a drive that drops streams makes the engine list them, with one call on the handle the copy already
+  opened (`FileStreamInfo`; a folder and the chunked fallback open one). A volume that can't say is taken to keep them.
+  ❗ The destination is asked where it LEADS: a stick mounted in a folder of `C:`, or behind a junction there, would
+  otherwise answer as `C:`, and a move would lose the data without a word.
+- **The dialog's look is per destination drive, then once per scan**: a drive that keeps streams answers with no file
+  opened. Otherwise it opens each scanned item for its attributes alone until one holds a stream, keeps that answer with
+  the scan (`CachedScanResult::found_stream`), and stops by itself when the scan goes (taken by the transfer, or dropped
+  with the dialog), so nothing has to cancel it. Only the boot drive's scan lists its items; every other drive's counts
+  them through its volume (`CachedScanResult::native_tops`), so the look walks those again, only when the destination
+  drops streams.
+- **The chunked fallback counts on every drive**: it copies the file's own bytes alone, NTFS or not.
+- **Gaps**: a folder's streams aren't carried, onto NTFS either (the windows-port plan, § "Windows build state"), and
+  only a drive that couldn't hold them counts as a loss. A compress packs none and says nothing.
+- Pinned on the Windows lane by `stream_losses_tests.rs` and `crates/cmdr-fs/src/extra_streams/`, whose record reader is
+  tested everywhere. No test can mount a FAT stick, so its cells preset the drive's answer; Wine keeps no streams at
+  all.
 
 ### Named destinations
 
@@ -730,7 +792,7 @@ engines' landing, clashes, refusals, queued-then-pruned run, and undo, on every 
 **Decision.** A top-level source that would land on ITSELF is a request to duplicate, never a conflict. Copy redirects
 it to a free ` (N)` name and proceeds; move writes nothing and counts the item done. Neither consults the user's
 conflict policy, and neither prompts. Why the suffix is ` (N)` rather than Finder's localized `copy` word:
-`../../DETAILS.md`, the `unique_name.rs::numbered_name` bullets.
+`../../DETAILS.md`, the `cmdr_fs::numbered_names` bullets.
 
 **A duplicate is same-volume by definition**, so on APFS it takes `LocalCopyStrategy::AppleClone` (§ "Copy strategy
 selection") and a 10 GB video duplicates instantly, at no extra space. Worth not losing: anything that routes a
@@ -854,6 +916,10 @@ between a plain rename and the `safe_overwrite_dir` type-mismatch dance. `confli
 classification asks the same question of the entries with `symlink_metadata`, so the apply-to-all latch buckets a link
 as the leaf it is. Pinned by `move_op/move_symlink_tests.rs`.
 
+On a share the OS mounted, where `lstat` calls a link a folder too, `is_real_directory` also answers `false` for one
+proven to lead back up its own path (`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount"), and the volume merges
+ask `hidden_links::as_met_at_a_clash`. Pinned by `../hidden_loop_write_tests.rs`.
+
 **And on the volume side.** The same-volume rename-merge can't stat: it decides from the LISTING, and `cmdr-local`'s
 `reading.rs` reports a link-to-directory as `is_directory: true` (`metadata.is_dir() || target_is_dir`).
 `FileEntry::is_symlink` rides along for exactly this, so `rename_merge.rs::merges_as_a_directory`
@@ -862,7 +928,7 @@ dest-map hit and `late_detected_collision`'s case-folded one), at the `source_is
 and at `apply_child_decision`'s entry-type branch. Nothing in the merge probes with `Volume::is_directory` to decide
 whether to descend, because that follows links too. Pinned by `volume/rename_merge_symlink_tests.rs`.
 
-**The TOP-level source of a volume move follows the same rule** (#140). `preflight.rs::top_level_move_hints` derives
+**The TOP-level source of a volume move follows the same rule** (#140). `move_hints.rs::top_level_move_hints` derives
 each hint with `merges_as_a_directory` off the parent listing, and trusts a TransferDialog preview for FILES only: a
 copy scan answers "does this stream as a folder", which a link to one does, so a preview can't tell the two apart. Where
 there's no hint, and wherever a PATH (not a listed entry) needs typing, the question is `Volume::entry_kind` (`File` /
@@ -1518,8 +1584,9 @@ call site derives the staging identically via `volume::strategy::staging_for(&re
 not four. Every write site then runs that choice through `resolve_staging`, the single place a staged write can become
 `SingleShot`, and ❌ never for `StageOverOriginal` (the original surviving the whole write is the stronger guarantee).
 The one write that is `SingleShot` from the start is an in-place Overwrite on a destination that publishes every write
-whole (`staged_write::Replaces::InPlace`, `volume/DETAILS.md` § "Whole-publish destinations"). `WriteStaging::Unstaged`
-is `stream_pipe_file`'s fallback for a destination that can't rename (below), ❌ never a swap's.
+whole (`staged_write::Replaces::InPlace`, `volume/DETAILS.md` § "Whole-publish destinations").
+`SingleShot(ExpectedFree)` is also `stream_pipe_file`'s fallback for a destination that can't rename (below), ❌ never a
+swap's.
 
 **Generated validated files reuse the same ownership.** `StagedWrite::begin_generated` always mints and records a
 sibling stage, and announces the archive and its temp like `begin` (it takes the archive as an `Announced`). A publisher
@@ -1803,8 +1870,13 @@ local op's temps are recorded and retired synchronously and anything left is a t
 
 **Cost**: one extra rename per staged file. On SMB that is one round trip, which roughly doubles the wire cost of a file
 that would otherwise take the compound CREATE+WRITE+FLUSH+CLOSE fast path — the exemption below is what keeps a
-10k-tiny-file copy to a NAS from paying it. A destination that can't rename can't stage; `stream_pipe_file` then re-runs
-the file unstaged (a `NotSupported` landing), which no production backend triggers — Local, SMB, and MTP all rename.
+10k-tiny-file copy to a NAS from paying it. A destination that can't rename can't stage: a WebDAV server that answers
+`MOVE` with 501 (a `NotSupported` landing). `stream_pipe_file` then re-runs the file at its final name as
+`SingleShot(ExpectedFree)`, whose `CreateNew` has the backend refuse a name taken since the copy looked and clean up
+only its own partial. ❌ Never with a write that may replace: that took a file someone saved there during the upload,
+and the clean-up of "our partial" deleted it (#2247). `cmdr-webdav` refuses that write too, as `NoOverwriteGuard`, since
+it can't guard the name without a `MOVE`. A name the caller claimed gets no fallback. Pinned by
+`volume/copy_landing_race_tests.rs::a_name_taken_before_the_fallback_to_the_final_name_is_never_replaced`.
 
 Pinned by `volume/copy_staged_write_tests.rs` (abandon the copy future mid-stream — the in-process equivalent of the
 force-quit — and assert nothing sits at a final name, for a fresh copy, an overwrite, and a merge child) and
@@ -2012,6 +2084,15 @@ The two halves that keep it honest:
   work is identical either way (`done` and `total` lose the same term), so this changes the RATE only, never the ETA's
   numerator. ❌ Don't reintroduce a "reseed the estimator baseline" call for this: the netting covers the bulk-skip
   preludes and the per-item skips with one rule, and a baseline reset can't express a skip that lands mid-window.
+- **A folder skipped whole credits every file the scan counted in it** (`SourceLeaves`, off its `SourceHint`), at a
+  clash, a refused name, a Locked folder left up front, or an agent's folder that would merge. The totals hold them all,
+  so "one file, no bytes" left both bars short and the ETA waiting for bytes that never came (#2248). The numbers come
+  from the scan's per-source result, ❌ never read back from the transfer tree, which only observes. What the operation
+  REPORTS stays one skipped item, and the completion's `files_processed` counts it as one too
+  (`LeafProgressLedger::files_processed`): the toast says "Copied N" from processed minus skipped, and those files
+  weren't copied. Its `bytes_processed` leaves the folder's bytes out for the same reason (the finished window's size
+  and speed). The skip that brings the files bar to its end goes out past the throttle (`fills_the_bars`). Pinned by
+  `volume/skipped_folder_progress_tests.rs`.
 - **Every skip site calls it.** The bulk-skip preludes (`transfer_driver/sync_driver.rs`, `async_driver.rs`,
   `volume/copy.rs`'s concurrent one), the per-iteration skips (`TransferOutcome::Skipped`, `ConflictDecision::Skip`),
   and the deep-merge decline (`volume/merge.rs`'s `MergeChildDecision::Skip`, via `SourceProgress::skip_leaf`). Miss one
@@ -2373,12 +2454,8 @@ which is what makes the retry safe by construction rather than by care:
 
 **Staging across an attempt boundary.** Each attempt re-derives its staging and mints its own `.cmdr-tmp-<uuid>`, so
 nothing partial survives an attempt and no byte is written twice. `StagedWrite::abandon_attempt` clears the previous
-attempt's target first — one case WIDER than the terminal `abandon`, because between two attempts the next writer is us:
-it also removes what an `Unstaged` attempt left at the final name, which is only the partial we just gave up on. Leaving
-it would make the next attempt depend on how each backend treats a write onto an existing path (`LocalPosixVolume`
-truncates, `InMemoryVolume` refuses with `AlreadyExists`, MTP can make a duplicate object). A `SingleShot` write is
-still left entirely to its backend. The one exception keeps the temp on purpose: a write that can be carried on from its
-last confirmed byte (§ "Carrying a file on after a long outage").
+attempt's temp first. A `SingleShot` write is left entirely to its backend. The one exception keeps the temp on purpose:
+a write that can be carried on from its last confirmed byte (§ "Carrying a file on after a long outage").
 
 **What is retryable, and why by type.** Exactly a transport fault: `VolumeError::transport_fault`
 (`crates/cmdr-fs/src/volume/transport_fault.rs`), the ONE classifier the retry, the outage wait below, the
@@ -2577,7 +2654,7 @@ again:
   reads as "Lost the connection", the folder it was listing as context. Pinned by `volume/preflight_outage_tests.rs`.
 - A same-volume move's preflight reads, through `through_outages`: each entry's `Volume::rename_work`
   (`volume/move_same.rs::moves_by_copy`, I/O on an object store) and each source parent's hint listing
-  (`volume/preflight.rs::top_level_move_hints`). Both run before any rename, so a run after a wait is safe; a give-up
+  (`volume/move_hints.rs::top_level_move_hints`). Both run before any rename, so a run after a wait is safe; a give-up
   reads as "Lost the connection", the parent as context. A busy NAS dropping its session under one 3,500-entry listing
   used to stop the move as `move/io_error` (cmdr-reports#112). Pinned by `volume/move_same_outage_tests.rs`.
 - Every rename aside (`volume/displaced_destination.rs::displace_destination`, a cross-type Overwrite's and a fresh
@@ -2733,8 +2810,7 @@ running the file again from its first. Only when all three hold, else the file s
 - the source named its version (`VolumeReadStream::source_version`, asked of the stream the backend handed out, before
   any wrapper),
 - the destination continues writes (`Volume::continues_writes`), and
-- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot frame at the final name, never
-  an unstaged write).
+- the write went to a temp of its own (`StagedWrite::writes_a_temp`: never a single-shot write at the final name).
 
 **Why**: before this, a 20 GB download that met a NAS reboot at 19 GB read 19 GB twice, and a flapping link could keep a
 big file from ever finishing. The backend's own reconnect (SMB's `resume.rs`, about 15 s of tries) bridges a blip; this
@@ -3018,7 +3094,7 @@ the stop arms `drain_deadline`; from then on the same await is a `timeout_at`, s
 (their results keep flowing through the normal handler, which is what keeps the rollback ledger complete), while the
 drain deadline caps the wait.
 
-**Drain, don't drop, on a failure** (`copy_concurrent.rs::ConcurrentDriver::keep_the_first_failure`). The first failed
+**Drain, don't drop, on a failure** (`copy_concurrent_settle.rs::Settlements::keep_the_first_failure`). The first failed
 task (or a conflict resolution that refused) calls `WriteOperationState::stop_work_after_failure`: it fires `stop_work`
 and nothing a person's stop would also say, drops a sibling's pending Stop-mode prompt (its waiter reads a stop), and
 wakes a paused, parked task so it can stop rather than sit on the pause until the deadline. From there it's the cancel's

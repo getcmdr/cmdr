@@ -3,6 +3,7 @@
 
 use super::*;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 /// What the `trash` crate does for one item: claim a record, then move the item in.
 fn crate_style_trash(trash: &Path, original: &Path, encoded: &str) -> Slot {

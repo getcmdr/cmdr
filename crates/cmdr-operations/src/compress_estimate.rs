@@ -132,7 +132,7 @@ fn deflate_len(data: &[u8]) -> usize {
 /// Reads up to `window` bytes from the head of `path`. `None` on any open/read
 /// error (an unreadable file falls back to the running average, never panics).
 fn read_head(path: &Path, window: usize) -> Option<Vec<u8>> {
-    let file = std::fs::File::open(path).ok()?;
+    let file = cmdr_fs::disk::open(path).ok()?;
     let mut buf = Vec::with_capacity(window);
     file.take(window as u64).read_to_end(&mut buf).ok()?;
     Some(buf)

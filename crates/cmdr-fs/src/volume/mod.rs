@@ -1219,6 +1219,29 @@ pub trait Volume: Send + Sync {
         Box::pin(async move { paths.iter().map(|_| Err(VolumeError::NotSupported)).collect() })
     }
 
+    /// The names of the xattrs each of `paths` carries, one answer per path in input order: what
+    /// a delete asks before it takes the only copy. An `Err` is a path that couldn't say, ❌
+    /// never an empty list. A missing path may answer either way.
+    ///
+    /// The default is no I/O: none on a volume that stores none, and an `Err` on one that
+    /// stores them and doesn't list them.
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        let stores = self.supports_xattrs();
+        Box::pin(async move {
+            let answer = || {
+                if stores {
+                    Err(VolumeError::NotSupported)
+                } else {
+                    Ok(Vec::new())
+                }
+            };
+            paths.iter().map(|_| answer()).collect()
+        })
+    }
+
     /// Creates or replaces xattr `name` on `path`. A missing file is
     /// [`VolumeError::NotFound`], and is ❌ never created.
     fn write_xattr<'a>(
@@ -1941,16 +1964,27 @@ pub trait Volume: Send + Sync {
     }
 
     /// Whether this volume's own lookups find a name whatever Unicode form it's
-    /// asked in, so one folder can never hold two spellings of it.
+    /// asked in, so one folder can't be made to hold two spellings of it here.
     ///
     /// A write guard reads it to skip the listing it would otherwise take to find
     /// a look-alike after a lookup missed (`crates/cmdr-operations/src/look_alike.rs`): here
     /// the miss already means there's none. `LocalPosixVolume` answers `true` on
-    /// macOS (APFS and HFS+ match names normalization-insensitively). Default
+    /// macOS (APFS and HFS+ match names normalization-insensitively), though a
+    /// share it mounted can hold both, written by another machine: the starts
+    /// refuse those (`crates/cmdr-operations/src/twin_names.rs`). Default
     /// `false`, the byte-exact answer (SMB, SFTP, MTP, ADB, an in-memory store),
     /// which costs a listing only for a non-ASCII name nothing matched.
     fn matches_names_in_any_unicode_form(&self) -> bool {
         false
+    }
+
+    /// What two names that differ only in Unicode form are in the directory `path`, which the
+    /// listing engine asks with every read: [`UnicodeForms`]. Per directory and async, and ❌ never
+    /// under a lock, for the reasons [`supported_dates`](Self::supported_dates) gives. Default
+    /// [`UnicodeForms::CantTell`], which is always safe.
+    fn unicode_forms<'a>(&'a self, path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        let _ = path;
+        Box::pin(async { UnicodeForms::CantTell })
     }
 
     /// `name` as this volume wants a NEW entry spelled: composed where
@@ -2878,6 +2912,7 @@ pub mod tls;
 mod transfer_hold;
 mod transport_fault;
 mod types;
+mod unicode_forms;
 mod usb_speed;
 pub mod windows_device_change;
 pub mod windows_eject;
@@ -2945,9 +2980,10 @@ pub use scan_walk::{ScanSource, Walking, conflicts_against, fold_batch, scan_con
 pub use transfer_hold::TransferHold;
 pub use transport_fault::TransportFault;
 pub use types::*;
+pub use unicode_forms::UnicodeForms;
 pub use usb_speed::UsbSpeed;
 pub use write_progress::{StreamLength, StreamWriteProgress};
-pub use xattr_read_mode::{XattrAnswer, XattrReadMode};
+pub use xattr_read_mode::{XattrAnswer, XattrNames, XattrReadMode};
 
 #[cfg(test)]
 mod capabilities_test;

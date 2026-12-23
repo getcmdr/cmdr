@@ -23,10 +23,10 @@ import { setStageOnly } from './i18n-capture-config.js'
 import { MAIN_PASS_STEPS, type PassLedger } from './i18n-capture-main-pass.js'
 
 test.describe('i18n capture staging', () => {
-  // The capture only runs on macOS, and its staging branches on the platform (the
-  // FDA onboarding step, the Shift glyph, the Quick Look hint), so a Linux pass would
-  // prove a flow `pnpm i18n:shots` never takes.
-  test.skip(process.platform !== 'darwin', 'the i18n screenshot capture runs on macOS only')
+  // Linux photographs surfaces too (`pnpm i18n:shots:linux`), through these same steps. The macOS lane
+  // proves them all but GNOME's main menu, which this lane's desktop doesn't draw either, and staging
+  // them again would cost every landing about 50 s.
+  test.skip(process.platform !== 'darwin', 'the macOS lane stages the capture for every system')
 
   test.beforeAll(() => {
     setStageOnly(true)

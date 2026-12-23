@@ -4,8 +4,9 @@
  * `getMessage()`, never ICU `t()`: these values carry interpolated paths and HTML
  * escaping that collide with ICU's grammar (`#lib/error-messages/CLAUDE.md`).
  */
-import { getMessage } from '#lib/intl/messages.svelte.js'
+import { getMessage, tString } from '#lib/intl/messages.svelte.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import type { TransferOperationType } from '../write-operation-types'
 
 /** Substitutes `{token}` placeholders in a catalog value with runtime strings. */
 function interpolate(template: string, params: Record<string, string> = {}): string {
@@ -28,6 +29,27 @@ export function w(key: string, params?: Record<string, string | number>): string
     else strings[name] = value
   }
   return interpolate(getMessage(`errors.write.${key}` as MessageKey, counts), strings)
+}
+
+/** The operations every per-operation `errors.write.*` sentence has words for. ❗ The rest (a synchronize run, a zip
+ *  edit, a change of attributes or tags) read the field's `.other`: a key with no entry renders as itself. */
+type WordedOperation = 'copy' | 'move' | 'delete' | 'trash' | 'compress'
+
+export function isWorded(operationType: TransferOperationType): operationType is WordedOperation {
+  return ['copy', 'move', 'delete', 'trash', 'compress'].includes(operationType)
+}
+
+/** `<field>.<operation>`, or `<field>.other` for an operation with no sentence of its own. */
+export function forOperation(field: string, operationType: TransferOperationType): string {
+  return w(`${field}.${isWorded(operationType) ? operationType : 'other'}`)
+}
+
+/** `<field>.<operation>` as a title. An operation without one is titled as the queue's toast is: "Couldn’t finish
+ *  synchronizing". */
+export function titleForOperation(field: string, operationType: TransferOperationType): string {
+  return isWorded(operationType)
+    ? w(`${field}.${operationType}`)
+    : tString('queue.failureToast.title', { type: operationType })
 }
 
 export interface FriendlyErrorMessage {

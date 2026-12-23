@@ -223,8 +223,8 @@ pub(super) fn start_from_original(original: &Path, temp: &Path, kept_len: u64) -
         clone.seek(SeekFrom::Start(kept_len))?;
         return Ok(clone);
     }
-    let mut out = OpenOptions::new().read(true).write(true).create_new(true).open(temp)?;
-    let copied = io::copy(&mut File::open(original)?.take(kept_len), &mut out)?;
+    let mut out = cmdr_fs::disk::open_with(OpenOptions::new().read(true).write(true).create_new(true), temp)?;
+    let copied = io::copy(&mut cmdr_fs::disk::open(original)?.take(kept_len), &mut out)?;
     if copied != kept_len {
         return Err(io::Error::new(
             io::ErrorKind::UnexpectedEof,
@@ -255,7 +255,7 @@ pub(super) fn finish(
     temp.read_exact(&mut added_records).map_err(MutationError::Io)?;
 
     temp.seek(SeekFrom::Start(added.cd_start)).map_err(MutationError::Io)?;
-    let mut source = File::open(original).map_err(MutationError::OpenOriginal)?;
+    let mut source = cmdr_fs::disk::open(original).map_err(MutationError::OpenOriginal)?;
     source
         .seek(SeekFrom::Start(end.cd_start))
         .map_err(MutationError::OpenOriginal)?;

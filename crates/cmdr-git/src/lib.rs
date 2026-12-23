@@ -85,6 +85,7 @@ mod state_sink;
 mod status;
 mod submodules;
 mod tree;
+mod untracked;
 mod virtual_listing;
 mod volume;
 mod watcher;
@@ -114,6 +115,8 @@ mod snapshot_dates_tests;
 mod status_tests;
 #[cfg(test)]
 mod tree_tests;
+#[cfg(test)]
+mod untracked_tests;
 #[cfg(test)]
 mod volume_tests;
 #[cfg(test)]

@@ -526,7 +526,7 @@
   },
   "sync.guard.tooManyRemovals": "{side, select, left {Слева} other {Справа}} будет удалено сравненных объектов: {removingText} из {totalText}, а это больше ограничения в {limitText} %. Измените план или увеличьте ограничение в настройках.",
   "@sync.guard.tooManyRemovals": {
-    "sourceHash": "ec873bd"
+    "sourceHash": "72b3210"
   },
   "sync.guard.emptySideWouldMirror": "{side, select, left {Левая} other {Правая}} папка пуста, и зеркало из нее удалит все объекты на другой стороне. Проверьте, что подключен нужный диск.",
   "@sync.guard.emptySideWouldMirror": {

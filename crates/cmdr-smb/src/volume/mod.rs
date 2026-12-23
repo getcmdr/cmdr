@@ -15,9 +15,9 @@
 
 use cmdr_fs::ignore_poison::RwLockIgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::Retirement;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::settings::BackendName;
+use cmdr_fs::volume::{Retirement, VolumeId};
 use mount_root::MountRoot;
 use smb2::SmbClient;
 use smb2::client::tree::Tree;
@@ -249,7 +249,7 @@ struct SmbVolumeInner {
     /// in log lines and hot paths without locking `params`.
     share_name: String,
     /// Volume ID for listing cache lookups (from `smb_volume_id(server, port, share)`).
-    volume_id: String,
+    volume_id: VolumeId,
     /// Connection parameters (host, port, share, credentials) used to build the
     /// current session and to rebuild it on `attempt_reconnect`. `RwLock` because
     /// `attempt_reconnect` may update the credentials in place after a fresh
@@ -407,7 +407,7 @@ impl SmbVolume {
     pub(crate) fn new(
         name: impl Into<String>,
         anchor: MountAnchor,
-        volume_id: impl Into<String>,
+        volume_id: &VolumeId,
         params: SmbConnectionParams,
         client: SmbClient,
         tree: Tree,
@@ -415,7 +415,7 @@ impl SmbVolume {
     ) -> Self {
         let share_name = params.share_name.clone();
         let MountAnchor { mount_path, share_root } = anchor;
-        let volume_id = volume_id.into();
+        let volume_id = volume_id.clone();
         let live_connection = liveness::LiveConnection::new(Some(client.connection().clone()));
         let params = Arc::new(tokio::sync::RwLock::new(params));
         let transfer = transfer_session::TransferSession::new(Arc::clone(&params), volume_id.clone(), host.runtime());
@@ -587,7 +587,7 @@ impl SmbVolume {
     /// [`smb_volume_id`](cmdr_fs::volume::smb_volume_id)`(server, port, share)`),
     /// which is the key every listing-cache lookup and every
     /// `volume-connection-changed` event this share sends is made under.
-    pub fn volume_id(&self) -> &str {
+    pub fn volume_id(&self) -> &VolumeId {
         &self.inner.volume_id
     }
 
@@ -621,7 +621,7 @@ impl SmbVolume {
 pub async fn connect_smb_volume(
     name: &str,
     anchor: MountAnchor,
-    volume_id: &str,
+    volume_id: &VolumeId,
     params: SmbConnectionParams,
     host: VolumeHost,
 ) -> Result<SmbVolume, smb2::Error> {
@@ -750,11 +750,15 @@ mod copy_xattrs_integration_test;
 #[cfg(test)]
 mod credit_cap_proxy;
 #[cfg(test)]
+mod cut_short_write_integration_test;
+#[cfg(test)]
 mod dfs_links_integration_test;
 #[cfg(test)]
 mod encryption_integration_test;
 #[cfg(test)]
 mod forbidden_chars_integration_test;
+#[cfg(test)]
+mod frame_proxy;
 #[cfg(test)]
 mod host_seam_test;
 #[cfg(test)]

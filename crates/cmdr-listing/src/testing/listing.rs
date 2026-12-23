@@ -12,7 +12,7 @@ use crate::Listings;
 use crate::cached_listing::CachedListing;
 use crate::listing_id::ListingId;
 use crate::pipeline::{ListedDates, OverlayRows, Prepared};
-use cmdr_fs::volume::SupportedDates;
+use cmdr_fs::volume::{SupportedDates, UnicodeForms};
 use cmdr_sort::{DirectorySortMode, SortColumn, SortOrder};
 
 /// A listing a test put into `engine`, ended on drop.
@@ -106,6 +106,7 @@ pub struct TestListing {
     sort_order: SortOrder,
     directory_sort_mode: DirectorySortMode,
     supported_dates: SupportedDates,
+    unicode_forms: UnicodeForms,
     entries: Vec<FileEntry>,
     include_hidden: bool,
     sequence: u64,
@@ -130,6 +131,7 @@ impl TestListing {
             sort_order: SortOrder::Ascending,
             directory_sort_mode: DirectorySortMode::LikeFiles,
             supported_dates: SupportedDates::ALL,
+            unicode_forms: UnicodeForms::TwoNames,
             entries: Vec::new(),
             include_hidden: true,
             sequence: 0,
@@ -163,6 +165,12 @@ impl TestListing {
     /// column its rows are in (`EffectiveSort`).
     pub fn supported_dates(mut self, dates: SupportedDates) -> Self {
         self.supported_dates = dates;
+        self
+    }
+
+    /// What two Unicode forms of one name are where the listing was read. Defaults to two names.
+    pub fn unicode_forms(mut self, forms: UnicodeForms) -> Self {
+        self.unicode_forms = forms;
         self
     }
 
@@ -211,7 +219,8 @@ impl TestListing {
             self.volume_id,
             self.path,
             Prepared::for_test(self.entries, OverlayRows::Recounted(self.overlay_rows))
-                .claiming(ListedDates::Claimed(self.supported_dates)),
+                .claiming(ListedDates::Claimed(self.supported_dates))
+                .claiming_forms(self.unicode_forms),
             self.include_hidden,
             self.sort_by,
             self.sort_order,

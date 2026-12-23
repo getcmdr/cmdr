@@ -224,11 +224,7 @@ func testOnlyRegions(masked string, cfgs []parsedCfg) ([][2]int, bool) {
 		if c.inner {
 			return nil, true
 		}
-		if open := testItemBodyBrace(masked, c.close+1); open >= 0 {
-			if end := matchBrace(masked, open); end >= 0 {
-				regions = append(regions, [2]int{c.start, end})
-			}
-		}
+		regions = append(regions, [2]int{c.start, endOfRustItem(masked, skipPast(masked, c.close, ']'))})
 	}
 	return regions, false
 }

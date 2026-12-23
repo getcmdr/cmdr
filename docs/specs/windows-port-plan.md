@@ -128,13 +128,15 @@ owns its real body. Remove a line when its body lands.
 - `cmdr_operations::local_disk` Windows arm (`local_disk/platform/windows.rs`), tasks 35 and 36: `set_mode` refuses as
   unsupported (a copied folder's mode narrowing is skipped), and there's no purgeable-space figure. Real: a copied link,
   as the same kind of link (`cmdr_local::LocalLink`, #1376; a symlink without Developer Mode refuses as
-  `LinksNeedDeveloperMode`), the write probe (`FILE_WRITE_DATA` open), free space (`GetDiskFreeSpaceExW`), the folder
-  volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`, `locked_against_removal`).
+  `LinksNeedDeveloperMode`), the write probe (a `FILE_WRITE_DATA` open plus the DACL), free space
+  (`GetDiskFreeSpaceExW`), the folder volume (`LocalWindowsVolume`), and a read-only file as Locked (`is_locked_item`,
+  `locked_against_removal`).
 - `cmdr_operations` local copy strategy on Windows (`transfer/copy_strategy.rs`), task 36: a file takes `CopyFileExW`
   (`transfer/windows_copy.rs`: streams, attributes, block clone, SMB offload; staged, cancellable, live progress), and
   the chunked loop only where the call answers "unsupported". Still stubbed: a FOLDER the copy creates gets no alternate
-  data streams or attributes beyond Hidden (`copy/folder_metadata.rs`), and a write through the volume engine
-  (`LocalWindowsVolume::write_from_stream`, the cross-volume routes) streams the main stream only.
+  data streams (it says so only onto a drive that can't hold any, #1841) or attributes beyond Hidden
+  (`copy/folder_metadata.rs`), and a write through the volume engine (`LocalWindowsVolume::write_from_stream`, the
+  cross-volume routes) streams the main stream only.
 - `cmdr_fs::file_identity` on Windows (`file_identity/platform/windows.rs`), tasks 35 and 36: the path readers are real
   (`FileId::at`, `same_node_at`, `device_at`, through a handle), but every `Metadata` reader (`FileId::of`, `device_of`,
   `link_count`) answers `None`, since stable std's `Metadata` carries no id, serial, or link count there. So a walk's
@@ -155,9 +157,9 @@ owns its real body. Remove a line when its body lands.
   answer nothing (task 35; the mount table they'd read is `cmdr_local::mounts`, real since 2026-11-21).
 - The app's eject on Windows (`file_system/volume/eject/platform/windows.rs`), task 39b: a stick, a hot-plug disk, a
   disc, and a mounted VHD or ISO eject through `drive_flight` (`file_system/volume/DETAILS.md` § "Windows: the drive
-  flight"); a mapped drive offers no eject until task 45; a tool run (an SMB share's unmount, "Eject and save") answers
-  that no tool could start (`EjectError::Unexpected`); the holder scan is "couldn't tell"; an SMB Disconnect drops the
-  direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are every-OS code and work.
+  flight"), and a refusal names who holds the drive (§ "Windows: who holds the drive" there); a share's unmount takes
+  its drive letter away; an SMB Disconnect drops the direct session, as on Linux. MTP, ADB, SFTP, and WebDAV ejects are
+  every-OS code and work.
 - Code only the missing Windows arms will call is dead there, held by one crate-root
   `cfg_attr(target_os = "windows", expect(dead_code))` in the app's `lib.rs` (plus `unused_imports` in the test build,
   for imports only the macOS and Linux cells use): stored favorites in the switcher
@@ -290,7 +292,7 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     UNC drives, eject. Needs 20, 34. **Eject seam in place** (2026-11-18): eject is every-OS code, and what differs sits
     in `file_system/volume/eject/platform/` (the tool, ejectability, whether an SMB disconnect unmounts). The Windows
     arm is the stub in § "Windows build state"; the real one is `CM_Request_Device_EjectW` for a removable drive, the
-    Restart Manager for holders, and `WNetCancelConnection2W` once 45 makes OS SMB mounts.
+    open-handle table plus the Restart Manager for holders, and `WNetCancelConnection2W` once 45 makes OS SMB mounts.
 40. [S] Windows. System look: accent color, text scale, high contrast and transparency, UI language and formats, all
     live-updating (`UISettings`, `WM_SETTINGCHANGE`). Light/dark already arrives through WebView2. Needs 19, 23.
     - **Built** (2026-11-19), all through the existing channels, live from one settings window
@@ -358,7 +360,8 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
     (`apps/desktop/src-tauri/src/shell_open/`): NSIS registry verbs on folders, drives, and folder backgrounds (under
     "Show more options" on Windows 11), a second launch handing off to the running Cmdr over a named pipe, and a jump
     list of Go to path's recents plus two tasks; pure parts unit-tested on every host, real-machine checklist in
-    task 55. Left: the MSIX's verb, which needs a COM `IExplorerCommand` handler (also Windows 11's top-level menu).
+    task 55. The MSIX's verb, in Windows 11's top-level menu too, is a COM `IExplorerCommand` handler
+    (`crates/cmdr-explorer-command/`). Left: that entry for the NSIS install, which needs a signed sparse package.
 50. [S] Windows, later (D3 step 3). `cmdr-update-trust` Authenticode check (`WinVerifyTrust` plus a pinned signer) for
     the signed direct download's updater artifact. Needs 33, 51.
 51. [XS] Windows, David, later (D3 step 3). Azure Artifact Signing account and org validation for Rymdskottkärra AB,
@@ -456,7 +459,7 @@ Each lands behind a seam from Phases 1–5, verified on the Windows lane (task 5
       - After quitting with a failure still shown, no button keeps a stale bar (pinned taskbar icon included).
       - On Linux (whenever a Linux desktop is at hand, Ubuntu Dock or KDE): the bar appears at all, which needs Tauri's
         `<package name>.desktop` to match the installed `.desktop` file's name.
-    - **"Open in Cmdr" and the jump list (from task 49)**: the 11-step checklist in
+    - **"Open in Cmdr" and the jump list (from task 49)**: the checklist in
       `apps/desktop/src-tauri/src/shell_open/DETAILS.md` § "Windows checklist".
     - **Group Policy (from task 38; the schema check and the registry reads are covered, these need a real policy
       store)**. On a machine where changing local policy is fine (a VM or a fresh test box, ❌ not mami while it's

@@ -4,10 +4,11 @@
 use super::s3_accounts::s3_place;
 use super::webdav_params;
 use super::wire::ServerTarget;
+use cmdr_fs::volume::VolumeId;
 
 /// The place id `server` names, or `None` for a WebDAV address that isn't an
 /// `http`/`https` URL (and an S3 target whose provider makes no endpoint).
-pub(crate) fn place_id(server: ServerTarget) -> Option<String> {
+pub(crate) fn place_id(server: ServerTarget) -> Option<VolumeId> {
     match server {
         ServerTarget::Sftp {
             host, port, username, ..

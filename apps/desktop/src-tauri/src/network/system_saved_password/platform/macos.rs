@@ -3,7 +3,7 @@
 
 use crate::network::NetworkHost;
 use crate::network::keychain::SmbCredentials;
-use crate::secrets::system_keychain_smb;
+use crate::secrets::system_keychain_smb::{self, SavedPassword};
 
 /// The password is a data read, behind macOS's consent dialog.
 pub(crate) const READS_PASSWORD: bool = true;
@@ -24,8 +24,11 @@ pub(crate) fn saved_account(candidates: &[String]) -> Option<String> {
 }
 
 pub(crate) fn saved_password(candidates: &[String]) -> Option<SmbCredentials> {
-    system_keychain_smb::read_password(candidates).map(|saved| SmbCredentials {
-        username: saved.username,
-        password: saved.password,
-    })
+    match system_keychain_smb::read_password(candidates) {
+        SavedPassword::Found(saved) => Some(SmbCredentials {
+            username: saved.username,
+            password: saved.password,
+        }),
+        SavedPassword::Declined | SavedPassword::NothingSaved => None,
+    }
 }

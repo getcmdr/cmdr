@@ -117,7 +117,9 @@ without a modal in front of it, and clicking it opens (or raises) the queue wind
   makes that acceptable.
 - **The bar**: bytes (`bytesDone / bytesTotal`), falling back to the file count when `bytesTotal` is 0, clamped to 0–1.
   The zero-bytes case is real rather than defensive: a same-volume move renames server-side and moves no bytes, so a
-  bytes bar would sit at 0% for the whole operation. With neither metric it reads 0% rather than dividing by zero.
+  bytes bar would sit at 0% for the whole operation. With neither metric it reads 0% rather than dividing by zero. While
+  bytes or files are left, or once the work outgrew its count, it stops at 99%, like the readout's bars
+  (`#lib/file-operations/DETAILS.md` § "`TransferProgressReadout.svelte`").
 - **The label**: the verb from `queue.row.label` (the queue rows' own vocabulary), except twice. While PAUSED it becomes
   the status word "Paused" — a frozen bar under "Copying" is ambiguous. On an operation that IS a REVERSAL
   (`snapshot.reverses` set) it comes from `#lib/file-operations/reversal-wording.ts` instead, the same string the queue

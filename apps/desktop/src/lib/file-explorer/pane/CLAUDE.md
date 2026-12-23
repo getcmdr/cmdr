@@ -11,8 +11,8 @@ wiring; each other concern has a feature folder (`listing/`, `navigate/`, …): 
 ## Must-knows
 
 - **Row indices belong to `pane-row-state.ts`'s applied revision.** Sort/visibility/filter changes use its serialized
-  gate; compare and F5 require ready rows. Transition batches stay separate. Protocol: `DETAILS.md` § Compare
-  directories.
+  gate; compare and F5 need ready rows. Turn names into rows only through `settled-rows.ts`, or a busy folder hands you
+  neighbors. `DETAILS.md` § Compare directories.
 - **DOM focus lives on the focused pane's list, ❌ never on a row**: refocus through `focusActivePane`, ❌ never a bare
   container or list `.focus()`. `DETAILS.md` § Focus model. Screen-reader messages go through `FilePaneAPI.announce`
   (the pane's one live region), ❌ never a second region. Pane chrome (`pane-chrome.ts`) keeps focus and its keys; ❌ no
@@ -23,8 +23,8 @@ wiring; each other concern has a feature folder (`listing/`, `navigate/`, …): 
   un-upgraded SMB share is served by a local one, and the two ROUTED panes (archive, `.git` portal) keep the parent
   DRIVE's `volumeId`. Its archive predicates are ❌ not swappable: `pathCrossesArchiveBoundary` (at-or-inside) asks
   about a PANE path, `pathInsideArchive` (strictly inside) about a site acting ON one.
-- **The snapshot pane (`volumeId === 'search-results'`) couples six points**; skip one and selection, the path, delete,
-  the MCP mirror, sort, or the footer's counts silently break. Its path must ❌ never reach disk, and only the
+- **The snapshot pane (`volumeId === 'search-results'`) couples eight points**; skip one and selection, the path,
+  delete, the MCP mirror, sort, or the footer's counts silently break. Its path must ❌ never reach disk, and only the
   `{ snapshot }` arm may open one.
 - **Every dialog renders inside ONE `DialogBoundary` in `DialogManager.svelte`, whose close dismisses them ALL**:
   `show*` flips first and suppresses pane keys, so a throw would wedge the keyboard behind a blank screen. Each pane

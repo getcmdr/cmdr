@@ -168,6 +168,10 @@ pub(crate) enum FailureCause {
     /// name and an overlong one with `STATUS_OBJECT_NAME_INVALID`, so the errno
     /// alone can't tell them apart (cmdr-reports#83).
     NameTooLong,
+    /// The source is a link whose target is gone (`stream_pipe.rs::FileRun::leads_nowhere`):
+    /// the `VolumeError::NoContent` beside it is a skip that says so
+    /// (`refused_item.rs::no_content_reason`).
+    LeadsNowhere,
 }
 
 /// Maps with the side the failure carries. Both directions have cost a user a
@@ -188,7 +192,7 @@ impl From<PathedVolumeError> for WriteFailure {
             Some(FailureCause::Refused(refusal)) => return Self { error: refusal },
             Some(FailureCause::LostConnection(lost)) => (Some(lost), false),
             Some(FailureCause::NameTooLong) => (None, true),
-            None => (None, false),
+            Some(FailureCause::LeadsNowhere) | None => (None, false),
         };
         let path = failed_path_text(&e.path);
         let error = match (e.aftermath.map(|aftermath| *aftermath), lost) {
@@ -383,8 +387,8 @@ pub(super) fn write_error_event_from(
 /// A listed phone or a saved server nothing has connected is
 /// `SourceNotConnected` / `DestinationNotConnected`, so the user hears that opening
 /// it is the way through. Any other id is a volume that left the registry: as a
-/// source, `SourceNoLongerConnected` (a phone unplugged under a search-results
-/// pane is how a person gets here); as a destination, an unmount race, an
+/// source, `SourceNoLongerConnected` (a USB drive or phone unplugged under a pane
+/// is how a person gets here); as a destination, an unmount race, an
 /// `IoError` naming the id. The classification itself: `OperationVolumes::unregistered`.
 pub(crate) async fn unregistered_volume_error(
     host: &EngineHost,
@@ -512,10 +516,13 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
             message: "An archive nested this deep can't be opened".into(),
         },
         // A copy out of an archive inside an archive whose unpack outgrew its
-        // budget: the source can't be read here, whatever the destination.
-        VolumeError::NestedArchiveTooLarge { path, .. } => WriteOperationError::IoError {
-            path,
-            message: "An archive inside an archive is too large to unpack".into(),
+        // budget: typed, so the dialog says to copy the inner archive out first.
+        VolumeError::NestedArchiveTooLarge { path, .. } => WriteOperationError::NestedArchiveTooLarge { path },
+        // The source archive is past what Cmdr spends on reading one: typed, so the
+        // dialog says that, and that the archive itself may be fine.
+        VolumeError::ArchiveTooLarge(message) => WriteOperationError::ArchiveTooLarge {
+            path: context_path.to_string(),
+            message,
         },
         // A multi-part archive's later part isn't there: typed, naming the part,
         // so the dialog says which one to bring back.
@@ -703,6 +710,9 @@ pub(crate) fn map_volume_error(context_path: &str, role: PathRole, e: VolumeErro
         // `p//x`): named, so the dialog explains the empty pane instead of
         // calling it "not empty".
         VolumeError::HoldsUnlistedItems(_) => WriteOperationError::FolderHoldsUnlistedItems {
+            path: context_path.to_string(),
+        },
+        VolumeError::NoOverwriteGuard(_) => WriteOperationError::NoOverwriteGuard {
             path: context_path.to_string(),
         },
         VolumeError::NoContent(path) => WriteOperationError::IoError {

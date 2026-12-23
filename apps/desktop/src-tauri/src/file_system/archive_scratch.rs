@@ -39,7 +39,7 @@ fn scratch_dir() -> PathBuf {
     SCRATCH_DIR
         .read_ignore_poison()
         .clone()
-        .unwrap_or_else(|| std::env::temp_dir().join(DEFAULT_DIRNAME))
+        .unwrap_or_else(|| crate::config::temp_root().join(DEFAULT_DIRNAME))
 }
 
 /// Removes every `.cmdr-nested-*` folder in `dir`. Best-effort: an unreadable dir

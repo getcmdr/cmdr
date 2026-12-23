@@ -2,7 +2,7 @@
 //! `lstat`, once, which every pre-flight question answers from. A leaf: the
 //! validators and the Locked scan read it, so it names no operation state.
 
-use std::fs;
+use cmdr_fs::disk as fs;
 use std::path::{Path, PathBuf};
 
 use super::types::WriteOperationError;

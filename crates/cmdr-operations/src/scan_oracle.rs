@@ -22,6 +22,7 @@ use cmdr_fs::volume::{CopyScanResult, ListingProgress, ScanRecorder, Volume, Vol
 #[derive(Debug, Clone, Default)]
 pub(super) struct SubtreeTotals {
     pub file_count: usize,
+    /// The scanned folder itself included, as in `CopyScanResult::dir_count`.
     pub dir_count: usize,
     pub total_bytes: u64,
     /// Source on-disk footprint, hardlinks counted once. See
@@ -121,12 +122,10 @@ struct OracleScan<'s> {
 /// far, and the counts its progress reports stand on.
 struct ScanLevel {
     entries: std::vec::IntoIter<FileEntry>,
-    /// `dir_count` counts descendant folders only.
     totals: SubtreeTotals,
     /// Running tally for the `on_progress` callback, so dirs and bytes climb
-    /// alongside the file count as the walk reads this subtree. Unlike
-    /// `totals.dir_count` it tells the frontend "N dirs so far in this
-    /// subtree", the intuitive display.
+    /// alongside the file count as the walk reads this subtree. Counts what
+    /// `totals` counts, this folder itself included.
     tally: ListingProgress,
     /// What every folder above has tallied, frozen while this one is read: each
     /// report adds it, so the display stays cumulative across sibling dirs.
@@ -197,8 +196,14 @@ impl OracleScan<'_> {
         };
         Ok(ScanLevel {
             entries: entries.into_iter(),
-            totals: SubtreeTotals::default(),
-            tally: ListingProgress::default(),
+            totals: SubtreeTotals {
+                dir_count: 1,
+                ..SubtreeTotals::default()
+            },
+            tally: ListingProgress {
+                dirs: 1,
+                ..ListingProgress::default()
+            },
             baseline,
             descended: None,
         })
@@ -275,7 +280,7 @@ impl OracleScan<'_> {
     }
 
     /// A child folder of `parent` ended with `child`'s totals: they join the
-    /// parent's, the folder itself counted with its descendants.
+    /// parent's, which count the folder itself already.
     fn fold_child(&self, parent: &mut ScanLevel, child: SubtreeTotals) {
         let descended = parent
             .descended
@@ -283,12 +288,11 @@ impl OracleScan<'_> {
             .expect("a child ends only after its parent descended into it");
         let ScanLevel { totals, tally, .. } = parent;
         totals.file_count += child.file_count;
-        // The directory itself plus all its descendant dirs.
-        totals.dir_count += 1 + child.dir_count;
+        totals.dir_count += child.dir_count;
         totals.total_bytes += child.total_bytes;
         totals.dedup_bytes += child.dedup_bytes;
         tally.files += child.file_count;
-        tally.dirs += 1 + child.dir_count;
+        tally.dirs += child.dir_count;
         // The scan-phase climbing display is dedup'd so it converges with
         // the inode-dedup'd index estimate (the copy headline shows the
         // write footprint separately).

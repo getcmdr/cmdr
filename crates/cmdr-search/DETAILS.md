@@ -60,6 +60,7 @@ Desktop behavior moved on purpose in exactly these places, each a red-first comm
 6. **A live run's terminal coverage carries `hiddenInSystemDirs`** (getcmdr/cmdr-reports#132), the matches only the
    system tier hid, so the dialog can offer them back. Additive: every live-trace golden gained the field, at `0`, and
    no answer moved.
+7. **A row at a drive's root sits in `C:/`**, ❌ never `C:`, which Windows reads as the drive's current directory.
 
 ## Performance across the crate edge
 
@@ -105,7 +106,7 @@ would be millions of virtual calls and, worse, a `dyn` iterator can't `par_chunk
 - **`NameRules`** (`name_rules.rs`, a private leaf promised at the crate root) carries the default case rule, whether a
   pattern meets names in either Unicode normal form, and the `NameFold` an exclusion keys on. `NameRules::host()` is the
   `cfg`-derived desktop answer, pinned to the old answers by `the_host_rules_are_what_this_machine_always_answered`;
-  `MACOS` and `LINUX` let any machine run either platform's rules (the host's goldens do, both ways).
+  `MACOS`, `LINUX`, and `WINDOWS` let any machine run any platform's rules (the host's goldens hold all three).
 
 ## Rows held in memory (`memory.rs`)
 
@@ -352,11 +353,11 @@ regexes, ❌ never one alternation: an alternation repeats a user regex's named 
 name mixing the two forms within itself still matches neither; no writer we know produces one.
 
 **A glob's `.` crosses a newline; a user's regex keeps standard semantics.** Filenames may contain newlines, and a
-glob's `*` and `?` mean "any characters" and "one character", so `glob_to_regex` prefixes its output with `(?s)`. It
-lives in the translation rather than at each `RegexBuilder` — a property of what a glob MEANS, not of one caller — so a
-new call site can't get it wrong; two of them disagreeing is how newline-named files went unfindable in the first place.
-It composes with `RegexBuilder::case_insensitive` (an inline `(?s)` sets that one flag and leaves the builder's alone),
-pinned by `matcher::tests::a_case_insensitive_accented_glob_still_crosses_a_newline`.
+glob's `*` and `?` mean "any characters" and "one character", so `cmdr_scope::glob_to_regex` prefixes its output with
+`(?s)`. It lives in the translation rather than at each `RegexBuilder` — a property of what a glob MEANS, not of one
+caller — so a new call site can't get it wrong; two of them disagreeing is how newline-named files went unfindable in
+the first place. It composes with `RegexBuilder::case_insensitive` (an inline `(?s)` sets that one flag and leaves the
+builder's alone), pinned by `matcher::tests::a_case_insensitive_accented_glob_still_crosses_a_newline`.
 
 A user-typed regex never goes through `glob_to_regex` and deliberately keeps the standard rule: someone writing one
 expects `.` to stop at a newline and `(?s)` to be their own call. ❌ Don't "unify" the two — the asymmetry is the
@@ -440,8 +441,8 @@ penalty under the system allocator. Evidence and before/after numbers:
   `is_match` takes the pool's lock-free path. ❌ Don't share one `Regex` across the workers: all but one then go through
   the pool's eight mutex-guarded stacks (`regex_automata::util::pool::Pool`, 0.4), and a worker that loses a `try_lock`
   builds and drops a whole cache. That lock traffic, not the allocator, was most of the cost: 64 → 10 ms for a no-match
-  query under mimalloc. `ExcludeRules` and `ScopeFilter` share their sets behind `Arc`s so the clone is cheap.
-  `collect()` over the chunks still preserves arena order.
+  query under mimalloc. `ExcludeRules` (its `cmdr_scope::Scope`) and `ScopeFilter` share their sets behind `Arc`s so the
+  clone is cheap. `collect()` over the chunks still preserves arena order.
 - **Each scan chunk memoizes the name-exclusion walk** (`AncestorVerdicts`: folder id → "a name rule excludes this
   folder or one above it"). A match walks up only until a folder the chunk already judged, then records the answer for
   every folder it passed, so each folder is judged once per chunk rather than once per match under it. That halved a
@@ -468,11 +469,11 @@ penalty under the system allocator. Evidence and before/after numbers:
   round-robin over every folder (no parent repeats nearby, the worst case for both): 175–302 ms → 8 µs, 172–279 → 1.9
   ms, 193–249 → 58 ms, against 66–75 ms unscoped. A scope a third of the volume still costs no more than the whole
   volume, so nothing falls back to a full scan.
-- **`ExcludeRules::excludes_dir_name` folds an ASCII name on the stack** (`with_ascii_folded`), byte-identical to `fold`
-  (pinned by `the_ascii_fold_agrees_with_the_general_one`). A non-ASCII or over-long name still takes `fold`'s `String`s
-  (~1% of directory names on a real boot volume), now once per folder per chunk thanks to the memo. ❌ Don't make that
-  path allocation-free by folding char by char here: it would re-derive `normalize_for_comparison`'s NFD and case rules
-  (final sigma included), the fork `CLAUDE.md` forbids.
+- **`ExcludeRules::excludes_dir_name` folds an ASCII name on the stack** (`cmdr_scope`'s `NameComparison::with_key`),
+  byte-identical to the general fold (pinned by `the_ascii_fold_agrees_with_the_general_one` there). A non-ASCII or
+  over-long name still takes the general fold's `String`s (~1% of directory names on a real boot volume), now once per
+  folder per chunk thanks to the memo. ❌ Don't make that path allocation-free by folding char by char: it would
+  re-derive `normalize_for_comparison`'s NFD and case rules (final sigma included), the fork `CLAUDE.md` forbids.
 - **Ranking hashes a folder's path off a stack buffer**, and its memos are few and warm (§ Ranking cost below).
 
 Pinned per query, not per row, by `engine/tests/allocations.rs` over `test_support::allocations_on_pool`, which counts a

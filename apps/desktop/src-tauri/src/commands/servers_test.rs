@@ -34,7 +34,7 @@ fn every_sftp_outcome_maps_to_its_superset_twin() {
     let cases = [
         (
             SftpConnection::Connected {
-                volume_id: "sftp-x".to_string(),
+                volume_id: cmdr_fs::testing::test_volume_id("sftp-x"),
             },
             ServerConnectOutcome::Connected {
                 volume_id: "sftp-x".to_string(),
@@ -78,7 +78,7 @@ fn every_webdav_outcome_maps_to_its_superset_twin_including_the_unsupported_sche
     let cases = [
         (
             WebdavConnection::Connected {
-                volume_id: "webdav-x".to_string(),
+                volume_id: cmdr_fs::testing::test_volume_id("webdav-x"),
             },
             ServerConnectOutcome::Connected {
                 volume_id: "webdav-x".to_string(),
@@ -135,14 +135,14 @@ fn pinning_a_place_round_trips_and_republishes_the_volume_list() {
     };
 
     let before = crate::volume_broadcast::volumes_changed_requests();
-    assert!(set_place_pinned_inner(&volume_id, false));
+    assert!(set_place_pinned_inner(volume_id.as_str(), false));
     assert!(!pinned_now(), "the unpin reached the store");
     assert!(
         crate::volume_broadcast::volumes_changed_requests() > before,
         "❗ the switcher only learns a row left it from a `volumes-changed`"
     );
 
-    assert!(set_place_pinned_inner(&volume_id, true));
+    assert!(set_place_pinned_inner(volume_id.as_str(), true));
     assert!(pinned_now(), "and back");
 }
 
@@ -168,7 +168,7 @@ fn switching_reconnect_automatically_on_an_sftp_place_round_trips_through_the_li
     assert_eq!(listed().auto_reconnect, Some(true));
 
     let before = crate::volume_broadcast::volumes_changed_requests();
-    assert!(set_place_auto_reconnect_inner(&volume_id, false));
+    assert!(set_place_auto_reconnect_inner(volume_id.as_str(), false));
     assert_eq!(listed().auto_reconnect, Some(false), "the switch reached the store");
     assert!(!listed().pinned, "and left the pin where it was");
     assert!(
@@ -176,7 +176,7 @@ fn switching_reconnect_automatically_on_an_sftp_place_round_trips_through_the_li
         "❗ the Servers list re-lists on `volumes-changed`, so an open one repaints"
     );
 
-    assert!(set_place_auto_reconnect_inner(&volume_id, true));
+    assert!(set_place_auto_reconnect_inner(volume_id.as_str(), true));
     assert_eq!(listed().auto_reconnect, Some(true), "and back");
 }
 
@@ -189,7 +189,7 @@ fn switching_reconnect_automatically_on_a_webdav_place_round_trips_through_the_l
     let volume_id = cmdr_fs::volume::webdav_volume_id(host, 8080, "test_user_1");
     let listed = || find(&saved_servers_of(Vec::new()), &format!("{host} over dav")).clone();
 
-    assert!(set_place_auto_reconnect_inner(&volume_id, false));
+    assert!(set_place_auto_reconnect_inner(volume_id.as_str(), false));
     assert_eq!(listed().auto_reconnect, Some(false));
     assert!(listed().pinned, "the pin stays put");
 }
@@ -235,12 +235,12 @@ async fn connecting_a_place_that_is_already_registered_is_refused() {
         std::sync::Arc::new(cmdr_fs::volume::InMemoryVolume::new("stand-in")),
     );
 
-    let refusal = connect_saved_place(volume_id.clone(), "attempt".to_string(), None, None)
+    let refusal = connect_saved_place(volume_id.to_string(), "attempt".to_string(), None, None)
         .await
         .expect_err("a registered volume is mended, never re-dialed");
     assert!(matches!(refusal, SavedPlaceRefusal::AlreadyConnected { .. }));
 
-    manager.unregister(&volume_id);
+    manager.unregister(volume_id.as_str());
 }
 
 // ── Forgetting a server ──────────────────────────────────────────────
@@ -264,14 +264,14 @@ async fn forgetting_a_server_tells_the_panes_before_it_takes_the_row_away() {
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
 
     let before = crate::volume_broadcast::volumes_changed_requests();
-    assert!(forget_server(volume_id.clone()).await, "the entry was there");
+    assert!(forget_server(volume_id.to_string()).await, "the entry was there");
 
     assert!(
         !sftp_known_servers::all().iter().any(|e| e.host == host),
         "the entry left the store"
     );
     let (gone_id, gone_at) = crate::volume_broadcast::last_volume_gone().expect("the panes were told");
-    assert_eq!(gone_id, volume_id);
+    assert_eq!(gone_id, volume_id.as_str());
     assert_eq!(
         gone_at, before,
         "❗ the gone event went out BEFORE anything asked for a republish"
@@ -294,18 +294,18 @@ async fn forgetting_a_server_frees_its_picker_letter() {
     let host = "192.0.2.75";
     sftp_known_servers::remember(sftp_entry(host, true));
     let volume_id = cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1");
-    crate::favorites::store::set_volume_shortcut(&volume_id, Some("Q"));
+    crate::favorites::store::set_volume_shortcut(volume_id.as_str(), Some("Q"));
     assert_eq!(
         crate::favorites::store::row_shortcuts()
-            .get(&volume_id)
+            .get(volume_id.as_str())
             .map(String::as_str),
         Some("Q")
     );
 
-    assert!(forget_server(volume_id.clone()).await, "the entry was there");
+    assert!(forget_server(volume_id.to_string()).await, "the entry was there");
 
     assert_eq!(
-        crate::favorites::store::row_shortcuts().get(&volume_id),
+        crate::favorites::store::row_shortcuts().get(volume_id.as_str()),
         None,
         "the letter left with the server"
     );
@@ -353,11 +353,17 @@ async fn disconnecting_a_connected_place_tells_the_panes_and_keeps_it_saved() {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     manager.register(&volume_id, std::sync::Arc::new(volume));
 
-    assert!(disconnect_place(volume_id.clone()).await, "there was a session to drop");
+    assert!(
+        disconnect_place(volume_id.to_string()).await,
+        "there was a session to drop"
+    );
 
     let (gone_id, _) = crate::volume_broadcast::last_volume_gone().expect("❗ the panes were told");
-    assert_eq!(gone_id, volume_id);
-    assert!(manager.get(&volume_id).is_none(), "the volume left the registry");
+    assert_eq!(gone_id, volume_id.as_str());
+    assert!(
+        manager.get(volume_id.as_str()).is_none(),
+        "the volume left the registry"
+    );
     let place = crate::server_volumes::server_places()
         .into_iter()
         .find(|place| place.id == volume_id)
@@ -380,7 +386,7 @@ async fn disconnecting_a_place_that_has_no_session_announces_nothing() {
 
     let before = crate::volume_broadcast::last_volume_gone();
     assert!(
-        !disconnect_place(volume_id).await,
+        !disconnect_place(volume_id.into_unswept()).await,
         "a saved-but-not-connected place has no session to drop"
     );
     assert_eq!(

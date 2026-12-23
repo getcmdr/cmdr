@@ -4,13 +4,14 @@
  */
 
 import type { CompareDirectoriesMode } from '#lib/tauri-commands/index.js'
+import type { ListingError } from '#lib/ipc/bindings.js'
 import type { ViewMode } from '#lib/app-status-store.js'
 import type { ToggleableColumn } from '#lib/file-explorer/views/full-list-column-model.js'
 import type { McpSelectMode, McpTabAction, ConfirmDialogType } from '#lib/commands/index.js'
 import type { ActiveTabMove, TabMoveRequest } from '#lib/file-explorer/tabs/tab-operations.js'
 import type { MoveTabResult } from '#lib/file-explorer/tabs/tab-state-manager.svelte.js'
 import type { QuickLookKeyEventPayload } from '#lib/file-explorer/quick-look/quick-look-state.svelte.js'
-import type { FileEntry, FriendlyError, TransferOperationType } from '#lib/file-explorer/types.js'
+import type { FileEntry, TransferOperationType } from '#lib/file-explorer/types.js'
 import type {
   AdoptedOperationData,
   BrowseUnlockRequest,
@@ -299,7 +300,7 @@ export interface ExplorerAPI {
    * `moveCursor` push as a side effect). Name-resolving MCP tools (`tag`) call
    * this so a bare `nav` doesn't leave them resolving against stale state.
    */
-  syncPaneStateToMcp: (pane: 'left' | 'right') => Promise<void>
+  syncPaneStateToMcp: (pane: 'left' | 'right') => Promise<boolean>
   /**
    * Per-pane tab action from the MCP `tab` tool. Targets a SPECIFIC pane (and
    * optionally a specific tab), unlike the focused-pane `newTab`/`cycleTab`/etc.
@@ -386,7 +387,7 @@ export interface ExplorerAPI {
    * Edit and Rename there edit (`editServerInView`), and what F8 forgets.
    */
   getFocusedPaneServerRow: () => Promise<ServerRow | null>
-  injectError: (pane: 'left' | 'right', friendly: FriendlyError) => void
+  injectError: (pane: 'left' | 'right', error: ListingError) => void
   resetError: (pane: 'left' | 'right' | 'both') => void
   /** E2E only: drive the native drag-and-drop drop entry programmatically (real
    *  OS drag can't be synthesized in Playwright). Wired only behind the E2E gate

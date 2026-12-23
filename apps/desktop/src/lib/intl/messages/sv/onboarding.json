@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "Den lokala modellen är betydligt dummare än molnmodellerna, och den tar upp runt 2 GB utrymme plus lite RAM och CPU vid varje användning.\nI gengäld lämnar ingen data din dator.\nCmdr försöker skicka ut uppdateringar så att du kan använda den bästa lilla modellen som finns. Men om du vill ha integritet <em>och</em> en hyfsad modell är ditt bästa val att köra en egen ollama-server och ställa in den med alternativet <strong>Ja, jag vill ha AI</strong> nedan.",
+  "onboarding.stepAi.local.tooltip": "Den lokala modellen är betydligt dummare än molnmodellerna, och den tar upp runt 2 GB utrymme, plus runt 7 GB RAM och lite CPU medan den används.\nI gengäld lämnar ingen data din dator.\nCmdr försöker skicka ut uppdateringar så att du kan använda den bästa lilla modellen som finns. Men om du vill ha integritet <em>och</em> en hyfsad modell är ditt bästa val att köra en egen ollama-server och ställa in den med alternativet <strong>Ja, jag vill ha AI</strong> nedan.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Började hämta den lokala modellen i bakgrunden. Du kan slutföra guiden nu; aviseringen i hörnet håller dig uppdaterad.",
   "@onboarding.stepAi.local.note": {

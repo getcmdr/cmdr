@@ -298,20 +298,20 @@ pub(crate) fn copy_file_native(
         flags |= COPYFILE_EXCL;
     }
 
-    if options.recursive && source.is_dir() {
+    if options.recursive && cmdr_fs::disk::is_dir(source) {
         flags |= COPYFILE_RECURSIVE;
     }
 
     // If not exclusive and destination exists, remove it first
     // (copyfile doesn't have a built-in overwrite mode)
-    if !options.exclusive && destination.exists() {
-        if destination.is_dir() {
+    if !options.exclusive && cmdr_fs::disk::exists(destination) {
+        if cmdr_fs::disk::is_dir(destination) {
             cmdr_fs::dir_read::remove_dir_all(destination).map_err(|e| WriteOperationError::IoError {
                 path: crate::wire_paths::engine_text(destination),
                 message: format!("Failed to remove existing destination: {}", e).into(),
             })?;
         } else {
-            std::fs::remove_file(destination).map_err(|e| WriteOperationError::IoError {
+            cmdr_fs::disk::remove_file(destination).map_err(|e| WriteOperationError::IoError {
                 path: crate::wire_paths::engine_text(destination),
                 message: format!("Failed to remove existing destination: {}", e).into(),
             })?;
@@ -372,7 +372,7 @@ pub(crate) fn copy_file_native(
     if let Some(ctx) = context
         && ctx.cancelled.is_cancelled()
     {
-        let _ = std::fs::remove_file(destination);
+        let _ = cmdr_fs::disk::remove_file(destination);
         return Err(WriteOperationError::Cancelled {
             message: "Operation cancelled by user".into(),
         });
@@ -404,7 +404,7 @@ pub(crate) fn copy_single_file_native(
     copy_file_native(source, destination, options, context)?;
 
     // Return the file size
-    let metadata = std::fs::metadata(destination).with_path(destination)?;
+    let metadata = cmdr_fs::disk::metadata(destination).with_path(destination)?;
 
     Ok(metadata.len())
 }
@@ -416,7 +416,7 @@ pub(crate) fn copy_single_file_native(
 pub(crate) fn copy_symlink(source: &Path, destination: &Path) -> Result<(), WriteOperationError> {
     use cmdr_fs::metadata::{CarriedMetadata, StagedItem, StagedTimes, apply_staged};
 
-    let target = std::fs::read_link(source).map_err(|e| WriteOperationError::IoError {
+    let target = cmdr_fs::disk::read_link(source).map_err(|e| WriteOperationError::IoError {
         path: crate::wire_paths::engine_text(source),
         message: format!("Failed to read symlink: {}", e).into(),
     })?;
@@ -424,7 +424,7 @@ pub(crate) fn copy_symlink(source: &Path, destination: &Path) -> Result<(), Writ
     std::os::unix::fs::symlink(&target, destination)
         .map_err(|e| crate::error_classification::classify_link_creation_error(&e, destination))?;
 
-    match std::fs::symlink_metadata(source) {
+    match cmdr_fs::disk::symlink_metadata(source) {
         Ok(meta) => {
             let carried = CarriedMetadata::of_local_link(source, &meta);
             let times = StagedTimes {

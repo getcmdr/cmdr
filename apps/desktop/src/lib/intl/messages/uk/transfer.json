@@ -1,7 +1,11 @@
 {
-  "transfer.trash": "{platform, select, windows {Переміщено в Кошик {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}} other {Переміщено в Смітник {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
+  "transfer.trash": "{platform, select, windows {Переміщено в Кошик {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}} other {Переміщено в Смітник {countText} {count, plural, one {елемент} few {елементи} many {елементів} other {елемента}}}}",
   "@transfer.trash": {
-    "sourceHash": "a8e88f3"
+    "sourceHash": "af7bd37"
+  },
+  "transfer.trashSplit": "{platform, select, windows {Переміщено в Кошик {phrase}} other {Переміщено в Смітник {phrase}}}",
+  "@transfer.trashSplit": {
+    "sourceHash": "fa012c3"
   },
   "transfer.delete": "Видалення завершено: {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
   "@transfer.delete": {
@@ -14,6 +18,18 @@
   "transfer.compress.fileOnly": "Заархівовано {countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}.",
   "@transfer.compress.fileOnly": {
     "sourceHash": "af9d928"
+  },
+  "transfer.compress.leftOut": "В архіві немає {count, plural, one {{countText} елемента} few {{countText} елементів} many {{countText} елементів} other {{countText} елемента}}: {names}.",
+  "@transfer.compress.leftOut": {
+    "sourceHash": "6195df3"
+  },
+  "transfer.compress.leftOutMore": "{count, plural, one {ще {countText}} few {ще {countText}} many {ще {countText}} other {ще {countText}}}",
+  "@transfer.compress.leftOutMore": {
+    "sourceHash": "6276706"
+  },
+  "transfer.compress.leftOutWhy": "{reason, select, link {Cmdr не додає посилань до архівів.} special {Cmdr не додає спеціальних файлів до архівів.} other {Cmdr не додає посилань і спеціальних файлів до архівів.}}",
+  "@transfer.compress.leftOutWhy": {
+    "sourceHash": "7c660aa"
   },
   "transfer.movedPhrase": "{kind, select, both {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}} і {foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} foldersOnly {{foldersText} {folders, plural, one {папку} few {папки} many {папок} other {папки}}} other {{filesText} {files, plural, one {файл} few {файли} many {файлів} other {файлу}}}}",
   "@transfer.movedPhrase": {
@@ -55,6 +71,14 @@
   "@transfer.changedDuringMove": {
     "sourceHash": "b446f54"
   },
+  "transfer.unprovenDuringMove": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: Cmdr не вдалося визначити, чи {count, plural, one {змінився елемент} few {змінилися елементи} many {змінилися елементи} other {змінилися елементи}} під час переміщення.",
+  "@transfer.unprovenDuringMove": {
+    "sourceHash": "192fa4f"
+  },
+  "transfer.notHeldByArchive": "{count, plural, one {{countText} елемент залишається} few {{countText} елементи залишаються} many {{countText} елементів залишаються} other {{countText} елемента залишаються}} {scope, select, manyFolders {у папці «{folderName}» та інших вихідних папках} other {у папці «{folderName}»}}: в архіві немає {count, plural, one {тегів чи інших атрибутів цього елемента} few {тегів чи інших атрибутів цих елементів} many {тегів чи інших атрибутів цих елементів} other {тегів чи інших атрибутів цих елементів}}.",
+  "@transfer.notHeldByArchive": {
+    "sourceHash": "14b75bd"
+  },
   "transfer.durabilityUnconfirmed": "Cmdr не вдалося підтвердити, що копії повністю записано на диск «{volumeName}». Якщо диск відʼєднали або він виходить з ладу, перевірте копії, перш ніж на них покладатися.",
   "@transfer.durabilityUnconfirmed": {
     "sourceHash": "48f67b4"
@@ -75,6 +99,30 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.changed": "{count, plural, one {{countText} елемент змінився після перевірки.} few {{countText} елементи змінилися після перевірки.} many {{countText} елементів змінилися після перевірки.} other {{countText} елемента змінилися після перевірки.}}",
+  "@transfer.skipReason.changed": {
+    "sourceHash": "098dbdb"
+  },
+  "transfer.skipReason.unverifiable": "{count, plural, one {Cmdr не вдалося перевірити {countText} елемент.} few {Cmdr не вдалося перевірити {countText} елементи.} many {Cmdr не вдалося перевірити {countText} елементів.} other {Cmdr не вдалося перевірити {countText} елемента.}}",
+  "@transfer.skipReason.unverifiable": {
+    "sourceHash": "945c26c"
+  },
+  "transfer.skipReason.folderNotEmpty": "{count, plural, one {У {countText} папці ще є елементи.} few {У {countText} папках ще є елементи.} many {У {countText} папках ще є елементи.} other {У {countText} папки ще є елементи.}}",
+  "@transfer.skipReason.folderNotEmpty": {
+    "sourceHash": "a1e0792"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr пропустив {countText} елемент через назву, яку місце призначення не може зберегти.} few {Cmdr пропустив {countText} елементи через назви, які місце призначення не може зберегти.} many {Cmdr пропустив {countText} елементів через назви, які місце призначення не може зберегти.} other {Cmdr пропустив {countText} елемента через назви, які місце призначення не може зберегти.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Cmdr пропустив {countText} елемент через символічне посилання або спеціальний файл без вмісту, який можна скопіювати.} few {Cmdr пропустив {countText} елементи через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.} many {Cmdr пропустив {countText} елементів через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.} other {Cmdr пропустив {countText} елемента через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
+  "transfer.skipReason.brokenLink": "{count, plural, one {Cmdr пропустив {countText} елемент через зламане символічне посилання.} few {Cmdr пропустив {countText} елементи через зламані символічні посилання.} many {Cmdr пропустив {countText} елементів через зламані символічні посилання.} other {Cmdr пропустив {countText} елемента через зламані символічні посилання.}}",
+  "@transfer.skipReason.brokenLink": {
+    "sourceHash": "f74b18c"
+  },
   "transfer.metadataClass.creationDates": "дати створення",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"
@@ -94,5 +142,9 @@
   "transfer.metadataClass.folderDates": "дати змінення папок",
   "@transfer.metadataClass.folderDates": {
     "sourceHash": "a5ea852"
+  },
+  "transfer.metadataClass.alternateStreams": "додаткові дані інших програм (альтернативні потоки даних)",
+  "@transfer.metadataClass.alternateStreams": {
+    "sourceHash": "5d5947b"
   }
 }

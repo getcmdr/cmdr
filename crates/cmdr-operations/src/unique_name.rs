@@ -1,8 +1,7 @@
 //! Unique-name generation: the ` (N)` convention every write path dedups with.
 //!
-//! Pure naming, no conflict policy. [`numbered_name`] writes one candidate,
-//! [`split_sequence`] reads a trailing sequence off a stem, and
-//! [`NameCandidates`] walks the sequence. The three claim strategies differ only
+//! No conflict policy. `cmdr_fs::numbered_names` writes one candidate and reads a trailing
+//! sequence off a stem, and [`NameCandidates`] walks the sequence. The three claim strategies differ only
 //! in how they TEST a candidate: [`find_unique_name`] reserves it with
 //! `O_CREAT|O_EXCL`, [`next_available_name`] only probes, and
 //! [`create_unique_dir`] claims it with `mkdir(2)`. Whatever the filesystem
@@ -17,14 +16,17 @@
 //! `caf\xE9.txt` becomes `caf\xE9 (1).txt`. ❌ Never `to_string_lossy` here: it
 //! spells a name the source never had (#1316).
 
+use cmdr_fs::disk as fs;
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::numbered_names::{
+    numbered_name, numbered_native_name, split_extension, split_native_sequence, split_sequence,
+};
 
 use super::host::EngineHost;
 use super::validation::path_exists_or_is_symlink;
@@ -95,81 +97,6 @@ impl ClaimedNames {
     pub(crate) fn take_unfilled_placeholders(&self) -> Vec<AppPathBuf> {
         self.placeholders.lock_ignore_poison().drain().collect()
     }
-}
-
-/// Builds the `counter`-th candidate name under the shared ` (N)` dedup
-/// convention: `counter == 0` is the bare `stem[.ext]`, `1..` appends ` (N)`
-/// before the extension. This is the ONE place the convention is written:
-/// `find_unique_name`, `next_available_name`, the volume namer
-/// (`transfer/volume/naming.rs::find_unique_volume_name`), and the
-/// clipboard-paste writer all go through it, so the numbering paths can't drift.
-pub(super) fn numbered_name(stem: &str, ext: Option<&str>, counter: u32) -> String {
-    numbered_native_name(stem.as_ref(), ext.map(AsRef::as_ref), counter)
-        .into_string()
-        .expect("text parts joined with ASCII stay text")
-}
-
-/// [`numbered_name`] for a native name, which may not be text (a Linux name that
-/// isn't UTF-8): the parts' own bytes, joined.
-fn numbered_native_name(stem: &OsStr, ext: Option<&OsStr>, counter: u32) -> OsString {
-    let mut name = stem.to_os_string();
-    if counter > 0 {
-        name.push(format!(" ({counter})"));
-    }
-    if let Some(ext) = ext {
-        name.push(".");
-        name.push(ext);
-    }
-    name
-}
-
-/// Reads a trailing ` (N)` off a file stem so a search *continues* the series
-/// rather than nesting inside it: duplicating `photo (1).jpg` gives
-/// `photo (2).jpg`, never `photo (1) (1).jpg`. Returns the base to number from
-/// and the first counter to try.
-///
-/// Pure, and the only rule for what a sequence IS. Searches reach it through
-/// [`NameCandidates`] rather than calling it directly.
-///
-/// What counts as a sequence is deliberately narrow, because everything else is
-/// somebody's filename:
-/// - The separating space is required, and the digits must be ASCII, so
-///   `Report (final).pdf`, `photo(1).jpg`, and `photo (+1).jpg` are all plain text.
-/// - Zero padding isn't a format to preserve: `photo (007)` continues at `(8)`.
-/// - A number with no `u32` successor (too large to parse, or `u32::MAX`) is
-///   plain text too, which also keeps the returned counter always advanceable.
-pub(super) fn split_sequence(stem: &str) -> (&str, u32) {
-    let (base_len, next) = split_sequence_bytes(stem.as_bytes());
-    // The cut sits just before an ASCII ` (`, always a char boundary.
-    (&stem[..base_len], next)
-}
-
-/// [`split_sequence`] for a native stem: the base, its own bytes, and the counter.
-fn split_native_sequence(stem: &OsStr) -> (&OsStr, u32) {
-    let bytes = stem.as_encoded_bytes();
-    let (base_len, next) = split_sequence_bytes(bytes);
-    // SAFETY: `bytes` came from `as_encoded_bytes` on a valid `OsStr`, and the cut
-    // sits immediately before the ASCII ` (` that `split_sequence_bytes` matched (or
-    // at the end), which `OsStr::from_encoded_bytes_unchecked` documents as a valid
-    // split: just before a non-empty valid UTF-8 substring.
-    (unsafe { OsStr::from_encoded_bytes_unchecked(&bytes[..base_len]) }, next)
-}
-
-/// The one sequence rule, on bytes: the base's length and the first counter to try.
-/// The sequence is ASCII, so this reads a stem's text and a native name's encoded
-/// bytes alike.
-fn split_sequence_bytes(stem: &[u8]) -> (usize, u32) {
-    if let Some(without_close) = stem.strip_suffix(b")")
-        && let Some(open) = without_close.windows(2).rposition(|pair| pair == b" (")
-        && let digits = &without_close[open + 2..]
-        && !digits.is_empty()
-        && digits.iter().all(u8::is_ascii_digit)
-        && let Ok(current) = std::str::from_utf8(digits).unwrap_or_default().parse::<u32>()
-        && let Some(next) = current.checked_add(1)
-    {
-        return (open, next);
-    }
-    (stem.len(), 1)
 }
 
 /// The ` (N)` candidate sequence for a path: where to put the result, the base
@@ -307,14 +234,8 @@ impl<'a> AppNameCandidates<'a> {
 /// never empty or `.`. `None` at a root.
 fn stem_and_extension(path: &AppPath) -> Option<(String, Option<String>)> {
     let name = spelled(path.file_name()?);
-    let split = match name.rsplit_once('.') {
-        Some((stem, extension)) if !stem.is_empty() && name != ".." => Some((stem.to_owned(), extension.to_owned())),
-        _ => None,
-    };
-    Some(match split {
-        Some((stem, extension)) => (stem, Some(extension)),
-        None => (name, None),
-    })
+    let (stem, extension) = split_extension(&name);
+    Some((stem.to_owned(), extension.map(str::to_owned)))
 }
 
 /// A name part as text the candidates build on: its own app spelling (its `wire()`), so an
@@ -351,7 +272,7 @@ pub(super) fn find_unique_name(path: &Path, host: &EngineHost) -> PathBuf {
         let new_path = candidates.current();
 
         host.announce(&new_path);
-        match fs::OpenOptions::new().write(true).create_new(true).open(&new_path) {
+        match fs::open_with(fs::OpenOptions::new().write(true).create_new(true), &new_path) {
             Ok(_) => return new_path,
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {
                 candidates.advance();

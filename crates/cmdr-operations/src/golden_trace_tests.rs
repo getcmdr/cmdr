@@ -52,6 +52,11 @@ impl Rig {
         self.dir.path().join(rel)
     }
 
+    /// A path in the scratch dir as an app path's text, the one spelling an operation says.
+    fn local_text(&self, rel: &str) -> String {
+        crate::testing::app_path_of(&self.local(rel)).wire().into_owned()
+    }
+
     fn volume_world(&self) -> VolumeWorld {
         VolumeWorld::new(Operations::clone(&self.engine), self.db.clone(), |id, volume| {
             self.engine.volumes().register(id, volume)
@@ -70,9 +75,12 @@ impl World for LocalWorld<'_> {
         &self.0.db
     }
     fn scratch(&self) -> Vec<String> {
-        let plain = self.0.dir.path().display().to_string();
+        // App text alone: on Windows a native `C:\…` an event let out stays in the trace,
+        // where the fixture refuses it.
+        let text = |dir: &Path| crate::testing::app_path_of(dir).wire().into_owned();
+        let plain = text(self.0.dir.path());
         let canonical = std::fs::canonicalize(self.0.dir.path())
-            .map(|p| p.display().to_string())
+            .map(|p| text(&p))
             .unwrap_or_else(|_| plain.clone());
         // Longest first, so `/private/var/…` doesn't leave a `/private` behind.
         let mut spellings = vec![canonical, plain];
@@ -101,11 +109,11 @@ impl World for LocalWorld<'_> {
         Sides {
             from_volume: "root".into(),
             to_volume: "root".into(),
-            dest: self.0.local("out").display().to_string(),
+            dest: self.0.local_text("out"),
         }
     }
     fn folder(&self) -> String {
-        self.0.dir.path().display().to_string()
+        self.0.local_text("")
     }
 }
 

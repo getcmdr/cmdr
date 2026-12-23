@@ -347,7 +347,8 @@ pub async fn mount_network_share(
         let server = server.clone();
         let share = share.clone();
         let cancel = cancel.clone();
-        async move {
+        // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+        Box::pin(async move {
             if in_app_only {
                 crate::network::smb_in_app_only::register_smb_volume_in_app_only(
                     &server,
@@ -364,7 +365,7 @@ pub async fn mount_network_share(
             } else {
                 os_mount::mount_share(server, share, username, password, actual_port, timeout_ms, &cancel).await
             }
-        }
+        })
     };
     // No credentials from the frontend: the server's session credential, else its one
     // stored read (`network::share_list_sign_in`). Sent ones are a sheet's answer, which
@@ -403,7 +404,8 @@ pub async fn mount_network_share(
     // is no kernel mount for a fallback to fall back to, and dialing again
     // beside a synthetic root would only replace the volume just installed.
     if !in_app_only {
-        register_smb_volume(
+        // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+        Box::pin(register_smb_volume(
             &server,
             &share,
             &result.mount_path,
@@ -411,7 +413,7 @@ pub async fn mount_network_share(
             password.as_deref(),
             actual_port,
             FallbackNotice::Announce,
-        )
+        ))
         .await;
     }
 
@@ -440,7 +442,8 @@ pub async fn mount_network_share(
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_to_smb_volume(volume_id: String) -> UpgradeResult {
-    smb_connect_directly::connect_directly(&volume_id).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(smb_connect_directly::connect_directly(&volume_id)).await
 }
 
 /// Whether the SMB share behind `volume_id` may use Cmdr's fast direct connection
@@ -498,7 +501,14 @@ pub async fn upgrade_to_smb_volume_with_credentials(
     password: Option<String>,
     remember_in_keychain: bool,
 ) -> UpgradeResult {
-    smb_connect_directly::connect_directly_with_credentials(&volume_id, username, password, remember_in_keychain).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(smb_connect_directly::connect_directly_with_credentials(
+        &volume_id,
+        username,
+        password,
+        remember_in_keychain,
+    ))
+    .await
 }
 
 /// Does the system (login) keychain hold an SMB password another app (Finder) saved for
@@ -518,7 +528,11 @@ pub async fn system_has_saved_smb_password(volume_id: String) -> Result<bool, St
 #[tauri::command]
 #[specta::specta]
 pub async fn upgrade_to_smb_volume_using_saved_password(volume_id: String) -> UpgradeResult {
-    smb_connect_directly::connect_directly_with_system_saved_password(&volume_id).await
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(smb_connect_directly::connect_directly_with_system_saved_password(
+        &volume_id,
+    ))
+    .await
 }
 
 /// Proof that a person's action sent the call that reads the password macOS saved (the
@@ -556,9 +570,9 @@ pub async fn list_shares_with_system_saved_password(
 
 // --- Disconnect Command ---
 
-/// Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
-/// Uses a 15s timeout because `statfs` on hung mounts can block indefinitely
-/// and `diskutil unmount` may wait for the OS to release the mount.
+/// Unmounts all SMB shares mounted from `host`, answering the mount paths that went and, on
+/// Linux, the shares that stayed and why. Bounded: 15 s for all of them on macOS and Windows, the
+/// eject's own deadlines per share on Linux.
 ///
 /// ❗ Takes the whole host, because what identifies its mounts is where it dials:
 /// every name it goes by (hostname, IP, the discovery name's host half), each on
@@ -566,10 +580,7 @@ pub async fn list_shares_with_system_saved_password(
 /// port would take another server's mounts on the same machine.
 #[tauri::command]
 #[specta::specta]
-pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
-    use cmdr_fs::deadline::blocking_with_timeout;
-    use std::time::Duration;
-
+pub async fn disconnect_network_host(host: NetworkHost) -> crate::file_system::volume::eject::ServerDisconnect {
     // Drop the cached share list so a later browse re-fetches fresh shares and
     // auth mode rather than serving a stale (up to 30 s TTL) entry for a host
     // the user just disconnected from.
@@ -577,16 +588,13 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
     let in_app_ids = crate::network::smb_in_app_only::in_app_volume_ids_of(&targets);
-    let unmounted = blocking_with_timeout(Duration::from_secs(15), vec![], move || {
-        os_mount::unmount_smb_shares_from_host(&targets)
-    })
-    .await;
+    let disconnected = os_mount::unmount_host_shares(targets).await;
     // In-app-only shares of this host have no mount to unmount: their
     // sessions are dropped the remote-place way.
     for volume_id in &in_app_ids {
-        crate::network::smb_in_app_only::disconnect_volume(volume_id).await;
+        crate::network::smb_in_app_only::disconnect_volume(volume_id.as_str()).await;
     }
-    unmounted
+    disconnected
 }
 
 /// Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what

@@ -104,7 +104,7 @@ pub fn online_only_size_at(path: &Path) -> Option<u64> {
     if !is_online_only_at(path) {
         return None;
     }
-    std::fs::symlink_metadata(path).ok().map(|meta| meta.len())
+    crate::disk::symlink_metadata(path).ok().map(|meta| meta.len())
 }
 
 /// A file on this machine whose bytes live only in the cloud, so a read of it waits while its

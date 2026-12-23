@@ -7,17 +7,24 @@
 #![cfg(unix)]
 
 use std::os::unix::fs::symlink;
+use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::testing::wait_until_async;
+use cmdr_fs::volume::{InMemoryVolume, Volume};
 use cmdr_operation_log::store::{open_read_connection, read_operation};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OpKind, OperationId, RollbackState};
+use cmdr_operations::WriteOperationError;
 use cmdr_operations::host::OperationEventSink;
+use cmdr_operations::testing::{CollectorEventSink, TestOperations};
 use serde_json::{Value, json};
 use tokio_util::sync::CancellationToken;
 
 use super::*;
+use crate::host::{ContentGate, leave_out_hook};
 use crate::test_support::agent_call;
+use crate::write::host_tests::{FsGate, local_fact, write_host_gated};
 use crate::write::transfer::tests::{Rig, agreed_call, names_in, refused, rig, rig_with_journal};
 
 const WAIT: Duration = Duration::from_secs(10);
@@ -33,7 +40,11 @@ fn params(rig: &Rig, renames: &[(&str, &str)]) -> Value {
 }
 
 async fn planned(rig: &Rig, params: &Value) -> WriteIntent {
-    plan_rename(&rig.host, params, &CancellationToken::new())
+    plan_of(&rig.host, params).await
+}
+
+async fn plan_of(host: &Host, params: &Value) -> WriteIntent {
+    plan_rename(host, params, &CancellationToken::new())
         .await
         .expect("it plans")
         .expect("every item places")
@@ -497,7 +508,7 @@ async fn a_rename_journals_for_the_caller_and_undo_puts_the_name_back() {
             .undo_operations(
                 &[OperationId::from_wire(&id)],
                 Initiator::Agent,
-                rig.sink.clone() as std::sync::Arc<dyn OperationEventSink>,
+                rig.sink.clone() as Arc<dyn OperationEventSink>,
             )
             .await;
         assert_eq!(report.skipped, 0, "batch={batch}");
@@ -647,4 +658,192 @@ async fn cmdr_s_own_data_is_refused_even_with_a_yes() {
     );
     assert_eq!(token, "holdsCmdrData");
     assert!(rig.root.join("u/holdscmdr/journal.db").exists());
+}
+
+// ============================================================================
+// A batch that runs as a move (a volume whose renames copy, like S3)
+// ============================================================================
+
+/// A bucket of `folders` and `files` whose renames copy, behind the agent tools with a gate that
+/// protects what the app's does, and the sink its operations report to.
+async fn bucket_rig(
+    folders: &[&str],
+    files: &[&str],
+) -> (Host, Arc<InMemoryVolume>, Arc<CollectorEventSink>, TestOperations) {
+    let sink = Arc::new(CollectorEventSink::new());
+    let factory_sink = sink.clone();
+    let gate = Arc::new(FsGate::default());
+    let hook = leave_out_hook(gate.clone() as Arc<dyn ContentGate>);
+    let engine = TestOperations::with(|builder| {
+        builder
+            .operation_sinks(Box::new(move || factory_sink.clone() as Arc<dyn OperationEventSink>))
+            .protected_entries(hook)
+    });
+    let bucket = Arc::new(
+        InMemoryVolume::new("bucket")
+            .with_whole_publish()
+            .with_renames_by_copy()
+            .with_space_info(10_000_000, 10_000_000),
+    );
+    for folder in folders {
+        bucket.create_directory(&at(folder)).await.expect("seed");
+    }
+    for file in files {
+        bucket.create_file(&at(file), b"x").await.expect("seed");
+    }
+    engine
+        .volumes()
+        .register("bucket", Arc::clone(&bucket) as Arc<dyn Volume>);
+    let host = write_host_gated(
+        &engine,
+        vec![local_fact("bucket", "/", true)],
+        None,
+        Some(gate as Arc<dyn ContentGate>),
+    );
+    (host, bucket, sink, engine)
+}
+
+fn at(path: &str) -> AppPathBuf {
+    AppPath::from_normalized(path).expect("canonical").to_owned()
+}
+
+async fn settled(sink: &CollectorEventSink) {
+    wait_until_async(WAIT, "the renames to settle", || {
+        !sink.settled.lock().expect("no poison").is_empty()
+    })
+    .await;
+}
+
+/// One such rename isn't over when the call answers, so it says it started and names the operation
+/// that runs. It used to say `renamed`, with the id of an operation that never was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_rename_that_runs_as_a_move_answers_with_the_operation_that_runs() {
+    let (host, bucket, sink, _engine) = bucket_rig(&["/docs", "/docs/old"], &["/docs/old/a.txt"]).await;
+    let answer = rename_items(
+        &host,
+        &agent_call(),
+        &json!({ "volumeId": "bucket", "renames": [{ "path": "/docs/old", "newName": "new" }] }),
+    )
+    .await
+    .expect("it starts");
+    assert_eq!((&answer["started"], &answer["renames"]), (&json!("rename"), &json!(1)));
+    settled(&sink).await;
+    assert_eq!(
+        answer["operationId"],
+        sink.settled.lock().expect("no poison")[0].operation_id
+    );
+    assert!(bucket.exists(&at("/docs/new/a.txt")).await);
+    assert!(!bucket.exists(&at("/docs/old")).await);
+}
+
+/// A name taken since the person said yes refuses right away, before the move starts.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn one_rename_that_runs_as_a_move_refuses_a_name_taken_since_the_yes() {
+    let (host, bucket, _sink, _engine) = bucket_rig(&["/docs", "/docs/old"], &["/docs/old/a.txt"]).await;
+    let call = json!({ "volumeId": "bucket", "renames": [{ "path": "/docs/old", "newName": "new" }] });
+    let intent = plan_of(&host, &call).await;
+    bucket
+        .create_directory(&at("/docs/new"))
+        .await
+        .expect("somebody's folder");
+
+    let (_, token, _) = refused(rename_items(&host, &agreed_call(intent), &call).await);
+
+    assert_eq!(token, "alreadyExists");
+    assert!(bucket.exists(&at("/docs/old/a.txt")).await);
+    assert!(!bucket.exists(&at("/docs/new/a.txt")).await);
+}
+
+/// Renames that run as a move answer for the agent, and never split a folder: one holding
+/// credentials refuses the whole call before anything moves, as an agent's move that renames does
+/// (`carried_protected.rs`). A copy could only leave the credentials behind under the old name.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn renames_that_run_as_a_move_refuse_a_folder_holding_credentials() {
+    let folder = json!({ "path": "/docs/old", "newName": "new" });
+    let note = json!({ "path": "/docs/note.txt", "newName": "memo.txt" });
+    for renames in [json!([folder]), json!([note, folder])] {
+        let files = ["/docs/old/a.txt", "/docs/old/.ssh/id_rsa", "/docs/note.txt"];
+        let (host, bucket, sink, _engine) = bucket_rig(&["/docs", "/docs/old", "/docs/old/.ssh"], &files).await;
+
+        let answer = rename_items(
+            &host,
+            &agent_call(),
+            &json!({ "volumeId": "bucket", "renames": renames }),
+        )
+        .await
+        .expect("it starts");
+        assert_eq!(answer["started"], "rename");
+        settled(&sink).await;
+
+        for kept in files {
+            assert!(bucket.exists(&at(kept)).await, "{kept} is still there after {renames}");
+        }
+        for landed in ["/docs/new", "/docs/memo.txt"] {
+            assert!(!bucket.exists(&at(landed)).await, "{renames}: no {landed}");
+        }
+        let errors = sink.errors.lock().expect("no poison");
+        assert!(
+            matches!(&errors[0].error, WriteOperationError::HoldsProtected { path } if path == "/docs/old/.ssh"),
+            "{renames}: {errors:?}"
+        );
+    }
+}
+
+/// The new name is what the walk judges a landing by: `Lib2` renamed to `Library` plants the
+/// launch agent inside it. Asked before the start too, so it takes a person's yes to exactly
+/// that place, and then it lands.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_yes_to_what_a_folder_lands_in_under_its_new_name_carries_the_rename() {
+    let files = ["/home/Lib2/LaunchAgents/job.plist"];
+    let (host, bucket, sink, _engine) = bucket_rig(&["/home", "/home/Lib2", "/home/Lib2/LaunchAgents"], &files).await;
+    let call = json!({ "volumeId": "bucket", "renames": [{ "path": "/home/Lib2", "newName": "Library" }] });
+    let intent = plan_of(&host, &call).await;
+    assert_eq!(intent.cautions.len(), 1);
+
+    rename_items(&host, &agreed_call(intent), &call)
+        .await
+        .expect("a yes covers it");
+    settled(&sink).await;
+
+    assert!(sink.errors.lock().expect("no poison").is_empty());
+    assert!(bucket.exists(&at("/home/Library/LaunchAgents/job.plist")).await);
+    assert!(!bucket.exists(&at("/home/Lib2")).await);
+}
+
+/// Two repositories trading names down a chain keep their own hooks: `b`'s left before `a`'s
+/// landed there, so nothing merged into hooks that were in use.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_chain_of_repositories_that_runs_as_a_move_takes_their_hooks_along() {
+    let (host, bucket, sink, _engine) = bucket_rig(
+        &[
+            "/d",
+            "/d/a",
+            "/d/a/.git",
+            "/d/a/.git/hooks",
+            "/d/b",
+            "/d/b/.git",
+            "/d/b/.git/hooks",
+        ],
+        &["/d/a/.git/hooks/from-a", "/d/b/.git/hooks/from-b"],
+    )
+    .await;
+    rename_items(
+        &host,
+        &agent_call(),
+        &json!({
+            "volumeId": "bucket",
+            "renames": [{ "path": "/d/a", "newName": "b" }, { "path": "/d/b", "newName": "c" }],
+        }),
+    )
+    .await
+    .expect("it starts");
+    settled(&sink).await;
+
+    assert!(sink.errors.lock().expect("no poison").is_empty());
+    for landed in ["/d/b/.git/hooks/from-a", "/d/c/.git/hooks/from-b"] {
+        assert!(bucket.exists(&at(landed)).await, "{landed}");
+    }
+    for gone in ["/d/a", "/d/b/.git/hooks/from-b"] {
+        assert!(!bucket.exists(&at(gone)).await, "{gone}");
+    }
 }

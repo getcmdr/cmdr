@@ -390,7 +390,7 @@
       var(--theme-pane-background, var(--theme-background))
     )
   );
-  --color-text-secondary: color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 36%);
+  --color-text-secondary: color-mix(in srgb, var(--theme-text-muted), var(--theme-text) 35.9%);
   /* The same lift on the pane. Without pane keys both sides are the window's (lifted) muted
      text, so that's what shows; a pane with no text of its own lifts nothing. */
   --color-pane-text-muted: var(

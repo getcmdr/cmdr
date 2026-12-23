@@ -2,6 +2,7 @@
 //! what a deferred in-flight record waits on, so every way a volume gets in has
 //! to announce it.
 
+use cmdr_fs::testing::test_volume_id;
 use std::sync::{Arc, Mutex};
 
 use super::get_volume_manager;
@@ -15,19 +16,19 @@ fn every_registration_path_announces_the_volume() {
     let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let recorder = Arc::clone(&heard);
     get_volume_manager().on_volume_arrival(move |id| {
-        if id.starts_with("in-flight-temps-arrival-probe") {
+        if id.as_str().starts_with("in-flight-temps-arrival-probe") {
             recorder.lock_ignore_poison().push(id.to_string());
         }
     });
 
     let manager = get_volume_manager();
     let registered = manager.register_if_absent(
-        "in-flight-temps-arrival-probe-absent",
+        &test_volume_id("in-flight-temps-arrival-probe-absent"),
         Arc::new(InMemoryVolume::new("probe")) as Arc<dyn Volume>,
     );
     assert!(registered, "the fixture id must be free");
     manager.register(
-        "in-flight-temps-arrival-probe-register",
+        &test_volume_id("in-flight-temps-arrival-probe-register"),
         Arc::new(InMemoryVolume::new("probe")) as Arc<dyn Volume>,
     );
     manager.unregister("in-flight-temps-arrival-probe-absent");
@@ -56,11 +57,14 @@ fn a_registered_volume_that_reconnects_in_place_announces_itself() {
     let heard = Arc::new(Mutex::new(Vec::<String>::new()));
     let recorder = Arc::clone(&heard);
     get_volume_manager().on_volume_arrival(move |id| {
-        if id.starts_with("in-flight-temps-reconnect-probe") {
+        if id.as_str().starts_with("in-flight-temps-reconnect-probe") {
             recorder.lock_ignore_poison().push(id.to_string());
         }
     });
-    get_volume_manager().register(REGISTERED, Arc::new(InMemoryVolume::new("probe")) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &test_volume_id(REGISTERED),
+        Arc::new(InMemoryVolume::new("probe")) as Arc<dyn Volume>,
+    );
     heard.lock_ignore_poison().clear();
     let frontend = Arc::new(RecordingVolumeEvents::new());
     let sink = super::ArrivalOnReconnect::new(Arc::clone(&frontend) as Arc<dyn VolumeEventSink>);

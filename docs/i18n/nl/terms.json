@@ -2462,7 +2462,8 @@
       "errors.write.cancelled.message.copy": "The nominalized verb (Het kopiëren is geannuleerd) is the natural Dutch for \"the copy operation\".",
       "errors.write.cancelled.message.delete": "The nominalized verb (Het verwijderen …) is the natural Dutch for \"the delete operation\".",
       "errors.write.cancelled.message.move": "The nominalized verb (Het verplaatsen …) is the natural Dutch for \"the move operation\".",
-      "errors.write.cancelled.message.trash": "The nominalized verb (Het verplaatsen naar de prullenmand …) is the natural Dutch for \"the move to trash operation\"."
+      "errors.write.cancelled.message.trash": "The nominalized verb (Het verplaatsen naar de prullenmand …) is the natural Dutch for \"the move to trash operation\".",
+      "errors.write.cancelled.message.compress": "The nominalized verb (Het comprimeren …) is the natural Dutch for \"the compress operation\"."
     },
     "forms": "pl. bewerkingen; compounds take -en- (Bewerkingenwachtrij, Bewerkingenlogboek) and -s- before other nouns (bewerkingsgeschiedenis); queue-row aria Pauzeer/Hervat/Annuleer/Selecteer deze bewerking; the control's aria label Bewerking",
     "note": "bewerking also reads as edit; accepted, since macOS uses it for file operations and the archive-edit queue row says archief bewerken.",
@@ -3306,6 +3307,9 @@
       "chosen": "aanmelden",
       "accept": ["aanmeld", "aangemeld", "aan te melden", "meld je"],
       "note": "MS terminology sign in → aanmelden (NLD, BEL); in prose de volgende keer dat je je aanmeldt; om je aan te melden; meld je één keer aan."
+    },
+    "exceptions": {
+      "errors.eject.needsAdministrator": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     }
   },
   "sign-out": {
@@ -4850,5 +4854,11 @@
     "forms": "Toon verschillen…; Eerste verschil; the adjective Different → Verschillend(e)",
     "confidence": "high",
     "sources": "DC nl (Regelverschillen, Eerste verschil); catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternatieve gegevensstroom",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternatieve gegevensstromen"]
   }
 }

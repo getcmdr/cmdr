@@ -126,6 +126,8 @@ use std::sync::Arc;
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::state::WriteOperationState;
+use cmdr_operation_log::types::SkipReason;
+
 use super::super::types::{
     ConflictResolution, SourceItemOutcome, TransferLeaves, WriteOperationError, WriteOperationPhase,
     WriteOperationType, WriteProgressEvent, WriteSourceItemDoneEvent,
@@ -263,6 +265,48 @@ pub(super) struct TransferContext<'a, P: ?Sized = Path> {
     pub total_bytes: u64,
 }
 
+/// What one top-level source counts for in the operation's totals: what a skip of the whole
+/// source credits the bars, so both still reach their ends. A folder is every file the scan
+/// found under it, ❌ never one file and no bytes (#2248). The number of items REPORTED as
+/// skipped stays one per source.
+// DEFAULT-OK: nothing counted, `NONE`.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(super) struct SourceLeaves {
+    pub files: usize,
+    pub bytes: u64,
+    /// The part of `bytes` that's a folder's. The bars take it, the completion doesn't
+    /// ([`LeafProgressLedger::bytes_processed`]).
+    folder_bytes: u64,
+}
+
+impl SourceLeaves {
+    /// Nothing: a source no total counts.
+    pub(super) const NONE: Self = Self::scanned(false, 0, 0);
+
+    /// What a scan counted for one source.
+    pub(super) const fn scanned(is_folder: bool, files: usize, bytes: u64) -> Self {
+        Self {
+            files,
+            bytes,
+            folder_bytes: if is_folder { bytes } else { 0 },
+        }
+    }
+
+    /// This and `other` together.
+    pub(super) const fn and(self, other: Self) -> Self {
+        Self {
+            files: self.files + other.files,
+            bytes: self.bytes + other.bytes,
+            folder_bytes: self.folder_bytes + other.folder_bytes,
+        }
+    }
+
+    /// One file, or one whole item where the operation counts items (a same-volume rename).
+    pub(super) const fn one(bytes: u64) -> Self {
+        Self::scanned(false, 1, bytes)
+    }
+}
+
 /// What the closure returns for a single per-source iteration.
 ///
 /// Outcomes drive the driver's progress accounting and post-loop intent.
@@ -271,10 +315,13 @@ pub(super) enum TransferOutcome {
     /// Source transferred successfully; `bytes` were written.
     Transferred { bytes: u64 },
     /// Source was skipped by closure-side logic (mid-flight conflict resolved
-    /// as Skip, same-inode self-copy detected, etc.). The driver bumps
-    /// `files_done` and adds `bytes_accounted` to `bytes_done` so the progress
-    /// bar reflects the skip immediately.
-    Skipped { bytes_accounted: u64 },
+    /// as Skip, same-inode self-copy detected, etc.). The driver credits
+    /// `leaves` to both bars so they reflect the skip immediately. `reason` is the typed one the
+    /// source's `source_item_done` carries, where the closure knows it.
+    Skipped {
+        leaves: SourceLeaves,
+        reason: Option<SkipReason>,
+    },
 }
 
 /// Driver's return value to the caller.
@@ -466,21 +513,37 @@ pub(super) struct DriverConfig {
     pub leaves: TransferLeaves,
 }
 
+/// How a top-level source ended, as its `source_item_done` says it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum SourceVerdict {
+    /// Carried out.
+    Done,
+    /// Left out whole, with the typed reason where the engine knows one.
+    Skipped(Option<SkipReason>),
+    /// It didn't make it.
+    Failed,
+}
+
 /// One `source_item_done`: how a top-level source ended. The LAST one a
 /// source gets is its verdict (`../../../DETAILS.md` § "Per-source outcomes").
 pub(super) fn emit_source_outcome(
     events: &dyn OperationEventSink,
     operation_id: &str,
     source: &AppPath,
-    outcome: SourceItemOutcome,
+    verdict: SourceVerdict,
     source_removed: bool,
 ) {
+    let (outcome, skip_reason) = match verdict {
+        SourceVerdict::Done => (SourceItemOutcome::Done, None),
+        SourceVerdict::Skipped(reason) => (SourceItemOutcome::Skipped, reason),
+        SourceVerdict::Failed => (SourceItemOutcome::Failed, None),
+    };
     events.emit_source_item_done(WriteSourceItemDoneEvent {
         operation_id: operation_id.to_string(),
         source_path: super::volume::failed_path_text(source),
         source_removed,
         outcome,
-        skip_reason: None,
+        skip_reason,
     });
 }
 
@@ -507,14 +570,12 @@ pub(super) struct ConflictDecisionInput<'a> {
 /// Conflict-resolution outcome the resolver hands back to the driver.
 #[derive(Debug)]
 pub(super) enum ConflictDecision {
-    /// Skip this source. Driver bumps counters via skip accounting (both
-    /// `files_done += 1` and `bytes_done += bytes_accounted`) and continues.
-    /// The `transfer_one` closure is NOT invoked. `bytes_accounted` is the
-    /// source's byte size from the caller's pre-flight scan (volume copy
-    /// looks it up in `source_hints`; volume move has no scan and passes 0).
-    /// Without it, the size progress bar would stay at 0 % while the file
-    /// counter moved forward on Skip-All operations.
-    Skip { bytes_accounted: u64 },
+    /// Skip this source. Driver credits `leaves` to both bars via skip
+    /// accounting and continues. The `transfer_one` closure is NOT invoked.
+    /// `leaves` is what the caller's pre-flight scan counted for the source
+    /// (`source_hints`); a same-volume move has no scan and counts items.
+    /// Without it, the bars would end short of their totals.
+    Skip { leaves: SourceLeaves },
     /// Proceed with the given (possibly rewritten) destination path. Driver
     /// calls `transfer_one` with `dest_path = Some(this)`.
     ///

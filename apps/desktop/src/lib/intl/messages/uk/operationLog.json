@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr пропустив цей елемент через назву, яку місце призначення не може зберегти.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr пропустив цей елемент через символічне посилання або спеціальний файл, у яких немає вмісту, який можна скопіювати.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr пропустив цей елемент через зламане символічне посилання.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Цей елемент уже був таким, як до операції.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Оригіналу більше немає, тож Cmdr залишив цю копію, щоб не видалити єдину, яка лишилася.",
+  "operationLog.skipReason.originalGone": "Оригіналу більше немає, або він змінився після копіювання. Можливо, лишилася тільки ця копія, тож Cmdr залишив її.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Цей елемент зник або змінився, відколи Cmdr його запакував: {path}. Можливо, єдина копія лишилася в цьому архіві, тож Cmdr залишив архів.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Цей елемент замкнено, тож видалити його може лише адміністратор. Cmdr його залишив.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Цей елемент щось використовувало, можливо, інша програма, тож Cmdr його залишив.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr не вдалося точно визначити за журналом операцій, де розташований цей елемент, тож Cmdr залишив його як є.",
   "@operationLog.skipReason.unreadablePath": {
@@ -367,6 +383,14 @@
   "operationLog.rollback.partiallyRolledBack": "Частково відкочено",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Нічого не відкочено",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr пропустив усе, у чому не був упевнений, тож нічого не відкочено. Якщо запустити відкочування знову, Cmdr пройде операцію ще раз і пропустить усе, у чому досі не впевнений.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr відкотив усе, що зміг, а решту залишив як було. Щоб відкотити решту, Cmdr пройде операцію ще раз і знову пропустить усе, у чому досі не впевнений.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

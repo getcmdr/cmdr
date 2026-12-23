@@ -223,7 +223,7 @@ struct HomeIdentities {
 
 impl HomeIdentities {
     fn of(home: &Path) -> Self {
-        let canonical = std::fs::canonicalize(home).unwrap_or_else(|_| lexical(home));
+        let canonical = cmdr_fs::disk::canonicalize(home).unwrap_or_else(|_| lexical(home));
         let twin = platform::data_volume_twin(&canonical);
         let spellings: Vec<PathBuf> = std::iter::once(canonical).chain(twin).collect();
         let mut home_ids = Vec::new();

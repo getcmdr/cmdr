@@ -8,6 +8,8 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
 
 ## Open
 
+- `errors.write.sourceChangedInCompress.suggestion` is a plain value that names a download, and Ukrainian says
+  "викачати" on macOS but "завантажити" on Windows, so it ships the macOS verb everywhere; make it per-OS. (uk)
 - Synchronize folders batch (#1721), English side: `sync.guard.emptySideWouldMirror` says "Check that the right drive is
   connected", where "right" reads as the right side (hu, cs); `commands.synchronizeFoldersSkip.label` "Skip or plan
   again" is unclear (hu, cs, nl); `sync.timeOffset` "Right clock offset" reads as "correct" too (cs). David reviews the
@@ -322,6 +324,8 @@ Process feedback (a translator's homemade scripts and workarounds) goes under it
   `.showDifferences`) have no `screenshot`; couple them to `conflict-dialog.png` once it's reshot with two same-size
   files. `compareRunning`'s description could add "a status, so keep it distinct from the Compare by content command":
   in sv the two read the same (`Jämför innehåll…`), so the status took the definite `Jämför innehållet…`. (all, sv)
+- `errors.write.archiveTooBigToOpen.message.items` puts a raw `{max}` before a counted noun, so a language whose noun
+  form follows the number can only match it to today's 2,000,000. Safe until the limit moves. (cs, pt, ru, uk)
 
 ## For the next translator pass
 
@@ -619,3 +623,7 @@ Locale-side fixes translators found, beyond the stale and missing keys the check
 - File-clash comparison batch (#1739, one translator, `--lang all`): `i18n:brief` wrote the same 168 KB brief 13 times,
   one per language directory; one shared copy would do. The new `difference` concept took 13 `terms-patch.json` files,
   written with a small shell helper: again a case for `i18n:apply-terms --lang all --patch <file keyed by tag>`. (all)
+- Archive follow-ups batch (three translators, 13 locales): an English value that changed mid-run left the briefs stale
+  with no warning, so `i18n:apply` could refuse a value translated from older English. Also wanted: a dry run of the
+  termbase check on a `values.json`, and a "same as this key" value for keys that share a sentence. The reference pile
+  was absent, so the new terms came from rulings and shipped neighbors. (all)

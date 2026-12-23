@@ -265,7 +265,7 @@ impl Volume for MtpVolume {
             // the folder is re-read instead.
             if let Some(folder) = twins::picked_folder(parent_path) {
                 if let Some(folder_url) = self.to_url_path(folder) {
-                    listings.directory_changed(&self.volume_id, &folder_url, DirectoryChange::FullRefresh);
+                    listings.directory_changed(self.volume_id.as_str(), &folder_url, DirectoryChange::FullRefresh);
                 }
                 return;
             }
@@ -298,7 +298,7 @@ impl Volume for MtpVolume {
                             } else {
                                 DirectoryChange::Modified(entry)
                             };
-                            listings.directory_changed(&self.volume_id, parent_ref, change);
+                            listings.directory_changed(self.volume_id.as_str(), parent_ref, change);
                         }
                         Err(e) => {
                             debug!(
@@ -310,14 +310,14 @@ impl Volume for MtpVolume {
                     }
                 }
                 MutationEvent::Deleted(name) => {
-                    listings.directory_changed(&self.volume_id, parent_ref, DirectoryChange::Removed(name));
+                    listings.directory_changed(self.volume_id.as_str(), parent_ref, DirectoryChange::Removed(name));
                 }
                 MutationEvent::Renamed { from, to } => {
                     let Some(new_path) = in_parent(&to) else { return };
                     match self.get_metadata(&new_path).await {
                         Ok(entry) => {
                             listings.directory_changed(
-                                &self.volume_id,
+                                self.volume_id.as_str(),
                                 parent_ref,
                                 DirectoryChange::Renamed {
                                     old_name: from,
@@ -380,7 +380,7 @@ impl Volume for MtpVolume {
             // By the name its row now carries (`MutationEvent`'s spelling).
             if let Some(typed_name) = typed_name {
                 self.notify_mutation(
-                    &self.volume_id,
+                    self.volume_id.as_str(),
                     parent,
                     MutationEvent::Created(device_spelling(typed_name).into_owned()),
                 )
@@ -416,7 +416,7 @@ impl Volume for MtpVolume {
             // which re-reads the folder rather than dropping a row by name.
             if let (Some(parent), Some(name)) = (path.parent(), path.file_name()) {
                 self.notify_mutation(
-                    &self.volume_id,
+                    self.volume_id.as_str(),
                     parent,
                     MutationEvent::Deleted(device_spelling(name).into_owned()),
                 )
@@ -486,7 +486,7 @@ impl Volume for MtpVolume {
                 // Notify listing cache about same-directory rename
                 if let Some(from_parent_path) = from.parent() {
                     self.notify_mutation(
-                        &self.volume_id,
+                        self.volume_id.as_str(),
                         from_parent_path,
                         // Both by the names the device lists (`MutationEvent`'s spelling).
                         MutationEvent::Renamed {
@@ -540,7 +540,7 @@ impl Volume for MtpVolume {
                 // Cross-directory move: remove from source dir, add in dest dir
                 if let Some(from_parent_path) = from.parent() {
                     self.notify_mutation(
-                        &self.volume_id,
+                        self.volume_id.as_str(),
                         from_parent_path,
                         MutationEvent::Deleted(from_name.to_string()),
                     )
@@ -548,7 +548,7 @@ impl Volume for MtpVolume {
                 }
                 if let Some(to_parent_path) = to.parent() {
                     self.notify_mutation(
-                        &self.volume_id,
+                        self.volume_id.as_str(),
                         to_parent_path,
                         MutationEvent::Created(to_name.to_string()),
                     )
@@ -848,7 +848,7 @@ impl Volume for MtpVolume {
             // `create_directory` patches.
             if let (Some(parent), Some(typed_name)) = (twins::folder_of(dest), dest.file_name()) {
                 self.notify_mutation(
-                    &self.volume_id,
+                    self.volume_id.as_str(),
                     parent,
                     MutationEvent::Created(device_spelling(typed_name).into_owned()),
                 )

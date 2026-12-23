@@ -260,7 +260,9 @@
         />
         <!-- The cursor row's story, for the eye. A screen reader hears the same words as the
              row's description, so this line stays out of the accessibility tree. -->
-        <p class="tree-tip type-caption" aria-hidden="true">{cursorTips.join(' ')}</p>
+        <p class="tree-tip type-caption" aria-hidden="true">
+            <span class="tree-tip-text">{cursorTips.join(' ')}</span>
+        </p>
     {:else}
         <div class="tree-blank type-description">
             {#if blank.kind === 'backfilling' && source.backfillSlow && blank.total > 0}
@@ -388,15 +390,19 @@
         color: var(--color-text-secondary);
     }
 
-    /* One line, always: the cursor moving onto a row with a story doesn't push the bar down. */
+    /* Room for two lines, always: the cursor moving onto a row with a story doesn't push the bar down.
+       A longer one grows the line, never cut: its end is often the point ("so Cmdr kept it"), and
+       nothing else shows it. */
     .tree-tip {
         margin: 0;
         padding: var(--spacing-xs) var(--spacing-md);
-        min-height: calc(var(--font-size-sm) * var(--font-line-height-normal));
         border-top: 1px solid var(--color-border-subtle);
-        overflow: hidden;
-        text-overflow: ellipsis;
-        white-space: nowrap;
+    }
+
+    .tree-tip-text {
+        display: block;
+        min-height: calc(2 * 1lh);
+        overflow-wrap: anywhere;
     }
 
     .tree-blank {

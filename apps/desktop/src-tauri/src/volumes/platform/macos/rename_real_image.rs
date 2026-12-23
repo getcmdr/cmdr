@@ -23,7 +23,7 @@ fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
     handle_volume_mounted(&before);
     let id = super::volume_id_for_mount(&before);
     assert!(
-        get_volume_manager().get(&id).is_some(),
+        get_volume_manager().get(id.as_str()).is_some(),
         "precondition: the volume is registered"
     );
 
@@ -35,7 +35,9 @@ fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
         .into_owned();
     handle_volume_renamed(&before, &after);
 
-    let serving = get_volume_manager().get(&id).expect("still registered under its id");
+    let serving = get_volume_manager()
+        .get(id.as_str())
+        .expect("still registered under its id");
     assert_eq!(serving.root().wire(), after, "it serves from the new root");
     assert!(
         get_volume_manager()
@@ -43,7 +45,7 @@ fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
             .is_none(),
         "nothing finds it at the old root"
     );
-    let changes = volume_root_changes(&id);
+    let changes = volume_root_changes(id.as_str());
     assert!(
         changes.iter().any(|change| change.kind == RootChangeKind::Moved
             && change.old_root == before
@@ -51,7 +53,7 @@ fn a_renamed_volume_keeps_its_id_at_its_new_root(spec: ImageSpec) {
         "the panes hear that it moved: {changes:?}"
     );
 
-    get_volume_manager().unregister(&id);
+    get_volume_manager().unregister(id.as_str());
     image.force_detach().expect("detach the image");
 }
 

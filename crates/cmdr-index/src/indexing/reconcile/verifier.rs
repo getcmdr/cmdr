@@ -23,7 +23,7 @@ use crate::indexing::read::enrichment::get_read_pool_for;
 use crate::indexing::scanner;
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 
 // ── Dedup/debounce state ─────────────────────────────────────────────
 
@@ -283,7 +283,7 @@ async fn verify_and_correct(
                     }
                 };
                 let name = native_name(&dir_entry.file_name()).into_owned();
-                let stat = match NodeStat::lstat(&dir_entry.path()) {
+                let stat = match lstat_listed(&dir_entry.path()) {
                     Ok(m) => m,
                     Err(e) => {
                         if !reconciler::child_is_absent(&e) {

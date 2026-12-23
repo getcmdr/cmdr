@@ -14,7 +14,7 @@
 
 use std::time::Duration;
 
-use crate::network::connect_wiring::{AttemptGuard, AttemptTable, DialTicket, Landing};
+use crate::network::connect_wiring::{AttemptGuard, AttemptTable, DialTicket, Landing, MovablePlace};
 use crate::network::known_shares::{self, AuthOptions, ConnectionMode, KnownNetworkShare};
 use crate::network::one_shot_credentials::SecretOffer;
 use crate::network::os_mount::MountError;
@@ -22,6 +22,7 @@ use crate::network::os_mount_notice::FallbackNotice;
 use crate::network::{keychain, smb_upgrade};
 use crate::saved_servers::ServerConnectOutcome;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 /// How long a Keychain read or write may take, the bound the secret commands use.
 const SECRET_STORE_LIMIT: Duration = Duration::from_secs(15);
@@ -39,7 +40,7 @@ pub fn cancel_connect(attempt_id: &str) -> bool {
 /// Calls off every saved-share connect to `place`, a share whose server just moved
 /// (`server_move::smb`). A courtesy only: [`connect_saved_share`]'s landing check is
 /// what keeps one from saving the old address again.
-pub fn cancel_dials_to(place: &str) -> usize {
+pub fn cancel_dials_to(place: &VolumeId) -> usize {
     ATTEMPTS.cancel_dials_to(place)
 }
 
@@ -65,7 +66,7 @@ pub struct MountedShare<'a> {
 /// ❗ The first mount of a share whose server MOVED completes the move: its id is the
 /// one favorites and tabs re-key to (`server_move::smb::complete`). It is also the
 /// first connect of a host saved without contact (`manual_servers::note_first_connect`).
-pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
+pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<VolumeId> {
     // An in-app-only root has no `statfs` row to read an identity off: its
     // volume is the one the registry serves at that root, registered by the
     // dial that just landed.
@@ -90,7 +91,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
         username: mounted.username.map(str::to_string),
         address: Some(mounted.address.to_string()),
         port: (mounted.port != 445).then_some(mounted.port),
-        volume_id: volume_id.clone(),
+        volume_id: volume_id.as_ref().map(VolumeId::to_string),
         mount_path: volume_id.as_ref().map(|_| mounted.mount_path.to_string()),
         pinned: false,
         server_guid: None,
@@ -105,7 +106,7 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
         mounted.port,
     ));
     if let Some(id) = &volume_id {
-        crate::network::smb_server_guid::adopt_live_guid(id);
+        crate::network::smb_server_guid::adopt_live_guid(id.as_str());
     }
     volume_id
 }
@@ -113,15 +114,17 @@ pub async fn remember_mount(mounted: MountedShare<'_>) -> Option<String> {
 /// The landing key a moved SMB SERVER leaves behind (`server_move::smb`), for a mount that
 /// names no saved place until it's up: the share-list mount. Keyed by the server's
 /// `credential_key`, so the spellings a password already pairs (`testnas.local`, `nas`) pair here too.
-pub fn server_place(host: &str, port: u16) -> String {
+pub fn server_place(host: &str, port: u16) -> MovablePlace {
     use crate::network::server_identity::{credential_key, smb_server};
-    format!("smb-server:{}", credential_key(&smb_server(host, port)))
+    MovablePlace::SmbServer {
+        key: credential_key(&smb_server(host, port)),
+    }
 }
 
 /// [`remember_mount`] for a mount that set out at `set_out` from a share list: one of a
 /// server that moved away since is NOT remembered, since that would save the old
 /// address again beside the moved host. The kernel mount itself stays; it's the person's.
-pub async fn remember_mount_since(mounted: MountedShare<'_>, set_out: DialTicket) -> Option<String> {
+pub async fn remember_mount_since(mounted: MountedShare<'_>, set_out: DialTicket) -> Option<VolumeId> {
     let place = server_place(mounted.address, mounted.port);
     let Some(_landing) = crate::network::connect_wiring::land_since(&[place], set_out).await else {
         log::info!(target: "volume", "a share-list mount landed after its server moved; not saving the old address");
@@ -316,8 +319,13 @@ pub async fn connect_saved_share(
             mount_path: &root,
         })
         .await;
-        return match remembered.or(row.volume_id).or(Some(volume_id)) {
-            Some(volume_id) => ServerConnectOutcome::Connected { volume_id },
+        return match remembered
+            .or(row.volume_id.map(VolumeId::from_wire))
+            .or(Some(volume_id))
+        {
+            Some(volume_id) => ServerConnectOutcome::Connected {
+                volume_id: volume_id.into_unswept(),
+            },
             None => ServerConnectOutcome::Unreachable,
         };
     }
@@ -371,8 +379,10 @@ pub async fn connect_saved_share(
         mount_path: &mounted.mount_path,
     })
     .await;
-    match volume_id.or(row.volume_id) {
-        Some(volume_id) => ServerConnectOutcome::Connected { volume_id },
+    match volume_id.or(row.volume_id.map(VolumeId::from_wire)) {
+        Some(volume_id) => ServerConnectOutcome::Connected {
+            volume_id: volume_id.into_unswept(),
+        },
         None => ServerConnectOutcome::Unreachable,
     }
 }
@@ -384,10 +394,10 @@ pub async fn connect_saved_share(
 /// nothing is mounted beside it, so letting it go costs nothing; left registered it
 /// would be a connected share nobody asked for, at the address the place left. It goes
 /// through the one drop path, so a pane standing on it is sent home.
-async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &str) -> Option<Landing> {
+async fn land_in_app_only(attempt: &AttemptGuard, volume_id: &VolumeId) -> Option<Landing> {
     let landing = attempt.land().await;
     if landing.is_none() {
-        crate::commands::servers::disconnect_place_inner(volume_id).await;
+        crate::commands::servers::disconnect_place_inner(volume_id.as_str()).await;
     }
     landing
 }

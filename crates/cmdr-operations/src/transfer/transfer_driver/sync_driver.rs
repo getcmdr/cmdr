@@ -163,12 +163,12 @@ where
                 files_done += 1;
                 bytes_done += bytes;
             }
-            Ok(TransferOutcome::Skipped { bytes_accounted }) => {
-                files_done += 1;
-                bytes_done += bytes_accounted;
+            Ok(TransferOutcome::Skipped { leaves, .. }) => {
+                files_done += leaves.files;
+                bytes_done += leaves.bytes;
                 files_skipped += 1;
-                bytes_skipped += bytes_accounted;
-                state.note_skipped(1, bytes_accounted);
+                bytes_skipped += leaves.bytes;
+                state.note_skipped(leaves.files, leaves.bytes);
                 // Skip-arm bump emits a throttled progress event so the bar
                 // reflects the user's Skip choice immediately.
                 emit_progress_and_status(

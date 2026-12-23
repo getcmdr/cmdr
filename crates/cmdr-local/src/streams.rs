@@ -25,6 +25,7 @@ use tokio::task::spawn_blocking;
 
 mod platform;
 
+pub(crate) use platform::server_is_out;
 use platform::{LocalVersion, error_at, read_at, shown};
 
 /// A boxed future a stream body hands back, as the `Volume` trait's methods return it.

@@ -69,7 +69,7 @@ async fn a_cancel_during_the_handshake_stops_the_dial_promptly_and_registers_not
         let started = Instant::now();
         let outcome = connect_sftp_volume(
             "fixture",
-            "sftp-cancelled-handshake",
+            &cmdr_fs::testing::test_volume_id("sftp-cancelled-handshake"),
             params.clone(),
             host.clone(),
             cancel,

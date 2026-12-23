@@ -67,6 +67,13 @@ import { getVolumes } from '#lib/stores/volume-store.svelte.js'
 import { openRenameOnDuplicate } from '../file-operations/duplicate-rename'
 import type { TransferDialogPropsData } from '../file-operations/transfer-operations'
 import { renameInSourcePane } from '../file-operations/rename-in-place'
+import {
+  KEPT_ORIGINALS_TOAST,
+  keptOriginalsMessage,
+  removeCompressedSources,
+} from '../file-operations/compress-move-sources'
+import { cloudOnlineOnlyRouting } from '../file-operations/cloud-trash-routing'
+import { statPathsKinds } from '#lib/tauri-commands/index.js'
 import type { TransferOperationType, WriteOperationError } from '../../types'
 import type {
   AdoptedOperationData,
@@ -259,6 +266,7 @@ export function createDialogState(deps: DialogStateDeps) {
     level: NonErrorToastLevel,
     refusedMessage: string | null,
     durabilityMessage: string | null,
+    keptMessage: string | null,
     sourceFolderPath: string | undefined,
     trashed: TrashedItems,
     askFinder: (() => void) | null = null,
@@ -274,6 +282,7 @@ export function createDialogState(deps: DialogStateDeps) {
     if (durabilityMessage !== null) {
       addToast(durabilityMessage, { level: 'warn', dismissal: 'persistent' })
     }
+    if (keptMessage !== null) addToast(keptMessage, KEPT_ORIGINALS_TOAST)
   }
 
   /** The outcome's own toast: a trash's and an attributes change's carry Undo, any other is plain. */
@@ -337,6 +346,8 @@ export function createDialogState(deps: DialogStateDeps) {
       durabilityUnconfirmed,
       alreadyGone,
       attributeSkips,
+      leftOut,
+      skipReasons,
     }: TransferCompletePayload,
     settledOperationId: string | null,
     view: CompletionView = { keptOpen: false },
@@ -376,6 +387,8 @@ export function createDialogState(deps: DialogStateDeps) {
         durabilityUnconfirmed,
         alreadyGone,
         attributeSkips,
+        leftOut,
+        skipReasons,
         onlyName: props?.sourcePaths.length === 1 ? shownName(lastName(props.sourcePaths[0])) : undefined,
       },
       { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
@@ -387,6 +400,7 @@ export function createDialogState(deps: DialogStateDeps) {
       plan.level,
       plan.refused,
       plan.durability,
+      plan.kept,
       props?.sourceFolderPath,
       {
         sourcePaths: props?.sourcePaths ?? [],
@@ -620,8 +634,37 @@ export function createDialogState(deps: DialogStateDeps) {
       // A trash that moved nothing (every item left while it queued) has nothing to undo; the
       // sources-gone toast already says why (`#lib/file-operations/sources-gone.svelte.ts`).
       if (props.operationType === 'trash' && payload.filesProcessed > 0) announceCompletion(props, payload, operationId)
+      afterCompress(props, payload, operationId)
     },
   })
+
+  /**
+   * "Move into the archive": once a compress COMPLETED, its originals go through
+   * the ordinary delete flow, or stay with a word why (`compress-move-sources.ts`).
+   * Called from both completions a birth context reaches, the progress dialog's
+   * and a background job's; a cancel or an error calls nothing, so the originals stay.
+   */
+  function afterCompress(
+    props: TransferProgressPropsData | null,
+    payload: TransferCompletePayload,
+    operationId: string | null,
+  ): void {
+    if (!props) return
+    void removeCompressedSources(props, payload, operationId, {
+      getVolumes,
+      usesTrash: () => getSetting('fileOperations.useTrash'),
+      cloudRouting: cloudOnlineOnlyRouting,
+      statKinds: (paths) => statPathsKinds(paths),
+      startTrash: (trash) => void background.start(trash, { keepsSelection: true }),
+      // Held while the progress dialog's done state (or any dialog) is still up.
+      confirmDelete: (dialog) => {
+        whenDialogsClear.run(() => {
+          state.showDeleteConfirmation(dialog)
+        })
+      },
+      keptOriginals: (kept) => addToast(keptOriginalsMessage(kept), KEPT_ORIGINALS_TOAST),
+    })
+  }
 
   const adopted = createAdoptedOperation({
     hasBirthContext: () => transferProgressProps !== null,
@@ -697,6 +740,7 @@ export function createDialogState(deps: DialogStateDeps) {
       itemSizes,
       mcpRequestId: origin?.mcpRequestId,
       initiator: deleteDialogProps.initiator,
+      ...(deleteDialogProps.packedBy !== undefined ? { packedBy: deleteDialogProps.packedBy } : {}),
       // A delete creates nothing, so there is never a copy to name.
       duplicateFollowUp: 'nothing',
     }
@@ -890,6 +934,7 @@ export function createDialogState(deps: DialogStateDeps) {
       osJunkFiles,
       compressPassword,
       compressEncryptFilenames,
+      compressMovesSources,
       newName,
       renameInPlace,
       startInBackground,
@@ -927,6 +972,7 @@ export function createDialogState(deps: DialogStateDeps) {
         ...(operationType === 'compress' && compressPassword
           ? { compressPassword, ...(compressEncryptFilenames ? { compressEncryptFilenames } : {}) }
           : {}),
+        ...(operationType === 'compress' && compressMovesSources ? { compressMovesSources: true } : {}),
         fileCount: transferDialogProps.fileCount,
         folderCount: transferDialogProps.folderCount,
         mcpRequestId,
@@ -997,6 +1043,7 @@ export function createDialogState(deps: DialogStateDeps) {
       const settledOperationId = getForegroundOperationId()
 
       announceCompletion(props, payload, settledOperationId, view)
+      afterCompress(props, payload, settledOperationId)
 
       paneEffects.refreshPanesAfterTransfer()
       paneEffects.clearSourcePaneAfterTransfer()

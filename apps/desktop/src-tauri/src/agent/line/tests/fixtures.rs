@@ -10,7 +10,8 @@ use crate::location::Location;
 use crate::tools::connect::{ConnectAnswer, ConnectOutcome};
 use crate::tools::read::importance::{ImportantFoldersResult, RankedFolderOut};
 use crate::tools::read::inspect::{
-    Content, FileRow, FindHits, FindLine, InspectResult, InspectRow, InspectedFile, TextContent,
+    ArchiveContent, ArchiveEntries, Content, EntryFacts, EntryPage, FileRow, FindHits, FindLine, InspectResult,
+    InspectRow, InspectedFile, NameMatch, NameMatches, PdfContent, TextContent, UnreadableReason,
 };
 use crate::tools::read::pane_listing::{PaneListingEntry, PaneListingResult, PaneListingScope};
 
@@ -106,7 +107,7 @@ pub(super) fn inspect_with_find() -> Value {
             on_root_row(FileRow::Missing { path: u("/gone.txt") }),
             on_root_row(FileRow::Unreadable {
                 path: u("/locked.txt"),
-                reason: crate::tools::read::inspect::UnreadableReason::Permission,
+                reason: UnreadableReason::Permission,
             }),
             on_root_row(FileRow::Protected {
                 path: u("/.ssh/id_rsa"),
@@ -125,6 +126,113 @@ pub(super) fn inspect_with_find() -> Value {
         truncated: true,
         unanswered: vec![u("/slow.txt")],
         nearby: Some(Vec::new()),
+    })
+}
+
+/// Zips searched by entry name, each with the entries that matched.
+pub(super) fn inspect_with_name_matches(archives: &[(&str, &[&str])]) -> Value {
+    let archive = |paths: &[&str]| {
+        Content::Archive(ArchiveContent {
+            format: "zip".into(),
+            inner: String::new(),
+            entries: ArchiveEntries::Matching {
+                name_matches: NameMatches {
+                    page: EntryPage {
+                        entries: paths
+                            .iter()
+                            .map(|path| NameMatch {
+                                path: (*path).into(),
+                                facts: EntryFacts {
+                                    is_dir: false,
+                                    size: Some(5),
+                                    size_human: Some("5 B".into()),
+                                    modified: None,
+                                    modified_human: None,
+                                    encrypted: false,
+                                    name_cut: false,
+                                },
+                            })
+                            .collect(),
+                        total: paths.len(),
+                        returned: paths.len(),
+                        offset: 0,
+                        truncated: false,
+                    },
+                    scan_incomplete: false,
+                },
+            },
+            has_encrypted_entries: false,
+            photo_dates: None,
+        })
+    };
+    to_json(&InspectResult::Ok {
+        files: archives
+            .iter()
+            .map(|(path, matches)| inspected(&u(path), archive(matches)))
+            .collect(),
+        total: archives.len(),
+        returned: archives.len(),
+        truncated: false,
+        unanswered: Vec::new(),
+        nearby: None,
+    })
+}
+
+/// Files searched with `find` in vain: a text read to its end, one the deadline stopped, a PDF
+/// with text, and two with none to search: a scan of paper, and one whose pages didn't parse.
+pub(super) fn inspect_searched_in_vain() -> Value {
+    let text = |scan_incomplete| {
+        Content::Text(TextContent {
+            encoding: "UTF-8".into(),
+            total_lines: None,
+            line_numbers_approximate: false,
+            window: None,
+            find: Some(FindHits {
+                scan_incomplete,
+                ..FindHits::default()
+            }),
+        })
+    };
+    let pdf = |has_text_layer| {
+        Content::Pdf(PdfContent {
+            version: Some("1.7".into()),
+            page_count: Some(3),
+            title: None,
+            author: None,
+            has_text_layer,
+            text_unavailable: None,
+            pages: None,
+            find: Some(FindHits::default()),
+        })
+    };
+    to_json(&InspectResult::Ok {
+        files: vec![
+            inspected(&u("/searched.txt"), text(false)),
+            inspected(&u("/stopped.txt"), text(true)),
+            inspected(&u("/searched.pdf"), pdf(Some(true))),
+            inspected(&u("/scan.pdf"), pdf(Some(false))),
+            inspected(&u("/unparsed.pdf"), pdf(None)),
+        ],
+        total: 5,
+        returned: 5,
+        truncated: false,
+        unanswered: Vec::new(),
+        nearby: None,
+    })
+}
+
+/// One path that exists and couldn't be read, for `reason`.
+pub(super) fn inspect_unreadable(reason: UnreadableReason) -> Value {
+    to_json(&InspectResult::Ok {
+        files: vec![on_root_row(FileRow::Unreadable {
+            path: u("/backup.7z"),
+            reason,
+        })],
+        total: 1,
+        returned: 1,
+        truncated: false,
+        unanswered: Vec::new(),
+        nearby: None,
     })
 }
 

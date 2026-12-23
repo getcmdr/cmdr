@@ -113,11 +113,12 @@ macro_rules! forward_volume_methods {
             connection_generation, backend_kind, namer, sign_in_prompt, retirement, on_unmount, on_superseded,
             rejoin_as_superseded,
             attempt_reconnect, reconnect_with_credentials, remember_sign_in, can_watch_listings,
-            supports_local_fs_access, paths_are_os_visible, supports_xattrs, read_xattr_many, write_xattr,
+            supports_local_fs_access, paths_are_os_visible, supports_xattrs, read_xattr_many, list_xattrs_many,
+            write_xattr,
             remove_xattr, uniform_attribute_model, supports_attribute_changes, attribute_model_at, read_attributes,
             write_attributes,
             leads_to_another_drive, has_trash, listing_watch_coverage, watch_listing, listing_path, supports_export,
-            supports_share_links, share_link, metadata_caps, supported_dates, is_writable, mount_class,
+            supports_share_links, share_link, metadata_caps, supported_dates, unicode_forms, is_writable, mount_class,
             capabilities, max_concurrent_ops, operations_are_local, extraction_is_sequential, unknown_length_files,
             open_sequential_extract, sequential_extract_order, scan_for_copy, scan_for_copy_batch,
             scan_for_copy_batch_with_boundary, scan_for_conflicts, get_space_info, get_live_space_info,
@@ -404,6 +405,10 @@ macro_rules! forward_volume_methods {
             mode: ::cmdr_fs::volume::XattrReadMode
         ) -> Vec<::cmdr_fs::volume::XattrAnswer>);
     };
+    (@one $i:ident $w:tt, list_xattrs_many) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, list_xattrs_many(paths: &'a [::cmdr_fs::app_path::AppPathBuf])
+            -> Vec<::cmdr_fs::volume::XattrNames>);
+    };
     (@one $i:ident $w:tt, write_xattr) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, write_xattr(path: &'a ::cmdr_fs::app_path::AppPath, name: &'a str, value: &'a [u8])
             -> Result<(), ::cmdr_fs::volume::VolumeError>);
@@ -453,6 +458,9 @@ macro_rules! forward_volume_methods {
             -> Result<::cmdr_fs::volume::ShareLink, ::cmdr_fs::volume::VolumeError>);
     };
     (@one $i:ident $w:tt, metadata_caps) => { $crate::forward_volume_methods!(@sync $i $w, metadata_caps() -> ::cmdr_fs::metadata::MetadataCaps); };
+    (@one $i:ident $w:tt, unicode_forms) => {
+        $crate::forward_volume_methods!(@async $i $w, 'a, unicode_forms(path: &'a ::cmdr_fs::app_path::AppPath) -> ::cmdr_fs::volume::UnicodeForms);
+    };
     (@one $i:ident $w:tt, supported_dates) => {
         $crate::forward_volume_methods!(@async $i $w, 'a, supported_dates(path: &'a ::cmdr_fs::app_path::AppPath) -> ::cmdr_fs::volume::SupportedDates);
     };

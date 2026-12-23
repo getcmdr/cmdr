@@ -1,6 +1,7 @@
 //! Tests for preview-in-zip temp-extraction (`materialize`).
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::testing::{app_path_of_native, app_path_of_wire};
 use std::io::Write as _;
 use std::path::Path;
@@ -31,7 +32,7 @@ fn ensure_root_volume() {
     let scratch = cmdr_fs::testing::scratch_root();
     let fs_root = scratch.ancestors().last().expect("an absolute path has a root");
     get_volume_manager().register_if_absent(
-        "root",
+        &test_volume_id("root"),
         Arc::new(LocalVolume::local_folder(
             "Test root",
             fs_root,
@@ -265,7 +266,7 @@ fn a_volume_the_os_cant_open(id: &str, content: &[u8]) -> String {
         !volume.paths_are_os_visible(),
         "the fixture must model a volume the OS can't open"
     );
-    get_volume_manager().register(id, Arc::new(volume));
+    get_volume_manager().register(&test_volume_id(id), Arc::new(volume));
     path
 }
 
@@ -453,7 +454,7 @@ fn a_slow_phone(id: &str) -> (String, Arc<AtomicUsize>, Arc<AtomicBool>) {
     let chunks_served = Arc::new(AtomicUsize::new(0));
     let stream_dropped = Arc::new(AtomicBool::new(false));
     get_volume_manager().register(
-        id,
+        &test_volume_id(id),
         Arc::new(SlowPhone {
             inner,
             chunks_served: Arc::clone(&chunks_served),
@@ -888,12 +889,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join(archive_name);
     std::fs::write(&zip, zip_bytes).expect("write the locked zip");
-    let inner = zip.join("secret.txt");
-    let inner = inner.to_str().expect("utf8 path");
+    let inner = app_path_of_native(&zip.join("secret.txt"));
 
-    let first = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
-        .expect_err("no password yet");
+    let first = viewer().open_session(&inner, "root").expect_err("no password yet");
     assert!(
         matches!(
             first,
@@ -905,10 +903,8 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
         "got {first:?}"
     );
 
-    unlock_archive_at(inner, "not the password");
-    let wrong = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
-        .expect_err("a wrong password");
+    unlock_archive_at(&inner.wire(), "not the password");
+    let wrong = viewer().open_session(&inner, "root").expect_err("a wrong password");
     assert!(
         matches!(
             wrong,
@@ -921,9 +917,9 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     );
     assert!(temps_in(extract.path()).is_empty(), "a refused pull leaves no temp");
 
-    unlock_archive_at(inner, password);
+    unlock_archive_at(&inner.wire(), password);
     let opened = viewer()
-        .open_session(&app_path_of_wire(inner), "root")
+        .open_session(&inner, "root")
         .expect("the right password opens it");
     assert_eq!(opened.file_name, "secret.txt");
     let temps = temps_in(extract.path());
@@ -936,7 +932,6 @@ fn assert_locked_entry_prompts_then_opens(zip_bytes: Vec<u8>, archive_name: &str
     viewer().close_session(&opened.session_id).expect("close");
 }
 
-#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
 fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_aes_zip};
@@ -956,7 +951,6 @@ fn an_aes_zip_entry_asks_for_its_password_and_opens_once_given() {
 
 /// ZipCrypto's one-byte check can let a wrong password through to the stream, where the
 /// CRC catches it mid-pull: that still reads as a wrong attempt, not a damaged archive.
-#[cfg(unix)] // Windows: the cell spells a relative wire path, #1899
 #[test]
 fn a_zipcrypto_entry_asks_for_its_password_and_opens_once_given() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_zipcrypto_zip};

@@ -34,6 +34,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,
+  and how to boot a kernel that has them where the machine's own doesn't (#2296).
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
   landing, before and after the start's passes collapsed into one (#1952), then the per-item costs (rename loop and pass
   profiles, batched events, bulk ACL reads, #1968), with the per-stage split and the harness to rerun it.
@@ -51,6 +53,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
   corpus, RAR 5 normal and solid and RAR 4, and how to re-measure.
 - `windows-port/windows-lister-2026-11.md`: the Windows lister priced on the hosted runner's NTFS, find data against a
   stat per entry, and why `FIND_FIRST_EX_LARGE_FETCH` stayed out.
+- `windows-port/size-walk-bulk-listing-2026-12.md`: how to measure the size walk's bulk folder listing on real Windows
+  machines (the targets, the exact commands, and ReFS), with the numbers from before it.
 - `windows-port/real-windows-check-2026-11-19.md`: the first run of the in-page menus, WebView2's browser keys, and the
   Windows look on a real Windows 10 desktop, one line per check with its evidence, and the open problems by severity.
 - `windows-port/store-distribution.md`: what the Microsoft Store accepts for Cmdr in late 2026 (MSIX over a signed EXE,

@@ -201,10 +201,11 @@ with its neighbors.
 
 Every store that resolves its data dir without an `AppHandle` (favorites, the icon disk cache, install ids, settings
 early-loads, the pane-state read) goes through `config::standalone_app_data_dir()`. Under `cfg(test)`, with
-`CMDR_DATA_DIR` unset, that's a per-process scratch dir under `$TMPDIR/cmdr-unit-test-data/`, so no test can read or
-write the developer's real one. ❌ Never resolve `dirs::data_dir()` plus the bundle id at a call site: `volumes::tests`
-once seeded the real `favorites.json` through `list_locations()` that way. A test that asserts on a store's contents
-still isolates it with its own `TestDir`; the scratch dir is a floor, not a fixture.
+`CMDR_DATA_DIR` unset, that's a folder in the test process's own scratch root (`config::temp_root()`, removed when the
+process exits), so no test can read or write the developer's real one. ❌ Never resolve `dirs::data_dir()` plus the
+bundle id at a call site: `volumes::tests` once seeded the real `favorites.json` through `list_locations()` that way. A
+test that asserts on a store's contents still isolates it with its own `TestDir`; the scratch dir is a floor, not a
+fixture.
 
 ## Secret-store isolation (Rust)
 
@@ -251,6 +252,15 @@ let volume = LocalPosixVolume::new("Test", &dir);
   immediately and takes the directory with it. A helper that builds a file inside one has to hand the `TestDir` back
   alongside the path (`error_reporter/tail_walker.rs::write_tmp` returns `(TestDir, PathBuf)`), or a struct fixture has
   to hold it in a `_dir` field (`archive/volume_test.rs::TestArchive`).
+- **A handle that never drops never cleans up.** A `Box::leak`, a `mem::forget`, or a `static` holding one leaves its
+  directory on every run: put the owner in the fixture struct instead. Two quieter ways to the same leak: a detached
+  thread that recreates the folder after the drop, and a drop that can't remove it (an open-file limit still cut, a
+  folder left unwritable), which says nothing.
+- **App code that writes to `config::temp_root()`** (a fallback folder no test pointed elsewhere) lands in the test
+  process's own scratch root, which goes when the process exits. ❌ Don't reach for `std::env::temp_dir()` there.
+- **CI warns about every `cmdr-*` and `cmdr_*` a passing run left** in the temp folder
+  (`scripts/check/checks/temp-leftovers.go`), in `rust-tests` and `svelte-tests`, on GitHub's own machines. A test that
+  returns early as root hides its leak from Linux as root, so look at a Mac's or a normal user's temp folder too.
 - **`label` is cosmetic**: it names the directory readably in `/tmp` while it lives. Don't add a PID, a UUID, or a
   thread id to it; the random suffix already covers uniqueness, and a hand-rolled one only makes the name longer.
 - It derefs to `Path` **and** implements `AsRef<Path>`, so `dir.join(…)`, `dir.to_string_lossy()`, and a generic

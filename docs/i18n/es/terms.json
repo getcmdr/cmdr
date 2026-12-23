@@ -690,7 +690,7 @@
   },
   "compress": {
     "chosen": "Comprimir",
-    "accept": ["compri", "compresión"],
+    "accept": ["compri", "compresión", "comprím"],
     "forms": "progress Comprimiendo; result Se comprimió / Se comprimieron; Nivel de compresión",
     "confidence": "high",
     "sources": "macOS Finder (Comprimir, Comprimir ${sources}); Total Commander",
@@ -4012,7 +4012,7 @@
     "accept": ["zip", "zips"],
     "forms": "lowercase in prose: un zip, en un zip, un archivo zip; the format name in a label may be Zip as macOS writes it (Archivo Zip)",
     "confidence": "high",
-    "sources": "shipped catalog (errors.write.archiveEntryNameRefused.title Este nombre no puede ir en un zip); macOS es (archivo Zip, comprimido Zip; grep over the pile's macOS folder, 2026-10-28)"
+    "sources": "shipped catalog (errors.write.archiveDuplicateEntryName.title Este zip contiene dos elementos con el mismo nombre); macOS es (archivo Zip, comprimido Zip; grep over the pile's macOS folder, 2026-10-28)"
   },
   "reasoning-effort": {
     "chosen": "Esfuerzo de razonamiento",
@@ -4658,5 +4658,11 @@
     "forms": "Mostrar diferencias…; Primera diferencia",
     "confidence": "high",
     "sources": "DC es (Diferencias de línea), git es; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "flujo de datos alternativo",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["flujos de datos alternativos"]
   }
 }

@@ -52,8 +52,10 @@ which:
 - **One item's status** (`apps/desktop/src-tauri/src/about/git.rs`, the "Tell me about this" card): `path_status` and
   `PathStatus` (approved 2026-11-14, #1188, 11 → 13). `list_status` lists changed entries only, so it can't say a file
   is committed and clean, or tell ignored from outside the repo; this reads the index, the ignore stack, and a status
-  walk limited to the one path by a literal pathspec, with no cache. Only `Clean` may become "git can restore it": a
-  folder holding ignored files beside its tracked ones, or a submodule, is `TrackedInPart`.
+  walk limited to the one path by a literal pathspec read from the worktree root (`:(top,literal)`: gix reads a plain
+  one from the process's own folder, so a Cmdr started inside the repo called edited files clean), with no cache. Only
+  `Clean` may become "git can restore it": a folder holding ignored files beside its tracked ones, or a submodule, is
+  `TrackedInPart`.
 - **Reporting a change** (`file_system/git/wiring.rs`): the `GitStateSink` trait the app implements, and
   `no_git_state_sink` for a session with no window.
 - **Filling in commit counts** (`apps/desktop/src-tauri/src/file_system/git/commit_counts.rs`):
@@ -246,13 +248,13 @@ first commit (CI, 2026-09-06). A directory's inode is what the rename modifies, 
 
 **What the recursive watch costs, and what pays it back.** It also delivers `objects/`, `hooks/`, `COMMIT_EDITMSG`,
 `MERGE_MSG`, `*.lock`, and the per-ref reflogs, none of which moves a pane. `watcher::is_repo_state_path` is the
-allowlist that drops them before anything opens the repository: a path counts when it is one of the seven state files
-(`HEAD`, `ORIG_HEAD`, `MERGE_HEAD`, `FETCH_HEAD`, `packed-refs`, `index`, and `config`, which names each branch's
-upstream) or `logs/HEAD`, or sits under `refs/` or `worktrees/`, and never when it ends in `.lock`. Dropping the lock
-half of git's write dance costs no report, because the rename's TARGET (`HEAD`) rides in the same event and answers
-`true`. `watcher_tests::only_the_paths_a_snapshot_reads_are_worth_a_recompute` pins the whole table. On Linux the
-recursive watch is one inotify watch per gitdir DIRECTORY (`objects/` fans out to at most 256, plus any `modules/` or
-`lfs/` trees), the price of one code path for both platforms.
+allowlist that drops them before anything opens the repository: a path counts when it is one of the eight state files
+(`HEAD`, `ORIG_HEAD`, `MERGE_HEAD`, `FETCH_HEAD`, `packed-refs`, `index`, `config`, which names each branch's upstream,
+and `config.worktree`, a worktree's own settings) or `logs/HEAD`, or sits under `refs/` or `worktrees/`, and never when
+it ends in `.lock`. Dropping the lock half of git's write dance costs no report, because the rename's TARGET (`HEAD`)
+rides in the same event and answers `true`. `watcher_tests::only_the_paths_a_snapshot_reads_are_worth_a_recompute` pins
+the whole table. On Linux the recursive watch is one inotify watch per gitdir DIRECTORY (`objects/` fans out to at most
+256, plus any `modules/` or `lfs/` trees), the price of one code path for both platforms.
 
 ❗ **A READ is dropped by KIND, and that is what keeps the watcher off its own tail.** Linux inotify asks for `IN_OPEN`
 (`notify` 8.2 sets it in `add_single_watch`), so every file a recompute OPENS — `HEAD`, `index`, `packed-refs`, a
@@ -611,11 +613,42 @@ the cache entry on every `.git/*` mutation it observes, BEFORE the report goes o
 asking for status can't be answered with the walk it just invalidated. The `unsubscribe`-on-last-pane path also drops
 the entry so an unwatched repo doesn't pin a full-repo-sized snapshot.
 
-**Decision**: Always run with `--untracked-files=normal`, no "skip untracked outside the worktree root" trick **Why**:
-Passing `--untracked-files=no` for sub-path listings would avoid the full untracked walk per call, but with the
-index-mtime cache above, the untracked walk runs once per index change anyway and the cost is amortized across every
-subsequent listing. The extra complexity (two code paths, mismatched cache keys for the same repo) buys nothing
-measurable. We always walk the full worktree with `--untracked-files=normal` and let the cache do the work.
+**Decision**: `list_status` always walks the whole worktree, no "skip untracked outside the listed folder" trick
+**Why**: Leaving untracked files out for sub-path listings would avoid the full untracked walk per call, but with the
+index-mtime cache above, that walk runs once per index change anyway and the cost is amortized across every subsequent
+listing. The extra complexity (two code paths, mismatched cache keys for the same repo) buys nothing measurable.
+
+**Decision**: `status.showUntrackedFiles=no` turns the search for untracked files off (`untracked.rs`) **Why**: a
+dotfiles repo has the home folder as its worktree, so everything in it that isn't a dotfile is untracked, and finding it
+all takes seconds. Its owner tells git not to look, and Cmdr follows (#1184): 20,000 untracked files cost 34 ms a walk
+shown and 0.9 ms hidden (p50, release build, Linux VM, 2026-12-23).
+
+- **Only `no` (and git's other spellings of it) changes anything.** Unset, `normal`, `all`, and a value git doesn't know
+  list each untracked file. `normal` is git's default, so writing it down reads like leaving it out, and git's collapsed
+  form would take the mark off every file inside an untracked folder.
+- **Read from disk beside each walk**, wherever git keeps settings: system, user, repo, and worktree config, with their
+  includes (`untracked_tests.rs` holds each place against `git status` itself). The cached handle's config is of when
+  the repo was opened, and a person turns this on while the slow pane is open. ~0.15 ms. A repo's `config` or
+  `config.worktree` change drops the cached status through the watcher; a change in `~/.gitconfig`, which nobody
+  watches, shows at the next walk.
+- **❌ Never trust gix's `Platform::untracked_files` alone**: `Repository::status` applies the setting the handle was
+  opened with, and after `no` there's no folder walk left for a later call to set (gix 0.91).
+  `untracked::looking_for_untracked` puts one in place first.
+- **`path_status` walks tracked files only then, and looks for the rest before it says `Clean`**
+  (`holds_more_than_git`), since `Clean` lets the host say git can restore the folder. **Why look at all**: people set
+  `no` in `~/.gitconfig` too, and without the look no folder in any of their repos ever reads as committed. **Why it's
+  affordable**: it's one folder a person asked about, and it stops at the first untracked or ignored file, so a home
+  folder answers at once and only a folder of tracked files is read to the end (20,000 tracked files: 59 ms, against 44
+  ms with the setting off; p50, release build, M3 Max, 2026-12-23). A find is `TrackedInPart`, ❌ never `Changed`: its
+  owner asked not to hear about untracked files. A folder it can't read counts as a find.
+- **One file, or an item git doesn't track, answers as ever**: the index and the ignore rules settle those with no
+  search.
+- **A git in its own prefix keeps its system-wide settings there**: Homebrew's `git config --system` writes
+  `/opt/homebrew/etc/gitconfig`, and that git never reads `/etc/gitconfig`. `repo::system_config` finds the file by
+  looking in the known prefixes and hands it to gix in place of `/etc/gitconfig`, so every setting in it counts, not
+  only this one. ❌ Never turn on gix's `git_binary` permission for it: gix 0.91 knows Homebrew's layout, but takes the
+  first `git` on `PATH`, which for an app started from Finder is Apple's `/usr/bin/git`. It runs that one to ask, and on
+  a Mac without Apple's command line tools that pops up their installer (read in gix-path 0.14.2, 2026-12-23).
 
 **Decision**: Typed `VolumeError::FriendlyGit(FriendlyGitError)` variant **Why**: The portal volume's methods return
 `Result<_, VolumeError>` and the streaming pipeline calls `listing_error_from_volume_error` to compute the `ErrorPane`
@@ -732,7 +765,8 @@ files it dominates the ~60 ms total. Don't add more work on the chip refresh pat
 **Gotcha**: `repo_info` reads `.git/config` from the cached repo, but refs from disk, so config changes don't reflect
 live while ref changes do **Why**: The process-global `RepoCache` hands out a long-lived `Arc<ThreadSafeRepository>`
 that loaded `.git/config` once at open. Config-derived fields (the upstream, hence `ahead`/`behind`) keep using that
-snapshot until the cache is dropped (app restart) — a live `git branch --unset-upstream` won't change the chip. But
-`repo_info` resolves the upstream _ref_ via `find_reference` on every call, so moving `refs/remotes/origin/main` (for
-example `git update-ref refs/remotes/origin/main main` to zero the ahead count) IS picked up on the next chip refresh.
-This is the lever the screenshot guide uses to force a clean `main` chip; see `docs/guides/screenshots.md`.
+snapshot until the cache is dropped (app restart) — a live `git branch --unset-upstream` won't change the chip
+(`status.showUntrackedFiles` is the exception, re-read beside each walk). But `repo_info` resolves the upstream _ref_
+via `find_reference` on every call, so moving `refs/remotes/origin/main` (for example
+`git update-ref refs/remotes/origin/main main` to zero the ahead count) IS picked up on the next chip refresh. This is
+the lever the screenshot guide uses to force a clean `main` chip; see `docs/guides/screenshots.md`.

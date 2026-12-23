@@ -4,7 +4,8 @@
 //! The status comes from `cmdr_git::path_status`, which answers the one path: tracked and
 //! clean, changed, untracked, or ignored. Only its `Clean` becomes "committed, no changes"
 //! (and the removal row's "git can restore it"); a folder git holds only part of (ignored
-//! files beside its tracked ones, a submodule) is `Unknown(NotInStatus)`, ❌ never clean.
+//! files beside its tracked ones, a submodule, untracked files the repo hides) is
+//! `Unknown(NotInStatus)`, ❌ never clean.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;

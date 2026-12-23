@@ -11,7 +11,7 @@
 //! `Report` and `report` read as two names, and a case-sensitive destination
 //! keeps both on purpose. `DETAILS.md` § "Look-alike names".
 
-use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, Namer, PathArithmetic};
+use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use std::borrow::Cow;
 use std::collections::HashMap;
 use std::path::Path;
@@ -98,8 +98,17 @@ pub(crate) fn folder_and_name(path: &AppPath) -> Option<(&AppPath, Cow<'_, str>)
     Some((path.parent()?, path.file_name()?.native_text()?))
 }
 
+/// [`folder_and_name`] with the name as a listing of the folder spells it, escapes live:
+/// what [`look_alike_in`] compares rows with. ❌ Never the native text: a name holding an
+/// escape-range character would match no row. `None` where `folder_and_name` answers `None`.
+fn folder_and_listed_name(path: &AppPath) -> Option<(&AppPath, Cow<'_, str>)> {
+    folder_and_name(path)?;
+    Some((path.parent()?, path.file_name()?.wire()))
+}
+
 /// `name`'s look-alike in `dir` on `volume`, for a caller whose exact lookup of
-/// `dir/name` just answered `NotFound`.
+/// `dir/name` just answered `NotFound`. `name` is spelled as a listing spells one
+/// (`FileEntry.name`'s `wire()`).
 ///
 /// Free when it can't matter: an ASCII name has one spelling, and a volume that
 /// finds names in any form ([`Volume::matches_names_in_any_unicode_form`]) already
@@ -116,7 +125,7 @@ pub(crate) async fn look_alike_in(volume: &dyn Volume, dir: &AppPath, name: &str
 /// that follows lands on a look-alike or refuses it, so the answer the person
 /// sees is "there", ❌ never "free".
 pub async fn held_in_another_spelling(volume: &dyn Volume, path: &AppPath) -> Result<bool, VolumeError> {
-    let Some((dir, name)) = folder_and_name(path) else {
+    let Some((dir, name)) = folder_and_listed_name(path) else {
         return Ok(false);
     };
     Ok(!matches!(look_alike_in(volume, dir, &name).await?, LookAlike::None))
@@ -165,7 +174,8 @@ pub(crate) async fn place_new_entry(
 /// a spelling with no typed join keeps `path` as it was.
 ///
 /// ❗ The name is native text here (`folder_and_name`), so a respelled one re-enters through
-/// the native door (`AppNameBuf::from_native_text`, in `spelled_new_path_at`), ❌ never a listed name's: read as app
+/// the native door in the volume's own alphabet (`AppNameBuf::from_native_text`, in
+/// `spelled_new_path_at`), ❌ never a listed name's: read as app
 /// spelling, a name a person typed with a literal escape-range character (`x\u{10FEE9}`)
 /// became the live escape of another byte (`x\xE9`). A name the volume keeps as is is
 /// `path` itself.
@@ -181,7 +191,7 @@ pub(crate) fn spelled_new_path_at(volume: &dyn Volume, path: &AppPath) -> Option
     if spelled == name {
         return None;
     }
-    let spelled = AppNameBuf::from_native_text(spelled.as_ref(), Namer::HOST).ok()?;
+    let spelled = AppNameBuf::from_native_text(spelled.as_ref(), volume.namer()).ok()?;
     crate::wire_paths::named_child(dir, &spelled).ok()
 }
 
@@ -288,7 +298,7 @@ impl<'v> ListedFolders<'v> {
         renaming: Option<&AppPath>,
     ) -> Result<NewEntry, VolumeError> {
         let spelled_path = spelled_new_path(self.volume, path);
-        let Some((dir, spelled)) = folder_and_name(&spelled_path) else {
+        let Some((dir, spelled)) = folder_and_listed_name(&spelled_path) else {
             return Ok(NewEntry::Free(spelled_path.clone()));
         };
         let is_renaming = |entry: &FileEntry| {

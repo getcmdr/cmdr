@@ -14,6 +14,7 @@
 
 import type { LifecycleStatus, OpKind, RollbackSupport, WriteOperationPhase } from '#lib/ipc/bindings.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
+import { isReversalPhase } from './progress-readout'
 
 /**
  * What rolling back will DO to the user's files.
@@ -186,7 +187,7 @@ export function liveRollbackBlock(facts: {
 }): LiveRollbackBlock | null {
   if (facts.status !== 'running' && facts.status !== 'paused') return 'notRunning'
   if (facts.rollbackSupport !== 'supported') return 'cantReverse'
-  if (facts.phase === 'rolling_back') return 'alreadyRollingBack'
+  if (isReversalPhase(facts.phase)) return 'alreadyRollingBack'
   if (facts.phase === 'scanning') return 'nothingWrittenYet'
   if (reversalWindowClosed(facts.kind, facts.phase)) return 'reversalWindowClosed'
   return null
@@ -225,8 +226,12 @@ export function inFlightRollbackTooltipKey(variant: RollbackConfirmVariant): Mes
  * The two in-flight variants can't reach here — the backend sets `reverses` only on an
  * operation that IS the reversal of a finished one — but they're mapped so a new variant
  * is a compile error rather than a blank label.
+ *
+ * `phase` decides first: while an undone compress checks its originals nothing is being
+ * deleted yet, so it's named by the check.
  */
-export function reversalLabelKey(variant: RollbackConfirmVariant): MessageKey {
+export function reversalLabelKey(variant: RollbackConfirmVariant, phase: WriteOperationPhase | null): MessageKey {
+  if (phase === 'checking_originals') return 'queue.row.reversalCheckingOriginals'
   switch (variant) {
     case 'undoByMovingBack':
       return 'queue.row.reversalMovingBack'
@@ -254,8 +259,13 @@ export function reversalLabelKey(variant: RollbackConfirmVariant): MessageKey {
  * "Putting 1,240 files back". Each key takes `count` (the plural selector) and
  * `countText` (the same number, already grouped for the locale), and each has a `=0` arm
  * for the frames before the backend's journal count lands.
+ *
+ * The check of an undone compress's originals has a title of its own, with no count: the
+ * bar's numbers are the originals it's looking at, and "Deleting the 5,001 files" over them
+ * would be false and alarming.
  */
-export function reversalTitleKey(variant: RollbackConfirmVariant): MessageKey {
+export function reversalTitleKey(variant: RollbackConfirmVariant, phase: WriteOperationPhase | null): MessageKey {
+  if (phase === 'checking_originals') return 'fileOperations.transferProgress.titleReversalCheckingOriginals'
   switch (variant) {
     case 'undoByMovingBack':
       return 'fileOperations.transferProgress.titleReversalMovingBack'

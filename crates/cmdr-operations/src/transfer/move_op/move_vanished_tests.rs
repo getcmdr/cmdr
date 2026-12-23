@@ -6,6 +6,7 @@
 //! `transfer_sides::test_hook`, so no test needs a real drive.
 
 use std::collections::HashSet;
+use std::fs;
 
 use super::cross_fs::move_with_staging;
 use super::source_sweep::{LandedOriginal, SourceSweep, delete_sources_after_move};
@@ -145,6 +146,7 @@ fn sweep_of_one_missing_source(src: &Path) -> (Vec<PathBuf>, SourceSweep) {
         dedup_bytes: 0,
         per_path: Vec::new(),
         tree: None,
+        loops_left_out: Vec::new(),
     };
     let landed = LandedOriginal {
         path: src.join("a.txt"),

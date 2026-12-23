@@ -96,7 +96,7 @@ fn plan(
         _ => return None,
     };
     let info = mount_at(root)?;
-    if crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share) != volume_id {
+    if crate::file_system::volume::smb_volume_id(&info.server, info.port, &info.share).as_str() != volume_id {
         return None;
     }
     if !switched_on(&info) {

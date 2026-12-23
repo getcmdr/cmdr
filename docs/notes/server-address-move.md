@@ -217,5 +217,4 @@ address, say) dials the new one. Same reasoning as the other protocols' redial.
 
 **Linux.** A GVFS mount's id comes off its folder name, which carries the server and port
 (`volumes_linux::get_smb_mount_info`), so a mount at the new address mints a new id there too and completes the move the
-same way. `ShareMounted` finds a GVFS mount through the registry only: `smb_mounts` reads CIFS, and GVFS's own gap
-(#348, an outside unmount goes unnoticed) applies.
+same way.

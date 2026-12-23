@@ -56,7 +56,7 @@ pub trait ScanStopSignal: Send + Sync {
     /// The same answer, parking the calling THREAD instead of the calling task.
     ///
     /// For a walk that runs inside `spawn_blocking` and so has no `.await` to
-    /// park on: the local backend's `dir_read::walk` loop is the one in the tree.
+    /// park on: the local backend's `dir_read::walk_sizes` loop is the one in the tree.
     fn stop_or_park_blocking(&self) -> bool;
 }
 

@@ -17,8 +17,8 @@ use crate::metadata::{
 };
 use crate::volume::{
     BackendKind, ConnectionState, CopyScanResult, IndexWalk, LaneKey, NodeIdentity, Presence, RenameWork, ScanConflict,
-    SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, Volume, VolumeError,
-    VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrReadMode,
+    SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, SupportedDates, UnicodeForms, Volume,
+    VolumeError, VolumeReadStream, WriteAccess, WriteMode, XattrAnswer, XattrNames, XattrReadMode,
 };
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -320,6 +320,8 @@ impl Volume for InMemoryVolume {
 
                 let normalized = self.normalize(path).into_owned();
 
+                self.refuse_foreign_names(&normalized)?;
+
                 // Mirror `std::fs::create_dir`: error on an existing entry rather
                 // than overwriting it. This is what lets the folder-merge walker use
                 // `AlreadyExists` as the "this level pre-existed, merge into it"
@@ -365,6 +367,13 @@ impl Volume for InMemoryVolume {
         mode: XattrReadMode,
     ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
         Box::pin(async move { self.read_xattr_many_impl(paths, name, mode) })
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(async move { self.list_xattrs_many_impl(paths) })
     }
 
     fn write_xattr<'a>(
@@ -595,6 +604,7 @@ impl Volume for InMemoryVolume {
 
                 let from_normalized = self.normalize(from).into_owned();
                 let to_normalized = self.normalize(to).into_owned();
+                self.refuse_foreign_names(&to_normalized)?;
 
                 if !force && from_normalized != to_normalized && entries.contains_key(&to_normalized) {
                     return Err(VolumeError::AlreadyExists(shown(&to_normalized)));
@@ -671,6 +681,10 @@ impl Volume for InMemoryVolume {
 
     fn supported_dates<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = SupportedDates> + Send + 'a>> {
         Box::pin(async move { self.claimed_dates })
+    }
+
+    fn unicode_forms<'a>(&'a self, _path: &'a AppPath) -> Pin<Box<dyn Future<Output = UnicodeForms> + Send + 'a>> {
+        Box::pin(async move { self.unicode_forms })
     }
 
     fn scan_for_copy<'a>(

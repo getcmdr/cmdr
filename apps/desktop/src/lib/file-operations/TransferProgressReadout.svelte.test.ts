@@ -50,6 +50,47 @@ describe('TransferProgressReadout', () => {
     expect(itemBar.getAttribute('aria-valuetext')).toBe('1 of 1 item')
   })
 
+  describe('holds short of 100% while anything is left (#2237)', () => {
+    const percents = (): (string | null)[] =>
+      [...target.querySelectorAll('[role="progressbar"]')].map((bar) => bar.getAttribute('aria-valuenow'))
+    const fills = (): string[] => [...target.querySelectorAll<HTMLElement>('.fill')].map((fill) => fill.style.width)
+
+    it('one big file landed early: 99.8% of the bytes with most files left', () => {
+      render({ bytesDone: 7_400_000, bytesTotal: 7_415_000, filesDone: 4, filesTotal: 13 })
+      expect(texts('.percent')).toEqual(['(99%)', '(31%)'])
+      expect(percents()).toEqual(['99', '31'])
+      expect(fills()[0]).toBe('99%')
+    })
+
+    it('every byte is there, but empty files are left', () => {
+      render({ bytesDone: 7_400_000, bytesTotal: 7_400_000, filesDone: 4, filesTotal: 13 })
+      expect(texts('.percent')[0]).toBe('(99%)')
+      expect(percents()[0]).toBe('99')
+      expect(fills()[0]).toBe('99%')
+    })
+
+    it('every file but one of a thousand is there, and then every file while bytes are left', () => {
+      render({ bytesDone: 50, bytesTotal: 100, filesDone: 999, filesTotal: 1_000 })
+      expect(texts('.percent')).toEqual(['(50%)', '(99%)'])
+
+      document.body.innerHTML = ''
+      render({ bytesDone: 50, bytesTotal: 100, filesDone: 1_000, filesTotal: 1_000 })
+      expect(texts('.percent')).toEqual(['(50%)', '(99%)'])
+    })
+
+    it('reads 100% once everything is done', () => {
+      render({ bytesDone: 7_415_000, bytesTotal: 7_415_000, filesDone: 13, filesTotal: 13 })
+      expect(texts('.percent')).toEqual(['(100%)', '(100%)'])
+      expect(percents()).toEqual(['100', '100'])
+      expect(fills()).toEqual(['100%', '100%'])
+    })
+
+    it('reads 100% for a finished operation, whose skipped files never count as done', () => {
+      render({ bytesDone: 7_400_000, bytesTotal: 7_400_000, filesDone: 12, filesTotal: 13, finished: true })
+      expect(texts('.percent')).toEqual(['(100%)', '(92%)'])
+    })
+  })
+
   it('drops the bytes row when the total size is unknown, keeping the count row', () => {
     render({ ...halfway, bytesDone: 0, bytesTotal: 0 })
     const bars = [...target.querySelectorAll('[role="progressbar"]')]
@@ -222,11 +263,13 @@ describe('TransferProgressReadout', () => {
   })
 
   // ERR-BGEKC: the work outgrew the scan's count. The backend raised the totals to
-  // what's done, so the bars sit full; the line says why, where "0s left" was.
-  it('says it found more than first counted once the work outgrows the count', () => {
+  // what's done, so nothing measures what's left: the bars hold at 99% (#2237), and the
+  // line says why, where "0s left" was.
+  it('says it found more than first counted once the work outgrows the count, short of 100%', () => {
     render({ bytesDone: 200, bytesTotal: 200, filesDone: 4, filesTotal: 4, outgrewTotals: true })
     expect(texts('.time')).toEqual(['Found more than first counted'])
     expect(texts('.left')).toEqual([''])
+    expect(texts('.percent')).toEqual(['(99%)', '(99%)'])
   })
 
   it('a stall still outranks outgrowing the count', () => {

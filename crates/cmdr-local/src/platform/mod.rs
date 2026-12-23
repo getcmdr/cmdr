@@ -46,6 +46,11 @@ pub use local_windows::LocalWindowsVolume;
 /// app's switcher row, and the Recycle Bin arm's refusal read (`local_windows/recycle_bin.rs`).
 #[cfg(target_os = "windows")]
 pub use local_windows::recycle_bin;
+/// Whether the volume and the DACL let this process write into a folder, for the write engine's
+/// probe (`cmdr-operations`' `local_disk/platform/windows.rs`); a volume's own answer is
+/// `write_access_at` (`local_windows/write_access.rs`).
+#[cfg(target_os = "windows")]
+pub use local_windows::write_access_of;
 
 /// This machine's local disk as a `Volume`: `LocalPosixVolume` on macOS and Linux. When to
 /// name it and when the sibling: the module doc.

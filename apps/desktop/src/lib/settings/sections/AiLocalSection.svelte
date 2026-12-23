@@ -410,8 +410,7 @@
                 class:status-running={serverRunning && !isRestarting}
                 class:status-stopped={!modelLoaded && !isRestarting}
             >
-                {serverRow.text}{#if serverRow.detail}
-                    <span class="status-detail">&middot; {serverRow.detail}</span>{/if}
+                {serverRow.text} {#if serverRow.detail}<span class="status-detail">&middot; {serverRow.detail}</span>{/if}
             </span>
         </div>
     {:else if status && modelSizeText}
@@ -554,32 +553,33 @@
     </SectionCard>
 {/if}
 
-<!-- Actions -->
-<div class="actions">
-    {#if installStep === 'extracting' || installStep === 'downloading'}
-        <Button variant="secondary" onclick={() => void handleCancelDownload()}>{tString('ai.local.cancel')}</Button>
-    {:else if installStep !== null}
-        <!-- Verifying/starting: can't cancel after download completes -->
-    {:else if modelInstalled}
-        <!-- One Stop model: Stop keeps it off (no request loads it) until Start. ai/DETAILS.md. -->
-        {#if serverRow.action === 'stop'}
-            <Button variant="secondary" disabled={isRestarting} onclick={() => void handleStopServer()}
-                >{tString('ai.local.stopServer')}</Button
+<!-- Actions. No row while verifying or starting (can't cancel after the download completes): an
+     empty one would still take its gap. -->
+{#if installStep !== 'verifying' && installStep !== 'starting'}
+    <div class="actions">
+        {#if installStep !== null}
+            <Button variant="secondary" onclick={() => void handleCancelDownload()}>{tString('ai.local.cancel')}</Button>
+        {:else if modelInstalled}
+            <!-- One Stop model: Stop keeps it off (no request loads it) until Start. ai/DETAILS.md. -->
+            {#if serverRow.action === 'stop'}
+                <Button variant="secondary" disabled={isRestarting} onclick={() => void handleStopServer()}
+                    >{tString('ai.local.stopServer')}</Button
+                >
+            {:else if serverRow.action !== null}
+                <Button variant="secondary" disabled={actionsDisabled} onclick={() => void handleStartServer()}
+                    >{tString(startLabelKey[serverRow.action])}</Button
+                >
+            {/if}
+            <Button variant="danger" disabled={actionsDisabled} onclick={() => (showDeleteConfirm = true)}
+                >{tString('ai.local.deleteModel')}</Button
             >
-        {:else if serverRow.action !== null}
-            <Button variant="secondary" disabled={actionsDisabled} onclick={() => void handleStartServer()}
-                >{tString(startLabelKey[serverRow.action])}</Button
+        {:else}
+            <Button variant="secondary" onclick={() => void handleDownloadModel()}
+                >{tString('ai.local.downloadModel')}</Button
             >
         {/if}
-        <Button variant="danger" disabled={actionsDisabled} onclick={() => (showDeleteConfirm = true)}
-            >{tString('ai.local.deleteModel')}</Button
-        >
-    {:else}
-        <Button variant="secondary" onclick={() => void handleDownloadModel()}
-            >{tString('ai.local.downloadModel')}</Button
-        >
-    {/if}
-</div>
+    </div>
+{/if}
 
 <!-- Delete model confirmation dialog -->
 {#if showDeleteConfirm && modelSizeText}
@@ -597,7 +597,7 @@
         background: var(--color-bg-tertiary);
         border-radius: var(--radius-lg);
         padding: var(--spacing-xs) var(--spacing-lg);
-        margin-bottom: var(--spacing-lg);
+        margin-bottom: var(--spacing-xl);
     }
 
     .status-row {
@@ -762,6 +762,13 @@
     .actions {
         display: flex;
         gap: var(--spacing-md);
-        margin-top: var(--spacing-sm);
+        margin-bottom: var(--spacing-xl);
+    }
+
+    /* Neither block is a `SectionCard`, but both sit between some: they keep its gap
+       (`--spacing-xl`), and drop it at the page's end as it does. */
+    .status-card:last-child,
+    .actions:last-child {
+        margin-bottom: 0;
     }
 </style>

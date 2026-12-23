@@ -3,6 +3,7 @@ package checks
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 	"time"
 )
@@ -28,11 +29,34 @@ func TestE2EArtifactIsSweepable(t *testing.T) {
 		"cmdr-e2e-rerun-results-4242-2",
 		"cmdr-e2e-data-mtp-4242",
 		"cmdr-e2e-data-nonmtp2-4242",
+		// Linux pids reach six digits.
+		"cmdr-e2e-data-nonmtp2-424242",
 		"cmdr-e2e-fixtures-e2e-mtp-4242-1700000000",
 		"cmdr-mtp-e2e-fixtures-4242",
 		"tauri-playwright-nonmtp1-4242.sock",
 		// The Linux fixture root: a bare millisecond timestamp.
 		"cmdr-e2e-1700000000000",
+		// Test scratch a killed run left behind.
+		"cmdr-boot-guard-a1B2c3",
+		"cmdr-port-file-test-a1B2c3",
+		"cmdr-plugin-client-a1B2c3",
+		"cmdr-e2e-askpass-a1B2c3",
+		"cmdr-viewer-hscroll-a1B2c3",
+		"cmdr-viewer-text-cursor-4242.txt",
+		"cmdr-demo-operation-log-4242-0.db",
+		"cmdr-demo-operation-log-4242-0.db-wal",
+		"cmdr-demo-operation-log-4242-0.db-shm",
+		"cmdr-unit-test-data",
+		"cmdr-unit-test-data-4242-0123456789abcdef",
+		"cmdr_extract-rollback_a1B2c3",
+		"cmdr_restic_reload_source_a1B2c3",
+		"cmdr_autoyield_cancel_dst_a1B2c3",
+		"cmdr_trash_test_trash_locked_item_a1B2c3",
+		// What a busy Mac's 8 s cap stops.
+		"cmdr_write-sequences_a1B2c3",
+		"cmdr_deep-tree-move-shared-scan_a1B2c3",
+		"cmdr_inspect_xlsx_flips_a1B2c3",
+		"cmdr_git_repo_status_4242_0_1700000000000000000",
 	}
 	for _, name := range sweepable {
 		if !checkArtifactIsSweepable(name) {
@@ -57,9 +81,22 @@ func TestE2EArtifactIsSweepable(t *testing.T) {
 		// runs share one container stack each.
 		"cmdr-smb-leases",
 		"cmdr-sftp-leases",
+		// The app's own working copy of an archive on a server; tests make one too.
+		"cmdr-remote-archive-edit-e17a4d6e-7fdc-478e-815d-a02326682c3e",
 		// Somebody else's.
 		"com.apple.launchd.abc123",
 		"cmdr-xattr-bench",
+		// Shaped like a `TestDir`, and just as well a person's own folder.
+		"cmdr_photos_backup",
+		"cmdr_git_notes",
+		"cmdr_restic_photos_backup",
+		"cmdr_restic_photos_a1B2c3",
+		"cmdr-plugin-client-backup",
+		"cmdr-viewer-tail-202612",
+		// Holds a mounted image while its test runs, and has a reaper of its own.
+		"cmdr_disk_image_a1B2c3",
+		// The app's own, shared by every run.
+		"cmdr-icon-samples",
 	}
 	for _, name := range keep {
 		if checkArtifactIsSweepable(name) {
@@ -103,6 +140,33 @@ func TestSweepStaleE2EArtifactsKeepsTheYoungAndTheUnmatched(t *testing.T) {
 		if _, err := os.Stat(keep); err != nil {
 			t.Errorf("sweep removed %s: %v", filepath.Base(keep), err)
 		}
+	}
+}
+
+// What a leftover points at isn't the leftover: a link goes, whatever it leads to stays.
+func TestSweepNeverFollowsALink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("making a symlink needs a privilege there")
+	}
+	tmp, outside := t.TempDir(), t.TempDir()
+	keep := filepath.Join(outside, "keep.txt")
+	writeTestFile(t, outside, "keep.txt", "x")
+	leftover := filepath.Join(tmp, "cmdr-boot-guard-a1B2c3")
+	if err := os.Mkdir(leftover, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for _, link := range []string{filepath.Join(tmp, "cmdr-port-file-test-a1B2c3"), filepath.Join(leftover, "link")} {
+		if err := os.Symlink(outside, link); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// Eight days from now both are old enough, link and folder alike.
+	if removed := sweepStaleCheckArtifactsIn(tmp, time.Now().Add(8*24*time.Hour)); removed != 2 {
+		t.Errorf("sweep removed %d entries, want 2", removed)
+	}
+	if _, err := os.Stat(keep); err != nil {
+		t.Errorf("the sweep went through a link: %v", err)
 	}
 }
 

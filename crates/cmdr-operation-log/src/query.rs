@@ -41,7 +41,7 @@ use rusqlite::Connection;
 
 use super::store::fold_name;
 use super::store::{
-    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_inverse_op_ids,
+    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_from_inverses,
     join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
@@ -206,7 +206,7 @@ pub fn recent_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
@@ -251,7 +251,7 @@ pub fn operations_started_by(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
@@ -273,7 +273,7 @@ pub fn get_operation(
                 None => return Ok(None),
             }
         };
-        fill_inverse_op_ids(conn, &mut header)?;
+        fill_from_inverses(conn, &mut header)?;
         header.pop().expect("the header row was just mapped")
     };
 
@@ -326,7 +326,7 @@ pub fn search_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 

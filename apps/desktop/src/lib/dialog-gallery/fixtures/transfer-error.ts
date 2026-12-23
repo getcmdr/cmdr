@@ -196,6 +196,10 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       archivePath: 'Reports/a/b.txt',
     },
   },
+  archive_too_big_to_open: {
+    operationType: 'compress',
+    error: { type: 'archive_too_big_to_open', limit: 'items', max: 2_000_000 },
+  },
   archive_duplicate_entry_name: {
     operationType: 'copy',
     error: {
@@ -244,6 +248,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
   lands_protected: {
     operationType: 'move',
     error: { type: 'lands_protected', path: '/Users/test_user_11/code/app/.git/hooks' },
+  },
+  // Two files a server holds, which the system's own connection lists under one name.
+  shares_its_name: {
+    operationType: 'delete',
+    error: { type: 'shares_its_name', path: '/Volumes/testshare/letters/caf\u00e9.txt' },
   },
   cancelled: {
     operationType: 'copy',
@@ -393,6 +402,11 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       type: 'folder_holds_unlisted_items',
       path: 's3://AKIAIOSFODNN7EXAMPLE@s3.eu-west-1.amazonaws.com:443/family-photos/2019/exports',
     },
+  },
+  // A copy to a WebDAV server with no MOVE, or one that ignores `Overwrite: F`.
+  no_overwrite_guard: {
+    operationType: 'copy',
+    error: { type: 'no_overwrite_guard', path: 'webdav://test_user_1@testnas.local:443/docs/notes.txt' },
   },
   // An Overwrite onto a file a Windows share reports no file id for.
   cant_tell_if_same_file: {
@@ -565,6 +579,18 @@ const perVariant: Record<WriteOperationError['type'], TransferErrorFixture> = {
       message: 'Deflate: Failed to decompress due to invalid data.',
     },
   },
+  archive_too_large: {
+    operationType: 'copy',
+    error: {
+      type: 'archive_too_large',
+      path: '/Users/test_user_11/Downloads/test-backup.7z/notes.txt',
+      message: 'archive exceeds the 2000000-item limit',
+    },
+  },
+  nested_archive_too_large: {
+    operationType: 'copy',
+    error: { type: 'nested_archive_too_large', path: '/Users/test_user_11/Downloads/outer.zip/inner.zip' },
+  },
 }
 
 /**
@@ -596,6 +622,11 @@ const extraStates: Record<string, TransferErrorFixture> = {
   'cant_tell_if_same_file-compress': {
     operationType: 'compress',
     error: { type: 'cant_tell_if_same_file', path: '//testnas.local/public/reports/reports.zip' },
+  },
+  // A compress of a folder with a log an app is still writing to.
+  'source_changed-compress': {
+    operationType: 'compress',
+    error: { type: 'source_changed', path: '/Users/test_user_11/projects/webshop/logs/server.log' },
   },
   // A move onto an external drive of a project folder holding a mounted share.
   'mounted_volume_inside-move': {

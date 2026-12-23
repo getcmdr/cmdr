@@ -92,6 +92,7 @@ fn each_engine_journals_into_its_own_log() {
     a.op_scope().open_journal(OpenOperation {
         op_id: OperationId::from_wire("journaled-in-a"),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: None,
         dest_volume_id: None,

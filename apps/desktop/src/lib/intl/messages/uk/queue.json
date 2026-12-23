@@ -39,6 +39,10 @@
   "@queue.row.reversalRestoringAttributes": {
     "sourceHash": "7dcf677"
   },
+  "queue.row.reversalCheckingOriginals": "Перевірка оригіналів",
+  "@queue.row.reversalCheckingOriginals": {
+    "sourceHash": "60bdeff"
+  },
   "queue.row.reversalInFolder": "у папці «{folder}»",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

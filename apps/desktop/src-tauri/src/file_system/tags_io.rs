@@ -90,6 +90,7 @@ async fn tag_store_for(volume_id: Option<&str>, app: &AppPath) -> Option<TagStor
         .filter(|(_, volume)| app.starts_with(volume.root()))
         .max_by_key(|(_, volume)| volume.root().names().count())
         .filter(|(_, volume)| volume.supports_xattrs())
+        .map(|(id, volume)| (id.into_unswept(), volume))
 }
 
 /// A volume that stores tags, with the id it's registered under.

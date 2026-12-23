@@ -8,6 +8,9 @@
 use std::path::Path;
 
 use super::*;
+use crate::location::resolve::{IndexSources, VolumeFact};
+use crate::location::store_path::to_store_path;
+use crate::tools::resources::volumes::VolumeKind;
 use cmdr_index::importance::testing::{ImportanceWriter, WeightRow, importance_db_path};
 use cmdr_index::importance::{FolderSignals, PathClass, SignalSet, Weights};
 
@@ -57,7 +60,7 @@ fn scored_path_reports_score_and_signal_breakdown() {
         now,
     );
 
-    let snapshot = snapshot_path(dir.path(), path, now);
+    let snapshot = snapshot_path(dir.path(), &posix_boot(), path, now);
     let PathImportance::Scored {
         ref weight,
         ref explanation,
@@ -94,7 +97,7 @@ fn floored_path_reports_the_reason() {
     );
 
     let node_modules = "/Users/test/proj/node_modules";
-    let snapshot = snapshot_path(dir.path(), node_modules, now);
+    let snapshot = snapshot_path(dir.path(), &posix_boot(), node_modules, now);
     assert_eq!(
         snapshot,
         PathImportance::Floored {
@@ -120,7 +123,7 @@ fn floored_under_ancestor_reports_that_reason() {
     );
 
     let under = "/Users/test/proj/node_modules/react";
-    let snapshot = snapshot_path(dir.path(), under, now);
+    let snapshot = snapshot_path(dir.path(), &posix_boot(), under, now);
     assert_eq!(
         snapshot,
         PathImportance::Floored {
@@ -142,7 +145,7 @@ fn unscored_path_says_so() {
     );
 
     let ordinary = "/Users/test/some/ordinary/folder";
-    let snapshot = snapshot_path(dir.path(), ordinary, now);
+    let snapshot = snapshot_path(dir.path(), &posix_boot(), ordinary, now);
     assert_eq!(snapshot, PathImportance::Unscored);
     assert!(build_path_text(ordinary, &snapshot).contains("unscored"));
 }
@@ -151,7 +154,7 @@ fn unscored_path_says_so() {
 fn path_with_no_importance_data_at_all_is_unscored_not_an_error() {
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir"); // no DBs written
-    let snapshot = snapshot_path(dir.path(), "/Users/test/anything", now);
+    let snapshot = snapshot_path(dir.path(), &posix_boot(), "/Users/test/anything", now);
     assert_eq!(
         snapshot,
         PathImportance::Unscored,
@@ -159,7 +162,7 @@ fn path_with_no_importance_data_at_all_is_unscored_not_an_error() {
     );
     // And a denylisted path still floors purely from the path, with no DB present.
     assert_eq!(
-        snapshot_path(dir.path(), "/Users/test/x/node_modules", now),
+        snapshot_path(dir.path(), &posix_boot(), "/Users/test/x/node_modules", now),
         PathImportance::Floored {
             reason: FloorReason::NameDenylisted
         }
@@ -433,7 +436,12 @@ fn under_reads_only_that_subtree_through_the_snapshot() {
     paths.sort_unstable();
     assert_eq!(paths, vec!["/Users/test/Documents", "/Users/test/Documents/tax"]);
 
-    let text = build_importance_resource(dir.path(), &query("top=5&under=/Users/test/Documents"), now);
+    let text = build_importance_resource(
+        dir.path(),
+        &VolumeFacts::default(),
+        &query("top=5&under=/Users/test/Documents"),
+        now,
+    );
     assert!(!text.contains("/Users/test/projects"), "outside `under`: {text}");
     assert!(
         text.contains("under '/Users/test/Documents'"),
@@ -523,14 +531,22 @@ fn dispatch_routes_each_mode() {
     );
 
     // No query ⇒ overview.
-    assert!(build_importance_resource(dir.path(), &query(""), now).contains("?path="));
+    assert!(build_importance_resource(dir.path(), &VolumeFacts::default(), &query(""), now).contains("?path="));
     // ?path= ⇒ path block.
-    let scored = build_importance_resource(dir.path(), &query("path=/Users/test/proj"), now);
+    let scored = build_importance_resource(
+        dir.path(),
+        &VolumeFacts::default(),
+        &query("path=/Users/test/proj"),
+        now,
+    );
     assert!(scored.contains("scored"), "path mode: {scored}");
     // ?top= ⇒ ranked.
-    assert!(build_importance_resource(dir.path(), &query("top=5"), now).contains("/Users/test/proj"));
+    assert!(
+        build_importance_resource(dir.path(), &VolumeFacts::default(), &query("top=5"), now)
+            .contains("/Users/test/proj")
+    );
     // A malformed number is a helpful message, not a panic.
-    assert!(build_importance_resource(dir.path(), &query("top=abc"), now).contains("top"));
+    assert!(build_importance_resource(dir.path(), &VolumeFacts::default(), &query("top=abc"), now).contains("top"));
 }
 
 /// A parsed query, as the door hands it to the builder when nothing in it moved.
@@ -552,28 +568,26 @@ async fn tilde_in_a_path_expands_to_home() {
     // `favorites::store`'s defaults and `go_to_path` among them — and mutating
     // the environment while other threads read it is UB besides. Reading the
     // real home costs nothing and tests the same expansion.
-    let home = dirs::home_dir().expect("a home directory");
-    // The store keys a row by its app path (`C:/Users/…` on Windows), as the door spells it.
-    let downloads = cmdr_fs::app_path::AppPathBuf::from_native(&home.join("Downloads")).expect("an absolute home");
+    let downloads = format!("{}/Downloads", cmdr_fs::tilde::home_folder().expect("a home folder"));
+    // The store starts at the boot disk's root, so on Windows the row has no `C:`.
+    let boot_root = cmdr_fs::mount_layout::boot_volume_root();
+    let row = to_store_path(&downloads, &boot_root).expect("the home folder is on the boot disk");
     let now = 1_000_000;
     let dir = tempfile::tempdir().expect("temp dir");
     write_db(
         dir.path(),
         "root",
-        &[(&*downloads.wire(), scored_signals(PathClass::UserContent, now))],
+        &[(&row, scored_signals(PathClass::UserContent, now))],
         now,
     );
 
     let q = typed_query(Some("path=~/Downloads"), &no_volumes())
         .await
         .expect("the door reads it");
-    assert_eq!(q.get("path").map(String::as_str), Some(&*downloads.wire()));
-    let snapshot = snapshot_path(dir.path(), &downloads.wire(), now);
-    assert!(
-        matches!(snapshot, PathImportance::Scored { .. }),
-        "~/Downloads resolves to the scored {downloads}, got {snapshot:?}",
-        downloads = downloads.wire(),
-    );
+    assert_eq!(q.get("path"), Some(&downloads));
+    let text = build_importance_resource(dir.path(), &VolumeFacts::default(), &q, now);
+    assert!(text.contains("status: scored"), "~/Downloads is scored: {text}");
+    assert!(text.contains(&format!("path: {downloads}")), "{text}");
 }
 
 /// `?path=` and `&under=` pass the same door as the tools' fields: a trailing separator goes,
@@ -610,6 +624,273 @@ async fn under_on_a_named_store_reads_as_that_stores_path() {
             .await
             .expect_err(under);
         assert_eq!(refused.data.expect("typed data")["field"], "under", "{under}");
+    }
+}
+
+// ── A boot disk with a drive letter ──────────────────────────────────────────
+
+/// macOS' and Linux' boot disk, whose rows are the machine's own paths.
+fn posix_boot() -> BootDisk {
+    BootDisk {
+        root: "/".to_string(),
+        home: Some(HOME.to_string()),
+    }
+}
+
+/// Windows' boot disk: the app says `C:/Users/…`, its store `/Users/…`.
+fn windows_boot() -> BootDisk {
+    BootDisk {
+        root: "C:/".to_string(),
+        home: Some("C:/Users/test_user_1".to_string()),
+    }
+}
+
+/// A boot disk's store and an external drive's, each with a `/Users/test_user_1/Documents`.
+fn write_windows_dbs(dir: &Path, now: u64) {
+    write_db(
+        dir,
+        "root",
+        &[
+            (
+                "/Users/test_user_1/Documents",
+                scored_signals(PathClass::UserContent, now),
+            ),
+            ("/projects", scored_signals(PathClass::ProjectRoot, now)),
+        ],
+        now,
+    );
+    write_db(
+        dir,
+        "drive-e",
+        &[(
+            "/Users/test_user_1/Documents",
+            scored_signals(PathClass::UserContent, now),
+        )],
+        now,
+    );
+}
+
+#[test]
+fn a_path_with_a_drive_letter_finds_its_score() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_windows_dbs(dir.path(), now);
+    let path_text = |path: &str| {
+        build_on(
+            &windows_boot(),
+            dir.path(),
+            &VolumeFacts::default(),
+            &query(&format!("path={path}")),
+            now,
+        )
+    };
+
+    let scored = path_text("C:/Users/test_user_1/Documents");
+    assert!(scored.contains("status: scored"), "{scored}");
+    assert!(scored.contains("volume: root"), "{scored}");
+    assert!(
+        scored.contains("path: C:/Users/test_user_1/Documents"),
+        "the answer names the folder as asked: {scored}"
+    );
+    let floored = path_text("C:/projects/node_modules");
+    assert!(floored.contains("nameDenylisted"), "{floored}");
+    let off_the_disk = path_text("Q:/projects");
+    assert!(off_the_disk.contains("status: unscored"), "{off_the_disk}");
+}
+
+#[test]
+fn a_ranking_under_a_drive_letter_reads_that_disk_and_names_rows_with_it() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_windows_dbs(dir.path(), now);
+    let ranked = |q: &str| build_on(&windows_boot(), dir.path(), &VolumeFacts::default(), &query(q), now);
+
+    for q in [
+        "top=5&under=C:/Users/test_user_1",
+        "top=5&volume=root&under=C:/Users/test_user_1",
+        "threshold=0.1&under=C:/Users/test_user_1",
+    ] {
+        let text = ranked(q);
+        assert!(text.contains("root  C:/Users/test_user_1/Documents"), "{q}: {text}");
+        assert!(text.contains("under 'C:/Users/test_user_1'"), "{q}: {text}");
+        assert!(!text.contains("projects"), "outside `under`: {q}: {text}");
+        assert!(
+            !text.contains("drive-e"),
+            "the same folder on another drive is another folder: {q}: {text}"
+        );
+    }
+    let whole = ranked("top=5");
+    assert!(whole.contains("root  C:/projects"), "{whole}");
+    assert!(
+        whole.contains("drive-e  /Users/test_user_1/Documents"),
+        "another volume's rows stay in its own store's space: {whole}"
+    );
+    let whole_disk = ranked("top=5&under=C:/");
+    assert!(whole_disk.contains("root  C:/projects"), "{whole_disk}");
+    assert!(!whole_disk.contains("drive-e"), "{whole_disk}");
+    let share = ranked("top=5&volume=drive-e&under=/Users");
+    assert!(share.contains("drive-e  /Users/test_user_1/Documents"), "{share}");
+}
+
+/// The boot disk at `boot_root`, and a drive connected at `drive_root`.
+fn a_boot_disk_and_a_drive(boot_root: &str, drive_root: &str) -> VolumeFacts {
+    let volume = |id: &str, root: &str| VolumeFact {
+        id: id.to_string(),
+        name: id.to_string(),
+        kind: VolumeKind::Local,
+        root: root.to_string(),
+        live: true,
+        connection_state: None,
+        earlier_roots: Vec::new(),
+        index: IndexSources::none(id),
+        share: None,
+    };
+    VolumeFacts {
+        volumes: vec![volume("root", boot_root), volume("drive-e", drive_root)],
+        mount_areas: vec!["/Volumes".to_string()],
+    }
+}
+
+/// A folder on a connected drive or share, as the panes name it, reads that volume's store.
+/// The store starts at the volume's root, so the whole path is in no row of any store.
+#[test]
+fn a_folder_on_another_drive_finds_its_score() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_db(
+        dir.path(),
+        "root",
+        &[("/projects", scored_signals(PathClass::ProjectRoot, now))],
+        now,
+    );
+    write_db(
+        dir.path(),
+        "drive-e",
+        &[("/projects/cmdr", scored_signals(PathClass::ProjectRoot, now))],
+        now,
+    );
+    for (boot, drive_root) in [(posix_boot(), "/Volumes/backup"), (windows_boot(), "E:/")] {
+        let facts = a_boot_disk_and_a_drive(&boot.root, drive_root);
+        let read = |q: &str| build_on(&boot, dir.path(), &facts, &query(q), now);
+        let drive = drive_root.trim_end_matches('/');
+
+        let scored = read(&format!("path={drive}/projects/cmdr"));
+        assert!(scored.contains("status: scored"), "{scored}");
+        assert!(scored.contains("volume: drive-e"), "{scored}");
+        assert!(scored.contains(&format!("path: {drive}/projects/cmdr")), "{scored}");
+        let floored = read(&format!("path={drive}/projects/node_modules"));
+        assert!(floored.contains("nameDenylisted"), "{floored}");
+        for name in ["Library", "ProgramData"] {
+            let own = read(&format!("path={drive}/{name}/x"));
+            assert!(
+                own.contains("status: unscored"),
+                "the drive's own {name} is the user's: {own}"
+            );
+        }
+
+        let ranked = read(&format!("top=5&under={drive}/projects"));
+        assert!(ranked.contains("drive-e  /projects/cmdr"), "{ranked}");
+        assert!(ranked.contains(&format!("under '{drive}/projects'")), "{ranked}");
+        assert!(!ranked.contains("root  "), "another disk's folder: {ranked}");
+
+        // The boot disk's folder of the same name is still the boot disk's.
+        let boot_folder = format!("{}/projects", boot.root.trim_end_matches('/'));
+        let on_boot = read(&format!("path={boot_folder}"));
+        assert!(on_boot.contains("volume: root"), "{on_boot}");
+    }
+}
+
+/// A cloud folder is a volume of its own that the BOOT disk's store scores, so it reads there.
+#[test]
+fn a_volume_with_no_store_of_its_own_reads_the_boot_disks() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    write_db(
+        dir.path(),
+        "root",
+        &[("/Users/test/Cloud/plans", scored_signals(PathClass::UserContent, now))],
+        now,
+    );
+    let facts = a_boot_disk_and_a_drive("/", "/Users/test/Cloud");
+    let read = |q: &str| build_on(&posix_boot(), dir.path(), &facts, &query(q), now);
+    let scored = read("path=/Users/test/Cloud/plans");
+    assert!(scored.contains("status: scored"), "{scored}");
+    let ranked = read("top=5&under=/Users/test/Cloud");
+    assert!(ranked.contains("root  /Users/test/Cloud/plans"), "{ranked}");
+}
+
+/// `Library` or `tmp` at the top of a drive or a share is the user's own, with or without the
+/// drive connected. `folder_importance` and "Tell me about this" read through here, and
+/// called one floored for being the OS's.
+#[test]
+fn another_volumes_own_library_never_floors_as_the_oss() {
+    let dir = tempfile::tempdir().expect("temp dir"); // no DBs written
+    for folder in ["/Library/x", "/tmp", "/ProgramData/x"] {
+        assert_eq!(
+            snapshot_path_on(dir.path(), "drive-that-is-offline", folder, 1_000_000),
+            PathImportance::Unscored,
+            "{folder}"
+        );
+    }
+    let os_folder = if cfg!(windows) { "/ProgramData/x" } else { "/Library/x" };
+    assert_eq!(
+        snapshot_path_on(dir.path(), "root", os_folder, 1_000_000),
+        PathImportance::Floored {
+            reason: FloorReason::HiddenOrSystem
+        },
+        "the boot disk's own still floors"
+    );
+}
+
+/// Unconverted, the home folder matches no row, so the home row swallows everything
+/// filed in it.
+#[test]
+fn the_home_folder_is_known_by_its_store_path() {
+    assert_eq!(windows_boot().home_in_store(), "/Users/test_user_1");
+    assert_eq!(posix_boot().home_in_store(), HOME);
+    let elsewhere = BootDisk {
+        home: Some("D:/Users/test_user_1".to_string()),
+        ..windows_boot()
+    };
+    assert_eq!(
+        elsewhere.home_in_store(),
+        "",
+        "a home on another drive isn't in this store"
+    );
+}
+
+/// The same through a real read, with the home folder of whichever machine runs this.
+#[test]
+fn a_ranking_never_folds_into_this_machines_home_folder() {
+    let now = 1_000_000;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let home = BootDisk::here().home_in_store();
+    assert!(home.len() > 1, "the test machine's home folder is on its boot disk");
+    let documents = format!("{home}/Documents");
+    write_db(
+        dir.path(),
+        "root",
+        &[
+            (&home, scored_signals(PathClass::ProjectRoot, now)),
+            (&documents, scored_signals(PathClass::UserContent, now)),
+        ],
+        now,
+    );
+    let folders = snapshot_top(dir.path(), 5, RankedScope::default(), now).expect("top");
+    assert_eq!(
+        paths_and_folds(&folders),
+        vec![(home.as_str(), 0), (documents.as_str(), 0)]
+    );
+}
+
+/// On macOS and Linux a query is a store scope already: no volume is added, no path moves.
+#[test]
+fn a_posix_boot_disk_leaves_every_path_alone() {
+    let boot = posix_boot();
+    for path in ["/Users/test/Documents", "/", "/Volumes/backup/x"] {
+        assert_eq!(boot.store_path_on("root", path), path);
+        assert_eq!(boot.app_path_of("root", path), path);
+        assert_eq!(boot.store_scope(None, Some(path)), (None, Some(path.to_string())));
     }
 }
 

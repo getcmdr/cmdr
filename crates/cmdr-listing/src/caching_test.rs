@@ -971,3 +971,52 @@ async fn a_storm_of_refreshes_costs_two_reads_of_the_directory_not_one_per_event
         .collect();
     assert_eq!(names, vec!["alpha", "bravo"], "and the listing still ends settled");
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refresh_that_joins_the_waiting_one_brings_its_own_listing_along() {
+    // Two panes on one folder, each refreshed on its own: while a first read runs, one pane's
+    // request waits and the other's joins it. Joining once dropped the second pane's listing, so
+    // that pane kept the older rows until something else changed.
+    use super::testing::ScriptedListVolume;
+    use std::sync::Arc;
+    use std::time::Duration;
+
+    let engine = TestEngine::new();
+    let volume_id = unique_test_id("refresh-join-vol");
+    let dir = app_text(&format!("/test/{}", unique_test_id("refresh-join-dir")));
+    let before = vec![make_entry("alpha", true, None)];
+    let after = vec![make_entry("alpha", true, None), make_entry("bravo", true, None)];
+    let volume = Arc::new(ScriptedListVolume::new(
+        "scripted",
+        vec![
+            (Duration::from_millis(150), before.clone()),
+            (Duration::ZERO, after.clone()),
+            (Duration::ZERO, after.clone()),
+        ],
+    ));
+    engine.volumes.register(&volume_id, volume.clone());
+    let pane = |label: &str| {
+        TestListing::new()
+            .volume(&volume_id)
+            .path(dir.as_str())
+            .entries(before.clone())
+            .insert(&engine, label)
+    };
+    let (left, right) = (pane("refresh-join-left"), pane("refresh-join-right"));
+    let refresh = |listing: &TestListingGuard| {
+        let listings = vec![listing.id().to_string()];
+        engine
+            .inner
+            .notify_full_refresh(volume_id.clone(), dir.clone(), listings)
+    };
+    // `join!` polls in order: the first takes the turn, the second waits, the third joins it.
+    tokio::join!(refresh(&left), refresh(&left), refresh(&right));
+
+    assert_eq!(left.entries().len(), 2);
+    assert_eq!(
+        right.entries().len(),
+        2,
+        "the pane whose request joined is up to date too"
+    );
+    assert_eq!(volume.unread(), 1, "and still two reads for three requests");
+}

@@ -23,6 +23,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::volume::{ConnectionState, Volume};
+use cmdr_webdav::WebdavVolume;
 use cmdr_webdav::volume::testing::scratch_dir_at;
 
 use super::network_semantics_test_support::{local_volume, names_in, seed, try_read};
@@ -45,14 +46,22 @@ async fn refusing(refusal: Refusal) -> (RefusingProxy, Arc<dyn Volume>, PathBuf)
     (proxy, Arc::new(volume), dir)
 }
 
-/// Removes a cell's scratch directory through a DIRECT connection, since the
-/// proxy would refuse some of the cleanup too (a cell refusing `DELETE` of a
-/// name refuses it for the cleanup as well). The proxied volume's paths carry
-/// the proxy's port, so the directory is found again by name.
-async fn clean_up_past_the_proxy(dir: &Path) {
+/// A connection of its own past the proxy, and the scratch directory on it, for what
+/// the proxy would refuse too. The proxied volume's paths carry the proxy's port, so
+/// the directory is found again by name.
+async fn past_the_proxy(dir: &Path) -> (WebdavVolume, PathBuf) {
     let direct = connect(WebdavFixture::Stock).await;
     let name = dir.file_name().expect("a scratch dir has a name");
-    clean_deep(&direct, &cmdr_operations::testing::std_view(direct.root()).join(name)).await;
+    let dir = cmdr_operations::testing::std_view(direct.root()).join(name);
+    (direct, dir)
+}
+
+/// Removes a cell's scratch directory through a DIRECT connection, since the
+/// proxy would refuse some of the cleanup too (a cell refusing `DELETE` of a
+/// name refuses it for the cleanup as well).
+async fn clean_up_past_the_proxy(dir: &Path) {
+    let (direct, dir) = past_the_proxy(dir).await;
+    clean_deep(&direct, &dir).await;
 }
 
 fn config(policy: ConflictResolution) -> VolumeCopyConfig {
@@ -261,8 +270,8 @@ async fn webdav_integration_a_refused_replace_keeps_the_users_file() {
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 #[ignore = "needs the WebDAV fixture stack: apps/desktop/test/webdav-servers/start.sh (webdav-fixture)"]
 async fn webdav_integration_a_refused_upload_over_the_users_file_keeps_it() {
-    // The staged uploads only: every one of them rides a `.cmdr-tmp-*` sibling,
-    // and the cell's own seed of the user's file must still go through.
+    // The staged uploads only: every one of them rides a `.cmdr-tmp-*` sibling, as a
+    // new file's own does, so the user's file is seeded past the proxy.
     let (proxy, remote, dir) = refusing(Refusal {
         method: "PUT",
         path: PathRule::Contains("report.txt.cmdr-tmp"),
@@ -270,7 +279,8 @@ async fn webdav_integration_a_refused_upload_over_the_users_file_keeps_it() {
         answer: Answer::AfterTheBody,
     })
     .await;
-    seed(remote.as_ref(), &dir, &[("report.txt", b"DEST-old-report")]).await;
+    let (direct, direct_dir) = past_the_proxy(&dir).await;
+    seed(&direct, &direct_dir, &[("report.txt", b"DEST-old-report")]).await;
     let (_local_dir, local) = local_volume("refused-upload");
     seed(
         local.as_ref(),
@@ -386,7 +396,8 @@ async fn webdav_integration_a_refused_server_side_copy_falls_back_to_streaming_a
 async fn webdav_integration_a_refused_server_side_move_leaves_both_ends_as_they_were() {
     let (proxy, remote, dir) = refusing(Refusal {
         method: "MOVE",
-        path: PathRule::Contains("photo.jpg"),
+        // The name itself, so the seed's temp can still take it.
+        path: PathRule::EndsWith("/photo.jpg"),
         status: 403,
         answer: Answer::AfterTheBody,
     })

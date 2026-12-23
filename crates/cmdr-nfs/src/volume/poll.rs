@@ -163,7 +163,7 @@ impl NfsVolumeInner {
         let shown: Vec<Shown> = self
             .host
             .listings()
-            .open_listing_paths(&self.volume_id)
+            .open_listing_paths(self.volume_id.as_str())
             .into_iter()
             .map(|path| Shown {
                 remote: volume.root.to_remote_spelled(&path),
@@ -217,7 +217,7 @@ impl NfsVolumeInner {
     /// Two store spellings of one folder share its server path, so its stamp
     /// is compared once and both hear the change.
     fn report_moved(&self, shown: &[Shown], looks: Vec<Result<Seen, VolumeError>>) {
-        let still_shown = self.host.listings().open_listing_paths(&self.volume_id);
+        let still_shown = self.host.listings().open_listing_paths(self.volume_id.as_str());
         let now = Instant::now();
         let mut moved_remotes: Vec<&str> = Vec::new();
         {
@@ -255,7 +255,7 @@ impl NfsVolumeInner {
         for path in moved {
             self.host
                 .listings()
-                .directory_changed(&self.volume_id, &path, DirectoryChange::FullRefresh);
+                .directory_changed(self.volume_id.as_str(), &path, DirectoryChange::FullRefresh);
         }
     }
 }

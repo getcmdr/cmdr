@@ -10,6 +10,7 @@
 
 import type {
   ArchiveNameRefusal,
+  ArchiveReadLimit,
   AttributesUnavailable,
   FilesystemKind,
   HomeFolderAction,
@@ -76,6 +77,7 @@ export type WriteOperationPhase =
   | 'finishing_transfer'
   | 'deleting'
   | 'trashing'
+  | 'checking_originals'
   | 'rolling_back'
   | 'flushing'
   | 'instant_change'
@@ -110,6 +112,9 @@ export interface WriteOperationConfig {
   /** Trash only: a cloud-drive item every in-process route refused may go through Finder
    *  (`../delete/ask-finder.ts`, cmdr-reports#164). */
   askFinderToTrash?: boolean
+  /** Delete only: the id of the compress whose originals these are, so the ones that changed since
+   *  it packed them stay. */
+  packedBy?: string
 }
 
 /** Result of starting a write operation. */
@@ -255,6 +260,9 @@ export type WriteOperationError =
   // path on the same drive). Refused before anything is read or written.
   | { type: 'lands_on_its_own_archive'; source: string; archive: string }
   | { type: 'duplicate_source_names'; name: string; first: string; second: string }
+  // The folder lists two items under this one name, and a lookup reaches one of
+  // them whichever row was picked. Refused before anything is touched.
+  | { type: 'shares_its_name'; path: string }
   // A transfer that named each item (an approved suggestion) can't honour those
   // names: `reason` says which rule, `path` the item, landing path, or destination
   // it's about. Refused before anything is admitted or written.
@@ -271,12 +279,15 @@ export type WriteOperationError =
   // A delete, trash, move, or rename of the person's own home folder, or a folder
   // holding it. Refused before anything happens, whoever asked.
   | { type: 'home_folder'; path: string; relation: HomeFolderRelation; action: HomeFolderAction }
-  // A fresh zip would hold an entry the archive reader hides: a macOS `..\x`
+  // A fresh archive would hold an entry the archive reader hides: a macOS `..\x`
   // reads as `../x`. Refused from the plan, before anything is compressed.
   | { type: 'archive_entry_name_refused'; entry: string; reason: ArchiveNameRefusal }
-  // Two fresh-zip entries read back as one path (`a\b.txt` beside `a/b.txt`),
+  // Two entries of a fresh archive read back as one path (`a\b.txt` beside `a/b.txt`),
   // so one would hide the other. Refused from the plan.
   | { type: 'archive_entry_names_collide'; entry: string; other: string; archivePath: string }
+  // A fresh archive would be past one of the limits Cmdr's own reader sets, so it
+  // could be made but never opened here. Refused from the plan.
+  | { type: 'archive_too_big_to_open'; limit: ArchiveReadLimit; max: number }
   // The zip being edited holds two entries under one name, and a rewrite would
   // drop the earlier one. Refused before anything is written.
   | { type: 'archive_duplicate_entry_name'; path: string; name: string | null }
@@ -349,6 +360,8 @@ export type WriteOperationError =
   | { type: 'source_in_cold_storage'; path: string }
   // An S3 folder that lists empty but keeps keys no path can address (`p//x`).
   | { type: 'folder_holds_unlisted_items'; path: string }
+  // A WebDAV server that can't promise to leave a taken name alone.
+  | { type: 'no_overwrite_guard'; path: string }
   // An Overwrite onto a file the OS can't tell apart from its source.
   | { type: 'cant_tell_if_same_file'; path: string }
   | { type: 'source_changed'; path: string }
@@ -417,3 +430,8 @@ export type WriteOperationError =
   // Reading a source out of an archive whose data is damaged (bytes that don't
   // decode, a structure that doesn't parse). `message` is what the decoder said.
   | { type: 'archive_entry_damaged'; path: string; message: string }
+  // Reading a source out of an archive past what Cmdr spends on one. It may be
+  // fine, so no fresh copy is needed. `message` says which limit it met.
+  | { type: 'archive_too_large'; path: string; message: string }
+  // The same for an archive inside another one (`path`), too big to unpack first.
+  | { type: 'nested_archive_too_large'; path: string }

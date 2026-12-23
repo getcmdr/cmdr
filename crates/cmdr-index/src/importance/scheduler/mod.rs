@@ -59,7 +59,7 @@ use std::time::Instant;
 
 use tokio_util::sync::CancellationToken;
 
-use super::classify::{Disk, PathSpace};
+use super::classify::{Disk, PathSpace, boot_home};
 use super::scorer::{SignalSet, Weights};
 use super::stop::{PassError, check};
 use super::writer::ImportanceWriter;
@@ -285,13 +285,6 @@ pub struct ImportanceScheduler {
 }
 
 impl ImportanceScheduler {
-    /// The user's home directory for path classification. Resolved once; a `None`
-    /// falls back to a harmless empty string (every path then classifies
-    /// `Neutral`, which is safe — it just doesn't apply the home-relative priors).
-    fn home_dir() -> String {
-        std::env::var("HOME").unwrap_or_default()
-    }
-
     /// The shared writer for a volume (long-lived, one thread per DB). Both the
     /// recompute pass and `record_visit` route writes through this.
     pub fn writer_for(&self, volume_id: &str) -> Result<ImportanceWriter, super::store::ImportanceStoreError> {
@@ -494,7 +487,7 @@ impl ImportanceScheduler {
         let Some(pool) = crate::indexing::get_read_pool_for(volume_id) else {
             return Ok(0);
         };
-        let home = Self::home_dir();
+        let home = boot_home();
         let space = PathSpace::new(&home, disk);
 
         // Time the two phases so real numbers surface any drift (a full pass on a
@@ -609,7 +602,7 @@ impl ImportanceScheduler {
         // recomputes are `ScanCompleted`-driven. An empty result returns without
         // opening the read pool or walking, which is what stops constant background
         // churn from driving a pass a minute forever. See `sanitize_incremental_batch`.
-        let home = Self::home_dir();
+        let home = boot_home();
         let space = PathSpace::new(&home, disk);
         let changed_paths = sanitize_incremental_batch(changed_paths, space);
         if changed_paths.is_empty() {

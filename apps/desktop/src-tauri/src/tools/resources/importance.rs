@@ -30,11 +30,16 @@ use cmdr_index::importance::{
     Explanation, FloorReason, FolderSignals, ImportanceIndex, PathClass, ScoredWeight, SignalKind, SignalSet,
     WeightLookup, Weights, explain,
 };
+use cmdr_index::{IndexVolumeKind, ROOT_VOLUME_ID};
 
 use crate::go_to_path::AppHost;
+use crate::location::resolve::VolumeFacts;
 use crate::tools::ToolError;
 use crate::tools::agent_path::read_path;
 use cmdr_fs::pluralize::grouped;
+
+mod places;
+use places::{BootDisk, on_another_disk};
 
 /// A parsed `cmdr://importance` query.
 pub(crate) type Query = std::collections::HashMap<String, String>;
@@ -135,10 +140,23 @@ pub(crate) fn available_for(volume_id: &str) -> SignalSet {
         .unwrap_or_else(SignalSet::all)
 }
 
+/// The kind whose floor rules read a folder with no row on `volume_id`'s store: a drive's or a
+/// share's own top-level `Library` or `tmp` is the user's, never the OS's. The boot disk is
+/// the one volume with a fixed id, so an offline volume (kind unregistered) is some other
+/// disk.
+pub(crate) fn floor_kind(volume_id: &str) -> IndexVolumeKind {
+    let unregistered = match volume_id {
+        ROOT_VOLUME_ID => IndexVolumeKind::Local,
+        _ => IndexVolumeKind::LocalExternal,
+    };
+    crate::index_host::index()
+        .volume_kind(volume_id)
+        .unwrap_or(unregistered)
+}
+
 /// The kind token for a volume, or `None` when it isn't a registered index
 /// (offline). Never string-matches the id — routes through the typed `volume_kind`.
 fn kind_token(volume_id: &str) -> Option<&'static str> {
-    use cmdr_index::IndexVolumeKind;
     crate::index_host::index().volume_kind(volume_id).map(|k| match k {
         IndexVolumeKind::Local => "local",
         IndexVolumeKind::LocalExternal => "external",
@@ -148,22 +166,27 @@ fn kind_token(volume_id: &str) -> Option<&'static str> {
     })
 }
 
-/// Look one folder up across every scored volume: the first volume with a stored
-/// row wins (absolute paths are volume-distinct, so at most one matches). With no
+/// Look up a folder that [`on_another_disk`] didn't place: the boot disk's, or one spelled
+/// as a store keeps it (a share's `/documents`, connected or not).
+///
+/// It asks every scored volume: the first volume with a stored
+/// row wins (absolute paths are volume-distinct, so at most one matches). `path` is an
+/// app path, read in each store's spelling ([`BootDisk`]). With no
 /// stored row anywhere, the floored-vs-unscored classification is volume-independent
 /// (path + home), so it derives once against the root index (whose DB may be
 /// absent — the read guard handles that).
-pub(crate) fn snapshot_path(data_dir: &Path, path: &str, now_secs: u64) -> PathImportance {
+pub(crate) fn snapshot_path(data_dir: &Path, boot: &BootDisk, path: &str, now_secs: u64) -> PathImportance {
     for volume_id in scored_volume_ids(data_dir) {
-        let found = snapshot_path_on(data_dir, &volume_id, path, now_secs);
+        let in_store = boot.store_path_on(&volume_id, path);
+        let found = snapshot_path_on(data_dir, &volume_id, &in_store, now_secs);
         if matches!(found, PathImportance::Scored { .. }) {
             return found;
         }
     }
 
     // No stored row on any volume: derive floored vs unscored from the path alone.
-    let index = ImportanceIndex::open(data_dir, cmdr_index::ROOT_VOLUME_ID, SignalSet::all());
-    match index.lookup(path) {
+    let index = ImportanceIndex::open(data_dir, ROOT_VOLUME_ID, SignalSet::all());
+    match index.lookup(&boot.store_path_on(ROOT_VOLUME_ID, path)) {
         Ok(WeightLookup::Floored(reason)) => PathImportance::Floored { reason },
         _ => PathImportance::Unscored,
     }
@@ -173,7 +196,7 @@ pub(crate) fn snapshot_path(data_dir: &Path, path: &str, now_secs: u64) -> PathI
 /// space (volume-relative, absolute only on the boot disk). Reads no other store,
 /// so a share's `/documents` never answers for another share's.
 pub(crate) fn snapshot_path_on(data_dir: &Path, volume_id: &str, path: &str, now_secs: u64) -> PathImportance {
-    let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id));
+    let index = ImportanceIndex::open(data_dir, volume_id, available_for(volume_id)).with_kind(floor_kind(volume_id));
     match index.lookup(path) {
         Ok(WeightLookup::Scored(weight)) => PathImportance::Scored {
             volume_id: volume_id.to_string(),
@@ -245,8 +268,8 @@ fn read_folded(
     keep: usize,
     threshold: Option<f64>,
 ) -> Result<(Vec<RankedFolder>, bool), String> {
-    // The home folder's app path, which the ranked rows are spelled in (Windows sets no `HOME`).
-    let home = cmdr_fs::tilde::home_folder().unwrap_or_default();
+    // As the ranked rows spell it: they come straight from the store.
+    let home = BootDisk::here().home_in_store();
     let under = scope.under;
     let mut fetch = (keep * COLLAPSE_OVERFETCH).clamp(1, MAX_FOLD_WINDOW);
     loop {
@@ -613,7 +636,7 @@ pub(crate) async fn typed_query(query: Option<&str>, host: &AppHost) -> Result<Q
     let mut q = super::parse_query(query);
     let on_other_store = q
         .get("volume")
-        .is_some_and(|volume| !volume.is_empty() && volume != cmdr_index::ROOT_VOLUME_ID);
+        .is_some_and(|volume| !volume.is_empty() && volume != ROOT_VOLUME_ID);
     for key in ["path", "under"] {
         if let Some(text) = q.get(key).filter(|text| !text.is_empty()).cloned() {
             let typed = if key == "under" && on_other_store {
@@ -627,27 +650,57 @@ pub(crate) async fn typed_query(query: Option<&str>, host: &AppHost) -> Result<Q
     Ok(q)
 }
 
-/// Render the mode `q` asks for ([`typed_query`]'s answer). `now_secs` is injected so the
-/// `?path=` recency breakdown is deterministic under test.
-pub(crate) fn build_importance_resource(data_dir: &Path, q: &Query, now_secs: u64) -> String {
+/// Render the mode `q` asks for ([`typed_query`]'s answer). `facts` place a path on a connected
+/// drive or share ([`on_another_disk`]). `now_secs` is injected so the `?path=` recency breakdown is deterministic under test.
+pub(crate) fn build_importance_resource(data_dir: &Path, facts: &VolumeFacts, q: &Query, now_secs: u64) -> String {
+    build_on(&BootDisk::here(), data_dir, facts, q, now_secs)
+}
+
+/// [`build_importance_resource`] on an explicit boot disk, so every OS tests a `C:/` one.
+fn build_on(boot: &BootDisk, data_dir: &Path, facts: &VolumeFacts, q: &Query, now_secs: u64) -> String {
     if let Some(path) = q.get("path") {
-        let snapshot = snapshot_path(data_dir, path, now_secs);
+        let snapshot = match on_another_disk(data_dir, facts, path) {
+            Some(place) => snapshot_path_on(data_dir, &place.volume_id, &place.in_store, now_secs),
+            None => snapshot_path(data_dir, boot, path, now_secs),
+        };
         return build_path_text(path, &snapshot);
     }
 
-    let ranked_scope = RankedScope {
+    // The scope as asked, which the header repeats, and the same one as the stores spell it.
+    let asked = RankedScope {
         volume: q.get("volume").map(String::as_str),
         under: q.get("under").map(String::as_str),
         among: None,
+    };
+    // `under` with a `volume` is that store's own path already ([`typed_query`]).
+    let elsewhere = asked
+        .under
+        .filter(|_| asked.volume.is_none())
+        .and_then(|under| on_another_disk(data_dir, facts, under));
+    let (volume, under) = match elsewhere {
+        Some(place) => (Some(place.volume_id), Some(place.in_store)),
+        None => boot.store_scope(asked.volume, asked.under),
+    };
+    let in_store = RankedScope {
+        volume: volume.as_deref(),
+        under: under.as_deref(),
+        among: None,
+    };
+    let as_the_app_names_them = |mut folders: Vec<RankedFolder>| {
+        for folder in &mut folders {
+            folder.path = boot.app_path_of(&folder.volume_id, &folder.path);
+        }
+        folders
     };
 
     if let Some(top) = q.get("top") {
         let Ok(n) = top.parse::<usize>() else {
             return format!("Invalid `top` value '{top}': expected a whole number, for example `?top=20`.");
         };
-        return match snapshot_top(data_dir, n, ranked_scope, now_secs) {
+        return match snapshot_top(data_dir, n, in_store, now_secs) {
             Ok(folders) => {
-                let scope = scope_label(ranked_scope);
+                let folders = as_the_app_names_them(folders);
+                let scope = scope_label(asked);
                 let header = format!(
                     "Top {} by importance{scope}:",
                     crate::pluralize::pluralize(n as u64, "folder")
@@ -664,9 +717,10 @@ pub(crate) fn build_importance_resource(data_dir: &Path, q: &Query, now_secs: u6
                 "Invalid `threshold` value '{threshold}': expected a number 0.0-1.0, for example `?threshold=0.5`."
             );
         };
-        return match snapshot_threshold(data_dir, value, ranked_scope, now_secs) {
+        return match snapshot_threshold(data_dir, value, in_store, now_secs) {
             Ok((folders, truncated)) => {
-                let scope = scope_label(ranked_scope);
+                let folders = as_the_app_names_them(folders);
+                let scope = scope_label(asked);
                 let header = format!("Folders scoring at or above {}{scope}:", format_score(value));
                 let note = truncated.then(|| {
                     format!(

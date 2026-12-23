@@ -115,11 +115,11 @@ describe('inFlightRollbackVariant', () => {
 // back…" didn't, and the dialog read as stuck.
 describe('the title of a rollback still running', () => {
   it('says a copy is removing what it copied', () => {
-    expect(tString(reversalTitleKey(inFlightRollbackVariant('copy')))).toBe('Removing what was copied…')
+    expect(tString(reversalTitleKey(inFlightRollbackVariant('copy'), 'rolling_back'))).toBe('Removing what was copied…')
   })
 
   it('says a move is carrying the files back, and never that it deletes', () => {
-    const title = tString(reversalTitleKey(inFlightRollbackVariant('move')))
+    const title = tString(reversalTitleKey(inFlightRollbackVariant('move'), 'rolling_back'))
     expect(title).toBe('Moving the files back…')
     expect(title.toLowerCase()).not.toMatch(/delet|remov/)
   })
@@ -129,8 +129,8 @@ describe('the reversal wording, one kind at a time', () => {
   // Undoing a MOVE and undoing a TRASH both carry files home.
   it.each(['move', 'trash'] as const)('words undoing a %s as putting files back', (kind) => {
     const variant = rollbackConfirmVariant(kind)
-    expect(tString(reversalLabelKey(variant))).toBe('Putting files back')
-    expect(tString(reversalTitleKey(variant), { count: 1240, countText: formatInteger(1240) })).toBe(
+    expect(tString(reversalLabelKey(variant, 'rolling_back'))).toBe('Putting files back')
+    expect(tString(reversalTitleKey(variant, 'rolling_back'), { count: 1240, countText: formatInteger(1240) })).toBe(
       'Putting 1,240 files back…',
     )
   })
@@ -140,8 +140,8 @@ describe('the reversal wording, one kind at a time', () => {
     'words undoing a %s as deleting what it created',
     (kind) => {
       const variant = rollbackConfirmVariant(kind)
-      expect(tString(reversalLabelKey(variant))).toBe('Deleting what it created')
-      expect(tString(reversalTitleKey(variant), { count: 1240, countText: formatInteger(1240) })).toBe(
+      expect(tString(reversalLabelKey(variant, 'rolling_back'))).toBe('Deleting what it created')
+      expect(tString(reversalTitleKey(variant, 'rolling_back'), { count: 1240, countText: formatInteger(1240) })).toBe(
         'Deleting the 1,240 files it created…',
       )
     },
@@ -149,18 +149,28 @@ describe('the reversal wording, one kind at a time', () => {
 
   it('words undoing a rename as putting the old names back', () => {
     const variant = rollbackConfirmVariant('rename')
-    expect(tString(reversalLabelKey(variant))).toBe('Putting the old names back')
-    expect(tString(reversalTitleKey(variant), { count: 12, countText: formatInteger(12) })).toBe(
+    expect(tString(reversalLabelKey(variant, 'rolling_back'))).toBe('Putting the old names back')
+    expect(tString(reversalTitleKey(variant, 'rolling_back'), { count: 12, countText: formatInteger(12) })).toBe(
       'Putting 12 old names back…',
     )
   })
 
   it('words undoing a tag change as putting the old tags back', () => {
     const variant = rollbackConfirmVariant('tag')
-    expect(tString(reversalLabelKey(variant))).toBe('Putting the old tags back')
-    expect(tString(reversalTitleKey(variant), { count: 12, countText: formatInteger(12) })).toBe(
+    expect(tString(reversalLabelKey(variant, 'rolling_back'))).toBe('Putting the old tags back')
+    expect(tString(reversalTitleKey(variant, 'rolling_back'), { count: 12, countText: formatInteger(12) })).toBe(
       'Putting the old tags back on 12 files…',
     )
+  })
+
+  it('names an undone compress by its check until the delete starts, with no number in it', () => {
+    const variant = rollbackConfirmVariant('archiveEdit')
+    const params = { count: 5001, countText: formatInteger(5001) }
+    expect(tString(reversalLabelKey(variant, 'checking_originals'))).toBe('Checking the originals')
+    expect(tString(reversalTitleKey(variant, 'checking_originals'), params)).toBe(
+      'Checking that the originals are still there…',
+    )
+    expect(tString(reversalLabelKey(variant, 'rolling_back'))).toBe('Deleting what it created')
   })
 
   it('says what it will do before the journal count lands, rather than naming zero files', () => {
@@ -168,7 +178,7 @@ describe('the reversal wording, one kind at a time', () => {
     // all directories. A title reading "Putting 0 files back" would be a lie the
     // next frame corrects.
     for (const kind of ['move', 'copy', 'rename'] as const) {
-      const title = tString(reversalTitleKey(rollbackConfirmVariant(kind)), {
+      const title = tString(reversalTitleKey(rollbackConfirmVariant(kind), 'rolling_back'), {
         count: 0,
         countText: formatInteger(0),
       })
@@ -178,15 +188,15 @@ describe('the reversal wording, one kind at a time', () => {
   })
 
   it('groups a big count for the locale rather than printing raw digits', () => {
-    expect(tString(reversalTitleKey('undoByMovingBack'), { count: 1240, countText: formatInteger(1240) })).toContain(
-      '1,240',
-    )
+    expect(
+      tString(reversalTitleKey('undoByMovingBack', 'rolling_back'), { count: 1240, countText: formatInteger(1240) }),
+    ).toContain('1,240')
   })
 
   it('says one file without a number, which is how a person would say it', () => {
-    expect(tString(reversalTitleKey('undoByMovingBack'), { count: 1, countText: formatInteger(1) })).toBe(
-      'Putting the file back…',
-    )
+    expect(
+      tString(reversalTitleKey('undoByMovingBack', 'rolling_back'), { count: 1, countText: formatInteger(1) }),
+    ).toBe('Putting the file back…')
   })
 })
 
@@ -215,7 +225,7 @@ describe('the running bar agrees with the question that raised it', () => {
     expect(variant).not.toBe('stopAndDelete')
     expect(variant).not.toBe('stopAndMoveBack')
     const body = tString(CONFIRM_BODY[variant as UndoVariant])
-    const label = tString(reversalLabelKey(variant))
+    const label = tString(reversalLabelKey(variant, 'rolling_back'))
 
     // "Deletes" in the question means "deleting" on the bar, and neither of the
     // two restoring variants may say it.
@@ -232,10 +242,10 @@ describe('the running bar agrees with the question that raised it', () => {
       'undoByRestoringTags',
       'undoByRestoringAttributes',
     ] as const
-    expect(new Set(variants.map((v) => tString(reversalLabelKey(v)))).size).toBe(variants.length)
-    expect(new Set(variants.map((v) => tString(reversalTitleKey(v), { count: 2, countText: '2' }))).size).toBe(
-      variants.length,
-    )
+    expect(new Set(variants.map((v) => tString(reversalLabelKey(v, 'rolling_back')))).size).toBe(variants.length)
+    expect(
+      new Set(variants.map((v) => tString(reversalTitleKey(v, 'rolling_back'), { count: 2, countText: '2' }))).size,
+    ).toBe(variants.length)
   })
 })
 
@@ -332,6 +342,7 @@ describe('liveRollbackBlock', () => {
     expect(liveRollbackBlock({ ...base, status: 'failed' })).toBe('notRunning')
     expect(liveRollbackBlock({ ...base, rollbackSupport: 'crossVolumeMove' })).toBe('cantReverse')
     expect(liveRollbackBlock({ ...base, phase: 'rolling_back' })).toBe('alreadyRollingBack')
+    expect(liveRollbackBlock({ ...base, phase: 'checking_originals' })).toBe('alreadyRollingBack')
     expect(liveRollbackBlock({ ...base, phase: 'scanning' })).toBe('nothingWrittenYet')
     expect(liveRollbackBlock({ ...base, kind: 'move', phase: 'deleting' })).toBe('reversalWindowClosed')
   })

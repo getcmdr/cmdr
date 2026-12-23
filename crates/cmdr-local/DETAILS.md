@@ -39,9 +39,10 @@ across two pools for nothing; in production both are the app runtime. The write 
 **Decision**: the mount probes the engine and `volumes*/` ask live here, and their callers name this crate **Why**:
 they're the same OS-probe code the backend's own answers need (the `getfsstat` snapshot in `mount_table.rs`, `statfs` in
 `statfs.rs`, `/proc/mounts` in `linux_mounts.rs`, the filesystem behind a path and whether it's a network one in
-`filesystem_kind.rs`), and none of them knows the app. The platform-free classification they feed (`FilesystemKind`,
-`MaxFileSize`, `mount_is_local_disk`) is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot:
-which rows the switcher shows, and whose mount is another account's own
+`filesystem_kind.rs`, which on Linux resolves the path's links first, since the table is matched by text), and none of
+them knows the app. The platform-free classification they feed (`FilesystemKind`, `MaxFileSize`, `mount_is_local_disk`)
+is `cmdr_fs::filesystem_kind`. What stays app-side is policy over the snapshot: which rows the switcher shows, and whose
+mount is another account's own
 (`apps/desktop/src-tauri/src/volumes/platform/macos/mounts.rs::mount_is_private_to_another_user`).
 
 **Decision**: `write_from_stream` hands each file to its drive (`cmdr_fs::durable::sync_to_drive`, a plain `fsync` on
@@ -74,6 +75,8 @@ Unknown-length writes take the same path.
 also stats a link's target and looks up owner names, none of which answers "what is at this path". Both answers see a
 link as the link, which a move engine depends on (`crates/cmdr-operations/src/transfer/DETAILS.md` § "Symlinks are
 opaque to a move"); ❌ don't route either through `get_metadata`, whose `is_directory` is true for a link to a folder.
+On a mount that may hide links, `entry_kind` and `reached_node` also ask
+`cmdr_fs::dir_read::hidden_loops::leads_back_to`.
 
 **Decision**: `LocalPosixVolume` overrides `list_directory_as_source`, and `scan_subtree` filters its walk the same way,
 leaving out the AppleDouble sidecars of a FAT or exFAT folder **Why**: the kernel serves `._name` as `name`'s xattrs
@@ -145,6 +148,16 @@ errors are today's) and asks `fstatfs` on that fd: bulk iff `f_fstypename` is `a
   filesystem by construction, and can't go stale on a remount that reuses an `fsid`.
 - `only_apfs_and_hfs_take_the_bulk_lister` is the only automated proof that FAT and smbfs stay on `read_dir` (no CI box
   mounts either, and ❌ no FAT image: an FSKit `msdos` unmount once panicked a Mac).
+
+**What two Unicode forms of a name are in a folder.** `unicode_forms_of(dir)` (`reading/platform/`) is
+`LocalPosixVolume::unicode_forms`'s answer, from the type of the filesystem `dir` is on. ❗ Only APFS may say `OneName`:
+macOS's SMB, HFS+, exFAT, and FAT drivers take some look-alike pairs as two files. The evidence and what the answer
+decides: `crates/cmdr-fs/DETAILS.md` § "Two Unicode forms of one name".
+
+**Two files under one listed name.** `twin_names.rs` answers which of some paths can reach another file than their
+row's, and which new names a folder holds only out of a lookup's reach, from the folder's own names. Why, and who
+refuses on it: `crates/cmdr-operations/DETAILS.md` § "Two files under one listed name".
+`cmdr_fs::testing::PretendListing` stands in for a doubled listing in tests, since no local disk makes one.
 
 **Which dates a listing claims.** `supported_dates_of(dir)` is `LocalPosixVolume::supported_dates`'s answer, run on
 `spawn_blocking` beside the listing: Added iff `bulk_eligible` (the lister's own predicate), Created iff the folder's
@@ -503,17 +516,20 @@ nearly every method and hide which answers are real.
   `None` keeps the engine's "drive left" answer from firing on a share it can't see.
 
 - **Streams and the copy scan are the POSIX volume's own bodies**, shared: `src/streams.rs` (read stream, ranged and
-  resumed reads, the durable streamed write) and `src/copy_scan.rs` (the walk and the batch), each taking the OS path a
-  sibling crossed to once. `streams/platform/` holds what differs: a resume's version (Windows: the serial and file id
-  off the open handle, `FileId::of_open`, length, last-write and creation ticks, and `FILE_BASIC_INFO.ChangeTime`, which
-  moves on any write, a last-write time put back included, so a same-length rewrite in place refuses the resume as
-  POSIX's `ctime` does; `local_volume_test::a_resumed_read_refuses_a_same_length_rewrite_with_its_date_put_back`. FAT
-  and exFAT answer a zero change time, so there the last-write time is the whole check), `read_at` vs `seek_read`, the
-  owner-only create mode (POSIX only), and the path an error names (the app path on Windows, never `\\?\`). A Windows
-  write syncs with `FlushFileBuffers` per file through the volume's own `DeviceBarriers`; a cancel closes the handle
-  before removing the partial, since Windows won't delete an open file. The copy scan's recorder names a walked entry
-  under the caller's app path, its folder's path joined with its own name (`copy_scan.rs::EntryNames`, one
-  `AppNameBuf::from_native_os` per entry, ❌ never the whole native path read back per entry), on both siblings.
+  resumed reads, the durable streamed write) and `src/copy_scan.rs` (the walk and the batch; a selected link whose
+  target is gone counts as one entry, ❌ never a failed scan), each taking the OS path a sibling crossed to once.
+  `streams/platform/` holds what differs: a resume's version (Windows: the serial and file id off the open handle,
+  `FileId::of_open`, length, last-write and creation ticks, and `FILE_BASIC_INFO.ChangeTime`, which moves on any write,
+  a last-write time put back included, so a same-length rewrite in place refuses the resume as POSIX's `ctime` does;
+  `local_volume_test::a_resumed_read_refuses_a_same_length_rewrite_with_its_date_put_back`. FAT and exFAT answer a zero
+  change time, so there the last-write time is the whole check), `read_at` vs `seek_read`, the owner-only create mode
+  (POSIX only), and the path an error names (the app path on Windows, never `\\?\`). A Windows write syncs with
+  `FlushFileBuffers` per file through the volume's own `DeviceBarriers`; a cancel closes the handle before removing the
+  partial, since Windows won't delete an open file. The copy scan's recorder names a walked entry under the caller's app
+  path, its folder's path joined with its own name (`copy_scan.rs::EntryNames`, one `AppNameBuf::from_native_os` per
+  entry, ❌ never the whole native path read back per entry), on both siblings. Its sizes come from
+  `dir_read::walk_sizes`: on Windows the folder's own records, no file opened, so a file being written counts at its
+  recorded size (`crates/cmdr-fs/DETAILS.md` § "A size walk lists in bulk").
 - **Decision**: `CreateOrReplace` writes in place on Windows too, ❌ no temp inside the backend. **Why**: the trait's
   contract (`WriteMode::CreateOrReplace`): the engine always stages a user's file under a temp and lands it with the
   atomic replacing rename, so a second stage here would cost a rename per file and protect nothing.
@@ -544,8 +560,12 @@ nearly every method and hide which answers are real.
   open asking for `FILE_ADD_FILE`. **Why**: a folder opens only with backup semantics, which a token with
   `SeBackupPrivilege` enabled gets past whatever the DACL says, while the copy's own creates are refused: the open
   answered `Writable` for a folder denying everyone `FILE_ADD_FILE` on GitHub's hosted runner (PR #1374, 2026-11-22).
-  The engine's own `local_disk::write_probe` still opens that way (#1377). A folder's read-only attribute is never
-  consulted (Explorer's marker, which NTFS doesn't enforce).
+  The write engine's `local_disk::write_probe` asks the same helper (`write_access_of`, #1377), beside an open of its
+  own. A folder's read-only attribute is never consulted (Explorer's marker, which NTFS doesn't enforce). A folder link
+  answers for its target, and one that leads to a share counts as on it: the helper resolves the path first, since a
+  link has a DACL of its own (`write_access_of_a_folder_link_is_its_targets`). A folder that can't say where it is (a
+  server may refuse that below a folder this user can't list) is taken to be where the nearest level above it that can
+  say is (`may_be_on_a_share`), ❌ never where its text says: `C:\nas\team` may sit on a share through `C:\nas`.
 - **Decision**: no xattrs yet (`supports_xattrs` false), ❌ not alternate data streams as they are. **Why**: the
   contract doesn't map onto streams cleanly (#1375): an xattr name holds `:`, which a stream name can't, so it needs the
   same private-use mapping macOS's SMB client and Samba's `fruit` use or a tag reads as another attribute over SMB;
@@ -741,8 +761,9 @@ handle), with no headroom. A backend's API is the `Volume` trait, `cmdr-fs`'s pr
 app read of a local disk that doesn't go through a volume:
 
 - **The root**: `LocalPosixVolume`, `rename_local_exclusive` (the engine's landings and the in-flight sweep) and its
-  typed twin `rename_local_exclusive_at` (both reach the root through `platform`'s one glob), and `rename_volume_error`
-  (the app's single rename, which names the right path in its error).
+  typed twin `rename_local_exclusive_at` (both reach the root through `platform`'s one glob, like Windows'
+  `write_access_of`, the write engine's probe), and `rename_volume_error` (the app's single rename, which names the
+  right path in its error).
 - **`reading`** (`list_directory_core`, `get_single_entry`; `list_directory_with`, `Lister`, and `added_at_by_path` are
   `testing`-gated, for the parity cells and `examples/listing_bench`) and **`mutation`**
   (`patch_listing_after_local_mutation`): the watcher, `tags.rs`, and `create.rs`'s instant row. `watch_os_path` and

@@ -10,7 +10,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::log_error::LogError;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 
 use cmdr_index::host::volumes::{
     EnsureDirectSmbFut, MountFacts, MountIdentity, MountPoint, ResolveMtpFut, ResolvedMtpObject, SmbUpgradeRefusal,
@@ -58,12 +58,14 @@ impl VolumeProvider for AppVolumeProvider {
         super::volume::manager::get_volume_manager()
             .list_volumes()
             .into_iter()
-            .map(|(id, _name)| id)
+            .map(|(id, _name)| id.into_unswept())
             .collect()
     }
 
     fn mount_id_for_path(&self, path: &str) -> Option<String> {
-        super::volume::manager::get_volume_manager().mount_id_for_path(path)
+        super::volume::manager::get_volume_manager()
+            .mount_id_for_path(path)
+            .map(VolumeId::into_unswept)
     }
 
     fn mount_facts(&self, path: &Path) -> MountFacts {
@@ -117,10 +119,18 @@ impl VolumeProvider for AppVolumeProvider {
     }
 
     fn ensure_direct_smb(&self, volume_id: &str) -> EnsureDirectSmbFut<'_> {
-        use crate::network::smb_connect_directly::{UpgradeResult, connect_directly};
+        use crate::network::smb_connect_directly::{
+            DirectConnectionOff, UpgradeResult, connect_directly_unless_switched_off,
+        };
         let volume_id = volume_id.to_string();
         Box::pin(async move {
-            match connect_directly(&volume_id).await {
+            // ❌ Never `connect_directly`: turning drive indexing back on, or a reconnect, resumes a
+            // share's index with nobody asking for a direct connection.
+            let answer = match connect_directly_unless_switched_off(&volume_id).await {
+                Ok(answer) => answer,
+                Err(DirectConnectionOff) => return Err(SmbUpgradeRefusal::DirectConnectionOff),
+            };
+            match answer {
                 UpgradeResult::Success => Ok(()),
                 UpgradeResult::CredentialsNeeded { .. } => Err(SmbUpgradeRefusal::CredentialsNeeded),
                 UpgradeResult::NetworkError { reason, display_name } => Err(SmbUpgradeRefusal::Failed(
@@ -165,7 +175,7 @@ impl VolumeProvider for AppVolumeProvider {
 /// `root`.
 pub(crate) fn smb_volume_id_for_path(path: &str) -> Option<String> {
     let info = crate::volumes::get_smb_mount_info(path)?;
-    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share))
+    Some(cmdr_fs::volume::smb_volume_id(&info.server, info.port, &info.share).into_unswept())
 }
 
 #[cfg(all(test, target_os = "macos"))]

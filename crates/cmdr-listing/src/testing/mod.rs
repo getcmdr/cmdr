@@ -24,7 +24,7 @@ pub use events::RecordingEvents;
 pub use listing::{ListingAt, TestListing, TestListingGuard};
 pub use observers::{Heard, RecordingObserver, StaticOverlay};
 pub use tags::FakeTags;
-pub use volumes::{ScriptedListVolume, SpelledVolume, WatchCoverageVolume};
+pub use volumes::{ScriptedListVolume, ScriptedRead, SpelledVolume, WatchCoverageVolume};
 
 /// `text`, a canonical app path a test names (a `const` the `app_path!` literal form can't take).
 #[cfg(test)]

@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "Místní model je výrazně hloupější než cloudové modely, zabere asi 2 GB místa a při každém použití si vezme trochu RAM a CPU.\nNa oplátku žádná data neopustí váš počítač.\nCmdr se snaží vydávat aktualizace, aby byl k dispozici ten nejlepší dostupný malý model. Pokud ale chcete soukromí <em>a</em> zároveň slušný model, nejlepší volbou je vlastní server ollama nastavený přes možnost <strong>Ano, chci AI</strong> níže.",
+  "onboarding.stepAi.local.tooltip": "Místní model je výrazně hloupější než cloudové modely, zabere asi 2 GB místa a při používání si vezme asi 7 GB RAM a trochu CPU.\nNa oplátku žádná data neopustí váš počítač.\nCmdr se snaží vydávat aktualizace, aby byl k dispozici ten nejlepší dostupný malý model. Pokud ale chcete soukromí <em>a</em> zároveň slušný model, nejlepší volbou je vlastní server ollama nastavený přes možnost <strong>Ano, chci AI</strong> níže.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Stahování místního modelu začalo na pozadí. Úvodního průvodce teď můžete dokončit, oznámení v rohu vás bude průběžně informovat.",
   "@onboarding.stepAi.local.note": {

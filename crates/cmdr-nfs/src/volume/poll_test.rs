@@ -59,7 +59,7 @@ async fn open_pane(volume: &NfsVolume, panes: &RecordingListings, remote: &str) 
         .await
         .expect("the folder lists");
     let filed = filed(volume, remote);
-    panes.open_path(volume.volume_id(), &filed);
+    panes.open_path(volume.volume_id().as_str(), &filed);
     filed
 }
 
@@ -156,12 +156,12 @@ async fn a_change_for_a_directory_no_pane_shows_any_more_is_dropped() {
 
     fake.touch("/photos");
     fake.touch("/docs");
-    panes.close_path(volume.volume_id(), &photos);
+    panes.close_path(volume.volume_id().as_str(), &photos);
     a_tick().await;
 
     assert_eq!(refreshed(&panes), [docs], "only the directory a pane still shows");
     let before = fake.calls(proc::GETATTR);
-    panes.close_path(volume.volume_id(), &filed(&volume, "/docs"));
+    panes.close_path(volume.volume_id().as_str(), &filed(&volume, "/docs"));
     a_tick().await;
     a_tick().await;
     assert_eq!(

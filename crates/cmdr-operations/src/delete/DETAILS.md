@@ -53,6 +53,14 @@ The local walker removes each leaf through `local_disk::remove_leaf` (`cmdr_loca
 itself, so it goes through `RemoveDirectoryW`, which takes the link and never its target's contents; `DeleteFileW`
 answered "Access is denied" for one (#1386). Elsewhere it's `unlink`. `local_link_delete_tests.rs` pins it on every OS.
 
+❗ On a share the OS mounted neither walker can see a link at all: Samba's reads as the folder it points to. One that
+leads back up its own path is caught, and refuses the whole delete as `SymlinkLoop` before anything is removed (#2224):
+the local walker's in `../scan_walker.rs`, the volume walker's in `volume_loops.rs`. A pane on a mounted share deletes
+through the VOLUME walker (its own volume id), and a local volume's `listings_mark_links` is `true`, so nothing else
+there asks. A selected loop is refused by its own name, whether the pane's row, a preview, or `entry_kind` said what it
+is. One the mount SHOWS as a link (NFS, `sshfs`) is removed like any link. Any other still deletes its target's contents
+(`crates/cmdr-fs/DETAILS.md` § "Hidden loops on an OS mount").
+
 A child's `EntryKind::of` is only as good as the listing under it. Where a listing can list a link as the folder it
 points to (`BackendKind::listings_mark_links` is `false`: SMB, since Samba never marks a Unix symlink), the walker asks
 `Volume::entry_kind` of every listed folder before descending it, ONE round trip per folder (SMB's is a bare compound
@@ -224,6 +232,109 @@ rename-merge's source cleanup, `remove_tree`) and every reversal removing a fold
 the journal rollback's `RemoveDir`, both through `unblocked_removal.rs` with `NodeKind::Directory`), pinned by
 `crates/cmdr-operations/src/transfer/volume/folder_delete_kind_tests.rs`.
 
+## Originals a compress packed (`packed_sweep.rs`)
+
+"Move into the archive" with no trash to fall back on ends in a permanent delete of the compress's sources, which may
+run hours after the bytes were read (it waits for a person's yes). So `WriteOperationConfig::packed_by` names the
+compress, and the delete takes only what that compress packed and only while it's still that. ❌ Never the ordinary
+walkers, which delete what their own fresh scan finds.
+
+**One capture, two readers.** The compress's plan captures each original once, BEFORE its bytes are read
+(`PlannedEntry::packed_original`, `archive_edit/fresh_plan.rs`). The journal keeps its place, size, and date for the
+undo; with `VolumeCopyConfig::remember_originals`, `../packed_originals.rs` keeps each file's exact look too, for this
+delete. Each stays as strict as its own act needs. A save between the look and the read keeps a file whose new version
+is in the archive too: a duplicate, never a loss. The record waits on the engine under the compress's id, in memory,
+until the delete completes; a failed or cancelled one can run again. With no record (a restart, or past 200,000 waiting
+files the oldest go), everything stays.
+
+**The archive must still be there.** While Cmdr waits for the yes, the originals are all in place, so undoing the
+compress from the history is allowed and removes the archive; a yes after that would delete the only copy left. So the
+delete first looks for the archive at its size and date (`MadeArchive`), once it holds the source's lane, which the undo
+needs too: neither runs inside the other. A dropped server is waited for. Gone, changed, or unreachable, everything
+stays and `archiveUnconfirmed` says why. The undo's half is `crates/cmdr-operation-log/DETAILS.md` § "A compress's
+originals must still be there". Pinned by `packed_archive_tests.rs`. The TRASH doesn't ask: its Undo brings them back.
+
+- **Local disk**: an `lstat`'s size, nanosecond mtime, node, and ctime, asked again right before each file's own delete.
+  The ctime catches a rewrite that puts the old date back (`rsync -t`, `cp -p`); it's left out for a hard-linked file
+  (deleting its other link moves it) and an online-only one (the compress's own read downloads it). The price: a file
+  whose permissions changed stays too.
+- **A `._name` goes along with its item** (`../sidecar_pairs.rs`): macOS deletes it on FAT and exFAT, where it holds the
+  tags (`cmdr_fs::apple_double`), and `cmdr-smb` on a share that keeps resource forks there (a QNAP). So its change is a
+  change of the item, and the item stays. A local file's look includes it (`SidecarStamp`); a remote file is judged with
+  its `._name` row, and a folder with the one beside it, right before each goes. One the compress didn't pack is new in
+  a folder it walked, whatever its date; left out as junk or beside a source picked by itself, it must be older than the
+  read. A packed `._name` waits until its item has gone and stays with one that stays, selected sources included. Pairs
+  match ignoring case (Windows renames `photo.JPG` and leaves `._photo.JPG`). None is counted beside its item: the item
+  is what the person hears about. Pinned by `packed_sidecar_tests.rs`. (Verified on macOS 27.2, exFAT disk image, by
+  hand, 2026-12-23: a file tagged while Cmdr asked went with its new tags. All of `packed_sidecar_tests.rs` and
+  `packed_sweep_tests.rs` passed that day with `TMPDIR` on an exFAT and a FAT32 image, the `._` files macOS makes for a
+  test's own files dated back, since one just made can't be vouched for. The share half is from reading
+  `cmdr-smb/src/volume/apple_double.rs`.)
+- **Everything else**: the listing row's size, whole-second mtime, and node id where the backend has one. A folder is
+  listed again when its rows are over 5 seconds old (ten listing times, for a slow one). Rows are compared with rows and
+  a top-level file's stat with its stat, because S3 dates the two differently.
+- **Inside a zip**: a source with an entry whose `__MACOSX` sidecar a person would miss stays, and the others go. Then
+  the zip itself, right before the edit (`archive_edit/driver.rs`, after a remote one's pull). Its entries change only
+  when it does, and a changed zip can't say which, so all of them stay.
+
+**Unproven keeps.** Unlike a move's `SourceStamp`, where a field nobody reports drops out, a file whose date couldn't
+show a save stays: no date (or epoch 0), or one so close to the read that a later save could land on the same tick (10
+seconds on a server or phone, 2 on a local disk with coarse dates, 0.1 with fine ones).
+
+**What the archive doesn't hold keeps its original.** An archive has the contents; tags, comments, a custom icon, and a
+resource fork are in it only as an AppleDouble sidecar, which a 7z, a zip with clutter skipped, and anything packed from
+a server or phone don't get. So right before each delete the item's xattrs are asked again, and whatever
+`would_be_missed` (`crates/cmdr-archive/src/apple_double.rs`) must be in the archive, or the item stays
+(`Verdict::NotHeld`, `notHeldCount`). When in doubt, it stays: a listing or value that didn't read, a fork past the
+sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attributes_tests.rs`.
+
+- **Compared, not flagged**: the zip producer notes a print of each sidecar as it reads BACK (`mutator::sidecar_holds`),
+  and the delete prints the live values. So a value the sidecar left out, one it cut short, and tags added to a folder
+  while Cmdr asked (no date shows those on APFS) all come out as "not held".
+- **Decision/Why: an ordinary download goes (#2257).** `would_be_missed` is what a sidecar is written for
+  (`worth_keeping`) minus where a file was downloaded (`cmdr_fs::metadata::is_download_record`) and a second last-used
+  date. Every Mac browser writes `kMDItemWhereFroms`, so counting it would keep nearly everything in Downloads. A zip's
+  sidecar still carries it. Anything else stays the original: a text's encoding, a screenshot's marks, a sync app's
+  notes. ❌ Not the longer list comparing two files ignores, which takes names that do say something.
+- **Hidden, Locked, and the other user flags** keep an item too: no archive has a place for them, and
+  `CarriedMetadata::worth_keeping` counts them as missed. Off the `lstat` the look already takes, or off the listed row
+  (`missed_listed_flags`; SMB's DOS attributes), so neither costs a round trip, except one per picked server folder. ❌
+  Not Hidden on a dot file, whose name hides it already: Samba marks every one. ❌ Nor where Finder Info says it, as on
+  a custom icon's `Icon\r`: a sidecar holds that one. A locked file used to stop the whole delete with a "permission
+  denied".
+- **What doesn't keep one**: an ACL (who may open it here, meaningless where the archive is extracted, and inherited by
+  whole shared folders), a creation date (almost every edited file has an older one, so nothing would ever go), a hard
+  link (each name's contents are packed), and a sparse file's holes (they read as the zeros they stand for).
+- **A server** (`../packed_attributes.rs`): `Volume::list_xattrs_many`, 256 files an ask, good for 5 seconds like the
+  rows, so there's no round trip per file: 50,000 files were 198 asks, and on a local disk the extra `listxattr` was
+  lost in the noise (debug build, in-memory server, 2026-12-23). An ask is 8 round trips to a delete's one, so it added
+  3% to a delete at 20 ms a round trip, and 10% at 100 ms, where answers go stale before all 256 are used (same setup, a
+  simulated delay). A share the OS mounted answers one file at a time instead. A backend that shows no xattrs (SFTP, S3,
+  a phone) costs nothing and can't say. An SMB server that can't list a file's streams keeps every file.
+- **A `._name` that didn't go in** (skipped as clutter, or beside a file picked by itself) is read on a server before
+  its item goes: that's where such a share keeps the tags. macOS leaves an empty one beside most files (blank fork, zero
+  Finder Info), which keeps nothing. On a local disk one skipped as clutter is read too: a share mounted on Linux, or a
+  folder copied off one, keeps the tags there, and the kernel never shows them as the item's own.
+- **A 7z made on a FAT or exFAT stick** holds the tags as the `._name` file it packed, and the item still stays: its
+  xattrs read the same as on any disk, and this only keeps more.
+- **Windows' alternate data streams** aren't seen (#1375), so nothing there keeps a file for one.
+
+**A folder goes only once a fresh listing shows nothing left in it**, because a WebDAV server deletes a folder with
+whatever it holds. OS junk the compress left out goes with its folder, as in a move.
+
+**What it can still miss**: a save between the last look and the delete (microseconds locally, up to the 5 seconds or a
+batch elsewhere, twice that on a phone that reports no changes, whose listings `cmdr-mtp` keeps 5 seconds itself), a
+same-size save on a server that also kept the date, a server whose clock runs more than about 10 seconds behind while
+the file was saved right before the compress, an app still writing through an open file, and a save another computer
+made on a mounted share, which macOS can hide for as long as it caches the file's attributes. New tags on a server can
+be missed for as long as an ask's answers are used (above).
+
+**The history counts what went** (`finalize_op_counting`), ❌ never the plan: a finished operation is summed up by its
+item count, and "Deleted 3 items" over a file that stayed is a lie.
+
+What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` and `notHeldCount` are this delete's
+alone). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
+
 ## An item that's already gone is done (`already_gone.rs`)
 
 A delete or trash whose top-level item is already gone (another app, a sync client, or a script moved or deleted it,
@@ -378,7 +489,7 @@ and where it sits can, asked in this order:
 root-owned file hard-linked into `/private/tmp`, and a file on a disk image whose `.Trashes/501` is `0500`, both 513
 over `NSOSStatusErrorDomain -5000`, 2026-11-10.) Rank in `strongest_refusal`: `NotPermitted` (may be a grant away),
 `Locked`, `FolderNotWritable`, `OwnedByAnotherUser`, `FinderNotAllowed`, `CloudDriveRefused`, `TrashNotWritable`,
-`InUse` (Windows), `NoTrashForVolume`, `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
+`InUse` (Windows), `NoTrashForVolume`, `NameNotRecyclable` (Windows), `Other`. Regression anchors: ERR-JQK62, ERR-KKQHK.
 
 **The refusal carries the `NSError` codes as their own field**, underlying chain included (`error_codes`:
 `NSCocoaErrorDomain 513 < NSOSStatusErrorDomain -5000`), in `MutationError::TrashRefused::codes`, and a batch's
@@ -576,17 +687,37 @@ is one rename, so a folder costs one call.
     a volume GUID for (a `subst` letter has none), its bin not turned off (`NukeOnDelete`, the `NoRecycleFiles` policy).
     Read live, so a setting changed in Explorer counts at the next question. The limit is Explorer's per-drive
     `MaxCapacity` in MiB under `HKCU\…\Explorer\BitBucket\Volume\{GUID}`, or the `RecycleBinSize` policy's percentage,
-    the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. ❗ The sink can't
-    catch that file: the Shell announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good, and reports
-    `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it trims old ones
-    later), so only the limit matters.
+    the smaller; 5% of the drive when neither is written, at or below Windows' own starting size. Each policy is read
+    for the user and the machine, and the strictest wins: Windows goes by the machine's where they differ. ❗ The
+    Shell's flags don't give that file away: it announces it WITH `TSF_DELETE_RECYCLE_IF_POSSIBLE`, deletes it for good,
+    and reports `PostDeleteItem` success (`0x00270008`) with no new item. A bin that's merely full takes the item (it
+    trims old ones later), so only the limit matters. An item that can't be read is refused too (`Other`), ❌ never
+    taken for a folder, which isn't weighed.
   - **The sink's `PreDeleteItem`**: a delete announced without `TSF_DELETE_RECYCLE_IF_POSSIBLE`, which cancels it before
     anything is touched (Microsoft's documented contract for an error from it).
+  - **The sink weighs the item again** (`bin.rs`) as the Shell announces the recycle: a file still being written may
+    have outgrown the bin since the first weighing, or someone lowered the limit in Explorer, and a call can take a
+    while (61 to 224 ms on a bin just made, in the probe below). What's left is a change between that answer and the
+    Shell's own look, which nothing here can close: such a delete comes back with no bin item, and logs the error below.
   - **The sink again: any announcement past the first.** One item recycles as one move, so a second means the Shell fell
     back to a folder's children: it does for a folder that can't move whole (past the limit in total, even when each
-    file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good.
+    file fits), answering the folder `COPYENGINE_S_NOT_HANDLED` and announcing each child for good. A vetoed
+    announcement counts as the first, so nothing gets through after a veto either.
   - ❌ Never `FOF_WANTNUKEWARNING` instead: it raises the Shell's own dialog. ❌ Never drop a wall because another one
     or the switcher row ("no trash", the same `cmdr_local::recycle_bin` answer) seems to cover it.
+  - **The first delete on a drive may be asked again** (`ask_until_settled`). While a drive's `$Recycle.Bin\<SID>` is
+    being made, by our own first delete or another program's, the Shell announces an item WITHOUT the recycle flag, as
+    on a drive with no bin: the sink vetoes it, and the person read "no Recycle Bin" on a drive that has one (#2161). So
+    that one answer, on a drive `bin.rs` read a bin for, is asked again after each of `WAITS`, and a `trash` warning
+    logs each retry with the veto's trigger and flags. ❌ Never relax the veto instead: every try weighs the item and
+    passes all three walls afresh, and the last answer stands. Every other refusal is final at once. (Measured on CI's
+    Windows Server runner, NTFS, a scratch VHD whose bin was removed before each round, 2026-12-23, PR #2219: 64 of
+    1,080 first deletes from 8 threads were vetoed this way (flags `0x202`), and 61 of 1,992 from 24; none stayed vetoed
+    when asked again. Asked again by the engine, 872 of 872 landed. Once the bin exists, 0 of 2,240 parallel deletes
+    were vetoed. A `<SID>` folder that exists without the Shell's setup gets the same veto every time, one missing only
+    its `desktop.ini` doesn't: which points to a second delete finding the first one's folder half made. A bin left
+    broken that way stays refused. Not seen: the same race between processes, 0 of 54 first deletes from six at once,
+    too few to rule it out.)
   - A success with no bin item still logs an error (`trash` target): it's how the Shell reports a delete for good it
     chose, so a case none of the walls knows reaches a report.
   - (verified on Windows 10 22H2, NTFS, `C:` with a 5,831 MB bin, sparse files, `windows_tests.rs` on the builder,
@@ -604,6 +735,11 @@ is one rename, so a folder costs one call.
 - **Refusals are read from the Shell's `HRESULT`**, ❌ never its words: a sharing or lock violation (the Win32 codes or
   `COPYENGINE_E_SHARING_VIOLATION_SRC`) is `InUse`, which the dialog words with a Retry (closing the item elsewhere is
   the fix), an access refusal `NotPermitted`, the rest `Other`. The `detail` carries the `HRESULT`.
+- **❗ A name Win32 rewrites is refused before the Shell** (`shell_spelling`, #1842): the Shell parses plain paths only,
+  so asked to recycle `notes.` it would take `notes`. Such an item (or one in such a folder) answers `NameNotRecyclable`
+  and stays; the dialog offers a rename or the permanent delete, which does reach it. ❌ Never rename it for the person
+  to get it in: the bin would then list, and Explorer restore, a name they never gave it. A folder with an ordinary name
+  recycles whole, whatever its contents are called.
 - **A read-only file recycles**: Windows moves one like any other, so it isn't Locked here (only the permanent delete
   and an Overwrite refuse it, `local_disk::locked_against_removal`).
 - **"Go to Recycle Bin" opens File Explorer** (the app's `open_trash_view`, in

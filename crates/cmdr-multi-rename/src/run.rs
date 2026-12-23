@@ -190,7 +190,7 @@ impl MultiRename {
         let rows = bulk.len();
         let engine = self.host().operations()?;
         let started = engine
-            .start_renames(events, volume_id, bulk, Initiator::User)
+            .start_renames(events, volume_id, bulk, Initiator::User, None)
             .await
             .map_err(|reason| MultiRenameError::CouldntStart { reason })?;
         Ok(MultiRenameStarted {

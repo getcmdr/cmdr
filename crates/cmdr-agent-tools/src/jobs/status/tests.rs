@@ -86,6 +86,7 @@ impl FakeJournal {
             .open_operation(OpenOperation {
                 op_id: id.clone(),
                 kind: OpKind::Copy,
+                archive_subkind: None,
                 initiator: Initiator::Agent,
                 source_volume_id: Some("root".to_string()),
                 dest_volume_id: Some("root".to_string()),
@@ -268,6 +269,14 @@ async fn rollback_reads_the_journal_once_it_holds_the_ending() {
     let answer = status_of(&host(&engine, &settled, &journal), json!({ "operationId": "op-j" })).await;
     assert_eq!(answer["rollbackState"], "notRollbackable");
     assert_eq!(answer["notRollbackableReason"], "permanentDelete");
+    assert!(answer.get("nothingRolledBack").is_none(), "{answer}");
+
+    // A partial state no undo brought anything back in says so, or "partly" would claim one did.
+    let partial = (RollbackState::PartiallyRolledBack, None);
+    let journal = FakeJournal::with("op-j", Some(ExecutionStatus::Done), partial);
+    let answer = status_of(&host(&engine, &settled, &journal), json!({ "operationId": "op-j" })).await;
+    assert_eq!(answer["rollbackState"], "partiallyRolledBack");
+    assert_eq!(answer["nothingRolledBack"], true);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

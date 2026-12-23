@@ -21,6 +21,7 @@ use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic, RelativeAp
 use cmdr_fs::archive_format::{
     ArchiveExtensions, archive_boundary_candidate_at_in, sfx_boundary_candidate_at_in, sniffed_format_for_name,
 };
+use cmdr_fs::volume::{VolumeId, VolumeRoute, routed_volume_id};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -31,7 +32,7 @@ struct ConfirmedArchive {
     zip_path: AppPathBuf,
     inner: RelativeAppPathBuf,
     format: ArchiveFormat,
-    archive_id: String,
+    archive_id: VolumeId,
 }
 
 /// The file an `ArchiveVolume` reads, as the route confirmed it.
@@ -154,7 +155,7 @@ impl VolumeManager {
         // A self-extracting RAR: an `.exe` the probe confirmed. Tried first when the `.exe`
         // is the leftmost archive-named component; an unconfirmed one routes nowhere.
         if let Some((exe, offset)) = self.confirm_sfx_on_parent(&parent, path).await.map(|c| (c.0, c.2)) {
-            let archive_id = sfx_volume_id(&exe, offset);
+            let archive_id = archive_volume_id_over(VolumeRoute::SelfExtractingArchive { offset }, &exe, |_| None);
             return self
                 .register_archive(
                     archive_id,
@@ -212,7 +213,7 @@ impl VolumeManager {
             let runtime = crate::volume_host::host().runtime();
             return match confirmer.confirm_on_parent(parent.as_ref(), path, &runtime).await {
                 Some((zip_path, inner, format)) => ArchiveConfirm::Confirmed(ConfirmedArchive {
-                    archive_id: archive_volume_id_over(&zip_path, |_| None),
+                    archive_id: archive_volume_id_over(VolumeRoute::Archive, &zip_path, |_| None),
                     zip_path,
                     inner,
                     format,
@@ -389,7 +390,7 @@ impl VolumeManager {
     /// writability and the format follow the bytes.
     pub(super) fn register_archive(
         &self,
-        archive_id: String,
+        archive_id: VolumeId,
         volume_id: &str,
         parent: Arc<dyn Volume>,
         file: ArchiveFile,
@@ -410,10 +411,10 @@ impl VolumeManager {
             return None;
         }
         if self
-            .get(&archive_id)
+            .get(archive_id.as_str())
             .is_some_and(|existing| registered_format(&existing).is_some_and(|registered| registered != format))
         {
-            self.unregister(&archive_id);
+            self.unregister(archive_id.as_str());
         }
         let backing_path = zip_path.clone();
         let parent_is_local = parent.supports_local_fs_access();
@@ -456,7 +457,7 @@ impl VolumeManager {
         }
         self.touch_archive_lru(&archive_id);
 
-        self.get(&archive_id).map(|volume| ResolvedVolume {
+        self.get(archive_id.as_str()).map(|volume| ResolvedVolume {
             volume: Some(volume),
             path: path.to_owned(),
             routed: Some(kind),
@@ -469,13 +470,13 @@ impl VolumeManager {
     /// `ArchiveIndexCache` drops with it). Eviction is lazy-safe: a later
     /// `resolve` re-registers. Unregisters OUTSIDE the LRU lock so the LRU and
     /// volumes locks are never held at once.
-    fn touch_archive_lru(&self, id: &str) {
+    fn touch_archive_lru(&self, id: &VolumeId) {
         let evicted = {
             let mut lru = self.archive_lru.lock_ignore_poison();
             super::routing::touch_routed_lru(&mut lru, id, ARCHIVE_LRU_CAP)
         };
         for old in evicted {
-            self.unregister(&old);
+            self.unregister(old.as_str());
         }
     }
 
@@ -492,11 +493,11 @@ impl VolumeManager {
     pub(crate) fn unregister_archives_no_longer_named(&self) -> Vec<AppPathBuf> {
         let _registering = self.archive_registration.lock_ignore_poison();
         let table = self.archive_extensions_now();
-        let ids: Vec<String> = self.archive_lru.lock_ignore_poison().iter().cloned().collect();
-        let stale: Vec<(String, AppPathBuf)> = ids
+        let ids: Vec<VolumeId> = self.archive_lru.lock_ignore_poison().iter().cloned().collect();
+        let stale: Vec<(VolumeId, AppPathBuf)> = ids
             .into_iter()
             .filter_map(|id| {
-                let volume = self.get(&id)?;
+                let volume = self.get(id.as_str())?;
                 let format = registered_format(&volume)?;
                 let root = volume.root().to_owned();
                 (!registration_still_named(&table, &root, format)).then_some((id, root))
@@ -511,7 +512,7 @@ impl VolumeManager {
         stale
             .into_iter()
             .map(|(id, root)| {
-                self.unregister(&id);
+                self.unregister(id.as_str());
                 root
             })
             .collect()
@@ -581,13 +582,13 @@ impl VolumeManager {
     /// Checks both ids a zip can register under (a remote parent's keys on the
     /// path's text, a local one's on the canonical file), lexical first.
     pub fn forget_archive_index(&self, zip_path: &AppPath) {
-        let lexical = archive_volume_id_over(zip_path, |_| None);
+        let lexical = archive_volume_id_over(VolumeRoute::Archive, zip_path, |_| None);
         let ids = std::iter::once(lexical).chain(std::iter::once_with(|| {
             let disk = self.routing_disk();
-            archive_volume_id_over(zip_path, |native| disk.canonicalize(native))
+            archive_volume_id_over(VolumeRoute::Archive, zip_path, |native| disk.canonicalize(native))
         }));
         for id in ids {
-            if let Some(volume) = self.get(&id)
+            if let Some(volume) = self.get(id.as_str())
                 && let Some(archive) = volume.as_any().downcast_ref::<ArchiveVolume>()
             {
                 archive.forget_parsed_index();
@@ -620,7 +621,7 @@ fn registration_still_named(table: &ArchiveExtensions, root: &AppPath, format: A
 /// route asks it on the blocking pool.
 fn confirm_on_disk(disk: &dyn RoutingDisk, confirmer: &ArchiveConfirmer, path: &AppPath) -> Option<ConfirmedArchive> {
     let (zip_path, inner, format) = disk.confirm_archive(confirmer, path)?;
-    let archive_id = archive_volume_id_over(&zip_path, |native| disk.canonicalize(native));
+    let archive_id = archive_volume_id_over(VolumeRoute::Archive, &zip_path, |native| disk.canonicalize(native));
     Some(ConfirmedArchive {
         zip_path,
         inner,
@@ -639,21 +640,18 @@ fn confirm_on_disk(disk: &dyn RoutingDisk, confirmer: &ArchiveConfirmer, path: &
 ///
 /// An archive with no native file (a scheme path on a remote parent) hashes its
 /// app text, the one spelling it has here.
-pub(super) fn archive_volume_id_over(zip_path: &AppPath, canonical: impl FnOnce(&Path) -> Option<PathBuf>) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+///
+/// A self-extracting `.exe` takes a [`VolumeRoute::SelfExtractingArchive`] and a
+/// `canonical` that answers `None`: its route may do no disk I/O.
+pub(super) fn archive_volume_id_over(
+    route: VolumeRoute,
+    zip_path: &AppPath,
+    canonical: impl FnOnce(&Path) -> Option<PathBuf>,
+) -> VolumeId {
     match zip_path.to_native() {
-        Ok(native) => canonical(&native).unwrap_or(native).hash(&mut hasher),
-        Err(_) => zip_path.wire().hash(&mut hasher),
+        Ok(native) => routed_volume_id(route, &canonical(&native).unwrap_or(native)),
+        Err(_) => routed_volume_id(route, &zip_path.wire()),
     }
-    format!("archive-{:016x}", hasher.finish())
-}
-
-/// The registry id of the `ArchiveVolume` over the self-extracting `exe`. The offset is in
-/// it, so a file replaced by one whose archive starts elsewhere gets a fresh volume, never
-/// the old one's offset. Lexical, never a `canonicalize`: the route may do no disk I/O.
-fn sfx_volume_id(exe: &AppPath, offset: u64) -> String {
-    format!("{}-sfx{offset}", archive_volume_id_over(exe, |_| None))
 }
 
 /// The first archive-named folder in `path` strictly below `view_root`, split
@@ -685,12 +683,9 @@ pub(super) fn archive_below(
 /// its parent is replaced (an SMB share reconnecting), and an archive keyed by
 /// path alone would keep reading through the retired one. The address can't be
 /// reused while this archive lives, since the archive holds its view.
-fn archive_in_snapshot_volume_id(view: &Arc<dyn Volume>, zip_path: &AppPath) -> String {
-    use std::hash::{Hash, Hasher};
-    let mut hasher = std::collections::hash_map::DefaultHasher::new();
-    std::ptr::addr_of!(**view).cast::<()>().hash(&mut hasher);
-    zip_path.hash(&mut hasher);
-    format!("archive-in-snapshot-{:016x}", hasher.finish())
+fn archive_in_snapshot_volume_id(view: &Arc<dyn Volume>, zip_path: &AppPath) -> VolumeId {
+    let view = std::ptr::addr_of!(**view).cast::<()>();
+    routed_volume_id(VolumeRoute::ArchiveInSnapshot, &(view, zip_path))
 }
 
 #[cfg(test)]

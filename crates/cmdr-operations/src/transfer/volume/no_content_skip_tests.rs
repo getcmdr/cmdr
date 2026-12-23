@@ -13,8 +13,9 @@ use super::faulty_volume::{FaultyOp, FaultyVolume};
 use super::{copy_volumes_with_progress, move_volumes_with_progress};
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
-use crate::types::VolumeCopyConfig;
+use crate::types::{SourceItemOutcome, VolumeCopyConfig};
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+use cmdr_operation_log::types::SkipReason;
 
 /// `/tN/keep.txt` for each source, and `/t0/link`, the one with no bytes.
 async fn seeded_source(count: usize) -> (Arc<InMemoryVolume>, Vec<AppPathBuf>) {
@@ -124,4 +125,34 @@ async fn a_move_leaves_a_child_with_no_bytes_at_the_source() {
     assert!(result.is_ok(), "{result:?}");
     assert!(dest.exists(app_path!("/inbox/t0/keep.txt")).await);
     assert!(inner.exists(app_path!("/t0/link")).await, "the skipped link stays");
+}
+
+/// Selected on its own, the link stays too, and its verdict says why.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_says_why_it_left_a_selected_item_with_no_bytes() {
+    let engine = TestOperations::new();
+    let (inner, _) = seeded_source(1).await;
+    let source = without_bytes_at_link(Arc::clone(&inner));
+    let events = Arc::new(CollectorEventSink::new());
+
+    let result = move_volumes_with_progress(
+        events.clone(),
+        "op-no-content-selected",
+        &Arc::new(engine.new_operation_state(Duration::from_millis(50))),
+        source as Arc<dyn Volume>,
+        &[app_path!("/t0/link").to_owned()],
+        empty_dest().await as Arc<dyn Volume>,
+        app_path!("/inbox"),
+        &VolumeCopyConfig::default(),
+    )
+    .await;
+
+    assert!(result.is_ok(), "{result:?}");
+    assert!(inner.exists(app_path!("/t0/link")).await, "the link stays");
+    let done = events.source_items_done.lock().unwrap();
+    let last = done.last().expect("a verdict");
+    assert_eq!(
+        (last.outcome, last.skip_reason),
+        (SourceItemOutcome::Skipped, Some(SkipReason::NoContent))
+    );
 }

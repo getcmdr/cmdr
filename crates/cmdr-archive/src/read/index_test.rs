@@ -2,41 +2,45 @@ use super::*;
 
 fn file_seed(path: &str, size: u64) -> NodeSeed {
     NodeSeed {
-        path: path.to_string(),
-        is_dir: false,
-        is_symlink: false,
-        size: Some(size),
-        compressed_size: Some(size),
-        modified: Some(1_700_000_000),
-        encrypted: false,
-        mode: None,
+        path: Arc::from(path),
+        facts: NodeFacts {
+            is_dir: false,
+            is_symlink: false,
+            size: Some(size),
+            compressed_size: Some(size),
+            modified: Some(1_700_000_000),
+            encrypted: false,
+            mode: None,
+        },
     }
 }
 
 fn dir_seed(path: &str) -> NodeSeed {
     NodeSeed {
-        path: path.to_string(),
-        is_dir: true,
-        is_symlink: false,
-        size: None,
-        compressed_size: None,
-        modified: Some(1_700_000_500),
-        encrypted: false,
-        mode: None,
+        path: Arc::from(path),
+        facts: NodeFacts {
+            is_dir: true,
+            is_symlink: false,
+            size: None,
+            compressed_size: None,
+            modified: Some(1_700_000_500),
+            encrypted: false,
+            mode: None,
+        },
     }
 }
 
-fn child_names(children: &HashMap<String, Vec<String>>, dir: &str) -> Vec<String> {
+fn child_names(children: &HashMap<Arc<str>, Vec<Arc<str>>>, dir: &str) -> Vec<String> {
     children
         .get(dir)
         .map(|v| v.iter().map(|p| leaf_name(p).to_string()).collect())
         .unwrap_or_default()
 }
 
-/// Builds the tree with an effectively-unlimited node cap (the node cap is
-/// tested separately by passing a small one).
+/// Builds the tree with effectively no caps (each is tested separately by passing
+/// a small one).
 fn build(seeds: Vec<NodeSeed>) -> BuiltTree {
-    build_tree(seeds, usize::MAX).expect("uncapped build should not exceed the node cap")
+    build_tree(seeds, usize::MAX, PathBudget::new(usize::MAX)).expect("an uncapped build fits")
 }
 
 #[test]
@@ -103,7 +107,6 @@ fn deeply_nested_single_file_creates_the_whole_chain() {
 fn root_node_always_exists_and_is_a_directory() {
     let (nodes, _children) = build(vec![]);
     assert!(nodes[""].is_dir);
-    assert_eq!(nodes[""].path, "");
 }
 
 #[test]
@@ -118,10 +121,21 @@ fn leaf_and_parent_helpers() {
 fn tree_building_fails_when_node_count_exceeds_the_cap() {
     // Six single-node files plus the root is 7 nodes; a cap of 5 must fail.
     let seeds: Vec<NodeSeed> = (0..6).map(|i| file_seed(&format!("f{i}.txt"), 1)).collect();
-    let err = build_tree(seeds.clone(), 5).unwrap_err();
-    assert!(matches!(err, ArchiveError::TooLarge(_)), "got {err:?}");
+    let err = build_tree(seeds.clone(), 5, PathBudget::new(usize::MAX)).unwrap_err();
+    assert!(matches!(err, ArchiveError::TooManyItems { max: 5 }), "got {err:?}");
     // The same seeds fit comfortably under a generous cap.
-    assert!(build_tree(seeds, 1_000).is_ok());
+    assert!(build_tree(seeds, 1_000, PathBudget::new(usize::MAX)).is_ok());
+}
+
+/// Every folder on the way counts with its own path; one already there costs
+/// nothing more.
+#[test]
+fn tree_building_fails_when_its_paths_exceed_the_budget() {
+    // `aa`, `aa/bb`, and `aa/bb/c1` are 2 + 5 + 8 bytes; `aa/bb/c2` adds 8.
+    let seeds = vec![file_seed("aa/bb/c1", 1), file_seed("aa/bb/c2", 1)];
+    let err = build_tree(seeds.clone(), usize::MAX, PathBudget::new(22)).unwrap_err();
+    assert!(matches!(err, ArchiveError::PathsTooLong { max: 22 }), "got {err:?}");
+    assert!(build_tree(seeds, usize::MAX, PathBudget::new(23)).is_ok());
 }
 
 #[test]

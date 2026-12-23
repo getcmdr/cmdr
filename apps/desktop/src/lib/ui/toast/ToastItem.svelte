@@ -72,6 +72,9 @@
 
     const onceNote = provideOnceNoteSlot(() => once)
 
+    /** A string message, a row per line: one that lists several things puts each on its own. */
+    const messageLines = $derived(typeof content === 'string' ? content.split('\n') : [])
+
     // Auto-dismiss timer for transient toasts.
     //
     // The rule: a toast hides at `max(its natural deadline, the moment it was
@@ -364,7 +367,10 @@
                 <!-- Inline, right beside the corner, ❌ never inside a block row: a browser leaves a
                      float out of a block sibling's width, so a short message got a box as narrow as
                      its text and broke mid-word around the corner ("Copie / d 1 / file."). -->
-                <span class="toast-message">{content}</span>
+                <span class="toast-message">{messageLines[0]}</span>
+                {#each messageLines.slice(1) as line, index (index)}
+                    <div class="toast-message toast-line">{line}</div>
+                {/each}
                 {#if report}
                     <ToastActions>
                         <ReportOffer
@@ -493,6 +499,11 @@
 
     .toast-message {
         color: var(--color-text-primary);
+    }
+
+    /* A line of its own after a `\n`: apart from the one above, so wrapped lines read as one item. */
+    .toast-line {
+        margin-top: var(--spacing-xs);
     }
 
     /* Pinned the same distance from the top and right edges, centered on the first text line. */

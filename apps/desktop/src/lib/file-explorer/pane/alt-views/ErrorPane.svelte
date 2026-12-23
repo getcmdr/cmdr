@@ -7,6 +7,7 @@
     import { hasCapability } from '#lib/platform/index.js'
     import { eventMatchesCommand } from '#lib/shortcuts/shortcut-dispatch.js'
     import { claimKey } from '#lib/shortcuts/claim-key.js'
+    import type { CommandId } from '#lib/commands/index.js'
     import Button from '#lib/ui/Button.svelte'
     import ShortcutChip from '#lib/ui/ShortcutChip.svelte'
     import { renderErrorMarkdown } from './error-pane-utils'
@@ -84,6 +85,11 @@
     }: Props = $props()
 
     let detailsOpen = $state(false)
+    let detailsElement: HTMLDetailsElement | undefined = $state()
+    /** The scroller: the whole screen, when it's taller than its pane. */
+    let paneElement: HTMLDivElement | undefined = $state()
+    /** One arrow press: about two lines of text. */
+    const LINE_PX = 40
 
     // Retry tracking (resets when component is destroyed/recreated on navigation)
     let retryCount = $state(0)
@@ -119,6 +125,36 @@
         document.addEventListener('keydown', handleDetailsKey, true)
         return () => { document.removeEventListener('keydown', handleDetailsKey, true) }
     })
+
+    /** Opened from the keyboard, the details can be below the fold: the screen scrolls when it's taller than its pane. */
+    $effect(() => {
+        if (detailsOpen) detailsElement?.scrollIntoView({ block: 'nearest' })
+    })
+
+    /**
+     * Scrolls on the keys that move the cursor in a list, which this screen has none of. By
+     * command, so a rebound key keeps its new meaning, and ⌘↑ still goes up a folder.
+     */
+    export function handleKeyDown(e: KeyboardEvent): boolean {
+        if (!paneElement) return false
+        const { scrollTop, scrollHeight, clientHeight } = paneElement
+        // A page keeps a line of the last one in sight.
+        const page = Math.max(LINE_PX, clientHeight - LINE_PX)
+        const goals: [CommandId, number][] = [
+            ['nav.up', scrollTop - LINE_PX],
+            ['nav.down', scrollTop + LINE_PX],
+            ['nav.pageUp', scrollTop - page],
+            ['nav.pageDown', scrollTop + page],
+            ['nav.home', 0],
+            ['nav.end', scrollHeight],
+        ]
+        const goal = goals.find(([commandId]) => eventMatchesCommand(e, commandId))?.[1]
+        if (goal === undefined) return false
+        // ❗ Claimed: left to bubble, the command sends the key back here for a second page.
+        claimKey(e)
+        paneElement.scrollTop = Math.max(0, Math.min(goal, scrollHeight - clientHeight))
+        return true
+    }
 
     function handleRetry() {
         retryCount += 1
@@ -207,7 +243,7 @@
     })
 </script>
 
-<div class="error-pane" role={offersSignIn ? undefined : 'alert'} aria-live={offersSignIn ? undefined : 'assertive'}>
+<div class="error-pane" bind:this={paneElement} role={offersSignIn ? undefined : 'alert'} aria-live={offersSignIn ? undefined : 'assertive'}>
     <div class="content">
         <h2 class="title">
             {#if friendly.category === 'serious'}
@@ -302,7 +338,7 @@
             {/if}
         </div>
 
-        <details class="technical-details type-caption" bind:open={detailsOpen}>
+        <details class="technical-details type-caption" bind:this={detailsElement} bind:open={detailsOpen}>
             <summary>
                 {tString('fileExplorer.errorPane.technicalDetails')}
                 <ShortcutChip commandId="errorPane.toggleTechnicalDetails" clickable={false} size="sm" />
@@ -330,9 +366,8 @@
     .error-pane {
         font-size: var(--font-size-md); /* allowed-typography: main window: no surface default, so this reading panel sets body size itself */
         display: flex;
-        align-items: center;
-        justify-content: center;
         height: 100%;
+        overflow-y: auto;
         padding: var(--spacing-xl);
         line-height: var(--font-line-height-prose);
         user-select: text;
@@ -344,8 +379,11 @@
         color: inherit;
     }
 
+    /* Centered by its margins, ❌ not by the pane's `align-items`: that also centers what doesn't fit, and
+       then the title sits above where scrolling can reach. */
     .content {
         max-width: 450px;
+        margin: auto;
     }
 
     h2 {
@@ -464,7 +502,7 @@
         font-family: var(--font-mono);
         font-size: var(--font-size-sm); /* allowed-typography: monospace dump under the 14px panel text */
         white-space: pre-wrap;
-        word-break: break-all;
+        overflow-wrap: anywhere;
     }
 
     .retry-info {

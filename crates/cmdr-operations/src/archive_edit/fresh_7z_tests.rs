@@ -7,6 +7,9 @@ use std::time::{Duration, SystemTime};
 use cmdr_archive::{ArchiveByteSource, ArchiveError, ArchiveFormat, ArchiveIndex, BytesSource};
 use cmdr_fs::rt::Runtime;
 
+use sevenz_rust2::ArchiveReader;
+
+use super::super::left_out::LeftOut;
 use super::*;
 use crate::types::ArchivePassword;
 
@@ -273,4 +276,75 @@ fn an_observer_asking_to_stop_cancels_the_run() {
         Some(observer),
     );
     assert!(matches!(result, Err(FreshZipError::Cancelled)), "got {result:?}");
+}
+
+/// A plan of `files` files of assorted sizes and names under a few folders, with a folder and
+/// an empty file every so often, and a mode on what a local disk would give one.
+fn plan_of_many(files: usize, with_modes: bool) -> super::super::fresh_plan::FreshPlan {
+    use super::super::fresh_plan::{FreshPlan, PlannedSource};
+    let entries = (0..files)
+        .map(|index| {
+            let is_directory = index % 50 == 0;
+            // Mostly plain names of an ordinary length, some whose UTF-8 is longer than their UTF-16.
+            let mut name = format!(
+                "some-folder/nested-package/{}/{index:08}",
+                "deep-folder/".repeat(index % 9)
+            );
+            if index % 7 == 0 {
+                name.push_str("-写真-été");
+            }
+            if is_directory {
+                name.push('/');
+            }
+            let size = if is_directory || index % 11 == 0 {
+                0
+            } else {
+                index % 300
+            };
+            PlannedEntry {
+                name,
+                original: crate::testing::app_path_buf("/source"),
+                look: None,
+                source: PlannedSource::Bytes(vec![b'x'; size]),
+                size: size as u64,
+                is_directory,
+                modified: None,
+                unix_mode: with_modes.then_some(0o644),
+            }
+        })
+        .collect();
+    FreshPlan {
+        source_volume: Arc::new(cmdr_fs::volume::InMemoryVolume::new("source")),
+        entries,
+        source_bytes: 0,
+        left_out: LeftOut::default(),
+        sidecars: true,
+    }
+}
+
+/// Compress refuses a 7z whose header the reader would, so the estimate has to be the reader's
+/// own number: over it and Compress refuses a 7z Cmdr could open, well under and the refusal comes
+/// only after packing. Held to what the real writer writes and the real parser charges: a limit
+/// just under the estimate is refused, and one 2 KiB over it (what doesn't grow with the
+/// entries) reads.
+#[test]
+fn the_header_estimate_is_what_the_reader_charges_and_never_more() {
+    for with_modes in [true, false] {
+        let plan = plan_of_many(1_000, with_modes);
+        let estimate = header_bytes(&plan.entries);
+        let bytes = write(plan.bridged().0, &plain()).expect("produce");
+        let reads = |limit_kib| {
+            let source = Cursor::new(&bytes);
+            ArchiveReader::new_with_memory_limit(source, Password::empty(), limit_kib).is_ok()
+        };
+
+        assert!(
+            !reads((estimate - 1) / 1024),
+            "modes {with_modes}: {estimate} B is over what the reader charges"
+        );
+        assert!(
+            reads(estimate.div_ceil(1024) + 2),
+            "modes {with_modes}: {estimate} B is under what the reader charges"
+        );
+    }
 }

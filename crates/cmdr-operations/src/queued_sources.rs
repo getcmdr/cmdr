@@ -15,7 +15,7 @@
 //! - **All gone**: nothing to ask. It reports each source `Skipped`, emits
 //!   `write-sources-gone` (`NothingLeft`) so the person learns why, and completes
 //!   with nothing done. ❌ Not a `write-error`: nothing went wrong, the work just
-//!   isn't there any more.
+//!   isn't there any more. Cancelled by then, it says that instead, with no notice.
 //!
 //! **One existence probe per top-level source, ❌ never a walk**, and through the
 //! source `Volume` on a volume route, so SMB, MTP, and the rest answer it the same
@@ -36,6 +36,7 @@ use std::path::{Path, PathBuf};
 use tokio::sync::oneshot;
 
 use super::Operations;
+use super::check_ended::CheckEnded;
 use super::event_sinks::OperationEventSink;
 use super::state::WriteOperationState;
 use super::types::{
@@ -75,7 +76,7 @@ impl Operations {
 }
 
 /// The positions in `sources` this operation (`state`) may still touch, after
-/// checking what left while it queued, or `None` when it's over (its terminal
+/// checking what left while it queued, or how it ended when it's over (its terminal
 /// event is already out). Local filesystem; blocks the calling thread while the
 /// person decides, so call it only from the operation's blocking task.
 ///
@@ -86,10 +87,10 @@ pub(crate) fn kept_after_queue_local(
     operation_type: WriteOperationType,
     state: &WriteOperationState,
     sources: &[PathBuf],
-) -> Option<Vec<usize>> {
+) -> Result<Vec<usize>, CheckEnded> {
     let all = || (0..sources.len()).collect();
     if !state.waited_in_queue() {
-        return Some(all());
+        return Ok(all());
     }
     let gone: Vec<bool> = sources.iter().map(|source| local_source_is_gone(source)).collect();
     let texts: Vec<String> = sources
@@ -97,11 +98,11 @@ pub(crate) fn kept_after_queue_local(
         .map(|source| crate::wire_paths::engine_text(source))
         .collect();
     match plan(events, operation_id, operation_type, &texts, &gone, state) {
-        Plan::Proceed(kept) => Some(kept),
-        Plan::Stopped => None,
+        Plan::Proceed(kept) => Ok(kept),
+        Plan::Ended(ended) => Err(ended),
         Plan::Ask(answer, kept) => {
             let carried_on = answer.blocking_recv().is_ok();
-            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).then_some(kept)
+            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).map(|()| kept)
         }
     }
 }
@@ -115,10 +116,10 @@ pub(crate) async fn kept_after_queue_on(
     operation_type: WriteOperationType,
     state: &WriteOperationState,
     sources: &[AppPathBuf],
-) -> Option<Vec<usize>> {
+) -> Result<Vec<usize>, CheckEnded> {
     let all = || (0..sources.len()).collect();
     if !state.waited_in_queue() {
-        return Some(all());
+        return Ok(all());
     }
     let texts: Vec<String> = sources.iter().map(|source| failed_path_text(source)).collect();
     let mut gone = Vec::with_capacity(sources.len());
@@ -126,11 +127,11 @@ pub(crate) async fn kept_after_queue_on(
         gone.push(volume_source_is_gone(volume, source).await);
     }
     match plan(events, operation_id, operation_type, &texts, &gone, state) {
-        Plan::Proceed(kept) => Some(kept),
-        Plan::Stopped => None,
+        Plan::Proceed(kept) => Ok(kept),
+        Plan::Ended(ended) => Err(ended),
         Plan::Ask(answer, kept) => {
             let carried_on = answer.await.is_ok();
-            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).then_some(kept)
+            settle_answer(events, operation_id, operation_type, &texts, &gone, carried_on).map(|()| kept)
         }
     }
 }
@@ -139,8 +140,8 @@ pub(crate) async fn kept_after_queue_on(
 enum Plan {
     /// Nothing left; carry on with these positions (all of them).
     Proceed(Vec<usize>),
-    /// Every source is gone: the operation completed with nothing to do.
-    Stopped,
+    /// It's over, its terminal event out.
+    Ended(CheckEnded),
     /// Some are gone: wait for the answer, then keep these positions.
     Ask(oneshot::Receiver<()>, Vec<usize>),
 }
@@ -181,6 +182,11 @@ fn plan(
         }
     }
     if kept.is_empty() {
+        // Cancelled while its sources were looked at: ❌ never "done" because they all left.
+        if state.intent().is_cancelled() {
+            announce_cancelled(events, operation_id, operation_type);
+            return Plan::Ended(CheckEnded::Cancelled);
+        }
         log::info!(
             target: "queued_sources",
             "op={operation_id}: all {gone_count} source(s) left while it was queued; nothing to do"
@@ -192,7 +198,7 @@ fn plan(
             operation_type,
             sources.len(),
         ));
-        return Plan::Stopped;
+        return Plan::Ended(CheckEnded::NothingLeft);
     }
 
     if state.answers.is_some() {
@@ -213,15 +219,17 @@ fn plan(
     let answer = state.sources_gone.arm(asked.clone());
     // A cancel that landed before the arm abandoned an empty slot, so look
     // again now that the question is in place; one landing after it drops the
-    // sender itself.
+    // sender itself. Nobody is asked then: the dropped sender makes the wait read as the
+    // cancel.
     if state.intent().is_cancelled() {
         state.sources_gone.abandon();
+        return Plan::Ask(answer, kept);
     }
     events.emit_sources_gone(asked);
     Plan::Ask(answer, kept)
 }
 
-/// Reports the answer's consequences. `true` when the operation carries on.
+/// Reports the answer's consequences: `Ok` when the operation carries on.
 fn settle_answer(
     events: &dyn OperationEventSink,
     operation_id: &str,
@@ -229,19 +237,29 @@ fn settle_answer(
     sources: &[String],
     gone: &[bool],
     carried_on: bool,
-) -> bool {
+) -> Result<(), CheckEnded> {
     if carried_on {
         announce_gone(events, operation_id, sources, gone);
-        return true;
+        return Ok(());
     }
-    log::info!(target: "queued_sources", "op={operation_id} was cancelled while asking about its sources");
+    announce_cancelled(events, operation_id, operation_type);
+    Err(CheckEnded::Cancelled)
+}
+
+/// The terminal event of an operation cancelled while its sources were checked, before it did
+/// anything. The binding's check ends the same way (`source_binding.rs`).
+pub(super) fn announce_cancelled(
+    events: &dyn OperationEventSink,
+    operation_id: &str,
+    operation_type: WriteOperationType,
+) {
+    log::info!(target: "queued_sources", "op={operation_id} was cancelled while its sources were checked");
     events.emit_cancelled(WriteCancelledEvent {
         operation_id: operation_id.to_string(),
         operation_type,
         files_processed: 0,
         rollback: CancelRollback::none(),
     });
-    false
 }
 
 /// One `Skipped` per gone source, with `source_removed: true`: the operation
@@ -264,7 +282,7 @@ fn announce_gone(events: &dyn OperationEventSink, operation_id: &str, sources: &
 /// is not evidence the file is gone and the flag drives snapshot purging.
 pub(super) fn local_source_is_gone(source: &Path) -> bool {
     matches!(
-        std::fs::symlink_metadata(source),
+        cmdr_fs::disk::symlink_metadata(source),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound
     )
 }

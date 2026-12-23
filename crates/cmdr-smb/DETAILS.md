@@ -449,8 +449,14 @@ its file and the transfer engine ran it again from byte 0. Now each carries on, 
   it: the reader by `or_through_link` (smb2's `SmbClient::reopen_file_reader` on the target tree), the download by
   `resume_link_download` (the link resolved again on the new session). A reader whose share session is still up when its
   handle's connection went lost only the TARGET's, so it funnels nothing and reopens at once
-  (`installed_session_is_up`). A download keeps the known gap below: its target's loss still marks the session it rode
-  lost (the transfer session, or main), which then reconnects.
+  (`installed_session_is_up`). **A target that's out of reach takes the next try** (`link_target_is_away`), for both: a
+  server restarting behind the link is back in a moment, and even a healthy one can fail the first try, when that try's
+  client still holds its own connection to the target that died with the handle's (smb2 drops it on the error, and dials
+  a new one on the next call; #2242). Out of tries, the last `DfsTargetUnreachable` is the answer as long as the share
+  is up, since it's the link's other server a person has to look at. ❌ Never through `ends_the_session`: a dead link
+  would mark the whole share disconnected (vdavid/smb2#28). `DfsTargetNotAllowed`, a changed file, and a missing one end
+  it at once. A download keeps the known gap below: its target's loss still marks the session it rode lost (the transfer
+  session, or main), which then reconnects.
 - **The download's hold** moves to the new lease (`Resumed.on`), so a dead transfer session's hold doesn't keep the idle
   close away.
 - **Past these tries, the engine carries the copy on.** The streaming download names its version
@@ -461,9 +467,10 @@ its file and the transfer engine ran it again from byte 0. Now each carries on, 
 - Pinned by `reattach_integration_test.rs` (Docker: a reader across a no-FIN drop, eight racing reads, a rewritten file
   refused twice, a 32 MiB download byte for byte, a download refused for a file rewritten while the network stayed down
   through `BlackHoleProxy::refuse_new`), `dfs_links_integration_test.rs`
-  (`smb_dfs_a_held_reader_behind_a_link_reopens_after_the_target_drops`, which also proves the share never flapped, and
-  `smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops`, through `BlackHoleProxy::cut`), and
-  `resume_test.rs` (the tries, server-free).
+  (`smb_dfs_a_held_reader_behind_a_link_reopens_after_the_target_drops`, which also proves the share never flapped,
+  `smb_dfs_a_download_behind_a_link_resumes_after_the_target_drops`, through `BlackHoleProxy::cut`, the two
+  `…_waits_out_a_target_that_is_away_for_a_moment`, and
+  `smb_dfs_a_target_that_stays_away_is_named_and_the_share_stays_up`), and `resume_test.rs` (the tries, server-free).
 
 ## Scanning: where the copy scan asks whether to carry on
 
@@ -1236,6 +1243,9 @@ tags are their one caller today (`apps/desktop/src-tauri/src/file_system/DETAILS
 does, measured by smb2: `~/projects-git/vdavid/smb2/docs/notes/named-streams-and-xattrs.md`. Sweep numbers:
 `docs/notes/smb-finder-tags-2026-10-31.md`.
 
+- **`list_xattrs_many`** lists each path's streams, 32 at once on the main session (`xattrs.rs`): a delete of originals
+  asks it 256 files at a time. No frame on a share without named streams. A server that refuses to list streams answers
+  an `Err` per file, and the delete keeps those files.
 - **A read of up to 125 paths rides the MAIN session** with smb2's window of 16, which keeps it fair to what else is on
   that connection: past 16 only adds latency. A longer read is a sweep and spreads over extra sessions (§ "Tag sweep
   pool").
@@ -1702,9 +1712,9 @@ a `C:` name as a drive, so a share path went to the wrong place there. What each
   "Path not found: Z://Z:/"). `to_display_path` joins with one `/` after a root that ends in its own.
 - `to_smb_path` reads an app path through SMB's own alphabet (`smb_spelling_of`, UTF-16 units) and `app_path_of` builds
   names through its inverse (`app_name_of`), `crates/cmdr-fs/DETAILS.md` § "App paths" (#1310): a name listed with an
-  escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name joined
-  onto a share) is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display path passes that
-  straight in).
+  escape-range code point or an unpaired surrogate reaches the server as listed, and a byte escape (a Linux name that
+  isn't UTF-8 joined onto a share) is `NotFound`. `smb_path_of` takes LISTED text (the scan's re-list of a row's display
+  path passes that straight in).
 - A listing row's `path` keeps `to_display_path`'s text (the mount root as the OS spells it), so panes see the same
   bytes as before. The listing-cache patches are typed: `display_path_for` / `app_path_of` join the share path's names
   onto the mount root by the app path's own join (empty and `.` names drop, a `..` is no patch), the name is the row's
@@ -1960,8 +1970,25 @@ error. The WRITE side's condition is also a DATA-SAFETY contract: `write_is_sing
 `fits_one_compound_write` on that limit, the fast path takes the frame for every size such a promise could cover
 (`one_frame_write_limit`: a staging temp takes today's limit, the real name keeps `max_write`, because the limit moves
 with every upload and expires after 30 s), and the transfer layer skips its `.cmdr-tmp-*` staging on the strength of
-that answer. What the backend owes in return (short sources stay on the compound path, a post-CREATE failure cleans up
-after itself): `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
+that answer. What the backend owes in return (a source that breaks its length opens nothing, a post-CREATE failure
+cleans up after itself): `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
+
+**Decision**: `one_frame_small_writes` stays off (smb2 0.45.0's option, off by default, on `ClientConfig` and
+`Connection`) **Why**: it puts the CLOSE in the small write's frame too, one round trip instead of two, which leaves the
+FLUSH mid-chain, exactly what the paragraph above says some servers can't take: Samba 4.4 through 4.15 (and early 4.16.x
+and 4.17.x) drops the connection within a file or two, and Windows refuses the write with the file already created. smb2
+offers it for a server you know, and people connect Cmdr to any NAS. (smb2 0.45.0's `ClientConfig` docs, 2026-12-23.)
+`encryption.rs::nothing_turns_on_one_frame_small_writes` scans for it, because no fixture would notice.
+
+**Decision**: a small upload the server cut short fails, and the short file stays **Why**: smb2 0.45.0 reports a WRITE
+the server only partly took as `Error::InvalidData` (it was a success with a smaller count), and that variant also
+stands for any reply smb2 couldn't read, a refused CREATE's included. Only the message tells them apart, and matching
+wording to decide on a delete is a delete on a guess, at what may be the user's real filename. So
+`create_succeeded_but_write_failed` leaves both alone; what that costs:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption". Once smb2 has a typed error for
+it, it joins the refused WRITE and FLUSH there, because it proves the same thing. The STREAMED write needs none of it:
+an open `FileWriter` is the proof that the file is ours, so its failures clean up whatever the error. Pinned both ways
+by `cut_short_write_integration_test.rs`.
 
 **Decision**: a streamed read (`open_smb_download_stream`) ends the consumer's stream at its last byte, before the
 CLOSE's answer **Why**: smb2's `FileDownload::next_chunk` puts the CLOSE on the wire before it hands out the last chunk,
@@ -2112,9 +2139,10 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   cache), `volume_impl_test.rs` (re-rooting and every capability flag), `reconnect_test.rs` (the reconnect early-exits,
   the transitions and the events they suppress, the watch-coverage gate, both retirement paths), `read_stream_test.rs`
   (the channel-backed read-stream consumer and the compound read's limit), `write_stream_test.rs` (the one-frame write's
-  limit and the single-shot write promise), `scan_test.rs` (the progress ticker), `resume_test.rs` (when a held handle
-  gets a try at the next session, and when it stops), `retirement_test.rs`, `watcher/archive_refresh_test.rs`, and the
-  inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run by default.
+  limit, the single-shot write promise, and which errors let the cleanup delete), `scan_test.rs` (the progress ticker),
+  `resume_test.rs` (when a held handle gets a try at the next session, and when it stops), `retirement_test.rs`,
+  `watcher/archive_refresh_test.rs`, and the inline `mod tests` in `foreground_yield.rs` and `scan_pool.rs`. These run
+  by default.
 - `host_seam_test.rs` — the PACE of what this backend tells the listing seam, which no type can hold: one call per
   mutation, none per directory entry. Its server-free cells pin the addressing and that an un-stattable creation patches
   nothing; its Docker cell seeds a directory, walks it with a listing and a copy scan, and asserts
@@ -2149,9 +2177,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
 - `src/connection_integration_test.rs` — the three answers `try_open_share` hears from the `both` fixture: a guest
   refused at TreeConnect, the allowed account let in, and a missing share's bad network name. What the app makes of them
   is `apps/desktop/src-tauri/src/network/os_mount/share_access_test.rs`.
-- **The byte path is three files split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds
-  itself to the matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives,
-  not where its setup does.
+- **The byte path is split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds itself to the
+  matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives, not where its
+  setup does.
   - `read_stream_integration_test.rs` — what `open_read_stream` / `open_read_stream_with_hint` hand back: a plain read,
     a multi-MB read across chunk boundaries, cancel-by-drop, and both size-drift arms of the hinted fast path (a file
     that grew, a file that shrank) serving the file as it is now.
@@ -2159,6 +2187,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     shape (server-confirmed, never queued), cancel and mid-write cancel, multi-chunk sources, and the error /
     partial-cleanup path with the `ErroringReadStream` double. The cross-volume streaming copy is here because every
     assertion it makes is about what arrived on the share, even though its source is an `InMemoryVolume`.
+  - `cut_short_write_integration_test.rs` — a one-frame write the server takes only part of, through `frame_proxy.rs`:
+    it fails and the short file stays, and another writer's file survives an unreadable refusal, which smb2 reports as
+    the same error.
   - `checkpointed_write_integration_test.rs` — `continue_write_from_stream` (§ "Carrying an upload on"): a temp cut on
     the transport carries on from its checkpoint, or from an earlier one, byte for byte; a tail past the checkpoint is
     overwritten and trimmed; a temp past its checkpoint, truncated, replaced, reborn (same identity, another creation
@@ -2196,10 +2227,12 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   `STATUS_OBJECT_NAME_NOT_FOUND`. That last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own
   cache-aware listing but reads a `NotFound` from it as an empty conflict list, which is the trait's contract for every
   backend (`Volume::scan_for_conflicts`), so pasting into a folder the transfer is about to create isn't refused.
-- `credit_cap_proxy.rs`: a test-only SMB-aware TCP proxy that rewrites response headers so a connection's credit window
-  (unspent plus in flight, as Samba's `smb2 max credits` bounds it) never exceeds a set number, the small-window server
-  no fixture plays (unsigned guest traffic only). ❌ Don't cap only the unspent balance: the window would swell with
-  every request in flight, and smb2 reads the server's ceiling off that window.
+- `frame_proxy.rs`: a test-only SMB-aware TCP proxy that hands each message to a rewriter, for playing a server no
+  fixture is (unsigned guest traffic only).
+- `credit_cap_proxy.rs`: a `frame_proxy.rs` that rewrites credit grants so a connection's credit window (unspent plus in
+  flight, as Samba's `smb2 max credits` bounds it) never exceeds a set number, the small-window server. ❌ Don't cap
+  only the unspent balance: the window would swell with every request in flight, and smb2 reads the server's ceiling off
+  that window.
 - `test_support.rs` — the session-free builders (a struct-literal `SmbVolumeInner` with no client and no tree), the
   vocabulary every suite globs, a re-export of `volume::testing` so one `use` covers all three, and `drain`, which lives
   here rather than in one suite because the read and wire-shape files both drain a hinted read.

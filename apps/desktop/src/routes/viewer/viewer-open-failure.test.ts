@@ -121,6 +121,15 @@ describe('handleOpenFailure copy', () => {
     })
   })
 
+  // #2239: it read as a kind of archive Cmdr doesn't know, or a damaged one.
+  it('says an archive is too large, with no Retry', () => {
+    expect(copyFor({ kind: 'archive', failure: 'tooLarge', message: 'too many items' })).toEqual({
+      message:
+        'This file is in an archive that’s too large for Cmdr to read. The archive itself may be fine: try opening it with another app.',
+      canRetry: false,
+    })
+  })
+
   // cmdr-reports#110: an SMB sharing violation read as "Couldn't read this file".
   it('says a file in use is open somewhere else, and offers Retry for once it is closed', () => {
     expect(copyFor({ kind: 'fileInUse' })).toEqual({ message: tString('errors.volume.fileInUse'), canRetry: true })

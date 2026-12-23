@@ -455,7 +455,7 @@ struct Discovered {
 
 impl cmdr_fs::volume::canonical_root::MountRootCandidate for Discovered {
     fn volume_id(&self) -> &str {
-        &self.row.id
+        self.row.id.as_str()
     }
     fn mount_root(&self) -> &str {
         &self.row.path

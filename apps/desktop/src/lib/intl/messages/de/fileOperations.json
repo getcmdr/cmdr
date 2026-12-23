@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {Datei} other {Dateien}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {Ordner} other {Ordner}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Das Objekt ist} other {Die Objekte sind}} jetzt in „{archiveName}“.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Dieses Objekt ist eine Verknüpfung. Nur die Verknüpfung wird gelöscht, nicht das, worauf sie verweist.} other {Dieses Objekt ist ein Symlink. Nur die Verknüpfung wird gelöscht, nicht ihr Ziel.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -345,6 +353,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Ins Archiv bewegen",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Sobald das Archiv geschrieben und geprüft ist, werden die Originale in den Papierkorb bewegt.} other {Sobald das Archiv geschrieben und geprüft ist, werden die Originale in den Papierkorb bewegt.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Sobald das Archiv geschrieben und geprüft ist, fragt Cmdr nach, bevor es die Originale endgültig löscht.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Mit Passwort schützen",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -434,9 +454,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Das Telefon oder der Server, auf dem diese Dateien liegen, ist nicht mehr verbunden, daher kann Cmdr nichts davon kopieren.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher kann Cmdr nichts davon kopieren.} other {Das Laufwerk, das Telefon oder der Server mit diesen Dateien ist nicht mehr verbunden, daher kann Cmdr nichts davon kopieren.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Wir konnten nicht prüfen, was am Ziel schon liegt. Bei jeder Überschneidung fragen wir nach.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -622,6 +642,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Prüfung vor dem Bearbeiten des Archivs …",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Zu löschende Objekte werden gezählt …",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -677,6 +701,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Angelegtes wird gelöscht} one {Die angelegte Datei wird gelöscht} other {Die {countText} angelegten Dateien werden gelöscht}} …",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Es wird geprüft, ob die Originale noch da sind …",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Alte Tags werden zurückgesetzt} one {Alte Tags werden für {countText} Datei zurückgesetzt} other {Alte Tags werden für {countText} Dateien zurückgesetzt}} …",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -946,6 +974,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Gleicher Inhalt, unterschiedliche Tags",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Gleicher Inhalt, unterschiedliche Metadaten",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Unterschiedlicher Inhalt",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1206,6 +1242,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Die Originale sind geblieben, wo sie waren: {countText} {count, plural, one {Objekt konnte} other {Objekte konnten}} nicht ins Archiv aufgenommen werden.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Die Originale sind geblieben, wo sie waren: Cmdr konnte nicht bestätigen, dass das Archiv sicher auf dem Laufwerk gespeichert ist.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "Im Hintergrund",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1354,6 +1398,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Das hier ist geblieben, wo es ist:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Um es später noch einmal zu versuchen, mach diesen Vorgang im Vorgangsprotokoll rückgängig.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr hat das Original von „{path}“ unter „{keptAt}“ behalten.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1405,6 +1457,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {Habe {countText} Objekt am neuen Ort gelassen: es ist geschützt, und Cmdr kann den Schutz nicht aufheben.} other {Habe {countText} Objekte am neuen Ort gelassen: sie sind geschützt, und Cmdr kann den Schutz nicht aufheben.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "Habe {name} am neuen Ort gelassen: das Objekt wird gerade verwendet, vielleicht von einer anderen App.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Habe {countText} Objekt am neuen Ort gelassen: es wird gerade verwendet, vielleicht von einer anderen App.} other {Habe {countText} Objekte am neuen Ort gelassen: sie werden gerade verwendet, vielleicht von einer anderen App.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr konnte {name} nicht entfernen: eine unvollständige Kopie, die am Ziel geblieben ist. Du kannst sie gefahrlos löschen, und Cmdr versucht es erneut, wenn es sich das nächste Mal mit dem Ziel verbindet.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1617,6 +1677,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} Name am Ziel funktioniert weder unter Windows noch unter Linux: „{example}“} other {{countText} Name am Ziel funktioniert unter Windows nicht: „{example}“}}} other {{alsoLinux, select, yes {{countText} Namen am Ziel funktionieren weder unter Windows noch unter Linux, etwa „{example}“} other {{countText} Namen am Ziel funktionieren unter Windows nicht, etwa „{example}“}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Dieses Laufwerk kann die Zusatzdaten nicht speichern, die manche Apps zu Dateien ablegen (alternative Datenströme), etwa bei „{example}“. Beim Bewegen gehen sie verloren.} other {Dieses Laufwerk kann die Zusatzdaten nicht speichern, die manche Apps zu Dateien ablegen (alternative Datenströme), etwa bei „{example}“. Die Kopien haben sie dann nicht.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Dateien in dieser Übertragung",
   "@fileOperations.transferTree.treeLabel": {

@@ -15,6 +15,7 @@
 //! unparseable file) and offers direct reads for tests and the dump bin.
 
 pub(crate) mod attributes_codec;
+mod brought_back;
 mod connection;
 mod dirs;
 mod escape_mark;
@@ -133,10 +134,16 @@ pub struct OperationRow {
     ///
     /// Not a stored column: every reader resolves it through the partial
     /// `operations_rolls_back` index right after mapping (see
-    /// [`fill_inverse_op_ids`]), so no reader can hand out a `None` that means
+    /// [`fill_from_inverses`]), so no reader can hand out a `None` that means
     /// "I didn't look". While the row reads `rolling_back` this is the id of the
     /// live reversal, which is how the history dialog offers it Pause and Cancel.
     pub inverse_op_id: Option<String>,
+    /// The row reads `partially_rolled_back`, yet no rollback of it took anything back,
+    /// not even an empty folder it had made: every item was skipped or left out. The
+    /// state stays, since it admits another try, but calling it "partly rolled back"
+    /// would be untrue. `false` in every other state. Resolved like
+    /// [`Self::inverse_op_id`], not a column.
+    pub nothing_rolled_back: bool,
     pub source_volume_id: Option<String>,
     pub dest_volume_id: Option<String>,
     pub started_at: i64,
@@ -182,6 +189,8 @@ pub struct OperationItemRow {
     pub size: Option<i64>,
     /// The mtime snapshot, when recorded.
     pub mtime: Option<i64>,
+    /// The original's own mtime as the copy read it, on a copied file's row (schema v9 on).
+    pub source_mtime: Option<i64>,
     /// What happened to the item.
     pub outcome: ItemOutcome,
     /// Whether landing it replaced an existing entry.
@@ -319,9 +328,10 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
             "not_rollbackable_reason",
         )?,
         rolls_back_op_id: row.get(7)?,
-        // Resolved by `fill_inverse_op_ids` once the query has drained: the mapper
+        // Resolved by `fill_from_inverses` once the query has drained: the mapper
         // holds a `Row`, not the connection it came from.
         inverse_op_id: None,
+        nothing_rolled_back: false,
         source_volume_id: row.get(8)?,
         dest_volume_id: row.get(9)?,
         started_at: row.get(10)?,
@@ -335,10 +345,11 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
     })
 }
 
-/// Fill [`OperationRow::inverse_op_id`] on rows that have already been mapped.
+/// Fill [`OperationRow::inverse_op_id`] and [`OperationRow::nothing_rolled_back`] on rows
+/// that have already been mapped.
 ///
-/// **Call this from every reader that hands an `OperationRow` out.** The field is
-/// the only one the mapper can't populate (it needs the connection, and the
+/// **Call this from every reader that hands an `OperationRow` out.** The two are the
+/// only fields the mapper can't populate (they need the connection, and the
 /// query it belongs to is still draining the one statement cache at that point),
 /// so leaving it out is how a caller would learn "nothing reverses this" from a
 /// reader that simply never asked.
@@ -347,7 +358,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
 /// partial `operations_rolls_back` index. Newest wins, matching
 /// [`read_inverse_op`]: an operation reversed, stopped midway, and reversed again
 /// has several inverses, and the live one is the last.
-pub(super) fn fill_inverse_op_ids(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
+pub(super) fn fill_from_inverses(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -358,6 +369,8 @@ pub(super) fn fill_inverse_op_ids(conn: &Connection, rows: &mut [OperationRow]) 
         row.inverse_op_id = stmt
             .query_row(rusqlite::params![row.op_id], |r| r.get::<_, String>(0))
             .optional()?;
+        row.nothing_rolled_back =
+            row.rollback_state == RollbackState::PartiallyRolledBack && !brought_back::anything(conn, &row.op_id)?;
     }
     Ok(())
 }
@@ -373,7 +386,7 @@ pub fn read_operation(conn: &Connection, op_id: &str) -> Result<Option<Operation
             None => return Ok(None),
         }
     };
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out.pop())
 }
 
@@ -389,13 +402,13 @@ pub fn recent_operations(conn: &Connection, limit: u32) -> Result<Vec<OperationR
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
 pub(super) const ITEM_COLUMNS: &str = "item_id, op_id, seq, entry_type, row_role, source_dir_id, source_name, dest_dir_id, \
      dest_name, size, mtime, outcome, overwrote, rollback_skip_reason, dest_inode, dest_birth_ns, \
-     tags_before, tags_after, self_dir_id, attrs_before, attrs_after";
+     tags_before, tags_after, self_dir_id, attrs_before, attrs_after, source_mtime";
 
 pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, OperationLogStoreError> {
     Ok(OperationItemRow {
@@ -410,6 +423,7 @@ pub(super) fn map_item_row(row: &rusqlite::Row<'_>) -> Result<OperationItemRow, 
         dest_name: row.get(8)?,
         size: row.get(9)?,
         mtime: row.get(10)?,
+        source_mtime: row.get(21)?,
         outcome: decode(row.get(11)?, ItemOutcome::from_token, "outcome")?,
         overwrote: row.get::<_, i64>(12)? != 0,
         rollback_skip_reason: decode_opt(row.get(13)?, SkipReason::from_token, "rollback_skip_reason")?,
@@ -519,6 +533,10 @@ pub fn read_typed_rollback_units(
             .collect(),
     )
 }
+
+/// Rows a rollback streams from the journal, and journals back, at a time: bounded so a huge
+/// op never materializes its full item list in memory.
+pub(crate) const ROLLBACK_PAGE: u32 = 512;
 
 /// [`read_rollback_units_page`]'s rows before their dirs are resolved: a selective
 /// rollback decides each row on these, so a row its selection leaves out never pays
@@ -656,7 +674,7 @@ pub(crate) fn ops_in_rolling_back(conn: &Connection) -> Result<Vec<OperationRow>
             out.push(map_operation_row(row)?);
         }
     }
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out)
 }
 
@@ -708,7 +726,7 @@ pub fn read_inverse_op(
             None => return Ok(None),
         }
     };
-    fill_inverse_op_ids(conn, &mut out)?;
+    fill_from_inverses(conn, &mut out)?;
     Ok(out.pop())
 }
 

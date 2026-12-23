@@ -237,7 +237,7 @@ impl DriveTableChanges {
 /// in neither list.
 pub fn diff_drives(known: &[WindowsDrive], now: &[WindowsDrive]) -> DriveTableChanges {
     let same = |a: &WindowsDrive, b: &WindowsDrive| a.root == b.root && a.id == b.id;
-    let counted = |drive: &&WindowsDrive| drive.id != DEFAULT_VOLUME_ID;
+    let counted = |drive: &&WindowsDrive| drive.id.as_str() != DEFAULT_VOLUME_ID;
     DriveTableChanges {
         left: known
             .iter()
@@ -286,7 +286,7 @@ pub fn hears_removal_queries(drive: &WindowsDrive) -> bool {
         drive.kind,
         WindowsDriveKind::Fixed | WindowsDriveKind::Removable | WindowsDriveKind::Optical
     ) && !drive.is_alias
-        && drive.id != DEFAULT_VOLUME_ID
+        && drive.id.as_str() != DEFAULT_VOLUME_ID
 }
 
 #[cfg(test)]
@@ -296,7 +296,7 @@ mod tests {
     fn drive(root: &str, id: &str, kind: WindowsDriveKind) -> WindowsDrive {
         WindowsDrive {
             root: root.to_string(),
-            id: id.to_string(),
+            id: crate::testing::test_volume_id(id),
             kind,
             label: None,
             share_root: None,

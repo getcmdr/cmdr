@@ -26,6 +26,9 @@ cmdr-fs = { path = "../cmdr-fs" }
 cmdr-image-formats = { path = "../cmdr-image-formats" }
 # The list rules a recent search follows (`history`), the same every host keeps.
 cmdr-recents = { path = "../cmdr-recents" }
+# The exclusion matching and the name fold it keys on, shared with every feature that asks
+# "these folders and files, but not those".
+cmdr-scope = { path = "../cmdr-scope" }
 log = "0.4"
 # The scan's one parallelism (`par_chunks`); it runs inline on a thread-less target.
 rayon = "1.11.0"

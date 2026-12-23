@@ -304,9 +304,16 @@
     }
 
     .provider-option:focus-visible {
-        outline: 2px solid var(--color-accent); /* allowed-focus-ring: inset ring on a segmented option, so its neighbours don't cover it */
+        outline: 2px solid var(--color-accent-ring); /* allowed-focus-ring: inset ring on a segmented option, so its neighbours don't cover it */
         outline-offset: -2px;
         box-shadow: var(--shadow-focus);
         z-index: 1;
+    }
+
+    /* On the chosen option the ring would vanish into the accent fill, so it's drawn in the
+       option's own foreground, set in from the edge, as `ToggleGroup` does. */
+    .provider-option.selected:focus-visible {
+        outline-color: var(--color-accent-fg); /* allowed-focus-ring: recolors the ring on the accent fill */
+        outline-offset: -4px;
     }
 </style>

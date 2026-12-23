@@ -843,6 +843,72 @@ async fn a_damaged_archive_reads_as_unreadable() {
     assert_eq!(ended.analytics, [Some("serious".to_string())]);
 }
 
+/// Every verdict on an archive itself keeps its own way out in a cloud folder: the provider's
+/// advice (sync, sign in) can't make it smaller, less nested, or whole (#1934, #2239).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_error_about_the_archive_itself_blames_no_cloud_provider() {
+    type Expected = fn(&ListingErrorReason) -> bool;
+    let path = cloud_path("backup.zip/inner.zip");
+    let cases: [(&str, VolumeError, Expected); 5] = [
+        (
+            "too-large",
+            VolumeError::ArchiveTooLarge("its paths exceed the limit".into()),
+            |reason| matches!(reason, ListingErrorReason::ArchiveTooLarge),
+        ),
+        (
+            "nested-too-large",
+            VolumeError::NestedArchiveTooLarge {
+                path: "inner.zip".into(),
+                size: 9,
+                cap: 2,
+            },
+            |reason| matches!(reason, ListingErrorReason::NestedArchiveTooLarge { .. }),
+        ),
+        ("nested", VolumeError::NestedArchive("inner.zip".into()), |reason| {
+            matches!(reason, ListingErrorReason::NestedArchive { .. })
+        }),
+        (
+            "missing-part",
+            VolumeError::MissingArchivePart("backup.part2.rar".into()),
+            |reason| matches!(reason, ListingErrorReason::MissingArchivePart { .. }),
+        ),
+        ("damaged", VolumeError::ArchiveDamaged("bad crc".into()), |reason| {
+            matches!(reason, ListingErrorReason::ArchiveUnreadable)
+        }),
+    ];
+    for (name, error, expected) in cases {
+        let volume = refused_with(&format!("reaction-archive-verdict-{name}"), error);
+
+        let ended = run_listing(&volume, &path, as_is).await;
+
+        let [Some(error)] = ended.errors.as_slice() else {
+            panic!("{name}: one listing error: {:?}", ended.errors);
+        };
+        assert!(expected(&error.reason) && error.provider.is_none(), "{name}: {error:?}");
+    }
+}
+
+/// The other half: a read the provider didn't deliver is the provider's, archive or not.
+#[cfg(unix)] // A `libc` errno, which the host's error table reads in its own numbering.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_read_the_provider_didnt_deliver_from_an_archive_keeps_the_providers_advice() {
+    let path = cloud_path("backup.zip/inner.zip");
+    let volume = refused_with(
+        "reaction-archive-provider-fault",
+        VolumeError::IoError {
+            message: "Operation timed out".into(),
+            raw_os_error: Some(libc::ETIMEDOUT),
+        },
+    );
+
+    let ended = run_listing(&volume, &path, as_is).await;
+
+    let [Some(error)] = ended.errors.as_slice() else {
+        panic!("one listing error: {:?}", ended.errors);
+    };
+    assert!(error.provider.is_some(), "{error:?}");
+}
+
 /// getcmdr/cmdr#1934: a zip whose read FAILED (a OneDrive stub's first read) read as
 /// "this archive can't be opened", with no Retry. A read fault on a real archive
 /// file takes the generic path now, where its errno decides.

@@ -16,6 +16,7 @@ use super::super::{ResolvedVolume, RoutedKind};
 use super::VolumeManager;
 use super::restic_routing::ResticAnswer;
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::volume::VolumeId;
 use std::collections::VecDeque;
 
 /// Whether `path` could be served by a ROUTE rather than by the volume that
@@ -206,11 +207,11 @@ impl VolumeManager {
         };
         let view_id = super::restic_routing::restic_volume_id(volume_id, repo_root);
         match self
-            .resolve_archive_in_snapshot(&view_id, view, path, archive_root)
+            .resolve_archive_in_snapshot(view_id.as_str(), view, path, archive_root)
             .await
         {
             Some(archive) => {
-                self.resolve_nested_archives(&view_id, archive, path, archive_root)
+                self.resolve_nested_archives(view_id.as_str(), archive, path, archive_root)
                     .await
             }
             None => routed,
@@ -254,9 +255,9 @@ impl VolumeManager {
 ///
 /// Shared by the archive and git-portal routes: both mint volumes on demand and
 /// both must stay bounded, and a second copy of this would drift.
-pub(super) fn touch_routed_lru(lru: &mut VecDeque<String>, id: &str, cap: usize) -> Vec<String> {
+pub(super) fn touch_routed_lru(lru: &mut VecDeque<VolumeId>, id: &VolumeId, cap: usize) -> Vec<VolumeId> {
     lru.retain(|existing| existing != id);
-    lru.push_back(id.to_string());
+    lru.push_back(id.clone());
     let mut evicted = Vec::new();
     while lru.len() > cap {
         if let Some(old) = lru.pop_front() {

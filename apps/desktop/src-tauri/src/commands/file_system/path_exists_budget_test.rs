@@ -21,7 +21,10 @@ async fn slow_share(state: Option<ConnectionState>, delay: Duration) -> String {
     }
     volume.create_directory(app_path!("/share")).await.unwrap();
     volume.create_directory(app_path!("/share/photos")).await.unwrap();
-    get_volume_manager().register(&id, Arc::new(SlowVolume::new(volume, delay)) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::new(SlowVolume::new(volume, delay)) as Arc<dyn Volume>,
+    );
     id
 }
 

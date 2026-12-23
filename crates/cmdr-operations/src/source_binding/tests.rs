@@ -9,7 +9,7 @@ use cmdr_fs::app_path::AppPathBuf;
 use std::path::{Path, PathBuf};
 
 use super::{
-    ExpectedSources, LocalContent, RemoteContent, SourceFingerprint, normalized_path, retain_bound_sources,
+    CheckEnded, ExpectedSources, LocalContent, RemoteContent, SourceFingerprint, normalized_path, retain_bound_sources,
     retain_bound_sources_on, retain_bound_sources_with_sizes,
 };
 use crate::event_sinks::CollectorEventSink;
@@ -49,7 +49,11 @@ fn expect_current(paths: &[PathBuf]) -> ExpectedSources {
 
 /// Drives the real local entry point, so every case here exercises what the
 /// starters exercise.
-fn retain(expected: &ExpectedSources, sink: &CollectorEventSink, sources: &[PathBuf]) -> Option<Vec<PathBuf>> {
+fn retain(
+    expected: &ExpectedSources,
+    sink: &CollectorEventSink,
+    sources: &[PathBuf],
+) -> Result<Vec<PathBuf>, CheckEnded> {
     retain_bound_sources(
         sink,
         "op",
@@ -97,7 +101,7 @@ fn an_unchanged_source_survives_and_says_nothing() {
 
     let kept = retain(&expected, &sink, std::slice::from_ref(&file));
 
-    assert_eq!(kept, Some(vec![file]), "the source is exactly what was reviewed");
+    assert_eq!(kept, Ok(vec![file]), "the source is exactly what was reviewed");
     assert!(
         sink.source_items_done.lock_ignore_poison().is_empty(),
         "a source that passed is reported by the operation that runs it, not by the pre-flight"
@@ -124,7 +128,7 @@ fn an_unbound_operation_keeps_every_source_and_emits_nothing() {
         vec![file.clone(), ghost.clone()],
     );
 
-    assert_eq!(kept, Some(vec![file, ghost]));
+    assert_eq!(kept, Ok(vec![file, ghost]));
     assert!(sink.source_items_done.lock_ignore_poison().is_empty());
     assert!(sink.complete.lock_ignore_poison().is_empty());
 }
@@ -142,7 +146,11 @@ fn a_source_rewritten_since_review_is_dropped_and_reported() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, std::slice::from_ref(&file));
 
-    assert!(kept.is_none(), "the reviewed bytes are gone, so the source is not ours");
+    assert_eq!(
+        kept,
+        Err(CheckEnded::NothingLeft),
+        "the reviewed bytes are gone, so the source is not ours"
+    );
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&file)]);
     assert!(
         !sink.source_items_done.lock_ignore_poison()[0].source_removed,
@@ -164,7 +172,11 @@ fn a_source_replaced_by_a_different_file_of_the_same_size_is_dropped() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, std::slice::from_ref(&file));
 
-    assert!(kept.is_none(), "a new inode under the old name is a different file");
+    assert_eq!(
+        kept,
+        Err(CheckEnded::NothingLeft),
+        "a new inode under the old name is a different file"
+    );
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&file)]);
 }
 
@@ -178,7 +190,7 @@ fn a_source_that_vanished_is_dropped_and_reported_as_removed() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, std::slice::from_ref(&file));
 
-    assert!(kept.is_none());
+    assert_eq!(kept, Err(CheckEnded::NothingLeft));
     assert!(
         sink.source_items_done.lock_ignore_poison()[0].source_removed,
         "the file really is gone, so every stale search snapshot may drop it"
@@ -196,7 +208,10 @@ fn an_operation_the_binding_emptied_completes_rather_than_failing() {
     write_file(&dir, "report.pdf", b"changed");
 
     let sink = CollectorEventSink::new();
-    assert!(retain(&expected, &sink, std::slice::from_ref(&file)).is_none());
+    assert_eq!(
+        retain(&expected, &sink, std::slice::from_ref(&file)),
+        Err(CheckEnded::NothingLeft)
+    );
 
     let complete = sink.complete.lock_ignore_poison();
     assert_eq!(complete.len(), 1, "the operation announces its own end");
@@ -204,6 +219,39 @@ fn an_operation_the_binding_emptied_completes_rather_than_failing() {
     assert_eq!(complete[0].files_skipped, 1);
     assert_eq!(complete[0].bytes_processed, 0);
     assert!(sink.errors.lock_ignore_poison().is_empty(), "nothing failed");
+}
+
+/// ❗ A cancelled operation says so, even one the binding also emptied: "done" would tell an agent
+/// its cancel came too late.
+#[tokio::test]
+async fn a_cancelled_operation_the_binding_emptied_says_cancelled() {
+    let dir = TestDir::new("binding_emptied_cancelled");
+    let file = write_file(&dir, "report.pdf", b"one");
+    let expected = expect_current(std::slice::from_ref(&file));
+    write_file(&dir, "report.pdf", b"changed");
+    let engine = TestOperations::new();
+    let op = engine.register("op-bound-stopped");
+    engine.cancel_write_operation(op.id(), false);
+    let volume = InMemoryVolume::new("binding-stopped");
+    let (id, kind, sources) = (op.id().as_str(), WriteOperationType::Move, vec![file.clone()]);
+
+    for form in ["local", "with sizes", "volume"] {
+        let sink = CollectorEventSink::new();
+        let ended = match form {
+            "local" => retain_bound_sources(&sink, id, kind, op.state(), Some(&expected), sources.clone()).err(),
+            "with sizes" => {
+                retain_bound_sources_with_sizes(&sink, id, kind, op.state(), Some(&expected), sources.clone(), None)
+                    .err()
+            }
+            _ => retain_bound_sources_on(&volume, &sink, id, kind, op.state(), Some(&expected), vec![key(&file)])
+                .await
+                .err(),
+        };
+
+        assert_eq!(ended, Some(CheckEnded::Cancelled), "{form}: nothing is left to do");
+        assert_eq!(sink.cancelled.lock_ignore_poison().len(), 1, "{form}: one cancel");
+        assert!(sink.complete.lock_ignore_poison().is_empty(), "{form}: ❌ never done");
+    }
 }
 
 /// The reason a directory can't be bound to its own size and mtime: those move
@@ -225,7 +273,7 @@ fn a_directory_whose_children_changed_is_still_the_same_directory() {
 
     assert_eq!(
         kept,
-        Some(vec![target]),
+        Ok(vec![target]),
         "the folder the user picked is still that folder"
     );
 }
@@ -243,7 +291,11 @@ fn a_directory_that_became_a_file_is_dropped() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, std::slice::from_ref(&target));
 
-    assert!(kept.is_none(), "a file where a folder was is not the reviewed source");
+    assert_eq!(
+        kept,
+        Err(CheckEnded::NothingLeft),
+        "a file where a folder was is not the reviewed source"
+    );
 }
 
 /// Binding is all-or-nothing: a caller that names only some of its sources has a
@@ -259,7 +311,7 @@ fn a_source_the_binding_does_not_name_is_dropped_rather_than_waved_through() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, &[named.clone(), unnamed.clone()]);
 
-    assert_eq!(kept, Some(vec![named]));
+    assert_eq!(kept, Ok(vec![named]));
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&unnamed)]);
 }
 
@@ -275,7 +327,7 @@ fn the_survivors_keep_the_callers_order() {
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, &[first.clone(), stale, third.clone()]);
 
-    assert_eq!(kept, Some(vec![first, third]));
+    assert_eq!(kept, Ok(vec![first, third]));
 }
 
 /// Trash reports bytes from a list indexed by position. Filtering the sources
@@ -301,7 +353,7 @@ fn a_dropped_source_takes_its_size_with_it() {
         Some(vec![1, 2, 3]),
     );
 
-    assert_eq!(kept, Some((vec![first, third], Some(vec![1, 3]))));
+    assert_eq!(kept, Ok((vec![first, third], Some(vec![1, 3]))));
 }
 
 #[tokio::test]
@@ -330,7 +382,7 @@ async fn a_remote_source_rewritten_since_review_is_dropped_and_reported() {
     )
     .await;
 
-    assert!(kept.is_none());
+    assert_eq!(kept, Err(CheckEnded::NothingLeft));
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&path)]);
     assert!(
         !sink.source_items_done.lock_ignore_poison()[0].source_removed,
@@ -362,7 +414,7 @@ async fn an_unchanged_remote_source_survives() {
     )
     .await;
 
-    assert_eq!(kept, Some(vec![crate::testing::app_path_of(&path)]));
+    assert_eq!(kept, Ok(vec![crate::testing::app_path_of(&path)]));
     assert!(sink.source_items_done.lock_ignore_poison().is_empty());
 }
 
@@ -394,7 +446,7 @@ async fn a_remote_source_that_vanished_is_reported_as_removed() {
     )
     .await;
 
-    assert!(kept.is_none());
+    assert_eq!(kept, Err(CheckEnded::NothingLeft));
     assert!(sink.source_items_done.lock_ignore_poison()[0].source_removed);
 }
 
@@ -429,7 +481,7 @@ async fn a_local_expectation_for_a_path_only_the_volume_has_is_dropped() {
     )
     .await;
 
-    assert!(kept.is_none());
+    assert_eq!(kept, Err(CheckEnded::NothingLeft));
 }
 
 /// The journal's mtime column is Unix SECONDS, and undo compares it against
@@ -532,7 +584,7 @@ async fn a_local_expectation_is_honoured_on_a_volume_route() {
     .await;
     assert_eq!(
         kept,
-        Some(vec![crate::testing::app_path_of(&file)]),
+        Ok(vec![crate::testing::app_path_of(&file)]),
         "the local identity still settles it"
     );
     assert!(sink.source_items_done.lock_ignore_poison().is_empty());
@@ -559,7 +611,7 @@ async fn a_changed_local_source_is_dropped_on_a_volume_route_too() {
         vec![crate::testing::app_path_of(&file)],
     )
     .await;
-    assert!(kept.is_none());
+    assert_eq!(kept, Err(CheckEnded::NothingLeft));
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&file)]);
 }
 
@@ -582,6 +634,10 @@ fn a_remote_expectation_cannot_be_settled_without_a_volume() {
     )]);
     let sink = CollectorEventSink::new();
     let kept = retain(&expected, &sink, std::slice::from_ref(&file));
-    assert!(kept.is_none(), "unverifiable is not the same as fine");
+    assert_eq!(
+        kept,
+        Err(CheckEnded::NothingLeft),
+        "unverifiable is not the same as fine"
+    );
     assert_eq!(skipped_paths(&sink), vec![crate::wire_paths::engine_text(&file)]);
 }

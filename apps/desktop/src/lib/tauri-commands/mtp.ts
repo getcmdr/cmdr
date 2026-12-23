@@ -176,6 +176,9 @@ export interface VolumeCopyConfig {
   sourceKinds?: ItemKinds
   /** Whether the transfer leaves OS junk files (`cmdr_fs::os_junk_files`) out of its destination. */
   osJunkFiles?: OsJunkFiles
+  /** Compress only: remember how each source looked when it was read, for a delete that names
+   *  this compress (`WriteOperationConfig.packedBy`). */
+  rememberOriginals?: boolean
 }
 
 /** Input for source item in conflict scanning. */

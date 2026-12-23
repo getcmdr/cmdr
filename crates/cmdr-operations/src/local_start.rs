@@ -22,6 +22,7 @@ use super::delete::trash::trash_files_with_progress;
 use super::host::{OperationVolumes, SinkDecorator};
 use super::manager::{self, OperationDescriptor, OperationSummaryText};
 use super::preflight::{Preflight, read_sources, refuse_missing};
+use super::refused_destination::refuse_unholdable_destination;
 use super::source_binding::{ExpectedSources, retain_bound_sources, retain_bound_sources_with_sizes};
 use super::state::{WriteOperationState, WriteSettledGuard};
 use super::transfer::copy::copy_files_with_progress_inner;
@@ -326,15 +327,16 @@ impl Operations {
             config.os_junk_files,
             config.answers.clone(),
             move |events, op_id, state| {
-                let Some(sources) = retain_bound_sources(
+                let sources = match retain_bound_sources(
                     &*events,
                     &op_id,
                     WriteOperationType::Copy,
                     &state,
                     expected_sources.as_ref(),
                     sources,
-                ) else {
-                    return Ok(());
+                ) {
+                    Ok(sources) => sources,
+                    Err(ended) => return ended.outcome(),
                 };
                 // The one read of each source (`preflight.rs`): cancellable, and reporting.
                 let mut preflight = Preflight::new(&*events, &op_id, WriteOperationType::Copy, &state, sources.len());
@@ -346,6 +348,7 @@ impl Operations {
                 // existing ancestor.
                 validate_destination_not_inside_sources(&entries, &destination)?;
                 drop(entries);
+                refuse_unholdable_destination(&state.destination_names, &destination)?;
                 // Create the destination folder (and any missing ancestors) when it
                 // doesn't exist, so a copy into a brand-new folder just works.
                 ensure_destination_dir(&destination)?;
@@ -413,15 +416,16 @@ impl Operations {
                 config.answers.clone(),
                 move |events, op_id, state| {
                     op_clock.lap("admission, the preview wait, and the journal row");
-                    let Some(sources) = retain_bound_sources(
+                    let sources = match retain_bound_sources(
                         &*events,
                         &op_id,
                         WriteOperationType::Move,
                         &state,
                         expected_sources.as_ref(),
                         sources,
-                    ) else {
-                        return Ok(());
+                    ) {
+                        Ok(sources) => sources,
+                        Err(ended) => return ended.outcome(),
                     };
                     op_clock.lap("the source binding");
                     // The one read of each source (`preflight.rs`), with what only a move asks
@@ -437,6 +441,7 @@ impl Operations {
                     // the dest may not exist yet, and the guard resolves it via its nearest
                     // existing ancestor.
                     validate_destination_not_inside_sources(gathered.iter().map(|source| &source.entry), &destination)?;
+                    refuse_unholdable_destination(&state.destination_names, &destination)?;
                     // Create the destination folder (and any missing ancestors) when it
                     // doesn't exist, so a move into a brand-new folder just works.
                     ensure_destination_dir(&destination)?;
@@ -531,15 +536,16 @@ impl Operations {
                     drop(entries);
                     let sources = split.select(&sources);
                     let events = AlreadyGoneSink::new(&*events, split.already_gone);
-                    let Some(sources) = retain_bound_sources(
+                    let sources = match retain_bound_sources(
                         &events,
                         &op_id,
                         WriteOperationType::Delete,
                         &state,
                         expected_sources.as_ref(),
                         sources,
-                    ) else {
-                        return Ok(());
+                    ) {
+                        Ok(sources) => sources,
+                        Err(ended) => return ended.outcome(),
                     };
                     delete_files_with_progress_inner(&events, &op_id, &state, &sources, &config)
                 },
@@ -600,7 +606,7 @@ impl Operations {
                 let sources = split.select(&sources);
                 let item_sizes = item_sizes.map(|sizes| split.select(&sizes));
                 let events = AlreadyGoneSink::new(&*events, split.already_gone);
-                let Some((sources, item_sizes)) = retain_bound_sources_with_sizes(
+                let (sources, item_sizes) = match retain_bound_sources_with_sizes(
                     &events,
                     &op_id,
                     WriteOperationType::Trash,
@@ -608,8 +614,9 @@ impl Operations {
                     expected_sources.as_ref(),
                     sources,
                     item_sizes,
-                ) else {
-                    return Ok(());
+                ) {
+                    Ok(kept) => kept,
+                    Err(ended) => return ended.outcome(),
                 };
                 // An agent's trash takes every folder whole, like a rename: it walks them first and
                 // refuses on a protected entry the person's yes didn't cover, before anything goes

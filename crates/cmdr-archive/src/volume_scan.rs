@@ -42,10 +42,10 @@ impl ArchiveVolume {
             });
         }
 
-        // A directory: walk the subtree via the index's per-dir child lists. The
-        // top-level dir isn't counted (matches `LocalPosixVolume`).
+        // A directory: walk the subtree via the index's per-dir child lists,
+        // starting the count at the directory itself.
         let mut file_count = 0;
-        let mut dir_count = 0;
+        let mut dir_count = 1;
         let mut total_bytes = 0u64;
         let mut pending = vec![inner];
         while let Some(dir) = pending.pop() {

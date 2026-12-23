@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr đã bỏ qua mục này vì một tên mà đích không lưu được.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr đã bỏ qua mục này vì một liên kết mềm hoặc tệp đặc biệt không có nội dung để sao chép.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr đã bỏ qua mục này vì một liên kết mềm bị hỏng.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Mục này đã trở lại như cũ rồi.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Bản gốc không còn nữa, nên Cmdr giữ bản sao này thay vì xóa bản duy nhất còn lại.",
+  "operationLog.skipReason.originalGone": "Bản gốc không còn nữa hoặc đã thay đổi kể từ khi sao chép. Bản sao này có thể là bản duy nhất còn lại, nên Cmdr giữ lại nó.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} không còn nữa hoặc đã thay đổi kể từ khi Cmdr tạo tệp nén này. Tệp nén này có thể chứa bản sao duy nhất, nên Cmdr giữ lại nó.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Mục này bị khóa nên chỉ quản trị viên mới xóa được, vì vậy Cmdr giữ nguyên nó.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Mục này đang được sử dụng, có thể bởi một ứng dụng khác, nên Cmdr giữ nguyên nó.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr không xác định được chính xác vị trí của mục này từ nhật ký thao tác, nên giữ nguyên mục này.",
   "@operationLog.skipReason.unreadablePath": {
@@ -367,6 +383,14 @@
   "operationLog.rollback.partiallyRolledBack": "Đã hoàn tác một phần",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Chưa hoàn tác mục nào",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr đã bỏ qua những gì nó không chắc chắn, nên chưa có gì được hoàn tác. Hoàn tác lần nữa sẽ chạy thêm một lượt và bỏ qua những gì Cmdr vẫn không chắc chắn.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr đã hoàn tác những gì có thể và để nguyên phần còn lại. Hoàn tác phần còn lại sẽ chạy thêm một lượt nữa và bỏ qua những gì Cmdr vẫn không chắc chắn.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

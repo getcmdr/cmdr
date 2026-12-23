@@ -4,6 +4,7 @@
 //! repeated-id race went untested in both backends that carried a copy.
 
 use super::*;
+use cmdr_fs::testing::test_volume_id;
 
 static TABLE: AttemptTable = AttemptTable::new("a test");
 static OTHER: AttemptTable = AttemptTable::new("another test");
@@ -80,7 +81,7 @@ async fn two_dials_of_one_saved_place_leave_one_volume_serving_its_id() {
     );
 
     let serving = crate::file_system::volume::manager::get_volume_manager()
-        .get(&volume_id)
+        .get(volume_id.as_str())
         .expect("the place is registered");
     assert!(Arc::ptr_eq(&serving, &second), "the later install holds the one id");
     assert!(!Arc::ptr_eq(&serving, &first));
@@ -109,15 +110,32 @@ async fn a_dial_whose_place_moved_while_it_was_out_cannot_land() {
     // second saved server beside the moved one.
     let (_cancel, attempt) = TABLE.register_dialing(
         "dial-out-during-move",
-        vec!["moved-while-out".to_string()],
+        vec![test_volume_id("moved-while-out")],
         DialTicket::now(),
     );
 
     let mut moving = start_move().await;
-    moving.moved_away("moved-while-out");
+    moving.moved_away(MovablePlace::Volume(test_volume_id("moved-while-out")));
     drop(moving);
 
     assert!(attempt.land().await.is_none());
+}
+
+/// A share-list mount names no saved place, so a moved SMB server is marked by its own key.
+/// The two kinds never answer for each other, whatever text they carry.
+#[tokio::test]
+async fn a_moved_smb_server_refuses_its_own_mounts_and_no_place_of_that_name() {
+    let set_out = DialTicket::now();
+    let server = MovablePlace::SmbServer {
+        key: "moved-smb-server".to_string(),
+    };
+    let mut moving = start_move().await;
+    moving.moved_away(server.clone());
+    drop(moving);
+
+    assert!(land_since(&[server], set_out).await.is_none());
+    let namesake = MovablePlace::Volume(test_volume_id("moved-smb-server"));
+    assert!(land_since(&[namesake], set_out).await.is_some());
 }
 
 #[tokio::test]
@@ -128,11 +146,14 @@ async fn a_dial_that_read_its_target_before_a_move_cannot_land_however_late_it_f
     // address again. The ticket is taken before the read.
     let set_out = DialTicket::now();
     let mut moving = start_move().await;
-    moving.moved_away("read-before-move");
+    moving.moved_away(MovablePlace::Volume(test_volume_id("read-before-move")));
     drop(moving);
 
-    let (_cancel, attempt) =
-        TABLE.register_dialing("dial-read-before-move", vec!["read-before-move".to_string()], set_out);
+    let (_cancel, attempt) = TABLE.register_dialing(
+        "dial-read-before-move",
+        vec![test_volume_id("read-before-move")],
+        set_out,
+    );
 
     assert!(attempt.land().await.is_none());
 }
@@ -140,12 +161,12 @@ async fn a_dial_that_read_its_target_before_a_move_cannot_land_however_late_it_f
 #[tokio::test]
 async fn a_dial_that_set_out_after_the_move_lands() {
     let mut moving = start_move().await;
-    moving.moved_away("moved-before-dial");
+    moving.moved_away(MovablePlace::Volume(test_volume_id("moved-before-dial")));
     drop(moving);
 
     let (_cancel, attempt) = TABLE.register_dialing(
         "dial-after-move",
-        vec!["moved-before-dial".to_string()],
+        vec![test_volume_id("moved-before-dial")],
         DialTicket::now(),
     );
 
@@ -160,7 +181,7 @@ async fn a_move_waits_for_a_dial_that_is_landing() {
     use futures_util::FutureExt;
 
     let (_cancel, attempt) =
-        TABLE.register_dialing("landing-now", vec!["landing-place".to_string()], DialTicket::now());
+        TABLE.register_dialing("landing-now", vec![test_volume_id("landing-place")], DialTicket::now());
     let landing = attempt.land().await.expect("nothing moved");
 
     assert!(
@@ -173,12 +194,15 @@ async fn a_move_waits_for_a_dial_that_is_landing() {
 
 #[test]
 fn a_move_calls_off_the_dials_to_its_place_and_only_those() {
-    let (to_moved, _guard) =
-        TABLE.register_dialing("dial-to-moved", vec!["calls-off-this".to_string()], DialTicket::now());
+    let (to_moved, _guard) = TABLE.register_dialing(
+        "dial-to-moved",
+        vec![test_volume_id("calls-off-this")],
+        DialTicket::now(),
+    );
     let (elsewhere, _other) =
-        TABLE.register_dialing("dial-elsewhere", vec!["leaves-this".to_string()], DialTicket::now());
+        TABLE.register_dialing("dial-elsewhere", vec![test_volume_id("leaves-this")], DialTicket::now());
 
-    assert_eq!(TABLE.cancel_dials_to("calls-off-this"), 1);
+    assert_eq!(TABLE.cancel_dials_to(&test_volume_id("calls-off-this")), 1);
 
     assert!(to_moved.is_cancelled());
     assert!(!elsewhere.is_cancelled());

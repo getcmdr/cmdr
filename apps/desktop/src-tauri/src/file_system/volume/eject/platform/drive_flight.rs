@@ -20,6 +20,7 @@
 //!    the route `cmdr_fs::volume::windows_eject` picked.
 //! 5. **Answer.** Ejected: the drive leaves through the watcher's own removal signals (the panes
 //!    fall back as on a pulled stick, `volume-unmounted` fires), so nothing here announces it.
+//!    Vetoed: [`DriveSide::holders`] names who holds it first (`holders`' own 1.5 s budget).
 //!    Refused, impossible, or panicked: [`DriveSide::take_back`] re-arms the watches and the
 //!    handles and lifts the pending flags, and every index this flight stopped comes back through
 //!    the gate. Timed out: the answer goes out at once, but the unit STAYS in the ejecting set
@@ -72,6 +73,9 @@ pub(super) trait DriveSide: Send + Sync + 'static {
     fn let_go(&self);
     /// Ask Windows to eject the unit. Blocking, and can take as long as Windows takes.
     fn request(&self) -> RequestAnswer;
+    /// Who holds a volume of the unit, asked once, right after a veto. Bounded
+    /// (`deadlines::HOLDER_BUDGET`): past that it names whoever it got to, or nobody.
+    fn holders(&self) -> HolderScan;
     /// Take back what [`Self::let_go`] let go of. Returns once done.
     fn take_back(&self);
     /// Whether `volume_id` is still listed: the resume's presence check.
@@ -99,7 +103,8 @@ impl FlightEnd {
 }
 
 /// Runs the eject of `unit` (module docs), the clicked volume first. Blocking: up to
-/// `INDEX_STOP_DEADLINE` plus [`REQUEST_DEADLINE`] (`request_deadline` in a test).
+/// `INDEX_STOP_DEADLINE` plus [`REQUEST_DEADLINE`] (`request_deadline` in a test), and
+/// `HOLDER_BUDGET` more after a veto.
 pub(super) fn eject_drive(
     gate: &'static DriveRelease,
     unit: &[String],
@@ -192,12 +197,10 @@ fn settle(volume_ids: &str, answer: RequestAnswer, undo: Undo) -> FlightEnd {
         }
         RequestAnswer::Vetoed { detail } => {
             log::warn!(target: "eject", "Windows refused to eject {volume_ids}, since something holds it: {detail}");
-            undo.run(Err(EjectError::UnmountRefused {
-                // Windows names a device or a module, ❌ never a process Cmdr could word; the
-                // scan that would (the Restart Manager) isn't wired up, so nobody is named.
-                holders: HolderScan::not_scanned(),
-                detail,
-            }))
+            // Asked before the take-back, while the hold is fresh and Cmdr is still off the drive.
+            let holders = undo.side.holders();
+            log::info!(target: "eject", "The refused eject of {volume_ids} is {holders}");
+            undo.run(Err(EjectError::UnmountRefused { holders, detail }))
         }
         RequestAnswer::NeedsRights { detail } => {
             log::warn!(target: "eject", "Windows wants an administrator's rights to eject {volume_ids}: {detail}");

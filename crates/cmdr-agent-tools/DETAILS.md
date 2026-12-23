@@ -162,12 +162,18 @@ is the crate's, so the app's callers read `crate::location::facts::now()` until 
   changed) from its first items by `seq`, one paged `get_operation` per row. They're examples: `itemCount` says how many
   there are, and `operations_get` lists them all. An operation that journaled no items has none of the four. Its times
   and bytes are spoken beside the raw ones, on the host's calendar.
+- **The journal's times are Unix SECONDS**: `startedAt` / `endedAt` in every job answer, and `since` / `until`, so a
+  row's `startedAt` goes straight back in as a filter. The engine's live rows (`OperationRow.startedAt` over IPC) are
+  milliseconds. ❌ Test these with a real date: `1_000` reads as 1970 either way.
 - **`operation_status`** reads three sources per call, in this order: the settled record (just finished), the engine's
   live snapshot (queued, running, paused, or a retained failure), the journal (finished long ago). An id in none, or
   journaled as still running with the engine holding nothing, is `unknown`, ❌ never "running".
   - **Decision: `rollbackState` comes from the journal only**, and reads `pending` until the journal holds the op's
     ending (the writer thread finalizes after the terminal event), `notJournaled` when the journal never recorded it.
-    Why: invariant 9, a verdict from `plan_reversibility` or the journal, never a guess from the event.
+    Why: invariant 9, a verdict from `plan_reversibility` or the journal, never a guess from the event. A
+    `partiallyRolledBack` operation none of whose items came back also says `nothingRolledBack: true`, here and on the
+    rows of `operations_list` and `operations_get` (which carry it always), and `operations_rollback`'s `dryRun` doesn't
+    call the next try "the rest".
   - **The wait.** Subscribe first, read, then `select!` over the signal (bounded by the deadline) and the call's Stop;
     each wake re-reads once. It returns when the op settles, is unknown, is paused, or parks on a question
     (`pendingQuestion`: `conflict`, `sourcesGone`, `lockedSources`, the engine's armed slots), with `waited` only when
@@ -427,7 +433,8 @@ whatever keeps a copy or a move safe lives in the layer, so no tool can run arou
 - **A move that renames carries folders whole, so it's walked** (`Operations::protected_a_move_carries`): the plan
   collects every entry the engine's walk finds (`WriteIntent::carried`, each with its kinds), and `carried_cautions`
   turns them into one caution per source and side, about the item the person named, with the first entry inside and how
-  many more. A start with nobody asked refuses `needsPerson`.
+  many more. A start with nobody asked refuses `needsPerson`. A folder on S3 renames by copying, so its move leaves such
+  entries out, and the question never offers to take them along.
 - **Ground under a place is a caution, not a name** (`holds_under`, `gate::cautions_under`): a source that MOVES holds
   protected ground when it sits above an anchored rule; a folder LANDING (a source folder meeting a folder already at
   the destination, where folders merge: a copy, or an agent's move between two volumes that aren't both local disks,
@@ -660,13 +667,17 @@ question (`refuse_unasked_ground`), `hold_sources` (the sources as planned, for 
   first passes `gate::check_agent_name` (`validate_plain_leaf` plus no `\` and no byte-escape code point:
   `nameNotPlain`), which keeps the gate's path really `folder/name`. Case-only renames and chains/swaps inside one call
   are allowed (the engine's batch executor orders them); a name something else holds is `alreadyExists`, two rows onto
-  one name too. ❌ Never `force`. One row runs `rename_managed_as` (instant, `renamed`), several `start_renames`. The
-  new names ride `WriteIntent::new_names`, so the question lists old and new (`PathWriteItem::new_name`) and the start
-  renames to exactly them. A FOLDER's new name also asks about the ground ABOVE it (`gated`: `cautions_under` on the
-  landing, the anchored rules' `lies_above`): `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the
-  shell runs it, and no rule on the new path alone sees that. It's a `LandsInProtected` caution, so a person's yes
-  covers exactly it and direct mode refuses `needsPerson`. Over-asks for any folder renamed to a name an anchor passes
-  through (`Library`).
+  one name too. ❌ Never `force`. One row whose rename is one call runs `rename_managed_as` (instant, `renamed`).
+  Several rows, or one that copies (`Volume::rename_work`: an object store's folder or big file), run `start_renames`
+  with the answers an agent's move starts with (`transfer::answers_for`), so a rename that runs as a move waits for
+  nobody, merges no folder, refuses one holding credentials (`HoldsProtected`, as the operation's end), and answers
+  `started` with the operation that really runs. A lone copying row re-asks whether its name is taken right before it
+  starts, so it refuses where the one-call rename would. The new names ride `WriteIntent::new_names`, so the question
+  lists old and new (`PathWriteItem::new_name`) and the start renames to exactly them. A FOLDER's new name also asks
+  about the ground ABOVE it (`gated`: `cautions_under` on the landing, the anchored rules' `lies_above`):
+  `~/.config/fsh` renamed to `fish` plants what's in `conf.d` where the shell runs it, and no rule on the new path alone
+  sees that. It's a `LandsInProtected` caution, so a person's yes covers exactly it and direct mode refuses
+  `needsPerson`. Over-asks for any folder renamed to a name an anchor passes through (`Library`).
 - **A compress reads in place and writes one new file.** Sources pass `check_sources`; entries inside a folder are the
   engine's leave-out (`sits_in`), so the archive never carries a `.ssh` or `.env` (counted `protected` in
   `operation_status`' `leftOut`). `destination` is the archive's own path (`.zip` or `.7z`; `format` adds the ending to

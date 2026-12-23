@@ -135,7 +135,7 @@ pub(crate) const ALREADY_ROLLED_BACK: RefusalToken = RefusalToken("alreadyRolled
 /// `alreadyRollingBack`: The operation is being rolled back right now.
 pub(crate) const ALREADY_ROLLING_BACK: RefusalToken = RefusalToken("alreadyRollingBack");
 
-/// `ambiguousName`: A name shown with U+FFFD placeholders matches more than one real name, so the text can't say which is meant.
+/// `ambiguousName`: A name fits more than one item (several search results share it, or it's shown with U+FFFD placeholders), so it can't say which is meant.
 pub(crate) const AMBIGUOUS_NAME: RefusalToken = RefusalToken("ambiguousName");
 
 /// `busy`: An eject was refused because the volume is in use.
@@ -167,6 +167,9 @@ pub(crate) const DEVICE_DISCONNECT_REFUSED: RefusalToken = RefusalToken("deviceD
 
 /// `different_container`: `unlock`: the password prompt that's up asks about another archive than the one named.
 pub(crate) const DIFFERENT_CONTAINER: RefusalToken = RefusalToken("different_container");
+
+/// `directConnectionOff`: A person switched Cmdr's direct SMB connections off, for this share or for all of them, and only a person can connect it directly.
+pub(crate) const DIRECT_CONNECTION_OFF: RefusalToken = RefusalToken("directConnectionOff");
 
 /// `directModeOff`: An outside client needs direct mode for this tool.
 pub(crate) const DIRECT_MODE_OFF: RefusalToken = RefusalToken("directModeOff");
@@ -305,6 +308,9 @@ pub(crate) const REFUSED_IN_BACKGROUND: RefusalToken = RefusalToken("refusedInBa
 
 /// `remoteNotConnected`: An eject: the remote isn't connected.
 pub(crate) const REMOTE_NOT_CONNECTED: RefusalToken = RefusalToken("remoteNotConnected");
+
+/// `rowsUnsettled`: The pane's rows wouldn't hold still (a folder that keeps changing, a re-sort, or a load that outlasted the call), so nobody can say which files its row numbers mean. Read `cmdr://state` and ask again.
+pub(crate) const ROWS_UNSETTLED: RefusalToken = RefusalToken("rowsUnsettled");
 
 /// `scopeSpansVolumes`: A `search` scope names paths on more than one volume (`volumeIds`); a search covers one drive at a time.
 pub(crate) const SCOPE_SPANS_VOLUMES: RefusalToken = RefusalToken("scopeSpansVolumes");
@@ -489,6 +495,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     DEVICE_DISCONNECT_REFUSED,
     DIALOG_OPEN,
     DIFFERENT_CONTAINER,
+    DIRECT_CONNECTION_OFF,
     DIRECT_MODE_OFF,
     EMPTY_ARCHIVE,
     ENCRYPTED,
@@ -563,6 +570,7 @@ pub(crate) const ALL: &[RefusalToken] = &[
     REFUSED_IN_BACKGROUND,
     REMOTE_NOT_CONNECTED,
     RESTORE_UNCHECKED,
+    ROWS_UNSETTLED,
     SCOPE_SPANS_VOLUMES,
     SELECTION,
     SET_BY_THEME,

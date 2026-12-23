@@ -17,6 +17,9 @@ import { VIRTUAL_GIT_CATEGORIES } from '../../git/path-detection'
 import { RESTIC_VIEW_FOLDER_NAME } from '../../restic/path-detection'
 import type { VolumeKind } from '../volume/volume-capabilities'
 import { lastName } from '#lib/path/grammar.js'
+import { announceRowsStillSettling } from '../file-operations/operation-start-gate'
+import type { PaneRowState } from './pane-row-state'
+import { applyOnceRowsHold } from './settled-rows'
 
 /** The icon-id prefixes the backend reserves for view rows (`FileIcon.svelte` draws them). */
 const VIEW_ROW_ICON_PREFIXES = ['restic:', 'git:'] as const
@@ -59,6 +62,16 @@ export interface OverlayRowLookup {
   hasParent: boolean
 }
 
+/** Backend rows named like an overlay's, real folders included. Asks nothing in a pane inside a view. */
+async function findCandidateRows(lookup: OverlayRowLookup): Promise<Partial<Record<string, number>>> {
+  if (NO_OVERLAY_KINDS.has(lookup.paneKind) || lookup.listingId === '') return {}
+  return findFileIndices(
+    lookup.listingId,
+    overlayRowCandidates(lookup.panePath, lookup.gitPortalOn),
+    lookup.includeHidden,
+  )
+}
+
 /**
  * The PANE indices (past `..`) of the listing's overlay rows. One name lookup in
  * an ordinary folder, plus one row read per candidate found; nothing at all in a
@@ -66,14 +79,10 @@ export interface OverlayRowLookup {
  */
 export async function findOverlayRowIndices(lookup: OverlayRowLookup): Promise<Set<number>> {
   const found = new Set<number>()
-  if (NO_OVERLAY_KINDS.has(lookup.paneKind) || lookup.listingId === '') return found
-  const byName = await findFileIndices(
-    lookup.listingId,
-    overlayRowCandidates(lookup.panePath, lookup.gitPortalOn),
-    lookup.includeHidden,
-  )
+  const byName = await findCandidateRows(lookup)
   const offset = lookup.hasParent ? 1 : 0
   for (const index of Object.values(byName)) {
+    if (index === undefined) continue
     const entry = await getFileAt(lookup.listingId, index, lookup.includeHidden)
     if (entry && isOverlayRow(entry, lookup.paneKind)) found.add(index + offset)
   }
@@ -81,15 +90,37 @@ export async function findOverlayRowIndices(lookup: OverlayRowLookup): Promise<S
 }
 
 /**
- * `findOverlayRowIndices` for a pane's select-all, reading the live portal toggle.
- * A lookup that throws (the listing went away mid-call) skips nothing: the
- * backend refuses a batch that straddles a view anyway, so this only loses the
- * convenience, never safety.
+ * Runs a select-all or an invert with the PANE indices it leaves out, in the turn those were
+ * checked against the rows on screen (`settled-rows.ts`): one row off, and it leaves out a real
+ * file and picks the view. Answers `false`, with nothing applied and the person told, when a
+ * folder holding such a row never held still, and silently when the pane moved to another folder.
+ * With a `deadline` (a tool's), nothing is applied after it.
+ *
+ * A folder without one needs no check, so ⌘A there stays one lookup. A lookup that throws (the
+ * listing went away mid-call) skips nothing: the backend refuses a batch that straddles a view
+ * anyway, so this only loses the convenience, never safety.
  */
-export async function overlayRowsToSkip(lookup: Omit<OverlayRowLookup, 'gitPortalOn'>): Promise<Set<number>> {
+export async function applyBesideOverlayRows(
+  rowState: Pick<PaneRowState, 'capture' | 'matches' | 'unsettledBy' | 'whenReady'>,
+  where: Omit<OverlayRowLookup, 'gitPortalOn'>,
+  apply: (skip: Set<number>) => void,
+  deadline?: number,
+): Promise<boolean> {
+  const lookup = { ...where, gitPortalOn: getShowVirtualGitPortal() }
+  const stillShown = () => rowState.capture().listingId === where.listingId
   try {
-    return await findOverlayRowIndices({ ...lookup, gitPortalOn: getShowVirtualGitPortal() })
+    // By name alone: whether the row is a view's is itself read by row number, so it waits for the check.
+    if (Object.keys(await findCandidateRows(lookup)).length > 0) {
+      const write = { read: () => findOverlayRowIndices(lookup), apply, isWanted: stillShown }
+      const outcome = await applyOnceRowsHold(rowState, write, deadline)
+      if (outcome === 'applied') return true
+      if (outcome === 'keptChanging') announceRowsStillSettling(undefined, rowState.unsettledBy())
+      return false
+    }
   } catch {
-    return new Set()
+    // Nothing to leave out: see above.
   }
+  if (!stillShown() || (deadline !== undefined && Date.now() > deadline)) return false
+  apply(new Set())
+  return true
 }

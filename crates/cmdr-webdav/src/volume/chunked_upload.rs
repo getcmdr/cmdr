@@ -6,8 +6,8 @@
 //! Each chunk is one of `writes.rs`'s streaming `PUT`s over a window of the
 //! one source stream, so the size guard, the read-ahead, progress, and cancel
 //! hold per chunk exactly as they do for a whole file. A source of unknown
-//! length always goes this way, chunk after chunk until it ends, so a proxy's
-//! cap on one request can't stop a big one. ❗ The target sees no
+//! length that isn't small (`read_ahead.rs`) always goes this way, chunk after
+//! chunk until it ends, so a proxy's cap on one request can't stop a big one. ❗ The target sees no
 //! byte until the assembling `MOVE`, and every failure before it leaves the
 //! target untouched and DELETEs the uploads collection (which cancels a v2
 //! upload's backend write too).
@@ -17,21 +17,29 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::pluralize::pluralize_grouped;
 use cmdr_fs::volume::{ScanStop, StreamLength, StreamWritten, VolumeError, VolumeReadStream};
 use log::debug;
 use reqwest::Method;
 
 use super::WebdavVolume;
-use super::unknown_length::OnSent;
+use super::mapping::href_name;
+use super::unknown_length::{LengthNeeded, OnSent};
 use super::writes::{PutFailure, UploadDates, size_mismatch};
 use crate::chunking::{ChunkedUploads, chunks, open_ended_chunks};
 use crate::errors::{Attempted, map_transport_error};
-use crate::transport::{MUTATION_BUDGET, WebdavClient, method};
+use crate::transport::{Depth, MUTATION_BUDGET, PropfindOutcome, WebdavClient, method};
 
 /// The header naming the whole file's length on every chunk request, so v2
 /// checks the account's quota up front (a 507 on the first chunk) rather than
 /// at the assembling `MOVE`.
 const OC_TOTAL_LENGTH: &str = "OC-Total-Length";
+
+/// The number of an upload's first chunk.
+const FIRST_CHUNK: u32 = 1;
+
+/// The most the listing of an uploads collection holding one chunk may take up.
+const MAX_CHUNK_LISTING: usize = 64 * 1024;
 
 /// The slowest assembly the `MOVE`'s budget allows for, in bytes per second.
 /// Assembling copies every chunk into the file, so a big file on a slow disk
@@ -62,6 +70,9 @@ impl WebdavVolume {
     /// Uploads `stream` to `target` through `uploads`: exactly `length` bytes of
     /// it when that's known, to its end when it isn't. Returns what
     /// `put_streaming` does, and like it removes whatever a failure left behind.
+    ///
+    /// ❗ An upload with no chunk in it has nothing to assemble, so ❌ never for an
+    /// empty source: `put_streaming`'s read-ahead finds one out.
     #[allow(
         clippy::too_many_arguments,
         reason = "put_streaming's arguments, plus where and which dates"
@@ -77,14 +88,6 @@ impl WebdavVolume {
         on_sent: OnSent<'_>,
     ) -> Result<StreamWritten, VolumeError> {
         let source = SharedSource::new(stream);
-        // An upload with no chunk in it has nothing to assemble, so an empty
-        // source is the plain empty `PUT` its length now says it is.
-        if length == StreamLength::Unknown && !self.ticking(source.has_more(), 0, on_sent).await?? {
-            let nothing = Box::new(source.window(0));
-            return self
-                .put_whole(client, target, StreamLength::Known(0), nothing, dates, on_sent)
-                .await;
-        }
         let id = format!("cmdr-{}", uuid::Uuid::new_v4().simple());
         #[cfg(test)]
         STARTED
@@ -211,6 +214,11 @@ impl WebdavVolume {
                     // the server is fine with every file short of that.
                     return Err(PutFailure::Refused(VolumeError::LengthRequired(target.to_string())));
                 }
+                if number == FIRST_CHUNK + 1 {
+                    self.confirm_first_chunk(client, uploads, id, target, sent, on_sent)
+                        .await
+                        .map_err(PutFailure::Refused)?;
+                }
             }
             let request = with_total(
                 client
@@ -230,6 +238,46 @@ impl WebdavVolume {
                 .sent;
         }
         Ok(sent)
+    }
+
+    /// Asks the server how long the first chunk of upload `id` is, after a 2xx to
+    /// the `sent` bytes of it that named no length: a hand-off that loses contents
+    /// then costs one chunk, ❌ not the whole file. `Err` only for another length.
+    ///
+    /// ❗ No length to read isn't a verdict, whatever the reason: the upload carries
+    /// on, and [`Self::confirm_stored`] decides at the end. It has to look then
+    /// anyway, since a later chunk can be cut short too.
+    async fn confirm_first_chunk(
+        &self,
+        client: &WebdavClient,
+        uploads: &ChunkedUploads,
+        id: &str,
+        target: &str,
+        sent: u64,
+        on_sent: OnSent<'_>,
+    ) -> Result<(), VolumeError> {
+        match self
+            .ticking(first_chunk_length(client, uploads, id), sent, on_sent)
+            .await?
+        {
+            Some(stored) if stored != sent => {
+                log::warn!(
+                    target: "volume",
+                    "WebdavVolume::write_from_stream: {target}: the first chunk was {sent}, and the server lists {stored}",
+                    sent = pluralize_grouped(sent, "byte"),
+                    stored = pluralize_grouped(stored, "byte"),
+                    target = LogPrivate::file_path(&target)
+                );
+                Err(self.length_required(target, LengthNeeded::StoredOtherwise))
+            }
+            Some(_) => Ok(()),
+            None => {
+                debug!(
+                    "WebdavVolume: no length to read for the first chunk of upload {id}, so the assembled file decides"
+                );
+                Ok(())
+            }
+        }
     }
 
     /// DELETEs upload `id`'s collection, chunks and all, saying nothing if
@@ -268,6 +316,23 @@ impl WebdavVolume {
             Err(_) => Abandoned::Refused,
         }
     }
+}
+
+/// How long the server says the first chunk of upload `id` is, if it says.
+///
+/// ❗ The COLLECTION is listed, ❌ not the chunk asked for by name: with chunking
+/// v2 on S3 a chunk is only in that listing, named by its number (`1`, sent as
+/// `00001`), and a `Depth: 0` on either name is a 404. `DETAILS.md` § "Chunked
+/// uploads (Nextcloud)".
+pub(super) async fn first_chunk_length(client: &WebdavClient, uploads: &ChunkedUploads, id: &str) -> Option<u64> {
+    let listing = client.propfind_within(uploads.session(id), Depth::One, MAX_CHUNK_LISTING);
+    let Ok(PropfindOutcome::Entries(entries)) = listing.await else {
+        return None;
+    };
+    entries
+        .iter()
+        .find(|entry| !entry.is_collection && href_name(&entry.href).parse() == Ok(FIRST_CHUNK))
+        .and_then(|entry| entry.size)
 }
 
 /// What one abandoning DELETE got back.

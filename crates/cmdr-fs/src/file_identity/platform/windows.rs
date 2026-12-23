@@ -63,6 +63,18 @@ pub(crate) fn file_id_of_open(file: &std::fs::File) -> Option<FileId> {
     }
 }
 
+/// The volume serial of the ids on an open handle's volume, the same one [`file_id_of_open`]
+/// pairs with a node (❗ not [`device_at`]'s key), whether or not the handle's own id is usable.
+pub(crate) fn device_of_open(file: &std::fs::File) -> Option<DeviceId> {
+    let handle: HANDLE = file.as_raw_handle();
+    let serial = match id_info(handle) {
+        Ok(info) => info.VolumeSerialNumber,
+        Err(code) if refuses_the_class(code) => u64::from(file_index(handle)?.dwVolumeSerialNumber),
+        Err(_) => return None,
+    };
+    Some(DeviceId::from_raw(serial))
+}
+
 /// The volume a path's node lives on, links followed: its mount manager GUID
 /// (`\\?\Volume{…}\`, `GetFinalPathNameByHandleW` with `VOLUME_NAME_GUID`), or for a file on
 /// a share, the share (`\\?\UNC\server\share`, compared without case). `None` for anything
@@ -143,11 +155,12 @@ fn open_for_id(path: &Path, follow: Follow) -> std::io::Result<std::fs::File> {
         Follow::Links => FILE_FLAG_BACKUP_SEMANTICS,
         Follow::NotLinks => FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT,
     };
-    OpenOptions::new()
+    let mut options = OpenOptions::new();
+    options
         .access_mode(FILE_READ_ATTRIBUTES)
         .share_mode(FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE)
-        .custom_flags(flags)
-        .open(path)
+        .custom_flags(flags);
+    crate::disk::open_with(&options, path)
 }
 
 /// `FileIdInfo`'s answer, or `Err` with the Win32 code when the call failed.
@@ -188,10 +201,9 @@ fn refuses_the_class(code: Option<i32>) -> bool {
     )
 }
 
-/// An id that names one node, or `None` for a zero or all-ones one.
+/// An id that names one node, or `None` for a zero or all-ones one ([`FileId::from_listing`]).
 fn usable(volume: u64, node: u128) -> Option<FileId> {
-    let all_ones = node == u128::MAX || node == u128::from(u64::MAX);
-    (node != 0 && !all_ones).then(|| FileId::from_parts(DeviceId::from_raw(volume), node))
+    FileId::from_listing(DeviceId::from_raw(volume), node)
 }
 
 pub(crate) fn device_of(_metadata: &Metadata) -> Option<DeviceId> {
@@ -211,8 +223,8 @@ pub(crate) fn link_count(_metadata: &Metadata) -> Option<u64> {
 pub(crate) fn read_node(path: &Path, follow: Follow) -> std::io::Result<super::super::NodeParts> {
     let Ok(file) = open_for_id(path, follow) else {
         let metadata = match follow {
-            Follow::Links => std::fs::metadata(path)?,
-            Follow::NotLinks => std::fs::symlink_metadata(path)?,
+            Follow::Links => crate::disk::metadata(path)?,
+            Follow::NotLinks => crate::disk::symlink_metadata(path)?,
         };
         return Ok((metadata, None, None));
     };

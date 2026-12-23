@@ -258,6 +258,39 @@ describe('mcp-refresh listener (round-trip)', () => {
     })
   })
 
+  it('answers a state flush the pane could not vouch for with an error', async () => {
+    const dispatch = vi.fn(() => Promise.resolve()) as unknown as CommandDispatch
+    const syncPaneStateToMcp = vi.fn(() => Promise.resolve(false))
+    const handlers = await setupWithHandlers(dispatch, { syncPaneStateToMcp })
+
+    getHandler(handlers, 'mcp-sync-state')({ payload: { pane: 'left', requestId: 'req-10' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith(
+      'mcp-response',
+      expect.objectContaining({ requestId: 'req-10', ok: false, refusal: 'rowsUnsettled' }),
+    )
+  })
+
+  it.each([
+    ['mcp-select', { pane: 'left', start: 0, count: 1, mode: 'replace' }],
+    ['mcp-select-names', { pane: 'left', names: ['a.txt'], mode: 'replace' }],
+    ['mcp-move-cursor', { pane: 'left', to: 'a.txt' }],
+  ])('%s answers a pane that never settled with its token', async (event, payload) => {
+    const dispatch = vi.fn(() => Promise.reject(new TypedRefusal('rowsUnsettled', 'It kept changing.')))
+    const handlers = await setupWithHandlers(dispatch, { setFocusedPane: vi.fn() })
+
+    getHandler(handlers, event)({ payload: { ...payload, requestId: 'req-11' } })
+    await flushAsyncWork()
+
+    expect(emit).toHaveBeenCalledExactlyOnceWith('mcp-response', {
+      requestId: 'req-11',
+      ok: false,
+      error: 'It kept changing.',
+      refusal: 'rowsUnsettled',
+    })
+  })
+
   it('forwards a dispatch failure as the mcp-response error', async () => {
     const dispatch = vi.fn(() =>
       Promise.reject(new Error('Refresh timed out — the volume may be unresponsive')),
@@ -616,7 +649,7 @@ describe('mcp-nav-to-path listener', () => {
   })
 
   const setFocusedPaneMock = vi.fn()
-  const syncPaneStateToMcpMock = vi.fn(() => Promise.resolve())
+  const syncPaneStateToMcpMock = vi.fn(() => Promise.resolve(true))
 
   async function setupWithExplorer(navigate: () => NavigateResult): Promise<Map<string, TauriEventHandler>> {
     setFocusedPaneMock.mockClear()
@@ -861,7 +894,7 @@ describe('mcp-nav-to-path landing outcomes (the volume-switch arm)', () => {
         return { status: 'started', settled }
       }),
       setFocusedPane: vi.fn(),
-      syncPaneStateToMcp: vi.fn(() => Promise.resolve()),
+      syncPaneStateToMcp: vi.fn(() => Promise.resolve(true)),
       getPaneLocation: () => ({ volumeId: pane.volumeId, volumePath: '/', path: pane.path }),
       getPaneListingId: () => pane.listingId,
       isPaneLoading: () => pane.loading,

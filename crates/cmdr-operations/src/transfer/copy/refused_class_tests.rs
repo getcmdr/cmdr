@@ -11,10 +11,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::validation::{NameRules, NameTier};
-
 use super::single_item::copy_single_item;
 use crate::conflict::ApplyToAll;
+use crate::fat_on_linux_test_support::fat_on_linux;
 use crate::ledger::CopyTransaction;
 use crate::scan_source_tracker::FileVerdict;
 use crate::state::WriteOperationState;
@@ -24,15 +23,6 @@ use crate::transfer_tree::TreeLeaf;
 use crate::types::{
     ConflictResolution, RefusedNameReason, WriteOperationConfig, WriteOperationError, WriteOperationType,
 };
-
-/// A Linux host's vfat stick: the characters and a trailing period refused.
-fn fat_on_linux() -> NameRules {
-    NameRules {
-        windows_characters: NameTier::Refuse,
-        reserved_names: NameTier::Warn,
-        ..NameRules::windows_format()
-    }
-}
 
 struct Copied {
     result: Result<FileVerdict, WriteOperationError>,
@@ -119,13 +109,21 @@ fn a_trailing_period_is_asked_about_and_never_overwrites_its_sibling() {
 
 #[test]
 fn a_stop_ends_the_copy_with_the_refusal() {
+    // A Windows disk holds no `a:b` to copy (the `:` names a stream of a file `a`), so the
+    // refused name there is the trailing period, really on the disk through the `\\?\`
+    // spelling, where a plain path would strip it.
+    let refused = if cfg!(windows) { "a." } else { "a:b" };
     let tmp = tempfile::tempdir().unwrap();
-    let source = tmp.path().join("a:b");
+    let root = crate::testing::app_path_of(tmp.path())
+        .to_native()
+        .expect("a scratch dir has a native spelling");
+    let source = root.join(refused);
     fs::write(&source, b"incoming").unwrap();
-    let dest = tmp.path().join("dst");
+    assert_eq!(names_in(&root), [refused], "the source really has the refused name");
+    let dest = root.join("dst");
     fs::create_dir_all(&dest).unwrap();
 
-    let copied = copy_under_fat_rules(&source, &dest, "a:b", ConflictResolution::Rename);
+    let copied = copy_under_fat_rules(&source, &dest, refused, ConflictResolution::Rename);
 
     assert!(
         matches!(copied.result, Err(WriteOperationError::InvalidName { .. })),

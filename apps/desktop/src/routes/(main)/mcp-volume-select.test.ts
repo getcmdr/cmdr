@@ -40,7 +40,7 @@ function fakeExplorer(start: FakePane, onSelect: (pane: FakePane) => VolumeSelec
     isPaneStalled: () => pane.stalled ?? false,
     syncPaneStateToMcp: vi.fn(() => {
       calls.push('sync')
-      return Promise.resolve()
+      return Promise.resolve(true)
     }),
   }
   vi.mocked(emit).mockImplementation(() => {

@@ -86,7 +86,7 @@ fn scratch(label: &str) -> (TestDir, String) {
     write_file(&dir.join("a.txt"), 3);
     write_file(&dir.join("b.txt"), 1_000);
     crate::file_system::volume::manager::get_volume_manager().register(
-        VOLUME_ID,
+        &cmdr_fs::testing::test_volume_id(VOLUME_ID),
         std::sync::Arc::new(cmdr_local::LocalVolume::local_folder(
             "Golden folder",
             &*dir,

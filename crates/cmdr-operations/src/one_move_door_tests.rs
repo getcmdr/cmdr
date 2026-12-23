@@ -695,8 +695,11 @@ async fn a_boot_disk_move_waits_behind_a_copy_but_a_delete_does_not() {
         "the move waits behind the copy"
     );
 
-    engine.cancel_write_operation(&OperationId::from_wire(copying.operation_id), false);
+    // The waiting move first: once the copy lets the lane go, the move could start and make
+    // `elsewhere` again after the fixture's folder is removed.
     engine.cancel_write_operation(&OperationId::from_wire(moving.operation_id), false);
+    engine.cancel_write_operation(&OperationId::from_wire(copying.operation_id), false);
+    settled(&copy_trace).await;
 }
 
 /// A source the volume can't tell about (a folder it may not enter) is `Unknown`, not gone:

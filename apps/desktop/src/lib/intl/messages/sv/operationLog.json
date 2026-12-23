@@ -225,6 +225,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr hoppade över det här på grund av ett namn som målet inte kan lagra.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr hoppade över det här på grund av en symbolisk länk eller en specialfil utan innehåll att kopiera.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr hoppade över det här på grund av en trasig symbolisk länk.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Det här var redan som det var förut.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -233,9 +245,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Originalet är borta, så Cmdr behöll den här kopian i stället för att radera den enda som finns kvar.",
+  "operationLog.skipReason.originalGone": "Originalet är borta eller har ändrats sedan kopieringen. Den här kopian kan vara den enda som finns kvar, så Cmdr behöll den.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "{path} är borta eller har ändrats sedan Cmdr skapade arkivet. Det här arkivet kan innehålla den enda kopian, så Cmdr behöll det.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -252,6 +264,10 @@
   "operationLog.skipReason.locked": "Det här är låst så att bara en administratör kan radera det, så Cmdr lät det vara.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Det här användes, kanske av en annan app, så Cmdr lät det vara.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr kunde inte se i åtgärdsloggen exakt var det här objektet ligger, så Cmdr lät det vara.",
   "@operationLog.skipReason.unreadablePath": {
@@ -369,6 +385,14 @@
   "operationLog.rollback.partiallyRolledBack": "Delvis ångrad",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Inget ångrat",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr hoppade över allt som var osäkert, så inget har ångrats. Att ångra igen går igenom åtgärden en gång till och hoppar över allt som fortfarande är osäkert.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr ångrade det som gick och lät resten ligga kvar. Att ångra resten går igenom åtgärden en gång till och hoppar över allt som fortfarande är osäkert.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

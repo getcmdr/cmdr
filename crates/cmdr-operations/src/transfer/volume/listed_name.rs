@@ -5,7 +5,7 @@
 //! `DETAILS.md` § "Listed names are untrusted".
 
 use cmdr_fs::app_path::{
-    AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic, PathFlavor, PathKind, is_escape, unescape_bytes,
+    AppName, AppPath, AppPathBuf, ListedFolder, Namer, PathArithmetic, PathFlavor, PathKind, is_escape, unescape_bytes,
 };
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{NotAChildName, VolumeError};
@@ -42,14 +42,26 @@ impl<'a> ListedName<'a> {
 
     /// The last name of an app path a driver hands in (a top-level
     /// destination), in the app's spelling: one plain name on every host, so a
-    /// POSIX server's `a\b.txt` stays one (#1457). Its listed text is the native
-    /// name it spells, `None` for one that isn't UTF-8, as a
-    /// `std::path` name read it.
+    /// POSIX server's `a\b.txt` stays one (#1457). Its listed text is its app
+    /// spelling, as a row's is, `None` for a name that isn't Unicode text, as a
+    /// `std::path` name had none.
     pub(super) fn app(app: &'a AppName) -> Self {
         Self {
-            text: app.native_text(),
+            text: app.native_text().map(|_| app.wire()),
             app: Cow::Borrowed(app),
         }
+    }
+
+    /// This name as a volume naming things in `namer`'s units spells it
+    /// (`AppName::respelled_for`): what a destination is asked about and lands. A name with
+    /// no text in that alphabet stays as listed, for the destination to refuse.
+    pub(super) fn respelled_for(&self, namer: Namer) -> ListedName<'_> {
+        let app = self.app.respelled_for(namer);
+        let text = self.text.as_deref().map(|listed| match &app {
+            Cow::Borrowed(_) => Cow::Borrowed(listed),
+            Cow::Owned(respelled) => Cow::Owned(respelled.wire().into_owned()),
+        });
+        ListedName { text, app }
     }
 
     /// `dir/<name>`, the typed join, for a caller that names the place the

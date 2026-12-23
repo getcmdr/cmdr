@@ -41,7 +41,7 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   unfollowed, `crates/cmdr-local/DETAILS.md` § "Following a link"); per-item failures map to `None` so a virtual MTP/SMB
   path on the pasteboard can't poison the batch. The pure `stat_paths_kinds_blocking` helper is reused by
   `clipboard.rs::read_clipboard_files`. `drag.rs`: native drag, self-drag overlay (see "Drag session locality" below).
-  `e2e_support.rs`: feature-gated E2E/debug commands. `path_checks.rs` holds the path limits and the existence probes: `path_exists` means these exact bytes; its twin `destination_exists` (the transfer and compress dialogs) also counts a name the volume holds in another Unicode spelling (`cmdr_operations::held_in_another_spelling`, one parent listing only after an exact miss of a non-ASCII name on a byte-exact volume), because the write lands on that entry. Both run detached (`deadline::timeout_detached_typed`) and are session-aware: a remote volume whose session
+  `e2e_support.rs`: feature-gated E2E/debug commands. `path_checks.rs` holds the path limits and the existence probes: `path_exists` means these exact bytes; its twin `destination_exists` (the transfer and compress dialogs) also counts a name the volume holds in another Unicode spelling (`cmdr_operations::held_in_another_spelling`, one parent listing only after an exact miss of a non-ASCII name on a byte-exact volume), because the write lands on that entry. `free_archive_path` asks the same of `w.zip`, `w (1).zip`, … for the name the Compress dialog suggests (`cmdr_fs::numbered_names`), 100 at most, all within one 10 s deadline. All run detached (`deadline::timeout_detached_typed`) and are session-aware: a remote volume whose session
   drops returns an immediate `false`, so it re-checks `connection_state()` and reports `timedOut: true` unless the
   session is still live, and a transient blip can't evict the user from a network folder. An id nothing registered but
   something still names answers `timedOut: true` too, never a confident `false`: a phone its device provider lists but
@@ -57,7 +57,8 @@ Per-file function inventory and decision rationale. `CLAUDE.md` holds the must-k
   (statfs-based, no volume enumeration), `resolve_location`. The latter two share one `resolve_path_to_volume` body
   (protocol dispatch for `mtp://` / `smb://` plus the local `statfs` branch), so a virtual path resolves the same way
   for both; `resolve_path_volume` returns the `VolumeInfo`, `resolve_location` maps it to a `Location` (`volume_id` +
-  the input path). `resolve_location` is the canonical path→volume resolver for navigation edges: the `Location` type
+  the input path, a `~/…` one made absolute: a pane checks its path against its volume's root as text, and `~/…` is
+  under no root). `resolve_location` is the canonical path→volume resolver for navigation edges: the `Location` type
   lives in `crate::location` (shared across all three platform backends) and is the specta-export vehicle that lands
   `Location` + `ResolveLocationResult` in `bindings.ts`. The frontend wraps it as `resolveLocation`
   (`#lib/tauri-commands/storage.ts`, with the outer FE timeout layer) and
@@ -727,6 +728,39 @@ target asks is whether a `file://` URL built from the path opens in ANOTHER app,
 ❌ Don't key this on `supports_local_fs_access()`: direct SMB answers `false` there while handing out perfectly openable
 `/Volumes/…` paths, and promise-only drags are rejected by every target except Finder. The mistake looks like "drag to
 Mail or a browser silently does nothing" while a Finder drop keeps working.
+
+## What a dispatch costs the main thread
+
+An async command's body runs on a worker, but its dispatch runs on the main thread, whose stack is 1 MB on Windows (8 MB
+on macOS and Linux, which hides a deep one). Two things decide the cost, and an unoptimized Windows build overflowed on
+a rename over both (#2168; main-thread frames read in gdb on a Linux build with `opt-level = 0` and no debug assertions,
+2026-12-22):
+
+- **The dispatch table: one handler per command** (`ipc.rs`'s `define_command_handlers!`). One `generate_handler![]`
+  over all 640 commands is one function whose unoptimized frame holds a slot for each: 545 KB, paid by every dispatch.
+- **The command's future: 8 KB at most**, held by `ipc_dispatch_stack_tests.rs`. It's built on the main thread and moved
+  by value through about eight frames between Tauri's wrapper and tokio's task cell, so its size counts many times over:
+  `rename_file`'s 20 KB came to about 490 KB. Over the cap, box the part that makes it big: the `cmdr_fs::deadline`
+  helpers and `reply_within` box the work they're handed (`crates/cmdr-fs/src/deadline/DETAILS.md` § "The work is
+  boxed"), and anything else takes a `Box::pin` where the command awaits it. Ordinary commands don't come near it: the
+  largest is 5.8 KB on macOS and Linux, and 8 of macOS's 661 pass 4 KB (2026-12-23). A future's size differs per OS, and
+  a macOS-only command is measured only by a Mac's `pnpm check` or the macOS CI lane.
+
+The deepest the main thread's stack went over the smoke's flows (list, navigate, copy, rename, delete, menu bar, quit),
+on Linux, before and after both (`[stack]` in `/proc/<pid>/maps`, `e2e-light` at each level, 2026-12-22):
+
+| Build           | Before   | After  |
+| --------------- | -------- | ------ |
+| `opt-level = 3` | 588 KB   | 188 KB |
+| `opt-level = 0` | 1,136 KB | 348 KB |
+
+At level 3 the compiler folds the dispatch table's slots away, and the rename's future alone took the stack past half of
+what Windows has. **To reproduce a Windows overflow on Linux**, start the app under `ulimit -s 1024`: the old
+unoptimized build died on the rename there just as on Windows.
+
+`ipc_dispatch.rs` watches the real thing: after each dispatch on Windows it reads how deep the main thread's stack has
+ever gone (`platform::stack_use`), logs each new depth, and warns past half. The Windows E2E smoke fails past that half
+(`docs/tooling/ci.md` § Windows E2E smoke).
 
 ## IPC deadlines detach, never drop
 

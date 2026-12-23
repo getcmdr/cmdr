@@ -53,11 +53,14 @@ the same road, so a click there never overwrites the tab someone was in.
 
 ## The MSIX
 
-No verb. `desktop4:FileExplorerContextMenus` (and `desktop9`'s classic-menu twin) declare a COM class (`com:SurrogateServer`
-or `com:ExeServer`) that implements `IExplorerCommand`; there's no manifest-only verb for folders, and the package may
-ship no registry keys (`../../../packaging/msix/CLAUDE.md`). A packaged app's own writes to `HKCU\Software\Classes` stay
-in its private hive, where Explorer never looks. The jump list works the same in the package (it belongs to the
-package's AppUserModelID). The COM handler, which would also give Windows 11's top-level menu, is #1800.
+A registry verb can't come from a package: it ships no registry keys (`../../../packaging/msix/CLAUDE.md`), and a packaged
+app's own writes to `HKCU\Software\Classes` stay in its private hive, where Explorer never looks. So the Store build has a
+COM handler in a DLL, declared in the manifest: `crates/cmdr-explorer-command/`. It sits in Windows 11's top-level menu,
+reads in the person's Windows language, and starts one `Cmdr.exe` for the whole selection. The jump list works the same in
+the package (it belongs to the package's AppUserModelID).
+
+The NSIS install could have the same entry from the same DLL. It needs a sparse package that gives the install an identity,
+and Windows only registers a signed one, so that waits for the signing certificate (#1800).
 
 ## The jump list
 
@@ -96,6 +99,20 @@ On an NSIS install (Windows 10 and 11):
    and from a pinned button with Cmdr closed.
 9. Remove one recent from the jump list: it stays gone after the next Go to path jump, and the rest still show.
 10. Switch Cmdr's language: the jump list's heading and tasks follow.
-11. The MSIX dev package: the jump list shows and works; no Explorer verb (expected).
+11. The MSIX dev package: the jump list shows and works.
 12. With recent paths in the jump list, run Settings › Updates & privacy › "Delete all Cmdr data", then quit: the
     taskbar button's jump list (pinned, with Cmdr closed) shows no recent paths and no tasks.
+
+On the MSIX dev package (`../../../packaging/msix/DETAILS.md` § The two identities; restart Explorer once if the item is
+missing right after registering):
+
+13. Windows 11, right-click a folder: "Open in Cmdr" is in the first menu, with Cmdr's icon, in Windows' language. The menu
+    opens as fast as before. The same on an empty spot in a folder, and on a drive (Windows 11 22H2 and later).
+14. Each opens that folder in a new tab and brings Cmdr forward, with Cmdr running and not. Settings › Updates reads the same as in a Cmdr started from the Start menu (so the handler's Cmdr has the package's identity).
+15. Steps 3 and 4 above, from the new item. The tabs come in the selection's order.
+16. Select 200 folders and right-click: the menu opens as fast as for one.
+17. A minute or so after the last click, Task Manager's Details has no `dllhost.exe` whose command line names the class id
+    `2A727818-…`. The package then uninstalls and updates with no "in use" message, and the item is gone after.
+18. Windows 10: the item is in the ordinary menu on a folder and a folder's background, not on a drive.
+19. An empty spot in This PC and in Home (Quick access): if the item is there, a click brings Cmdr forward on whatever it
+    showed.

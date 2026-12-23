@@ -25,19 +25,19 @@
 //! top-level directories from the file-only bulk-skip.
 
 use crate::rt::Instant;
-use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
+use cmdr_fs::app_path::{AppPath, AppPathBuf};
 use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 use std::sync::Mutex;
 
 use super::super::super::event_sinks::OperationEventSink;
-use super::super::super::scan_cache::ScanPreviews;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeModel, TreeOrder, TreeRecorder, from_per_path, sort_sources};
 use super::super::super::types::{
     CancelRollback, VolumeCopyConfig, WriteCancelledEvent, WriteOperationError, WriteOperationPhase,
     WriteOperationType, WriteProgressEvent,
 };
+use super::super::transfer_driver::SourceLeaves;
 use super::super::volume_outage::{OutageAnnounce, OutageEnd, through_outages, wait_while_out};
 use super::folder_metadata::SourceFolderDates;
 use super::link_carry::LinkCarry;
@@ -74,6 +74,9 @@ pub(super) struct SourceHint {
     /// at its end (`Volume::unknown_length_files`), so a conflict's source size
     /// and "overwrite smaller" see an unknown, ❌ never a `0`.
     pub size: Option<u64>,
+    /// What the scan counted for it: every file under a folder. What a skip of
+    /// the whole source credits the bars ([`SourceHint::leaves_of`]).
+    pub leaves: SourceLeaves,
     /// The top-level path's own modification date (Unix seconds), from the
     /// stat the scan already did. What a copied top-level FOLDER is dated with
     /// once its contents land (`folder_metadata.rs`); `None` leaves it the
@@ -81,6 +84,25 @@ pub(super) struct SourceHint {
     pub modified_at: Option<u64>,
     /// Its creation date, from the same stat, for the same folder.
     pub created_at: Option<u64>,
+}
+
+impl SourceHint {
+    /// What skipping the source whole credits the bars, off its hint. A source nobody scanned
+    /// counts as one file of no known size: the skip still has to move the bar.
+    pub(super) fn leaves_of(hint: Option<Self>) -> SourceLeaves {
+        hint.map_or(SourceLeaves::one(0), |hint| hint.leaves)
+    }
+
+    /// What skipping all of `sources` up front credits.
+    pub(super) fn leaves_of_all<'a>(
+        sources: impl IntoIterator<Item = &'a AppPathBuf>,
+        hints: &HashMap<AppPathBuf, Self>,
+    ) -> SourceLeaves {
+        sources
+            .into_iter()
+            .map(|source| Self::leaves_of(hints.get(source).copied()))
+            .fold(SourceLeaves::NONE, SourceLeaves::and)
+    }
 }
 
 /// `sources` in tree order, the order every volume driver starts them in
@@ -120,10 +142,11 @@ pub(super) struct SourceFileFacts {
     /// `open_read_stream_with_hint`, which lets SMB take its one-round-trip
     /// compound read for a file that fits in one READ.
     pub size: Option<u64>,
-    /// The source's modification and creation dates. A FILE's travel on its
-    /// read stream instead; these are what a copied FOLDER gets once its
-    /// contents land (`folder_metadata.rs`).
-    pub folder_dates: SourceFolderDates,
+    /// The source's modification and creation dates, as listed. A copied FOLDER gets
+    /// them once its contents land (`folder_metadata.rs`). A FILE's travel on its read
+    /// stream instead; the journal falls back to this one when no stream told it
+    /// (`PipedFile::or_listed_at`).
+    pub listed_dates: SourceFolderDates,
 }
 
 impl SourceFileFacts {
@@ -132,7 +155,7 @@ impl SourceFileFacts {
     pub(super) fn from_entry(entry: &cmdr_fs::entry::FileEntry) -> Self {
         Self {
             size: entry.size,
-            folder_dates: SourceFolderDates::of_entry(entry),
+            listed_dates: SourceFolderDates::of_entry(entry),
         }
     }
 
@@ -141,7 +164,7 @@ impl SourceFileFacts {
     pub(super) fn from_hint(hint: Option<SourceHint>) -> Self {
         Self {
             size: hint.and_then(|h| h.size),
-            folder_dates: SourceFolderDates {
+            listed_dates: SourceFolderDates {
                 modified_at: hint.and_then(|h| h.modified_at),
                 created_at: hint.and_then(|h| h.created_at),
             },
@@ -218,6 +241,7 @@ pub(super) async fn scan_volume_sources(
     state: &Arc<WriteOperationState>,
     events: &dyn OperationEventSink,
     links: &LinkCarry,
+    staying: &HashSet<AppPathBuf>,
 ) -> Result<VolumePreflight, WriteFailure> {
     // Emit the Scanning-phase progress event up front. The FE keys the dialog
     // stage indicator off `phase`, so this is what flips it from "starting"
@@ -286,6 +310,7 @@ pub(super) async fn scan_volume_sources(
                 SourceHint {
                     is_directory: scan.top_level_is_directory,
                     size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
+                leaves: SourceLeaves::scanned(scan.top_level_is_directory, scan.file_count, scan.total_bytes),
                     modified_at: scan.top_level_modified_at,
                     created_at: scan.top_level_created_at,
                 },
@@ -379,7 +404,7 @@ pub(super) async fn scan_volume_sources(
     // it points at would count (and reserve room for) a tree this copy never writes.
     let to_walk: Vec<AppPathBuf> = source_paths
         .iter()
-        .filter(|path| links.selected_target(path).is_none())
+        .filter(|path| links.selected_target(path).is_none() && !staying.contains(*path))
         .cloned()
         .collect();
     let batch = volume
@@ -406,6 +431,10 @@ pub(super) async fn scan_volume_sources(
 
     for link in links.selected() {
         recorder.file(link, 0);
+    }
+    // A folder the move leaves where it is, unlisted (`folders_that_stay.rs`): its row alone.
+    for folder in source_paths.iter().filter(|path| staying.contains(*path)) {
+        recorder.dir(folder);
     }
     let total_files = batch.aggregate.file_count + links.selected().count();
 
@@ -436,6 +465,7 @@ pub(super) async fn scan_volume_sources(
             SourceHint {
                 is_directory: scan.top_level_is_directory,
                 size: (!scan.top_level_is_directory).then_some(scan.total_bytes),
+                leaves: SourceLeaves::scanned(scan.top_level_is_directory, scan.file_count, scan.total_bytes),
                 modified_at: scan.top_level_modified_at,
                 created_at: scan.top_level_created_at,
             },
@@ -443,6 +473,19 @@ pub(super) async fn scan_volume_sources(
     }
 
     note_carried_links(&mut source_hints, links);
+    for folder in staying {
+        source_hints.insert(
+            folder.clone(),
+            SourceHint {
+                is_directory: true,
+                size: None,
+                // Nothing of it was counted, so skipping it owes the bars nothing.
+                leaves: SourceLeaves::NONE,
+                modified_at: None,
+                created_at: None,
+            },
+        );
+    }
     let unknown_length_files = unsize_unknown_lengths(volume, &mut source_hints).await;
 
     log::debug!(
@@ -501,6 +544,7 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
             SourceHint {
                 is_directory: false,
                 size: Some(0),
+                leaves: SourceLeaves::one(0),
                 modified_at: None,
                 created_at: None,
             },
@@ -508,151 +552,9 @@ fn note_carried_links(source_hints: &mut HashMap<AppPathBuf, SourceHint>, links:
     }
 }
 
-/// Top-level-only source hints for the same-volume move fast path.
-///
-/// Unlike [`VolumePreflight`], this carries no recursive byte total — a
-/// same-volume move is a rename and transfers zero bytes, so there's nothing to
-/// drive a Size bar. We collect ONLY the per-top-level-item `is_directory` /
-/// size hints (for the conflict resolver and `known_directory_paths`), at the
-/// cost of one listing per distinct parent — O(top-level items), never a
-/// subtree walk.
-///
-/// ❗ `is_directory` here means "merges as a directory": a REAL one, ❌ never a
-/// link to one. A rename moves a link as the link, so a link meeting a
-/// same-named folder is a type clash, and a merge that took it for a folder
-/// would list the link's TARGET and rename its children out of a folder the
-/// user never selected (#140).
-pub(super) struct TopLevelMoveHints {
-    pub source_hints: HashMap<AppPathBuf, SourceHint>,
-}
-
-impl TopLevelMoveHints {
-    /// Top-level paths that are directories — same role as
-    /// [`VolumePreflight::known_directory_paths`] (keeps bulk-skip file-only).
-    pub(super) fn known_directory_paths(&self) -> HashSet<AppPathBuf> {
-        self.source_hints
-            .iter()
-            .filter(|&(_path, hint)| hint.is_directory)
-            .map(|(path, _hint)| path.clone())
-            .collect()
-    }
-}
-
-/// Collects top-level `is_directory` / size hints for a same-volume move WITHOUT
-/// walking any subtree — the move is a rename, so a deep walk (which
-/// `scan_for_copy` / `scan_for_copy_batch` do to count bytes) would be pure
-/// waste, and it's exactly the 30–40 s "Verifying before move…" the fast path
-/// exists to kill.
-///
-/// Consumes a cached TransferDialog preview when present, but trusts it only
-/// for FILES: a copy scan answers "does this stream as a folder", and a link to
-/// a folder does, so a preview can't tell a link from a directory. Every source
-/// the preview didn't settle as a file (a directory, or a path it has no row
-/// for) is read from its parent listing, whose `FileEntry` carries both flags.
-/// Sources are grouped by PARENT and each distinct parent is listed ONCE
-/// (`list_directory` is one round-trip per parent: a single pipelined op on
-/// SMB, one parent listing on MTP). Cost is O(distinct parents), never
-/// O(subtree).
-pub(super) async fn top_level_move_hints(
-    state: &Arc<WriteOperationState>,
-    previews: &ScanPreviews,
-    volume: &Arc<dyn Volume>,
-    source_paths: &[AppPathBuf],
-    config: &VolumeCopyConfig,
-) -> Result<TopLevelMoveHints, WriteOperationError> {
-    let mut source_hints = HashMap::with_capacity(source_paths.len());
-    let mut from_listing: Vec<&AppPathBuf> = source_paths.iter().collect();
-    // The preview store keys its scans typed, as the dialog's start held them: each
-    // answer is filed under the source it names, and one this move didn't ask for is
-    // left out.
-    if let Some(cached) = config
-        .preview_id
-        .as_deref()
-        .and_then(|preview_id| previews.take_cached_transfer_scan_at(preview_id, source_paths, config.os_junk_files))
-    {
-        for (typed, scan) in cached.per_path {
-            if !source_paths.contains(&typed) {
-                continue;
-            }
-            if !scan.top_level_is_directory {
-                source_hints.insert(
-                    typed,
-                    SourceHint {
-                        is_directory: false,
-                        size: Some(scan.total_bytes),
-                        modified_at: scan.top_level_modified_at,
-                        created_at: scan.top_level_created_at,
-                    },
-                );
-            }
-        }
-        from_listing.retain(|path| !source_hints.contains_key(*path));
-    }
-
-    // Group what's left by parent and list each parent once, indexing entries
-    // by name for an O(1) per-source lookup. Split by the app path: on Windows
-    // `Path` read a POSIX volume's `/share/a\b.txt` as `b.txt` in `/share/a`,
-    // so the move listed a folder that may not be there (failing the move) or
-    // took the hint of `/share/a/b.txt`, another entry.
-    let mut by_parent: HashMap<AppPathBuf, Vec<(&AppPathBuf, String)>> = HashMap::new();
-    for path in from_listing {
-        // A source with no listed name of its own (a root, a trailing `..`, a name
-        // that isn't UTF-8) gets no hint: the move asks `entry_kind` of it.
-        let (Some(parent), Some(name)) = (path.parent(), path.file_name().and_then(AppName::native_text)) else {
-            continue;
-        };
-        by_parent
-            .entry(parent.to_owned())
-            .or_default()
-            .push((path, name.into_owned()));
-    }
-
-    for (parent, paths) in by_parent {
-        // A listing is safe to run twice, so a dropped share is waited for like
-        // every other transfer step (cmdr-reports#112), and a give-up reads as
-        // the lost connection, the parent as context.
-        let entries = through_outages(state, &[volume], || async {
-            volume
-                .list_directory(&parent, None)
-                .await
-                .map_err(|e| PathedVolumeError::new(PathRole::Source, &parent, e))
-        })
-        .await
-        .map_err(|failure| WriteFailure::from(failure).error)?;
-        let by_name: HashMap<std::borrow::Cow<'_, str>, &cmdr_fs::entry::FileEntry> =
-            entries.iter().map(|e| (e.name.wire(), e)).collect();
-        for (path, name) in paths {
-            let name = name.as_str();
-            // A folder the listing can't vouch for (a Samba share lists a link
-            // as one) gets no hint, so the move asks `entry_kind` of it
-            // (`crate::hidden_links`, #613).
-            if let Some(entry) = by_name
-                .get(name)
-                .filter(|entry| !crate::hidden_links::listed_folder_may_be_a_link(volume.as_ref(), entry))
-            {
-                let is_directory = super::rename_merge::merges_as_a_directory(entry);
-                let size = if is_directory { None } else { entry.size };
-                source_hints.insert(
-                    path.clone(),
-                    SourceHint {
-                        is_directory,
-                        size,
-                        modified_at: entry.modified_at,
-                        created_at: entry.created_at,
-                    },
-                );
-            }
-            // A source missing from its parent listing surfaces later as a
-            // per-source rename error; leave it out of the hint map (the loop
-            // falls back to a trait probe for it).
-        }
-    }
-    Ok(TopLevelMoveHints { source_hints })
-}
-
 /// Whether a top-level source merges as a directory: its hint, or with none,
 /// the volume's own [`EntryKind`] answer. A link to a folder is a LEAF here
-/// either way ([`TopLevelMoveHints`] holds the why), so the fallback is ❌
+/// either way ([`TopLevelMoveHints`](super::move_hints::TopLevelMoveHints) holds the why), so the fallback is ❌
 /// never `Volume::is_directory`: some backends follow the link to answer it.
 pub(super) async fn source_merges_as_a_directory(
     state: &Arc<WriteOperationState>,

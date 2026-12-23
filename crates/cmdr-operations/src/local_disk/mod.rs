@@ -13,6 +13,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use cmdr_fs::metadata::MetadataComparison;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::host::listings::ListingHost;
 use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
@@ -22,12 +23,14 @@ use cmdr_fs::volume::{MutationEvent, Volume, VolumeError};
 /// below.
 pub(crate) mod platform;
 
-pub(crate) use platform::{ASKS_ABOUT_LOCKS, locked_against_removal};
+pub(crate) use platform::{
+    ASKS_ABOUT_LOCKS, HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES, NTFS_KEEPS_NAMES_WIN32_REWRITES, locked_against_removal,
+};
 #[cfg(target_os = "macos")]
 pub(crate) use platform::{BsdFlags, bsd_flags, read_xattr};
 pub(crate) use platform::{
-    WriteProbe, create_dir_with_mode, free_bytes, important_free_bytes, is_locked_item, mode_of, remove_leaf, set_mode,
-    with_mode, write_probe,
+    WriteProbe, change_time, create_dir_with_mode, free_bytes, important_free_bytes, is_locked_item, mode_of,
+    remove_leaf, set_mode, with_mode, write_probe,
 };
 
 /// `rename(2)` that fails with `AlreadyExists` instead of clobbering `destination`
@@ -84,6 +87,20 @@ pub(crate) fn is_mount_point(root: &Path) -> Option<bool> {
     }
 }
 
+/// What two local files wear beyond their bytes (`cmdr_fs::metadata::compare_local_metadata`,
+/// blocking); `Unknown` with no local disk.
+pub(crate) fn compare_metadata(left: &Path, right: &Path, stopped: &dyn Fn() -> bool) -> MetadataComparison {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        cmdr_fs::metadata::compare_local_metadata(left, right, stopped)
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (left, right, stopped);
+        MetadataComparison::Unknown
+    }
+}
+
 /// Whether `path` sits on a network mount.
 pub(crate) fn is_on_network_mount(path: &Path) -> bool {
     #[cfg(not(target_family = "wasm"))]
@@ -106,7 +123,7 @@ pub(crate) fn is_on_network_mount(path: &Path) -> bool {
 pub(crate) fn is_on_own_disk(path: &Path) -> bool {
     #[cfg(not(target_family = "wasm"))]
     {
-        path.canonicalize().is_ok_and(|resolved| {
+        cmdr_fs::disk::canonicalize(path).is_ok_and(|resolved| {
             let probe = cmdr_local::filesystem_kind::probe_mount_for_path(&resolved);
             mount_is_own_disk(probe.source.as_deref(), probe.info.raw_type.as_deref())
         })
@@ -166,6 +183,58 @@ pub(crate) fn keeps_node_identity(path: &Path) -> bool {
         FilesystemKind::Ntfs => platform::NTFS_KEEPS_NODE_IDENTITY,
         _ => false,
     })
+}
+
+/// Refuses the first of `sources` whose folder lists two files under its one name
+/// (`cmdr_local::TwinNames::first_ambiguous`, blocking). Nothing to refuse with no local disk.
+pub(crate) fn first_shared_name(sources: &[PathBuf]) -> Result<(), crate::types::WriteOperationError> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use crate::types::WriteOperationError;
+        match cmdr_local::TwinNames::first_ambiguous(sources) {
+            Ok(None) => Ok(()),
+            Ok(Some(path)) => Err(WriteOperationError::SharesItsName {
+                path: crate::wire_paths::engine_text(path),
+            }),
+            Err((folder, error)) => Err(crate::error_classification::classify_io_error(
+                &error,
+                crate::wire_paths::engine_text(&folder),
+            )),
+        }
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = sources;
+        Ok(())
+    }
+}
+
+/// Refuses the first of `names` that `dir` holds only as a look-alike no lookup reaches
+/// (`cmdr_local::TwinNames::first_out_of_reach`, blocking), as the taken name it is.
+pub(crate) fn first_out_of_reach(
+    dir: &Path,
+    names: &[&str],
+    leaving: &[PathBuf],
+) -> Result<(), crate::types::WriteOperationError> {
+    #[cfg(not(target_family = "wasm"))]
+    {
+        use crate::types::WriteOperationError;
+        match cmdr_local::TwinNames::first_out_of_reach(dir, names, leaving) {
+            Ok(None) => Ok(()),
+            Ok(Some(name)) => Err(WriteOperationError::DestinationExists {
+                path: crate::wire_paths::engine_text(&dir.join(name)), // allowed-std-join: the local disk's own folder
+            }),
+            Err(error) => Err(crate::error_classification::classify_io_error(
+                &error,
+                crate::wire_paths::engine_text(dir),
+            )),
+        }
+    }
+    #[cfg(target_family = "wasm")]
+    {
+        let _ = (dir, names, leaving);
+        Ok(())
+    }
 }
 
 /// Tells the panes about a create on the local disk.

@@ -15,6 +15,8 @@ it, and `.github/workflows/windows-store-package.yml` builds it as a CI artifact
   guard: the MSIX gets the exe from before `tauri bundle` stamped it NSIS, and the tool refuses a stamped exe.
 - **❌ No registry keys in the package**, `Policies` least of all: a packaged app's registry view merges the package's
   keys with the real hive, so a shipped key would mix into what admins set. The tool refuses any hive file.
+- **Explorer's "Open in Cmdr" is a DLL** (`crates/cmdr-explorer-command/`) the tool compiles itself, so no workflow has
+  a step for it. The manifest's class id must be the crate's; the tool and its tests check.
 - **Unsigned on purpose**: the Store signs it, and no certificate is made anywhere. A `-identity dev` package runs
   locally unpacked, registered in Developer Mode (`Add-AppxPackage -Register`); Windows 10 has no `-AllowUnsigned`.
 - An MSIX version is the release's three numbers plus `.0`, so a prerelease can't ship to the Store.

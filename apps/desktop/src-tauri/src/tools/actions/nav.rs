@@ -110,7 +110,7 @@ pub(super) fn resolve_volume_selector(
     volume_name: Option<&str>,
 ) -> Result<SelectableVolume, ToolError> {
     let servers = SelectableVolume {
-        id: "network".to_string(),
+        id: cmdr_fs::volume::network_volume_id().into_unswept(),
         name: crate::volume_listing::SERVERS_VOLUME_NAME.to_string(),
         is_favorite: false,
     };
@@ -511,7 +511,7 @@ pub async fn execute_nav_command_with_params<R: Runtime>(app: &AppHandle<R>, nam
                 let rows: Vec<SelectableVolume> = locations
                     .into_iter()
                     .map(|location| SelectableVolume {
-                        id: location.id,
+                        id: location.id.into_unswept(),
                         name: location.name,
                         is_favorite: location.category == crate::volumes::LocationCategory::Favorite,
                     })

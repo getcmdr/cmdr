@@ -36,14 +36,21 @@ fn a_405_means_already_exists_only_when_taking_a_name() {
         map_status(StatusCode::METHOD_NOT_ALLOWED, PATH, Attempted::Reaching),
         VolumeError::NotSupported
     ));
+    // nginx without MOVE in its `dav_methods`: nothing about the name.
+    assert!(matches!(
+        map_status(StatusCode::METHOD_NOT_ALLOWED, PATH, Attempted::MovingToAFreeName),
+        VolumeError::NotSupported
+    ));
 }
 
 #[test]
 fn a_412_means_already_exists_only_when_taking_a_name() {
-    assert!(matches!(
-        map_status(StatusCode::PRECONDITION_FAILED, PATH, Attempted::TakingAName),
-        VolumeError::AlreadyExists(p) if p == PATH
-    ));
+    for attempted in [Attempted::TakingAName, Attempted::MovingToAFreeName] {
+        assert!(matches!(
+            map_status(StatusCode::PRECONDITION_FAILED, PATH, attempted),
+            VolumeError::AlreadyExists(p) if p == PATH
+        ));
+    }
     assert!(matches!(
         map_status(StatusCode::PRECONDITION_FAILED, PATH, Attempted::Reaching),
         VolumeError::IoError { .. }

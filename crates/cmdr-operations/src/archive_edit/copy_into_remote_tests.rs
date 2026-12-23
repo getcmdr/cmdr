@@ -407,3 +407,84 @@ async fn move_into_whose_source_refuses_the_delete_reports_the_source_not_remove
     assert_eq!(read_entry(&archive, "new.txt").as_deref(), Some(b"fresh".as_slice()));
     assert!(source.exists(app_path!("/new.txt")).await, "the original stays");
 }
+
+/// A link whose target is gone has nothing to pack (#2287): the rest lands, the link is counted,
+/// and a move keeps every original, since the zip doesn't hold all of them.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_broken_link_on_a_remote_source_is_counted_and_keeps_a_moves_originals() {
+    let engine = TestOperations::new();
+    let tmp = tempfile::tempdir().expect("tempdir");
+    let archive = tmp.path().join("a.zip");
+    write_multi_zip(&archive, &[("placeholder.txt", b"x")]);
+    let shared = tmp.path().join("shared");
+    std::fs::create_dir_all(shared.join("d/sub")).expect("mkdir");
+    std::fs::write(shared.join("d/sub/deep.txt"), b"deep").expect("a file");
+    cmdr_fs::testing::symlink("no/such/target", shared.join("d/sub/gone")).expect("a broken link");
+    cmdr_fs::testing::symlink("no/such/target", shared.join("alone")).expect("a broken link");
+    let server: Arc<dyn Volume> = Arc::new(server_with_links::ServerWithLinks {
+        inner: Arc::new(cmdr_local::LocalVolume::local_folder(
+            "Server",
+            shared.clone(),
+            crate::host::testing::pane_order_host(),
+        )),
+    });
+    let source_id = unique_lane_id();
+    engine.volumes().register(&source_id, Arc::clone(&server));
+
+    let events = Arc::new(CollectorEventSink::new());
+    engine
+        .route_archive_copy_into(
+            Arc::clone(&events) as Arc<dyn OperationEventSink>,
+            server,
+            vec![PathBuf::from("/d"), PathBuf::from("/alone")],
+            archive.clone(),
+            unique_lane_id(),
+            ConflictResolution::Overwrite,
+            0,
+            true, // is_move
+            None,
+            None,
+        )
+        .await
+        .expect("start remote-source move-into");
+
+    wait_until_async(Duration::from_secs(5), "a terminal event (complete or error)", || {
+        !events.complete.lock_ignore_poison().is_empty() || !events.errors.lock_ignore_poison().is_empty()
+    })
+    .await;
+    let complete = events.complete.lock_ignore_poison();
+    assert_eq!(complete.len(), 1, "errors: {:?}", events.errors.lock_ignore_poison());
+    assert_eq!(complete[0].files_skipped, 2, "each link is counted");
+    assert_eq!(
+        read_entry(&archive, "d/sub/deep.txt").as_deref(),
+        Some(b"deep".as_slice())
+    );
+    assert_eq!(read_entry(&archive, "d/sub/gone"), None);
+    for rel in ["d/sub/deep.txt", "d/sub/gone", "alone"] {
+        assert!(
+            std::fs::symlink_metadata(shared.join(rel)).is_ok(),
+            "{rel} must stay at the source"
+        );
+    }
+}
+
+/// A folder of real links behind a volume with no local path, as a server is.
+#[cfg(unix)]
+mod server_with_links {
+    use super::*;
+    use cmdr_fs::app_path::AppPathBuf;
+
+    pub(super) struct ServerWithLinks {
+        pub(super) inner: Arc<cmdr_local::LocalVolume>,
+    }
+
+    crate::forward_volume_methods!(impl Volume for ServerWithLinks, inner => every_other_method {
+        fn as_any(&self) -> &dyn std::any::Any {
+            self
+        }
+        fn local_path(&self) -> Option<AppPathBuf> {
+            None
+        }
+    });
+}

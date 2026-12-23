@@ -88,6 +88,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_originals + operations.originals_total/original_held_by: what a compress packed, for its undo to check",
         up: migrate_v8_packed_originals,
     },
+    Migration {
+        version: 9,
+        description: "operation_items.source_mtime: the original's own date, for a copy's undo to check",
+        up: migrate_v9_source_mtime,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -405,4 +410,16 @@ fn migrate_v8_packed_originals(tx: &Transaction<'_>) -> rusqlite::Result<()> {
              PRIMARY KEY (op_id, seq)
          ) WITHOUT ROWID;",
     )
+}
+
+/// Version 9: record a copied file's ORIGINAL's own date, beside `mtime`, which on most rows is
+/// the landed copy's (#2222).
+///
+/// Undoing a copy deletes it for good, so it needs to know the original wasn't saved again since,
+/// also at the same size. Nullable, no default, and **no backfill**: a row from before says
+/// nothing of its original's date, except where both ends were on a local path, whose `mtime` is
+/// that date (`rollback/originals.rs` reads it there). No index: read per item alongside the
+/// row, never filtered on. Constant-time on any journal.
+fn migrate_v9_source_mtime(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch("ALTER TABLE operation_items ADD COLUMN source_mtime INTEGER;")
 }

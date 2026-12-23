@@ -731,3 +731,18 @@ fn an_agents_move_of_a_folder_onto_its_copy_leaves_the_folder_whole() {
     };
     assert!(event.files_skipped > 0, "it says it skipped the folder: {event:?}");
 }
+
+/// The same on S3, whose folder renames copy: its per-file engine merged the folder the question
+/// said would stay (#2164).
+#[test]
+fn an_agents_move_of_a_folder_onto_its_copy_leaves_the_folder_whole_on_s3_too() {
+    let ran = run_program(&crate::fuzzing::seeds::agent_move_onto_its_copy(Backend::S3));
+    let Some(StepAct::Transfer(transfer)) = ran.steps[1].act.as_ref() else {
+        panic!("step two is a transfer: {:?}", ran.steps[1]);
+    };
+    assert!(transfer.is_move && transfer.skips_folder_merges, "{transfer:?}");
+    let Some(super::Terminal::Complete(event)) = ran.steps[1].terminal.as_ref() else {
+        panic!("the move completes: {:?}", ran.steps[1].terminal);
+    };
+    assert_eq!(event.files_skipped, 1, "the folder, whole: {event:?}");
+}

@@ -39,8 +39,8 @@ pub(super) enum Answer {
     /// Reads the whole body first, then answers: a server that took the upload
     /// in and found no room to keep it.
     AfterTheBody,
-    /// Answers the moment the request head is in and closes, leaving the body
-    /// unread: a server that checks a quota against `Content-Length` up front,
+    /// Answers the moment the request head is in and closes, whatever is left of
+    /// the body unjudged: a server that checks a quota against `Content-Length` up front,
     /// which is what a full Nextcloud account does.
     BeforeTheBody,
 }
@@ -212,6 +212,10 @@ async fn serve_one(
         );
         client.write_all(response.as_bytes()).await?;
         client.shutdown().await?;
+        // ❗ Reads on until the client goes, the lingering close real servers do:
+        // closing over a body still on its way resets the connection, which can
+        // overtake the answer.
+        while client.read(&mut chunk).await? > 0 {}
         return Ok(());
     }
 
@@ -262,7 +266,7 @@ pub(super) async fn through_a_refusing_proxy(refusal: Refusal) -> (RefusingProxy
         .build();
     let volume = connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-refusing-{}", proxy.port),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-refusing-{}", proxy.port)),
         params,
         host,
         CancellationToken::new(),

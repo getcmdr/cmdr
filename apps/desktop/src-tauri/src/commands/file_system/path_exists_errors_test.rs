@@ -85,7 +85,10 @@ async fn a_stat_the_os_refuses_is_couldnt_tell() {
 
     let id = format!("path-exists-errors-{}", uuid::Uuid::new_v4());
     let volume = LocalPosixVolume::local_folder("Temp", &*dir, crate::volume_host::host());
-    get_volume_manager().register(&id, Arc::new(volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::new(volume) as Arc<dyn Volume>,
+    );
     let child = locked.join("child").to_string_lossy().into_owned();
     let refused = path_exists(Some(id.clone()), child).await;
     let gone = path_exists(Some(id.clone()), dir.join("nope").to_string_lossy().into_owned()).await;
@@ -148,7 +151,10 @@ async fn a_remote_refusal_is_couldnt_tell_and_only_not_found_is_gone() {
     let volume = RefusingVolume {
         root: app_path!("/Volumes/refusing"),
     };
-    get_volume_manager().register(&id, Arc::new(volume) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&id),
+        Arc::new(volume) as Arc<dyn Volume>,
+    );
     let refused = path_exists(Some(id.clone()), "/Volumes/refusing/private".to_string()).await;
     let gone = path_exists(Some(id.clone()), "/Volumes/refusing/nope".to_string()).await;
     get_volume_manager().unregister(&id);

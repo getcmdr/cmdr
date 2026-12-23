@@ -23,7 +23,7 @@ use bytes::Bytes;
 use cmdr_fs::error_detail::ErrorDetail;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{SelfHandle, VolumeError, VolumeReadStream};
+use cmdr_fs::volume::{SelfHandle, VolumeError, VolumeId, VolumeReadStream};
 use futures_util::StreamExt;
 use futures_util::stream::FuturesUnordered;
 use log::{debug, info, warn};
@@ -79,7 +79,7 @@ struct PartJob {
     pause: PauseHold,
     /// Set when the server answers that the upload is gone (`NoSuchUpload`).
     gone: Arc<AtomicBool>,
-    volume_id: String,
+    volume_id: VolumeId,
     remote: String,
 }
 
@@ -125,7 +125,7 @@ impl PartJob {
         loop {
             // ❌ No request is open across a pause: the server would drop it.
             if self.pause.stopped().await {
-                return Err(VolumeError::Cancelled(self.volume_id.clone().into()));
+                return Err(VolumeError::Cancelled(self.volume_id.to_string().into()));
             }
             attempt += 1;
             self.handed.store(0, Ordering::Relaxed);
@@ -175,7 +175,7 @@ impl PartJob {
                     map_s3_error(&error, &self.remote)
                 }
                 Err(_) if self.stop.is_cancelled() => {
-                    return Err(VolumeError::Cancelled(self.volume_id.clone().into()));
+                    return Err(VolumeError::Cancelled(self.volume_id.to_string().into()));
                 }
                 Err(e) => match halted.get() {
                     Some(Halt::SetAside) => {
@@ -188,7 +188,7 @@ impl PartJob {
                         attempt -= 1;
                         continue;
                     }
-                    Some(Halt::Stopped) => return Err(VolumeError::Cancelled(self.volume_id.clone().into())),
+                    Some(Halt::Stopped) => return Err(VolumeError::Cancelled(self.volume_id.to_string().into())),
                     None => {
                         // ❗ A server can refuse a part before reading its
                         // body and drop the connection, and the reset then
@@ -196,7 +196,7 @@ impl PartJob {
                         // ended the upload). So a part cut off mid-flight asks
                         // whether the upload is still there before going again.
                         let exists = tokio::select! {
-                            () = self.stop.cancelled() => return Err(VolumeError::Cancelled(self.volume_id.clone().into())),
+                            () = self.stop.cancelled() => return Err(VolumeError::Cancelled(self.volume_id.to_string().into())),
                             exists = upload_exists(&self.client, &self.bucket, &self.key, &self.upload_id) => exists,
                         };
                         if exists == Some(false) {
@@ -217,7 +217,7 @@ impl PartJob {
                 LogError(&failure)
             );
             tokio::select! {
-                () = self.stop.cancelled() => return Err(VolumeError::Cancelled(self.volume_id.clone().into())),
+                () = self.stop.cancelled() => return Err(VolumeError::Cancelled(self.volume_id.to_string().into())),
                 () = tokio::time::sleep(wait) => {}
             }
         }
@@ -471,7 +471,7 @@ impl S3Volume {
                         stop: stop.clone(),
                         pause: progress.pause.clone(),
                         gone: Arc::clone(gone),
-                        volume_id: self.volume_id().to_string(),
+                        volume_id: self.volume_id().clone(),
                         remote: target.remote.to_string(),
                     }
                     .send(),

@@ -318,7 +318,11 @@ pub async fn connect_fixture_as(service: &str, fallback_port: u16, username: &st
     let target = fixture_target(service, fallback_port, username);
     match connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-{}-{}", service.to_ascii_lowercase(), target.username),
+        &cmdr_fs::testing::test_volume_id(&format!(
+            "webdav-test-{}-{}",
+            service.to_ascii_lowercase(),
+            target.username
+        )),
         target.params(),
         fixture_host(),
         CancellationToken::new(),

@@ -26,9 +26,6 @@ worth keeping).
   so only MS id 38882 backs `上下文`.
 - **`結束並重新打開`** (`quit-and-reopen`) and **`接受傳入連線`** (`incoming-connections`): composed from Apple's
   pieces; neither macOS string is in any bundle in the pile.
-- **The Archives row says `壓縮檔`** (`settings.archives.zip.label`, `.card.archives`, `settings.section.archives`)
-  while the `archive` ruling and `decisions.md` say `封存檔` (❌ zip-only `壓縮檔`), so the list label under it reads
-  `封存檔副檔名` (`settings.archiveExtensions.zip.label`). Align the row to `封存檔`, or rule `壓縮檔` for the card.
 - **The server's classifier.** Counts use `部` (`{countText} 部伺服器`, composed on `這部 Mac`), `servers.json` says
   `這個伺服器`, and `errors.json` still has several `這台伺服器` / `這台主機`. Pick one for the demonstrative.
 - **`USB 裝置`**, **`西歐`** (the Western encoding group), **`Glob`**, **`打錯字`**, **`軟體授權合約`**, **`發行版`** (a

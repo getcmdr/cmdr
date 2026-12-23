@@ -3,7 +3,7 @@
 //! compressed file under every codec), the synthetic-tree walk,
 //! and a bounded read of the first few files (every decoder, RAR's compcol ones
 //! included, which the compressed and solid RAR seeds reach). Checks the index-level Zip Slip
-//! guarantee on every node the tree lists. A RAR whose selector carries
+//! guarantee and the path length limit on every node the tree lists. A RAR whose selector carries
 //! [`PASSWORD_BIT`] parses and reads with a password, through the crate's cheap
 //! fuzz KDF (`cmdr_archive::fuzzing::cheap_rar_kdf`).
 #![no_main]
@@ -16,6 +16,9 @@ use cmdr_archive::{ArchiveByteSource, ArchiveFormat, ArchiveIndex, BytesSource, 
 /// decoder through its first blocks without letting a bomb dominate the run.
 const FILES_READ: usize = 3;
 const BYTES_PER_FILE: u64 = 256 * 1024;
+
+/// The longest path the index accepts (`read/name.rs::MAX_ENTRY_PATH_BYTES`).
+const MAX_PATH_BYTES: usize = u16::MAX as usize;
 
 /// ❗ Append only: a seed's first byte picks its format by index here (and past
 /// the end, a [`COMPRESSED_NAMES`] entry), so an insertion re-routes every
@@ -91,6 +94,11 @@ libfuzzer_sys::fuzz_target!(
                 assert!(
                     !path.split('/').any(|c| matches!(c, "" | "." | "..")),
                     "the tree lists an unsafe path: {path:?}"
+                );
+                assert!(
+                    path.len() <= MAX_PATH_BYTES,
+                    "the tree lists a path past the length limit: {} bytes",
+                    path.len()
                 );
                 let expected = if dir.is_empty() {
                     node.name

@@ -40,6 +40,16 @@ const ANSWER_TTL: Duration = Duration::from_secs(5 * 60);
 /// How long a failure stays cached, so an unreachable PAC costs one [`TIMEOUT`] per host per
 /// half minute rather than one per request.
 const FAILURE_TTL: Duration = Duration::from_secs(30);
+
+/// How long `answer` stands. A refusal is a failure too: it blocks every connection to its host,
+/// so a PAC that's since been changed has to count soon.
+fn good_for(answer: Option<&[Entry]>) -> Duration {
+    match answer {
+        Some(answer) if !answer.iter().any(|entry| matches!(entry, Entry::Refused(_))) => ANSWER_TTL,
+        _ => FAILURE_TTL,
+    }
+}
+
 /// Entries kept before the cache starts over: a few dozen hosts in normal use.
 const CACHE_CAP: usize = 256;
 
@@ -112,8 +122,7 @@ impl OsPac {
         let network = (self.network)();
         let mut cache = self.cache.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let (answer, at) = cache.on(network).get(key)?;
-        let ttl = if answer.is_some() { ANSWER_TTL } else { FAILURE_TTL };
-        (at.elapsed() < ttl).then(|| answer.clone())
+        (at.elapsed() < good_for(answer.as_deref())).then(|| answer.clone())
     }
 
     /// Keeps `answer`, had on `network`, unless the network has moved on since it was asked.

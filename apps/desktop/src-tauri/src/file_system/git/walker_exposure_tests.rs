@@ -232,7 +232,7 @@ async fn real_files_under_dot_git_stay_fully_mutable() {
     cleanup(&dir);
 }
 
-/// The copy scan walks with `dir_read::walk` against the resolved path and never asks
+/// The copy scan walks with `dir_read::walk_sizes` against the resolved path and never asks
 /// the volume for a listing, so no virtual entry reaches it. Counting the tree
 /// twice (scan vs. a bare `dir_read::walk`) is the assertion: an extra six would show
 /// up as a difference.
@@ -249,7 +249,8 @@ async fn the_copy_scan_counts_only_what_is_on_disk() {
 
     let mut on_disk_dirs = 0usize;
     let mut on_disk_files = 0usize;
-    for entry in cmdr_fs::dir_read::walk(&dir).min_depth(1) {
+    // The scanned repo folder itself counts too (`CopyScanResult::dir_count`).
+    for entry in cmdr_fs::dir_read::walk(&dir) {
         let entry = entry.unwrap();
         if entry.file_type().is_dir() {
             on_disk_dirs += 1;

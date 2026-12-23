@@ -124,6 +124,37 @@ fn a_manual_proxy_carries_ordinary_hosts() {
     );
 }
 
+/// A proxy switched on with its address left blank is no proxy at all, on macOS as on Windows.
+#[test]
+fn a_proxy_with_a_blank_address_goes_direct() {
+    let on = CFNumber::new_i32(1);
+    for blank in ["", " "] {
+        let host = CFString::from_str(blank);
+        // SAFETY: CFNetwork's key constants are immutable, process-lifetime CFStrings.
+        let keys = unsafe {
+            [
+                kCFNetworkProxiesHTTPEnable,
+                kCFNetworkProxiesHTTPProxy,
+                kCFNetworkProxiesHTTPSEnable,
+                kCFNetworkProxiesHTTPSProxy,
+                kCFNetworkProxiesSOCKSEnable,
+                kCFNetworkProxiesSOCKSProxy,
+            ]
+        };
+        let settings = settings(&[
+            (keys[0], &on),
+            (keys[1], &host),
+            (keys[2], &on),
+            (keys[3], &host),
+            (keys[4], &on),
+            (keys[5], &host),
+        ]);
+        for url in ["https://example.com", "http://example.com"] {
+            assert_eq!(route(&settings, url), Route::Direct, "{blank:?} {url}");
+        }
+    }
+}
+
 #[test]
 fn the_bypass_list_sends_its_hosts_direct() {
     let settings = static_proxy_settings();

@@ -339,7 +339,7 @@ mod tests {
         // The volume registers while the tab waits: the answer is about the full registry.
         let answer = restored_tab_path_after(id, "/Volumes/Probe/photos", || {
             get_volume_manager().register(
-                id,
+                &cmdr_fs::testing::test_volume_id(id),
                 std::sync::Arc::new(cmdr_fs::volume::InMemoryVolume::new("probe").with_root("/Volumes/Probe")),
             );
             true

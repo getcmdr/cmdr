@@ -9,7 +9,7 @@
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-use super::fake_dav::Node;
+use super::fake_tree::{NEXTCLOUD, Node};
 
 /// What the fake does with a `PUT` that names no length.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +37,10 @@ pub(super) enum LengthlessPuts {
 pub(super) enum Listings {
     /// With each file's length.
     Whole,
+    /// The same, with a chunk in an uploads collection named by its number alone
+    /// (`1`, where it was sent as `00001`): a Nextcloud on S3, whose collection
+    /// lists the parts S3 holds.
+    NumberedParts,
     /// Without `getcontentlength`.
     WithoutLengths,
     /// With this status, and nothing listed.
@@ -45,6 +49,19 @@ pub(super) enum Listings {
     Dropped,
     /// Holds the connection open and never answers.
     Held,
+}
+
+impl Listings {
+    /// The key a listing names the member at `key` by.
+    pub(super) fn key_of(self, key: &str) -> String {
+        match key.rsplit_once('/') {
+            Some((collection, name)) if self == Self::NumberedParts => match name.parse::<u32>() {
+                Ok(number) => format!("{collection}/{number}"),
+                Err(_) => key.to_string(),
+            },
+            _ => key.to_string(),
+        }
+    }
 }
 
 /// The fixed `/dav/` collection's listing, with `slow.txt` in it `with_children`.
@@ -80,8 +97,14 @@ pub(super) fn row(key: &str, node: &Node, hides_length: bool) -> String {
             ),
         ),
     };
+    // What tells the connect probe that a server keeps dates.
+    let created = if key.starts_with(NEXTCLOUD) {
+        "<nc:creation_time xmlns:nc=\"http://nextcloud.org/ns\">0</nc:creation_time>"
+    } else {
+        ""
+    };
     format!(
-        "<D:response><D:href>{}{slash}</D:href><D:propstat><D:prop>{kind}</D:prop>\
+        "<D:response><D:href>{}{slash}</D:href><D:propstat><D:prop>{kind}{created}</D:prop>\
          <D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>",
         href.join("/")
     )

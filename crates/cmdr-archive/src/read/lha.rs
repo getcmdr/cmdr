@@ -46,11 +46,11 @@ pub(super) struct LhaMember {
 
 /// The LHA entry store: each file's read handle by its sanitized inner path.
 pub(super) struct LhaStore {
-    members: HashMap<String, LhaMember>,
+    members: HashMap<Arc<str>, LhaMember>,
 }
 
 impl LhaStore {
-    pub(super) fn new(members: HashMap<String, LhaMember>) -> Self {
+    pub(super) fn new(members: HashMap<Arc<str>, LhaMember>) -> Self {
         Self { members }
     }
 
@@ -113,9 +113,7 @@ pub(super) fn parse_in(
             .ok_or_else(|| ArchiveError::Corrupt("LHA member size overflows".to_string()))?;
         headers.push((header, data_offset));
         if headers.len() > MAX_TREE_NODES {
-            return Err(ArchiveError::TooLarge(format!(
-                "LHA exceeds the {MAX_TREE_NODES}-entry limit"
-            )));
+            return Err(ArchiveError::TooManyItems { max: MAX_TREE_NODES });
         }
         // A member whose bytes run past the file's end is the last one there is:
         // it lists, and its read fails as truncated, so a cut-off download still
@@ -210,7 +208,7 @@ fn entry(header: Header, data_offset: u64, names: &NameDecoder, zone: &TimeZone)
         // sticky never travel out of an untrusted archive.
         mode: header.unix_mode.map(|mode| mode & 0o777).filter(|mode| *mode != 0),
         xattrs: Vec::new(),
-        sidecar_bytes: None,
+        sidecar_xattrs: None,
     };
     let member = LhaMember {
         data_offset,

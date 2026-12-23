@@ -12,7 +12,7 @@
 use super::Volume; // the knobs' docs link the trait methods each one bends
 use super::{
     BackendKind, ConnectionState, IndexWalk, LandedModified, NodeIdentity, SpaceInfo, StreamWritten, SupportedDates,
-    VolumeError,
+    UnicodeForms, VolumeError,
 };
 use crate::app_path::{AppName, AppPath, AppPathBuf};
 use crate::entry::FileEntry;
@@ -201,6 +201,9 @@ pub struct InMemoryVolume {
     /// What [`Volume::composes_new_names`] reports. Default `false`; set via
     /// [`Self::with_composed_new_names`] to stand in for a share.
     composes_new_names: bool,
+    /// What [`Volume::unicode_forms`] reports. Default [`UnicodeForms::TwoNames`], the truth
+    /// about this store; set via [`Self::with_unicode_forms`] to stand in for a disk or a share.
+    unicode_forms: UnicodeForms,
     /// What [`Volume::publishes_writes_whole`] reports, and whether
     /// `write_from_stream` honours [`WriteMode`](super::WriteMode) the way an
     /// object store does (`CreateOrReplace` replaces at the end, the old bytes
@@ -257,6 +260,9 @@ pub struct InMemoryVolume {
     /// so a double only names a transport when the code under test asks about
     /// one.
     backend_kind: BackendKind,
+    /// Whether a new entry's name must be one [`Volume::namer`]'s alphabet can spell. Default
+    /// `false`; set via [`Self::with_own_alphabet_only`].
+    own_alphabet_only: bool,
     /// What [`Volume::metadata_caps`] reports, and what the double honors: its
     /// streams report only `reports`, a write keeps only `stores`, and
     /// `apply_metadata` keeps only `folder_stores` on a folder. Default
@@ -323,6 +329,7 @@ impl InMemoryVolume {
             rename_to_failing: RwLock::new(HashSet::new()),
             create_directory_not_found: false,
             composes_new_names: false,
+            unicode_forms: UnicodeForms::TwoNames,
             publishes_writes_whole: false,
             continues_writes: false,
             takes_unknown_lengths: false,
@@ -336,6 +343,7 @@ impl InMemoryVolume {
             stat_failing: RwLock::new(HashSet::new()),
             connection_state: None,
             backend_kind: BackendKind::Local,
+            own_alphabet_only: false,
             metadata_caps: Self::REFERENCE_CAPS,
             write_refuses: MetadataClasses::NONE,
             index_walk_overrides: Vec::new(),
@@ -413,6 +421,15 @@ impl InMemoryVolume {
     /// a share, a server, or a phone at a gate that dispatches on the transport.
     pub fn with_backend_kind(mut self, kind: BackendKind) -> Self {
         self.backend_kind = kind;
+        self
+    }
+
+    /// Makes every new entry's path refuse, as `InvalidName`, a name the
+    /// [`Volume::namer`] of this volume's kind can't spell (the other alphabet's
+    /// escapes), as a real share, server, or disk does at its own boundary. The
+    /// plain store keys any app spelling.
+    pub fn with_own_alphabet_only(mut self) -> Self {
+        self.own_alphabet_only = true;
         self
     }
 
@@ -543,6 +560,13 @@ impl InMemoryVolume {
     /// the server behind one.
     pub fn with_composed_new_names(mut self) -> Self {
         self.composes_new_names = true;
+        self
+    }
+
+    /// Makes [`Volume::unicode_forms`] report `forms`. The store itself stays byte-exact, so a
+    /// test decides what the folder really holds.
+    pub fn with_unicode_forms(mut self, forms: UnicodeForms) -> Self {
+        self.unicode_forms = forms;
         self
     }
 
@@ -914,6 +938,7 @@ impl InMemoryVolume {
         normalized: AppPathBuf,
         data: InMemoryContent,
     ) -> Result<(), VolumeError> {
+        self.refuse_foreign_names(&normalized)?;
         let metadata = FileEntry {
             size: Some(data.len()),
             modified_at: Some(self.now_secs()),

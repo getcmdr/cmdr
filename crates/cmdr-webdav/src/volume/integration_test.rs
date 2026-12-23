@@ -52,7 +52,7 @@ async fn dial(
     let host = VolumeHost::builder().credentials(Arc::new(credentials)).build();
     connect_webdav_volume(
         "fixture",
-        &format!("webdav-test-{cell}"),
+        &cmdr_fs::testing::test_volume_id(&format!("webdav-test-{cell}")),
         params,
         host,
         CancellationToken::new(),
@@ -524,7 +524,12 @@ impl VolumeReadStream for FailsAtItsEnd {
 async fn a_source_of_unknown_length_that_fails_partway_lands_nothing() {
     let (volume, dir) = stock_with_scratch().await;
     let path = child(&dir, "damaged.bin");
-    let slow = unhurried_source(fixture_large_bytes(1024 * 1024), 256 * 1024, Duration::from_millis(40));
+    // Past what's read before a request goes out.
+    let slow = unhurried_source(
+        fixture_large_bytes(3 * 1024 * 1024),
+        512 * 1024,
+        Duration::from_millis(40),
+    );
 
     let failed = volume
         .write_from_stream(

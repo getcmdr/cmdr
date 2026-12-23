@@ -149,7 +149,7 @@ fn mount_root_falls_back_to_the_volume_registry() {
 
     let manager = get_volume_manager();
     manager.register(
-        vid,
+        &cmdr_fs::testing::test_volume_id(vid),
         Arc::new(LocalVolume::local_folder("Fallback", root, crate::volume_host::host())),
     );
 
@@ -187,7 +187,7 @@ fn a_live_volumes_root_beats_the_root_its_last_scan_recorded() {
 
     let manager = get_volume_manager();
     manager.register(
-        vid,
+        &cmdr_fs::testing::test_volume_id(vid),
         Arc::new(LocalVolume::local_folder(
             "Remounted",
             live_root,

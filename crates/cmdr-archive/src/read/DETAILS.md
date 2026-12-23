@@ -119,11 +119,11 @@ index uses it.
     (`ArchiveIndex::item_xattrs`), one entry read per item that HAS one. A `._name` sibling outside `__MACOSX` is an
     ordinary file in a zip.
   - **tar** (`Siblings`): `._<name>` right BEFORE `<name>`, plus the same xattrs again as `SCHILY.xattr.*` pax records
-    on the item. A forward scan can't come back, so the parse reads every possible sidecar's bytes as it passes
-    (`RawEntry::sidecar_bytes`) and the pax xattrs off each entry, and the index HOLDS both (`held_xattrs`). That's what
-    lets the one-pass sequential extract hand each member its xattrs (`SubtreeMember::xattrs`) without reading anything
-    mid-decode. A `._name` whose `name` isn't in the archive (as an entry or an implied folder) is an ordinary file:
-    nothing reads it as xattrs, so it's the only copy of what it holds.
+    on the item. A forward scan can't come back, so the parse reads every possible sidecar's xattrs as it passes
+    (`RawEntry::sidecar_xattrs`) and the pax xattrs off each entry, and the index HOLDS both (`held_xattrs`). That's
+    what lets the one-pass sequential extract hand each member its xattrs (`SubtreeMember::xattrs`) without reading
+    anything mid-decode. A `._name` whose `name` isn't in the archive (as an entry or an implied folder) is an ordinary
+    file: nothing reads it as xattrs, so it's the only copy of what it holds.
   - **7z** (`None`): no convention, so nothing pairs.
 - **Pairing runs after the sanitizer**, on accepted paths only, so a sidecar can only ever name a path the tree could
   hold. `._`, `._.`, and `._..` name nothing and never pair. A sidecar never becomes a node, so listing, the copy scan's
@@ -137,26 +137,69 @@ index uses it.
 
 ## Resource caps (memory-amplification defense)
 
-The synthetic tree materializes one node (with a path string) per ancestor prefix of every entry, so a small central
-directory can expand into a huge tree — a browse-time DoS. Two caps bound the tree on both axes, and a third bounds a
-decoder:
+The synthetic tree materializes one node (with a path string) per ancestor prefix of every entry, so a small archive can
+expand into a huge tree — a browse-time DoS. Four caps bound the tree, per entry and in total, others bound what a
+parser holds before there is a tree, and the rest bound decoders:
 
 - **Per-entry depth** (`name::MAX_COMPONENT_DEPTH`, 256): an entry named `a/a/…` with N components costs O(N) nodes
   whose path strings sum to O(N²) bytes; a `u16` name field allows N ≈ 32k (≈1 GB from one entry). Over-deep entries are
   **quarantined** at sanitize time (`QuarantineReason::TooDeep`), before any tree building, so the archive stays
   browsable. 256 is an order of magnitude past any real archive's nesting.
+- **Per-entry path length** (`name::MAX_ENTRY_PATH_BYTES`, 65,535, a zip's own limit): each folder on the way stores its
+  own path, so length multiplies by depth. Only zip (`u16`), LZH (its header cap), cab (256 bytes), and gzip's FNAME
+  bound a name themselves; a tar's long-name records and a 7z header don't, and a RAR 5 header allows 2 MiB. A longer
+  entry is **quarantined** (`QuarantineReason::TooLong`), and only its first 64 KiB are held (`raw::held_name`). 64 KiB
+  takes every path a zip can hold and is 16 times Linux's `PATH_MAX`, so nothing it hides could be extracted at its own
+  path.
 - **Total node count** (`raw::MAX_TREE_NODES`, 2,000,000): the many-entries backstop. Exceeding it fails the whole parse
-  with `ArchiveError::TooLarge` rather than risking an OOM. Checked once per seed in `build_tree` (a seed adds at most
-  `MAX_COMPONENT_DEPTH` nodes, so the overshoot is bounded). Well beyond real archives (Linux kernel ~90k files,
-  Chromium ~400k); per-node path length is separately bounded by the 64 KB name field, so worst-case memory is bounded
-  too. Tested via `build_tree`'s injectable cap (`tree_building_fails_when_node_count_exceeds_the_cap`) rather than a
-  multi-million-node fixture.
+  with `ArchiveError::TooManyItems` rather than risking an OOM. Checked once per seed in `build_tree` (a seed adds at
+  most `MAX_COMPONENT_DEPTH` nodes, so the overshoot is bounded). Well beyond real archives (Linux kernel ~90k files,
+  Chromium ~400k). Tested via `build_tree`'s injectable cap (`tree_building_fails_when_node_count_exceeds_the_cap`)
+  rather than a multi-million-node fixture.
+- **Total path bytes** (`raw::MAX_PATH_BYTES`, 256 MiB): fails the parse `PathsTooLong`, like the node count. It counts
+  twice over, each time against the whole budget (`raw::PathBudget`): the names a parser collects (tar, 7z, and RAR as
+  they go, every format in `build_index`), and the tree's paths, folders included. The per-entry caps don't replace it:
+  entries that each fit still add up. At the node cap it leaves 134 bytes a path, so an ordinary archive meets the node
+  cap first.
+
+- **Compress asks first** (`ArchiveIndex::check_names`, `MAX_ITEMS`, `MAX_PATH_BYTES`): the same `build_index` pass over
+  a plan's names, so a compress refuses exactly the archives a read would. That pass builds the whole tree (0.35 s for
+  100,000 files, 8 s and over 1 GB near the limits, release build, 2026-12-23), so a count that's never under the tree's
+  (`fits.rs::surely_fits`) lets a plan through first, in milliseconds. ❌ It never refuses one: only the reader's own
+  pass does.
+
+**A path is one shared string.** `Tree` keys its nodes, its child lists, and the format's handle map with one
+`Arc<str>`, and `ArchiveNode` (which owns its `name` and `path`) is built when a caller asks, so a node's path costs one
+copy. Each folder still stores its full path; sharing the parts between a folder and its children would take parent
+links in place of path keys.
+
+**What a parser holds before the tree exists** has caps of its own, checked before the memory is spent:
+
+- **A tar member's metadata** (`tar::MAX_MEMBER_METADATA_BYTES`, 48 MiB): the `tar` crate reads long-name, long-link,
+  and pax records whole before it hands over the member they describe, with no limit (0.4.47, read 2026-12-23). So its
+  input is read through an `Allowance`: each member handed over (`InputState::next_member`, ❌ the only way to walk one)
+  grants its stored data plus the 48 MiB, and a read past that fails `TooLarge`. The number is what xattrs need: the
+  largest we carry (16 MiB) raw plus bsdtar's base64 copy is 38 MiB. A record that comes back as an entry of its own (a
+  global pax header) is skipped before `pax_xattrs`, which would read it whole.
+- **A 7z's header** (`sevenz::HEADER_MEMORY_LIMIT_KIB`, 1 GiB): the header is usually compressed, so its names have no
+  bound in the file's size. `sevenz-rust2` charges the header and everything parsed from it before allocating. The
+  number is what the 2,000,000 files the tree takes need, so an ordinary 7z meets that cap first (the constant's doc has
+  the bytes per file); 512 MiB refused honest archives from about a million files, or 650,000 in one that isn't solid.
+  Only `parse` passes it: the crate applies the same number to content dictionaries.
+- Every other format's names sit uncompressed in the file, so they can't outgrow it.
+
+`name_memory_test.rs` measures all of this, the xattrs below included, with a counting allocator
+(`cmdr_fs::testing::alloc_count::heap_during`): one over-long path held 49 MB before these caps and under 0.3 MB with
+them, and a long one under the cap 29 MB before paths were shared and 7.4 MB since (2026-12-23).
 
 Two more bound AppleDouble metadata (§ "AppleDouble sidecars"): **one sidecar** (`apple_double::MAX_SIDECAR_BYTES`, 16
 MiB, room for a resource fork) is checked against the claimed size AND the decoder's actual output, since a zip entry
-can claim anything and inflate to more; and **the xattrs one index holds** from a tar's parse
-(`sidecars::MAX_HELD_XATTR_BYTES`, 32 MiB), since a cached index lives as long as its volume. Past either, the xattrs
-are dropped and logged, never an error.
+can claim anything and inflate to more, and its values together may take no more bytes than it has
+(`apple_double::Found`: nothing in the layout keeps two of them from naming the same bytes); and **the xattrs one tar
+holds**, since a cached index lives as long as its volume (`raw::XattrBudget`: 32 MiB of names and values, and 1,000,000
+xattrs, since each takes some 80 bytes besides). The scan takes from it before it copies a value out, pax record and
+sidecar alike, so nothing piles up on the way; a sidecar counts before anyone knows whether it pairs. Past either, the
+xattrs are dropped and logged, never an error, and a later one that still fits is kept.
 
 A further cap sits in a decoder, not the tree: **an xz block's LZMA2 dictionary** (`format::XZ_MEMORY_LIMIT_KIB`, 256
 MiB plus 1 MiB). The block header names the dictionary (up to 4 GiB) and the decoder's window grows with the output up
@@ -166,8 +209,9 @@ same cap through the vendored `rc-zip` (`rc_zip::fsm::XZ_MEMORY_LIMIT_KIB`, asse
 constant's doc carries why 256 MiB (4× the largest preset). **A zip's PPMd model** (method 98) needs no cap of ours: its
 8-bit header field tops out at 256 MiB, the xz dictionary's cap, and `7z -mmem=256m` writes exactly that, so a lower cap
 would refuse real archives. `ppmd-rust` allocates and zeroes the model up front, so a tiny entry can cost that much
-while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too. 7z has no equivalent knob: `sevenz-rust2`
-hardcodes an unlimited decoder memory limit (verified on 0.23.0, 2026-10-05).
+while it's read; a refused allocation is `OutOfMemory` and so `TooLarge` too. A 7z's content decoders run without a
+limit: `sevenz-rust2` takes one (`new_with_memory_limit`, 0.28.0), and nobody has picked a number that spares the big
+dictionaries real archives name.
 
 Every other stream codec's working memory is bounded by its format or its decoder, whatever the header claims (verified
 by reading each decoder's source, 2026-11-28): zstd's window caps at `ruzstd`'s default 128 MiB (`zstd -d`'s own default
@@ -316,10 +360,95 @@ see below.)
 
 ## Filename encoding
 
-rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page (chardetng
-heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded `entry.name`
-directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes without erroring
-and preserves its ASCII parts.
+The index keys on text, so every parser decodes its names before the sanitizer and the tree see them. LZH and cabinets
+have their own rules (§ "LZH", § "Cabinets").
+
+**Zip**: rc-zip owns this: its central-directory parser detects UTF-8 (flag bit 11) vs the legacy OEM/CP437 code page
+(chardetng heuristic + a CP437 suspicious-byte check) and decodes names into UTF-8 `String`s. We consume the decoded
+`entry.name` directly. `non_utf8_name_is_decoded_best_effort` pins that a high-byte, non-UTF-8-flagged name decodes
+without erroring and preserves its ASCII parts.
+
+**Tar and cabinet**: neither says which encoding its names are in (a cabinet at most says "UTF-8", § "Cabinets"). In a
+tar, a name that's valid UTF-8 stays exactly as it is. The rest share one encoding, chosen once the parser has seen
+every name (`name_decode.rs`, for both formats):
+
+1. Shift_JIS if every one of them decodes cleanly and at least one holds a character Latin-1 can't explain
+   (`ByteEncoding::plainly_shared_by`).
+2. Else a Cyrillic (windows-1251, KOI8, IBM866, ISO-8859-5), Chinese (GBK, Big5), Korean, or EUC-JP encoding the names
+   are recognized in (`name_detect.rs`).
+3. Else Windows-1252. So `a\xE9` and `a\xE8` list as `aé` and `aè`, each with its own bytes.
+
+- **Only the names that aren't UTF-8 vote**, so one Latin-1 name never turns an archive's UTF-8 names into mojibake.
+- **Why decode rather than keep the raw bytes**: macOS disks refuse a name that isn't UTF-8, so such a file would list
+  but couldn't be extracted.
+- The scan still has to spot a folder's trailing `/` and a `._` sidecar as it passes, before the encoding is known. It
+  checks a lossy stand-in, which keeps every ASCII byte in place; neither `/` nor `.` is ever a trail byte in the
+  encodings above.
+- **Why clean Shift_JIS isn't enough here, as it is for LZH**: an accented byte with a letter after it usually is clean
+  Shift_JIS, so `bokm\xE5l` would read as `bokm虱`, a letter short. All four GNU aspell 0.50 dictionaries found with a
+  name that isn't UTF-8 (`es`, `is`, `nb`, `pt`) hold exactly one, and all four read wrong on that rule (verified
+  2026-12-23 on the tarballs from ftp.gnu.org). LZH was above all the Japanese archiver; a tar has no such tie.
+- **Why `chardetng`'s answer isn't enough on its own**: a wrong guess is what an extract writes to disk, and on a few
+  short names it guesses `雝` for `ñu`, `鲧琰` for `öççü`, and windows-1251 for `ñáñigo`. So `name_detect.rs` takes its
+  answer only when all of these hold (#2216):
+  - The names hold six different characters outside ASCII in that encoding (twelve for ISO-8859-5): two or three names,
+    or one long one. Decision/Why: with fewer the encodings can't be told apart, and the detector's word gives a lone
+    `歌曲` (GBK) as `멱혓`, `音楽` (EUC-JP) as `不弛`, and `각색` (EUC-KR) as `唖事`. A real-looking wrong name is what
+    an extract writes and nobody questions, while gibberish shows it's wrong and can still be turned back. The price: a
+    lone short name that the detector would get right (`照片`, `Фото`) stays gibberish.
+  - It's one of the encodings above. Taking every answer turns `Tromsø` into `Tromsų` and `Þingvellir` into
+    `Ţingvellir`.
+  - One name holds four or more non-ASCII bytes in a row that no Western word or name has: not one language's accents
+    (`öççü`), not only signs (`½¼¾±`), and not accents in code page order (`àáâãäåæç`, as test files are named).
+  - No name holds one language's accents next to an ASCII letter (`Tromsø`), so a tar of mixed encodings keeps the names
+    that read right.
+  - Every name decodes cleanly, so none lists with U+FFFD.
+- **Measured** with `chardetng` 0.1.17 on 2026-12-23. No Western name is lost to the detector: 4.9 million words alone,
+  and 4.2 million tars of one to ten made-up names (words of 32 languages in Latin letters, from `wordfreq` 3.1.1 and
+  Ubuntu 24.04's word lists: one language a tar, or several in one name), all that read right without it still do. How
+  often a tar of names in one encoding reads right, and in brackets how often most of its names look real and are wrong,
+  because they read as Japanese, as another recognized encoding, or as UTF-8 by accident (40,000 tars each, words from
+  `wordfreq` and `jieba`); the rest is gibberish:
+
+  | Encoding                | 1 name     | 2 names      | 4 names      | 10 names |
+  | ----------------------- | ---------- | ------------ | ------------ | -------- |
+  | windows-1251, Russian   | 80% (0.7%) | 98.7% (0.2%) | 99.9% (0%)   | 99.9%    |
+  | windows-1251, Ukrainian | 80% (0.5%) | 98.7% (0.2%) | 99.4% (0%)   | 98.3%    |
+  | KOI8-R, Russian         | 78% (2.3%) | 98.4% (0.9%) | 99.9% (0%)   | 99.9%    |
+  | IBM866, Russian         | 73% (13%)  | 95% (4.5%)   | 99.7% (0.3%) | 100%     |
+  | ISO-8859-5, Russian     | 31% (0.4%) | 83% (0.1%)   | 99.9% (0%)   | 99.9%    |
+  | EUC-KR, Korean          | 21% (0.8%) | 76% (0.5%)   | 99.9% (0%)   | 100%     |
+  | GBK, simplified Chinese | 18% (4.2%) | 67% (3.8%)   | 98.2% (1.4%) | 100%     |
+  | Big5, Chinese           | 14% (0.2%) | 56% (0.1%)   | 91% (0%)     | 99.8%    |
+  | EUC-JP, Japanese        | 30% (1.3%) | 80% (1.6%)   | 99.7% (0.2%) | 100%     |
+  | windows-1253, Greek     | 0% (4.2%)  | 0% (1.5%)    | 0% (0%)      | 0%       |
+
+- **Known limits of the choice**:
+  - In a tar that mixes encodings, a Western name of nothing but accents or signs next to its ASCII letters can pass for
+    a name in the other encoding (`Ó.txt`, `étés.txt`): under one in a thousand made-up tars of one to ten such foreign
+    names and one Western one, none with three Western ones.
+  - A tar whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252, and a Windows-1252
+    curly quote before a letter (`Don\x92t`) can still read as Shift_JIS.
+  - The Shift_JIS check runs first, so names that use bytes `81` to `9F` can read as Japanese when they all happen to be
+    clean Shift_JIS: rarer GBK characters, or DOS Cyrillic capitals (about a quarter of capitalized Russian words in
+    IBM866 when alone, under 1% of tars of four, none of ten).
+  - One or two names can still be taken for the wrong one of the recognized encodings, and so can Greek ones: the
+    brackets in the table. From four names on it's under 2% of tars, from ten on hardly any.
+  - In a cabinet or a tar whose path mixes encodings (a Latin-1 folder holding files with UTF-8 names), the whole path
+    reads in the shared one.
+  - Names in any other encoding (Polish, Hungarian, Turkish, Greek, and Vietnamese code pages) read as Windows-1252.
+  - A short EUC-JP name can be valid UTF-8, and stays that: `表` is `C9 BD`, also `ɽ`.
+- **Two files never share a row** (`name_decode::keep_apart`). Decoding can give two names one path: a raw `\xE9` beside
+  a UTF-8 `é`, or the two spellings Shift_JIS, GBK, Big5, and EUC-JP have for some characters (`€` is `80` and `A2 E3`
+  in GBK; windows-1252, the Cyrillic encodings, and EUC-KR have none, checked over every byte sequence of `encoding_rs`
+  0.8.44, 2026-12-23). The tree keeps one row per path, so the other file would vanish from the listing and from an
+  extract. It's numbered instead (`é (1).txt`). A name that was text already keeps its own, unless a decoded folder has
+  its path. The same bytes twice stay one row: that's a tar holding two versions of a file. Folders that decode alike
+  merge, which loses nothing. It costs nothing in an archive whose names are all UTF-8, and it holds hashes, not paths,
+  up to the tree's own node cap.
+- **Decoding never makes a separator**: where a name reads cleanly, no character that takes a non-ASCII byte is an ASCII
+  one in any of these encodings (same check). The sanitizer sees the decoded name either way, so a `\` or a `..` in it
+  is judged as text.
 
 ## Entry times (zip): a DOS-only time is the writer's wall clock (`zip_times.rs`)
 
@@ -371,14 +500,15 @@ exhaustive `ArchiveFormat` and `EntryStore` matches, but not the LISTS a new var
 target's `FORMATS` (append only, `fuzz/DETAILS.md`), `every_label_round_trips_through_format_for_name`, and the FE
 suffix arrays in `archive-paths.ts` (a parity test catches those).
 
-**Layering: nothing points back at `index`.** `raw.rs` is the leaf parser contract (`RawEntry`, `MAX_TREE_NODES`) that
-the parsers and the index share. `EntryStore` (in `index.rs`) is the ONLY per-format dispatcher: it opens an entry
-reader and, in `spawn_subtree_extract`, picks the one-pass producer, so `extract.rs` stays a format-free channel plus
-consumer. `sidecars.rs` never sees the store: `ArchiveIndex::read_sidecar` checks the claimed size
-(`LazySidecar::claimed_size_fits`), opens the entry, and hands the reader to `LazySidecar::read_capped`, which bounds
-the decoder's actual output. So `index → {raw, sidecars, extract, zip, tar, sevenz, compressed, lha, cab, rar}`, each
-parser → `{raw, extract}`, and `sidecars → raw`. Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so
-these five modules sat in one `module-cycles` tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
+**Layering: nothing points back at `index`.** `raw.rs` is the parser contract (`RawEntry`, the tree's caps) that the
+parsers and the index share; it builds only on `name.rs` and `error.rs`. `EntryStore` (in `index.rs`) is the ONLY
+per-format dispatcher: it opens an entry reader and, in `spawn_subtree_extract`, picks the one-pass producer, so
+`extract.rs` stays a format-free channel plus consumer. `sidecars.rs` never sees the store: `ArchiveIndex::read_sidecar`
+checks the claimed size (`LazySidecar::claimed_size_fits`), opens the entry, and hands the reader to
+`LazySidecar::read_capped`, which bounds the decoder's actual output. So
+`index → {raw, sidecars, extract, zip, tar, sevenz, compressed, lha, cab, rar}`, each parser → `{raw, extract}`, and
+`sidecars → raw`. Why: `index.rs` used to be the vocabulary floor AND the dispatcher, so these five modules sat in one
+`module-cycles` tangle (#421). A parser or `sidecars` importing from `index` re-welds it.
 
 **Format detection (`format.rs`).** `format_for_name` is the single source of truth (both
 `has_supported_archive_extension` and the FE mirror defer to it), except for a suffix the person ADDED in Settings,
@@ -595,13 +725,13 @@ bytes, ended by a zero byte.
   private error type downcast at the pump (`classify_read_error`), as compcol's own errors are downcast in
   `lha_codec::classify`. ❌ Never by message.
 - **Names: decoded once the walk has seen every header**, so an archive's names read in one encoding (`NameDecoder`,
-  over the archive-wide choice in `name_encoding.rs`, which cabinets share): a UTF-16 name wins, then a recorded code
-  page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid UTF-8, then Shift_JIS if every one decodes
-  cleanly as it (LHA was above all the Japanese archiver), else each header's OS default: CP437 for MS-DOS, OS/2, and
-  level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3 folder headers, and a level 0/1 quirk in
-  names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never part of a UTF-8 or Shift_JIS character,
-  while `\` is split only AFTER decoding, by the sanitizer, because it's a Shift_JIS trail byte (`表` is `95 5C`).
-  Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as kanji. Then every name passes
+  over the archive-wide choice in `name_encoding.rs`, `ByteEncoding::shared_by`): a UTF-16 name wins, then a recorded
+  code page (UTF-8, 932, 437, 1252), then UTF-8 if every remaining name is valid UTF-8, then Shift_JIS if every one
+  decodes cleanly as it (LHA was above all the Japanese archiver), else each header's OS default: CP437 for MS-DOS,
+  OS/2, and level 0, Windows-1252 otherwise. `0xFF` (the folder separator in level 1 to 3 folder headers, and a level
+  0/1 quirk in names) becomes `/` BEFORE decoding, which is safe because `0xFF` is never part of a UTF-8 or Shift_JIS
+  character, while `\` is split only AFTER decoding, by the sanitizer, because it's a Shift_JIS trail byte (`表` is
+  `95 5C`). Tradeoff: a European name that happens to decode cleanly as Shift_JIS reads as kanji. Then every name passes
   `sanitize_entry_name`.
 - **What a member records**: a link (Unix mode `S_IFLNK`) names its target after a `|` in its own name, which the
   listing drops; mode is the low nine bits, `None` when no Unix mode was recorded (a DOS attribute byte isn't one); a
@@ -658,10 +788,14 @@ data blocks decode to.
   continued lies before the split and reads. A block that decodes to 0 bytes (a split block) ends what the folder holds
   here. The one-pass extract refuses a wanted unreadable file before decoding anything, so a copy lands nothing rather
   than a part.
-- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set; else the cabinet's own code page, decided once (`name_encoding.rs`):
-  UTF-8 if every such name is, else Shift_JIS if every one decodes cleanly, else Windows-1252 (the ANSI code page
-  makecab wrote outside East Asia). `\` separates folders and is split by the sanitizer only after decoding, so a
-  Shift_JIS trail byte never cuts a name.
+- **Names**: UTF-8 when `_A_NAME_IS_UTF` is set, or when every file without the flag has a UTF-8 name. The flag counts
+  only on a name that is UTF-8: gcab sets it on every name outside ASCII, whatever the bytes (verified on gcab 1.6's
+  output, 2026-12-23), and `bokm\xE5l` and `bokm\xF8l` would share the row `bokm\u{FFFD}l`. Every other name is in the
+  cabinet's own code page, chosen once by the rule tars use (`name_decode.rs`, § "Filename encoding"): Windows-1252 is
+  the ANSI code page makecab wrote outside East Asia, and the detector serves a Russian or a Chinese PC's cabinet as it
+  does their tars. So a cabinet whose only Japanese names are half-width katakana or rarer kanji reads as Windows-1252,
+  the price of `bokm\xE5l` never reading as `bokm虱` (#2215). `\` separates folders and is split by the sanitizer only
+  after decoding, so a Shift_JIS trail byte never cuts a name.
 - **What a file records**: a DOS date and time, the writer's wall clock, read like a zip's (`zip_times`; makecab writes
   local time, gcab 1.6 writes UTC, so a gcab cabinet lists hours off outside UTC, as in 7-Zip); DOS attributes only, so
   `mode` is `None`; no compressed size of its own (it's a range of its folder's stream), so 0.
@@ -706,6 +840,14 @@ member. It also pins the ONE-PASS extractor: a `CountingSource` (counts offset-0
 `open_subtree_extract` decodes a compressed tar / solid 7z subtree exactly once (not once per file), delivers only the
 subtree's files, and round-trips a later chunk-spanning member.
 
+`tar_names_test.rs` pins tar names that aren't UTF-8, on a plain tar and a `.tar.gz`: two Latin-1 names apart with their
+own bytes, UTF-8 names unchanged beside one, a folder's children, a lone Latin-1 name never read as Japanese, one
+plainly Japanese name settling the rest, a Shift_JIS trail byte that's a `\`, GNU long-name and pax `path` records,
+sidecar pairing, a traversal still quarantined, and two names that decode alike (more of that in `name_decode_test.rs`).
+`tar_encodings_test.rs` pins the recognized encodings on tars GNU tar wrote (`test-fixtures/tar-names/`, listing, reads,
+and the one-pass extract), and that no name in `name_lists.rs` that reads right without the detector reads wrong with
+it.
+
 `format_test.rs` decodes what the real CLIs wrote (`test-fixtures/compressed/`, provenance on
 `test_fixtures::COMPRESSED_NOTES`) through every codec, concatenations included, plus zstd's skippable frame, bad
 checksum, oversized window, and truncation. `tar_codecs_test.rs` does the same for `.tar.lz4`, `.tar.br`, and `.tar.Z`
@@ -727,11 +869,12 @@ single-byte flip of a small archive. `lha_header_test.rs` pins the parser's `Nee
 `../volume_lha_test.rs` drives the `Volume` trait on a local and a remote parent.
 
 `cab_test.rs` reads libarchive's cabinet fixtures (`test-fixtures/cab/`, BSD-2: makecab's stored, MSZIP, and LZX
-cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases) and one gcab-made MSZIP cabinet (four
-blocks, a UTF-8 name), provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and libarchive's own expectations were
-the oracle. `test_fixtures::cab_archive` writes what no tool does on demand (Quantum folders from compcol's test
-vectors, reserve areas, continuation flags, unknown methods, hostile blocks), with an independently written checksum. It
-pins the one-pass extract (one decode per folder, overlapping files), bounded chunks, every hostile case typed, and
-every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers' `NeedBytes` contract, the
-name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the `Volume` trait (the one-pass
-extract included) on a local and a remote parent.
+cabinets, plus its LZX, name, two-folder, multi-cabinet, and regression cases), one gcab-made MSZIP cabinet (four
+blocks, a UTF-8 name) and one whose Windows-1252 names it flagged UTF-8, four lcab-made ones holding one Windows-1252
+name each, and two holding windows-1251 and GBK names, provenance on `test_fixtures::cab_fixture`; `7z x` CRCs and
+libarchive's own expectations were the oracle. `test_fixtures::cab_archive` writes what no tool does on demand (Quantum
+folders from compcol's test vectors, reserve areas, continuation flags, unknown methods, hostile blocks), with an
+independently written checksum. It pins the one-pass extract (one decode per folder, overlapping files), bounded chunks,
+every hostile case typed, and every prefix and byte flip of the makecab fixtures. `cab_header_test.rs` pins the parsers'
+`NeedBytes` contract, the name caps, the compression field, and the checksum; `../volume_cab_test.rs` drives the
+`Volume` trait (the one-pass extract included) on a local and a remote parent.

@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Dit bestand zit in een archief dat te groot is, dus Cmdr kan het niet lezen. Met het archief zelf is misschien niets mis: probeer het met een andere app te openen.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Dit bestand is gearchiveerd, dus er valt niets te tonen tot het is hersteld. Herstel het bestand in de console van je opslagaanbieder en open het daarna opnieuw.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

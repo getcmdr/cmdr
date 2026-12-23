@@ -49,6 +49,15 @@ and the progress dialog stayed parked on the stale prompt until the person answe
 share in 0.51.0). Pinned by `async_driver_resolver_cancel_ends_the_loop_as_cancelled` and the two
 `*_move_cancelled_at_a_conflict_prompt_emits_cancelled_event` tests in `../volume/move_cancel_tests.rs`.
 
+## A Stop after the last source has nothing to stop
+
+Once every source is through, both drivers answer `PostLoopIntent::Completed` to a Stop, so an operation that did
+everything it was asked says so on screen and in the history. A Rollback still ends the async loop as `Cancelled`: it
+takes back what's done. What a caller owes AFTER the loop asks about the Stop itself: a cross-volume move whose landed
+sources still wait for their barrier (`../volume/held_sweeps.rs`) ends cancelled and names the originals it kept.
+`volume/copy.rs` reads the same answer off both its drivers (`went_through_all`). Pinned per route by
+`../../source_check_cancel_tests.rs::a_cancel_after_the_last_item_is_done_still_reads_as_done_on_every_route`.
+
 ### Progress stays honest across a retry, and across leaves that overlap
 
 Three types, one per scope (`progress.rs`): `LeafProgressLedger` holds the operation's totals, `SourceProgress` is one
@@ -111,9 +120,10 @@ in-flight line (`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "T
 
 The async driver counts TOP-LEVEL sources, so one selected folder of 36 files ends its loop at `files_done = 1`. The
 streaming volume ops (`volume/copy_serial.rs`, `volume/move_cross.rs`) hand the driver their `LeafProgressLedger` as
-`DriverConfig::skip_ledger`, so a top-level source the driver skips mid-loop is credited there too (one file, its bytes,
-sent in the ledger's order), and their `WriteCompleteEvent::files_processed` (and the cancel's) is the ledger's counter.
-That matches the concurrent driver (whose tally IS the ledger's) and the local engine (whose driver iterates leaves),
-and it's what the done dialog's "N / total" and its "Copied N files" read. **Why**: #702 shipped "Copied 1 file", "1 /
-36" beside a full byte bar, and a skip's tick stepped a folder's "3 / 4" back to "2 / 4". The same-volume rename-merge
-passes `None`: its driver counts ARE the operation's (one item per rename).
+`DriverConfig::skip_ledger`, so a top-level source the driver skips mid-loop is credited there too (what the scan
+counted for it, a folder's every file, sent in the ledger's order), and their `WriteCompleteEvent::files_processed` (and
+the cancel's) is the ledger's `files_processed`: its counter, with a source skipped WHOLE as one item, the way
+`files_skipped` counts it. That matches the concurrent driver (whose tally IS the ledger's) and the local engine (whose
+driver iterates leaves), and it's what the done dialog's "N / total" and its "Copied N files" read. **Why**: #702
+shipped "Copied 1 file", "1 / 36" beside a full byte bar, and a skip's tick stepped a folder's "3 / 4" back to "2 / 4".
+The same-volume rename-merge passes `None`: its driver counts ARE the operation's (one item per rename).

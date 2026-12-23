@@ -21,7 +21,9 @@ use std::path::PathBuf;
 use rusqlite::Connection;
 
 use super::enrichment::get_read_pool;
+use crate::indexing::paths::routing::root_mount_root;
 use crate::indexing::store::{self, EntryRow, IndexStore, normalize_for_comparison};
+use crate::indexing::transports::smb::watch::index_relative_path;
 use cmdr_fs::firmlinks;
 
 /// Aggregate "what the scan is expected to find" totals, sourced from the
@@ -55,19 +57,25 @@ const DIR_STATS_BATCH: usize = 500;
 /// to a tally-only display.
 pub fn expected_totals_for_sources(sources: &[PathBuf]) -> Option<ExpectedTotals> {
     let pool = get_read_pool()?;
-    pool.with_conn(|conn| sum_expected_totals(conn, sources)).ok()?
+    pool.with_conn(|conn| sum_expected_totals(conn, sources, root_mount_root().as_deref()))
+        .ok()?
 }
 
 /// Pure implementation: given a SQLite connection and source paths, sum the
 /// expected totals. Returns `None` for empty input or if any source isn't
 /// covered. Split out so tests can use a temp DB without the global read pool.
-pub(crate) fn sum_expected_totals(conn: &Connection, sources: &[PathBuf]) -> Option<ExpectedTotals> {
+/// `boot_root` is where the index is mounted, `None` for `/` (`routing::root_mount_root`).
+pub(crate) fn sum_expected_totals(
+    conn: &Connection,
+    sources: &[PathBuf],
+    boot_root: Option<&str>,
+) -> Option<ExpectedTotals> {
     if sources.is_empty() {
         return None;
     }
     let mut totals = ExpectedTotals::default();
     let mut directories: Vec<i64> = Vec::new();
-    for (parent, names) in group_by_parent(sources) {
+    for (parent, names) in group_by_parent(sources, boot_root)? {
         let Some(parent) = parent else {
             // The volume root itself, which has no parent to group under.
             directories.push(store::resolve_path(conn, "/").ok().flatten()?);
@@ -120,11 +128,16 @@ fn add(a: ExpectedTotals, b: ExpectedTotals) -> Option<ExpectedTotals> {
 
 /// The sources' normalized index paths, grouped by parent folder (`None` for
 /// the root itself), each group's names in source order. A repeated source
-/// stays repeated, so it counts as often as it was given.
-fn group_by_parent(sources: &[PathBuf]) -> HashMap<Option<String>, Vec<String>> {
+/// stays repeated, so it counts as often as it was given. `None` when a source is
+/// off the disk mounted at `boot_root`.
+fn group_by_parent(sources: &[PathBuf], boot_root: Option<&str>) -> Option<HashMap<Option<String>, Vec<String>>> {
     let mut groups: HashMap<Option<String>, Vec<String>> = HashMap::new();
     for source in sources {
         let normalized = firmlinks::normalize_path(&native_text(source));
+        let normalized = match boot_root {
+            None => normalized,
+            Some(root) => index_relative_path(root, &normalized)?,
+        };
         let trimmed = normalized.trim_end_matches('/');
         match trimmed.rsplit_once('/') {
             Some((parent, name)) if !name.is_empty() => {
@@ -140,7 +153,7 @@ fn group_by_parent(sources: &[PathBuf]) -> HashMap<Option<String>, Vec<String>> 
             _ => groups.entry(Some(String::new())).or_default().push(trimmed.to_string()),
         }
     }
-    groups
+    Some(groups)
 }
 
 /// The index rows for `names` in the folder at `parent`, or `None` when the
@@ -224,7 +237,7 @@ mod tests {
     #[test]
     fn empty_input_returns_none() {
         let (conn, _dir) = open_test_conn();
-        assert_eq!(sum_expected_totals(&conn, &[]), None);
+        assert_eq!(sum_expected_totals(&conn, &[], None), None);
     }
 
     #[test]
@@ -234,7 +247,7 @@ mod tests {
         let alice_id = insert_dir(&conn, users_id, "test_user_4");
         upsert_stats(&conn, alice_id, 42, 1024 * 1024);
 
-        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")]).unwrap();
+        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")], None).unwrap();
         assert_eq!(totals.files, 42);
         assert_eq!(totals.bytes, 1024 * 1024);
     }
@@ -245,7 +258,7 @@ mod tests {
         let users_id = insert_dir(&conn, ROOT_ID, "Users");
         insert_file(&conn, users_id, "readme.md", Some(500));
 
-        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/readme.md")]).unwrap();
+        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/readme.md")], None).unwrap();
         assert_eq!(totals.files, 1);
         assert_eq!(totals.bytes, 500);
     }
@@ -261,6 +274,7 @@ mod tests {
         let totals = sum_expected_totals(
             &conn,
             &[PathBuf::from("/Users/test_user_4"), PathBuf::from("/Users/note.txt")],
+            None,
         )
         .unwrap();
         assert_eq!(totals.files, 101);
@@ -280,6 +294,7 @@ mod tests {
                 PathBuf::from("/Users/test_user_4"),
                 PathBuf::from("/Users/never-indexed"),
             ],
+            None,
         );
         assert_eq!(totals, None);
     }
@@ -296,7 +311,7 @@ mod tests {
         let alice_id = insert_dir(&conn, users_id, "test_user_4");
         upsert_stats_with_epoch(&conn, alice_id, 42, 1024 * 1024, 0);
 
-        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")]);
+        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")], None);
         assert_eq!(totals, None);
     }
 
@@ -306,8 +321,44 @@ mod tests {
         let users_id = insert_dir(&conn, ROOT_ID, "Users");
         insert_dir(&conn, users_id, "test_user_4");
 
-        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")]);
+        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/test_user_4")], None);
         assert_eq!(totals, None);
+    }
+
+    /// The write engine names sources as the machine does, and the boot disk's index on
+    /// Windows starts at the drive. Unstripped, no source was ever found there, so every
+    /// copy, move, and delete on `C:` started with no total to measure against.
+    #[test]
+    fn sources_on_a_boot_disk_with_a_drive_letter_are_found() {
+        let (conn, _dir) = open_test_conn();
+        let users_id = insert_dir(&conn, ROOT_ID, "Users");
+        let documents_id = insert_dir(&conn, users_id, "Documents");
+        upsert_stats(&conn, documents_id, 42, 1024);
+        insert_file(&conn, users_id, "note.txt", Some(200));
+
+        let documents = PathBuf::from("C:/Users/Documents");
+        assert_eq!(
+            sum_expected_totals(
+                &conn,
+                &[documents.clone(), PathBuf::from("C:/Users/note.txt")],
+                Some("C:/")
+            ),
+            Some(ExpectedTotals { files: 43, bytes: 1224 })
+        );
+        // One source this index doesn't hold, and the bar would run against part of the job.
+        for elsewhere in [
+            "D:/Users/note.txt",
+            "//testnas/Users/note.txt",
+            "//testnas/c$/Users/note.txt",
+            "/Users/note.txt",
+            "C:Users/note.txt",
+        ] {
+            assert_eq!(
+                sum_expected_totals(&conn, &[documents.clone(), PathBuf::from(elsewhere)], Some("C:/")),
+                None,
+                "{elsewhere} isn't in this index"
+            );
+        }
     }
 
     /// Counts every statement `conn` runs from here on.
@@ -340,7 +391,7 @@ mod tests {
             .collect();
 
         let count = count_statements(&mut conn);
-        let totals = sum_expected_totals(&conn, &sources).unwrap();
+        let totals = sum_expected_totals(&conn, &sources, None).unwrap();
         assert_eq!(
             totals,
             ExpectedTotals {
@@ -369,7 +420,7 @@ mod tests {
             .map(|i| PathBuf::from(format!("/Users/big/file-{i}.txt")))
             .collect();
         assert_eq!(
-            sum_expected_totals(&conn, &sources),
+            sum_expected_totals(&conn, &sources, None),
             Some(ExpectedTotals { files: 40, bytes: 40 })
         );
     }
@@ -385,7 +436,7 @@ mod tests {
             sources.push(PathBuf::from(format!("/Users/f-{i}")));
         }
         sources.push(PathBuf::from("/Users/not-indexed"));
-        assert_eq!(sum_expected_totals(&conn, &sources), None);
+        assert_eq!(sum_expected_totals(&conn, &sources, None), None);
     }
 
     /// More folders than one `dir_stats` batch holds, across two parents.
@@ -404,7 +455,7 @@ mod tests {
         }
         let n = sources.len() as u64;
         assert_eq!(
-            sum_expected_totals(&conn, &sources),
+            sum_expected_totals(&conn, &sources, None),
             Some(ExpectedTotals {
                 files: 2 * n,
                 bytes: 3 * n
@@ -418,7 +469,7 @@ mod tests {
         let users_id = insert_dir(&conn, ROOT_ID, "Users");
         insert_file(&conn, users_id, "no-size.bin", None);
 
-        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/no-size.bin")]);
+        let totals = sum_expected_totals(&conn, &[PathBuf::from("/Users/no-size.bin")], None);
         assert_eq!(totals, None);
     }
 }

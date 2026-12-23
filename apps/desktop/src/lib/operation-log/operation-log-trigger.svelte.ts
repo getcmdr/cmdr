@@ -7,15 +7,21 @@
  * `operationLogState.open`. The dialog reads the newest 50 operations on open and
  * appends 50 more on demand (requirement 6b). The paging offset is `entries.length`
  * (one source of truth), so an append can't desync from what's shown.
+ *
+ * While it's open, `operations-changed` keeps the listed rows true: `catchUp`.
  */
 
 import {
   getOperationLogDetail,
   getRecentOperationLogEntries,
+  onOperationsChanged,
   trackEvent,
   type OperationRow,
+  type OperationSnapshot,
 } from '#lib/tauri-commands/index.js'
+import { isTerminalStatus } from '#lib/file-operations/queue/operations-store.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
+import { createCoalesced } from '#lib/utils/timing.js'
 
 const log = getAppLogger('operationLog')
 
@@ -44,8 +50,104 @@ export const operationLogState = $state<OperationLogState>({
   loadingMore: false,
 })
 
+/** The operations the queue last said it holds, or `null` when it hasn't spoken since the dialog opened. */
+let live: OperationSnapshot[] | null = null
+/** The reversals that already had their operation looked up, by id. */
+let knownReversals: string[] = []
+let stopFollowing: (() => void) | null = null
+
+/** Follows the queue until {@link closeOperationLog}. Resolves once events can't be missed. */
+async function followOperations(): Promise<void> {
+  live = null
+  knownReversals = []
+  try {
+    const stop = await onOperationsChanged((event) => {
+      if (!operationLogState.open) return
+      // A retained failure stays listed, but it has ended like any other.
+      live = event.operations.filter((op) => !isTerminalStatus(op.status))
+      void catchUp.call(null)
+    })
+    stopFollowing?.()
+    stopFollowing = stop
+    // Closed while subscribing.
+    if (!operationLogState.open) stopFollowingOperations()
+  } catch (e) {
+    // The rows stay as they were read, as they'd be on a static page.
+    log.warn("Couldn't follow running operations: {error}", { error: e })
+  }
+}
+
+function stopFollowingOperations(): void {
+  stopFollowing?.()
+  stopFollowing = null
+}
+
 export function closeOperationLog(): void {
   operationLogState.open = false
+  stopFollowingOperations()
+}
+
+/**
+ * The operation a row waits on, or `null` when it waits on none: itself while it's queued or
+ * running, its reversal while it's rolling back (`undefined` when the journal doesn't name it
+ * yet, because the reversal still waits in the queue).
+ */
+function waitsOn(entry: OperationRow): { opId: string | undefined } | null {
+  if (entry.executionStatus === 'queued' || entry.executionStatus === 'running') return { opId: entry.opId }
+  if (entry.rollbackState === 'rollingBack') return { opId: entry.inverseOpId ?? undefined }
+  return null
+}
+
+/**
+ * Bring the listed rows up to what the queue last said, from the journal:
+ * - A row that waits on an operation the queue no longer holds is read again. The backend
+ *   journals an ending before the queue lets go, so one read finds it.
+ * - A reversal nobody here started (an agent's, the queue's) names no operation, so its first
+ *   sight reads the listed rows once more, which finds the one that's rolling back.
+ *
+ * One pass at a time, the newest request kept, so an older answer can't land over a newer one.
+ */
+const catchUp = createCoalesced<null>(async () => {
+  if (live === null || !operationLogState.open) return
+  const liveIds = new Set(live.map((op) => op.operationId))
+  const named = new Set(operationLogState.entries.map((entry) => entry.inverseOpId))
+  const reversals = live.filter((op) => op.reverses !== null).map((op) => op.operationId)
+  if (reversals.some((id) => !named.has(id) && !knownReversals.includes(id))) await rereadListed()
+  // Only the live ones: an id that left the queue never comes back.
+  knownReversals = reversals
+  const ended = operationLogState.entries.filter((entry) => {
+    const waited = waitsOn(entry)
+    return waited !== null && (waited.opId === undefined || !liveIds.has(waited.opId))
+  })
+  await Promise.all(ended.map((entry) => refreshOperation(entry.opId)))
+})
+
+/**
+ * What a fresh read makes of a listed row: the journal's word, except for which reversal is
+ * rolling it back. The journal names one only once it runs, so while it waits in the queue a
+ * read finds none, or an earlier try's, and the row would lose the Pause and Cancel of the
+ * undo just asked for. So the one the row names stays until the read names one that's live.
+ */
+function adopt(entry: OperationRow, fresh: OperationRow): OperationRow {
+  if (entry.rollbackState !== 'rollingBack' || fresh.rollbackState !== 'rollingBack') return fresh
+  const namesALiveOne = live?.some((op) => op.operationId === fresh.inverseOpId) === true
+  return namesALiveOne ? fresh : { ...fresh, inverseOpId: entry.inverseOpId ?? fresh.inverseOpId }
+}
+
+/** Read the listed rows again, leaving the list itself (its length and order) as it is. */
+async function rereadListed(): Promise<void> {
+  try {
+    // One page more than what's listed: operations that started meanwhile push these down.
+    const limit = operationLogState.entries.length + OPERATION_LOG_PAGE
+    const fresh = await getRecentOperationLogEntries(limit, 0)
+    const freshById = new Map(fresh.map((row) => [row.opId, row]))
+    operationLogState.entries = operationLogState.entries.map((entry) => {
+      const read = freshById.get(entry.opId)
+      return read === undefined ? entry : adopt(entry, read)
+    })
+  } catch (e) {
+    log.warn("Couldn't re-read the listed operations: {error}", { error: e })
+  }
 }
 
 /**
@@ -65,6 +167,8 @@ export async function openOperationLog(): Promise<void> {
   operationLogState.entries = []
   operationLogState.hasMore = false
 
+  // Before the read, so an operation that ends between the two isn't missed.
+  await followOperations()
   try {
     const page = await getRecentOperationLogEntries(OPERATION_LOG_PAGE, 0)
     operationLogState.entries = page
@@ -75,11 +179,13 @@ export async function openOperationLog(): Promise<void> {
   } finally {
     operationLogState.loading = false
   }
+  await catchUp.call(null)
 }
 
 /**
- * Appends the next page. Offset is the current entry count, so pages never
- * overlap. A short read means no more operations exist.
+ * Appends the next page. Offset is the current entry count, so pages overlap only when
+ * operations started since the open pushed the listed ones down; those repeats are left
+ * out. A short read means no more operations exist.
  */
 export async function loadMoreOperations(): Promise<void> {
   if (operationLogState.loadingMore || !operationLogState.hasMore) return
@@ -87,7 +193,8 @@ export async function loadMoreOperations(): Promise<void> {
   operationLogState.loadingMore = true
   try {
     const page = await getRecentOperationLogEntries(OPERATION_LOG_PAGE, operationLogState.entries.length)
-    operationLogState.entries = [...operationLogState.entries, ...page]
+    const listed = operationLogState.entries.map((entry) => entry.opId)
+    operationLogState.entries = [...operationLogState.entries, ...page.filter((row) => !listed.includes(row.opId))]
     operationLogState.hasMore = page.length === OPERATION_LOG_PAGE
   } catch (e) {
     // A failed append leaves what's already shown intact and keeps `hasMore`, so Load
@@ -96,6 +203,7 @@ export async function loadMoreOperations(): Promise<void> {
   } finally {
     operationLogState.loadingMore = false
   }
+  await catchUp.call(null)
 }
 
 /**
@@ -116,27 +224,23 @@ export async function loadMoreOperations(): Promise<void> {
  */
 export function markOperationRollingBack(opId: string, inverseOpId: string): void {
   operationLogState.entries = operationLogState.entries.map((entry) =>
-    entry.opId === opId ? { ...entry, rollbackState: 'rollingBack', inverseOpId } : entry,
+    entry.opId === opId ? { ...entry, rollbackState: 'rollingBack', nothingRolledBack: false, inverseOpId } : entry,
   )
+  // A quick reversal can be over before its dispatch answers, and nothing says so twice.
+  void catchUp.call(null)
 }
 
 /**
- * Re-read ONE row's header from the journal and swap it in place. Called when the
- * live session a row's controls follow says its reversal has ended, so the badge
- * stops saying "Rolling back" without the dialog polling anything.
- *
- * Safe to fire on that signal: the engine writes the final `rollback_state` (over the
- * writer's synchronous reply channel) before the reversal leaves the registry. A row
- * that's no longer listed, or that the journal no longer has, is left alone.
+ * Re-read ONE row's header from the journal and swap it in place. A row the journal no
+ * longer has is left alone.
  */
-export async function refreshOperation(opId: string): Promise<void> {
-  if (!operationLogState.entries.some((entry) => entry.opId === opId)) return
+async function refreshOperation(opId: string): Promise<void> {
   try {
     // Zero items: only the header drifts; a finished operation's items don't.
     const detail = await getOperationLogDetail(opId, 0, 0)
     if (detail === null) return
     operationLogState.entries = operationLogState.entries.map((entry) =>
-      entry.opId === opId ? detail.operation : entry,
+      entry.opId === opId ? adopt(entry, detail.operation) : entry,
     )
   } catch (e) {
     // The row keeps what it showed; reopening the dialog reads it fresh.

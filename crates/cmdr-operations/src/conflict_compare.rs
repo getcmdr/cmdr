@@ -11,15 +11,17 @@
 //!   (`ConflictSlot::begin_compare`), so an answer, a cancel, a rollback, or the
 //!   next clash stops it, and a stopped one says nothing.
 //!
-//! Reading the bytes is `cmdr_fs::volume::content_compare`'s. Decisions:
+//! Reading the bytes is `cmdr_fs::volume::content_compare`'s; when they match, what else the
+//! files wear is `cmdr_fs`'s `metadata::compare_local_metadata`. Decisions:
 //! `DETAILS.md` § "Comparing a clash's files".
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::metadata::MetadataComparison;
 use cmdr_fs::rt::Runtime;
 use cmdr_fs::volume::content_compare::{CompareSide, ContentVerdict, compare_files};
 use cmdr_fs::volume::{EntryKind, Volume};
@@ -201,7 +203,7 @@ fn volume_ids(state: &WriteOperationState) -> Option<(&str, &str)> {
 /// Metadata only: asking downloads nothing. The disk and cloud questions cost more
 /// (a mount lookup), so only two plain files of one size are asked them.
 fn native_facts(source: &Path, destination: &Path) -> Option<(SideFacts, SideFacts)> {
-    let entry = |path| std::fs::symlink_metadata(path).ok();
+    let entry = |path| cmdr_fs::disk::symlink_metadata(path).ok();
     let (ours, theirs) = (entry(source)?, entry(destination)?);
     let ask = ours.is_file() && theirs.is_file() && ours.len() == theirs.len();
     let facts = |entry: std::fs::Metadata, path| SideFacts {
@@ -221,12 +223,10 @@ async fn volume_facts(
     source: (&Arc<dyn Volume>, &AppPath),
     destination: (&Arc<dyn Volume>, &AppPath),
 ) -> Option<(SideFacts, SideFacts)> {
-    let native = |(volume, path): (&Arc<dyn Volume>, &AppPath)| {
-        volume
-            .local_path()
-            .and_then(|root| crate::wire_paths::os_key_under(&root, path))
-    };
-    if let (Some(source), Some(destination)) = (native(source), native(destination)) {
+    if let (Some(source), Some(destination)) = (
+        native_path(source.0, source.1),
+        native_path(destination.0, destination.1),
+    ) {
         let runtime = state.scope().host().runtime();
         return runtime
             .spawn_blocking(move || native_facts(&source, &destination))
@@ -277,6 +277,41 @@ pub(crate) fn start(state: &Arc<WriteOperationState>, operation_id: &str, confli
     true
 }
 
+/// How long the metadata of two files of equal bytes may take to read. It's a few small reads,
+/// so only a huge resource fork or a disk gone silent gets here, and the prompt then hears the
+/// plain "same" rather than waiting on it.
+const METADATA_PATIENCE: Duration = Duration::from_secs(2);
+
+/// The verdict for two files of equal bytes whose metadata compared as `metadata`.
+fn same_bytes_verdict(metadata: MetadataComparison) -> ConflictCompareVerdict {
+    match metadata {
+        // Unknown claims nothing: the bytes are all that was compared.
+        MetadataComparison::Same | MetadataComparison::Unknown => ConflictCompareVerdict::Same,
+        MetadataComparison::TagsDiffer => ConflictCompareVerdict::SameExceptTags,
+        MetadataComparison::OthersDiffer => ConflictCompareVerdict::SameExceptMetadata,
+    }
+}
+
+/// `path` as the OS spells it, when `volume` is a folder on this machine.
+fn native_path(volume: &Arc<dyn Volume>, path: &AppPath) -> Option<PathBuf> {
+    volume
+        .local_path()
+        .and_then(|root| crate::wire_paths::os_key_under(&root, path))
+}
+
+/// What a metadata comparison answered, waited for no longer than [`METADATA_PATIENCE`]:
+/// `Unknown` past it. `None` when `stop` fired first.
+async fn metadata_within_patience(
+    reading: impl Future<Output = MetadataComparison>,
+    stop: &CancellationToken,
+) -> Option<MetadataComparison> {
+    tokio::select! {
+        biased;
+        () = stop.cancelled() => None,
+        found = crate::rt::time::timeout(METADATA_PATIENCE, reading) => Some(found.unwrap_or(MetadataComparison::Unknown)),
+    }
+}
+
 /// One comparison, from its start to its verdict or its stop.
 struct Comparison {
     state: Weak<WriteOperationState>,
@@ -325,7 +360,10 @@ impl Comparison {
         // Stopped: the clash is over, and nobody is left to tell.
         let Some(found) = found else { return };
         let verdict = match found {
-            ContentVerdict::Same => ConflictCompareVerdict::Same,
+            ContentVerdict::Same => match self.compare_metadata(&runtime).await {
+                Some(metadata) => same_bytes_verdict(metadata),
+                None => return,
+            },
             ContentVerdict::Differs => ConflictCompareVerdict::Differs,
             ContentVerdict::Unreadable(CompareSide::Left) => ConflictCompareVerdict::Unreadable {
                 side: TransferRole::Source,
@@ -354,6 +392,29 @@ impl Comparison {
             conflict_id: self.conflict_id,
             verdict,
         });
+    }
+
+    /// What the two files wear beyond their bytes, `Unknown` when a side isn't a file on this
+    /// machine. `None` when the clash ended first. Read on a blocking thread that stops at its
+    /// next read once nobody waits for it.
+    async fn compare_metadata(&self, runtime: &Runtime) -> Option<MetadataComparison> {
+        let ClashFiles {
+            source, destination, ..
+        } = &*self.files;
+        let (Some(source), Some(destination)) = (
+            native_path(&source.volume, &source.path),
+            native_path(&destination.volume, &destination.path),
+        ) else {
+            return Some(MetadataComparison::Unknown);
+        };
+        let stop = self.stop.child_token();
+        let _stops_the_read = stop.clone().drop_guard();
+        let reading = runtime.spawn_blocking(move || {
+            crate::local_disk::compare_metadata(&source, &destination, &|| stop.is_cancelled())
+        });
+        // A panicked read answers nothing, like one that couldn't be made.
+        let found = async { reading.await.unwrap_or(MetadataComparison::Unknown) };
+        metadata_within_patience(found, &self.stop).await
     }
 }
 

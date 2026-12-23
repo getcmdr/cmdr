@@ -43,7 +43,7 @@ fn spelled_new(volume: &dyn Volume, path: &AppPath) -> AppPathBuf {
     }
     // Native text re-enters through the native door (`look_alike::spelled_new_path`'s rule),
     // so a literal escape-range character stays literal.
-    cmdr_fs::app_path::AppNameBuf::from_native_text(spelled.as_ref(), cmdr_fs::app_path::Namer::HOST)
+    cmdr_fs::app_path::AppNameBuf::from_native_text(spelled.as_ref(), volume.namer())
         .ok()
         .and_then(|name| crate::wire_paths::named_child(folder, &name).ok())
         .unwrap_or_else(|| path.to_owned())
@@ -141,8 +141,8 @@ pub(super) fn settle_local_conflicts(rows: &[BulkRenameRow], ends: &[StdEnds], a
         let mut changed = false;
         for index in rows_with_unclaimed_destination(rows, active) {
             let row = &ends[index];
-            if let Ok(destination_meta) = std::fs::symlink_metadata(&row.destination) {
-                let destination_is_source = std::fs::symlink_metadata(&row.source).is_ok_and(|source_meta| {
+            if let Ok(destination_meta) = cmdr_fs::disk::symlink_metadata(&row.destination) {
+                let destination_is_source = cmdr_fs::disk::symlink_metadata(&row.source).is_ok_and(|source_meta| {
                     same_local_file((&row.source, &source_meta), (&row.destination, &destination_meta))
                 });
                 if !destination_is_source {

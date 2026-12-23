@@ -109,11 +109,42 @@ impl SftpVolume {
             .metadata(&remote)
             .await
             .map_err(|e| map_sftp_error(&e, &remote))?;
-        let name = remote_file_name(&remote).map_or_else(|| self.name.clone(), str::to_owned);
+        self.entry_at(path, &remote, &meta)
+    }
+
+    /// [`Self::get_metadata_impl`], and the link itself (one `LSTAT` more) where it leads
+    /// nowhere: what a scan counts a SELECTED broken link as, the way the local disk's, NFS's,
+    /// and ADB's stats answer. Without it, one such link failed the scan of everything beside
+    /// it, where a transfer leaves only that link out (#2287).
+    pub(super) async fn metadata_or_the_link_impl(&self, path: &AppPath) -> Result<FileEntry, VolumeError> {
+        let followed = self.get_metadata_impl(path).await;
+        if !matches!(followed, Err(VolumeError::NotFound(_))) {
+            return followed;
+        }
+        let remote = self.to_remote_path(path)?;
+        let session = self.clone_session().await?;
+        match session.sftp().fs().symlink_metadata(&remote).await {
+            Ok(meta) if meta.file_type().is_some_and(|t| t.is_symlink()) => self.entry_at(path, &remote, &meta),
+            Err(e) => match map_sftp_error(&e, &remote) {
+                VolumeError::NotFound(_) => followed,
+                other => Err(other),
+            },
+            Ok(_) => followed,
+        }
+    }
+
+    /// The row a stat of `path` makes.
+    fn entry_at(
+        &self,
+        path: &AppPath,
+        remote: &str,
+        meta: &openssh_sftp_client::metadata::MetaData,
+    ) -> Result<FileEntry, VolumeError> {
+        let name = remote_file_name(remote).map_or_else(|| self.name.clone(), str::to_owned);
         let app_path = self
-            .app_text_of(&remote)
+            .app_text_of(remote)
             .ok_or_else(|| VolumeError::NotFound(path.wire().into_owned()))?;
-        metadata_to_file_entry(&name, &app_path, &meta).map_err(cmdr_fs::entry::NotARow::into_volume_error)
+        metadata_to_file_entry(&name, &app_path, meta).map_err(cmdr_fs::entry::NotARow::into_volume_error)
     }
 
     /// What is AT `path`, with a link reported as the link: one `lstat`.

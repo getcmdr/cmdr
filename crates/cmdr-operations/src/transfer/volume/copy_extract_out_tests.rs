@@ -324,6 +324,86 @@ async fn extracting_a_symlink_entry_writes_a_regular_file_never_a_symlink() {
     assert_eq!(std::fs::read(&landed).expect("read dest"), b"/etc/passwd");
 }
 
+/// Two tar names that aren't UTF-8 (`a\xE9` and `a\xE8`) land as two files with their
+/// own bytes on a REAL disk: a Mac's refuses such raw bytes as a name, so they have to
+/// arrive decoded (#1897). Alone and inside a folder, from a plain tar and from a
+/// compressed one, which extracts a folder in one pass.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn tar_names_that_arent_utf8_land_apart_on_a_real_disk() {
+    use cmdr_archive::{ArchiveFormat, ArchiveVolume, TarCodec};
+    use cmdr_fs::volume::host::VolumeHost;
+    use std::io::Write;
+
+    let mut builder = tar::Builder::new(Vec::new());
+    for (name, data) in [
+        (b"a\xE9".as_slice(), b"acute".as_slice()),
+        (b"a\xE8", b"grave!"),
+        (b"d\xE9/a\xE9", b"inner acute"),
+        (b"d\xE9/a\xE8", b"inner grave!"),
+    ] {
+        let mut header = tar::Header::new_ustar();
+        header.as_old_mut().name[..name.len()].copy_from_slice(name);
+        header.set_entry_type(tar::EntryType::Regular);
+        header.set_mode(0o644);
+        header.set_size(data.len() as u64);
+        header.set_cksum();
+        builder.append(&header, data).expect("append the member");
+    }
+    let plain = builder.into_inner().expect("finish the tar");
+    let mut gz = flate2::write::GzEncoder::new(Vec::new(), flate2::Compression::default());
+    gz.write_all(&plain).expect("gzip");
+    let gzipped = gz.finish().expect("gzip");
+
+    for (codec, bytes) in [(TarCodec::Plain, plain), (TarCodec::Gzip, gzipped)] {
+        let engine = TestOperations::new();
+        let tmp = tempfile::tempdir().expect("tempdir");
+        let archive = tmp.path().join("latin1.archive");
+        std::fs::write(&archive, bytes).expect("write the tar");
+        let source: Arc<dyn Volume> = Arc::new(ArchiveVolume::new_at(
+            Arc::new(InMemoryVolume::new("Parent").with_local_fs_access()),
+            crate::testing::app_path_of(&archive),
+            ArchiveFormat::Tar(codec),
+            VolumeHost::detached(),
+        ));
+        let dest_dir = tempfile::tempdir().expect("dest tempdir");
+        let dest: Arc<dyn Volume> = Arc::new(LocalPosixVolume::local_folder(
+            "Dest",
+            dest_dir.path().to_str().expect("dest path"),
+            crate::host::testing::pane_order_host(),
+        ));
+
+        let result = copy_volumes_with_progress(
+            Arc::new(CollectorEventSink::new()),
+            "extract-out-latin1-op",
+            &make_state(&engine),
+            source,
+            &crate::testing::app_paths_of(["a\u{e9}", "a\u{e8}", "d\u{e9}"].map(|name| archive.join(name))),
+            dest,
+            &crate::testing::app_path_of(Path::new("/")),
+            &VolumeCopyConfig {
+                progress_interval_ms: 0,
+                ..VolumeCopyConfig::default()
+            },
+        )
+        .await;
+
+        assert!(result.is_ok(), "{codec:?}: the extract should succeed: {result:?}");
+        for (dir, count) in [("", 3), ("d\u{e9}", 2)] {
+            let landed = std::fs::read_dir(dest_dir.path().join(dir)).expect("the folder landed");
+            assert_eq!(landed.count(), count, "{codec:?}: everything in {dir:?} landed apart");
+        }
+        for (landed, data) in [
+            ("a\u{e9}", b"acute".as_slice()),
+            ("a\u{e8}", b"grave!"),
+            ("d\u{e9}/a\u{e9}", b"inner acute"),
+            ("d\u{e9}/a\u{e8}", b"inner grave!"),
+        ] {
+            let bytes = std::fs::read(dest_dir.path().join(landed)).expect("the file landed");
+            assert_eq!(bytes, data, "{codec:?}: {landed}");
+        }
+    }
+}
+
 // ========================================================================
 // Gatekeeper's quarantine: a zip downloaded by a browser carries
 // `com.apple.quarantine`, and `ditto -x`, bsdtar, and Archive Utility copy it

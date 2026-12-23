@@ -34,6 +34,11 @@ permanent delete they deliberately asked for. Shift therefore only ever upgrades
 (`switchIsPermanent`) stays separate from the effective `isPermanent`, so flipping the switch by hand outlives a Shift
 tap.
 
+**Not on a dialog that opened by itself**, whether a tool started it (`startedBy`) or it follows the person's own work
+(`opensOnItsOwn`, the confirmation after "Move into the archive"): Shift can already be down under someone typing. Both
+also open under `ModalDialog`'s arming guard, so the Enter ending a sentence never confirms the delete
+(`../../ui/DETAILS.md` § The started-elsewhere guard).
+
 **Why the window, not the dialog**: `keydown`/`keyup` are on `window`, and every event re-reads `event.shiftKey` rather
 than matching the key name, so a keyup we never saw (a window switch, a native menu eating it) self-heals on the next
 keystroke. `blur` clears the hold outright, since a Shift released outside the window never comes back to us.

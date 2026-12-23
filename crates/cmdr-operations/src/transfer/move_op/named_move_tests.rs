@@ -5,6 +5,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::ConflictResolution;
 use cmdr_fs::testing::TestDir;
+use std::fs;
 
 #[test]
 fn named_local_moves_use_the_requested_leaf_and_preserve_skipped_originals() {

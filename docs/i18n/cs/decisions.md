@@ -135,7 +135,7 @@ Over Výchozí systémový: no gender agreement needed.
 
 Tool lines: reflexive passive while running (Kontrolují se…), noun then participle when done (Složka vypsána; reviewed).
 Cmdr as subject, ručně over sám/sama. The plural -li is neutral, so the user's act takes jste + -li (Schválili jste:,
-Tento název jste zadali vy).
+Tento název jste zadali vy). In use → active: něco ji používá.
 
 ## Two-pane and dialog wording from Total Commander (`fileOperations.transferDialog.*`, `fileOperations.delete.foldersPart`, `multiRename.*`, `viewer.toolbar.*`, `queryUi.ai.patternLabel.*`)
 

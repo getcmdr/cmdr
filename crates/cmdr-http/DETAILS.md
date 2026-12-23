@@ -24,13 +24,47 @@ request, once per request (to decide on proxy auth). `route::decide` answers:
    A value without a scheme gets `http://`. Credentials in the URL are kept; reqwest's matcher turns them into a
    `Proxy-Authorization` header, or for a SOCKS URL into the SOCKS5 username/password sign-in (RFC 1929). A `socks4` /
    `socks4a` / `socks5` / `socks5h` value is passed through as typed, so `socks5://` resolves names on this Mac and
-   `socks5h://` at the proxy (curl's convention, and what someone writing the variable expects).
+   `socks5h://` at the proxy (curl's convention, and what someone writing the variable expects); a bare `socks://` means
+   `socks5h://` (§ "`socks://`"). An address reqwest can't use → `Route::Refused` (§ "A broken address in a variable").
 5. **The OS** (`system::OsSystem`, per OS under `system/platform/`) → on macOS CFNetwork's verdict, on Windows the
    user's Internet settings walked as WinINet walks them (§ "The Windows answer"). Linux reads no system layer (no GNOME
    or KDE settings), so this step is direct there.
 
 The environment is snapshotted on the first `client_builder()` call (`OnceLock`): a running process's environment
 doesn't change.
+
+### A broken address in a variable
+
+**Decision: refuse, not direct** (David, #2278, 2026-12-23), unlike reqwest's own reader: someone who set a proxy
+expects their traffic to go through it, and all of Cmdr's proxy sources follow one rule. `EnvProxy::new` holds each
+value to `entries.rs::is_usable`, the check the system's proxies pass too. Refused:
+
+- A value that makes no URL (`proxy.corp:notaport`), has no host (`socks5://`), or whose host reqwest's second parse
+  refuses.
+- A proxy type reqwest doesn't speak (`ftp://`, a typo like `htp://`), which it reads as "no proxy" too (hyper-util
+  0.1.20, `parse_env_uri`). `socks://` is the one spelling read as something else (§ "`socks://`").
+- An `@` past the host: an unescaped `/`, `?`, or `#` in the password (or a `\` in an `http(s)` one) ended the address
+  early, so the "host" is the user name. reqwest would dial that, and look the user name up in DNS. Any other unescaped
+  character has one reading and works (`lib_test.rs` sends every printable one through reqwest).
+- A value that isn't Unicode, which `std::env::var` reports like an unset one.
+
+The variable that would have decided is the one that refuses, ❌ never a fall-through to `ALL_PROXY` or the OS. An empty
+value is unset, and local hosts and `NO_PROXY` still go direct. The warning names the variable, ❌ never its value,
+which can hold a password.
+
+### `socks://`
+
+**Decision: read it as `socks5h://`**, the reading macOS's versionless SOCKS setting gets too (§ "SOCKS"). GNOME
+Terminal exports `all_proxy=socks://host:port/`, and an uppercase twin, for a SOCKS proxy from the GNOME settings
+(`terminal-util.cc`, `terminal_util_add_proxy_env`, read 2026-12-23), so refusing it would cut those people off, and
+reqwest's own reader goes direct, around the proxy they set. The readers disagree on the version:
+
+- **SOCKS5**: GNOME's own apps try `socks5`, then `socks4a`, then `socks4` (GLib, `gsimpleproxyresolver.c`), and
+  Chromium reads the scheme as SOCKS5 (`proxy_string_util.cc`). Both read 2026-12-23.
+- **SOCKS4, names resolved locally**: curl (verified on curl 8.5.0, a listener logging the first bytes, 2026-12-23).
+
+GNOME's own reading wins, since it's GNOME's setting. A proxy that speaks only SOCKS4 fails to connect, ❌ never direct,
+and `socks4a://` in the variable reaches it.
 
 ## The macOS answer
 
@@ -45,7 +79,12 @@ doesn't change.
   for the version and DNS choice.
 - `kCFProxyTypeAutoConfigurationURL` / `…JavaScript` → the PAC's own list for this URL, walked the same way (a PAC
   answer never names another PAC). A PAC that can't run moves on to the next entry.
-- FTP, or an entry missing its host → skipped, logged at debug; the next entry decides.
+- A proxy whose address reqwest can't use (`999.1.1.1`, or a SOCKS proxy at `prøxy.test`) → `Route::Refused`, since
+  reqwest would read it as "no proxy" and go direct. It parses the URL twice, the second time as a stricter `http::Uri`,
+  so `entries.rs::is_plain_host` holds the host to what both take. The same on Windows, and for an env var (§ "A broken
+  address in a variable").
+- FTP, or an entry whose host is missing or blank (switched on, never filled in) → skipped, logged at debug; the next
+  entry decides.
 
 Credentials are percent-encoded byte by byte, never `form_urlencoded`: hyper-util percent-decodes a proxy URL's
 userinfo, so a `+` standing for a space would reach the proxy as a literal `+` (`entries_test.rs`).
@@ -106,7 +145,7 @@ Measured on the 2-core builder (Windows 10 22H2, its real settings, no WPAD serv
 reqwest's `socks` feature (no extra crate: the SOCKS client is hyper-util's, already in the graph) lets the closure
 answer with a `socks…://` URL. Sources:
 
-- **Env var**: any of the four SOCKS schemes, as typed (above).
+- **Env var**: any of the four SOCKS schemes, as typed, and `socks://` as `socks5h://` (above).
 - **macOS "SOCKS proxy" setting**: CFNetwork lists it after an HTTP(S) proxy for the same scheme, so with both set,
   `https` goes to the HTTPS proxy and plain `http` (with no HTTP proxy) to SOCKS (`system_test.rs`).
 - **PAC on macOS**: CFNetwork's PAC parser knows `SOCKS host:port` (any case) and drops `SOCKS5` and `SOCKS4` from the
@@ -194,8 +233,8 @@ loopback PAC server, 2026-11-19). reqwest's closure is synchronous, so `OsPac::e
    passes, then invalidates the source so the callback can't fire into a dead frame; on Windows it waits for the
    resolver's callback at most `TIMEOUT`, then closes the resolver, which cancels it (a PAC server that accepts and
    stalls costs that budget and no more). The asking thread waits on a channel for at most `TIMEOUT` + 1 s.
-4. Caches the answer for 5 minutes, or a failure for 30 seconds (a dead PAC host costs one timeout per host per half
-   minute), capped at 256 entries.
+4. Caches the answer for 5 minutes, or a failure or refusal for 30 seconds (a dead PAC host costs one timeout per host
+   per half minute), capped at 256 entries.
 
 A thread per miss, not a long-lived run-loop thread: misses are rare (one per host per five minutes), and a fresh thread
 needs no cross-thread wakeup source and holds nothing while idle.

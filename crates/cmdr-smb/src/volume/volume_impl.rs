@@ -26,7 +26,8 @@ use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::{
     BatchScanResult, ConnectionLiveness, CopyScanResult, EntryKind, LaneKey, MutationEvent, ScanBoundary, ScanConflict,
     ServerCopyProgress, SourceItemInfo, SpaceInfo, StreamLength, StreamWriteProgress, StreamWritten, Volume,
-    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrReadMode,
+    VolumeError, VolumeRandomReader, VolumeReadStream, WatchCoverage, WriteMode, XattrAnswer, XattrNames,
+    XattrReadMode,
 };
 use cmdr_fs::volume::{ListingProgress, ListingWatch, Presence, Retirement};
 use log::debug;
@@ -105,7 +106,7 @@ impl Volume for SmbVolume {
         // Serialize transfers that hit the same share over one session.
         // `volume_id` already encodes `server+port+share` (via
         // `smb_volume_id`), exactly the server+share granularity we want.
-        LaneKey::new(self.inner.volume_id.clone())
+        LaneKey::new(self.inner.volume_id.to_string())
     }
 
     fn list_directory<'a>(
@@ -231,6 +232,13 @@ impl Volume for SmbVolume {
         mode: XattrReadMode,
     ) -> Pin<Box<dyn Future<Output = Vec<XattrAnswer>> + Send + 'a>> {
         Box::pin(async move { self.read_xattr_many_impl(paths, name, mode).await })
+    }
+
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(async move { self.list_xattrs_many_impl(paths).await })
     }
 
     fn write_xattr<'a>(

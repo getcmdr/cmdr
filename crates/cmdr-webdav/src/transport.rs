@@ -1,28 +1,29 @@
 //! The HTTP client, and every request shape this backend sends.
 //!
-//! ❗ **`reqwest` is confined to this file, `errors.rs` (status codes and the
-//! typed error predicates), and `streams.rs` / `writes.rs` /
+//! ❗ **`reqwest` is confined to this file with its `sign_in.rs`, `errors.rs`
+//! (status codes and the typed error predicates), and `streams.rs` / `writes.rs` /
 //! `chunked_upload.rs` (the bodies that stream).** Everything else works in
 //! `Url`s, status codes, and [`PropfindEntry`]s, so a client swap is at most
-//! five files' problem.
+//! six files' problem.
 
-use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
+use std::sync::Arc;
+use std::time::Duration;
 
 use log::debug;
-use reqwest::header::{AUTHORIZATION, HeaderName, HeaderValue, WWW_AUTHENTICATE};
-use reqwest::{Method, Request, RequestBuilder, Response, StatusCode};
+use reqwest::{Method, RequestBuilder, Response, StatusCode};
 use tokio_util::sync::CancellationToken;
-use url::{Position, Url};
+use url::Url;
 
 use crate::chunking::ChunkedUploads;
-use crate::digest::{Account, DigestChallenge, DigestSession, Judged, Refusal, SignInOffer, Signature};
-use crate::errors::{NonceRanOut, WebdavConnectError, classify_connect_error};
+use crate::errors::{WebdavConnectError, classify_connect_error};
 use crate::propfind::{PropfindEntry, every_propstat_succeeded, parse_multistatus};
 use crate::urls::join_remote;
-use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::liveness::Liveness;
+use sign_in::Auth;
+pub(crate) use sign_in::LastSignIn;
+
+mod sign_in;
 
 /// The connect budget, per request: the PROBE's total budget and the idle
 /// budget between body chunks on a download (`streams.rs`). A transfer as a
@@ -143,62 +144,6 @@ pub(crate) async fn answers_as_webdav(url: Url, cancel: &CancellationToken) -> b
     }
 }
 
-/// Where a Digest server hands out the nonce to use next (RFC 7616 § 3.5).
-const AUTHENTICATION_INFO: HeaderName = HeaderName::from_static("authentication-info");
-
-/// How this client says who it is. The connect probe decides, once.
-enum Auth {
-    /// The password on every request, without waiting to be asked.
-    Basic,
-    /// An answer worked out from the password, the server's nonce, and the
-    /// request itself (`digest.rs`). ❗ A client that got here never sends Basic
-    /// again: this server never needs to see the password.
-    Digest(Box<DigestSignIn>),
-}
-
-struct DigestSignIn {
-    session: Mutex<DigestSession>,
-    /// The collection the probe signed in at, so a PROPFIND of it again tests the
-    /// sign-in and nothing else, where the server judges one.
-    proven_at: Url,
-}
-
-/// How often one request goes out again because the server called its nonce
-/// stale: more than once for the servers whose nonces are good for one request
-/// each, where parallel ones take them from each other.
-const STALE_RESENDS: u32 = 3;
-
-/// The same for the connect probe. ❗ Fewer: it's alone on a nonce handed out a
-/// moment ago, so a second `stale` is a server that says it to a wrong password,
-/// and every signature a failed sign-in.
-const CONNECT_STALE_RESENDS: u32 = 1;
-
-/// The `If` condition (RFC 4918 § 10.4) of a [`write_question`]: an entity tag no
-/// resource has.
-const NEVER: &str = r#"(["cmdr-only-asks"])"#;
-
-/// Asks `folder`'s server to judge a WRITE without one happening: a `MKCOL` on a
-/// collection that exists, which RFC 4918 § 9.3.1 answers with a 405.
-///
-/// ❗ [`NEVER`] is for the folder somebody deleted meanwhile, which the `MKCOL`
-/// alone would make again (and still does on a server that ignores `If`).
-/// `DETAILS.md` § "Digest" has what real servers answer.
-fn write_question(client: &reqwest::Client, folder: Url) -> RequestBuilder {
-    client
-        .request(method("MKCOL"), folder)
-        .header("If", NEVER)
-        .timeout(REQUEST_BUDGET)
-}
-
-/// The `WWW-Authenticate` headers an answer carries.
-fn challenges(response: &Response) -> impl Iterator<Item = &[u8]> {
-    response
-        .headers()
-        .get_all(WWW_AUTHENTICATE)
-        .iter()
-        .map(HeaderValue::as_bytes)
-}
-
 /// One client for one account on one server.
 pub(crate) struct WebdavClient {
     http: reqwest::Client,
@@ -210,7 +155,8 @@ pub(crate) struct WebdavClient {
     base: Url,
     username: String,
     password: String,
-    auth: Auth,
+    /// Shared with the volume's [`LastSignIn`], which outlives this client.
+    auth: Arc<Auth>,
     /// What the server has said lately (`cmdr_fs::volume::liveness`). Dies with this
     /// client: a reconnect builds a new one.
     liveness: Arc<Liveness>,
@@ -273,7 +219,7 @@ impl WebdavClient {
             base,
             username: username.to_string(),
             password: password.to_string(),
-            auth: Auth::Basic,
+            auth: Arc::new(Auth::Basic),
             liveness: Arc::new(Liveness::new()),
             chunked_uploads: None,
         })
@@ -282,178 +228,6 @@ impl WebdavClient {
     /// This client's silence watch.
     pub(crate) fn liveness(&self) -> &Arc<Liveness> {
         &self.liveness
-    }
-
-    /// Signs `request`, sends it, and notes the answer's headers as the server
-    /// being there. ❗ Every request that expects an answer goes out through here
-    /// or through [`Self::propfind`], or it carries no sign-in at all and its
-    /// bytes never count against silence.
-    ///
-    /// Signing waits until here because a Digest answer covers the method and
-    /// the request target.
-    pub(crate) async fn send(&self, request: RequestBuilder) -> Result<Response, reqwest::Error> {
-        self.send_resending(request, STALE_RESENDS).await
-    }
-
-    /// [`send`](Self::send), signing again at most `stale_resends` times while the
-    /// server says `stale`.
-    async fn send_resending(&self, request: RequestBuilder, stale_resends: u32) -> Result<Response, reqwest::Error> {
-        match &self.auth {
-            Auth::Basic => {
-                let response = request.basic_auth(&self.username, Some(&self.password)).send().await?;
-                self.liveness.heard();
-                Ok(response)
-            }
-            Auth::Digest(sign_in) => {
-                let DigestSignIn { session, proven_at } = &**sign_in;
-                let (http, request) = request.build_split();
-                let request = request?;
-                // ❗ A streamed body goes out once, so its nonce has to be good
-                // BEFORE the first byte does.
-                let streams = request.body().is_some_and(|body| body.as_bytes().is_none());
-                // ❗ The upload's own folder, ❌ not the root: an account may be let
-                // write in one and not in the other. (`join` can't fail on a URL
-                // with a host.)
-                let folder = request.url().join(".").unwrap_or_else(|_| proven_at.clone());
-                if streams && !session.lock_ignore_poison().is_fresh(Instant::now()) {
-                    let judged = session.lock_ignore_poison().judged();
-                    let renewal = match judged {
-                        Judged::Everything => self
-                            .propfind_request(proven_at.clone(), Depth::Zero)
-                            .timeout(REQUEST_BUDGET),
-                        Judged::Writes => write_question(&self.http, folder.clone()),
-                    };
-                    let (renewed, _) = self
-                        .send_signed(session, &self.http, renewal.build()?, stale_resends)
-                        .await?;
-                    if renewed.status() == StatusCode::UNAUTHORIZED {
-                        // The account isn't taken any more, and streaming the
-                        // file at the server would only say so later.
-                        return Ok(renewed);
-                    }
-                    // Read out, so the connection is there for the upload.
-                    let _ = self.read_body(renewed, MAX_PROBE_BODY).await;
-                }
-                let (mut response, refusal) = self.send_signed(session, &http, request, stale_resends).await?;
-                // ❗ Expired, or not allowed? The refusal reads the same, and
-                // running the file again only helps the first, so the folder is
-                // asked on the new nonce.
-                if streams && refusal == Some(Refusal::PerhapsExpired) {
-                    let question = write_question(&self.http, folder).build()?;
-                    let (answer, _) = self.send_signed(session, &self.http, question, stale_resends).await?;
-                    if answer.status() != StatusCode::UNAUTHORIZED && !answer.status().is_server_error() {
-                        response.extensions_mut().insert(NonceRanOut);
-                    }
-                }
-                Ok(response)
-            }
-        }
-    }
-
-    /// Sends a Digest-signed `request`, and again when the server only turned its
-    /// nonce down: up to `most_stale` times where it says so, ❗ once where it
-    /// might also mean the account. The session calls a refusal of a nonce the
-    /// server never took [`Refusal::Final`], so a wrong password is one failed
-    /// sign-in, never a run of them.
-    ///
-    /// An answer still stale in the end, or to a body that can't go twice, comes
-    /// back marked [`NonceRanOut`].
-    async fn send_signed(
-        &self,
-        session: &Mutex<DigestSession>,
-        http: &reqwest::Client,
-        mut request: Request,
-        most_stale: u32,
-    ) -> Result<(Response, Option<Refusal>), reqwest::Error> {
-        let mut stale_resends = 0;
-        let mut perhaps_resent = false;
-        loop {
-            let again = request.try_clone();
-            let (mut response, refusal) = self.send_signed_once(session, http, request).await?;
-            request = match (refusal, again) {
-                (Some(Refusal::Stale), Some(again)) if stale_resends < most_stale => {
-                    stale_resends += 1;
-                    again
-                }
-                (Some(Refusal::PerhapsExpired), Some(again)) if !perhaps_resent => {
-                    perhaps_resent = true;
-                    again
-                }
-                (Some(Refusal::Stale), _) => {
-                    response.extensions_mut().insert(NonceRanOut);
-                    return Ok((response, refusal));
-                }
-                _ => return Ok((response, refusal)),
-            };
-            debug!(target: "volume", "webdav: the Digest nonce ran out, so the request goes again on a new one");
-        }
-    }
-
-    /// Puts the session's answer to its challenge on `request`.
-    fn sign(&self, session: &Mutex<DigestSession>, request: &mut Request) -> Signature {
-        let account = Account {
-            username: &self.username,
-            password: &self.password,
-        };
-        let signature = {
-            let target = &request.url()[Position::BeforePath..Position::AfterQuery];
-            session
-                .lock_ignore_poison()
-                .sign(account, request.method().as_str(), target, Instant::now())
-        };
-        // Can't fail: a signature is made of header bytes. ❌ Never Basic if it
-        // somehow did.
-        if let Ok(mut value) = HeaderValue::from_bytes(&signature.header) {
-            // Kept out of any `Debug` of the request, and out of HTTP/2's
-            // header-compression table.
-            value.set_sensitive(true);
-            request.headers_mut().insert(AUTHORIZATION, value);
-        }
-        signature
-    }
-
-    /// One signed request, and what a 401 to it means.
-    async fn send_signed_once(
-        &self,
-        session: &Mutex<DigestSession>,
-        http: &reqwest::Client,
-        mut request: Request,
-    ) -> Result<(Response, Option<Refusal>), reqwest::Error> {
-        let signature = self.sign(session, &mut request);
-        let response = http.execute(request).await?;
-        self.liveness.heard();
-        let refusal = if response.status() == StatusCode::UNAUTHORIZED {
-            Some(session.lock_ignore_poison().refused(&signature, challenges(&response)))
-        } else {
-            // A server that broke may never have looked at the sign-in.
-            if !response.status().is_server_error() {
-                let info = response.headers().get(AUTHENTICATION_INFO).map(HeaderValue::as_bytes);
-                session.lock_ignore_poison().accepted(&signature, info);
-            }
-            None
-        };
-        Ok((response, refusal))
-    }
-
-    /// Whether the server answers at all, on a fresh connection: an `OPTIONS`
-    /// on the base URL, any status counting. The watchdog applies the budget.
-    pub(crate) async fn ping(&self) -> bool {
-        let options = self.fresh.request(Method::OPTIONS, self.base.clone());
-        let options = match self.auth {
-            Auth::Basic => options.basic_auth(&self.username, Some(&self.password)),
-            // A 401 is an answer too, and an unsigned question can't spend a
-            // count another request is waiting on.
-            Auth::Digest(_) => options,
-        };
-        options.send().await.is_ok()
-    }
-
-    /// Makes the Digest nonce look `by` older, for a cell that can't wait it out.
-    #[cfg(test)]
-    pub(crate) fn age_nonce(&self, by: Duration) {
-        if let Auth::Digest(sign_in) = &self.auth {
-            sign_in.session.lock_ignore_poison().age(by);
-        }
     }
 
     /// The path prefix under which this client addresses everything, decoded.
@@ -588,35 +362,44 @@ impl WebdavClient {
     /// answer, which is both the tell and the id its uploads home is filed
     /// under (`chunking.rs`).
     ///
-    /// It also settles how this client signs in, ❗ asking a plain `http` server
-    /// first ([`Self::ask_how_to_sign_in`]), so a Digest one never sees the
-    /// password. Over `https` Basic goes out at once, as it always has, and a 401
-    /// that offers Digest and no Basic is answered with Digest.
-    pub(crate) async fn probe(&mut self, root_url: Url) -> Result<Vec<PropfindEntry>, WebdavConnectError> {
+    /// It also settles how this client signs in (`sign_in.rs`), ❗ asking a plain
+    /// `http` server first, so one that takes Digest never sees the password unless
+    /// its Digest doesn't work and it offers Basic too. Over `https` Basic goes out
+    /// at once, as it always has, and a 401 that offers Digest and no Basic is
+    /// answered with Digest.
+    ///
+    /// `last` is the sign-in the volume's last client ended on, for a reconnect to
+    /// keep to ([`LastSignIn`]); this updates it.
+    pub(crate) async fn probe(
+        &mut self,
+        root_url: Url,
+        last: &LastSignIn,
+    ) -> Result<Vec<PropfindEntry>, WebdavConnectError> {
         debug!(
             target: "volume",
             "webdav probe: PROPFIND host={:?} path={:?}",
             LogPrivate::host(root_url.host_str().unwrap_or_default()),
             LogPrivate::dir_path(root_url.path())
         );
-        if root_url.scheme() == "http" {
-            self.ask_how_to_sign_in(&root_url).await?;
-        }
-        let mut response = self.send_probe(root_url.clone()).await?;
-        if response.status() == StatusCode::UNAUTHORIZED && matches!(self.auth, Auth::Basic) {
-            match SignInOffer::read(challenges(&response)) {
-                SignInOffer::Basic => return Err(WebdavConnectError::AuthenticationRejected),
-                SignInOffer::UnanswerableDigest | SignInOffer::Neither => {
-                    return Err(WebdavConnectError::AuthMethodUnsupported);
-                }
-                SignInOffer::Digest(challenge) => {
-                    self.sign_in_with_digest(challenge, Judged::Everything, root_url.clone());
-                    response = self.send_probe(root_url).await?;
-                }
+        let probed = self.probe_signed_in(root_url, last).await;
+        match &probed {
+            Ok(_) => last.follow(&self.auth),
+            Err(WebdavConnectError::AuthenticationRejected | WebdavConnectError::AuthMethodUnsupported) => {
+                last.forget();
             }
+            Err(_) => {}
         }
+        probed
+    }
+
+    /// What the connect probe's answer says, in connect terms. ❗ The outer `Err` is
+    /// a connection that broke under the body, the inner one the server's answer.
+    async fn read_probe(
+        &mut self,
+        response: Response,
+    ) -> Result<Result<Vec<PropfindEntry>, WebdavConnectError>, WebdavConnectError> {
         let status = response.status();
-        match status {
+        Ok(match status {
             StatusCode::MULTI_STATUS => {
                 let user_id = response.headers().get(USER_ID_HEADER).and_then(|v| v.to_str().ok());
                 self.chunked_uploads = ChunkedUploads::detect(&self.base, user_id);
@@ -628,67 +411,16 @@ impl WebdavClient {
                 let body = self
                     .read_body(response, MAX_PROBE_BODY)
                     .await
-                    .map_err(|e| WebdavConnectError::Transport(e.to_string()))?
-                    .ok_or(WebdavConnectError::NotAWebdavServer)?;
-                parse_multistatus(&String::from_utf8_lossy(&body)).map_err(|_| WebdavConnectError::NotAWebdavServer)
+                    .map_err(|e| WebdavConnectError::Transport(e.to_string()))?;
+                body.and_then(|body| parse_multistatus(&String::from_utf8_lossy(&body)).ok())
+                    .ok_or(WebdavConnectError::NotAWebdavServer)
             }
             StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN => Err(WebdavConnectError::AuthenticationRejected),
             s if s.is_server_error() => Err(WebdavConnectError::Transport(format!("HTTP {s}"))),
             // 200 with HTML, 404 on the DAV root, 405 on PROPFIND: something
             // answered and it isn't a WebDAV endpoint at this path.
             _ => Err(WebdavConnectError::NotAWebdavServer),
-        }
-    }
-
-    /// The connect probe with NO sign-in on it, and what its refusal asks for.
-    /// ❗ Only over plain `http`, where Basic would put the password on the wire
-    /// for anyone to read: a server that only takes Digest must never be sent it.
-    ///
-    /// A server that answers the PROPFIND may be open to guests and still want
-    /// Digest for a write, so it's asked again with one ([`write_question`]).
-    ///
-    /// Anything but a 401 that says Digest leaves Basic in place, so a server that
-    /// never said how to sign in is still tried the way it always was. ❗ No answer
-    /// at all ends the connect: it's no leave to send the password blind.
-    async fn ask_how_to_sign_in(&mut self, root_url: &Url) -> Result<(), WebdavConnectError> {
-        // ❗ Off the pool and the cookie jar: a session a server opened for nobody
-        // must not ride the first signed request.
-        let ask = async |request: RequestBuilder| request.send().await.map_err(|e| self.connect_error(&e));
-        let mut asked = ask(probe_request(&self.fresh, root_url.clone())).await?;
-        let mut judged = Judged::Everything;
-        if asked.status() == StatusCode::MULTI_STATUS {
-            asked = ask(write_question(&self.fresh, root_url.clone())).await?;
-            judged = Judged::Writes;
-        }
-        if asked.status() != StatusCode::UNAUTHORIZED {
-            return Ok(());
-        }
-        match SignInOffer::read(challenges(&asked)) {
-            SignInOffer::Basic | SignInOffer::Neither => Ok(()),
-            SignInOffer::UnanswerableDigest => Err(WebdavConnectError::AuthMethodUnsupported),
-            SignInOffer::Digest(challenge) => {
-                self.sign_in_with_digest(challenge, judged, root_url.clone());
-                Ok(())
-            }
-        }
-    }
-
-    fn sign_in_with_digest(&mut self, challenge: DigestChallenge, judged: Judged, proven_at: Url) {
-        debug!(
-            target: "volume",
-            "webdav probe: signing in with Digest, algorithm={}",
-            challenge.algorithm_family()
-        );
-        self.auth = Auth::Digest(Box::new(DigestSignIn {
-            session: Mutex::new(DigestSession::new(challenge, judged, Instant::now())),
-            proven_at,
-        }));
-    }
-
-    async fn send_probe(&self, root_url: Url) -> Result<Response, WebdavConnectError> {
-        self.send_resending(probe_request(&self.http, root_url), CONNECT_STALE_RESENDS)
-            .await
-            .map_err(|e| self.connect_error(&e))
+        })
     }
 
     fn connect_error(&self, error: &reqwest::Error) -> WebdavConnectError {

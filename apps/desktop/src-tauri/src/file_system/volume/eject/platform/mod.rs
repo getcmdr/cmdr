@@ -13,7 +13,9 @@ const _: fn(UnmountVerb) -> &'static str = tool_command;
 const _: fn(UnmountVerb, &str) -> ToolOutcome = run_tool_blocking;
 const _: fn(&str) -> bool = is_ejectable;
 const _: fn(&str) -> bool = is_network_mount;
-const _: bool = SMB_DISCONNECT_UNMOUNTS;
+const _: fn(&str) -> Option<bool> = is_mounted;
+const _: fn(&str) -> bool = only_root_may_unmount;
+const _: fn(Option<&str>) -> bool = disconnect_unmounts;
 
 /// The command `verb` runs, as a log line names it.
 pub(super) use imp::tool_command;
@@ -22,15 +24,24 @@ pub(super) use imp::tool_command;
 /// `unmount_tool::run` puts it on the blocking pool under its timeout.
 pub(super) use imp::run_tool_blocking;
 
+/// Whether something is still mounted at `mount_path`, read without touching the mount itself.
+/// `None` when that couldn't be read, ❌ never "gone".
+pub(super) use imp::is_mounted;
+
+/// Whether a tool that turned the unmount of `mount_path` down could never have done it for the
+/// account Cmdr runs under (a Linux CIFS mount), so there's no open file to look for. macOS and
+/// Windows ask for rights themselves, or answer typed. Reads no mount.
+pub(super) use imp::only_root_may_unmount;
+
 /// Whether the volume at `mount_path` is a removable or ejectable one (a USB drive, an SD card, a
 /// disk image), so an eject runs the tool's `Eject` verb. Blocking, and can hang on a dead
 /// backing store: the caller bounds it (`deadlines::EJECTABILITY_CHECK_DEADLINE`).
 pub(super) use imp::is_ejectable;
 
 /// Whether the volume at `mount_path` sits on a network filesystem mount (macOS: `smbfs`, NFS,
-/// AFP, WebDAV), which Finder ejects by unmounting it. macOS reports every such mount as not
-/// ejectable, so without this a share macOS mounted read "This drive isn't removable".
-/// Non-blocking: the mount table alone.
+/// AFP, WebDAV; Linux: a GVFS share), which the file manager ejects by unmounting it. macOS reports
+/// every such mount as not ejectable, so without this a share macOS mounted read "This drive isn't
+/// removable". Non-blocking: the mount table or the path alone.
 pub(super) use imp::is_network_mount;
 
 /// The teardown of a volume [`is_ejectable`] said yes to, where no per-disk flight runs: Linux's
@@ -38,6 +49,11 @@ pub(super) use imp::is_network_mount;
 /// (`disk_flight`).
 #[cfg(any(target_os = "linux", target_os = "windows"))]
 pub(super) use imp::eject_ejectable;
+
+/// Unmounts a server's shares one by one for its Disconnect, answering which stayed and why. macOS
+/// and Windows take them all in one go (`network::os_mount`).
+#[cfg(target_os = "linux")]
+pub(crate) use imp::unmount_shares;
 
 /// Windows' eject of a drive, the sequence every route shares: pure over its `DriveSide`, so its
 /// tests run on every OS (`volume/DETAILS.md` § "Windows: the drive flight").
@@ -48,7 +64,13 @@ mod drive_flight;
 #[cfg(target_os = "windows")]
 mod windows_shell_eject;
 
-/// Whether "Disconnect" on an SMB volume unmounts the OS mount under it (the unmount approver
-/// then removes the volume), or only drops the direct session, leaving any OS mount to the file
-/// manager that made it.
-pub(super) use imp::SMB_DISCONNECT_UNMOUNTS;
+/// Whether "Disconnect" on the SMB volume mounted at `mount_path` unmounts the OS mount under it
+/// (the unmount's own event then removes the volume), or only drops the direct session, leaving
+/// any OS mount to whoever made it.
+pub(super) use imp::disconnect_unmounts;
+
+/// What Linux's holder scan reads (`holders/platform/linux.rs`), here because a GVFS share's unmount
+/// asks for its holders first: the mount's device, the processes holding it (`None`: couldn't
+/// tell), and what to call one.
+#[cfg(target_os = "linux")]
+pub(super) use imp::{holder, mount_device, pids_holding};

@@ -10,6 +10,7 @@ use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::{OsJunkFiles, SAMPLE_JUNK_NAMES};
+use std::fs;
 
 /// Junk names from all three OSes, so each OS checks it skips another's junk too (#1416).
 /// `JUNK[0]` is the `._*` prefix match, written in every folder.

@@ -67,7 +67,7 @@ const SF_RESTRICTED: u32 = 0x0008_0000;
 #[cfg(target_os = "macos")]
 fn seal_of(path: &Path) -> Seal {
     use std::os::macos::fs::MetadataExt;
-    match std::fs::symlink_metadata(path) {
+    match cmdr_fs::dir_read::as_listed(path).symlink_metadata() {
         Ok(meta) if meta.st_flags() & SF_RESTRICTED != 0 => Seal::Sealed,
         Ok(_) => Seal::Open,
         Err(e) if e.raw_os_error() == Some(libc::EPERM) => Seal::Sealed,

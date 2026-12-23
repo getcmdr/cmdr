@@ -158,7 +158,10 @@ pub(super) fn counting_share(id: &str) -> Arc<CountingShare> {
         root: AppPathBuf::parse(&format!("/{id}"), cmdr_fs::app_path::PathFlavor::Posix).expect("a share's POSIX root"),
         calls: AtomicUsize::new(0),
     });
-    get_volume_manager().register(id, Arc::clone(&share) as Arc<dyn Volume>);
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(id),
+        Arc::clone(&share) as Arc<dyn Volume>,
+    );
     share
 }
 

@@ -50,15 +50,16 @@ pub use edit::{edited_address, edited_spelling};
 pub(crate) use escape::literal as literal_in;
 pub use escape::literal as typed_spelling;
 pub use escape::{
-    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, shown_name,
-    unescape_bytes, unescape_units,
+    EscapeRefusal, Namer, canonical_name, escape_bytes, escape_units, is_escape, native_name_length, respelled_text,
+    shown_name, unescape_bytes, unescape_units,
 };
 pub use listed_folder::ListedFolder;
-pub use native::{NativeRefusal, NotPlainSafe};
+pub use native::{NativeRefusal, NotPlainSafe, plain_form_names_another};
 pub use parse::NotAnAppPath;
 pub(crate) use parse::explorer_trimmed;
 #[cfg(cmdr_host)]
 pub use platform::expand_short_names;
+pub use platform::openable;
 /// This host's `OsStr` as its lossless escaped spelling, and back: the grammar's text helpers
 /// run over the escaped text (`volume::path_grammar::host_app_path`).
 pub(crate) use platform::{app_to_os as os_of_text, os_name_to_app as os_text};
@@ -781,5 +782,9 @@ mod double_slash_test;
 mod edit_test;
 #[cfg(test)]
 mod lenient_test;
+#[cfg(test)]
+mod reported_test;
+#[cfg(test)]
+mod respell_test;
 #[cfg(test)]
 mod tests;

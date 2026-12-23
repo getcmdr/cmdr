@@ -92,6 +92,15 @@ pub(super) struct CachedScanResult {
     /// leaves out something else isn't a hit: its totals and file list would
     /// name files it won't write, or miss ones it will.
     os_junk: cmdr_fs::os_junk_files::OsJunkFiles,
+    /// See [`ScanResult::loops_left_out`].
+    loops_left_out: Vec<PathBuf>,
+    /// The top-level items' native paths, for a VOLUME scan of one of this computer's own drives
+    /// (a second disk, a stick). It counted its files without listing them, so what needs each one
+    /// (`stream_losses.rs`) walks again from here. Empty for any other volume and for a local walk,
+    /// whose `files` and `dirs` say it all.
+    native_tops: Vec<PathBuf>,
+    /// Which item holds an extra data stream, once a dialog asked (`stream_losses.rs`).
+    found_stream: super::stream_losses::FoundStream,
 }
 
 impl CachedScanResult {
@@ -103,6 +112,16 @@ impl CachedScanResult {
     /// Carries a volume scan's kept files along, for `cached_cost_facts`.
     pub(super) fn keeping_files(self, scanned_files: Option<Vec<ScannedFile>>) -> Self {
         Self { scanned_files, ..self }
+    }
+
+    /// Records the links back up their own path the walk left out.
+    pub(super) fn noting_loops(self, loops_left_out: Vec<PathBuf>) -> Self {
+        Self { loops_left_out, ..self }
+    }
+
+    /// Carries where a volume scan of this computer's own drive started ([`Self::native_tops`]).
+    pub(super) fn on_this_computer_at(self, native_tops: Vec<PathBuf>) -> Self {
+        Self { native_tops, ..self }
     }
 
     /// Carries the transfer tree a transfer's preview built.
@@ -153,6 +172,9 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 
@@ -179,6 +201,9 @@ impl CachedScanResult {
             scanned_files: None,
             tree: None,
             os_junk: cmdr_fs::os_junk_files::OsJunkFiles::Include,
+            loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
+            found_stream: super::stream_losses::FoundStream::default(),
         }
     }
 }
@@ -301,9 +326,23 @@ pub(super) struct ScanResult<K = PathBuf> {
     /// The transfer tree a transfer's preview built, `None` when this result
     /// came from anywhere else.
     pub tree: Option<TreeModel>,
+    /// Links on an OS mount that lead back to a folder above them, which the
+    /// walk left out (`cmdr_fs::dir_read::hidden_loops`). A transfer counts each as
+    /// skipped; a delete refuses.
+    pub loops_left_out: Vec<PathBuf>,
 }
 
 impl ScanResult {
+    /// Names each link the walk left out in the operation's skip list, and says
+    /// how many there are: a transfer adds them to what it counts. ❌ Not the whole
+    /// operation state, which is built on this module.
+    pub(super) fn note_loops_left_out(&self, skips: &super::skip_list::SkipList) -> usize {
+        for link in &self.loops_left_out {
+            skips.record(crate::wire_paths::engine_text(link), super::types::SkipCause::Link);
+        }
+        self.loops_left_out.len()
+    }
+
     /// The transfer's live tree for what this local walk found, with `files`
     /// put in its order: the order the copy starts them in, so the rows below
     /// the active one really are next. The tree is the preview's, or built here

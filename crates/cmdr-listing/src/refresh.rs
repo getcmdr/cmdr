@@ -3,10 +3,9 @@
 //! listings a rewritten archive re-reads.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
-use std::sync::Arc;
-use std::sync::atomic::Ordering;
+use std::sync::{Arc, Mutex};
 
-use cmdr_fs::ignore_poison::RwLockIgnorePoison;
+use cmdr_fs::ignore_poison::{IgnorePoison, RwLockIgnorePoison};
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 
@@ -16,11 +15,11 @@ use crate::pipeline::{Prepared, ReadBy};
 use crate::read_generation::ReadGeneration;
 use crate::reread::ReadInFlight;
 
-/// One directory's refresh turnstile: an async lock plus a flag saying whether a
-/// refresh is already queued behind the running one.
+/// One directory's refresh turnstile: an async lock plus the listings the refresh queued
+/// behind the running one covers, `None` when none is queued.
 pub(crate) struct RefreshSlot {
     lock: Arc<tokio::sync::Mutex<()>>,
-    pub(super) queued: Arc<std::sync::atomic::AtomicBool>,
+    pub(super) queued: Arc<Mutex<Option<Vec<String>>>>,
 }
 
 impl Inner {
@@ -62,7 +61,7 @@ impl Inner {
         slots.retain(|_, slot| Arc::strong_count(&slot.lock) > 1);
         let slot = slots.entry(key).or_insert_with(|| RefreshSlot {
             lock: Arc::new(tokio::sync::Mutex::new(())),
-            queued: Arc::new(std::sync::atomic::AtomicBool::new(false)),
+            queued: Arc::new(Mutex::new(None)),
         });
         RefreshSlot {
             lock: slot.lock.clone(),
@@ -94,11 +93,12 @@ impl Inner {
     /// folder — and it cost an E2E flake before it was understood
     /// (`a_slow_refresh_cannot_overwrite_the_listing_a_newer_one_already_wrote`).
     ///
-    /// At most one refresh runs and one waits per directory: a third arrival returns
-    /// immediately, because the one already queued will start its read after the running
-    /// one finishes and so cannot answer with anything staler. That bounds a storm to two
-    /// reads instead of one per event, which is also why this is cheaper than what it
-    /// replaces, not just safer.
+    /// At most one refresh runs and one waits per directory: a third arrival adds its
+    /// listings to the one already queued and returns, because that one will start its read
+    /// after the running one finishes and so cannot answer with anything staler. That bounds
+    /// a storm to two reads instead of one per event, which is also why this is cheaper than
+    /// what it replaces, not just safer. ❗ Its listings go along: two panes on one folder
+    /// can each ask for their own, and a dropped one stays stale.
     ///
     /// `pub(super)` so a test can await one directly rather than through the spawn.
     pub(crate) async fn notify_full_refresh(
@@ -110,13 +110,22 @@ impl Inner {
         let slot = self.refresh_slot(&volume_id, &parent_path);
         // Claim the single waiting berth. Losing the race means somebody is already queued
         // to read AFTER the current refresh, which covers this request too.
-        if slot.queued.swap(true, Ordering::AcqRel) {
-            return;
+        {
+            let mut queued = slot.queued.lock_ignore_poison();
+            if let Some(waiting) = queued.as_mut() {
+                for listing in listings {
+                    if !waiting.contains(&listing) {
+                        waiting.push(listing);
+                    }
+                }
+                return;
+            }
+            *queued = Some(listings);
         }
         let turn = slot.lock.lock().await;
         // The berth is free again the moment this refresh OWNS the turn: its own read is
         // still ahead, so a request arriving now must be allowed to queue behind it.
-        slot.queued.store(false, Ordering::Release);
+        let listings = slot.queued.lock_ignore_poison().take().unwrap_or_default();
         let (read, landed) = self.notify_full_refresh_locked(volume_id, parent_path, listings).await;
         // The checks after the landing stat through the volume, so they run with the
         // turn released: a mount dying right then must not hold up the next refresh.

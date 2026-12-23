@@ -18,6 +18,7 @@
 //! (`S3ConnectionParams::credential_service`) and `scope = Some(access_key_id)`:
 //! the ACCOUNT, so every bucket under one key finds the one secret.
 
+use cmdr_fs::volume::VolumeId;
 use std::path::PathBuf;
 use std::sync::{Mutex, OnceLock};
 
@@ -162,14 +163,14 @@ impl KnownS3Place {
 
     /// The volume id this place is registered under, or `None` for a provider
     /// no dial could reach.
-    pub fn volume_id(&self) -> Option<String> {
+    pub fn volume_id(&self) -> Option<VolumeId> {
         let params = self.params().ok()?;
         Some(place_id(&params))
     }
 
     /// The id of the account this place belongs to, or `None` for a provider no
     /// dial could reach.
-    fn account_id(&self) -> Option<String> {
+    fn account_id(&self) -> Option<VolumeId> {
         let params = self.params().ok()?;
         Some(account_id(&params))
     }
@@ -191,20 +192,20 @@ pub struct KnownS3Account {
 impl KnownS3Account {
     /// The id the account is listed under ([`account_id`]), or `None` for a
     /// provider no dial could reach.
-    fn id(&self) -> Option<String> {
+    fn id(&self) -> Option<VolumeId> {
         let params = S3ConnectionParams::new(self.provider.to_provider().ok()?, &self.access_key_id, None).ok()?;
         Some(account_id(&params))
     }
 }
 
 /// The id a place's params register under: `cmdr_fs::volume::s3_volume_id`.
-pub fn place_id(params: &S3ConnectionParams) -> String {
+pub fn place_id(params: &S3ConnectionParams) -> VolumeId {
     cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), params.bucket())
 }
 
 /// The id of the ACCOUNT a place belongs to: the account root's place id,
 /// which names the account whether or not that place is saved.
-pub fn account_id(params: &S3ConnectionParams) -> String {
+pub fn account_id(params: &S3ConnectionParams) -> VolumeId {
     cmdr_fs::volume::s3_volume_id(params.host(), params.port(), params.access_key_id(), None)
 }
 
@@ -263,10 +264,7 @@ pub fn migrate(file: StoredS3PlacesFile) -> (KnownS3PlacesStore, bool) {
     legacy.sort_by(|a, b| b.place.last_connected_at.cmp(&a.place.last_connected_at));
     for stored in legacy {
         let Some(id) = stored.place.account_id() else { continue };
-        if accounts
-            .iter()
-            .any(|account| account.id().as_deref() == Some(id.as_str()))
-        {
+        if accounts.iter().any(|account| account.id().as_ref() == Some(&id)) {
             continue;
         }
         accounts.push(KnownS3Account {
@@ -324,7 +322,7 @@ pub fn all() -> Vec<KnownS3Place> {
 pub fn find(volume_id: &str) -> Option<KnownS3Place> {
     all()
         .into_iter()
-        .find(|entry| entry.volume_id().as_deref() == Some(volume_id))
+        .find(|entry| entry.volume_id().as_ref().map(VolumeId::as_str) == Some(volume_id))
 }
 
 /// Saves the ROOT place of the account `account_id` names (the place that lists its
@@ -341,7 +339,7 @@ pub fn save_account_root(account_id: &str) -> RootSave {
     }
     let Some(sibling) = places
         .into_iter()
-        .find(|place| place.account_id().as_deref() == Some(account_id))
+        .find(|place| place.account_id().as_ref().map(VolumeId::as_str) == Some(account_id))
     else {
         return RootSave::NothingToCopy;
     };
@@ -375,7 +373,7 @@ pub fn account_name(place: &KnownS3Place) -> String {
         .lock_ignore_poison()
         .known_s3_accounts
         .iter()
-        .find(|account| account.id().as_deref() == Some(id.as_str()))
+        .find(|account| account.id().as_ref() == Some(&id))
         .map(|account| account.display_name.clone())
         .unwrap_or_default()
 }
@@ -410,7 +408,7 @@ pub fn adopt_typed_name(place: &KnownS3Place, name: &str) {
     let Some(id) = place.account_id() else {
         return;
     };
-    set_account_name(&id, &place.provider, &place.access_key_id, name);
+    set_account_name(id.as_str(), &place.provider, &place.access_key_id, name);
 }
 
 /// Renames the account listed as `account_id`, answering whether any saved
@@ -419,7 +417,7 @@ pub fn adopt_typed_name(place: &KnownS3Place, name: &str) {
 pub fn rename_account(account_id: &str, name: &str) -> bool {
     let Some(place) = all()
         .into_iter()
-        .find(|entry| entry.account_id().as_deref() == Some(account_id))
+        .find(|entry| entry.account_id().as_ref().map(VolumeId::as_str) == Some(account_id))
     else {
         return false;
     };
@@ -433,7 +431,7 @@ fn set_account_name(account_id: &str, provider: &S3ProviderChoice, access_key_id
         let mut store = known().lock_ignore_poison();
         store
             .known_s3_accounts
-            .retain(|account| account.id().as_deref() != Some(account_id));
+            .retain(|account| account.id().as_ref().map(VolumeId::as_str) != Some(account_id));
         if !name.is_empty() {
             store.known_s3_accounts.push(KnownS3Account {
                 provider: provider.clone(),
@@ -448,7 +446,7 @@ fn set_account_name(account_id: &str, provider: &S3ProviderChoice, access_key_id
 /// Whether `entry` is the place `volume_id` names. ❗ By the derived id, the
 /// one identity the registry and the listing both use.
 fn is_place(entry: &KnownS3Place, volume_id: &str) -> bool {
-    entry.volume_id().as_deref() == Some(volume_id)
+    entry.volume_id().as_ref().map(VolumeId::as_str) == Some(volume_id)
 }
 
 /// Adds `place`, or replaces the entry with the same place id. A place no
@@ -467,7 +465,7 @@ pub fn remember(mut place: KnownS3Place) {
         match store
             .known_s3_places
             .iter_mut()
-            .find(|entry| is_place(entry, &volume_id))
+            .find(|entry| is_place(entry, volume_id.as_str()))
         {
             Some(existing) => {
                 place.pinned = existing.pinned;
@@ -534,7 +532,7 @@ pub fn relocate_account(account_id: &str, provider: S3ProviderChoice) -> Relocat
             .known_s3_places
             .iter()
             .enumerate()
-            .filter(|(_, entry)| entry.account_id().as_deref() == Some(account_id))
+            .filter(|(_, entry)| entry.account_id().as_ref().map(VolumeId::as_str) == Some(account_id))
             .map(|(i, _)| i)
             .collect();
         let Some(&first) = moving.first() else {
@@ -547,10 +545,11 @@ pub fn relocate_account(account_id: &str, provider: S3ProviderChoice) -> Relocat
         let Some(new_account_id) = moved_first.account_id() else {
             return Relocation::NotFound;
         };
-        let holder =
-            store.known_s3_places.iter().enumerate().find(|(i, entry)| {
-                !moving.contains(i) && entry.account_id().as_deref() == Some(new_account_id.as_str())
-            });
+        let holder = store
+            .known_s3_places
+            .iter()
+            .enumerate()
+            .find(|(i, entry)| !moving.contains(i) && entry.account_id().as_ref() == Some(&new_account_id));
         if let Some((_, holder)) = holder {
             return Relocation::Taken(vec![holder.clone()]);
         }
@@ -559,7 +558,7 @@ pub fn relocate_account(account_id: &str, provider: S3ProviderChoice) -> Relocat
             store.known_s3_places[i].provider = provider.clone();
         }
         for account in &mut store.known_s3_accounts {
-            if account.id().as_deref() == Some(account_id) {
+            if account.id().as_ref().map(VolumeId::as_str) == Some(account_id) {
                 account.provider = provider.clone();
             }
         }
@@ -577,7 +576,7 @@ pub fn forget(volume_id: &str) -> bool {
         let mut store = known().lock_ignore_poison();
         let before = store.known_s3_places.len();
         store.known_s3_places.retain(|entry| !is_place(entry, volume_id));
-        let still_saved: std::collections::HashSet<String> = store
+        let still_saved: std::collections::HashSet<VolumeId> = store
             .known_s3_places
             .iter()
             .filter_map(KnownS3Place::account_id)

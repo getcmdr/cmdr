@@ -54,8 +54,19 @@ pub async fn assert_xattrs_keep_their_promises(volume: &dyn Volume, file: &AppPa
         "AssumePathsExist: a missing file reads as no attribute"
     );
 
+    let names = async |path: &AppPath| {
+        let answers = volume.list_xattrs_many(&[path.to_owned()]).await;
+        answers.into_iter().next().expect("one answer per path")
+    };
+    let listed = |names: Vec<String>| names.iter().any(|listed| listed == NAME);
+    assert!(!listed(names(file).await.expect("a file with none lists")));
+
     // A write lands byte for byte, and a shorter one leaves nothing of the longer.
     volume.write_xattr(file, NAME, b"a longer value").await.expect("write");
+    assert!(
+        listed(names(file).await.expect("list")),
+        "a written attribute is listed: a delete that may only take what an archive holds asks this"
+    );
     assert_eq!(
         read_one(file, XattrReadMode::Verified)
             .await

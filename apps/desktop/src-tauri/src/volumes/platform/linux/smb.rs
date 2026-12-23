@@ -19,7 +19,7 @@ use super::{LocationInfo, SmbMountInfo, linux_mounts};
 pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     for vol in volumes.iter_mut() {
-        if let Some(registered) = manager.get(&vol.id) {
+        if let Some(registered) = manager.get(vol.id.as_str()) {
             vol.capabilities = Some(registered.capabilities());
             vol.connection_state = registered.connection_state();
         }
@@ -37,16 +37,8 @@ pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
 /// Returns `None` if the path is neither, or parsing fails. A folder inside a share is
 /// not the mount.
 pub fn get_smb_mount_info(mount_path: &str) -> Option<SmbMountInfo> {
-    if gvfs_share_root(mount_path) == Some(mount_path) {
-        let dirname = crate::volumes::os_mount_path(mount_path).file_name()?.to_str()?;
-        let gvfs = parse_gvfs_smb_dirname(dirname)?;
-        return Some(SmbMountInfo {
-            server: gvfs.server,
-            share: gvfs.share,
-            subpath: None,
-            username: gvfs.user,
-            port: gvfs.port,
-        });
+    if is_gvfs_share(mount_path) {
+        return gvfs_share_info(mount_path);
     }
     let mounts = linux_mounts::parse_proc_mounts()?;
     let entry = mounts
@@ -56,22 +48,49 @@ pub fn get_smb_mount_info(mount_path: &str) -> Option<SmbMountInfo> {
     parse_smb_mount_source(&entry.device)
 }
 
-/// Every SMB mount `/proc/mounts` lists (`is_smb_fs_type`: `cifs`, its `smb3` alias,
-/// legacy `smbfs`), as `(mount point, what the mount source says)`. The twin of macOS
-/// `volumes::smb_mounts`, and read for the same reason: the SMB upgrade paths ask the
-/// kernel's table, ❌ never the volume registry, which lags it at launch. `None` when
-/// the table couldn't be read.
+/// Every SMB mount, as `(mount point, what the mount says about its share)`: the ones
+/// `/proc/mounts` lists (`is_smb_fs_type`: `cifs`, its `smb3` alias, legacy `smbfs`), and the
+/// shares GVFS mounted. The twin of macOS `volumes::smb_mounts`, and read for the same reason:
+/// the SMB upgrade paths ask what's mounted, ❌ never the volume registry, which lags it at
+/// launch. `None` when the table couldn't be read.
+///
+/// ❗ Never blocks, which startup and every folder a pane opens count on. So GVFS's shares are
+/// the ones its watch last saw (`gvfs_shares::last_listed`), ❌ never a read of its folder, which
+/// a frozen `gvfsd-fuse` holds up for good.
 pub(crate) fn smb_mounts() -> Option<Vec<(String, SmbMountInfo)>> {
-    Some(
-        linux_mounts::parse_proc_mounts()?
-            .into_iter()
-            .filter(|e| super::fs_type::is_smb_fs_type(Some(&e.fstype)))
-            .filter_map(|e| {
-                let info = parse_smb_mount_source(&e.device)?;
-                Some((e.mountpoint, info))
-            })
-            .collect(),
-    )
+    Some(smb_mounts_in(
+        linux_mounts::parse_proc_mounts()?,
+        super::gvfs_shares::last_listed(),
+    ))
+}
+
+/// [`smb_mounts`] over a table and a GVFS list already in hand.
+fn smb_mounts_in(
+    table: Vec<linux_mounts::MountEntry>,
+    gvfs_shares: impl IntoIterator<Item = String>,
+) -> Vec<(String, SmbMountInfo)> {
+    let in_table = table
+        .into_iter()
+        .filter(|e| super::fs_type::is_smb_fs_type(Some(&e.fstype)))
+        .filter_map(|e| Some((e.mountpoint, parse_smb_mount_source(&e.device)?)));
+    let in_gvfs = gvfs_shares.into_iter().filter_map(|path| {
+        let info = gvfs_share_info(&path)?;
+        Some((path, info))
+    });
+    in_table.chain(in_gvfs).collect()
+}
+
+/// What a GVFS share folder's name says about its share.
+fn gvfs_share_info(share_root: &str) -> Option<SmbMountInfo> {
+    let (_, dirname) = share_root.rsplit_once('/')?;
+    let gvfs = parse_gvfs_smb_dirname(dirname)?;
+    Some(SmbMountInfo {
+        server: gvfs.server,
+        share: gvfs.share,
+        subpath: None,
+        username: gvfs.user,
+        port: gvfs.port,
+    })
 }
 
 /// Parses an SMB mount source string like `//user@host/share`, `//host/share`, or
@@ -173,6 +192,12 @@ pub(crate) fn gvfs_share_root(path: &str) -> Option<&str> {
     path.get(..root_len)
 }
 
+/// Whether `mount_path` is a GVFS share's own folder, ❌ not one inside it. Pure, by the path alone:
+/// it says how a share is mounted, never that it still is (`gvfs_shares::is_mounted`).
+pub(crate) fn is_gvfs_share(mount_path: &str) -> bool {
+    gvfs_share_root(mount_path) == Some(mount_path)
+}
+
 #[cfg(test)]
 mod enrichment_tests {
     use super::*;
@@ -188,7 +213,7 @@ mod enrichment_tests {
     fn a_registered_server_keeps_its_live_session_through_enrichment() {
         let id = "enrichment-test-sftp-session";
         get_volume_manager().register(
-            id,
+            &cmdr_fs::testing::test_volume_id(id),
             Arc::new(
                 InMemoryVolume::new("photos")
                     .with_connection_state(cmdr_fs::volume::ConnectionState::Direct)
@@ -197,7 +222,7 @@ mod enrichment_tests {
         );
 
         let mut locations = vec![LocationInfo {
-            id: id.to_string(),
+            id: cmdr_fs::testing::test_volume_id(id),
             name: "photos".to_string(),
             path: "sftp://test_user_1@nas:22/srv".to_string(),
             category: LocationCategory::Network,
@@ -378,5 +403,41 @@ mod tests {
         let info = parse_smb_mount_source("//fe80::1/share").expect("a well-formed source");
         assert_eq!(info.server, "fe80::1");
         assert_eq!(info.port, 445);
+    }
+
+    /// #2271: GVFS's shares were left out, so their servers never joined the Servers list and the
+    /// ones mounted before launch stayed on the slow mount.
+    #[test]
+    fn a_cifs_mount_and_a_gvfs_share_are_in_one_list() {
+        let table = linux_mounts::parse_proc_mounts_from_content(
+            "\
+/dev/sda1 / ext4 rw 0 0
+gvfsd-fuse /run/user/1000/gvfs fuse.gvfsd-fuse rw 0 0
+//test_user_1@testnas.local/media /mnt/media cifs rw 0 0
+",
+        );
+        let share = "/run/user/1000/gvfs/smb-share:port=1445,server=othernas.local,share=public,user=test_user_2";
+
+        let mounts = smb_mounts_in(table, [share.to_string()]);
+
+        let seen: Vec<_> = mounts
+            .iter()
+            .map(|(path, info)| {
+                (
+                    path.as_str(),
+                    info.server.as_str(),
+                    info.share.as_str(),
+                    info.port,
+                    info.username.as_deref(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            seen,
+            [
+                ("/mnt/media", "testnas.local", "media", 445, Some("test_user_1")),
+                (share, "othernas.local", "public", 1445, Some("test_user_2")),
+            ]
+        );
     }
 }

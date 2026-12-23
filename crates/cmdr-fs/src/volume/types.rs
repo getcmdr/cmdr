@@ -53,7 +53,7 @@ pub enum WriteMode {
     /// mid-upload) is refused with [`VolumeError::AlreadyExists`](super::VolumeError::AlreadyExists) and left
     /// untouched, the same contract as [`Volume::create_file`](super::Volume::create_file).
     /// Backends use their atomic primitive where they have one (`O_EXCL`,
-    /// SMB's `FileCreate`, `SSH_FXF_EXCL`, WebDAV's `If-None-Match: *`) and
+    /// SMB's `FileCreate`, `SSH_FXF_EXCL`, WebDAV's `Overwrite: F`) and
     /// check just before writing where they don't (MTP, ADB).
     CreateNew,
     /// [`CreateNew`](Self::CreateNew) for a name inside a folder THIS operation
@@ -123,6 +123,7 @@ pub struct StreamWritten {
     pub bytes: u64,
     refused: MetadataClasses,
     landed_modified: LandedModified,
+    source_modified: Option<u64>,
 }
 
 impl StreamWritten {
@@ -134,6 +135,7 @@ impl StreamWritten {
             bytes,
             refused: MetadataClasses::NONE,
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -153,6 +155,23 @@ impl StreamWritten {
         self.landed_modified
     }
 
+    /// The same server-side copy, reporting the SOURCE's modified time (Unix seconds)
+    /// exactly as `get_metadata` answers it. A streamed copy reads it off its stream; a
+    /// server-side one has none, so a backend whose listing dates a file differently from
+    /// its stat (S3) reports it here. The operation log records it, and the copy's undo
+    /// rechecks the original against it.
+    #[must_use]
+    pub const fn copied_from(mut self, modified: Option<u64>) -> Self {
+        self.source_modified = modified;
+        self
+    }
+
+    /// The source's modified time, when a server-side copy reported it
+    /// ([`Self::copied_from`]).
+    pub const fn source_modified(&self) -> Option<u64> {
+        self.source_modified
+    }
+
     /// `bytes` written, and `report` saying what became of `carried` (and the
     /// source's `modified` date). A refused class counts only when `carried`
     /// had something worth keeping in it, against a fresh file's default mode.
@@ -168,6 +187,7 @@ impl StreamWritten {
                 .refused_classes()
                 .intersection(carried.worth_keeping(modified, crate::metadata::default_file_mode())),
             landed_modified: LandedModified::Unknown,
+            source_modified: None,
         }
     }
 
@@ -398,7 +418,9 @@ pub enum MutationEvent {
 pub struct CopyScanResult {
     /// Files found in the scanned subtree.
     pub file_count: usize,
-    /// Directories found in it.
+    /// Directories found in it, the scanned path itself included when it's one:
+    /// a selected folder is a folder the copy makes. Every backend counts it, so
+    /// a consumer ❌ never adds it back.
     pub dir_count: usize,
     /// Total size in bytes — the **write footprint**. Counts every file at
     /// full size, including each hardlink, because hardlinks don't survive a

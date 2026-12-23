@@ -15,6 +15,7 @@ use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, WriteOperationPhase, WriteProgressEvent};
+use std::fs;
 
 /// CRITICAL ordering invariant. The final destination's dir entry must be
 /// fsynced (the `Flushing` pass) BEFORE the source originals are deleted.

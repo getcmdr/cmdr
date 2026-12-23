@@ -23,6 +23,9 @@ Store accepts and asks of us: `docs/notes/windows-port/store-distribution.md`.
 `scripts/windows-package msix` stages, then packs:
 
 - `Cmdr.exe`: the exe `pnpm tauri build --no-bundle` left, before `tauri bundle` stamps it (below).
+- `cmdr_explorer_command.dll`: Explorer's "Open in Cmdr" handler (`crates/cmdr-explorer-command/`), which `msix`
+  compiles itself with the C runtime inside (`buildHandler`). Here rather than a step in each workflow that packs, so no
+  package goes out without it or with a stale one.
 - `resources/…`: what `tauri.conf.json`'s `bundle.resources` puts beside the exe in an NSIS install (`resources/ai/*`),
   at the same relative paths, so the app resolves them the same way in both.
 - `Assets/StoreLogo.png`, `Square150x150Logo.png`, `Square44x44Logo.png`: from `apps/desktop/src-tauri/icons/`, which
@@ -31,7 +34,9 @@ Store accepts and asks of us: `docs/notes/windows-port/store-distribution.md`.
   `resources.pri` index.
 
 `verify-msix` (also run at the end of `msix`) reopens the package and checks the identity, the `X.Y.Z.0` version, `x64`,
-the one application running `Cmdr.exe`, that exe unstamped, the logos and resources present, and no registry hive.
+the one application running `Cmdr.exe`, that exe unstamped, the Explorer handler (one class behind the menu item on each
+kind of place, and an x64 DLL that exports COM's two functions and needs no C++ runtime DLL), the logos and resources
+present, and no registry hive.
 
 ## The manifest, line by line
 
@@ -44,10 +49,18 @@ the one application running `Cmdr.exe`, that exe unstamped, the logos and resour
 - **`EntryPoint="Windows.FullTrustApplication"`** and **`runFullTrust`**: a desktop app packaged as-is (a "packaged
   desktop app"), with the same file system and process rights as the NSIS install. The Store reviews `runFullTrust` as a
   restricted capability; every packaged Win32 app declares it.
-- **No `Extensions`** yet. The Explorer verb needs a COM `IExplorerCommand` handler (`desktop4:FileExplorerContextMenus`
-  declares a COM class, never a command line), so the package has none while the NSIS install has registry verbs;
-  `apps/desktop/src-tauri/src/shell_open/DETAILS.md` § "The MSIX". The jump list needs no manifest line. File
-  associations come later.
+- **`Extensions`**: Explorer's "Open in Cmdr". `com:SurrogateServer` registers the handler DLL's class to run in a
+  `dllhost.exe` of its own, on one thread (`ThreadingModel="STA"`, which the handler relies on), and
+  `desktop4:FileExplorerContextMenus` names that class per kind of item. One verb per kind: Windows 11 folds two of one
+  app's into a submenu.
+  - `desktop5:ItemType` for `Directory` and `Directory\Background` (Windows 10 1809 and later).
+  - `desktop10:ItemType` for `Drive`, the only namespace that takes it. The published schema pages leave it out; it's in
+    the SDK's own schema (`appxpackaging.dll` 10.0.26100, "Nickel DESKTOP V10", read 2026-12-23), so Windows 11 22H2 and
+    later. `IgnorableNamespaces` makes older ones skip it, so a drive has no item on Windows 10. ❗ One developer
+    reports that it packs and then shows nothing: the checklist has a step for it.
+  - The same schema has `DesktopBackground`, which the package leaves out, as the NSIS verbs do.
+  - A `release` and a `dev` package on one machine declare the same class, and Windows picks one.
+- **No line for the jump list**, which needs none. File associations come later.
 - **WebView2**: not bundled. The Evergreen runtime ships with Windows 11 and every supported Windows 10 (D4), and the
   NSIS installer's bootstrapper isn't available inside an MSIX.
 - **`Description`** "The AI-native file manager" (the tagline, `docs/guides/branding.md`) and `DisplayName` "Cmdr" are
@@ -123,5 +136,9 @@ On mami (Windows 10 Pro 22H2, build 19045, 2026-11-18; `docs/notes/windows-port/
 release `tauri build --no-bundle` of `3224901455` plus this tooling, `msix -identity dev` packed and verified (55 MB),
 `msix` with the release identity failed on its placeholder as intended, and the dev package registered in Developer
 Mode, started from its `shell:AppsFolder` entry, listed `C:\Windows` and `D:\`, closed with Alt+F4, and unregistered
-with no package folder left. Not verified: a Store upload (needs the Partner Center identity) and the Windows 11 context
-menu.
+with no package folder left.
+
+The manifest's `Extensions` pack: `windows-store-package.yml` built the handler DLL, packed it with winapp's MakeAppx,
+which holds the manifest to its schema, and `verify-msix` passed (run 51243048875, 2026-12-23).
+
+Not verified: a Store upload (needs the Partner Center identity) and "Open in Cmdr" in Explorer's menu.

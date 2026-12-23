@@ -7,7 +7,7 @@ use std::os::windows::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
 
 use super::super::escape::{self, Namer};
-use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor};
+use super::super::{AppName, AppPath, AppPathBuf, NativeRefusal, NotAnAppPath, PathFlavor, plain_form_names_another};
 
 pub(crate) const HOST_FLAVOR: PathFlavor = PathFlavor::Windows;
 pub(crate) const HOST_NAMER: Namer = Namer::Units;
@@ -71,6 +71,17 @@ impl AppPath {
         Ok(PathBuf::from(OsString::from_wide(&self.to_native_windows_plain()?)))
     }
 
+    /// The path as Windows reports it, plain and literal (`C:\x\notes.`): the one spelling a native
+    /// path is held, joined, and compared by. ❗ It opens through [`crate::disk`], ❌ never `std::fs`:
+    /// a plain `notes.` opens its neighbor `notes`.
+    ///
+    /// # Errors
+    ///
+    /// As [`AppPath::to_native_windows_reported`].
+    pub fn to_native_reported(&self) -> Result<PathBuf, NativeRefusal> {
+        Ok(PathBuf::from(OsString::from_wide(&self.to_native_windows_reported()?)))
+    }
+
     /// [`AppPath::to_native`], or `None` where there's no native path: for a caller
     /// that also builds for the browser, where no path has one.
     pub fn native_if_any(&self) -> Option<PathBuf> {
@@ -109,6 +120,17 @@ impl AppPathBuf {
     pub fn from_native_as(path: &Path, flavor: PathFlavor) -> Result<AppPathBuf, NotAnAppPath> {
         Self::from_native_windows(&path.as_os_str().encode_wide().collect::<Vec<u16>>(), flavor)
     }
+}
+
+/// See the re-export in `mod.rs`: verbatim when a name in `path` is one Win32 rewrites.
+pub fn openable(path: &Path) -> std::io::Result<Cow<'_, Path>> {
+    if !plain_form_names_another(path.as_os_str().as_encoded_bytes()) {
+        return Ok(Cow::Borrowed(path));
+    }
+    let refused =
+        |why: Box<dyn std::error::Error + Send + Sync>| std::io::Error::new(std::io::ErrorKind::InvalidInput, why);
+    let app = AppPathBuf::from_native(path).map_err(|why| refused(why.into()))?;
+    app.to_native().map(Cow::Owned).map_err(|why| refused(why.into()))
 }
 
 /// See the re-export in `mod.rs`: `GetLongPathNameW`.

@@ -162,7 +162,7 @@ impl Ledger {
 /// the same way, which is what lets a rollback forget those records instead of
 /// acting on them with the wrong rules.
 pub(super) fn read_recorded(path: &Path) -> Vec<Record> {
-    let Ok(contents) = std::fs::read_to_string(path) else {
+    let Ok(contents) = cmdr_fs::disk::read_to_string(path) else {
         return Vec::new();
     };
     let mut live: BTreeSet<Record> = BTreeSet::new();

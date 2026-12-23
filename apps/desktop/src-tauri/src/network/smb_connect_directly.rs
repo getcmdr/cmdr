@@ -5,11 +5,16 @@
 //! ([`connect_directly`]), the sign-in sheet ([`connect_directly_with_credentials`]),
 //! and the password Finder saved in the login keychain
 //! ([`connect_directly_with_system_saved_password`]). The Tauri commands in
-//! `commands::network` pass straight through; the MCP `upgrade_smb_to_direct` tool
-//! and the indexer's `ensure_direct_smb` call [`connect_directly`] too.
+//! `commands::network` pass straight through.
 //!
-//! Every door asks for a direct session, so every door turns the share's "Use
-//! Cmdr's fast direct connection" switch back on first (`claim_mounted_share`).
+//! A person clicked for each of those, so each connects whatever the settings say, and
+//! turns the share's "Use Cmdr's fast direct connection" switch back on first
+//! (`claim_mounted_share`).
+//!
+//! ❗ Nobody clicked for a direct connection when an agent calls `upgrade_smb_to_direct` or
+//! the indexer needs a session (`ensure_direct_smb`, which a resume reaches on its own), so
+//! both take [`connect_directly_unless_switched_off`], which flips no switch and leaves a
+//! switched-off share alone.
 //!
 //! Nothing here takes an `AppHandle`, so the MCP executor (generic over `Runtime`)
 //! can call it. Each door holds the mDNS browse for its own run
@@ -23,12 +28,13 @@ use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::keychain;
 use crate::network::smb_connect_failure::{CredentialsNeededReason, UpgradeError, UpgradeFailure};
 use crate::network::smb_server_address::{
-    CredentialLookup, discover_server, friendly_server_name, get_keychain_password,
+    CredentialLookup, DiscoveredServer, discover_server, friendly_server_name, get_keychain_password,
 };
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 use std::time::Duration;
 
 mod platform;
@@ -88,6 +94,8 @@ pub enum UpgradeResult {
 /// The OS mount a direct session would take over from.
 #[derive(Debug)]
 struct MountedShare {
+    /// The id the share is registered under.
+    volume_id: VolumeId,
     mount_path: String,
     info: SmbMountInfo,
 }
@@ -128,7 +136,7 @@ async fn find_mounted_share_within(
     limit: Duration,
     read: impl FnOnce(&str) -> MountRead + Send + 'static,
 ) -> Result<MountedShare, UpgradeResult> {
-    let Some(volume) = get_volume_manager().get(volume_id) else {
+    let Some((volume_id, volume)) = get_volume_manager().registered(volume_id) else {
         return Err(UpgradeResult::VolumeGone);
     };
     if volume.backend_kind() == cmdr_fs::volume::BackendKind::Smb {
@@ -148,7 +156,11 @@ async fn find_mounted_share_within(
         return Err(UpgradeResult::MountNotResponding);
     };
     match mount {
-        MountRead::Smb(info) => Ok(MountedShare { mount_path, info }),
+        MountRead::Smb(info) => Ok(MountedShare {
+            volume_id,
+            mount_path,
+            info,
+        }),
         MountRead::NotSmb => Err(UpgradeResult::NotSmbMount),
         MountRead::Gone => Err(UpgradeResult::VolumeGone),
     }
@@ -195,11 +207,72 @@ fn credentials_needed(
 
 /// Upgrades `volume_id` with the credentials Cmdr stored for its share, or answers
 /// `CredentialsNeeded` when there are none or the server turns them down.
+///
+/// ❗ Only for a person's click: it connects a switched-off share too, and switches it on.
 pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let share = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
+    let sign_in = stored_sign_in(&share).await;
+    connect_with_stored(share, sign_in).await
+}
+
+/// A person switched direct connections off, for this share or for all of them, so
+/// nothing was dialed.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct DirectConnectionOff;
+
+/// [`connect_directly`] for a caller nobody clicked for (an agent's tool, the indexer): what
+/// a person switched off stays off. A share that's already direct answers `Success`, since
+/// the person connected it themselves.
+pub(crate) async fn connect_directly_unless_switched_off(
+    volume_id: &str,
+) -> Result<UpgradeResult, DirectConnectionOff> {
+    connect_directly_unless_switched_off_within(volume_id, MOUNT_READ_LIMIT, read_mount).await
+}
+
+/// [`connect_directly_unless_switched_off`], with the mount read and its limit passed in so a
+/// test can stand in a share.
+async fn connect_directly_unless_switched_off_within(
+    volume_id: &str,
+    limit: Duration,
+    read: impl FnOnce(&str) -> MountRead + Send + 'static,
+) -> Result<UpgradeResult, DirectConnectionOff> {
+    let share = match find_mounted_share_within(volume_id, limit, read).await {
+        Ok(share) => share,
+        Err(answer) => return Ok(answer),
+    };
+    // Before the lookup, so a switched-off share costs no Keychain read, and again after
+    // it, since a person can flip a switch while it waits. A flip after that is the
+    // hand-back's: it queues behind this dial on the upgrade lock.
+    refuse_if_switched_off(&share.info)?;
+    let sign_in = stored_sign_in(&share).await;
+    refuse_if_switched_off(&share.info)?;
+    Ok(connect_with_stored(share, sign_in).await)
+}
+
+fn refuse_if_switched_off(info: &SmbMountInfo) -> Result<(), DirectConnectionOff> {
+    let allowed = crate::file_system::is_direct_smb_enabled()
+        && crate::network::known_shares::direct_connection_enabled(&[&info.server], &info.share);
+    if allowed { Ok(()) } else { Err(DirectConnectionOff) }
+}
+
+/// What Cmdr's own store has for a share, and who its server is.
+struct StoredSignIn {
+    credentials: Option<(String, String)>,
+    display_name: String,
+    /// Keeps the mDNS browse up until the dial is done.
+    _discovered: DiscoveredServer,
+}
+
+/// Looks up the credentials Cmdr stored for `share`.
+async fn stored_sign_in(share: &MountedShare) -> StoredSignIn {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = share;
     log::info!(
         "Upgrading volume {} to SmbVolume: server={:?}, share={:?}, user={:?}",
         volume_id,
@@ -212,24 +285,42 @@ pub(crate) async fn connect_directly(volume_id: &str) -> UpgradeResult {
     // mDNS hostname, so look under both. The short wait gives mDNS a chance to
     // warm up, so nobody is asked for a password they already saved.
     let discovered = discover_server(&info.server, HOSTNAME_WAIT).await;
-    let display_name = friendly_server_name(&info.server);
-    let Some((username, password)) = get_keychain_password(
+    let credentials = get_keychain_password(
         &info.server,
         discovered.hostname.as_deref(),
         info.port,
         &info.share,
-        &mount_path,
+        mount_path,
         CredentialLookup::PersonStarted,
     )
-    .await
-    else {
+    .await;
+    StoredSignIn {
+        credentials,
+        display_name: friendly_server_name(&info.server),
+        _discovered: discovered,
+    }
+}
+
+/// Dials `share` with what [`stored_sign_in`] found.
+async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> UpgradeResult {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = share;
+    let StoredSignIn {
+        credentials,
+        display_name,
+        _discovered,
+    } = sign_in;
+    let Some((username, password)) = credentials else {
         log::info!("No stored credentials found, requesting credentials from user");
         let hint = info.username.clone();
         return credentials_needed(info, display_name, hint, CredentialsNeededReason::NoCredential);
     };
     log::info!("Found Keychain credentials for user={:?}", LogPrivate::user(&username));
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, Some(&username), Some(&password), volume_id).await;
+    let upgraded = try_smb_upgrade(&info, &mount_path, Some(&username), Some(&password), &volume_id).await;
     match upgraded {
         Ok(()) => UpgradeResult::Success,
         Err(UpgradeError::Refused(refusal)) => {
@@ -248,7 +339,11 @@ pub(crate) async fn connect_directly_with_credentials(
     password: Option<String>,
     remember_in_keychain: bool,
 ) -> UpgradeResult {
-    let MountedShare { mount_path, info } = match claim_mounted_share(volume_id).await {
+    let MountedShare {
+        volume_id,
+        mount_path,
+        info,
+    } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
     };
@@ -258,7 +353,7 @@ pub(crate) async fn connect_directly_with_credentials(
     let hostname = discovered.hostname.as_deref();
     let display_name = friendly_server_name(&info.server);
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, username.as_deref(), password.as_deref(), volume_id).await;
+    let upgraded = try_smb_upgrade(&info, &mount_path, username.as_deref(), password.as_deref(), &volume_id).await;
     match upgraded {
         Ok(()) => {
             if remember_in_keychain && let (Some(u), Some(p)) = (&username, &password) {

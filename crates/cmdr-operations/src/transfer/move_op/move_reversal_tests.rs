@@ -3,11 +3,12 @@
 //! A `#[path]` child of `move_op`, like the other suites here, so it can reach
 //! `MoveTransaction` directly.
 
-use super::test_support::make_state;
+use super::test_support::{make_state, winding_down};
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::CancelRollbackOutcome;
+use std::fs;
 
 /// The item at the landed path isn't the one this move put there any more, so
 /// renaming it back would take somebody else's file away. Its unchanged
@@ -36,7 +37,7 @@ fn an_item_replaced_at_the_destination_is_not_renamed_back() {
     fs::write(&incoming, b"mine!").unwrap();
     fs::rename(&incoming, &theirs).unwrap();
 
-    let _ = move_tx.rollback();
+    let _ = move_tx.rollback(&winding_down());
 
     assert!(
         theirs.exists(),
@@ -74,7 +75,7 @@ fn a_move_back_never_overwrites_what_now_sits_at_the_original_source() {
     // The user makes a new file with the same name where the old one used to be.
     fs::write(&source, b"a new file the user just made").unwrap();
 
-    let _ = move_tx.rollback();
+    let _ = move_tx.rollback(&winding_down());
 
     assert_eq!(
         fs::read(&source).unwrap(),
@@ -102,7 +103,7 @@ fn a_case_only_rename_back_is_not_a_collision() {
 
     let mut move_tx = MoveTransaction::new();
     move_tx.record(source, WrittenFile::local_stat(landed, stat.as_ref()));
-    let report = move_tx.rollback().into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
 
     assert_eq!(
         report.outcome,
@@ -136,7 +137,7 @@ fn an_untouched_move_restores_every_item() {
         move_tx.record(source, WrittenFile::local_stat(landed, stat.as_ref()));
     }
 
-    let report = move_tx.rollback().into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
 
     assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack);
     assert_eq!(report.reversed, 2);
@@ -185,7 +186,7 @@ fn a_rollback_after_a_merge_recreates_the_source_folders_and_brings_the_children
     assert!(dst_dir.join("a.txt").exists() && dst_dir.join("sub").join("b.txt").exists());
     assert!(!src_dir.exists(), "the merge removes the source folder it emptied");
 
-    let report = move_tx.rollback().into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
 
     assert_eq!(
         report.outcome,
@@ -224,7 +225,7 @@ fn a_landed_item_someone_removed_counts_as_done() {
     move_tx.record(source, WrittenFile::local_stat(landed.clone(), stat.as_ref()));
 
     fs::remove_file(&landed).unwrap();
-    let report = move_tx.rollback().into_cancel_rollback();
+    let report = move_tx.rollback(&winding_down()).into_cancel_rollback();
 
     assert_eq!(report.reversed, 1);
     assert!(report.skips.is_empty());
@@ -245,7 +246,7 @@ fn a_restore_rename_refuses_to_replace_an_entry_that_appeared_after_the_check() 
     // the rename, which no stat of ours can see.
     fs::write(&original_source, b"a new file the user just made").unwrap();
 
-    let result = restore_rename(&landed, &original_source, false);
+    let result = restore_rename(&landed, &original_source, false, &rename_back);
 
     assert!(
         matches!(result, ItemResult::Skipped(SkipReason::RestoreTargetOccupied)),
@@ -268,7 +269,7 @@ fn a_restore_rename_lands_when_the_original_source_is_clear() {
     fs::write(&landed, b"the moved file").unwrap();
 
     assert!(matches!(
-        restore_rename(&landed, &original_source, false),
+        restore_rename(&landed, &original_source, false, &rename_back),
         ItemResult::Reversed
     ));
     assert_eq!(fs::read(&original_source).unwrap(), b"the moved file");
@@ -284,10 +285,112 @@ fn a_forced_restore_rename_lands_on_the_item_itself() {
     fs::write(&landed, b"a good dog").unwrap();
 
     assert!(matches!(
-        restore_rename(&landed, &original_source, true),
+        restore_rename(&landed, &original_source, true, &rename_back),
         ItemResult::Reversed
     ));
     assert_eq!(fs::read(&original_source).unwrap(), b"a good dog");
+}
+
+/// One moved item, `into/notes.txt`, that came from `from/notes.txt`.
+fn one_moved_item(root: &Path) -> (MoveTransaction, PathBuf, PathBuf) {
+    let (from, into) = (root.join("from"), root.join("into"));
+    fs::create_dir_all(&from).unwrap();
+    fs::create_dir_all(&into).unwrap();
+    let (source, landed) = (from.join("notes.txt"), into.join("notes.txt"));
+    fs::write(&landed, b"moved").unwrap();
+    let mut move_tx = MoveTransaction::new();
+    move_tx.record(source.clone(), WrittenFile::local(landed.clone()));
+    (move_tx, source, landed)
+}
+
+fn busy() -> std::io::Error {
+    let code = cmdr_fs::os_error::OsErrorClass::Busy
+        .host_code()
+        .expect("every OS has one");
+    std::io::Error::from_raw_os_error(code)
+}
+
+/// Another app holds the item for a moment: it goes home on a later try.
+#[test]
+fn an_item_in_use_once_still_goes_home() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut move_tx, source, landed) = one_moved_item(tmp.path());
+    let tries = std::cell::Cell::new(0);
+
+    let report = move_tx
+        .rollback_through(&winding_down(), &|call| {
+            tries.set(tries.get() + 1);
+            if tries.get() == 1 {
+                Err(busy())
+            } else {
+                rename_back(call)
+            }
+        })
+        .into_cancel_rollback();
+
+    assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack);
+    assert!(source.exists() && !landed.exists());
+}
+
+/// It never lets go: reported by name as in use, after a bounded number of tries.
+#[test]
+fn an_item_in_use_throughout_is_named_as_in_use() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut move_tx, source, landed) = one_moved_item(tmp.path());
+    let tries = std::cell::Cell::new(0);
+
+    let report = move_tx
+        .rollback_through(&winding_down(), &|_| {
+            tries.set(tries.get() + 1);
+            Err(busy())
+        })
+        .into_cancel_rollback();
+
+    assert_eq!(report.outcome, CancelRollbackOutcome::PartiallyRolledBack);
+    assert_eq!(report.skips.len(), 1);
+    assert_eq!(report.skips[0].reason, SkipReason::InUse);
+    assert_eq!(report.skips[0].example_name, "notes.txt");
+    assert_eq!(tries.get(), 5, "four on the spot, one at the end");
+    assert!(landed.exists() && !source.exists());
+}
+
+/// Whoever held it saved over it: both guards run again before the next try, so the file
+/// that's there now stays there.
+#[test]
+fn an_item_replaced_between_tries_is_not_renamed_back() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut move_tx, source, landed) = one_moved_item(tmp.path());
+
+    let report = move_tx
+        .rollback_through(&winding_down(), &|call| {
+            let incoming = call.landed.with_extension("incoming");
+            fs::write(&incoming, b"mine!").unwrap();
+            fs::rename(&incoming, call.landed).unwrap();
+            Err(busy())
+        })
+        .into_cancel_rollback();
+
+    assert_eq!(report.skips[0].reason, SkipReason::Drift);
+    assert_eq!(fs::read(&landed).unwrap(), b"mine!");
+    assert!(!source.exists());
+}
+
+/// Something new took the original's name while the item was in use: it keeps the name.
+#[test]
+fn a_spot_taken_between_tries_is_not_overwritten() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (mut move_tx, source, landed) = one_moved_item(tmp.path());
+
+    let report = move_tx
+        .rollback_through(&winding_down(), &|call| {
+            fs::write(call.original_source, b"new").unwrap();
+            Err(busy())
+        })
+        .into_cancel_rollback();
+
+    assert_eq!(report.skips[0].reason, SkipReason::RestoreTargetOccupied);
+    assert_eq!(fs::read(&source).unwrap(), b"new");
+    assert_eq!(fs::read(&landed).unwrap(), b"moved");
 }
 
 /// A failed cross-FS move hands its staging tree to a background removal. It's

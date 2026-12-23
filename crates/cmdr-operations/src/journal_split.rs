@@ -67,6 +67,23 @@ fn journal_split_app_as(path: &AppPath, host: PathFlavor) -> (String, String) {
     ))
 }
 
+/// The source end of `leaf`, a leaf the walk joined under `dest_root`, rebased onto
+/// `source_root` by text, for roots with no typed place (a row spelling): the tail after the
+/// destination root's text, joined under the source root's with a `/`, as POSIX's `Path::join`
+/// joined it. A leaf outside the root is its own source.
+pub(super) fn rebased_by_text(source_root: &AppPath, dest_root: &AppPath, leaf: &AppPath) -> (String, String) {
+    let (source_text, dest_text, leaf_text) = (source_root.wire(), dest_root.wire(), leaf.wire());
+    let source = match leaf_text.strip_prefix(dest_text.trim_end_matches('/')) {
+        Some("") => source_text.into_owned(),
+        Some(tail) if tail.starts_with('/') => format!("{}{tail}", source_text.trim_end_matches('/')),
+        _ => return journal_split_app(leaf),
+    };
+    match AppPath::from_listed_row(&source) {
+        Ok(source) => journal_split_app(&source),
+        Err(_) => journal_split_app(leaf),
+    }
+}
+
 /// [`std_split`] of `text` as a POSIX `std::path`, by text: the last name after the last `/`,
 /// and the folder before it with its trailing `/` dropped (`/` for a name under the root, an
 /// empty folder and name for the root itself). A name holding an escape keeps it, where the

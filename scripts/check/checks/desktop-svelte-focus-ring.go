@@ -27,7 +27,12 @@ const (
 	focusRingHandWritten focusRingKind = iota
 	// focusRingRemovedBare is an `outline: none` with no indicator in its place.
 	focusRingRemovedBare
+	// focusRingRawAccent is a focus rule drawing its edge in the raw accent.
+	focusRingRawAccent
 )
+
+// focusRingAccentRE matches the raw accent in a declaration's value.
+var focusRingAccentRE = regexp.MustCompile(`var\(--color-accent(?:-hover|-subtle)?\)`)
 
 // focusRingFinding is one flagged `outline` declaration.
 type focusRingFinding struct {
@@ -39,7 +44,7 @@ type focusRingFinding struct {
 }
 
 // RunFocusRing scans `<style>` blocks in `apps/desktop/src/**/*.svelte` for
-// focus rings that bypass the shared one:
+// focus rings that bypass the shared one or can't be seen:
 //
 //   - an `outline` (or `outline-color` / `-style` / `-width`) drawn in a
 //     `:focus`, `:focus-visible`, or `:focus-within` rule: use the shared ring
@@ -50,7 +55,12 @@ type focusRingFinding struct {
 //     `border` change in the same rule or, for a base rule, in a focus rule
 //     of the same selector in the file (`docs/design-system.md` § Focus
 //     indicators, the inputs pattern). A background change doesn't count: it
-//     usually misses the 3:1 non-text contrast a focus indicator needs.
+//     usually misses the 3:1 non-text contrast a focus indicator needs, and so
+//     does a `--shadow-focus` / `--shadow-focus-contrast` glow on its own.
+//   - an `outline`, `border`, or `box-shadow` a focus rule paints in the raw
+//     `--color-accent` (or its hover and subtle steps), here and in the `.css`
+//     files: that's under 3:1 in light mode with a pale accent, so it takes
+//     `--color-accent-ring`. No opt-out.
 //
 // `:focus:not(:focus-visible)` rules are exempt: hiding the ring for mouse
 // focus while the keyboard keeps it is the intended pattern.
@@ -74,20 +84,23 @@ func RunFocusRing(ctx *CheckContext) (CheckResult, error) {
 }
 
 func focusRingSummary(findings []focusRingFinding, orphans []orphanDirective) string {
-	handWritten, bare := 0, 0
+	handWritten, bare, rawAccent := 0, 0, 0
 	files := map[string]bool{}
 	for _, f := range findings {
 		files[f.File] = true
-		if f.Kind == focusRingHandWritten {
+		switch f.Kind {
+		case focusRingHandWritten:
 			handWritten++
-		} else {
+		case focusRingRemovedBare:
 			bare++
+		case focusRingRawAccent:
+			rawAccent++
 		}
 	}
 	msg := fmt.Sprintf(
-		"%d hand-written focus %s and %d `outline: none` without a replacement indicator, in %d %s; "+
-			"use the shared focus ring (`.focus-ring`, `--spacing-focus-ring-*`), or opt out with `/* allowed-focus-ring: <reason> */`",
-		handWritten, Pluralize(handWritten, "ring", "rings"), bare, len(files), Pluralize(len(files), "file", "files"),
+		"%d hand-written focus %s, %d `outline: none` without a replacement indicator, and %d in the raw accent, in %d %s; "+
+			"use the shared focus ring (`.focus-ring`, `--spacing-focus-ring-*`), or opt out of the first two with `/* allowed-focus-ring: <reason> */`",
+		handWritten, Pluralize(handWritten, "ring", "rings"), bare, rawAccent, len(files), Pluralize(len(files), "file", "files"),
 	)
 	if len(orphans) > 0 {
 		msg += fmt.Sprintf("; %d unused opt-out %s", len(orphans), Pluralize(len(orphans), "comment", "comments"))
@@ -107,12 +120,18 @@ func scanFocusRingTree(rootDir string) ([]focusRingFinding, []orphanDirective, i
 			}
 			return walkErr
 		}
-		if d.IsDir() || filepath.Ext(path) != ".svelte" {
+		ext := filepath.Ext(path)
+		if d.IsDir() || (ext != ".svelte" && ext != ".css") {
 			return nil
 		}
 		content, readErr := corpus.ReadFile(path)
 		if readErr != nil {
 			return readErr
+		}
+		if ext == ".css" {
+			// One line, so the file's own line numbers hold.
+			findings = append(findings, focusRingRawAccents(relToRoot(rootDir, path), parseSvelteStyleRules("<style>"+content+"</style>"))...)
+			return nil
 		}
 		scanned++
 		f, o := scanFocusRingFile(relToRoot(rootDir, path), content)
@@ -168,7 +187,26 @@ func scanFocusRingFile(relPath, content string) ([]focusRingFinding, []orphanDir
 			})
 		}
 	}
-	return out, tracker.orphans(relPath)
+	return append(out, focusRingRawAccents(relPath, rules)...), tracker.orphans(relPath)
+}
+
+// focusRingRawAccents flags the edges a focus rule paints in the raw accent.
+func focusRingRawAccents(relPath string, rules []styleRule) []focusRingFinding {
+	var out []focusRingFinding
+	for _, r := range rules {
+		if !focusPseudoRE.MatchString(r.Selector) {
+			continue
+		}
+		for _, d := range r.Decls {
+			isEdge := strings.HasPrefix(d.Prop, "outline") || strings.HasPrefix(d.Prop, "border") || d.Prop == "box-shadow"
+			if isEdge && focusRingAccentRE.MatchString(d.Value) {
+				out = append(out, focusRingFinding{
+					File: relPath, Line: d.Line, Selector: r.Selector, Decl: d.Prop + ": " + d.Value, Kind: focusRingRawAccent,
+				})
+			}
+		}
+	}
+	return out
 }
 
 // focusRingBaseIndicated reports whether a focus rule for `part` draws an
@@ -227,15 +265,19 @@ func focusRingRemoves(d styleDecl) bool {
 	return false
 }
 
+// focusRingGlows are the translucent halos that go with an edge: about 1.2:1 on
+// the page, so neither is an indicator on its own.
+var focusRingGlows = map[string]bool{"var(--shadow-focus)": true, "var(--shadow-focus-contrast)": true}
+
 // focusRingHasIndicator reports a rule that draws a visible indicator: a
-// `box-shadow` or a `border*` declaration (other than `none` / `0`), or an
-// `outline` that isn't removed.
+// `box-shadow` (other than a glow) or a `border*` declaration (other than
+// `none` / `0`), or an `outline` that isn't removed.
 func focusRingHasIndicator(decls []styleDecl) bool {
 	for _, d := range decls {
 		v := strings.ToLower(d.Value)
 		switch {
 		case d.Prop == "box-shadow" || strings.HasPrefix(d.Prop, "border"):
-			if v != "none" && v != "0" && !strings.HasPrefix(d.Prop, "border-radius") {
+			if v != "none" && v != "0" && !focusRingGlows[v] && !strings.HasPrefix(d.Prop, "border-radius") {
 				return true
 			}
 		case strings.HasPrefix(d.Prop, "outline") && d.Prop != "outline-offset":
@@ -268,7 +310,8 @@ func formatFocusRingFindings(findings []focusRingFinding) string {
 		fix   string
 	}{
 		{focusRingHandWritten, "Hand-written focus rings", "Drop it and use the shared ring: buttons and links get it from the global `:focus-visible` rule; anything else takes `.focus-ring` or the `--spacing-focus-ring-*` tokens."},
-		{focusRingRemovedBare, "`outline: none` without a replacement indicator", "Give the element a visible indicator (a `box-shadow` or `border` change in its focus rule), or opt out with the reason it needs none."},
+		{focusRingRemovedBare, "`outline: none` without a replacement indicator", "Give the element a visible indicator (a `box-shadow` or `border` change in its focus rule; a `--shadow-focus` glow alone is too faint), or opt out with the reason it needs none."},
+		{focusRingRawAccent, "Focus cues in the raw accent", "Paint it in `--color-accent-ring`, the accent shaded to 3:1 on every surface. The raw accent is under 3:1 with a pale accent in light mode."},
 	} {
 		var rows []focusRingFinding
 		for _, f := range findings {

@@ -291,9 +291,9 @@
   "@onboarding.stepAi.local.label": {
     "sourceHash": "2ee5605"
   },
-  "onboarding.stepAi.local.tooltip": "O modelo local é bem mais burro do que os modelos de nuvem, e ele ocupa cerca de 2 GB de espaço e um pouco de RAM e CPU a cada uso.\nEm troca, nenhum dado sai da sua máquina.\nO Cmdr tenta lançar atualizações para você poder usar o melhor modelo pequeno disponível. Mas se você quer privacidade <em>e</em> um modelo decente, rodar seu próprio servidor ollama e configurá-lo na opção <strong>Sim, eu quero IA</strong> abaixo é a sua melhor escolha.",
+  "onboarding.stepAi.local.tooltip": "O modelo local é bem mais burro do que os modelos de nuvem, e ele ocupa cerca de 2 GB de espaço, além de cerca de 7 GB de RAM e um pouco de CPU enquanto está em uso.\nEm troca, nenhum dado sai da sua máquina.\nO Cmdr tenta lançar atualizações para você poder usar o melhor modelo pequeno disponível. Mas se você quer privacidade <em>e</em> um modelo decente, rodar seu próprio servidor ollama e configurá-lo na opção <strong>Sim, eu quero IA</strong> abaixo é a sua melhor escolha.",
   "@onboarding.stepAi.local.tooltip": {
-    "sourceHash": "ddc1a76"
+    "sourceHash": "16229a3"
   },
   "onboarding.stepAi.local.note": "Começamos a baixar o modelo local em segundo plano. Você pode concluir a introdução agora; a notificação no canto vai manter você informado.",
   "@onboarding.stepAi.local.note": {

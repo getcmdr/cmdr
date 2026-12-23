@@ -501,6 +501,7 @@ impl ScanPreviews {
             dedup_bytes: typed.dedup_bytes,
             per_path,
             tree: typed.tree,
+            loops_left_out: typed.loops_left_out,
         })
     }
 
@@ -569,6 +570,7 @@ impl ScanPreviews {
             dedup_bytes: cached.dedup_bytes,
             per_path: cached.per_path,
             tree: cached.tree,
+            loops_left_out: cached.loops_left_out,
         })
     }
 }
@@ -593,6 +595,16 @@ fn same_path_set(a: &[AppPathBuf], b: &[AppPathBuf]) -> bool {
     let left: HashSet<&AppPath> = a.iter().map(|path| &**path).collect();
     let right: HashSet<&AppPath> = b.iter().map(|path| &**path).collect();
     left == right
+}
+
+/// The result a settled preview still holds.
+fn settled_result<'a>(previews: &'a HashMap<String, PreviewEntry>, preview_id: &str) -> Option<&'a CachedScanResult> {
+    match &previews.get(preview_id)?.phase {
+        PreviewPhase::Settled {
+            result: Some(cached), ..
+        } => Some(cached),
+        _ => None,
+    }
 }
 
 impl ScanPreviews {
@@ -637,6 +649,29 @@ impl ScanPreviews {
                 .map(|(_, scan)| scan.total_bytes)
                 .collect(),
         })
+    }
+
+    /// Where a settled preview keeps which of its items holds an extra data stream
+    /// (`stream_losses.rs`), or `None` once it's gone.
+    pub(crate) fn found_stream(&self, preview_id: &str) -> Option<crate::stream_losses::FoundStream> {
+        Some(Arc::clone(&settled_result(&self.read(), preview_id)?.found_stream))
+    }
+
+    /// Up to `count` of the files and folders a settled LOCAL walk listed, from the `from`th on,
+    /// without consuming the entry; empty past the last, `None` once the preview is gone.
+    pub(crate) fn local_paths_from(&self, preview_id: &str, from: usize, count: usize) -> Option<Vec<PathBuf>> {
+        let previews = self.read();
+        let cached = settled_result(&previews, preview_id)?;
+        let files = cached.files.iter().map(|file| &file.path);
+        Some(files.chain(&cached.dirs).skip(from).take(count).cloned().collect())
+    }
+
+    /// Where a settled volume scan of this computer's own drive started, and what it left out; `None`
+    /// once the preview is gone.
+    pub(crate) fn native_tops(&self, preview_id: &str) -> Option<(Vec<PathBuf>, OsJunkFiles)> {
+        let previews = self.read();
+        let cached = settled_result(&previews, preview_id)?;
+        Some((cached.native_tops.clone(), cached.os_junk))
     }
 
     /// Reads the cached totals for `preview_id` without consuming the entry. Keeps
@@ -685,6 +720,9 @@ impl ScanPreviews {
             scanned_files: None,
             tree: None,
             os_junk: OsJunkFiles::Include,
+            loops_left_out: Vec::new(),
+            native_tops: Vec::new(),
+            found_stream: crate::stream_losses::FoundStream::default(),
         };
         self.write().insert(
             preview_id,

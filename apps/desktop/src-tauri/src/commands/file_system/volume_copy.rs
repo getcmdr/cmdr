@@ -33,7 +33,8 @@ pub async fn copy_between_volumes(
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
-    copy_between_volumes_on(
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(copy_between_volumes_on(
         operations(),
         events,
         source_volume_id,
@@ -42,7 +43,7 @@ pub async fn copy_between_volumes(
         dest_path,
         config,
         initiator,
-    )
+    ))
     .await
 }
 
@@ -102,7 +103,8 @@ pub async fn move_between_volumes(
     initiator: Initiator,
 ) -> Result<WriteOperationStartResult, WriteOperationError> {
     let events: Arc<dyn OperationEventSink> = Arc::new(TauriEventSink::new(app));
-    move_between_volumes_on(
+    // Boxed to keep the dispatched future small (`commands/DETAILS.md` § "What a dispatch costs the main thread").
+    Box::pin(move_between_volumes_on(
         operations(),
         events,
         source_volume_id,
@@ -111,7 +113,7 @@ pub async fn move_between_volumes(
         dest_path,
         config,
         initiator,
-    )
+    ))
     .await
 }
 
@@ -433,7 +435,7 @@ mod tests {
         }
         let scratch = cmdr_fs::testing::scratch_root();
         crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-            "root",
+            &cmdr_fs::testing::test_volume_id("root"),
             Arc::new(cmdr_local::LocalVolume::local_folder(
                 "Test root",
                 scratch.ancestors().last().expect("an absolute path has a root"),

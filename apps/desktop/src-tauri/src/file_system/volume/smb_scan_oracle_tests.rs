@@ -74,7 +74,7 @@ async fn smb_integration_scan_uses_oracle_on_hit_skips_stat_pipeline() {
     let vol = Arc::new(make_docker_volume().await);
     let vid = vol.volume_id().to_string();
 
-    get_volume_manager().register(&vid, vol.clone() as Arc<dyn Volume>);
+    get_volume_manager().register(&cmdr_fs::testing::test_volume_id(&vid), vol.clone() as Arc<dyn Volume>);
 
     // Cache a listing for a synthetic parent path. The actual share doesn't
     // need to host these files: the oracle short-circuit reads from cache,

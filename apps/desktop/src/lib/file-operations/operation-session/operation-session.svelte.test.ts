@@ -304,6 +304,106 @@ describe('seeding', () => {
     expect(session.status).toBeNull()
     dispose()
   })
+
+  /**
+   * A rollback emits progress and no terminal event. One that keeps a compressed
+   * archive takes two milliseconds, so its tick is all a session ever hears, and the
+   * operation log said "Rolling back" for good (hands-on test of batch 2, 2026-12-23).
+   */
+  it('asks about an operation it only knows a tick of, and calls it over once the registry has no row', async () => {
+    vi.useFakeTimers()
+    listOperationsMock.mockResolvedValue([snapshot('someone-else')])
+    const { session, dispose } = harness((fanout) => {
+      fanout._testEmit({ kind: 'snapshot', operations: [snapshot('someone-else')] })
+      fanout._testEmit({ kind: 'progress', event: progress('a', { phase: 'rolling_back' }) })
+    })
+
+    await settleSeed()
+    vi.advanceTimersByTime(1_000)
+
+    expect(session.outcome).toEqual({ kind: 'gone' })
+    dispose()
+  })
+
+  it('takes the row for an operation it only knew a tick of', async () => {
+    listOperationsMock.mockResolvedValue([snapshot('a', 'paused')])
+    const { session, dispose } = harness((fanout) => {
+      fanout._testEmit({ kind: 'progress', event: progress('a', { bytesDone: 900 }) })
+    })
+
+    await settleSeed()
+
+    expect(session.status).toBe('paused')
+    expect(session.readout?.bytesDone).toBe(900)
+    dispose()
+  })
+
+  describe('while it is asking', () => {
+    const tick = { kind: 'progress', event: progress('a', { phase: 'rolling_back' }) } as const
+
+    it('still calls a rollback over when the registry says it left before the answer comes', async () => {
+      vi.useFakeTimers()
+      const { fanout, session, dispose } = harness((before) => {
+        before._testEmit(tick)
+      })
+
+      fanout._testEmit({ kind: 'snapshot', operations: [] })
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(session.outcome).toEqual({ kind: 'gone' })
+      dispose()
+    })
+
+    it('asks again when a row comes back for an operation the registry let go of meanwhile', async () => {
+      vi.useFakeTimers()
+      const asked = deferred<OperationSnapshot[]>()
+      listOperationsMock.mockReturnValueOnce(asked.promise)
+      const { fanout, session, dispose } = harness((before) => {
+        before._testEmit(tick)
+      })
+
+      fanout._testEmit({ kind: 'snapshot', operations: [] })
+      asked.resolve([snapshot('a', 'running')])
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(session.status).toBeNull()
+      expect(session.outcome).toEqual({ kind: 'gone' })
+      dispose()
+    })
+
+    it('asks again after a tick that trails the miss, and then calls it over', async () => {
+      vi.useFakeTimers()
+      const { fanout, session, dispose } = harness()
+
+      await vi.advanceTimersByTimeAsync(500)
+      fanout._testEmit(tick)
+      await vi.advanceTimersByTimeAsync(500)
+      expect(session.settled, 'a tick just came').toBe(false)
+      await vi.advanceTimersByTimeAsync(1_000)
+
+      expect(session.outcome).toEqual({ kind: 'gone' })
+      dispose()
+    })
+
+    it('never calls a rollback over that is still running, whatever it heard first', async () => {
+      vi.useFakeTimers()
+      // The first answer misses it; the ones after have it.
+      listOperationsMock.mockResolvedValueOnce([]).mockResolvedValue([snapshot('a', 'running')])
+      const { fanout, session, dispose } = harness((before) => {
+        before._testEmit(tick)
+      })
+
+      for (let i = 0; i < 10; i++) {
+        await vi.advanceTimersByTimeAsync(300)
+        fanout._testEmit(tick)
+      }
+
+      expect(session.outcome).toBeNull()
+      expect(session.status).toBe('running')
+      expect(session.leftRegistry).toBe(false)
+      dispose()
+    })
+  })
 })
 
 describe('derived read state', () => {

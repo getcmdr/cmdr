@@ -141,7 +141,7 @@ fn arm_stream(
     if !REAL_STREAMS.lock_ignore_poison().contains(&archive_path) {
         return archive_path
             .parent()
-            .is_some_and(Path::is_dir)
+            .is_some_and(cmdr_fs::disk::is_dir)
             .then_some(WatchStream::Scripted);
     }
     arm_notify_stream(archive_path, shown_at, parent_volume_id, cache, host).map(WatchStream::Notify)

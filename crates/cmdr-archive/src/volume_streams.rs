@@ -273,7 +273,7 @@ impl LocalArchiveFile {
     /// Opens the file at `path` (app spelling) through its `native` path.
     pub(super) fn open(path: &AppPath, native: &Path) -> std::io::Result<Self> {
         let file = LocalFileSource::open(native)?;
-        let modified_nanos = std::fs::metadata(native)
+        let modified_nanos = cmdr_fs::disk::metadata(native)
             .ok()
             .and_then(|meta| meta.modified().ok())
             .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
@@ -300,12 +300,17 @@ impl ArchiveByteSource for LocalArchiveFile {
     fn sibling(&self, name: &str) -> std::io::Result<Option<Arc<dyn ArchiveByteSource>>> {
         let path = sibling_path(&self.path, name)?;
         let native = crate::boundary::native_of(&path).map_err(std::io::Error::other)?;
-        if native.is_dir() {
+        if cmdr_fs::disk::is_dir(&native) {
             return Ok(None);
         }
         match LocalArchiveFile::open(&path, &native) {
             Ok(part) => Ok(Some(Arc::new(part))),
-            Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(None),
+            // This file is gone from its place too: its drive left, and took the part along.
+            // That's a fault of the drive, ❌ never a part someone has to put back.
+            Err(err) if err.kind() == std::io::ErrorKind::NotFound => {
+                let own = crate::boundary::native_of(&self.path).map_err(std::io::Error::other)?;
+                cmdr_fs::disk::metadata(own).map(|_| None)
+            }
             Err(err) => Err(err),
         }
     }

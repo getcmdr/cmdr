@@ -29,7 +29,7 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::staging::StagingClaim;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{Presence, Volume, VolumeError};
 
 /// The destination an Overwrite is about to replace, renamed out of the way
 /// rather than deleted.
@@ -506,10 +506,16 @@ impl DisplacedLedger {
         }
     }
 
-    /// The operation COMPLETED: every replacement is in, so every aside goes.
-    pub(super) async fn discard_all(&self, volume: &Arc<dyn Volume>) {
-        for held in self.take() {
-            held.displaced.discard(volume).await;
+    /// The operation COMPLETED: every aside whose replacement is in goes.
+    ///
+    /// ❗ A completed operation can have left the replacement out: a link with no
+    /// contents, or a name the person skipped, is found out about only at its
+    /// write, after the clash was answered and the entry set aside. Nothing took
+    /// its name then, so it comes home, ❌ never deleted for a replacement that
+    /// never came.
+    pub(super) async fn discard_replaced(&self, volume: &Arc<dyn Volume>) {
+        for held in self.take().into_iter().rev() {
+            settle_after_landing(held.displaced, volume, &mut Vec::new()).await;
         }
     }
 
@@ -533,7 +539,7 @@ impl DisplacedLedger {
     /// The operation was STOPPED or FAILED, which keeps everything that landed.
     ///
     /// An aside whose replacement landed in full goes, exactly as it would on
-    /// success: the user asked for it to be replaced, and it was. Every other one
+    /// success (left out there: it comes home). Every other one
     /// comes home, and when a half-built folder already holds its name it is kept
     /// beside it under a ` (recovered)` name instead, which is answered so the
     /// failure can say where it went. Run it AFTER the partial cleanup, so a
@@ -547,7 +553,7 @@ impl DisplacedLedger {
         let mut recovered = Vec::new();
         for held in self.take().into_iter().rev() {
             if held.landed {
-                held.displaced.discard(volume).await;
+                settle_after_landing(held.displaced, volume, &mut recovered).await;
             } else {
                 restore_into(held.displaced, volume, &mut recovered).await;
             }
@@ -558,6 +564,27 @@ impl DisplacedLedger {
 
     fn take(&self) -> Vec<Held> {
         std::mem::take(&mut *self.held.lock_ignore_poison())
+    }
+}
+
+/// Settles one aside whose source is done: discarded once something holds the
+/// name it left, put back when nothing does ([`DisplacedLedger::discard_replaced`]).
+/// A destination that can't say keeps the record, whose sweep asks again.
+async fn settle_after_landing(
+    displaced: DisplacedDestination,
+    volume: &Arc<dyn Volume>,
+    recovered: &mut Vec<RecoveredOriginal>,
+) {
+    match volume.presence(&displaced.original_app).await {
+        Presence::Present => displaced.discard(volume).await,
+        // ❗ A stat that follows links (SFTP's) finds nothing at a broken link that
+        // landed as itself, and it holds the name all the same.
+        Presence::Absent => match volume.entry_kind(&displaced.original_app).await {
+            Ok(_) => displaced.discard(volume).await,
+            Err(VolumeError::NotFound(_)) => restore_into(displaced, volume, recovered).await,
+            Err(_) => displaced.keep_record_for_arrival(),
+        },
+        Presence::Unknown => displaced.keep_record_for_arrival(),
     }
 }
 

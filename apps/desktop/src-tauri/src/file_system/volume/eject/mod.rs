@@ -51,7 +51,7 @@ mod escalate;
 mod fake_index;
 pub mod holders;
 mod in_flight;
-mod platform;
+pub(crate) mod platform;
 #[cfg(target_os = "macos")]
 mod pre_check;
 mod unmount_tool;
@@ -474,8 +474,8 @@ async fn name_the_holders(
 }
 
 /// Whether a registered volume's eject is already done before anything runs: its
-/// mount root has left the OS mount table. Pure: `still_mounted` is the
-/// non-probing table read ([`unmount_tool::is_still_mounted`]).
+/// mount root is no longer mounted. Pure: `still_mounted` is the
+/// non-probing read ([`unmount_tool::is_still_mounted`]).
 ///
 /// Trusts "not listed" only for an ID whose scheme names a mount
 /// ([`VolumeScheme::is_mount_backed`](cmdr_fs::volume::VolumeScheme::is_mount_backed)), and doesn't read the table
@@ -660,10 +660,9 @@ fn release_for_unmount(
 /// watcher task, and drops the smb2 session, then a `volumes-changed` event
 /// flows to the frontend.
 ///
-/// Where the OS-level unmount isn't wired up yet (Linux and Windows,
-/// `platform::SMB_DISCONNECT_UNMOUNTS`), it drops the smb2 session directly via
-/// `Volume::on_unmount`; the OS mount stays alive for the user to eject from the
-/// file manager.
+/// On Linux it does the same with a GVFS share, through `gio`. Where the OS mount isn't Cmdr's to
+/// take (a CIFS mount, a mapped Windows drive: `platform::disconnect_unmounts`), it drops the smb2
+/// session directly via `Volume::on_unmount`, and the OS mount stays.
 ///
 /// Unlike [`eject`], this has no busy gate: the Disconnect affordance targets a
 /// reconnecting or unreachable volume, so there's nothing actively transferring.
@@ -696,16 +695,16 @@ pub async fn disconnect_smb(volume_id: &str) -> Result<(), EjectError> {
         return Ok(());
     }
 
-    if platform::SMB_DISCONNECT_UNMOUNTS {
-        let mount_path =
-            crate::volumes::mount_text_of(volume.root()).ok_or_else(|| nothing_registered_under(volume_id))?;
+    let mount_path = crate::volumes::mount_text_of(volume.root());
+    if platform::disconnect_unmounts(mount_path.as_deref()) {
+        let mount_path = mount_path.ok_or_else(|| nothing_registered_under(volume_id))?;
         run_teardown(volume_id, Teardown::volume_tool(UnmountVerb::Unmount, &mount_path)).await?;
         // The unmount notification will fire shortly and trigger on_unmount + volume-manager removal.
     } else {
         volume.on_unmount();
         log::info!(
             target: "eject",
-            "Dropped smb2 session for {} (OS unmount not yet implemented on this platform)",
+            "Dropped smb2 session for {} (its OS mount isn't Cmdr's to take away)",
             volume_id
         );
     }

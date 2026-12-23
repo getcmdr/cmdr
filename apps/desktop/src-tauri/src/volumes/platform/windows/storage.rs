@@ -17,6 +17,7 @@ use std::os::windows::io::{FromRawHandle, OwnedHandle};
 use std::sync::{LazyLock, Mutex};
 
 use cmdr_fs::app_path::AppPath;
+use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::windows_eject::{EjectRoute, StorageFacts, eject_route};
 use cmdr_fs::volume::windows_volume_ids::{WindowsDrive, WindowsDriveKind};
 use windows_sys::Win32::Foundation::{HANDLE, INVALID_HANDLE_VALUE};
@@ -34,10 +35,10 @@ use crate::ignore_poison::IgnorePoison;
 /// Each local volume's probe, by volume id: its storage facts, or `None` when the device wouldn't
 /// say. ❗ Both outcomes are kept, so a device that refuses the query (Storage Spaces, a
 /// half-dead stick) is asked once, ❌ never on every row read.
-static FACTS: LazyLock<Mutex<HashMap<String, Option<StorageFacts>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
+static FACTS: LazyLock<Mutex<HashMap<VolumeId, Option<StorageFacts>>>> = LazyLock::new(|| Mutex::new(HashMap::new()));
 
 /// Volume ids with a probe running, so a burst of row reads starts one.
-static PROBING: LazyLock<Mutex<HashSet<String>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
+static PROBING: LazyLock<Mutex<HashSet<VolumeId>>> = LazyLock::new(|| Mutex::new(HashSet::new()));
 
 /// Whether Cmdr reads `drive`'s storage device at all: a local disk that isn't the system drive.
 fn is_probed_kind(drive: &WindowsDrive) -> bool {
@@ -45,7 +46,7 @@ fn is_probed_kind(drive: &WindowsDrive) -> bool {
         drive.kind,
         WindowsDriveKind::Fixed | WindowsDriveKind::Removable | WindowsDriveKind::Optical
     ) && !drive.is_alias
-        && drive.id != crate::volumes::DEFAULT_VOLUME_ID
+        && drive.id.as_str() != crate::volumes::DEFAULT_VOLUME_ID
 }
 
 /// How `drive` ejects, or `None` when it doesn't, from the cached probe only: it runs on listing
@@ -229,7 +230,7 @@ mod tests {
     fn the_system_drive_reads_its_bus_and_never_ejects() {
         let system = super::super::drive_table()
             .iter()
-            .find(|drive| drive.id == crate::volumes::DEFAULT_VOLUME_ID)
+            .find(|drive| drive.id.as_str() == crate::volumes::DEFAULT_VOLUME_ID)
             .cloned()
             .expect("Windows lists its system drive");
         let device = volume_device(&system.root).expect("the system drive has a volume device");

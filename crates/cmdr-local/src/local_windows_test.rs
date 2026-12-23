@@ -118,6 +118,16 @@ async fn a_forced_rename_onto_a_read_only_file_is_all_or_nothing() {
     let _ = std::fs::set_permissions(&locked, permissions);
 }
 
+fn icacls(path: &std::path::Path, args: &[&str]) {
+    let status = std::process::Command::new("icacls")
+        .arg(path)
+        .args(args)
+        .stdout(std::process::Stdio::null())
+        .status()
+        .expect("run icacls");
+    assert!(status.success(), "icacls {} {args:?}", path.display());
+}
+
 fn set_read_only(path: &std::path::Path, read_only: bool) {
     let mut permissions = std::fs::metadata(path).expect("stat").permissions();
     #[allow(
@@ -295,21 +305,12 @@ async fn write_access_reads_the_dacl_and_ignores_a_folders_read_only_bit() {
         .await
         .expect("mkdir");
     let denied = test_dir.native().join("denied");
-    let icacls = |args: &[&str]| {
-        let status = std::process::Command::new("icacls")
-            .arg(&denied)
-            .args(args)
-            .stdout(std::process::Stdio::null())
-            .status()
-            .expect("run icacls");
-        assert!(status.success(), "icacls {args:?}");
-    };
-    icacls(&["/deny", "*S-1-1-0:(WD)"]);
+    icacls(&denied, &["/deny", "*S-1-1-0:(WD)"]);
     set_read_only(&test_dir.native().join("customized"), true);
 
     let denied_access = volume.write_access_at(&at(&volume, "denied")).await;
     let customized_access = volume.write_access_at(&at(&volume, "customized")).await;
-    icacls(&["/remove:d", "*S-1-1-0"]);
+    icacls(&denied, &["/remove:d", "*S-1-1-0"]);
     set_read_only(&test_dir.native().join("customized"), false);
 
     assert_eq!(
@@ -319,6 +320,84 @@ async fn write_access_reads_the_dacl_and_ignores_a_folders_read_only_bit() {
         }
     );
     assert_eq!(customized_access, WriteAccess::Writable);
+}
+
+/// A copy into a folder link lands in the target, so the target answers, ❌ never the link's own
+/// DACL.
+#[tokio::test]
+async fn write_access_of_a_folder_link_is_its_targets() {
+    use cmdr_fs::volume::{UnwritableReason, WriteAccess};
+    let test_dir = AppTestDir::new("win_write_access_link");
+    let volume = volume_at(&test_dir);
+    for folder in ["denied", "open"] {
+        volume.create_directory(&at(&volume, folder)).await.expect("mkdir");
+    }
+    junction(test_dir.native(), "to_denied", "denied");
+    junction(test_dir.native(), "to_open", "open");
+    icacls(&test_dir.native().join("denied"), &["/deny", "*S-1-1-0:(WD)"]);
+    icacls(&test_dir.native().join("to_open"), &["/deny", "*S-1-1-0:(WD)", "/L"]);
+
+    let refused = volume.write_access_at(&at(&volume, "to_denied")).await;
+    let allowed = volume.write_access_at(&at(&volume, "to_open")).await;
+    let target = volume.write_access_at(&at(&volume, "open")).await;
+    icacls(&test_dir.native().join("denied"), &["/remove:d", "*S-1-1-0"]);
+
+    assert_eq!(target, WriteAccess::Writable, "`/L` denies the link alone");
+    let no_permission = WriteAccess::Unwritable {
+        reason: UnwritableReason::NoPermission,
+    };
+    assert_eq!(refused, no_permission, "to the denied folder: {refused:?}");
+    assert_eq!(allowed, WriteAccess::Writable, "to the open folder: {allowed:?}");
+}
+
+/// A folder `open.` answers for itself, ❌ never for the `open` a plain Win32 path reaches.
+#[test]
+fn write_access_of_a_folder_with_a_trailing_period_is_its_own() {
+    use cmdr_fs::volume::{UnwritableReason, WriteAccess};
+    let test_dir = AppTestDir::new("win_write_access_period");
+    let plain = test_dir.native();
+    // `std` makes `open.` only through the verbatim spelling: plainly, both names are `open`.
+    let verbatim = test_dir.app_path().to_native().expect("a drive path");
+    for folder in ["open", "open."] {
+        std::fs::create_dir(verbatim.join(folder)).expect("mkdir");
+    }
+    icacls(&plain.join("open"), &["/deny", "*S-1-1-0:(WD)"]);
+
+    let odd = crate::write_access_of(&plain.join("open."));
+    let neighbor = crate::write_access_of(&plain.join("open"));
+    icacls(&plain.join("open"), &["/remove:d", "*S-1-1-0"]);
+
+    assert_eq!(odd, WriteAccess::Writable);
+    assert_eq!(
+        neighbor,
+        WriteAccess::Unwritable {
+            reason: UnwritableReason::NoPermission
+        }
+    );
+}
+
+/// A share's DACL names the server's accounts, so a local `AccessCheck` can't refuse there, however
+/// the path reaches the share: its UNC name, or a local symlink to it. This PC's own admin share
+/// stands in for a NAS.
+#[tokio::test]
+async fn a_dacl_refusal_on_a_share_is_unknown_through_a_local_link_too() {
+    use cmdr_fs::volume::WriteAccess;
+    let test_dir = AppTestDir::new("win_write_access_share");
+    let denied = test_dir.native().join("denied");
+    std::fs::create_dir(&denied).expect("mkdir");
+    let local = denied.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+    let (drive, below) = local.split_once(':').expect("a drive path");
+    let share = std::path::PathBuf::from(format!(r"\\localhost\{drive}$\{}", below.trim_start_matches('\\')));
+    assert!(share.is_dir(), "no admin share at {}", share.display());
+    std::os::windows::fs::symlink_dir(&share, test_dir.native().join("to_share")).expect("link to the share");
+    icacls(&denied, &["/deny", "*S-1-1-0:(WD)"]);
+
+    let by_name = crate::write_access_of(&share);
+    let by_link = crate::write_access_of(&test_dir.native().join("to_share"));
+    icacls(&denied, &["/remove:d", "*S-1-1-0"]);
+
+    assert_eq!(by_name, WriteAccess::Unknown, "by its UNC name: {by_name:?}");
+    assert_eq!(by_link, WriteAccess::Unknown, "through the link: {by_link:?}");
 }
 
 /// A junction is a link to the volume: its target reads back (absolute, `std`'s spelling), it

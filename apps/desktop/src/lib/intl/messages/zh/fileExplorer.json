@@ -1149,6 +1149,10 @@
   "@fileExplorer.openWith.copyRefused.archiveUnreadable": {
     "sourceHash": "4ff2573"
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "没能把“{fileName}”从压缩文件里取出来，所以无法用 {appName} 打开。这个压缩文件太大，Cmdr 无法读取，但它本身可能没有问题：可以试试用其他应用打开它。",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "sourceHash": "cfdb54f"
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} 无法打开这个文件，因为它不是你 Mac 上的普通文件。请按 {viewKey} 在 Cmdr 中查看。} windows {{appName} 无法打开这个文件，因为它不是你电脑上的普通文件。请按 {viewKey} 在 Cmdr 中查看。} other {{appName} 无法打开这个文件，因为它不是你电脑上的普通文件。请按 {viewKey} 在 Cmdr 中查看。}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "sourceHash": "94bd635"
@@ -2382,6 +2386,10 @@
   "fileExplorer.navigation.driveIndex.refusedUpgradeFailed": "Cmdr 无法直接连接到 {name}，而为此共享建立索引需要直接连接。请确认共享可以访问，然后重试。",
   "@fileExplorer.navigation.driveIndex.refusedUpgradeFailed": {
     "sourceHash": "79a31a4"
+  },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr 需要直接连接才能为 {name} 建立索引，而直接连接已关闭。请在这个共享的菜单中直接连接，然后再次打开索引。",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "sourceHash": "9c087f9"
   },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} 现在没有连接。请先连接，再打开索引。",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {

@@ -29,7 +29,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::SyncSender;
 
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::volume::Volume;
@@ -98,7 +98,7 @@ impl Ground {
     pub(super) fn stat_directory(&self, path: &str) -> Option<MetadataSnapshot> {
         match self {
             Ground::Local => {
-                let stat = NodeStat::lstat(&app_text::local_path(path)?).ok()?;
+                let stat = lstat_listed(&app_text::local_path(path)?).ok()?;
                 // A symlink reports `is_dir() == false` here, which is the answer we
                 // want: the index stores symlinks without descending into them.
                 stat.metadata().is_dir().then(|| extract_metadata(&stat, true, false))

@@ -30,6 +30,7 @@ fn offer(headers: &[&str]) -> &'static str {
     match SignInOffer::read(headers.iter().map(|header| header.as_bytes())) {
         SignInOffer::Basic => "basic",
         SignInOffer::Digest(digest) => digest.algorithm_family(),
+        SignInOffer::BasicOrDigest(_) => "either",
         SignInOffer::UnanswerableDigest => "unanswerable",
         SignInOffer::Neither => "neither",
     }
@@ -149,13 +150,18 @@ fn hostile_headers_read_as_something() {
 
 // ── Picking a scheme ─────────────────────────────────────────────────
 
+/// Whichever comes first, in one header or two. ❗ A Digest Cmdr can't answer
+/// leaves Basic, which such a server takes.
 #[test]
-fn basic_wins_wherever_it_is_offered() {
+fn basic_and_a_digest_cmdr_can_answer_are_an_offer_of_their_own() {
     let digest = r#"Digest realm="a", nonce="n", qop="auth""#;
     assert_eq!(offer(&[r#"Basic realm="a""#]), "basic");
     assert_eq!(offer(&["bAsIc"]), "basic");
-    assert_eq!(offer(&[digest, "Basic realm=\"a\""]), "basic");
-    assert_eq!(offer(&[&format!("{digest}, Basic realm=\"a\"")]), "basic");
+    assert_eq!(offer(&[digest, "Basic realm=\"a\""]), "either");
+    assert_eq!(offer(&["Basic realm=\"a\"", digest]), "either");
+    assert_eq!(offer(&[&format!("{digest}, Basic realm=\"a\"")]), "either");
+    let unanswerable = r#"Digest realm="a", nonce="n", qop="auth-int""#;
+    assert_eq!(offer(&[unanswerable, "Basic realm=\"a\""]), "basic");
     assert_eq!(offer(&["Negotiate, NTLM, Basic realm=\"a\""]), "basic");
     // A realm that isn't ASCII still names its scheme.
     assert!(matches!(

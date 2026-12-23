@@ -36,7 +36,7 @@ of the app build.
   - `top_folder_parent.rs`: where `..` leads out of every server's top folder (a share list, a share, a place, a bucket), on every listing's `listing-complete` and `listing-error` (§ "`..` out of every server's top folder").
 - **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
   - `os_mount/platform/macos/mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
-  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way
+  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way. A server's Disconnect goes through the eject (`file_system/volume/DETAILS.md` § "Eject", "Linux: a GVFS share")
   - `os_mount/platform/windows/`: a mapped drive through `WNetAddConnection2W` (`wnet.rs`), Windows' saved sign-ins in Credential Manager (`credential_manager.rs`); the pure rules (letters, UNC and target names, Win32 codes) are `os_mount/platform/wnet_rules.rs`, compiled for the tests everywhere (§ "Windows mounting via mapped drives")
   - `os_mount/share_access.rs`: every OS's second opinion on a mount's "not found", asked of the server itself through
     `os_mount::mount_share`, the one async mount entry point every arm shares (§ "A share that says not found")
@@ -380,10 +380,10 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   access denied is `PermissionDenied` for an account. A server off 445 is `PortNotSupported`: Windows' SMB client dials
   445 only.
 - **Already mapped**: a letter mapped to the same whole share (server by identity, share folded) answers
-  `already_mounted`, whoever mapped it. Disconnect (`unmount_smb_shares_from_host`) takes every letter mapped to the
+  `already_mounted`, whoever mapped it. Disconnect (`os_mount::unmount_host_shares`) takes every letter mapped to the
   server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too. Windows has no SMB
   mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
-  mapped letters here, the mount table elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
+  mapped letters here, the mount table and GVFS's list elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter
   (`os_mount::platform::unmap_drive`, the eject's "unmount tool" in `file_system/volume/eject/platform/windows.rs`); a share
   with no letter lets go of its UNC root instead.
 - **The direct session sits at the letter's root** (`Z:/`, `wnet_rules::drive_root`): `cmdr-smb`'s path conversion
@@ -468,13 +468,16 @@ launch and on every network action) leaves it out of the list too.
 
 `remember_mounted_servers` (`manual_servers_mounted.rs`) saves the SERVER of every SMB share the kernel has mounted
 (Finder's, `mount_smbfs`'s, anyone's) that no store knows yet, so it shows in the Servers list and stays there after the
-share unmounts. It runs at launch (not under E2E: `may_adopt_preexisting_network_mounts`) and on every mount event (the
-macOS and Windows `lifecycle::handle_volume_mounted`, Linux's mount-table watcher), off the calling thread.
+share unmounts. It runs at launch (not under E2E: `may_adopt_preexisting_network_mounts`; on Linux once more when the
+GVFS shares are known) and on every mount event (the macOS and Windows `lifecycle::handle_volume_mounted`, Linux's
+mount-table watcher and GVFS watch), off the calling thread.
 
 - **Only the server, ❌ never a share**: a share the person never opened in Cmdr is no history (§ "Saved SMB shares").
-- **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share),
+- **Memory and the mount table only**: `volumes::smb_mounts()` (❌ no `statfs` per mount, which hangs on a dead share; on
+  Linux the GVFS shares its watch last saw are in it too),
   both stores, and `fresh_discovered_hosts`. A server any manual entry or share-history row already is (by
-  `SmbServer::is`) is skipped, and the write re-checks by id under `STORE_LOCK`, so passes are idempotent.
+  `SmbServer::is`) is skipped, and the write asks the entries again under `STORE_LOCK`, so passes are idempotent and two
+  running at once never save one server twice.
 - **Keyed by the mount's own spelling, port included**, ❌ never by `smb_share_parent::made_host`'s resolved address,
   which flips between an IP and a `.local` name with discovery timing (launches would save one NAS again and again). An
   mDNS service name in `statfs` is no hostname, so it's keyed by its `.local` one (`service_name_to_hostname`), which
@@ -1004,8 +1007,8 @@ What the code has to defend:
   through.
 - **A Linux GVFS mount saves its place like a CIFS one**: `smb_upgrade::mounted_volume_id` reads the share folder's
   name through `volumes::get_smb_mount_info`, the same read the mount row's id comes off (§ "Linux GVFS folder
-  names"). Known gap (#348): an unmount from outside Cmdr goes unnoticed, so the share stays registered and its saved
-  row stays hidden (`volumes/platform/linux/DETAILS.md` § "A path inside a GVFS share resolves to the share").
+  names"). An unmount from outside Cmdr unregisters the share, which brings the saved row back
+  (`volumes/platform/linux/DETAILS.md` § "Watching GVFS shares").
 - **A restored tab on an unmounted saved share keeps its folder**: launch leaves the path unprobed and keeps the
   share's id (`pane/initialization.ts::restoreShareTab`), the `saved` row dials, and the pane enters that folder or the
   nearest one still there (`pane/DETAILS.md` § "A pane on a saved place").
@@ -1220,9 +1223,17 @@ lookup). ❗ **Any new auto trigger must reach the dial through `register_smb_vo
 switch do nothing. Both take a `FallbackNotice` (§ "Telling the user about a kernel-mount fallback"). A switched-off share returns before dialing, so it never fails and never raises the fallback
 notice.
 
-**Asking is consent.** All the `smb_connect_directly` doors (the commands, MCP, the indexer's `ensure_direct_smb`) go
-through `claim_mounted_share`, which turns the switch back on before dialing, so the switch can't strand someone in a
-state they can't click out of. The manual path is never gated.
+**Asking is consent, and only a person's click asks.** The three `upgrade_to_smb_volume*` commands go through
+`claim_mounted_share`, which turns the switch back on before dialing, so the switch can't strand someone in a state they
+can't click out of. Neither switch gates them.
+
+**Decision** (David, 2026-12-23): what a person switched off stays off, never behind their back. So an agent's
+`upgrade_smb_to_direct` and the indexer's `ensure_direct_smb` take `connect_directly_unless_switched_off`, which reads
+both switches, flips neither, and answers `DirectConnectionOff`. Both used the click's door before: turning drive
+indexing off and on again resumed every indexed share through it, which switched a share back to direct for good. The
+agent gets the `directConnectionOff` refusal, and "Turn on indexing" gets `DriveIndexRefusal::DirectConnectionOff`,
+which says where to connect. Pinned by
+`smb_connect_directly_test.rs::an_upgrade_nobody_clicked_for_leaves_what_a_person_switched_off`.
 
 **Off on a direct share hands it back now** (`smb_upgrade::return_to_os_mount`), under the same per-volume lock and
 through `register_replacing_predecessor`, so the session is superseded, never unmounted, and in-flight work finishes on
@@ -1232,7 +1243,19 @@ next mount because the switch sits beside the connection dot, and a dot that sta
 didn't work. On only saves; the frontend then runs "Connect directly" for an `os_mount` share, which owns sign-in and
 the toasts. Every off also withdraws the share's slow-connection notice (§ "Telling the user about a kernel-mount
 fallback"), so ❗ a new route that switches a share off goes through `set_direct_connection_for`, not
-`known_shares::set_direct_connection_enabled` directly.
+`known_shares::set_direct_connection_enabled` directly. The hand-back also reports a watch gap, so the share's index reads
+stale: the session's watcher stopped with it, and the OS mount reports only this machine's changes.
+
+**"Connect directly to SMB shares" going off does the same for every share**
+(`smb_direct_switch::set_direct_connections_enabled`): stored first, then every volume an upgrade was tried on this run
+(`smb_upgrade::tried_volume_ids`, the upgrade locks' keys, so a dial in flight counts) goes back. Without it, a share that
+was direct stayed so and redialed directly after every sleep. With it, a direct session under a switched-off setting is
+one a person clicked for since, so its reconnects need no gate of their own. ❗ Only the on-to-off flip hands back: a
+repeated "off" would take those clicked sessions down.
+- A copy running on a session finishes on it, redials included.
+- A session with no OS mount under it stays (`paths_are_os_visible`): in-app-only, or its mount went away. Nothing else
+  could serve the share, so it keeps reconnecting until it's disconnected.
+- Pinned by `smb_upgrade_test.rs::switching_the_setting_off_hands_every_direct_share_back`.
 
 ## Keeping an SMB share inside Cmdr only (no system mount)
 
@@ -1563,8 +1586,9 @@ pass: a pane only lands on a share the test navigated to, and a fixture share Cm
 ## Connect directly answers a gone volume
 
 `smb_connect_directly.rs` is the upgrade someone ASKED for: the three `upgrade_to_smb_volume*` commands (which kick
-mDNS and delegate), the MCP `upgrade_smb_to_direct` tool, and the indexer's `ensure_direct_smb`. Nothing in it takes an
-`AppHandle`, which is what lets the generic MCP executor call it.
+mDNS and delegate). The MCP `upgrade_smb_to_direct` tool and the indexer's `ensure_direct_smb` share its dial behind the
+switches (§ "The per-share direct-connection switch"). Nothing in it takes an `AppHandle`, which is what lets the generic
+MCP executor call it.
 
 **Every answer is an `UpgradeResult` variant, ❌ never an `Err`.** `find_mounted_share` runs first on all three doors:
 no volume under the id, or nothing at its root, is `VolumeGone`; something mounted there that isn't SMB is
@@ -1886,7 +1910,7 @@ at the new address completes it: `remember_share` answers a `CompletedMove`, and
 `server_move::smb::complete`, which re-keys favorites by id and emits `server-place-moved` with the new id's live state.
 ❗ Refused while a saved share is still mounted from the old address (`ShareMounted`): ❌ Cmdr never unmounts an OS mount
 for a move. `connect_saved_share` lands through the same `AttemptGuard::land`, and the share-list mount
-(`mount_network_share` → `remember_mount_since`) through `land_since` on the moved SERVER's key (`server_place`), so a
+(`mount_network_share` → `remember_mount_since`) through `land_since` on the moved SERVER's key (`MovablePlace::SmbServer`, no volume id), so a
 mount at the old address that finishes after Save isn't remembered. Why each piece: `docs/notes/server-address-move.md` § "SMB: a pending move".
 
 ### A secret used for one dial and never stored
@@ -1980,7 +2004,8 @@ credential's shape (`user_empty`, `user_domain=none|backslash|at`, `password_emp
   help there. The wait fails open: if mDNS never warms, the IP-only credential lookup still runs. The returned
   `DiscoveredServer` carries the lease, so keep it alive until the dial is done. **Every upgrade path is covered.** The
   three fire-and-forget paths, startup (`file_system::upgrade_existing_smb_mounts`), mount-time
-  (`volumes::lifecycle::try_upgrade_smb_mount`), and pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through
+  (`volumes::lifecycle::try_upgrade_smb_mount`, and `volumes/platform/linux/gvfs_watcher.rs` for a GVFS share), and
+  pane-open (`smb_pane_upgrade::upgrade_on_pane_open`), all go through
   the shared `smb_upgrade::resolve_and_register_smb_volume`, so the resolver choice can't drift between them (a startup
   copy that used the one-shot `resolve_ip_to_hostname` looked creds up by LAN IP, missed hostname-keyed creds, and fell
   back to guest → `STATUS_LOGON_FAILURE`). The manual "Connect directly" path (`smb_connect_directly`) stays separate

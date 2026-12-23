@@ -128,8 +128,8 @@ describe('availableLocales() (loaded-catalog discovery + non-locale-dir exclusio
 describe('t() resolution', () => {
   it('resolves and ICU-formats a plural message at the active locale', () => {
     _setLocaleForTests('en-US')
-    expect(tString('transfer.trash', { countText: '3', count: 3 })).toBe('Moved 3 files to trash')
-    expect(tString('transfer.trash', { countText: '1', count: 1 })).toBe('Moved 1 file to trash')
+    expect(tString('transfer.trash', { countText: '3', count: 3 })).toBe('Moved 3 items to trash')
+    expect(tString('transfer.trash', { countText: '1', count: 1 })).toBe('Moved 1 item to trash')
   })
 
   it('runs trivial interpolation through the engine (one code path)', () => {
@@ -214,13 +214,13 @@ describe('the script boundary in the fallback chain', () => {
     _setCatalogForTests('zh-Hant', {}) // a GAP in the Traditional catalog, so the chain has to walk
     _setLocaleForTests('zh-Hant')
     // `zh` is the language base, but it's Hans: English is the honest answer.
-    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 files to trash')
+    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 items to trash')
   })
 
   it('blocks the Simplified catalog for a region tag that implies Traditional', () => {
     _setCatalogForTests('zh', { 'transfer.trash': 'SIMPLIFIED' })
     _setLocaleForTests('zh-TW') // no script subtag; CLDR says TW is Hant
-    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 files to trash')
+    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 items to trash')
   })
 
   it('walks to a same-script ancestor instead of stopping at the language base', () => {
@@ -278,7 +278,7 @@ describe('fallback chain (locale → base language → en → key)', () => {
 
   it('falls back to en when neither the locale nor its base language has the key', () => {
     _setLocaleForTests(TEST_LOCALE)
-    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 files to trash')
+    expect(tString('transfer.trash', { countText: '2', count: 2 })).toBe('Moved 2 items to trash')
   })
 
   it('falls back to the key string when the key is missing everywhere (never crashes)', () => {
@@ -439,7 +439,7 @@ describe('reactivity in markup (read-rune-before-cache invariant)', () => {
     flushSync()
 
     const span = target.querySelector('[data-test="trans-text"]')
-    expect(span?.textContent).toBe('Moved 1 file to trash')
+    expect(span?.textContent).toBe('Moved 1 item to trash')
 
     // Drive via setLocale (bumps the rune): the reactive path.
     void setLocale(TEST_LANG)
@@ -476,13 +476,13 @@ describe('reactivity in markup (read-rune-before-cache invariant)', () => {
     const component = mount(Fixture, { target, props: { messageKey: 'transfer.trash' } })
     flushSync()
     const span = target.querySelector('[data-test="trans-text"]')
-    expect(span?.textContent).toBe('Moved 1 file to trash')
+    expect(span?.textContent).toBe('Moved 1 item to trash')
 
     // Value-only change: no rune bump, so markup must NOT re-render.
     _setLocaleForTests(TEST_LANG)
     _clearCompiledCacheForTests()
     flushSync()
-    expect(span?.textContent).toBe('Moved 1 file to trash')
+    expect(span?.textContent).toBe('Moved 1 item to trash')
 
     void unmount(component)
   })

@@ -18,7 +18,7 @@
  */
 
 import { waitBudget } from './wait-budget.js'
-import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { expect } from './fixtures.js'
 import { dismissAllToasts } from './helpers.js'
@@ -31,7 +31,9 @@ import {
   isWorstCasePass,
   overflowLocale,
   screenshotsDir,
+  stagingDir,
 } from './i18n-capture-config.js'
+import { holdStill, showsHostDisk } from './i18n-capture-steady.js'
 import {
   clearStrayToasts,
   endScrollPaging,
@@ -131,13 +133,15 @@ export async function focusWindow(page: TauriPage, label: string): Promise<void>
 /**
  * Keeps the arrival flash out of the shots: every section these runs visit arrives through the
  * deep link that plays it, and a translator's reference should show the plain page. Lasts as long
- * as the Settings window does.
+ * as the Settings window does. ❌ Not an injected `<style>`: Tauri's CSP carries a nonce, so the
+ * webview drops one without it, silently, and the glow was in the pictures at whatever strength the
+ * shutter caught.
  */
 export async function hideSettingsFlash(page: TauriPage): Promise<void> {
   await page.evaluate(`(function() {
-    var style = document.createElement('style');
-    style.textContent = '.settings-flash::after { display: none; }';
-    document.head.appendChild(style);
+    var sheet = new CSSStyleSheet();
+    sheet.replaceSync('.settings-flash::after { display: none; }');
+    document.adoptedStyleSheets = document.adoptedStyleSheets.concat(sheet);
   })()`)
 }
 
@@ -309,14 +313,15 @@ export async function shoot(
     throw new Error(`a stage-only run reached the shutter for \`${screenshot}\`; stop after staging instead`)
   }
   const path = join(screenshotsDir, screenshot)
+  const stagingPath = join(stagingDir, screenshot)
   const tries: string[] = []
-  // Each attempt shoots to its OWN staging file and only the winner is renamed
+  // Each attempt shoots to its OWN staging file and only the winner is written
   // into place. Reusing one path would let a slow write from a rejected attempt
   // land on top of a good image seconds later.
   const staging: string[] = []
   try {
     for (let attempt = 1; attempt <= SHOT_ATTEMPTS; attempt++) {
-      const stagePath = `${path}.staged-${String(attempt)}`
+      const stagePath = `${stagingPath}.staged-${String(attempt)}`
       staging.push(stagePath)
       // Order the window to the front so macOS composites it. This is the remedy a
       // retry leans on: whatever stole the front position (usually someone using
@@ -324,8 +329,7 @@ export async function shoot(
       await focusWindow(page, windowLabel).catch(() => {})
       const result = await attemptShot(page, stagePath, options)
       if (result.bytes !== null) {
-        if (result.cropped === null) renameSync(stagePath, path)
-        else writeFileSync(path, result.cropped)
+        writeFileSync(path, result.cropped ?? result.bytes)
         if (attempt > 1) console.log(`[i18n-capture] ${screenshot}: real content on attempt ${String(attempt)}`)
         return
       }
@@ -347,7 +351,7 @@ export async function shoot(
 interface ShotAttempt {
   /** The verified full-window PNG, or null when this attempt didn't earn one. */
   bytes: Buffer | null
-  /** The cropped replacement to write, or null to keep the staged full-window file. */
+  /** The cropped bytes to write instead, or null to write the full window. */
   cropped: Buffer | null
   /** Why this attempt failed; empty when it succeeded. */
   problem: string
@@ -371,6 +375,7 @@ async function attemptShot(page: TauriPage, stagePath: string, options: ShotOpti
     return miss(`a stray toast would not dismiss: ${err instanceof Error ? err.message : String(err)}`)
   }
 
+  await holdStill(page)
   await settlePaint(page)
   const written = await screenshotToFile(page, stagePath)
   if (written === null) {
@@ -393,6 +398,8 @@ async function attemptShot(page: TauriPage, stagePath: string, options: ShotOpti
   if (expectedToasts.length > 0 && live.length === 0) {
     return miss('the staged toast was gone before the shutter (it auto-dismissed)')
   }
+
+  if (await showsHostDisk(page)) return miss('a pane showed the size of the host’s disk')
 
   const cropped = await cropIfRequested(page, written, verdict.width, verdict.height, cropSelector, cropPadding)
   return { bytes: written, cropped, problem: '' }

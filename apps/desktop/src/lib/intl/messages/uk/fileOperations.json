@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {файл} few {файли} many {файлів} other {файлу}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {папку} few {папки} many {папок} other {папки}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, =1 {Елемент уже} one {Елементи вже} few {Елементи вже} many {Елементи вже} other {Елементи вже}} в архіві «{archiveName}».",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Цей елемент — посилання. Буде видалено лише посилання, а не те, на що воно вказує.} other {Цей елемент — символічне посилання. Буде видалено лише посилання, а не цільовий обʼєкт.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -344,6 +352,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Перемістити в архів",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Щойно архів буде записано й перевірено, оригінали буде переміщено в Кошик.} other {Щойно архів буде записано й перевірено, оригінали буде переміщено в Смітник.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Щойно архів буде записано й перевірено, Cmdr спитає, перш ніж остаточно видалити оригінали.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Захистити паролем",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -432,9 +452,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Диск, телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.} other {Диск, телефон або сервер із цими файлами більше не підʼєднано, тож Cmdr не може з нього копіювати.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Не вдалося перевірити, що вже є в місці призначення. Cmdr спитає вас про кожен конфлікт назв.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -620,6 +640,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Перевірка перед редагуванням архіву…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Підрахунок елементів для видалення…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -675,6 +699,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Видалення того, що створила операція} =1 {Видалення файлу, який створила операція} one {Видалення {countText} файлу, створеного операцією} few {Видалення {countText} файлів, створених операцією} many {Видалення {countText} файлів, створених операцією} other {Видалення {countText} файлу, створеного операцією}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Перевірка, чи оригінали досі на місці…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Повернення старих тегів} one {Повернення старих тегів {countText} файлу} few {Повернення старих тегів {countText} файлів} many {Повернення старих тегів {countText} файлів} other {Повернення старих тегів {countText} файлу}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -944,6 +972,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Однаковий вміст, різні теги",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Однаковий вміст, різні метадані",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Різний вміст",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1201,6 +1237,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Оригінали залишилися на місці: {count, plural, one {{countText} елемент не вдалося додати до архіву.} few {{countText} елементи не вдалося додати до архіву.} many {{countText} елементів не вдалося додати до архіву.} other {{countText} елемента не вдалося додати до архіву.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Оригінали залишилися на місці: Cmdr не вдалося підтвердити, що архів надійно збережено на диску.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "У фоні",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1349,6 +1393,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Ці елементи залишилися там, де були:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Щоб спробувати ще раз пізніше, відкотіть цю операцію в журналі операцій.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr зберіг оригінал {path} під іншою назвою: {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1400,6 +1452,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {Залишено на місці: {countText} замкнений елемент, який Cmdr не може відімкнути.} few {Залишено на місці: {countText} замкнені елементи, які Cmdr не може відімкнути.} many {Залишено на місці: {countText} замкнених елементів, які Cmdr не може відімкнути.} other {Залишено на місці: {countText} замкненого елемента, які Cmdr не може відімкнути.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "Залишено на місці: {name}. Цей елемент зараз щось використовує, можливо, інша програма.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Залишено на місці: {countText} елемент, який зараз щось використовує, можливо, інша програма.} few {Залишено на місці: {countText} елементи, які зараз щось використовує, можливо, інша програма.} many {Залишено на місці: {countText} елементів, які зараз щось використовує, можливо, інша програма.} other {Залишено на місці: {countText} елемента, які зараз щось використовує, можливо, інша програма.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Не вдалося видалити незавершену копію в місці призначення: {name}. Її можна видалити без ризику, а Cmdr спробує ще раз, коли наступного разу підʼєднається туди.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1612,6 +1672,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} назва тут не працюватиме у Windows і Linux: «{example}»} other {{countText} назва тут не працюватиме у Windows: «{example}»}}} few {{alsoLinux, select, yes {{countText} назви тут не працюватимуть у Windows і Linux, як-от «{example}»} other {{countText} назви тут не працюватимуть у Windows, як-от «{example}»}}} many {{alsoLinux, select, yes {{countText} назв тут не працюватимуть у Windows і Linux, як-от «{example}»} other {{countText} назв тут не працюватимуть у Windows, як-от «{example}»}}} other {{alsoLinux, select, yes {{countText} назви тут не працюватимуть у Windows і Linux, як-от «{example}»} other {{countText} назви тут не працюватимуть у Windows, як-от «{example}»}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Цей диск не може зберігати додаткові дані, які деякі програми зберігають разом із файлами (альтернативні потоки даних), як-от у «{example}». Після переміщення вони зникнуть.} other {Цей диск не може зберігати додаткові дані, які деякі програми зберігають разом із файлами (альтернативні потоки даних), як-от у «{example}». У копіях їх не буде.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Файли в цій операції",
   "@fileOperations.transferTree.treeLabel": {

@@ -14,9 +14,9 @@ use std::time::{Duration, SystemTime};
 
 use bytes::Bytes;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::VolumeError;
 use cmdr_fs::volume::liveness::Liveness;
 use cmdr_fs::volume::tls::{causes, has_tls_refusal};
+use cmdr_fs::volume::{VolumeError, VolumeId};
 use futures_util::Stream;
 use http::{Method, StatusCode};
 use log::debug;
@@ -264,6 +264,7 @@ impl S3Client {
             let operation = operation_of(request);
             // Which request went where, in order, for a cell attributing its
             // counts (`RUST_LOG=s3_sent=trace`).
+            // allowed-log-private: only a test build compiles this, so the query names a fixture.
             log::trace!(target: "s3_sent", "{operation} {} {:?}", LogPrivate::path(&request.path), request.query);
             *self
                 .sent
@@ -454,7 +455,12 @@ impl S3Client {
     ///
     /// On a routed account root, a redirect to another region is followed once,
     /// like [`Self::exchange`]'s.
-    pub(crate) async fn open(&self, request: S3Request, volume_id: &str, path: &str) -> Result<Opened, VolumeError> {
+    pub(crate) async fn open(
+        &self,
+        request: S3Request,
+        volume_id: &VolumeId,
+        path: &str,
+    ) -> Result<Opened, VolumeError> {
         let Some(bucket) = self.routed_bucket(&request) else {
             let region = self.profile.region.clone();
             return self.open_once(request, &region, volume_id, path).await;
@@ -480,7 +486,7 @@ impl S3Client {
         &self,
         request: S3Request,
         region: &str,
-        volume_id: &str,
+        volume_id: &VolumeId,
         path: &str,
     ) -> Result<Opened, VolumeError> {
         let time = AmzTime::new(SystemTime::now());
@@ -509,7 +515,7 @@ impl S3Client {
             headers: response.headers().clone(),
             response,
             liveness: Arc::clone(&self.liveness),
-            volume_id: volume_id.to_string(),
+            volume_id: volume_id.clone(),
             path: path.to_string(),
         })
     }
@@ -620,7 +626,7 @@ fn operation_of(request: &S3Request) -> &'static str {
 /// being gone, which is what starts the reconnect loop; a timeout is its own
 /// variant, ❌ never read as a lost server (a slow page isn't one). An answer
 /// past [`MAX_ANSWER_BODY`] is an `IoError`, like a body that won't parse.
-pub(crate) fn map_exchange_error(err: &ExchangeError, volume_id: &str, path: &str) -> VolumeError {
+pub(crate) fn map_exchange_error(err: &ExchangeError, volume_id: &VolumeId, path: &str) -> VolumeError {
     match err {
         ExchangeError::Transport(err) => map_transport_error(err, volume_id, path),
         ExchangeError::BodyTooLarge { .. } => VolumeError::IoError {
@@ -632,7 +638,7 @@ pub(crate) fn map_exchange_error(err: &ExchangeError, volume_id: &str, path: &st
 
 /// [`map_exchange_error`] for a `reqwest` failure on a path with no buffered
 /// answer (a streaming GET).
-pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &str, path: &str) -> VolumeError {
+pub(crate) fn map_transport_error(err: &reqwest::Error, volume_id: &VolumeId, path: &str) -> VolumeError {
     if err.is_timeout() {
         return VolumeError::ConnectionTimeout(path.to_string().into());
     }

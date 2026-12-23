@@ -45,7 +45,7 @@ async fn stats_that_find_nothing_are_counted_once_per_batch() {
     let misses = process_event_batch_with(
         &host,
         batch,
-        "smb-stat-misses-test",
+        &cmdr_fs::testing::test_volume_id("smb-stat-misses-test"),
         &MountAnchor::at_share_root(MOUNT),
         stat,
     )

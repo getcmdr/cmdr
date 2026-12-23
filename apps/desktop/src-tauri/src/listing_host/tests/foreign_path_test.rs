@@ -63,7 +63,11 @@ impl Volume for SwappedMidListing {
         Box::pin(async move {
             let successor = self.successor.lock().expect("test lock").take();
             if let Some(successor) = successor {
-                crate::network::smb_upgrade::register_replacing_predecessor(&self.volume_id, successor).await;
+                crate::network::smb_upgrade::register_replacing_predecessor(
+                    &cmdr_fs::testing::test_volume_id(&self.volume_id),
+                    successor,
+                )
+                .await;
             }
             self.kernel.list_directory(path, on_progress).await
         })
@@ -118,7 +122,10 @@ async fn a_listing_read_while_the_backend_is_replaced_lands_on_the_stored_spelli
         volume_id: volume_id.clone(),
         successor: std::sync::Mutex::new(Some(std::sync::Arc::new(direct))),
     };
-    get_volume_manager().register(&volume_id, std::sync::Arc::new(swapped));
+    get_volume_manager().register(
+        &cmdr_fs::testing::test_volume_id(&volume_id),
+        std::sync::Arc::new(swapped),
+    );
     let listing = TestListingGuard::adopt(listings(), unique_test_id("respell-mid-listing"));
 
     read_to_end(listings(), &request(listing.id(), &volume_id, FOREIGN))

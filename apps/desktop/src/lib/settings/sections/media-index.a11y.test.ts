@@ -214,7 +214,7 @@ describe('ImageIndexingSection', () => {
     const target = await mountAndSettle()
     expect(target.querySelector('[aria-label="Index image contents"]')).not.toBeNull()
     // The privacy note is the section's own copy: on-device, no provider, no API key.
-    expect(target.textContent).toContain('Vision framework')
+    expect(target.textContent).toContain('no AI provider or API key is involved')
     // Off ⇒ the refining controls are hidden.
     expect(target.querySelector('[data-test="media-importance-threshold"]')).toBeNull()
     await expectNoA11yViolations(target)

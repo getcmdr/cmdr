@@ -14,6 +14,7 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::types::{ConflictResolution, WriteConflictResolvedEvent, WriteErrorEvent, WriteSourceItemDoneEvent};
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::PathArithmetic as _;
 use cmdr_fs::volume::InMemoryVolume;
 use std::path::Path;
 
@@ -139,6 +140,68 @@ async fn rollback_of_merged_directory_preserves_preexisting_dest_files() {
         !dest.exists(app_path!("/album/new2.bin")).await,
         "rollback should have removed the file the op created",
     );
+}
+
+/// Between a share and a server, whose names spell a plane-16 code point differently (#1244),
+/// a rollback removes the files and folders this copy landed, under the destination's
+/// spelling, and only those.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn rollback_across_alphabets_removes_what_the_copy_landed_and_only_that() {
+    use cmdr_fs::app_path::AppNameBuf;
+    use cmdr_fs::volume::BackendKind;
+    for (from, to) in [
+        (BackendKind::Sftp, BackendKind::Smb),
+        (BackendKind::Smb, BackendKind::Sftp),
+    ] {
+        let volume = |kind| -> Arc<dyn Volume> {
+            let volume = InMemoryVolume::new("v").with_space_info(10_000_000, 10_000_000);
+            Arc::new(volume.with_backend_kind(kind).with_own_alphabet_only())
+        };
+        let at = |kind: BackendKind, names: &[&str]| {
+            names.iter().fold(app_path!("/").to_owned(), |dir, text| {
+                let name = AppNameBuf::from_native_text(text, kind.namer()).expect("a plain name");
+                dir.join(&name).expect("joins")
+            })
+        };
+        let (album, inner, file) = ("a\u{10FEFF}", "b\u{10E800}", "x\u{10FEFF}.bin");
+        let (source, dest) = (volume(from), volume(to));
+        for folder in [&[album][..], &[album, inner]] {
+            source.create_directory(&at(from, folder)).await.unwrap();
+        }
+        for path in [&[album, file][..], &[album, inner, file]] {
+            source.create_file(&at(from, path), &vec![0u8; 200_000]).await.unwrap();
+        }
+        dest.create_directory(&at(to, &[album])).await.unwrap();
+        let bystander = at(to, &[album, "theirs\u{10FEFF}.txt"]);
+        dest.create_file(&bystander, b"theirs").await.unwrap();
+
+        let engine = TestOperations::new();
+        let state = make_state(&engine);
+        let events = Arc::new(RollbackAfterFirstFileSink {
+            inner: CollectorEventSink::new(),
+            intent: state.intent().clone(),
+        });
+        let config = VolumeCopyConfig {
+            progress_interval_ms: 0,
+            ..VolumeCopyConfig::default()
+        };
+        let result = copy_volumes_with_progress(
+            events.clone(),
+            "test-op-rollback-alphabets",
+            &state,
+            source,
+            &[at(from, &[album])],
+            Arc::clone(&dest),
+            app_path!("/"),
+            &config,
+        )
+        .await;
+
+        assert!(result.is_err(), "{from:?} to {to:?}: rolled back, got {result:?}");
+        let left = dest.list_directory(&at(to, &[album]), None).await.unwrap();
+        let left: Vec<_> = left.into_iter().map(|entry| entry.path).collect();
+        assert_eq!(left, [bystander], "{from:?} to {to:?}");
+    }
 }
 
 /// Copying a directory into its own descendant on the SAME volume must be

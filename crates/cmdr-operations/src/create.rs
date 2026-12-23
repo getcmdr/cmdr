@@ -35,6 +35,7 @@ use super::look_alike::{NewEntry, place_new_entry};
 use super::manager::{OperationDescriptor, OperationSummaryText};
 use super::mutation_error::MutationError;
 use super::routed_writes::{route_serving, routed_mutation_refusal};
+use super::twin_names::refuse_unreachable_look_alike;
 use super::types::{ReadOnlySide, WriteOperationType};
 use cmdr_archive::mutator::{AddEntry, AddSource, Changeset};
 use cmdr_fs::log_private::LogPrivate;
@@ -257,28 +258,31 @@ async fn create_directory_managed_inner(
         state: &state,
         announce: announce.as_ref(),
     };
-    let result = engine
-        .manager()
-        .run_instant(
-            descriptor,
-            Arc::clone(&state),
-            create_entry_core_on(
-                engine.host(),
-                volume_id,
-                &parent,
-                &name,
-                CreatedKind::Folder,
-                Some(&wait),
-            ),
+    // Journaled inside the instant op, so the queue never drops an operation the
+    // history still calls running (`DETAILS.md` § "Managed instant ops").
+    let create = async {
+        let result = create_entry_core_on(
+            engine.host(),
+            volume_id,
+            &parent,
+            &name,
+            CreatedKind::Folder,
+            Some(&wait),
         )
         .await;
-    super::journal::journal_instant_create(
-        &scope,
-        cmdr_operation_log::types::OpKind::CreateFolder,
-        cmdr_operation_log::types::EntryType::Dir,
-        &journal_volume_id,
-        result.as_ref().ok().map(|created| &*created.app),
-    );
+        super::journal::journal_instant_create(
+            &scope,
+            cmdr_operation_log::types::OpKind::CreateFolder,
+            cmdr_operation_log::types::EntryType::Dir,
+            &journal_volume_id,
+            result.as_ref().ok().map(|created| &*created.app),
+        );
+        result
+    };
+    let result = engine
+        .manager()
+        .run_instant(descriptor, Arc::clone(&state), create)
+        .await;
     let created = match result {
         Ok(created) => created,
         // A create that never landed is still a create the user asked for, so it
@@ -357,28 +361,31 @@ async fn create_file_managed_inner(
         state: &state,
         announce: announce.as_ref(),
     };
-    let result = engine
-        .manager()
-        .run_instant(
-            descriptor,
-            Arc::clone(&state),
-            create_entry_core_on(
-                engine.host(),
-                volume_id,
-                &parent,
-                &name,
-                CreatedKind::EmptyFile,
-                Some(&wait),
-            ),
+    // Journaled inside the instant op, so the queue never drops an operation the
+    // history still calls running (`DETAILS.md` § "Managed instant ops").
+    let create = async {
+        let result = create_entry_core_on(
+            engine.host(),
+            volume_id,
+            &parent,
+            &name,
+            CreatedKind::EmptyFile,
+            Some(&wait),
         )
         .await;
-    super::journal::journal_instant_create(
-        &scope,
-        cmdr_operation_log::types::OpKind::CreateFile,
-        cmdr_operation_log::types::EntryType::File,
-        &journal_volume_id,
-        result.as_ref().ok().map(|created| &*created.app),
-    );
+        super::journal::journal_instant_create(
+            &scope,
+            cmdr_operation_log::types::OpKind::CreateFile,
+            cmdr_operation_log::types::EntryType::File,
+            &journal_volume_id,
+            result.as_ref().ok().map(|created| &*created.app),
+        );
+        result
+    };
+    let result = engine
+        .manager()
+        .run_instant(descriptor, Arc::clone(&state), create)
+        .await;
     let created = match result {
         Ok(created) => created,
         Err(e) => return (Err(e), InstantTarget::Volume),
@@ -466,6 +473,7 @@ async fn route_archive_create(
         skipped_count: 0,
         // No scan preview: nothing walked a tree to plan this edit.
         preview_id: None,
+        packed_by: None,
     };
     let started =
         engine
@@ -538,9 +546,11 @@ async fn refuse_unless_creatable(
     // The `std::fs` predicate reads the local disk, so it asks the folder's native
     // spelling: a remote volume's `/docs` on Windows has none (where `Path` read it as
     // the current drive's root), and the browser build has no disk at all.
-    if parent
-        .native_if_any()
-        .is_some_and(|native| cmdr_archive::path_crosses_archive_boundary(&native))
+    // Split by the app path first: the predicate splits at `/`, and a Windows native path
+    // has none.
+    if archive_edit::archive_and_inner(parent)
+        .and_then(|(archive, _inner)| archive.native_if_any())
+        .is_some_and(|archive| cmdr_archive::path_crosses_archive_boundary(&archive))
     {
         return Err(MutationError::ArchiveNotEditable);
     }
@@ -667,6 +677,8 @@ async fn new_entry_path(
     // text reads the decoded character as a live escape, another byte.
     let asked = crate::wire_paths::typed_child(parent, &volume.spell_new_name(name), volume.namer())
         .map_err(|reason| MutationError::NameNotAllowed { reason })?;
+    // A file no lookup reaches holds the name (`twin_names.rs`): the create would find it free.
+    refuse_unreachable_look_alike(host, volume, &asked, &[]).await?;
     match place_new_entry(host.listings(), volume, volume_id, &asked, None).await {
         // The name is spelled already.
         Ok(NewEntry::Free(placed)) => Ok(CreatedEntry { placed, app: asked }),

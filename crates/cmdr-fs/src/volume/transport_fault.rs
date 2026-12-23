@@ -82,6 +82,7 @@ impl VolumeError {
             | Self::NestedArchiveTooLarge { .. } // the same bytes need the same room
             | Self::MissingArchivePart(_) // gone until someone puts the part back
             | Self::ArchiveDamaged(_) // the same bytes decode the same way
+            | Self::ArchiveTooLarge(_) // the same archive meets the same limit
             | Self::InvalidName(_) // the destination can't hold this name
             | Self::DeletePending(_)
             | Self::FileInUse(_) // another handle keeps it out until someone closes it
@@ -89,6 +90,7 @@ impl VolumeError {
             | Self::SourceChanged(_) // a new version is there; copying it is the person's call
             | Self::NoContent(_) // a link or a special file has no bytes, however often asked
             | Self::HoldsUnlistedItems(_) // those keys stay until another tool removes them
+            | Self::NoOverwriteGuard(_) // the same server promises no more next time
             | Self::AmbiguousName(_) // two stored names fit; asking again asks the same question
             | Self::DuplicateName(_) // two siblings share the name until someone renames one
             | Self::SignatureInvalid(_) // a refused reply, and a possible sign of tampering

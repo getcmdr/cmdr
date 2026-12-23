@@ -73,6 +73,9 @@ pub(crate) enum LiveMiss {
     /// (an archive route's `VolumeError::NotSupported`). Reading again reads the
     /// same bytes.
     ArchiveUnreadable,
+    /// The target is an archive past what Cmdr spends on reading one
+    /// (`VolumeError::ArchiveTooLarge`): it may be fine, and another app may open it.
+    ArchiveTooLarge,
     /// The target is a multi-part archive (a RAR set) whose later part `part`
     /// isn't beside it (`VolumeError::MissingArchivePart`): the volume answers
     /// fine, the set is incomplete.
@@ -154,6 +157,10 @@ impl LiveMiss {
             LiveMiss::ArchiveUnreadable => (
                 MissToken::NotAFolder,
                 "This path is a file named like an archive, but Cmdr can't open it: it's damaged, or not an archive Cmdr reads, so there's no folder to list. Call `inspect_file` to read about it, or list the folder holding it.".to_string(),
+            ),
+            LiveMiss::ArchiveTooLarge => (
+                MissToken::NotAFolder,
+                "This path is an archive too large for Cmdr to browse: it holds too many items, or reading it takes too much memory. It isn't known to be damaged. Tell the user another app may open it, or that they can unpack it to a folder and work there.".to_string(),
             ),
             // Read as a dropped volume, it would send the model off to report a
             // disconnect; the fix is the user's: bring the part back.

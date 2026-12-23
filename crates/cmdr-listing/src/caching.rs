@@ -240,13 +240,18 @@ impl Inner {
     /// MTP→SMB copies: 9 files copied, 3 stuck at half size (watcher stat'd
     /// mid-write, self-notify lost the race against `insert_entry_sorted`'s
     /// duplicate guard).
-    pub(crate) fn notify_added(&self, listing_id: &str, entry: FileEntry) {
+    pub(crate) fn notify_added(self: &Arc<Self>, listing_id: &str, entry: FileEntry) {
         self.upsert_entry(listing_id, entry, None);
     }
 
     /// [`Self::notify_added`]'s upsert, skipped when `since` says a newer patch
     /// already wrote the name (`Inner::insert_entry_sorted_since`).
-    pub(crate) fn upsert_entry(&self, listing_id: &str, mut entry: FileEntry, since: Option<ReadGeneration>) {
+    pub(crate) fn upsert_entry(
+        self: &Arc<Self>,
+        listing_id: &str,
+        mut entry: FileEntry,
+        since: Option<ReadGeneration>,
+    ) {
         if self.has_entry(listing_id, &entry.path.wire()) {
             // Preserve already-loaded Finder tags across this re-stat (see `carry_forward_deferred`).
             self.carry_forward_deferred(listing_id, &mut entry);
@@ -265,12 +270,12 @@ impl Inner {
     /// parent). See `remove_entry_by_name`. The name goes straight through: joining it
     /// onto the parent with `Path::join` and splitting it off again split a remote name
     /// holding `\` on Windows, and removed the wrong row.
-    pub(crate) fn notify_removed(&self, listing_id: &str, name: &str) {
+    pub(crate) fn notify_removed(self: &Arc<Self>, listing_id: &str, name: &str) {
         let _ = self.remove_entry_by_name(listing_id, name);
     }
 
     /// Updates an entry in the cache and queues a modify (or, when its sort key changed, a move) change.
-    fn notify_modified(&self, listing_id: &str, mut entry: FileEntry) {
+    fn notify_modified(self: &Arc<Self>, listing_id: &str, mut entry: FileEntry) {
         // Preserve already-loaded Finder tags across this re-stat (see `carry_forward_deferred`).
         self.carry_forward_deferred(listing_id, &mut entry);
 

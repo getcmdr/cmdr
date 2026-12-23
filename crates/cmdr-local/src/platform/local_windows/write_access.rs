@@ -10,7 +10,9 @@
 //! the DACL says, while the copy's own writes (no backup semantics) are refused: the open
 //! answered `Writable` for a folder whose DACL denied everyone `FILE_ADD_FILE` on the hosted
 //! runner (GitHub's `windows-latest`, PR #1374's first run, 2026-11-22). `AccessCheck` reads the
-//! DACL alone, as a plain create does. A folder's read-only attribute isn't consulted: it's
+//! DACL alone, as a plain create does. The write engine's `write_probe` asks the same question
+//! through [`write_access_of`], beside an open of its own (`cmdr-operations`'
+//! `local_disk/platform/windows.rs`). A folder's read-only attribute isn't consulted: it's
 //! Explorer's customization marker, and NTFS doesn't enforce it. ❗ On a share, a DACL refusal
 //! reads as `Unknown` (`write_verdict`): the server's DACL names its own accounts.
 
@@ -22,7 +24,7 @@ use std::path::{Component, Path, Prefix};
 use cmdr_fs::volume::WriteAccess;
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
 
-use super::super::write_verdict::{Probed, write_verdict};
+use super::super::write_verdict::{LeadsTo, Probed, may_be_on_a_share, write_verdict};
 
 /// `FILE_READ_ONLY_VOLUME` in `GetVolumeInformationByHandleW`'s flags.
 const FILE_READ_ONLY_VOLUME: u32 = 0x0008_0000;
@@ -33,19 +35,63 @@ const DRIVE_REMOTE: u32 = 4;
 /// The verdict for the nearest folder at or above `path` (the OS's path) that exists, since a
 /// copy creates the rest. `Unknown` when none can be found or read.
 pub(crate) fn write_access_at(path: &Path) -> WriteAccess {
-    let Some(folder) = path.ancestors().find(|ancestor| ancestor.is_dir()) else {
+    path.ancestors()
+        .find(|ancestor| cmdr_fs::disk::is_dir(ancestor))
+        .map_or(WriteAccess::Unknown, write_access_of)
+}
+
+/// Whether the volume and the DACL of `path` itself let this process write into it: add an entry
+/// to a folder, or write a file's data, which is the same right (`FILE_ADD_FILE` is
+/// `FILE_WRITE_DATA`). A link answers for its target. It reads no file attribute, so a read-only
+/// file isn't refused here.
+///
+/// `path` is the OS's path, in the `\\?\` spelling if it may pass `MAX_PATH`.
+pub fn write_access_of(path: &Path) -> WriteAccess {
+    // Every call below names the item exactly, a folder `sub.` too, ❌ never its neighbor `sub`.
+    let Ok(path) = cmdr_fs::disk::openable(path) else {
         return WriteAccess::Unknown;
     };
+    let path = &*path;
+    // `GetFileSecurityW` isn't documented to follow a link, and a link has a DACL of its own, so
+    // the target is asked by its own path. That path also shows a share behind a local link.
+    let (target, on_a_share) = match std::fs::canonicalize(path) {
+        Ok(target) => {
+            let on_a_share = names_a_share(&target);
+            (target, on_a_share)
+        }
+        // A link whose target can't be opened: its own DACL would answer for the wrong folder.
+        Err(_) if may_be_a_link(path) => return WriteAccess::Unknown,
+        // A server can refuse to say where a folder is and still take a write there, so the
+        // folders above answer: one of them may be a link to the share.
+        Err(_) => {
+            let above = path.ancestors().skip(1).map(leads_to);
+            (path.to_path_buf(), may_be_on_a_share(above))
+        }
+    };
     write_verdict(Probed {
-        read_only_volume: volume_flags(folder).is_some_and(|flags| flags & FILE_READ_ONLY_VOLUME != 0),
-        may_add_file: may_add_file(folder),
-        on_a_share: on_a_share(folder),
+        read_only_volume: volume_flags(&target).is_some_and(|flags| flags & FILE_READ_ONLY_VOLUME != 0),
+        may_add_file: may_add_file(&target),
+        on_a_share: on_a_share || names_a_share(path),
     })
 }
 
-/// Whether `folder` is on a share: a UNC path (`\\?\UNC\server\share`, `\\server\share`), or a
-/// drive letter Windows maps to one.
-fn on_a_share(folder: &Path) -> bool {
+fn leads_to(folder: &Path) -> LeadsTo {
+    match std::fs::canonicalize(folder) {
+        Ok(target) if names_a_share(&target) => LeadsTo::Share,
+        Ok(_) => LeadsTo::LocalDisk,
+        Err(_) if may_be_a_link(folder) => LeadsTo::Anywhere,
+        Err(_) => LeadsTo::WhereItsParentIs,
+    }
+}
+
+/// Whether `path` is a link, or can't even be asked.
+fn may_be_a_link(path: &Path) -> bool {
+    std::fs::symlink_metadata(path).map_or(true, |meta| meta.is_symlink())
+}
+
+/// Whether `folder`'s path starts at a share: a UNC path (`\\?\UNC\server\share`,
+/// `\\server\share`), or a drive letter Windows maps to one.
+fn names_a_share(folder: &Path) -> bool {
     use windows_sys::Win32::Storage::FileSystem::GetDriveTypeW;
     let Some(Component::Prefix(prefix)) = folder.components().next() else {
         return false;

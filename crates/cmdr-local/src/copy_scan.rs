@@ -10,7 +10,7 @@
 
 use cmdr_fs::app_path::{AppNameBuf, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::apple_double::SidecarRule;
-use cmdr_fs::file_identity::{device_of, first_sighting};
+use cmdr_fs::file_identity::{SeenNodes, device_of};
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::volume::{BatchScanResult, CopyScanResult, ScanBoundary, ScanRecorder, ScanStop, VolumeError};
 use std::future::Future;
@@ -65,6 +65,13 @@ pub(crate) fn scan_subtree<'a>(
     } = subtree;
     Box::pin(async move {
         spawn_blocking(move || {
+            // The top-level stat, following a link: what a selected file or folder is, and its dates.
+            let top_meta = std::fs::metadata(&abs_path);
+            if top_meta.as_ref().is_err_and(|e| leads_nowhere(e, &abs_path)) {
+                return Ok(one_broken_link(&as_called, recorder.as_deref()));
+            }
+            let top_meta = top_meta.ok();
+
             // Each entry as the caller spells it, for the recorder.
             let mut names = EntryNames::under(as_called);
 
@@ -76,22 +83,21 @@ pub(crate) fn scan_subtree<'a>(
             // hardlink (the cross-volume write footprint). The set is
             // scoped to this one top-level source; cross-source hardlinks
             // aren't deduped (rare; see `CopyScanResult::dedup_bytes`).
-            // Each file's read comes with its node id and link count
-            // (`WalkEntry::node_stat`, following where the walk follows):
-            // on Windows no `Metadata` carries them, so it opens the
-            // file's handle once to read them.
+            // Each file's size and node come from `WalkEntry::sized`, following
+            // where the walk follows: its own `lstat` on macOS and Linux, its
+            // folder's bulk listing on Windows, where a read per file opens it.
             let mut dedup_bytes = 0u64;
-            let mut seen_inodes: std::collections::HashSet<u64> = std::collections::HashSet::new();
+            let mut seen_nodes = SeenNodes::default();
 
             // The same walk a transfer makes, so the count leaves out what
             // `list_directory_as_source` leaves out. The top level is the
             // person's selection, never filtered.
-            let walk = cmdr_fs::dir_read::walk(&abs_path).filter_entry(|entry| {
+            let mut walk = cmdr_fs::dir_read::walk_sizes(&abs_path).filter_entry(|entry| {
                 entry.depth() == 0
                     || !(is_walked_sidecar(&sidecars, entry)
                         || os_junk.leaves_out(entry.file_name(), entry.file_type().is_dir()))
             });
-            for entry in walk {
+            for entry in walk.by_ref() {
                 if stop.should_stop_blocking() {
                     return Err(cmdr_fs::volume::scan_stopped());
                 }
@@ -102,18 +108,17 @@ pub(crate) fn scan_subtree<'a>(
                 let ft = entry.file_type();
                 if ft.is_file() {
                     file_count += 1;
-                    let stat = entry.node_stat();
+                    let sized = entry.sized();
                     if let Some(recorder) = &recorder
                         && let Some(at) = names.of(&entry)
                     {
-                        let len = stat.as_ref().map(|stat| stat.metadata().len()).unwrap_or(0);
+                        let len = sized.as_ref().map(|sized| sized.len()).unwrap_or(0);
                         recorder.file(&at, len);
                     }
-                    if let Ok(stat) = stat {
-                        let len = stat.metadata().len();
-                        total_bytes += len;
-                        if first_sighting(&stat, &mut seen_inodes) {
-                            dedup_bytes += len;
+                    if let Ok(sized) = sized {
+                        total_bytes += sized.len();
+                        if entry.is_first_sighting(&sized, &mut seen_nodes) {
+                            dedup_bytes += sized.len();
                         }
                     }
                 } else if ft.is_dir() {
@@ -122,14 +127,15 @@ pub(crate) fn scan_subtree<'a>(
                     {
                         recorder.dir(&at);
                     }
-                    // Don't count the root itself if it's the starting point
+                    // The top-level stat below counts the scanned folder itself,
+                    // a selected link to one included.
                     if entry.depth() > 0 {
                         dir_count += 1;
                     }
                 } else if ft.is_symlink() && entry.depth() > 0 {
                     // One entry worth no bytes, as `scan_walk` and the preview
                     // count it (a junction too, on Windows). Not a SELECTED link
-                    // (depth 0): `dir_read::walk` walks through it, and the top-level
+                    // (depth 0): the walk goes through it, and the top-level
                     // stat below answers for it.
                     file_count += 1;
                     if let Some(recorder) = &recorder
@@ -140,10 +146,12 @@ pub(crate) fn scan_subtree<'a>(
                 }
             }
 
-            // Top-level stat (also fills in single-file / empty-dir edge cases).
-            // This runs regardless so we can populate `top_level_is_directory`
-            // without re-statting downstream.
-            let top_meta = std::fs::metadata(&abs_path).ok();
+            // A link back up its own path, on a mount that lists it as a folder: one entry worth
+            // no bytes, which the copy then skips (`transfer/volume/link_cycle.rs`).
+            file_count += walk.loops_left_out();
+
+            // The top-level stat also counts a selected file the walk met as a link and the
+            // scanned folder itself, and says what was selected without a re-stat downstream.
             let top_level_is_directory = top_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
 
             // If the path is a single file, count it
@@ -152,8 +160,8 @@ pub(crate) fn scan_subtree<'a>(
                     file_count = 1;
                     total_bytes = meta.len();
                     dedup_bytes = meta.len();
-                } else if meta.is_dir() && dir_count == 0 && file_count == 0 {
-                    dir_count = 1;
+                } else if meta.is_dir() {
+                    dir_count += 1;
                 }
             }
 
@@ -172,6 +180,31 @@ pub(crate) fn scan_subtree<'a>(
         .await
         .expect("spawn_blocking scan_for_copy closure doesn't panic and the task is uncancelable")
     })
+}
+
+/// Whether `stat_error`, a following `stat` of the selected `path`, is a link whose target is
+/// gone, rather than nothing at `path` at all, or a target on a server that's out.
+fn leads_nowhere(stat_error: &std::io::Error, path: &std::path::Path) -> bool {
+    stat_error.kind() == std::io::ErrorKind::NotFound
+        && !crate::streams::server_is_out(stat_error)
+        && std::fs::symlink_metadata(path).is_ok_and(|link| link.file_type().is_symlink())
+}
+
+/// A SELECTED link whose target is gone: one entry worth no bytes, as the walk counts a nested
+/// one. ❌ Never a failed scan: the transfer leaves that one link out and carries on (#2287).
+fn one_broken_link(as_called: &AppPath, recorder: Option<&dyn ScanRecorder>) -> CopyScanResult {
+    if let Some(recorder) = recorder {
+        recorder.file(as_called, 0);
+    }
+    CopyScanResult {
+        file_count: 1,
+        dir_count: 0,
+        total_bytes: 0,
+        dedup_bytes: 0,
+        top_level_is_directory: false,
+        top_level_modified_at: None,
+        top_level_created_at: None,
+    }
 }
 
 /// Walks each source in turn, asking `boundary` between paths and handing each walk the

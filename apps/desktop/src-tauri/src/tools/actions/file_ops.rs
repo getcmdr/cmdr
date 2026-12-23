@@ -313,15 +313,12 @@ pub(super) fn refuse_portal_rename(from: &str, to: &str) -> Result<(), ToolError
 /// (`name`), else the item under the cursor. Off the pane state (freshly flushed
 /// by the caller's cursor move), so a name not in the listing, or a cursor outside
 /// the loaded window / on `..`, is an honest error.
-fn resolve_rename_target(
+pub(super) fn resolve_rename_target(
     state: &crate::ui_state::pane_state::PaneState,
     name: Option<&str>,
 ) -> Result<(String, String), ToolError> {
     if let Some(name) = name {
-        let entry = state
-            .files
-            .iter()
-            .find(|f| f.name == name && !f.is_action())
+        let entry = super::row_named(state, name)?
             .ok_or_else(|| ToolError::invalid_params(format!("'{name}' isn't in the listing")))?;
         return Ok((entry.name.clone(), entry.path.clone()));
     }

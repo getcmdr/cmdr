@@ -1692,6 +1692,7 @@ winapp CLI on `PATH` (the release zip, unpacked: no installer needed):
 cd apps/desktop && pnpm tauri build --no-bundle            # once
 cp ../../target/release/Cmdr.exe /tmp/Cmdr.exe              # the unbundled exe, for the MSIX
 pnpm exec tauri bundle --bundles nsis                       # target/release/bundle/nsis/Cmdr_<v>_x64-setup.exe
+# `msix` also compiles the Explorer menu's handler DLL
 cd ../.. && ./scripts/windows-package.sh msix -version <v> -exe /tmp/Cmdr.exe -out Cmdr_<v>_x64.msix -identity dev
 ./scripts/release-nsis.sh -version <v> target/release/bundle/nsis/Cmdr_<v>_x64-setup.exe
 ```

@@ -98,8 +98,7 @@
       "countText": "how many items are selected, already formatted for display (e.g. 1,204)",
       "count": "the same number (drives the wording, including the nothing-selected case)"
     },
-    "visibility": "screenReader",
-    "screenshot": "multi-rename-presets.png"
+    "visibility": "screenReader"
   },
   "fileExplorer.pane.filterMatches": "{count, plural, =0 {No names contain “{pattern}”} one {{countText} name contains “{pattern}”} other {{countText} names contain “{pattern}”}}",
   "@fileExplorer.pane.filterMatches": {
@@ -659,7 +658,8 @@
     "description": "Hint in the small badge at the bottom-right of a file pane, shown while the user has typed letters to filter or jump. Pressing the key carries what they typed into a search of the current folder and every folder inside it, with the results shown in the pane. The empty <key></key> tag is where the app inserts a keyboard-key pill showing the shortcut (a styled chip); keep the tag, it has no text of its own.",
     "placeholders": {
       "key": "position of the inline keyboard-shortcut pill (a styled chip the app fills in); keep the empty wrapper tag"
-    }
+    },
+    "screenshot": "quick-filter-badge.png"
   },
   "fileExplorer.searchResults.unavailableTitle": "Search results no longer available",
   "@fileExplorer.searchResults.unavailableTitle": {
@@ -985,8 +985,7 @@
   "fileExplorer.network.servers.emptyList": "No servers yet. Press F7 to add one.",
   "@fileExplorer.network.servers.emptyList": {
     "description": "Shown in the middle of the Servers list when it lists no servers: nothing saved, nothing mounted, and nothing found on the local network. F7 is the key that opens the Add server sheet; keep it as is.",
-    "screenshot": "servers-hub.png",
-    "screenshotNote": "Network (SMB) browsing and connection flow. This shows the servers list it starts from; your string appears here or on the closely related browsing, sign-in, or reconnect states reached from it."
+    "screenshot": "servers-hub.png"
   },
   "fileExplorer.network.servers.addServerKey": "Add server",
   "@fileExplorer.network.servers.addServerKey": {
@@ -1784,6 +1783,14 @@
       "appName": "the app the user picked, e.g. Preview. Never translate it"
     }
   },
+  "fileExplorer.openWith.copyRefused.archiveTooLarge": "Couldn’t get {fileName} out of its archive to open it in {appName}. The archive is too large for Cmdr to read, but it may be fine: try opening it with another app.",
+  "@fileExplorer.openWith.copyRefused.archiveTooLarge": {
+    "description": "Toast shown after the user right-clicked a file inside an archive (a zip, tar, or 7z Cmdr browses like a folder), picked an app under \"Open with\", and nothing opened, because the archive is past the limits Cmdr sets on one: too many items inside, or too much memory needed to read it. The second “it” and everything after it is the ARCHIVE, which may not be damaged, so nobody should look for a fresh copy. Its first sentence matches fileExplorer.openWith.copyRefused.archiveUnreadable, and the rest viewer.error.archiveTooLarge. Never use the words \"error\" or \"failed\".",
+    "placeholders": {
+      "fileName": "the file’s name, e.g. report.pdf. Never translate it",
+      "appName": "the app the user picked, e.g. Preview. Never translate it"
+    }
+  },
   "fileExplorer.openWith.notOnThisMac": "{platform, select, macos {{appName} can’t open this file, because it isn’t a regular file on your Mac. Press {viewKey} to view it in Cmdr.} windows {{appName} can’t open this file, because it isn’t a regular file on your PC. Press {viewKey} to view it in Cmdr.} other {{appName} can’t open this file, because it isn’t a regular file on your computer. Press {viewKey} to view it in Cmdr.}}",
   "@fileExplorer.openWith.notOnThisMac": {
     "description": "Info toast shown after the user right-clicked a file, picked an app under \"Open with\", and nothing opened, because no other app can open the file by its path: it's on a phone or camera, on a server reached over SFTP, WebDAV, or S3, or on a network share Cmdr still reaches over its own connection after the system lost track of it. Points at the key that opens Cmdr's own viewer, which can show the file. \"Cmdr\" is the product name; keep it. Never use the words 'error' or 'failed'. When no key runs that command (the user removed it), the text reads \"fileExplorer.openWith.notOnThisMacWithoutKey\" instead.",
@@ -1913,11 +1920,13 @@
   },
   "fileExplorer.columns.tags": "Tags",
   "@fileExplorer.columns.tags": {
-    "description": "File-list column header in Full view over each item's Finder tags (user-chosen labels such as Red or Work, each with an optional color dot). The column is optional: the user turns it on from View > Columns or the header's right-click menu. Its rendered text is also measured to size the column; keep it short. Same word as the menu item menu.view.column.tags."
+    "description": "File-list column header in Full view over each item's Finder tags (user-chosen labels such as Red or Work, each with an optional color dot). The column is optional: the user turns it on from View > Columns or the header's right-click menu. Its rendered text is also measured to size the column; keep it short. Same word as the menu item menu.view.column.tags.",
+    "screenshot": "tell-me-about-this-picture-nothing-found.png"
   },
   "fileExplorer.columns.attributes": "Attributes",
   "@fileExplorer.columns.attributes": {
-    "description": "File-list column header in Full view over each item's permissions and flags, shown as a code like rw-r--r-- plus short letters for flags such as locked or hidden. The column is optional: the user turns it on from View > Columns or the header's right-click menu. Its rendered text is also measured to size the column; keep it short. Same word as the menu item menu.view.column.attributes."
+    "description": "File-list column header in Full view over each item's permissions and flags, shown as a code like rw-r--r-- plus short letters for flags such as locked or hidden. The column is optional: the user turns it on from View > Columns or the header's right-click menu. Its rendered text is also measured to size the column; keep it short. Same word as the menu item menu.view.column.attributes.",
+    "screenshot": "whats-new.png"
   },
   "fileExplorer.columns.dateSortMenu": "Choose a date to sort by",
   "@fileExplorer.columns.dateSortMenu": {
@@ -1959,7 +1968,8 @@
     "placeholders": {
       "column": "the column's header text as shown, for example “Name”, “Size”, or “Modified”"
     },
-    "visibility": "screenReader"
+    "visibility": "screenReader",
+    "screenshot": "main-window.png"
   },
   "fileExplorer.columns.movedAnnouncement": "Moved the {column} column to position {position} of {count}",
   "@fileExplorer.columns.movedAnnouncement": {
@@ -2170,7 +2180,7 @@
   "fileExplorer.dirSize.noFiles": "No files",
   "@fileExplorer.dirSize.noFiles": {
     "description": "Phrase in a folder’s size tooltip for the file count when the folder contains zero files. Leads the count line, e.g. \"No files, no folders\". Capitalized as the start of the line.",
-    "screenshot": "bulk-rename-review-expired.png"
+    "screenshot": "mtp-browse.png"
   },
   "fileExplorer.dirSize.noFolders": "no folders",
   "@fileExplorer.dirSize.noFolders": {
@@ -2901,7 +2911,8 @@
       "kind": "what is being renamed: \"folder\" for a folder, anything else for a file",
       "oldExt": "the current extension without the dot (e.g. txt, app)"
     },
-    "screenshot": "extension-change-removed-extension.png"
+    "screenshot": "extension-change-removed-extension.png",
+    "screenshotLinux": "linux/extension-change-removed-extension.png"
   },
   "fileExplorer.extensionChange.descriptionAdd": "{platform, select, macos {{kind, select, folder {Are you sure you want to add the “.{newExt}” extension? macOS may show this folder as a single item instead.} other {Are you sure you want to add the “.{newExt}” extension? Your file may open in a different app next time you open it.}}} other {{kind, select, folder {Are you sure you want to add the “.{newExt}” extension?} other {Are you sure you want to add the “.{newExt}” extension? Your file may open in a different app next time you open it.}}}}",
   "@fileExplorer.extensionChange.descriptionAdd": {
@@ -2910,7 +2921,8 @@
       "kind": "what is being renamed: \"folder\" for a folder, anything else for a file",
       "newExt": "the new extension without the dot (e.g. md, app)"
     },
-    "screenshot": "extension-change-added-extension.png"
+    "screenshot": "extension-change-added-extension.png",
+    "screenshotLinux": "linux/extension-change-added-extension.png"
   },
   "fileExplorer.extensionChange.keepNone": "Keep no extension",
   "@fileExplorer.extensionChange.keepNone": {
@@ -3051,7 +3063,7 @@
   "fileExplorer.navigation.groupNetwork": "Network",
   "@fileExplorer.navigation.groupNetwork": {
     "description": "Section heading in the volume switcher dropdown for network locations (shared servers and mounted shares).",
-    "screenshot": "pane-volume-chooser.png"
+    "screenshot": "onboarding-optional.png"
   },
   "fileExplorer.navigation.networkVolume": "Servers",
   "@fileExplorer.navigation.networkVolume": {
@@ -3766,6 +3778,13 @@
       "name": "the share’s display name (e.g. Backups)"
     }
   },
+  "fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": "Cmdr needs a direct connection to index {name}, and that’s switched off. Connect directly from the share’s menu, then turn on indexing again.",
+  "@fileExplorer.navigation.driveIndex.refusedDirectConnectionOff": {
+    "description": "Toast shown when turning on indexing for an SMB share doesn’t go through because the person switched Cmdr’s own direct connection off, either in Settings (“Connect directly to SMB shares”, settings.network.directSmbConnection.label) or for this one share (“Use Cmdr’s fast direct connection”, fileExplorer.navigation.useDirectConnection). “The share’s menu” is the submenu of its row in the volume switcher, which offers “Connect directly now” (fileExplorer.navigation.connectDirectlyNow) or that checkbox. Nothing is wrong; avoid the words “error” and “failed”.",
+    "placeholders": {
+      "name": "the share’s display name (e.g. Backups)"
+    }
+  },
   "fileExplorer.navigation.driveIndex.refusedDisconnected": "{name} isn’t connected right now. Connect it, then turn on indexing.",
   "@fileExplorer.navigation.driveIndex.refusedDisconnected": {
     "description": "Shown when indexing for a drive can’t start because it isn’t connected right now, as a toast after a refused \"turn on indexing\" or as the note in the drive’s index menu (in place of its actions): an SMB share whose session dropped or that’s offline, an unplugged drive, or a phone that hasn’t been connected yet (for example, still waiting for the person to allow USB debugging on it).",
@@ -4074,7 +4093,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "quick-filter-intro.png"
+    "screenshot": "quick-filter-intro.png",
+    "screenshotLinux": "linux/quick-filter-intro.png"
   },
   "fileExplorer.quickFilter.intro.switchToJump": "Switch to Jump",
   "@fileExplorer.quickFilter.intro.switchToJump": {
@@ -4084,7 +4104,8 @@
   "fileExplorer.quickFilter.intro.openSettings": "{platform, select, windows {Settings} linuxGnome {Preferences} linuxKde {Configure Cmdr…} other {Settings…}}",
   "@fileExplorer.quickFilter.intro.openSettings": {
     "description": "Button in the same toast: opens Settings at the \"When you type in a pane\" option. Shown once, the first time typing in a pane filters it (Filter is the default typing mode). The screenshot shows the macOS wording. The `linuxGnome` branch is GNOME’s word for an app’s settings row, “Preferences” (no ellipsis), and the `linuxKde` branch KDE’s standard “Configure Cmdr…” (with U+2026): use the wording GNOME and KDE use in your language. “Cmdr” stays as is. The `windows` branch names Cmdr’s settings window: give it the word Windows uses for an app’s settings in your language (Microsoft’s, which can differ from Apple’s), the same word settings.window.title’s `windows` branch uses.",
-    "screenshot": "quick-filter-intro.png"
+    "screenshot": "quick-filter-intro.png",
+    "screenshotLinux": "linux/quick-filter-intro.png"
   },
   "fileExplorer.quickFilter.intro.gotIt": "Got it",
   "@fileExplorer.quickFilter.intro.gotIt": {
@@ -4240,52 +4261,63 @@
   },
   "fileExplorer.tagRename.title": "Rename tag",
   "@fileExplorer.tagRename.title": {
-    "description": "Title of the dialog that renames a Finder tag (a named label on files) on every file that carries it, within a scope the person picks. Opened with ⌘R on a tag in the tag editor."
+    "description": "Title of the dialog that renames a Finder tag (a named label on files) on every file that carries it, within a scope the person picks. Opened with ⌘R on a tag in the tag editor.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.newNameFor": "New name for “{name}”",
   "@fileExplorer.tagRename.newNameFor": {
     "description": "Label above the text field holding the tag’s new name. The quotes are U+201C and U+201D.",
     "placeholders": {
       "name": "the tag’s current name"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.where": "Where",
   "@fileExplorer.tagRename.where": {
-    "description": "Label above the three scope choices in the Rename tag dialog: which files the rename looks at."
+    "description": "Label above the three scope choices in the Rename tag dialog: which files the rename looks at.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeFolder": "This folder",
   "@fileExplorer.tagRename.scopeFolder": {
-    "description": "Scope choice in the Rename tag dialog: only the items directly in the pane’s folder."
+    "description": "Scope choice in the Rename tag dialog: only the items directly in the pane’s folder.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeFolderNote": "The items directly in {folder}",
   "@fileExplorer.tagRename.scopeFolderNote": {
     "description": "Quiet line under the “This folder” scope choice.",
     "placeholders": {
       "folder": "the pane folder’s name"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeInside": "This folder and everything inside",
   "@fileExplorer.tagRename.scopeInside": {
-    "description": "Scope choice in the Rename tag dialog: the pane’s folder and every folder inside it, all the way down."
+    "description": "Scope choice in the Rename tag dialog: the pane’s folder and every folder inside it, all the way down.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeInsideNote": "{folder} and every folder in it",
   "@fileExplorer.tagRename.scopeInsideNote": {
     "description": "Quiet line under the “This folder and everything inside” scope choice.",
     "placeholders": {
       "folder": "the pane folder’s name"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeSpotlight": "Everywhere on this disk",
   "@fileExplorer.tagRename.scopeSpotlight": {
-    "description": "Scope choice in the Rename tag dialog: every file on the pane’s disk that Spotlight (the macOS search index) finds with the tag."
+    "description": "Scope choice in the Rename tag dialog: every file on the pane’s disk that Spotlight (the macOS search index) finds with the tag.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.scopeSpotlightNote": "Spotlight finds them. Shares, other disks, and folders Spotlight doesn’t index aren’t included.",
   "@fileExplorer.tagRename.scopeSpotlightNote": {
-    "description": "Quiet line under the “Everywhere on this disk” scope choice, saying honestly what it can’t reach. “Spotlight” is the macOS search index’s name; keep it. The apostrophes are U+2019."
+    "description": "Quiet line under the “Everywhere on this disk” scope choice, saying honestly what it can’t reach. “Spotlight” is the macOS search index’s name; keep it. The apostrophes are U+2019.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.counting": "Counting…",
   "@fileExplorer.tagRename.counting": {
-    "description": "Shown in the Rename tag dialog while it counts the files the rename would reach, before anything changes."
+    "description": "Shown in the Rename tag dialog while it counts the files the rename would reach, before anything changes.",
+    "screenshot": "tag-rename-short.png",
+    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
   },
   "fileExplorer.tagRename.cantCount": "This scope can’t be searched here. Pick another one.",
   "@fileExplorer.tagRename.cantCount": {
@@ -4310,7 +4342,8 @@
       "name": "the tag’s current name",
       "countText": "how many items carry it, formatted for display",
       "count": "the same number (drives the plural form)"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.mergeWarning": "{count, plural, =0 {“{name}” already exists, so renaming merges the two into one tag, in the color of “{name}” ({colorName}).} one {“{name}” already exists, on one item here too. Renaming merges the two into one tag, in the color of “{name}” ({colorName}).} other {“{name}” already exists, on {countText} items here too. Renaming merges the two into one tag, in the color of “{name}” ({colorName}).}}",
   "@fileExplorer.tagRename.mergeWarning": {
@@ -4327,11 +4360,13 @@
     "description": "Quiet note in the Rename tag dialog saying what the rename doesn’t touch: files outside the chosen scope, and the list of tags Finder shows in its sidebar. “Finder” is the macOS file manager’s name; keep it. The apostrophe is U+2019.",
     "placeholders": {
       "name": "the tag’s current name"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.cancel": "Cancel",
   "@fileExplorer.tagRename.cancel": {
-    "description": "Button that closes the Rename tag dialog without changing anything."
+    "description": "Button that closes the Rename tag dialog without changing anything.",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.confirm": "{count, plural, one {Rename on one item} other {Rename on {countText} items}}",
   "@fileExplorer.tagRename.confirm": {
@@ -4339,11 +4374,13 @@
     "placeholders": {
       "countText": "how many items the rename will change, formatted for display",
       "count": "the same number (drives the plural form)"
-    }
+    },
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.tagRename.confirmUncounted": "Rename",
   "@fileExplorer.tagRename.confirmUncounted": {
-    "description": "The Rename tag dialog’s default button while it’s still counting (disabled until the count answers)."
+    "description": "The Rename tag dialog’s default button while it’s still counting (disabled until the count answers).",
+    "screenshot": "tag-rename-short.png"
   },
   "fileExplorer.errorPane.reviewLinkSignIn": "Review sign-in",
   "@fileExplorer.errorPane.reviewLinkSignIn": {
@@ -4441,7 +4478,8 @@
     "identicalBranches": {
       "windows": "Microsoft’s word for an app’s settings can differ from Apple’s in a translation (French Paramètres, Réglages), so Windows needs its own branch to translate."
     },
-    "screenshot": "smb-link-consent-default.png"
+    "screenshot": "smb-link-consent-default.png",
+    "screenshotLinux": "linux/smb-link-consent-default.png"
   },
   "fileExplorer.smbLinkConsent.allow": "Allow and sign in",
   "@fileExplorer.smbLinkConsent.allow": {

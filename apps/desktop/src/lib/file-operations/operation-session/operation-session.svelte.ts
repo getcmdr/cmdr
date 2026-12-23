@@ -173,17 +173,28 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   const etaSmoother = createEtaSmoother()
   const scanThroughput = new ScanThroughput()
 
-  /** Anything the fan-out has handed us: a snapshot row, a buffered event, a
-   *  live event. Gates the seed, which is older by the time it resolves. */
-  let receivedDelivery = false
+  /** Whether the operation itself said anything since the seed last looked: a sign of life. */
+  let spoke = false
+  /** Whether a registry snapshot came without the operation since the seed was asked for. */
+  let absent = false
+  /** Both read through a call: straight-line type narrowing can't see a callback set them across an `await`. */
+  function spokeSince(): boolean {
+    return spoke
+  }
+  function absentSince(): boolean {
+    return absent
+  }
   let disposed = false
   /** Pending `gone` after a seed miss. See {@link SEED_MISS_GRACE_MS}. */
   let seedMissTimer: ReturnType<typeof setTimeout> | null = null
 
-  /** Read through a call rather than the flag, because the attach below sets it
-   *  from inside a callback and straight-line type narrowing can't see that. */
-  function heardAnything(): boolean {
-    return receivedDelivery
+  /** Whether the attach said where the operation stands: its registry row, or how
+   *  it ended. ❗ A buffered tick says neither. A rollback emits no terminal event,
+   *  so for one that was over before anybody claimed it, the tick is all there is.
+   *  A call rather than inline, because the attach below sets these from inside a
+   *  callback and straight-line type narrowing can't see that. */
+  function knowsWhereItStands(): boolean {
+    return snapshot !== null || outcome !== null || settleEventReceived
   }
 
   function applyProgress(event: WriteProgressEvent): void {
@@ -286,7 +297,8 @@ export function createOperationSession(operationId: string, fanout: OperationEve
 
   function apply(delivery: OperationDelivery): void {
     if (disposed) return
-    receivedDelivery = true
+    if (delivery.kind === 'absent') absent = true
+    else spoke = true
     switch (delivery.kind) {
       case 'snapshot':
         applySnapshot(delivery.snapshot)
@@ -343,18 +355,28 @@ export function createOperationSession(operationId: string, fanout: OperationEve
    * mid-transfer, or a view adopts an operation started elsewhere.
    *
    * Deliberately fire-and-forget, and deliberately guarded. `list_operations()`
-   * is an `await` away, so anything the fan-out delivers in the meantime is
-   * FRESHER than the seed, and applying the seed on top would overwrite a
+   * is an `await` away, so a row or an ending the fan-out delivers in the meantime
+   * is FRESHER than the seed, and applying the seed on top would overwrite a
    * terminal event with a stale "still running". Same shape (and same guard) as
    * `createOperationsStore.init`.
+   *
+   * ❗ Anything else heard meanwhile settles nothing, and may be the last word this
+   * session ever gets (a rollback has no terminal event), so it asks AGAIN rather
+   * than stop asking: `DETAILS.md` § "Seeding, and its miss case".
    */
   async function seed(): Promise<void> {
+    absent = false
     try {
       const operations = await listOperations()
-      if (disposed || receivedDelivery) return
+      if (disposed || knowsWhereItStands()) return
       const row = operations.find((op) => op.operationId === operationId)
       if (row) {
-        snapshot = row
+        // The registry let it go after this answer was written, or hadn't heard of it yet before.
+        if (absentSince()) {
+          await seed()
+          return
+        }
+        applySnapshot(row)
         return
       }
       // Nothing knows this operation: it ended before this window looked, or it
@@ -365,10 +387,14 @@ export function createOperationSession(operationId: string, fanout: OperationEve
       log.debug('Seeding found no record for op={operationId}; resolving it as already over unless it speaks up', {
         operationId,
       })
+      spoke = false
       seedMissTimer = setTimeout(() => {
         seedMissTimer = null
-        if (disposed || receivedDelivery) return
-        settle({ kind: 'gone' })
+        if (disposed || knowsWhereItStands()) return
+        // A sign of life: either a tick that was still on its way, or an operation that runs.
+        // Only the registry can say which, so an operation that keeps ticking is never called over.
+        if (spokeSince()) void seed()
+        else settle({ kind: 'gone' })
       }, SEED_MISS_GRACE_MS)
     } catch (error) {
       // A failed seed leaves the session live and event-driven, which is the
@@ -377,11 +403,11 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     }
   }
 
-  // Only for an operation the attach told us nothing about. A live window's
+  // Only for an operation whose standing the attach couldn't tell. A live window's
   // fan-out already holds the latest snapshot, so every row that appears while
   // it is up is claimed with its row in hand, and asking the backend again would
   // be one IPC round trip per view for an answer we have.
-  if (!heardAnything()) void seed()
+  if (!knowsWhereItStands()) void seed()
 
   return {
     operationId,

@@ -614,6 +614,7 @@ fn capture_stays_off_the_hot_path_under_writer_load() {
             .open_operation(cmdr_operation_log::writer::OpenOperation {
                 op_id: OperationId::from_wire(id.clone()),
                 kind: OpKind::Delete,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some("root".into()),
                 dest_volume_id: None,
@@ -677,6 +678,7 @@ fn bench_persist_throughput() {
         .open_operation(cmdr_operation_log::writer::OpenOperation {
             op_id: OperationId::from_wire("bench"),
             kind: OpKind::Delete,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("root".into()),
             dest_volume_id: None,
@@ -704,6 +706,7 @@ fn bench_persist_throughput() {
             dest_identity: None,
             tags: None,
             attributes: None,
+            source_mtime: None,
         })
         .collect();
     let t = std::time::Instant::now();

@@ -20,8 +20,9 @@ import { test, expect } from './fixtures.js'
 import { closeScopedWindow, openViewerWindow } from './helpers.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 
-const TAIL_FIXTURE_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-tail-'))
-const TAIL_FIXTURE_PATH = path.join(TAIL_FIXTURE_DIR, 'tailable.log')
+// Made in `beforeAll`, ❌ not at import: Playwright's main process imports every spec too, and never runs `afterAll`.
+let fixtureDir: string
+let fixturePath: string
 
 // Seed with enough lines to push the backend over the 1 MB FullLoad
 // threshold so it picks ByteSeek + LineIndex, the in-place `extend_to` path.
@@ -50,12 +51,14 @@ test.describe('File viewer tail mode', () => {
   test.describe.configure({ timeout: waitBudget(30000) })
 
   test.beforeAll(() => {
-    fs.writeFileSync(TAIL_FIXTURE_PATH, INITIAL_CONTENT, 'utf-8')
+    fixtureDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cmdr-viewer-tail-'))
+    fixturePath = path.join(fixtureDir, 'tailable.log')
+    fs.writeFileSync(fixturePath, INITIAL_CONTENT, 'utf-8')
   })
 
   test.afterAll(() => {
     try {
-      fs.rmSync(TAIL_FIXTURE_DIR, { recursive: true, force: true })
+      fs.rmSync(fixtureDir, { recursive: true, force: true })
     } catch {
       // best-effort cleanup
     }
@@ -65,8 +68,8 @@ test.describe('File viewer tail mode', () => {
     viewer = undefined
     viewerLabel = undefined
     // Refresh the file each run so a previous run's append isn't carried over.
-    fs.writeFileSync(TAIL_FIXTURE_PATH, INITIAL_CONTENT, 'utf-8')
-    const v = await openViewerForFile(tauriPage as TauriPage, TAIL_FIXTURE_PATH)
+    fs.writeFileSync(fixturePath, INITIAL_CONTENT, 'utf-8')
+    const v = await openViewerForFile(tauriPage as TauriPage, fixturePath)
     if (!v.targetWindow) throw new Error('Scoped viewer page has no targetWindow label')
     viewer = v
     viewerLabel = v.targetWindow
@@ -136,8 +139,8 @@ test.describe('File viewer tail mode', () => {
     // Append on the Node side. fs.appendFile is async; we await its promise
     // before polling so the assertion isn't racing with the write itself.
     const appended = '\nappended via tail E2E\nsecond appended line\n'
-    await fs.promises.appendFile(TAIL_FIXTURE_PATH, appended, 'utf-8')
-    const expectedSize = fs.statSync(TAIL_FIXTURE_PATH).size
+    await fs.promises.appendFile(fixturePath, appended, 'utf-8')
+    const expectedSize = fs.statSync(fixturePath).size
     expect(expectedSize).toBeGreaterThan(INITIAL_CONTENT.length)
 
     // Wait until the status-bar line count reflects the new content. The

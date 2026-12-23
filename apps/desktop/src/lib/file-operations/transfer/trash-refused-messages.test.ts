@@ -38,6 +38,7 @@ const ALL_REASONS: TrashRefusalKind[] = [
   'trashNotWritable',
   'inUse',
   'noTrashForVolume',
+  'nameNotRecyclable',
   'cloudDriveRefused',
   'finderNotAllowed',
   'other',
@@ -96,6 +97,17 @@ describe('a refused trash', () => {
     expect(refused('trashNotWritable').suggestion).toContain('Shift+F8')
     // The cloud drive keeps what's deleted, so the permanent delete is a safe way through.
     expect(refused('cloudDriveRefused').suggestion).toContain('Shift+F8')
+  })
+
+  // #1842: Windows' Shell reads `notes.` as `notes`, so Cmdr never hands it such a name. Trying
+  // again can't help; a rename or a permanent delete does.
+  it('says a name the Recycle Bin can’t take is about the name, and offers both ways through', () => {
+    onTestFinished(withPlatform('windows'))
+    const { message, suggestion } = refused('nameNotRecyclable', 1)
+    expect(message).toBe('The Recycle Bin can’t take 1 item because of its name, so it stayed where it was.')
+    expect(suggestion).toContain('Rename the items first')
+    expect(suggestion).toContain('Shift+F8')
+    expect(suggestion).not.toMatch(/try again/i)
   })
 
   // cmdr-reports#164: OneDrive refuses Cmdr's trash for files Cmdr didn't create. The words

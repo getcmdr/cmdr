@@ -100,7 +100,8 @@ Depth for the handlers shared with outside clients. `CLAUDE.md` holds the must-k
   `all` / `problems` filter, with counts over every row. `dryRun: false` stages ONLY the ready rows as one rename group
   on the suggested-ops spine (`agent::suggested_ops::propose`, no conversation), each op carrying its listing size,
   mtime, and inode for the bridge's drift check; nothing ready or more than 10,000 ready is a typed refusal
-  (`data.refusal`). Paging params beside a proposal are refused, since they'd read as proposing a slice. It never
+  (`data.refusal`). It flushes the pane state first, like `tag`, so an older push can't stand in for the selection.
+  Paging params beside a proposal are refused, since they'd read as proposing a slice. It never
   renames: the user approves the group in the suggested-ops dialog. Its media fields refuse an outside client off direct
   mode.
 - **`cpu.rs`**: `cpu_diagnostics`, `memory_diagnostics`' CPU sibling, over `cmdr_fs::process_cpu` (the FFI and the
@@ -182,7 +183,14 @@ its reply is allowed to mean (`parse_mcp_response`, `parse_operation_start_respo
   false-positive-OK bug.
 - `select` (5 s, all modes): the FE applies the selection (names mode maps names → indices via the `findFileIndices`
   batch IPC first), then flushes the state push before replying, so a follow-up `copy` reads fresh selection state.
-  Missing names come back as the round-trip error.
+  Missing names come back as the round-trip error, and a name several search results share as `ambiguousName`, which
+  `tag`, `multi_rename`, and `rename` answer too (`row_named`).
+  A row range takes only rows that hold a file: never `..`, whose selection aimed `tag` at the folder above, and never
+  past the end. A range with none is an error.
+- **Rows that never hold still are an error, ❌ never OK** (`select`, `move_cursor` by name, and every `flush_pane_state`
+  before a tool resolves a selection or cursor to files). The window looks the names up again within its budget, then
+  refuses with `data.refusal: "rowsUnsettled"`. Its budget ends inside the 5 s round trip, so a call that timed out
+  never changes the selection later. Mechanism: `src/lib/file-explorer/pane/DETAILS.md` § Compare directories.
 - **A stalled folder answers early, wherever a tool waits on a LISTING.** `nav_to_path` and `select_volume` (above), and
   `await`'s row conditions (`has_item`, `not_has_item`, `item_count_*`), which answer `folderStalled` the moment the
   pane pushes `listing: stalled`: a stalled pane holds no rows, so "not there" would be a lie and "there" would wait out
@@ -295,7 +303,7 @@ The semantic tools, grouped by category:
   there, and how many finished before the request reached them. ❌ Never collapse a sweep to a
   flat "OK: Paused every running operation" — that sentence is true of a sweep that touched nothing. A
   `rollback: true` cancel deletes already-copied files and therefore remains an explicit opt-in. Discover ids + status
-  in `cmdr://state` `operations:`. `connect_to_server` (add a manual SMB server by address, checks TCP reachability), `remove_manual_server` (remove a manually-added server by host ID), `upgrade_smb_to_direct` (upgrade an OS-mounted SMB volume to a direct smb2 session for faster I/O; runs the same `network::smb_connect_directly::connect_directly` as the "Connect directly" button: tries Keychain creds, answers OK or needs-credentials, and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB mount as invalid params, since the `volumeId` is what's wrong)
+  in `cmdr://state` `operations:`. `connect_to_server` (add a manual SMB server by address, checks TCP reachability), `remove_manual_server` (remove a manually-added server by host ID), `upgrade_smb_to_direct` (upgrade an OS-mounted SMB volume to a direct smb2 session for faster I/O; runs the "Connect directly" button's dial through `network::smb_connect_directly::connect_directly_unless_switched_off`: tries Keychain creds, answers OK or needs-credentials, refuses `directConnectionOff` when a person switched direct connections off, and refuses a server it can't reach as an internal error, and a volume that's gone or isn't an SMB mount as invalid params, since the `volumeId` is what's wrong)
 - Conflicts (1): `resolve_conflict` (`operationId` + `conflictId` + `resolution` = `skip` | `overwrite` | `rename` |
   `overwrite_smaller` | `overwrite_older`, optional `applyToAll`). Answers ONE name clash a running
   operation is parked on, the state a person reaches by leaving the transfer dialog on "Ask for each" and clicking Skip

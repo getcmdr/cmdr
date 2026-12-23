@@ -1094,7 +1094,8 @@
     "sources": "macOS Finder pt-BR (Discos rígidos, Discos externos, ~40 disco values)",
     "exceptions": {
       "settings.indexing.overriddenBadge": "Badge brevity: it renders only under the Indexação de disco toggle, so the short a indexação carries the drive.",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "decision": "`drive` is always `disco`",
     "windows": {
@@ -2981,7 +2982,8 @@
     "confidence": "confirmed",
     "sources": "macOS Finder pt-BR (NE104 Iniciar Sessão…)",
     "exceptions": {
-      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão."
+      "errors.listing.authRequiredEauth.explanation": "The noun login here is the credential in use (o login atual), as MS pt-BR uses it; the verb stays iniciar a sessão.",
+      "errors.eject.needsAdministrator": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "decision": "Server pane, sign in, and forget",
     "windows": {
@@ -4468,5 +4470,11 @@
     "forms": "Mostrar diferenças…; Primeira diferença",
     "confidence": "high",
     "sources": "DC pt-BR (Diferenças de linha), git pt-BR; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "fluxo de dados alternativo",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["fluxos de dados alternativos"]
   }
 }

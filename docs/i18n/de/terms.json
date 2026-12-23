@@ -2541,7 +2541,8 @@
       "errors.write.cancelled.message.trash": "The nominalized verb (Das Kopieren wurde abgebrochen.) is the natural German for the copy operation.",
       "settings.advanced.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
       "settings.navigationAndFileOps.card.fileOperations": "a Settings card TITLE keeps the Dateioperationen heritage",
-      "settings.network.smbConcurrency.label": "the protocol-level request on the wire: Operationen pro SMB-Verbindung"
+      "settings.network.smbConcurrency.label": "the protocol-level request on the wire: Operationen pro SMB-Verbindung",
+      "errors.write.cancelled.message.compress": "The nominalized verb (Das Komprimieren wurde abgebrochen.) is the natural German for the compress operation."
     },
     "forms": "masculine: diesen Vorgang, er/ihn; queue-row aria Diesen Vorgang anhalten / fortsetzen / abbrechen / auswählen / ausblenden; compounds Vorgangswarteschlange, Vorgangsprotokoll",
     "note": "Anything a user started is a Vorgang, in a tooltip or a Settings description too.",
@@ -4356,7 +4357,10 @@
     "chosen": "auflisten",
     "confidence": "high",
     "forms": "Ask Cmdr tool line → <place>{name}</place> wird aufgelistet / <place>{name}</place> aufgelistet; the Settings section Listing → Dateiliste (settings.section.listing)",
-    "sources": "Double Commander de (Listing \"%s\" → »%s« auflisten); GNOME Nautilus de (Auflisten); catalog (askCmdr.tool.listDir.doing Ein Ordner wird aufgelistet)"
+    "sources": "Double Commander de (Listing \"%s\" → »%s« auflisten); GNOME Nautilus de (Auflisten); catalog (askCmdr.tool.listDir.doing Ein Ordner wird aufgelistet)",
+    "exceptions": {
+      "errors.write.archiveTooBigToOpen.message.listMemory": "the verb (auflisten, what Cmdr does with the 7z), not the directory listing noun"
+    }
   },
   "load": {
     "accept": ["geladen", "Laden", "lade", "lädt", "lädst"],
@@ -4468,7 +4472,7 @@
     "chosen": "Zip",
     "confidence": "high",
     "forms": "neuter: das Zip, ein Zip, des Zips; zip archive → Zip-Archiv (macOS Finder); the file itself → Zip-Datei; zip tools → Zip-Programme",
-    "sources": "macOS Finder (Zip-Archiv); catalog (errors.write.archiveEntryNameRefused.title Dieser Name passt nicht in ein Zip)"
+    "sources": "macOS Finder (Zip-Archiv); catalog (errors.write.archiveDuplicateEntryName.title Dieses Zip enthält zwei Objekte mit demselben Namen)"
   },
   "reasoning-effort": {
     "chosen": "Denkaufwand",
@@ -5024,5 +5028,11 @@
     "forms": "Unterschiede anzeigen …; Erster Unterschied; the adjective beside a noun → Unterschiedlicher Inhalt, Unterschiedliche Größen",
     "confidence": "high",
     "sources": "DC de (Zeilenunterschiede), git de; catalog compare.*, sync.mode.compareOnly.tooltip"
+  },
+  "alternate-data-stream": {
+    "chosen": "alternativer Datenstrom",
+    "confidence": "tentative",
+    "sources": "the wording Microsoft's NTFS documentation uses, unchecked: no reference pile on the machine that translated it",
+    "accept": ["alternative Datenströme"]
   }
 }

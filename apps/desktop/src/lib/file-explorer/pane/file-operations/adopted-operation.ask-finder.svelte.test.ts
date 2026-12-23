@@ -51,6 +51,8 @@ function completeWith(finderMayTrash: string[]) {
     durabilityUnconfirmed: null,
     alreadyGone: null,
     attributeSkips: null,
+    leftOut: null,
+    skipReasons: [],
   }
 }
 

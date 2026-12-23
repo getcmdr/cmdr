@@ -155,7 +155,7 @@ impl SidecarRule {
         // `symlink_metadata` resolves the sibling the way the kernel's own lookup
         // does, case folding included on a case-insensitive FAT.
         is_sidecar_name(name, keeps, |sibling| {
-            std::fs::symlink_metadata(dir.join(sibling)).is_ok()
+            crate::disk::symlink_metadata(dir.join(sibling)).is_ok()
         })
     }
 }

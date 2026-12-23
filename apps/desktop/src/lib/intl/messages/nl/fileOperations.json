@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {bestand} other {bestanden}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {map} other {mappen}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Het onderdeel zit} other {De onderdelen zitten}} nu in ‘{archiveName}’.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Dit onderdeel is een link. Alleen de link wordt verwijderd, niet waar die naar verwijst.} other {Dit onderdeel is een symbolische koppeling. Alleen de koppeling wordt verwijderd, niet het doel ervan.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -345,6 +353,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Naar het archief verplaatsen",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Zodra het archief is geschreven en gecontroleerd, gaan de originelen naar de prullenbak.} other {Zodra het archief is geschreven en gecontroleerd, gaan de originelen naar de prullenmand.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Zodra het archief is geschreven en gecontroleerd, vraagt Cmdr eerst om bevestiging voordat de originelen definitief worden verwijderd.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Met een wachtwoord beveiligen",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -433,9 +453,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "De telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.} other {De schijf, telefoon of server met deze bestanden is niet meer verbonden, dus Cmdr kan daar niets van kopiëren.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "We konden niet controleren wat er al op de bestemming staat. We vragen het je bij elke botsing.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -621,6 +641,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Controleren voor het bewerken van het archief…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Onderdelen tellen om te verwijderen…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -676,6 +700,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Bezig met het aangemaakte verwijderen} one {Bezig met het aangemaakte bestand verwijderen} other {Bezig met de {countText} aangemaakte bestanden verwijderen}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Bezig met controleren of de originelen er nog zijn…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Bezig met oude tags terugzetten} one {Bezig met oude tags terugzetten op {countText} bestand} other {Bezig met oude tags terugzetten op {countText} bestanden}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -945,6 +973,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Dezelfde inhoud, verschillende tags",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Dezelfde inhoud, verschillende metadata",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Verschillende inhoud",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1203,6 +1239,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "De originelen zijn gebleven waar ze waren: {countText} {count, plural, one {onderdeel kon} other {onderdelen konden}} niet in het archief worden opgenomen.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "De originelen zijn gebleven waar ze waren: Cmdr kon niet bevestigen dat het archief veilig op de schijf staat.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "Op de achtergrond",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1351,6 +1395,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Deze zijn blijven staan:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Probeer het later opnieuw door deze bewerking terug te draaien in het bewerkingenlogboek.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr heeft het origineel van {path} bewaard in {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1402,6 +1454,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} onderdeel laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.} other {{countText} onderdelen laten staan: daar zit een beveiliging op die Cmdr niet kan opheffen.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} laten staan: in gebruik, misschien door een andere app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} onderdeel laten staan: in gebruik, misschien door een andere app.} other {{countText} onderdelen laten staan: in gebruik, misschien door een andere app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "{name} verwijderen lukte niet: een onvolledig exemplaar dat op de bestemming is blijven staan. Je kunt het gerust verwijderen, en Cmdr probeert het opnieuw de volgende keer dat het verbinding maakt met de bestemming.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1614,6 +1674,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} naam werkt hier niet op Windows of Linux: ‘{example}’} other {{countText} naam werkt hier niet op Windows: ‘{example}’}}} other {{alsoLinux, select, yes {{countText} namen werken hier niet op Windows of Linux, zoals ‘{example}’} other {{countText} namen werken hier niet op Windows, zoals ‘{example}’}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Deze schijf kan de extra gegevens niet opslaan die sommige apps bij bestanden bewaren (alternatieve gegevensstromen), zoals bij ‘{example}’. Bij het verplaatsen gaan ze verloren.} other {Deze schijf kan de extra gegevens niet opslaan die sommige apps bij bestanden bewaren (alternatieve gegevensstromen), zoals bij ‘{example}’. De kopieën krijgen ze niet.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Bestanden in deze bewerking",
   "@fileOperations.transferTree.treeLabel": {

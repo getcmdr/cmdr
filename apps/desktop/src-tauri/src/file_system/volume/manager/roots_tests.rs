@@ -9,6 +9,7 @@ use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::app_path;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::testing::test_volume_id;
 use cmdr_fs::volume::MountClass;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_local::LocalPosixVolume;
@@ -251,7 +252,7 @@ fn a_volume_left_on_a_dead_mount_is_told_its_paths_are_gone() {
     // names a mount that isn't there, and only the registry knows.
     let manager = VolumeManager::new();
     let (spy, told) = root_spy("/Volumes/testshare");
-    manager.register("share", spy);
+    manager.register(&test_volume_id("share"), spy);
 
     let outcome = manager.mark_root_stale("share", app_path!("/Volumes/testshare"));
     assert!(matches!(outcome, StaleRootOutcome::Unchanged), "nowhere to promote to");
@@ -268,7 +269,7 @@ fn a_volume_promoted_onto_a_live_mount_is_told_nothing() {
     // volume's paths are openable again and nothing should be marked.
     let manager = doubly_mounted_share();
     let (spy, told) = root_spy("/Volumes/testshare");
-    manager.register("share", spy);
+    manager.register(&test_volume_id("share"), spy);
 
     let outcome = manager.mark_root_stale("share", app_path!("/Volumes/testshare"));
     assert!(matches!(outcome, StaleRootOutcome::Promoted { .. }));
@@ -282,8 +283,11 @@ fn a_promotion_onto_an_already_dead_sibling_still_tells_the_volume() {
     // travels with it.
     let manager = VolumeManager::new();
     let (spy, told) = root_spy("/Volumes/testshare");
-    manager.register("share", spy);
-    manager.register("share", local_volume("testshare", "/Volumes/testshare-1"));
+    manager.register(&test_volume_id("share"), spy);
+    manager.register(
+        &test_volume_id("share"),
+        local_volume("testshare", "/Volumes/testshare-1"),
+    );
 
     manager.mark_root_stale("share", app_path!("/Volumes/testshare-1"));
     assert!(told().is_empty(), "the ACTIVE root still looks alive");
@@ -300,8 +304,14 @@ fn a_promotion_onto_an_already_dead_sibling_still_tells_the_volume() {
 /// shortest one active. The shape every multi-root test starts from.
 fn doubly_mounted_share() -> VolumeManager {
     let manager = VolumeManager::new();
-    manager.register("share", local_volume("testshare", "/Volumes/testshare"));
-    manager.register("share", local_volume("testshare", "/Volumes/testshare-1"));
+    manager.register(
+        &test_volume_id("share"),
+        local_volume("testshare", "/Volumes/testshare"),
+    );
+    manager.register(
+        &test_volume_id("share"),
+        local_volume("testshare", "/Volumes/testshare-1"),
+    );
     manager
 }
 
@@ -358,11 +368,11 @@ fn a_backend_that_cant_reroot_keeps_its_registration() {
     // all, so dropping it would kill something that still works.
     let manager = VolumeManager::new();
     manager.register(
-        "share",
+        &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Direct SMB").with_root("/Volumes/testshare")),
     );
     manager.register(
-        "share",
+        &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Second mount").with_root("/Volumes/testshare-1")),
     );
 
@@ -383,11 +393,11 @@ fn a_stranded_root_stays_findable_even_though_its_mount_is_gone() {
     // later event for that path lands nowhere.
     let manager = VolumeManager::new();
     manager.register(
-        "share",
+        &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Direct SMB").with_root("/Volumes/testshare")),
     );
     manager.register(
-        "share",
+        &test_volume_id("share"),
         Arc::new(InMemoryVolume::new("Second mount").with_root("/Volumes/testshare-1")),
     );
 
@@ -395,7 +405,7 @@ fn a_stranded_root_stays_findable_even_though_its_mount_is_gone() {
 
     assert_eq!(
         manager.find_by_root(Path::new("/Volumes/testshare")).map(|(id, _)| id),
-        Some("share".to_string()),
+        Some(test_volume_id("share")),
         "the stranded active root is still one of the volume's known roots"
     );
     assert!(
@@ -435,8 +445,14 @@ fn a_failed_operation_promotes_only_on_an_errno_that_proves_the_mount_is_gone() 
     let id = "cmdr-test-stale-errno-share";
     let manager = get_volume_manager();
     manager.unregister(id);
-    manager.register(id, local_volume("testshare", "/Volumes/cmdr-test-stale"));
-    manager.register(id, local_volume("testshare", "/Volumes/cmdr-test-stale-1"));
+    manager.register(
+        &test_volume_id(id),
+        local_volume("testshare", "/Volumes/cmdr-test-stale"),
+    );
+    manager.register(
+        &test_volume_id(id),
+        local_volume("testshare", "/Volumes/cmdr-test-stale-1"),
+    );
 
     // A missing file says nothing about the mount.
     note_root_failure(
@@ -479,7 +495,7 @@ use crate::file_system::volume::manager::test_support::RetiringVolume;
 fn losing_the_last_mount_retires_the_volume() {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
-    manager.register("testshare", volume);
+    manager.register(&test_volume_id("testshare"), volume);
 
     manager.remove_root(Path::new("/Volumes/testshare"));
 
@@ -496,8 +512,11 @@ fn losing_the_last_mount_retires_the_volume() {
 fn promoting_a_surviving_mount_retires_nobody() {
     let manager = VolumeManager::new();
     let (volume, is_retired) = RetiringVolume::at("/Volumes/testshare");
-    manager.register("testshare", Arc::clone(&volume) as Arc<dyn Volume>);
-    manager.register("testshare", volume.rerooted(app_path!("/Volumes/testshare-1")).unwrap());
+    manager.register(&test_volume_id("testshare"), Arc::clone(&volume) as Arc<dyn Volume>);
+    manager.register(
+        &test_volume_id("testshare"),
+        volume.rerooted(app_path!("/Volumes/testshare-1")).unwrap(),
+    );
 
     let outcome = manager.remove_root(Path::new("/Volumes/testshare"));
 

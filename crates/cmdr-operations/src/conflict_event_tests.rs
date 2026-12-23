@@ -6,6 +6,7 @@
 //! the flags describe what the engines really do on each clash shape is pinned
 //! end to end in `transfer/conflict_prompt_sides_tests.rs`.
 use super::*;
+use std::fs;
 use tempfile::TempDir;
 
 /// One side of a clash, typed from the entry on disk (`symlink_metadata`, so

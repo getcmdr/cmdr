@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {soubor} few {soubory} many {souboru} other {souborů}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {složku} few {složky} many {složky} other {složek}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Už je} few {Už jsou} many {Už jsou} other {Už jsou}} v archivu „{archiveName}“.",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Tato položka je odkaz. Smaže se jen odkaz, ne to, kam vede.} other {Tato položka je symbolický odkaz. Smaže se jen odkaz, ne jeho cíl.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -345,6 +353,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Přesunout do archivu",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Jakmile bude archiv zapsaný a zkontrolovaný, původní soubory se přesunou do koše.} other {Jakmile bude archiv zapsaný a zkontrolovaný, původní soubory se přesunou do koše.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Jakmile bude archiv zapsaný a zkontrolovaný, Cmdr se zeptá, než původní soubory trvale smaže.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Chránit heslem",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -433,9 +453,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Telefon nebo server s těmito soubory už není připojený, takže z něj Cmdr nemůže kopírovat.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Jednotka, telefon nebo server s těmito soubory už není připojený, takže odtamtud Cmdr nemůže nic kopírovat.} other {Disk, telefon nebo server s těmito soubory už není připojený, takže odtamtud Cmdr nemůže nic kopírovat.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nepodařilo se zkontrolovat, co už v cíli je. Na každý konflikt, na který přenos narazí, se vás Cmdr zeptá.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -621,6 +641,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Kontrola před úpravou archivu…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Počítání položek ke smazání…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -676,6 +700,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Mazání toho, co operace vytvořila} one {Mazání souboru, který operace vytvořila} few {Mazání {countText} souborů, které operace vytvořila} many {Mazání {countText} souboru, které operace vytvořila} other {Mazání {countText} souborů, které operace vytvořila}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Kontrola, jestli jsou původní soubory pořád na místě…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Vracení původních značek} one {Vracení původních značek u {countText} souboru} few {Vracení původních značek u {countText} souborů} many {Vracení původních značek u {countText} souboru} other {Vracení původních značek u {countText} souborů}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -945,6 +973,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Stejný obsah, rozdílné značky",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Stejný obsah, rozdílná metadata",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Rozdílný obsah",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1202,6 +1238,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Původní soubory zůstaly na místě: {countText} {count, plural, one {položku} few {položky} many {položky} other {položek}} nešlo uložit do archivu.",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Původní soubory zůstaly na místě: Cmdr nemohl potvrdit, že je archiv bezpečně uložený na disku.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "Spustit na pozadí",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1350,6 +1394,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Tyto položky zůstaly tam, kde jsou:",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Zkusit to znovu můžete později vrácením změn této operace v historii operací.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Původní položku z cesty {path} Cmdr uchoval v umístění {keptAt}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1401,6 +1453,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {Cmdr nechal {countText} položku na místě: je zamčená a Cmdr ji nedokáže odemknout.} few {Cmdr nechal {countText} položky na místě: jsou zamčené a Cmdr je nedokáže odemknout.} many {Cmdr nechal {countText} položky na místě: jsou zamčené a Cmdr je nedokáže odemknout.} other {Cmdr nechal {countText} položek na místě: jsou zamčené a Cmdr je nedokáže odemknout.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "Cmdr nechal položku „{name}“ na místě: něco ji používá, možná jiná aplikace.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {Cmdr nechal {countText} položku na místě: něco ji používá, možná jiná aplikace.} few {Cmdr nechal {countText} položky na místě: něco je používá, možná jiná aplikace.} many {Cmdr nechal {countText} položky na místě: něco je používá, možná jiná aplikace.} other {Cmdr nechal {countText} položek na místě: něco je používá, možná jiná aplikace.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Nedokončenou kopii „{name}“ v cíli se nepodařilo odstranit. Můžete ji bez obav smazat a Cmdr to zkusí znovu, až se tam příště připojí.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1613,6 +1673,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} název tady nebude fungovat ve Windows ani v Linuxu: „{example}“} other {{countText} název tady nebude fungovat ve Windows: „{example}“}}} few {{alsoLinux, select, yes {{countText} názvy tady nebudou fungovat ve Windows ani v Linuxu, třeba „{example}“} other {{countText} názvy tady nebudou fungovat ve Windows, třeba „{example}“}}} many {{alsoLinux, select, yes {{countText} názvu tady nebude fungovat ve Windows ani v Linuxu, třeba „{example}“} other {{countText} názvu tady nebude fungovat ve Windows, třeba „{example}“}}} other {{alsoLinux, select, yes {{countText} názvů tady nebude fungovat ve Windows ani v Linuxu, třeba „{example}“} other {{countText} názvů tady nebude fungovat ve Windows, třeba „{example}“}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Tento disk neumí uložit další data, která některé aplikace ukládají k souborům (alternativní datové proudy), třeba u „{example}“. Přesunem o ně přijdete.} other {Tento disk neumí uložit další data, která některé aplikace ukládají k souborům (alternativní datové proudy), třeba u „{example}“. Kopie je mít nebudou.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Soubory a složky v tomto přenosu",
   "@fileOperations.transferTree.treeLabel": {

@@ -94,7 +94,7 @@ fn a_mount_that_stayed_put_keeps_what_the_scan_saw() {
 #[test]
 fn a_root_that_wouldnt_stat_and_a_walk_that_wouldnt_run_both_name_nobody() {
     assert_eq!(
-        scan_path_with(|| None, || Some(vec![7]), |pid| Some(holder(pid, "sleep"))),
+        scan_path_with(|| None::<u64>, || Some(vec![7]), |pid| Some(holder(pid, "sleep"))),
         PathScan::Unreadable,
         "a root that wouldn't stat says nothing about who holds it"
     );
@@ -283,52 +283,83 @@ fn the_log_line_names_every_holder_and_says_when_the_list_is_short() {
 }
 
 // ── The real kernel walk ──────────────────────────────────────────
+//
+// ❗ Only over a process group the test starts, ❌ never every process: that costs what the
+// machine has open, and beside the whole suite it blew the 8 s cap (#2273). The walk over
+// everyone runs in the disk-image lane (`eject/real_image.rs`), one test at a time.
+
+/// A `/bin/sleep` with `path` open, alone in a process group whose id is its pid.
+#[cfg(target_os = "macos")]
+struct GroupHolder(std::process::Child);
+
+#[cfg(target_os = "macos")]
+impl GroupHolder {
+    fn of(path: &Path) -> Self {
+        use std::os::unix::process::CommandExt;
+        use std::process::{Command, Stdio};
+
+        let open = std::fs::File::open(path).expect("open the held file");
+        let child = Command::new("/bin/sleep")
+            .arg("60")
+            .process_group(0)
+            .stdin(Stdio::from(open))
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("spawn the holder");
+        Self(child)
+    }
+
+    fn pid(&self) -> u32 {
+        self.0.id()
+    }
+
+    fn group(&self) -> scan::Among {
+        scan::Among::ProcessGroup(self.pid())
+    }
+}
+
+#[cfg(target_os = "macos")]
+impl Drop for GroupHolder {
+    fn drop(&mut self) {
+        // Best effort: a holder that already exited has nothing left to stop
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
 
 /// A child process holding a file open is what `proc_listpidspath` is for, and this is
-/// the one test that proves the FFI declaration itself: the wrong argument order or a
-/// wrong flag value answers nobody, quietly.
+/// the one default-lane test that proves the FFI declaration itself: the wrong argument
+/// order or a wrong flag value answers nobody, quietly.
 ///
 /// Asked about the FILE rather than its volume (`FILE_FLAGS`), so it needs no drive: the
-/// same walk, without the volume widening.
+/// same walk, without the volume widening. Asked once: `spawn` returns with the child
+/// running and its stdin open.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_child_holding_a_file_open_is_named_by_the_real_walk() {
-    use std::process::{Command, Stdio};
-
     let dir = crate::test_support::TestDir::new("holder-scan");
     let held = dir.as_ref().join("held.txt");
     std::fs::write(&held, b"held").expect("write the held file");
-    let open = std::fs::File::open(&held).expect("open the held file");
-    let mut holder = Command::new("/bin/sleep")
-        .arg("60")
-        .stdin(Stdio::from(open))
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .expect("spawn the holder");
-    let held_by = holder.id();
+    let holder = GroupHolder::of(&held);
 
-    // The child takes a moment to exist; 8 s is the cap, not the expected wait.
-    crate::test_support::wait_until(Duration::from_secs(8), "the holder to show up in the scan", || {
-        scan::pids_holding(&held, scan::FILE_FLAGS).is_some_and(|pids| pids.contains(&held_by))
-    });
-
-    // allowed-discarded-outcome: a holder that already exited has nothing left to stop
-    let _ = holder.kill();
-    // allowed-discarded-outcome: reaping is cleanup, and a child that already went is fine
-    let _ = holder.wait();
+    let pids = scan::pids_holding(&held, scan::FILE_FLAGS, holder.group());
+    assert_eq!(pids, Some(vec![holder.pid()]));
 }
 
-/// A path nothing could ever hold answers an empty list, ❌ not an error: that's the
-/// difference between `Complete` and `Incomplete`.
+/// A path nobody holds answers an empty list, ❌ not an error: that's the difference
+/// between `Complete` and `Incomplete`. The process asked about holds another file, so the
+/// walk had somebody to look at.
 #[cfg(target_os = "macos")]
 #[test]
 fn a_file_nobody_holds_answers_an_empty_list_rather_than_nothing() {
     let dir = crate::test_support::TestDir::new("holder-scan-idle");
-    let idle = dir.as_ref().join("idle.txt");
-    std::fs::write(&idle, b"idle").expect("write the file");
+    let (idle, other) = (dir.as_ref().join("idle.txt"), dir.as_ref().join("other.txt"));
+    std::fs::write(&idle, b"idle").expect("write the idle file");
+    std::fs::write(&other, b"other").expect("write the other file");
+    let holder = GroupHolder::of(&other);
 
-    let pids = scan::pids_holding(&idle, scan::FILE_FLAGS);
+    let pids = scan::pids_holding(&idle, scan::FILE_FLAGS, holder.group());
     assert_eq!(pids, Some(Vec::new()), "the walk ran and found nobody");
 }
 
@@ -337,6 +368,9 @@ fn a_file_nobody_holds_answers_an_empty_list_rather_than_nothing() {
 #[test]
 fn a_path_that_isnt_there_cant_be_scanned() {
     let missing = PathBuf::from("/Volumes/cmdr-test-never-mounted-4b71/held.txt");
-    assert_eq!(scan::pids_holding(&missing, scan::FILE_FLAGS), None);
+    assert_eq!(
+        scan::pids_holding(&missing, scan::FILE_FLAGS, scan::Among::Everyone),
+        None
+    );
     assert_eq!(scan::scan_path(&missing), PathScan::Unreadable);
 }

@@ -8,6 +8,8 @@
 //! `super::super::` is `volume` (the one-level-shallower rule every `*_tests.rs`
 //! in this directory follows).
 
+use super::super::held_volume::{HeldVolume, busy_error};
+use super::super::stats_through_links::StatsThroughLinks;
 use super::*;
 use crate::event_sinks::CollectorEventSink;
 use crate::in_flight_temps::{self, Ledger, VolumeHome};
@@ -16,6 +18,7 @@ use crate::testing::TestOperations;
 use crate::transfer::outage_volume_test_support::OutageVolume;
 use crate::types::{CancelRollback, CancelRollbackOutcome, StagedLeftoverFate, StagedLeftovers};
 use cmdr_fs::app_path;
+use cmdr_fs::app_path::{AppName, PathArithmetic, PathFlavor};
 use cmdr_fs::testing::wait_until_async;
 use cmdr_fs::volume::InMemoryVolume;
 use std::path::Path;
@@ -105,7 +108,16 @@ async fn roll_back(
         .iter()
         .map(|dir| crate::testing::app_path_of(dir))
         .collect();
-    let created_dirs = &created_dirs[..];
+    roll_back_ledger(engine, volume, ledger, &created_dirs).await
+}
+
+/// [`roll_back`] over a ledger the cell built.
+async fn roll_back_ledger(
+    engine: &TestOperations,
+    volume: &Arc<dyn Volume>,
+    mut ledger: Vec<WrittenFile<AppPathBuf>>,
+    created_dirs: &[AppPathBuf],
+) -> CancelRollback {
     let events = CollectorEventSink::new();
     let state = make_state(engine);
     volume_rollback_with_progress(
@@ -301,6 +313,193 @@ async fn created_dir_prune_still_removes_an_empty_directory() {
 
     assert!(!inner.exists(app_path!("/album/raw")).await);
     assert!(!inner.exists(app_path!("/album")).await);
+}
+
+// ── Something else holds an item ───────────────────────────────────────────
+
+/// `/album` with `held.jpg` and `free.jpg`, five bytes each.
+async fn held_album() -> Arc<InMemoryVolume> {
+    let inner = Arc::new(InMemoryVolume::new("Dest"));
+    inner.create_directory(app_path!("/album")).await.unwrap();
+    for path in [app_path!("/album/free.jpg"), app_path!("/album/held.jpg")] {
+        inner.create_file(path, b"photo").await.unwrap();
+    }
+    inner
+}
+
+fn five_bytes_at(path: &AppPath) -> WrittenFile<AppPathBuf> {
+    WrittenFile::volume_at(path.to_owned(), 5)
+}
+
+/// Reverses [`held_album`] through `volume`; `held.jpg` is newest, so it's tried first.
+async fn reverse_held_album(engine: &TestOperations, volume: Arc<HeldVolume>) -> CancelRollback {
+    let volume: Arc<dyn Volume> = volume;
+    let ledger = [app_path!("/album/free.jpg"), app_path!("/album/held.jpg")].map(five_bytes_at);
+    roll_back_ledger(engine, &volume, ledger.to_vec(), &[app_path!("/album").to_owned()]).await
+}
+
+/// Every way a volume says "in use", freed by the next try or only by the last one, after
+/// every other file: the file goes, and its folder with it.
+#[tokio::test(start_paused = true)]
+async fn a_volume_file_in_use_for_a_moment_still_goes_and_its_folder_with_it() {
+    let engine = TestOperations::new();
+    for error in [
+        busy_error(),
+        VolumeError::FileInUse("/album/held.jpg".to_string()),
+        VolumeError::DeletePending("/album/held.jpg".to_string()),
+    ] {
+        for tries in [1, 4] {
+            let inner = held_album().await;
+            let volume = Arc::new(HeldVolume::over(&inner).holding("/album/held.jpg", tries, error.clone()));
+
+            let report = reverse_held_album(&engine, Arc::clone(&volume)).await;
+
+            assert_eq!(volume.tries_at("/album/held.jpg"), tries + 1);
+            assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack, "{:?}", report.skips);
+            assert!(!inner.exists(app_path!("/album")).await);
+        }
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_volume_file_in_use_throughout_is_named_as_in_use() {
+    let engine = TestOperations::new();
+    let inner = held_album().await;
+    let volume = Arc::new(HeldVolume::over(&inner).holding_for_good("/album/held.jpg"));
+
+    let report = reverse_held_album(&engine, Arc::clone(&volume)).await;
+
+    assert_eq!(
+        volume.tries_at("/album/held.jpg"),
+        5,
+        "four on the spot, one at the end"
+    );
+    let held = report.skips.iter().find(|s| s.reason == SkipReason::InUse).unwrap();
+    assert_eq!((held.count, held.example_name.as_str()), (1, "held.jpg"));
+    assert!(report.skips.iter().all(|s| s.reason != SkipReason::Failed));
+    assert!(!inner.exists(app_path!("/album/free.jpg")).await);
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_volume_folder_in_use_is_tried_again_then_named() {
+    let engine = TestOperations::new();
+    let inner = held_album().await;
+    let volume = Arc::new(HeldVolume::over(&inner).holding("/album", 1, busy_error()));
+    let report = reverse_held_album(&engine, volume).await;
+    assert_eq!(report.outcome, CancelRollbackOutcome::RolledBack);
+
+    let inner = held_album().await;
+    let report = reverse_held_album(&engine, Arc::new(HeldVolume::over(&inner).holding_for_good("/album"))).await;
+    assert_eq!(report.skips.len(), 1);
+    assert_eq!(report.skips[0].reason, SkipReason::InUse);
+    assert_eq!(report.skips[0].example_name, "album");
+}
+
+/// Saved over before it was let go: it's checked again before every try, the last one
+/// included, so it stays.
+#[tokio::test(start_paused = true)]
+async fn a_volume_file_replaced_between_tries_stays() {
+    let engine = TestOperations::new();
+    for replaced_at in [1, 4] {
+        let inner = held_album().await;
+        let volume = HeldVolume::over(&inner)
+            .holding("/album/held.jpg", replaced_at, busy_error())
+            .on_refusal(move |inner, refused| {
+                if refused == replaced_at {
+                    inner.replace_file_from_outside(app_path!("/album/held.jpg"), b"edited since".to_vec(), 1);
+                }
+            });
+
+        let report = reverse_held_album(&engine, Arc::new(volume)).await;
+
+        assert!(
+            report.skips.iter().any(|s| s.reason == SkipReason::Drift),
+            "{:?}",
+            report.skips
+        );
+        assert!(inner.exists(app_path!("/album/held.jpg")).await);
+    }
+}
+
+/// Saved over at the SAME size before it was let go. The ledger knows a volume file by its
+/// size alone, so only what the earlier try saw can tell.
+#[tokio::test(start_paused = true)]
+async fn a_volume_file_saved_over_at_the_same_size_between_tries_stays() {
+    let engine = TestOperations::new();
+    for replaced_at in [1, 4] {
+        let inner = held_album().await;
+        let volume = HeldVolume::over(&inner)
+            .holding("/album/held.jpg", replaced_at, busy_error())
+            .on_refusal(move |inner, refused| {
+                if refused == replaced_at {
+                    inner.replace_file_from_outside(app_path!("/album/held.jpg"), b"mine!".to_vec(), 1);
+                }
+            });
+
+        let report = reverse_held_album(&engine, Arc::new(volume)).await;
+
+        let drifted = report.skips.iter().any(|s| s.reason == SkipReason::Drift);
+        assert!(drifted, "{replaced_at}: {:?}", report.skips);
+        assert!(inner.exists(app_path!("/album/held.jpg")).await);
+    }
+}
+
+/// The copy's folder was deleted while one file was held, and linked to the originals: what
+/// answers at the copy's path is now an original, at the same size and date.
+#[tokio::test(start_paused = true)]
+async fn a_volume_folder_linked_to_the_originals_between_tries_spares_them() {
+    let engine = TestOperations::new();
+    let album = [app_path!("/album").to_owned()];
+    // The copy made the folder, or it was there before.
+    for (linked_at, made_here) in [(1, &album[..]), (4, &album), (4, &[])] {
+        let inner = Arc::new(InMemoryVolume::new("NAS"));
+        for folder in ["/originals", "/album"] {
+            let folder = AppPath::from_normalized(folder).unwrap();
+            inner.create_directory(folder).await.unwrap();
+            let file = folder.join(AppName::from_app_spelling("held.jpg").unwrap()).unwrap();
+            inner.create_file(&file, b"photo").await.unwrap();
+            inner.set_modified_at(&file, Some(1));
+        }
+        let held = HeldVolume::over(&inner)
+            .holding("/album/held.jpg", linked_at, busy_error())
+            .on_refusal(move |inner, refused| {
+                if refused == linked_at {
+                    inner.plant_symlink(Path::new("/album"), Path::new("/originals"));
+                }
+            });
+        let volume = StatsThroughLinks::deleting_through(&inner, Arc::new(held));
+        let ledger = vec![five_bytes_at(app_path!("/album/held.jpg"))];
+
+        let report = roll_back_ledger(&engine, &volume, ledger, made_here).await;
+
+        let drifted = report.skips.iter().any(|s| s.reason == SkipReason::Drift);
+        assert!(drifted, "{linked_at}, {made_here:?}: {:?}", report.skips);
+        assert!(inner.exists(app_path!("/originals/held.jpg")).await);
+    }
+}
+
+/// Thousands of held files wait out one allowance between them, never one each.
+#[tokio::test(start_paused = true)]
+async fn a_folder_full_of_held_files_waits_a_few_seconds_in_all() {
+    let engine = TestOperations::new();
+    let inner = Arc::new(InMemoryVolume::new("Dest"));
+    let mut volume = HeldVolume::over(&inner);
+    let mut ledger = Vec::new();
+    for i in 0..2_000 {
+        let name = format!("/f{i}.jpg");
+        let path = AppPathBuf::parse(&name, PathFlavor::Posix).unwrap();
+        inner.create_file(&path, b"photo").await.unwrap();
+        volume = volume.holding_for_good(&name);
+        ledger.push(five_bytes_at(&path));
+    }
+    let volume: Arc<dyn Volume> = Arc::new(volume);
+    let started = crate::rt::time::now();
+
+    let report = roll_back_ledger(&engine, &volume, ledger, &[]).await;
+
+    assert_eq!(report.skips[0].count, 2_000);
+    let took = crate::rt::time::now() - started;
+    assert!(took <= Duration::from_secs(5), "waited {took:?}");
 }
 
 // ── A stopped reversal ─────────────────────────────────────────────────────

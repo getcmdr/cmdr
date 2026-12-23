@@ -387,6 +387,24 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
+  "operationLog.skipReason.nameRefused": "Cmdr left this out because of a name the destination can’t store.",
+  "@operationLog.skipReason.nameRefused": {
+    "description": "Why a copy or a Synchronize folders run left one item out: the destination can't store a name (too long for it, reserved, or with a character it doesn't allow), so the item was skipped. For a file it's the file's own name; for a folder it's the names of the files inside it, so say 'a name', not 'its name'. Nothing went wrong with the item, which is still where it was. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is. The apostrophe is a curly typographic apostrophe (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.noContent": "Cmdr left this out because of a symbolic link or special file with no contents to copy.",
+  "@operationLog.skipReason.noContent": {
+    "description": "Why a copy or a Synchronize folders run left one item out: it is a symbolic link the destination can't hold, or a special system file such as a device or a named pipe (for example inside a restic backup), so there are no contents of its own to copy. For a folder, everything inside it is such an item, so say 'because of a symbolic link or special file', not 'this is one'. Nothing went wrong with the item, which is still where it was. Uses the same two terms as errors.volume.noContent. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr left this out because of a broken symbolic link.",
+  "@operationLog.skipReason.brokenLink": {
+    "description": "Why a copy or a Synchronize folders run left one item out: it is a symbolic link whose target is gone, so there is nothing to copy. For a folder, everything inside it is such a link, or one would have taken its place, so say 'because of a broken symbolic link', not 'this is one'. Nothing went wrong with the item, which is still where it was. Call the link what fileExplorer.entry.brokenSymlink calls it. Shown under the item tree for the row under the cursor, and read by screen readers. 'Cmdr' is the app name and stays as it is.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
   "operationLog.skipReason.alreadyGone": "This was already back the way it was.",
   "@operationLog.skipReason.alreadyGone": {
     "description": "Why a rollback had nothing to do for one item: someone already undid it by hand, so it counts as rolled back. Shown under the item tree for the row under the cursor, and read by screen readers.",
@@ -399,9 +417,9 @@
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
-  "operationLog.skipReason.originalGone": "The original is gone, so Cmdr kept this copy rather than delete the only one left.",
+  "operationLog.skipReason.originalGone": "The original is gone or has changed since the copy. This copy may be the only one left, so Cmdr kept it.",
   "@operationLog.skipReason.originalGone": {
-    "description": "Why undoing a copy skipped one file: the file it was copied from is gone or changed, so this copy is the only one left, and removing it would lose it for good. Shown under the item tree for the row under the cursor, and read by screen readers.",
+    "description": "Why undoing a copy skipped one file: the file it was copied from isn’t there anymore, or someone saved it again since, so this copy may hold the only bytes left from back then, and removing it would lose them for good. \"The copy\" is the operation that made it, \"this copy\" the file. Shown under the item tree for the row under the cursor, and read by screen readers.",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
@@ -429,6 +447,12 @@
   "operationLog.skipReason.locked": "This is locked so that only an administrator can remove it, so Cmdr left it.",
   "@operationLog.skipReason.locked": {
     "description": "Why undoing a copy skipped one item: it carries a system lock that only an administrator can clear. Shown under the item tree for the row under the cursor, and read by screen readers.",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
+  },
+  "operationLog.skipReason.inUse": "This was in use, maybe by another app, so Cmdr left it.",
+  "@operationLog.skipReason.inUse": {
+    "description": "Why a rollback skipped one item: something else was using it (another app had it open, or the server or system was still busy with it), and still was after Cmdr tried several times. Cmdr can’t tell who, hence “maybe”. Rolling back the rest later tries it again. Shown under the item tree for the row under the cursor, and read by screen readers.",
     "screenshot": "operation-log-more-pages.png",
     "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string is the line under the item tree that explains why a rollback skipped the row under the cursor, so this screenshot may not show it."
   },
@@ -635,6 +659,17 @@
   "@operationLog.rollback.partiallyRolledBack": {
     "description": "Rollback status: some but not all of this operation was reversed.",
     "screenshot": "operation-log-more-pages.png"
+  },
+  "operationLog.rollback.nothingRolledBack": "Nothing rolled back",
+  "@operationLog.rollback.nothingRolledBack": {
+    "description": "Rollback status, beside “Partly rolled back” and “Rolled back” in the same place: someone asked to roll this operation back, and Cmdr skipped every item, so nothing changed. They can try again. Different from “Can’t roll back”, which is for good, so the two mustn’t read alike. Short: it’s a badge.",
+    "screenshot": "operation-log-more-pages.png"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr skipped everything it wasn’t sure about, so nothing was rolled back. Rolling back again takes another pass and skips anything Cmdr still isn’t sure about.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "description": "Shown under the Operation log’s detail header for an operation whose “Nothing rolled back” badge says a rollback skipped every item, when Cmdr can’t count its items yet. Tells the person nothing changed, and what trying again does. Deliberately doesn’t promise it works next time: Cmdr skips an item that changed since, or whose old place is taken, and those may be skipped again. \"Takes another pass\" means it goes over the operation once more. Reassuring and matter-of-fact; avoid the words error and failed. The apostrophe is a curly typographic apostrophe (U+2019).",
+    "screenshot": "operation-log-more-pages.png",
+    "screenshotNote": "The operation log dialog, pictured here with entries in it. Your string belongs to one of its other states (loading, empty, or a load error), which render in this same dialog in place of the list."
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr rolled back what it could and left the rest as it was. Rolling back the rest takes another pass and skips anything Cmdr still isn’t sure about.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

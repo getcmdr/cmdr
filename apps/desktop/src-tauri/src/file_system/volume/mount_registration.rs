@@ -27,6 +27,7 @@ use std::sync::Arc;
 use super::Volume;
 use super::manager::get_volume_manager;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::VolumeId;
 
 use crate::volumes::{get_mount_point, registrable_mount_roots, volume_id_for_mount};
 
@@ -37,7 +38,7 @@ struct MountIdentity {
     root: PathBuf,
     /// The ID `volume_id_for_mount` derives for it. ❗ Always from the funnel,
     /// ❌ never rebuilt from parts.
-    volume_id: String,
+    volume_id: VolumeId,
 }
 
 /// The display name a mount gets when it's registered from its path alone: its
@@ -76,6 +77,15 @@ pub(crate) fn register_mount_root(root: &str) {
     register_mount_root_as(&volume_id, root);
 }
 
+/// The volume that serves the mount at `root` (app text), named `name`: a share behind the
+/// encryption gate while "Always require SMB encryption" is on, or `None` when nothing
+/// can serve it.
+pub(crate) fn volume_on_mount(name: &str, root: &str) -> Option<Arc<dyn Volume>> {
+    let native = crate::volumes::os_mount_path(root);
+    let mount = crate::file_system::index_provider::mount_class_at(native);
+    crate::network::smb_mount_gate::mount_volume(name, native, mount)
+}
+
 /// Registers the mount at `root` under an ID the caller has ALREADY derived from
 /// that same root.
 ///
@@ -84,11 +94,9 @@ pub(crate) fn register_mount_root(root: &str) {
 /// again would both pay for a second `statfs` and open a window where a mount
 /// change binds the path to a DIFFERENT volume than the one adoption approved.
 /// ❌ Never call this with an ID from anywhere but `volume_id_for_mount(root)`.
-fn register_mount_root_as(volume_id: &str, root: &str) {
-    let native = crate::volumes::os_mount_path(root);
-    let mount = crate::file_system::index_provider::mount_class_at(native);
-    // An SMB share behind the encryption gate while "Always require SMB encryption" is on.
-    let Some(volume) = crate::network::smb_mount_gate::mount_volume(&name_for_root(native), native, mount) else {
+fn register_mount_root_as(volume_id: &VolumeId, root: &str) {
+    let name = name_for_root(crate::volumes::os_mount_path(root));
+    let Some(volume) = volume_on_mount(&name, root) else {
         return;
     };
     if get_volume_manager().register_if_absent(volume_id, volume) {
@@ -164,7 +172,7 @@ fn adopt_with(
     probe: impl FnOnce(&Path) -> Option<MountIdentity>,
 ) -> Option<Arc<dyn Volume>> {
     let found = probe(path)?;
-    if found.volume_id != volume_id {
+    if found.volume_id.as_str() != volume_id {
         return None;
     }
     let root = found.root.to_string_lossy().to_string();
@@ -175,7 +183,7 @@ fn adopt_with(
     );
     // With the ID the probe proved, ❌ never a fresh derivation: see
     // `register_mount_root_as`.
-    register_mount_root_as(volume_id, &root);
+    register_mount_root_as(&found.volume_id, &root);
     get_volume_manager().get(volume_id)
 }
 
@@ -188,7 +196,7 @@ mod tests {
         MountIdentity {
             // The probe stands in for the mount table, whose text is the native spelling.
             root: crate::volumes::os_mount_path(root).to_path_buf(),
-            volume_id: volume_id.to_string(),
+            volume_id: cmdr_fs::testing::test_volume_id(volume_id),
         }
     }
 

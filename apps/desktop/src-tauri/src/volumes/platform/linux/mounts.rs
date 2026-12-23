@@ -6,6 +6,7 @@
 use super::fs_type::{is_virtual_fs, supports_trash_for_mount};
 use super::ids::volume_id_for_mount;
 use super::{LocationCategory, LocationInfo, MountEntry};
+use cmdr_fs::volume::VolumeId;
 use cmdr_fs::volume::canonical_root::collapse_by_volume_id;
 use std::path::Path;
 
@@ -93,7 +94,7 @@ pub(super) fn is_private_to_another_user(mount: &MountEntry, this_user: u32) -> 
 /// reads the LIVE `/proc/mounts` and `/dev/disk/by-uuid`, which no `mounts`
 /// fixture can stand in for, so a test that needs two mounts to share an ID has
 /// to say so directly.
-fn get_mounted_volumes_with(mounts: &[MountEntry], volume_id: impl Fn(&str) -> String) -> Vec<LocationInfo> {
+fn get_mounted_volumes_with(mounts: &[MountEntry], volume_id: impl Fn(&str) -> VolumeId) -> Vec<LocationInfo> {
     let username = get_username();
 
     // Another account's own FUSE mount is no drive of this account's: no row, and

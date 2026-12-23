@@ -57,7 +57,7 @@ use crate::agent::chat::budget::MAX_TOOL_RESULT_TOKENS;
 use super::error_codes::{INTERNAL_ERROR, INVALID_PARAMS};
 use super::refusal_tokens::{self, RefusalToken};
 use crate::pluralize::pluralize;
-use crate::ui_state::pane_state::{PaneState, PaneStateStore};
+use crate::ui_state::pane_state::{PaneFileEntry, PaneState, PaneStateStore};
 
 /// Every conflict policy a transfer can be started or confirmed with, matching
 /// the radio buttons a person picks between.
@@ -204,6 +204,30 @@ pub(super) async fn flush_pane_state<R: Runtime>(app: &AppHandle<R>, pane: &str)
         .map(|_| ())
 }
 
+/// The one row called `name`, or `None`. Never `..` or a kind's trailing action row: neither is an
+/// item to act on. Search results come from many folders, so several rows can share a name, and the
+/// name alone can't say which file is meant: refused, with their paths.
+pub(super) fn row_named<'a>(state: &'a PaneState, name: &str) -> Result<Option<&'a PaneFileEntry>, ToolError> {
+    let mut rows = state
+        .files
+        .iter()
+        .filter(|f| f.name == name && !f.is_action() && f.name != "..");
+    let Some(first) = rows.next() else { return Ok(None) };
+    let mut paths = vec![first.path.as_str()];
+    paths.extend(rows.map(|f| f.path.as_str()).filter(|path| *path != first.path));
+    if paths.len() > 1 {
+        return Err(ToolError::refused(
+            refusal_tokens::AMBIGUOUS_NAME,
+            format!(
+                "{} rows are called '{name}', so nothing happened. Select the one you mean by its row number.",
+                paths.len()
+            ),
+        )
+        .fact("paths", json!(paths)));
+    }
+    Ok(Some(first))
+}
+
 /// Resolve the absolute paths a pane tool should act on: explicit `names` win,
 /// else the current selection, else the item under the cursor.
 ///
@@ -218,7 +242,7 @@ pub(super) fn resolve_pane_target_paths(state: &PaneState, names: Option<&[Strin
         let mut paths = Vec::with_capacity(names.len());
         let mut missing = Vec::new();
         for name in names {
-            match state.files.iter().find(|f| &f.name == name && !f.is_action()) {
+            match row_named(state, name)? {
                 Some(entry) => paths.push(entry.path.clone()),
                 None => missing.push(name.clone()),
             }

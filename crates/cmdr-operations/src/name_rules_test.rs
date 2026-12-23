@@ -5,10 +5,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use cmdr_fs::testing::TestDir;
-use cmdr_fs::validation::{HOST_PATH_LIMIT, LengthLimit, NameFormat, NameRules};
+use cmdr_fs::validation::{HOST_PATH_LIMIT, LengthLimit, NameFormat, NameRules, NameTier};
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, Volume};
 
-use super::name_rules_at;
+use super::{DestinationNames, HeldNames, name_rules_at};
 use crate::testing::TestOperations;
 
 fn register(engine: &TestOperations, id: &str, backend: BackendKind) {
@@ -101,5 +101,55 @@ async fn a_windows_local_disk_refuses_what_win32_refuses() {
         for name in ["a:b", "con", "con.txt", "dup.", "dup ", "x\\y", "tab\tname"] {
             assert!(validate_filename(name, rules).is_err(), "{name:?} passed at {probe:?}");
         }
+    }
+}
+
+/// Only a driver that lands a folder under another name with no error is held to the rules for
+/// one: ntfs3 keeps `dir.`, vfat and exfat make it `dir`.
+#[test]
+fn only_ntfs_answers_for_itself_about_a_refused_folder_name() {
+    use cmdr_fs::filesystem_kind::FilesystemKind;
+
+    for raw_type in ["ntfs3", "ntfs-3g", "fuse.ntfs-3g"] {
+        assert!(super::answers_for_a_refused_name(FilesystemKind::from_raw_type(
+            raw_type
+        )));
+    }
+    for raw_type in ["vfat", "exfat"] {
+        let kind = FilesystemKind::from_raw_type(raw_type);
+        assert!(!super::answers_for_a_refused_name(kind), "{raw_type}");
+    }
+}
+
+/// NTFS from Windows, as data: a name a source has lands as it is, one somebody chose for the
+/// item (typed in the copy dialog's box) is asked about, and only at the top, where it lands.
+#[test]
+fn a_chosen_name_is_held_to_the_rules_and_a_sources_own_is_not() {
+    let names = DestinationNames::default();
+    let ntfs = HeldNames {
+        rules: NameRules {
+            windows_characters: NameTier::Refuse,
+            reserved_names: NameTier::Refuse,
+            ..NameRules::windows_format()
+        },
+        keeps_names_win32_rewrites: true,
+        new_names: vec!["chosen.".into(), "nul".into()],
+    };
+    assert!(names.rules.set(ntfs).is_ok());
+    for (relative, refused) in [
+        ("notes.", None),
+        ("aux.txt", None),
+        ("work./sub ", None),
+        ("chosen.", Some("chosen.")),
+        ("chosen./in.txt", Some("chosen.")),
+        ("nul", Some("nul")),
+        ("work/chosen.", None),
+        ("a?b", Some("a?b")),
+    ] {
+        assert_eq!(
+            names.first_refused(Path::new(relative)),
+            refused.map(std::ffi::OsStr::new),
+            "{relative:?}"
+        );
     }
 }

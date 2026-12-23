@@ -228,14 +228,51 @@ const OBJECT_ALLOC_LIMIT: u64 = 2 * crate::tree::MAX_BLOB_BYTES;
 
 /// How every repository is opened: gix's defaults, plus [`OBJECT_ALLOC_LIMIT`] for a repo the
 /// user owns. ❌ Only `full`: a repo opened with reduced trust already gets gix's own 16 MiB
-/// cap, and an explicit limit would raise it.
-fn open_options(options: gix::open::Options, trust: gix::sec::Trust) -> gix::open::Options {
+/// cap, and an explicit limit would raise it. `system_config` replaces `/etc/gitconfig` as
+/// git's system-wide settings.
+pub(crate) fn open_options(
+    options: gix::open::Options,
+    trust: gix::sec::Trust,
+    system_config: Option<PathBuf>,
+) -> gix::open::Options {
+    let options = match system_config {
+        Some(path) => options.system_config_path(path),
+        None => options,
+    };
     match trust {
         gix::sec::Trust::Full => {
             options.config_overrides([format!("gitoxide.objects.allocLimit={OBJECT_ALLOC_LIMIT}")])
         }
         gix::sec::Trust::Reduced => options,
     }
+}
+
+/// Where a git that isn't the operating system's lives: Homebrew on Apple silicon, on Intel (and
+/// any git built from source), and on Linux.
+const GIT_PREFIXES: [&str; 3] = ["/opt/homebrew", "/usr/local", "/home/linuxbrew/.linuxbrew"];
+
+/// The system-wide settings of a git installed in its own prefix, which that git reads INSTEAD
+/// of `/etc/gitconfig` and `git config --system` writes. `None` leaves the choice to gix:
+/// without one, and when `GIT_CONFIG_SYSTEM` already names the file.
+///
+/// ❌ Never gix's `git_binary` permission, its own way to find this file: started from Finder,
+/// Cmdr's `PATH` leads to Apple's `/usr/bin/git`, gix runs it to ask, and on a Mac without the
+/// command line tools that pops up their installer.
+fn system_config() -> Option<PathBuf> {
+    if std::env::var_os("GIT_CONFIG_SYSTEM").is_some() {
+        return None;
+    }
+    system_config_in_a_prefix(&GIT_PREFIXES)
+}
+
+/// The settings file of the first of `prefixes` a git is installed in, if it has one.
+pub(crate) fn system_config_in_a_prefix(prefixes: &[impl AsRef<Path>]) -> Option<PathBuf> {
+    let prefix = prefixes
+        .iter()
+        .map(AsRef::as_ref)
+        .find(|prefix| prefix.join("bin").join("git").exists())?;
+    let config = prefix.join("etc").join("gitconfig");
+    config.is_file().then_some(config)
 }
 
 /// Whether `path` is on the disk the system or the user's home lives on, which can't go away
@@ -376,8 +413,10 @@ impl RepoCache {
             return Ok((handle, root));
         }
 
-        let opened = gix::ThreadSafeRepository::discover_opts(path, Default::default(), open_options)
-            .map_err(map_discover_err)?;
+        let opened = gix::ThreadSafeRepository::discover_opts(path, Default::default(), |options, trust| {
+            open_options(options, trust, system_config())
+        })
+        .map_err(map_discover_err)?;
         let mut repo = without_filter_drivers(opened)?;
         if !is_on_the_startup_disk(repo.refs.common_dir_resolved()) {
             // ❗ gix maps a packed-refs file over 32 KiB, and this one sits on a disk that

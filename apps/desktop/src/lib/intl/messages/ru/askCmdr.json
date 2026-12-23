@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "нет прав доступа на чтение",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "нужен пароль",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "поврежден",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "в формате, который Cmdr не может прочитать",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "слишком большой, чтобы заглянуть внутрь",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "слишком большой, чтобы распаковать",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "внутри нет совпадений",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "нет связи",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1433,6 +1461,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Оставлено как есть: {countText} объект, прежнее имя которого Cmdr не удалось вернуть.} few {Оставлено как есть: {countText} объекта, прежние имена которых Cmdr не удалось вернуть.} many {Оставлено как есть: {countText} объектов, прежние имена которых Cmdr не удалось вернуть.} other {Оставлено как есть: {countText} объекта, прежние имена которых Cmdr не удалось вернуть.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Оставлено как есть: {name}. Объект сейчас используется, возможно, другим приложением.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Оставлено как есть: {countText} объект, который сейчас используется, возможно, другим приложением.} few {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.} many {Оставлено как есть: {countText} объектов, которые сейчас используются, возможно, другим приложением.} other {Оставлено как есть: {countText} объекта, которые сейчас используются, возможно, другим приложением.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr не удалось отменить {countText} {count, plural, one {пакет} few {пакета} many {пакетов} other {пакета}}. Подробности в журнале операций.",
   "@askCmdr.renameUndo.refusedBatches": {

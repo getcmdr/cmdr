@@ -708,18 +708,23 @@ impl OperationManager {
     /// `false` if the op was Running/Paused/absent (the caller then routes
     /// through the existing `cancel_write_operation` intent path).
     pub(crate) fn cancel_if_queued(&self, operation_id: &OperationId) -> bool {
-        let (was_queued, claimed_preview) = {
+        let removed = {
             let mut inner = self.inner.lock_ignore_poison();
             match inner.records.get(operation_id) {
                 Some(rec) if rec.status == LifecycleStatus::Queued => {
-                    let claimed_preview = inner.records.remove(operation_id).and_then(|rec| rec.claimed_preview);
                     inner.order.retain(|id| id != operation_id);
-                    (true, claimed_preview)
+                    inner.records.remove(operation_id)
                 }
-                _ => (false, None),
+                _ => None,
             }
         };
-        if was_queued {
+        let was_queued = removed.is_some();
+        if let Some(rec) = removed {
+            // Outside the lock, and before anyone hears the op is gone: dropping a
+            // reversal's start gives back its claim on the operation it would have
+            // reversed, which waits for the journal (`rollback.rs::UnrunReversal`).
+            let claimed_preview = rec.claimed_preview;
+            drop(rec.deferred);
             // This path drops the record WITHOUT ever running its
             // `DeferredStart`, so nothing else will end the op's scan claim:
             // the walk would keep going for an operation that no longer exists

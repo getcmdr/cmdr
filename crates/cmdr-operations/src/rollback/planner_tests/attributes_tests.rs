@@ -53,6 +53,7 @@ fn changed(
         dest_identity: None,
         tags: None,
         attributes: Some(AttributesChange { before, after }),
+        source_mtime: None,
     }
 }
 
@@ -216,6 +217,7 @@ async fn a_row_without_its_values_is_never_acted_on() {
     rig.register("v", v.clone());
     let row = JournalItem {
         attributes: None,
+        source_mtime: None,
         ..file_changed(0, "/a.txt", 0o664, 0o644)
     };
     rig.seed(

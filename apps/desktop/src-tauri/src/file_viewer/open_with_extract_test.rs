@@ -1,17 +1,16 @@
 //! Tests for "Open with" on a file only a route serves (`open_with_extract`).
-#![cfg(unix)] // Windows: an archive entry joins natively (`x.zip\entry`), and the save-and-trash cells meet `Access is denied`, #1899
 
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use super::materialize::reap_orphan_temps;
-use super::open_with_copies::SweepPolicy;
+use super::open_with_copies::{SweepPolicy, remove_untouched};
 use super::open_with_extract::{
     OpenWithCopyLaunched, OpenWithCopyRefusal, OpenWithCopyRefused, OpenWithCopySource, OpenWithUnlock, RefusedCopy,
     is_open_with_temp_name, launch_paths_in, listing_path_in, reap_open_with_temps_with, sweep_open_with_copies_at,
 };
 use super::{ArchiveFailureKind, ViewerError};
+use crate::test_support::{ensure_scratch_root_volume, native_app_path, wait_until};
 use cmdr_fs::volume::LockedContainer;
 
 /// A password refusal on an archive: none tried yet, or `wrong_attempt`.
@@ -20,16 +19,6 @@ fn needs_password(wrong_attempt: bool) -> OpenWithCopyRefusal {
         container: LockedContainer::Archive,
         wrong_attempt,
     }
-}
-
-/// Registers a real local-FS "root" volume so the archive route finds a parent.
-fn ensure_root_volume() {
-    use crate::file_system::volume::manager::get_volume_manager;
-    use cmdr_local::LocalVolume;
-    get_volume_manager().register_if_absent(
-        "root",
-        Arc::new(LocalVolume::local_folder("Test root", "/", crate::volume_host::host())),
-    );
 }
 
 fn build_zip(path: &Path, entries: &[(&str, &[u8])]) {
@@ -46,10 +35,20 @@ fn build_zip(path: &Path, entries: &[(&str, &[u8])]) {
 
 const CAP: u64 = 1024 * 1024;
 
+/// Where this host's disk holds `path` (`/Users/…`), which nothing in these cells opens:
+/// under a drive on Windows, where a path with none is no app path.
+fn on_disk(path: &str) -> PathBuf {
+    PathBuf::from(if cfg!(windows) {
+        format!("C:{path}")
+    } else {
+        path.to_string()
+    })
+}
+
 #[test]
 fn an_ordinary_path_launches_as_it_is() {
     let dir = tempfile::tempdir().expect("open-with dir");
-    let plain = PathBuf::from("/Users/me/report.pdf");
+    let plain = on_disk("/Users/me/report.pdf");
     let got = launch_paths_in(std::slice::from_ref(&plain), dir.path(), CAP).expect("no extraction needed");
     assert_eq!(got, vec![plain]);
     assert_eq!(
@@ -61,7 +60,7 @@ fn an_ordinary_path_launches_as_it_is() {
 
 #[test]
 fn a_file_inside_an_archive_launches_as_a_fresh_read_only_copy() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("docs/report.pdf", b"%PDF-1.4 hello")]);
@@ -92,7 +91,7 @@ fn a_file_inside_an_archive_launches_as_a_fresh_read_only_copy() {
 
 #[test]
 fn every_launch_gets_its_own_copy() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("a.txt", b"one")]);
@@ -111,7 +110,7 @@ fn every_launch_gets_its_own_copy() {
 
 #[test]
 fn an_oversize_file_is_refused_before_anything_is_written() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("big.zip");
     build_zip(&zip, &[("big.bin", &[7u8; 4096])]);
@@ -140,7 +139,7 @@ fn an_oversize_file_is_refused_before_anything_is_written() {
 fn an_oversize_file_in_a_repo_snapshot_is_refused_as_coming_from_the_repo_history() {
     use cmdr_git::test_fixtures::{Fixture, cleanup, temp_dir};
 
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     crate::file_system::git::wiring::set_virtual_portal_enabled(true);
     let repo = temp_dir("open_with_extract", "oversize_snapshot");
     let mut fixture = Fixture::init(repo.clone());
@@ -163,7 +162,7 @@ fn an_oversize_file_in_a_repo_snapshot_is_refused_as_coming_from_the_repo_histor
 fn a_locked_archive_copies_out_once_its_password_is_in() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_aes_zip};
 
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("locked.zip");
     let content = b"%PDF-1.4 hush".to_vec();
@@ -182,7 +181,7 @@ fn a_locked_archive_copies_out_once_its_password_is_in() {
     let unlock = |password: &str| {
         tauri::async_runtime::block_on(crate::commands::file_system::unlock_container(
             "root".to_string(),
-            rows[0].to_string_lossy().into_owned(),
+            native_app_path(&rows[0]).wire().into_owned(),
             password.to_string(),
             false,
             uuid::Uuid::new_v4().to_string(),
@@ -210,7 +209,7 @@ fn a_locked_archive_copies_out_once_its_password_is_in() {
 fn a_file_in_a_locked_archive_is_refused_as_needing_its_password() {
     use cmdr_archive::test_fixtures::{CryptoFixtureFile, build_aes_zip};
 
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("locked.zip");
     let bytes = build_aes_zip(
@@ -270,6 +269,11 @@ fn every_other_pull_failure_lands_on_a_refusal_the_toast_can_word() {
             archive(ArchiveFailureKind::Unreadable),
             OpenWithCopyRefusal::ArchiveUnreadable,
         ),
+        // #2239: it may be fine, so it never reads as a damaged one.
+        (
+            archive(ArchiveFailureKind::TooLarge),
+            OpenWithCopyRefusal::ArchiveTooLarge,
+        ),
         (
             ViewerError::Io { message: "EIO".into() },
             OpenWithCopyRefusal::Unreadable,
@@ -288,7 +292,7 @@ fn every_other_pull_failure_lands_on_a_refusal_the_toast_can_word() {
 
 fn refused_in_bundle(reason: OpenWithCopyRefusal) -> RefusedCopy {
     RefusedCopy {
-        path: PathBuf::from("/Users/test_user_1/bundle.zip/docs/report.pdf"),
+        path: on_disk("/Users/test_user_1/bundle.zip/docs/report.pdf"),
         reason,
         source: OpenWithCopySource::Archive,
         parent_volume_id: "root".to_string(),
@@ -323,7 +327,12 @@ fn a_password_refusal_carries_its_retry() {
         Some(OpenWithUnlock {
             retry_id: "retry-1".to_string(),
             parent_volume_id: "root".to_string(),
-            path: "/Users/test_user_1/bundle.zip/docs/report.pdf".to_string(),
+            path: if cfg!(windows) {
+                "C:/Users/test_user_1/bundle.zip/docs/report.pdf"
+            } else {
+                "/Users/test_user_1/bundle.zip/docs/report.pdf"
+            }
+            .to_string(),
         })
     );
 }
@@ -362,7 +371,7 @@ fn each_reaper_takes_only_its_own_family() {
 #[test]
 fn a_file_inside_an_archive_lists_apps_against_a_real_stand_in_with_its_extension() {
     let dir = tempfile::tempdir().expect("open-with dir");
-    let inner = PathBuf::from("/Users/me/bundle.zip/photos/IMG_1.HEIC");
+    let inner = on_disk("/Users/me/bundle.zip/photos/IMG_1.HEIC");
 
     let stand_in = listing_path_in(&inner, dir.path());
 
@@ -382,21 +391,21 @@ fn a_file_inside_an_archive_lists_apps_against_a_real_stand_in_with_its_extensio
 #[test]
 fn an_ordinary_path_lists_apps_against_itself() {
     let dir = tempfile::tempdir().expect("open-with dir");
-    let plain = PathBuf::from("/Users/me/report.pdf");
+    let plain = on_disk("/Users/me/report.pdf");
     assert_eq!(listing_path_in(&plain, dir.path()), plain);
 }
 
 #[test]
 fn the_launched_notice_names_the_first_copy_and_counts_the_copies() {
     let rows = [
-        PathBuf::from("/Users/me/bundle.zip/a.pdf"),
-        PathBuf::from("/Users/me/plain.pdf"),
-        PathBuf::from("/Users/me/bundle.zip/b.pdf"),
+        on_disk("/Users/me/bundle.zip/a.pdf"),
+        on_disk("/Users/me/plain.pdf"),
+        on_disk("/Users/me/bundle.zip/b.pdf"),
     ];
     let launched = [
-        PathBuf::from("/data/.cmdr-open-with-1/a.pdf"),
+        on_disk("/data/.cmdr-open-with-1/a.pdf"),
         rows[1].clone(),
-        PathBuf::from("/data/.cmdr-open-with-2/b.pdf"),
+        on_disk("/data/.cmdr-open-with-2/b.pdf"),
     ];
 
     let notice = OpenWithCopyLaunched::new(&rows, &launched, "Preview".to_string()).expect("two rows were copies");
@@ -415,7 +424,7 @@ fn the_launched_notice_names_the_first_copy_and_counts_the_copies() {
 #[test]
 fn the_startup_reaper_removes_the_stand_ins_outright() {
     let dir = tempfile::tempdir().expect("open-with dir");
-    let stand_in = listing_path_in(Path::new("/Users/me/bundle.zip/a.pdf"), dir.path());
+    let stand_in = listing_path_in(&on_disk("/Users/me/bundle.zip/a.pdf"), dir.path());
     assert!(stand_in.is_file());
 
     reap_open_with_temps_with(dir.path(), std::time::SystemTime::now(), &|path: &Path| {
@@ -449,10 +458,42 @@ fn open_with_temps(dir: &Path) -> Vec<PathBuf> {
 
 /// An editor's atomic save: write beside the copy, then rename over it (vim `:w!`,
 /// BBEdit's safe save). The copy's folder stays writable, so this gets past `0o444`.
+/// Windows lets nothing replace a read-only file (`Access is denied`), so an app saving
+/// over one there takes the attribute off first, as vim's `:w!` does.
 fn save_over(copy: &Path, content: &[u8]) {
     let staged = copy.with_extension("saving");
     std::fs::write(&staged, content).expect("stage the save");
+    #[cfg(windows)]
+    clear_read_only(copy);
     std::fs::rename(&staged, copy).expect("land the save");
+}
+
+#[cfg(windows)]
+fn clear_read_only(file: &Path) {
+    let mut permissions = std::fs::metadata(file).expect("meta").permissions();
+    #[expect(
+        clippy::permissions_set_readonly_false,
+        reason = "Windows has one read-only bit, and clearing it is what an app saving over the file does"
+    )]
+    permissions.set_readonly(false);
+    std::fs::set_permissions(file, permissions).expect("clear the read-only attribute");
+}
+
+/// Returns once the disk stamps files later than `started`: it reads a coarser clock than
+/// `SystemTime::now` (Windows' ticks every ~15 ms), so a file made right after `started` can
+/// carry an earlier time.
+fn wait_for_the_disks_clock_to_pass(started: std::time::SystemTime) {
+    let dir = tempfile::tempdir().expect("probe dir");
+    let probe = dir.path().join("probe");
+    wait_until(
+        std::time::Duration::from_secs(2),
+        "the disk's clock to pass the start",
+        || {
+            std::fs::write(&probe, b"tick").expect("write the probe");
+            let stamped = std::fs::metadata(&probe).and_then(|meta| meta.modified());
+            stamped.expect("the probe's mtime") > started
+        },
+    );
 }
 
 /// One pull of `inner` from `zip` into `dir`: the copy the app got.
@@ -466,7 +507,7 @@ fn pull(zip: &Path, inner: &str, dir: &Path) -> PathBuf {
 /// own names, while an untouched copy is still removed.
 #[test]
 fn the_startup_reaper_moves_a_changed_copy_and_its_siblings_to_the_trash() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("notes.txt", b"as pulled"), ("other.txt", b"never touched")]);
@@ -496,7 +537,7 @@ fn the_startup_reaper_moves_a_changed_copy_and_its_siblings_to_the_trash() {
 /// content that exists nowhere else, so the folder counts as changed.
 #[test]
 fn a_new_file_beside_an_untouched_copy_is_kept_too() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("report.pdf", b"%PDF-1.4")]);
@@ -514,11 +555,85 @@ fn a_new_file_beside_an_untouched_copy_is_kept_too() {
     );
 }
 
+/// The Trash takes its time (an XPC round trip per item), and an app still showing last
+/// run's copy can save beside it meanwhile. That file came after the listing, so it's in
+/// no Trash, and it stays for the next launch.
+#[test]
+fn a_file_saved_while_the_reaper_trashes_its_folder_stays() {
+    ensure_scratch_root_volume();
+    let src = tempfile::tempdir().expect("src dir");
+    let zip = src.path().join("bundle.zip");
+    build_zip(&zip, &[("notes.txt", b"as pulled")]);
+    let dir = tempfile::tempdir().expect("open-with dir");
+    let edited = pull(&zip, "notes.txt", dir.path());
+    save_over(&edited, b"my edits");
+    let late = edited.with_file_name("notes copy.txt");
+    let trash = tempfile::tempdir().expect("trash");
+    let into_trash = into(trash.path());
+
+    reap_open_with_temps_with(dir.path(), std::time::SystemTime::now(), &|path: &Path| {
+        into_trash(path)?;
+        std::fs::write(&late, b"saved just now").map_err(|e| e.to_string())
+    });
+
+    assert!(trash.path().join("notes.txt").exists());
+    assert_eq!(std::fs::read(&late).expect("still there"), b"saved just now");
+
+    reap_open_with_temps_with(dir.path(), std::time::SystemTime::now(), &into(trash.path()));
+
+    assert!(trash.path().join("notes copy.txt").exists(), "the next launch keeps it");
+    assert!(open_with_temps(dir.path()).is_empty());
+}
+
+/// The same between the check that a copy is untouched and its removal: only the checked
+/// file goes, ❌ never whatever else its folder holds by then.
+#[test]
+fn removing_an_untouched_copy_leaves_a_file_saved_beside_it_since() {
+    ensure_scratch_root_volume();
+    let src = tempfile::tempdir().expect("src dir");
+    let zip = src.path().join("bundle.zip");
+    build_zip(&zip, &[("report.pdf", b"%PDF-1.4")]);
+    let dir = tempfile::tempdir().expect("open-with dir");
+    let copy = pull(&zip, "report.pdf", dir.path());
+    let late = copy.with_file_name("report-signed.pdf");
+    std::fs::write(&late, b"%PDF-1.4 signed").expect("save beside");
+
+    remove_untouched(copy.parent().expect("the launch folder"), "report.pdf").expect_err("the folder isn't empty");
+
+    assert_eq!(std::fs::read(&late).expect("still there"), b"%PDF-1.4 signed");
+}
+
+/// Windows refuses to remove a file an app holds without delete sharing. The copy keeps its
+/// record then, so it still counts as untouched and goes once the app lets go, where losing
+/// the record would send it to the Recycle Bin.
+#[cfg(windows)]
+#[test]
+fn a_copy_an_app_holds_open_stays_untouched_until_it_lets_go() {
+    use std::os::windows::fs::OpenOptionsExt as _;
+    const FILE_SHARE_READ: u32 = 1;
+
+    let dir = tempfile::tempdir().expect("open-with dir");
+    let (_src, copies) = pulls(1, dir.path());
+    let held = std::fs::File::options()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(&copies[0])
+        .expect("the app opens it");
+    let nothing_to_trash = |path: &Path| -> Result<(), String> { panic!("nobody changed {}", path.display()) };
+
+    reap_open_with_temps_with(dir.path(), std::time::SystemTime::now(), &nothing_to_trash);
+    assert!(copies[0].exists(), "held, so it stays");
+
+    drop(held);
+    reap_open_with_temps_with(dir.path(), std::time::SystemTime::now(), &nothing_to_trash);
+    assert!(open_with_temps(dir.path()).is_empty(), "gone once the app let go");
+}
+
 /// A Trash that can't take a kept file (a volume with none, a refusal) leaves it where
 /// it is for the next launch to try again: never a delete in its place.
 #[test]
 fn a_changed_copy_the_trash_refuses_stays_where_it_is() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("notes.txt", b"as pulled")]);
@@ -536,7 +651,7 @@ fn a_changed_copy_the_trash_refuses_stays_where_it_is() {
 /// made or touched after this process started is this session's, and stays.
 #[test]
 fn the_startup_reaper_leaves_a_copy_pulled_after_this_process_started_alone() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("old.txt", b"as pulled"), ("new.txt", b"as pulled")]);
@@ -544,6 +659,7 @@ fn the_startup_reaper_leaves_a_copy_pulled_after_this_process_started_alone() {
     let leftover = pull(&zip, "old.txt", dir.path());
     save_over(&leftover, b"last run's edits");
     let started = std::time::SystemTime::now();
+    wait_for_the_disks_clock_to_pass(started);
     let this_session = pull(&zip, "new.txt", dir.path());
     save_over(&this_session, b"edits in progress");
     let trash = tempfile::tempdir().expect("trash");
@@ -562,7 +678,7 @@ fn the_startup_reaper_leaves_a_copy_pulled_after_this_process_started_alone() {
 /// that preserves times) still lands a new file, so the copy counts as changed.
 #[test]
 fn a_same_size_save_that_keeps_the_mtime_still_counts_as_changed() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("notes.txt", b"as pulled")]);
@@ -589,7 +705,7 @@ fn a_same_size_save_that_keeps_the_mtime_still_counts_as_changed() {
 /// right away instead of waiting out the session.
 #[test]
 fn a_launch_whose_later_row_fails_leaves_no_copy_of_the_earlier_rows() {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     build_zip(&zip, &[("small.txt", b"fits"), ("big.bin", &[7u8; 4096])]);
@@ -606,7 +722,7 @@ const HOUR: std::time::Duration = std::time::Duration::from_secs(60 * 60);
 
 /// `count` untouched copies in `dir`, oldest first.
 fn pulls(count: usize, dir: &Path) -> (tempfile::TempDir, Vec<PathBuf>) {
-    ensure_root_volume();
+    ensure_scratch_root_volume();
     let src = tempfile::tempdir().expect("src dir");
     let zip = src.path().join("bundle.zip");
     let names: Vec<String> = (0..count).map(|i| format!("f{i}.txt")).collect();

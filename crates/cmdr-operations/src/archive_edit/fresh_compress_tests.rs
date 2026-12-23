@@ -113,6 +113,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
         entries: vec![PlannedEntry {
             name: "one.txt".to_string(),
             original: crate::testing::app_path_buf("/one.txt"),
+            look: None,
             source: PlannedSource::Bytes(b"one".to_vec()),
             size: 3,
             is_directory: false,
@@ -120,7 +121,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             unix_mode: None,
         }],
         source_bytes: 3,
-        skipped: 0,
+        left_out: LeftOut::default(),
         sidecars: true,
     };
     let destination: Arc<dyn Volume> = Arc::new(RefuseAfterProducerProgress {
@@ -138,6 +139,7 @@ async fn backend_refusal_unblocks_a_producer_parked_by_pause() {
             &CompressSettings::default(),
             progress,
             cancellation,
+            None,
         ),
     )
     .await;
@@ -787,6 +789,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
             .map(|name| PlannedEntry {
                 name: (*name).to_string(),
                 original: crate::testing::app_path_buf("/source"),
+                look: None,
                 source: PlannedSource::Bytes(Vec::new()),
                 size: 0,
                 is_directory: name.ends_with('/'),
@@ -795,7 +798,7 @@ fn plan_of(names: &[&str]) -> FreshPlan {
             })
             .collect(),
         source_bytes: 0,
-        skipped: 0,
+        left_out: LeftOut::default(),
         sidecars: true,
     }
 }
@@ -804,9 +807,13 @@ fn plan_of(names: &[&str]) -> FreshPlan {
 fn every_reader_quarantine_reason_is_refused_from_the_plan() {
     // Past the reader's 256-component limit (`MAX_COMPONENT_DEPTH`).
     let deep = vec!["d"; 300].join("/");
+    // One byte past what a zip's name field holds, which is the reader's path limit.
+    let long = "n".repeat(usize::from(u16::MAX) + 1);
+    assert!(check_entry_names(&plan_of(&[&long[1..]])).is_ok());
     for (name, reason) in [
         ("x/..\\y.txt", ArchiveNameRefusal::ParentTraversal),
         (deep.as_str(), ArchiveNameRefusal::TooDeep),
+        (long.as_str(), ArchiveNameRefusal::TooLong),
         ("\\.\\", ArchiveNameRefusal::Empty),
     ] {
         assert!(

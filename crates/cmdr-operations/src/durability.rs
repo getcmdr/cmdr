@@ -9,10 +9,10 @@
 //! syncs the written files still waiting and then barriers: every sync before
 //! the barrier is a plain `fsync`, so one barrier covers them all.
 
+use cmdr_fs::disk as fs;
 use cmdr_fs::durable::DeviceBarriers;
 use cmdr_fs::log_error::{ErrorLogText, ErrorText, LogError, write_plain};
 use std::collections::HashSet;
-use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

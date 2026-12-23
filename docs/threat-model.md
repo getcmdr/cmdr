@@ -213,9 +213,12 @@ risk.
     (`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "Listed names are untrusted").
   - **Typed error policy per backend**, so a server's error text never decides control flow (`AGENTS.md` § Hard rules).
 - **Residual risk**:
-  - **Plaintext is the user's call**: WebDAV and custom S3 endpoints accept `http://`, which sends WebDAV's Basic auth
-    in the clear. SMB encryption is used when the server or share asks, and not demanded otherwise; SMB 2.0.2 and 2.1
-    are still offered for old NAS boxes. On a hostile LAN this exposes credentials or file traffic. Medium.
+  - **Plaintext is the user's call**: WebDAV and custom S3 endpoints accept `http://`. Over it, WebDAV signs in with
+    Digest where the server offers one that works, so the password stays off the wire; a server without one gets Basic,
+    in the clear, and someone who can change the traffic can force that (`crates/cmdr-webdav/DETAILS.md` § "Both
+    offered"). The files are readable either way. SMB encryption is used when the server or share asks, and not demanded
+    otherwise; SMB 2.0.2 and 2.1 are still offered for old NAS boxes. On a hostile LAN this exposes credentials or file
+    traffic. Medium.
   - **A spoofed Bonjour answer** can impersonate a saved SMB server name and receive an NTLMv2 response that can be
     cracked offline. Medium likelihood on untrusted networks, impact bounded by password strength.
   - **No Kerberos**, so domain-joined shares use NTLMv2 with stored passwords.

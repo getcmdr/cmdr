@@ -21,8 +21,9 @@ use std::path::{Path, PathBuf};
 
 use cmdr_fs::file_identity::{FileId, Follow};
 
+use super::check_ended::CheckEnded;
 use super::event_sinks::OperationEventSink;
-use super::queued_sources::{kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
+use super::queued_sources::{announce_cancelled, kept_after_queue_local, kept_after_queue_on, local_source_is_gone};
 use super::state::WriteOperationState;
 use super::types::{SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent};
 use cmdr_fs::log_private::LogPrivate;
@@ -109,6 +110,20 @@ pub enum SourceUnread {
 }
 
 impl SourceFingerprint {
+    /// Whether the source it describes is a folder.
+    pub(crate) fn is_directory(&self) -> bool {
+        matches!(
+            self,
+            Self::Local {
+                content: LocalContent::Directory,
+                ..
+            } | Self::Remote {
+                content: RemoteContent::Directory,
+                ..
+            }
+        )
+    }
+
     /// Reads a local source's identity now. `None` when the path can't be
     /// stat'd at all, which every caller treats as a mismatch: an unreadable
     /// source is not the source anybody reviewed.
@@ -126,7 +141,7 @@ impl SourceFingerprint {
     /// [`SourceUnread::Gone`] when nothing is at the path, else
     /// [`SourceUnread::Unreadable`]. Typed by the errno's kind, ❌ never its text.
     pub fn read_local(path: &Path) -> Result<Self, SourceUnread> {
-        let metadata = std::fs::symlink_metadata(path).map_err(|e| match e.kind() {
+        let metadata = cmdr_fs::disk::symlink_metadata(path).map_err(|e| match e.kind() {
             std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory => SourceUnread::Gone,
             _ => SourceUnread::Unreadable,
         })?;
@@ -448,9 +463,9 @@ impl ExpectedSources {
     }
 }
 
-/// The sources a local operation may still touch, or `None` when it has nothing
+/// The sources a local operation may still touch, or how it ended when it has nothing
 /// left to do or was cancelled — in which case the terminal event has already
-/// gone out and the caller returns `Ok(())` without touching the filesystem.
+/// gone out and the caller returns [`CheckEnded::outcome`] without touching the filesystem.
 ///
 /// An operation with no binding is held to nothing but the queue check
 /// (`queued_sources.rs`): one that waited behind another operation asks the
@@ -465,13 +480,13 @@ pub fn retain_bound_sources(
     state: &WriteOperationState,
     expected: Option<&ExpectedSources>,
     sources: Vec<PathBuf>,
-) -> Option<Vec<PathBuf>> {
+) -> Result<Vec<PathBuf>, CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
-        return Some(select(&sources, &kept));
+        return Ok(select(&sources, &kept));
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
-    finish_or_keep(events, operation_id, operation_type, sources, kept)
+    finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
 /// [`retain_bound_sources`] for a route that runs through a `Volume`, its sources held as
@@ -489,17 +504,13 @@ pub(crate) async fn retain_bound_sources_on(
     state: &WriteOperationState,
     expected: Option<&ExpectedSources>,
     sources: Vec<AppPathBuf>,
-) -> Option<Vec<AppPathBuf>> {
+) -> Result<Vec<AppPathBuf>, CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_on(volume, events, operation_id, operation_type, state, &sources).await?;
-        return Some(select(&sources, &kept));
+        return Ok(select(&sources, &kept));
     };
     let kept = expected.kept_positions_on(volume, events, operation_id, &sources).await;
-    if kept.is_empty() {
-        announce_empty_batch(events, operation_id, operation_type, sources.len());
-        return None;
-    }
-    Some(select(&sources, &kept))
+    finish_or_keep(events, operation_id, operation_type, state, sources, kept)
 }
 
 /// [`retain_bound_sources`] for a verb that carries a second list indexed against
@@ -514,15 +525,15 @@ pub(crate) fn retain_bound_sources_with_sizes(
     expected: Option<&ExpectedSources>,
     sources: Vec<PathBuf>,
     item_sizes: Option<Vec<u64>>,
-) -> Option<(Vec<PathBuf>, Option<Vec<u64>>)> {
+) -> Result<(Vec<PathBuf>, Option<Vec<u64>>), CheckEnded> {
     let Some(expected) = expected else {
         let kept = kept_after_queue_local(events, operation_id, operation_type, state, &sources)?;
-        return Some((select(&sources, &kept), item_sizes.map(|sizes| select(&sizes, &kept))));
+        return Ok((select(&sources, &kept), item_sizes.map(|sizes| select(&sizes, &kept))));
     };
     let kept = expected.kept_positions_local(events, operation_id, &sources);
     let item_sizes = item_sizes.map(|sizes| select(&sizes, &kept));
-    let sources = finish_or_keep(events, operation_id, operation_type, sources, kept)?;
-    Some((sources, item_sizes))
+    let sources = finish_or_keep(events, operation_id, operation_type, state, sources, kept)?;
+    Ok((sources, item_sizes))
 }
 
 /// The items at `positions`, in that order.
@@ -533,18 +544,25 @@ fn select<T: Clone>(items: &[T], positions: &[usize]) -> Vec<T> {
         .collect()
 }
 
-fn finish_or_keep(
+/// The sources at `kept`, or how it ended once an emptied operation has said how it ended.
+fn finish_or_keep<T: Clone>(
     events: &dyn OperationEventSink,
     operation_id: &str,
     operation_type: WriteOperationType,
-    sources: Vec<PathBuf>,
+    state: &WriteOperationState,
+    sources: Vec<T>,
     kept: Vec<usize>,
-) -> Option<Vec<PathBuf>> {
+) -> Result<Vec<T>, CheckEnded> {
     if kept.is_empty() {
+        // One with sources left meets the cancel in its engine, before it touches any.
+        if state.intent().is_cancelled() {
+            announce_cancelled(events, operation_id, operation_type);
+            return Err(CheckEnded::Cancelled);
+        }
         announce_empty_batch(events, operation_id, operation_type, sources.len());
-        return None;
+        return Err(CheckEnded::NothingLeft);
     }
-    Some(select(&sources, &kept))
+    Ok(select(&sources, &kept))
 }
 
 fn announce_skip(events: &dyn OperationEventSink, operation_id: &str, source: &Path, source_removed: bool) {

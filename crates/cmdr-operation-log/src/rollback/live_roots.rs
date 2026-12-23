@@ -146,6 +146,7 @@ mod tests {
             dest_path: Some(dest.to_owned()),
             size: Some(3),
             mtime: Some(7),
+            source_mtime: None,
             overwrote: false,
             outcome: ItemOutcome::Done,
             rollback_skip_reason: None,

@@ -97,7 +97,7 @@ impl Share {
         ensure_clean(&volume, &top).await;
         let share = Self {
             volume,
-            volume_id,
+            volume_id: volume_id.into_unswept(),
             mount_root,
             top,
         };

@@ -205,7 +205,9 @@ groups the sources by parent folder and resolves each parent ONCE; a crowded gro
 pick) lists the folder in one query, a sparse one looks each name up. Folders then read `dir_stats` in batches, files
 their `logical_size`. Why per parent: ⌘A on 200,000 siblings paid ~10 reads each before the scan preview could walk
 (#1951); `siblings_cost_per_parent_not_per_source` counts the statements. Uses the same `ReadPool` as enrichment for
-lock-free reads. Used by `scan_preview.rs` and `scan.rs` in `crates/cmdr-operations/src/`.
+lock-free reads. Sources come as the machine names them, so `root_mount_root` comes off each first (`C:/` on Windows;
+nothing elsewhere), and one on another drive makes the answer `None`. Used by `scan_preview.rs` and `scan.rs` in
+`crates/cmdr-operations/src/`.
 
 **It returns `None` if ANY source isn't covered by the index** — no pool, no entry, no `dir_stats`, no `logical_size`,
 OR (via `per_source_contribution`) a directory whose subtree is incomplete (`min_subtree_epoch == 0`). A partial or

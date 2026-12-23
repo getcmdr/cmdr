@@ -23,6 +23,7 @@
     {#if view.open}
         <SearchDialog
             onNavigate={() => {}}
+            onOpenFolder={() => {}}
             onClose={() => {
                 view.open = false
             }}

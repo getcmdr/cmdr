@@ -1,10 +1,14 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll, vi } from 'vitest'
 import { raiseCancelRollbackToast, readCancelRollback } from './cancel-rollback-toast'
+import { whenOperationSettled } from '../settled-operations'
+import { getOperationLogDetail } from '#lib/tauri-commands/index.js'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
 import { addToast } from '#lib/ui/toast/index.js'
-import type { CancelRollback, SkipBreakdown, SkipReason, StagedLeftovers } from '#lib/ipc/bindings.js'
+import type { CancelRollback, RollbackState, SkipBreakdown, SkipReason, StagedLeftovers } from '#lib/ipc/bindings.js'
 
 vi.mock('#lib/ui/toast/index.js', () => ({ addToast: vi.fn() }))
+vi.mock('../settled-operations', () => ({ whenOperationSettled: vi.fn() }))
+vi.mock('#lib/tauri-commands/index.js', () => ({ getOperationLogDetail: vi.fn() }))
 
 // The readout resolves its wording through `t()` (catalog + ICU), which reads the
 // active locale. Pin en-US so these are golden assertions on the shipped English.
@@ -125,6 +129,18 @@ describe('readCancelRollback', () => {
       })
     })
 
+    it.each<SkipReason>(['inUse', 'locked', 'failed'])(
+      'doesn’t put it down to Cmdr being unsure when an item was refused (%s)',
+      (reason) => {
+        // Regression: a file another app held was introduced as one Cmdr wasn't sure about.
+        const readout = readCancelRollback(
+          rollback({ outcome: 'partiallyRolledBack', reversed: 9, skips: [skip('drift', 1), skip(reason, 1)] }),
+          'copy',
+        )
+        expect(readout?.leftBehind).toBe('These stayed where they are:')
+      },
+    )
+
     it('never claims completeness the way the clean wording does', () => {
       // "the 9 items Cmdr had written" would say the destination is clear.
       const readout = readCancelRollback(
@@ -206,6 +222,20 @@ describe('readCancelRollback', () => {
       expect(refused?.reasons).toContain('Couldn’t undo report.pdf. Its drive may be disconnected or read-only.')
     })
 
+    it('says an item in use is in use, and never blames the drive', () => {
+      const one = readCancelRollback(
+        rollback({ outcome: 'partiallyRolledBack', reversed: 10, skips: [skip('inUse', 1, 'café.jpg')] }),
+        'copy',
+      )
+      expect(one?.reasons).toEqual(['Left café.jpg where it is: it’s in use, maybe by another app.'])
+      expect(one?.level).toBe('warn')
+      const several = readCancelRollback(
+        rollback({ outcome: 'partiallyRolledBack', reversed: 10, skips: [skip('inUse', 1234)] }),
+        'copy',
+      )
+      expect(several?.reasons).toEqual(['Left 1,234 items where they are: they’re in use, maybe by another app.'])
+    })
+
     it('never uses the words error or failed in front of a person', () => {
       const readout = readCancelRollback(
         rollback({ outcome: 'partiallyRolledBack', reversed: 1, skips: [skip('failed', 7)] }),
@@ -242,6 +272,8 @@ describe('readCancelRollback', () => {
         'restoreTargetOccupied',
         'dirNotEmpty',
         'failed',
+        'locked',
+        'inUse',
       ]
       for (const reason of reasons) {
         const readout = readCancelRollback(
@@ -530,7 +562,12 @@ describe('raiseCancelRollbackToast', () => {
   })
 
   function timeoutOf(partial: Partial<CancelRollback>): number | undefined {
-    raiseCancelRollbackToast(rollback(partial), 'copy')
+    raiseCancelRollbackToast({
+      operationId: 'op-1',
+      operationType: 'copy',
+      filesProcessed: 0,
+      rollback: rollback(partial),
+    })
     return vi.mocked(addToast).mock.calls[0]?.[1]?.timeoutMs
   }
 
@@ -548,5 +585,67 @@ describe('raiseCancelRollbackToast', () => {
       { fate: 'refused', count: 1, exampleName: 'a.cmdr-tmp-1', volumeName: 'Testnas' },
     ]
     expect(timeoutOf({ outcome: 'rolledBack', reversed: 3, stagedLeftovers })).toBe(12000)
+  })
+})
+
+describe('the way to try again', () => {
+  const HINT = 'To try again later, roll back this operation from the operation log.'
+
+  beforeEach(() => {
+    vi.mocked(addToast).mockClear()
+    vi.mocked(whenOperationSettled).mockReset().mockResolvedValue(true)
+    vi.mocked(getOperationLogDetail).mockReset()
+    logSays('rollbackable')
+  })
+
+  function logSays(rollbackState: RollbackState): void {
+    vi.mocked(getOperationLogDetail).mockResolvedValue({ operation: { rollbackState } } as never)
+  }
+
+  /** The line the raised toast ends up showing. */
+  function hintFor(...reasons: SkipReason[]): Promise<string | null> {
+    raiseCancelRollbackToast({
+      operationId: 'op-1',
+      operationType: 'copy',
+      filesProcessed: 0,
+      rollback: rollback({
+        outcome: 'partiallyRolledBack',
+        reversed: 1,
+        skips: reasons.map((reason) => skip(reason, 1)),
+      }),
+    })
+    const props = vi.mocked(addToast).mock.calls[0]?.[1]?.props as { tryAgain: Promise<string | null> }
+    return props.tryAgain
+  }
+
+  it.each<SkipReason>(['inUse', 'failed'])('is offered for what may pass (%s)', async (reason) => {
+    expect(await hintFor(reason)).toBe(HINT)
+  })
+
+  it('isn’t offered when another try would end the same way', async () => {
+    expect(await hintFor('drift', 'locked', 'dirNotEmpty')).toBeNull()
+    expect(getOperationLogDetail).not.toHaveBeenCalled()
+  })
+
+  it('isn’t offered when the log can’t roll the operation back, as after an overwrite', async () => {
+    logSays('notRollbackable')
+    expect(await hintFor('inUse')).toBeNull()
+  })
+
+  it('isn’t offered when nothing recorded the operation', async () => {
+    vi.mocked(getOperationLogDetail).mockResolvedValue(null)
+    expect(await hintFor('inUse')).toBeNull()
+  })
+
+  it('isn’t offered when the log can’t be read', async () => {
+    vi.mocked(getOperationLogDetail).mockRejectedValue(new Error('no log'))
+    expect(await hintFor('inUse')).toBeNull()
+  })
+
+  it('reads the log only once the operation has settled', async () => {
+    // Until then the row still says the operation runs.
+    vi.mocked(whenOperationSettled).mockResolvedValue(false)
+    expect(await hintFor('inUse')).toBeNull()
+    expect(getOperationLogDetail).not.toHaveBeenCalled()
   })
 })

@@ -4,6 +4,9 @@
 //! `LengthRequired` with nothing left at the target, and the same file sent
 //! with its length has to land. What the real servers answer:
 //! `integration_test.rs` and `nextcloud_test.rs`.
+//!
+//! ❗ The sources here are tiny, so the read-ahead that would find out their
+//! length (`read_ahead_test.rs`) is off.
 
 use std::collections::VecDeque;
 use std::ops::ControlFlow;
@@ -26,7 +29,7 @@ use super::unknown_length::LengthNeeded;
 use crate::errors::{Attempted, map_bare_status};
 
 /// One thing a [`Scripted`] source does when asked for a piece.
-enum Step {
+pub(super) enum Step {
     Piece(Vec<u8>),
     /// Waits until the server has received some of the body.
     UntilSomeArrived(Arc<FakeDav>),
@@ -35,6 +38,8 @@ enum Step {
     /// Waits until the server has answered an upload, ❗ waking nobody: it goes
     /// on when the client next asks, which is as it reads that answer.
     OnceAnswered(Arc<FakeDav>),
+    /// Does this, then goes on to the next step.
+    Do(Box<dyn FnOnce() + Send>),
     Fail,
     Hang,
 }
@@ -45,7 +50,7 @@ struct Scripted {
     read: u64,
 }
 
-fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> {
+pub(super) fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> {
     Box::new(Scripted {
         steps: steps.into_iter().collect(),
         read: 0,
@@ -53,7 +58,7 @@ fn scripted(steps: impl IntoIterator<Item = Step>) -> Box<dyn VolumeReadStream> 
 }
 
 /// `bytes` in pieces of `len`, the last one shorter.
-fn pieces(bytes: &[u8], len: usize) -> Box<dyn VolumeReadStream> {
+pub(super) fn pieces(bytes: &[u8], len: usize) -> Box<dyn VolumeReadStream> {
     scripted(bytes.chunks(len).map(|piece| Step::Piece(piece.to_vec())))
 }
 
@@ -87,6 +92,7 @@ impl VolumeReadStream for Scripted {
                         })
                         .await;
                     }
+                    Step::Do(act) => act(),
                     Step::Fail => return Some(Err(the_sources_own_fault())),
                     Step::Hang => std::future::pending::<()>().await,
                 }
@@ -107,11 +113,11 @@ impl VolumeReadStream for Scripted {
     }
 }
 
-fn pattern(len: usize) -> Vec<u8> {
+pub(super) fn pattern(len: usize) -> Vec<u8> {
     (0..len).map(|i| (i % 251) as u8).collect()
 }
 
-async fn write(
+pub(super) async fn write(
     volume: &WebdavVolume,
     path: &AppPath,
     length: StreamLength,
@@ -130,6 +136,7 @@ const TARGET: &str = "/dav/tree/notes.txt";
 async fn on_the_tree() -> (Arc<FakeDav>, WebdavVolume, cmdr_fs::app_path::AppPathBuf) {
     let server = Arc::new(FakeDav::start().await);
     let (volume, _) = server.connected().await;
+    volume.set_upload_read_ahead(0);
     let path = at(&volume, "tree/notes.txt");
     (server, volume, path)
 }
@@ -677,7 +684,11 @@ async fn a_shortened_create_new_leaves_neither_the_name_nor_its_temp() {
 
     assert!(matches!(failed, Err(VolumeError::LengthRequired(_))), "{failed:?}");
     assert_eq!(server.nodes(), Vec::<String>::new());
-    assert_eq!(server.requests("MOVE"), 0);
+    assert_eq!(
+        server.requests("MOVE"),
+        1,
+        "the question about `Overwrite` alone (`new_file.rs`)"
+    );
 }
 
 /// What one connection showed isn't held against the next: a reconnect asks
@@ -717,6 +728,7 @@ async fn on_a_nextcloud() -> (Arc<FakeDav>, WebdavVolume, cmdr_fs::app_path::App
     let volume = server.connected_as_nextcloud().await;
     assert!(volume.takes_chunked_uploads().await);
     volume.set_upload_chunk_size(CHUNK as u64);
+    volume.set_upload_read_ahead(0);
     let path = at(&volume, "notes.txt");
     (server, volume, path)
 }
@@ -804,12 +816,14 @@ async fn a_nextcloud_behind_a_proxy_that_needs_lengths_is_found_out() {
 /// takes each empty chunk, and refuses only to put them together (500, over S3's
 /// `EntityTooSmall`; watched on `nextcloud:35.0.3-apache` with VersityGW,
 /// 2026-12-22). That refusal is about the length like a chunk's own, so the file
-/// goes again with it, and lands.
+/// goes again with it, and lands. (It lists no lengths here, or the look at the
+/// first chunk would have ended it.)
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_nextcloud_that_cant_assemble_chunks_without_lengths_is_found_out() {
     let (server, volume, path) = on_a_nextcloud().await;
     server.lengthless_puts(LengthlessPuts::Keeps(0));
     server.refuse_to_assemble_empty_chunks("500 Internal Server Error");
+    server.listings(Listings::WithoutLengths);
     let bytes = pattern(2 * CHUNK + 5);
 
     let failed = write(&volume, &path, StreamLength::Unknown, pieces(&bytes, 333)).await;
@@ -844,6 +858,160 @@ async fn a_nextcloud_that_wont_start_a_chunked_upload_gets_a_small_file_with_its
     let length = StreamLength::Known(bytes.len() as u64);
     write(&volume, &path, length, pieces(&bytes, 333)).await.expect("lands");
     assert_eq!(server.stored(NEXTCLOUD_TARGET), Some(bytes));
+}
+
+/// ❗ The first chunk is looked at as soon as it's up, so a hand-off that loses
+/// contents costs one chunk and ❌ not the whole file: no second one goes out, the
+/// collection is gone, and the file is asked for with its length. Whichever way
+/// the server names a chunk in its collection.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_first_chunk_that_arrived_empty_or_short_ends_the_upload_there() {
+    for listings in [Listings::Whole, Listings::NumberedParts] {
+        for kept in [0, CHUNK - 1] {
+            let what = format!("{listings:?}, keeps {kept}");
+            let (server, volume, path) = on_a_nextcloud().await;
+            server.listings(listings);
+            server.lengthless_puts(LengthlessPuts::Keeps(kept));
+
+            let failed = write(&volume, &path, StreamLength::Unknown, pieces(&pattern(3 * CHUNK), 333)).await;
+
+            assert!(
+                matches!(failed, Err(VolumeError::LengthRequired(_))),
+                "{what}: {failed:?}"
+            );
+            assert_eq!(server.uploads().len(), 1, "{what}: no second chunk");
+            assert_eq!(server.requests("MOVE"), 0, "{what}");
+            assert_nothing_left(&server);
+            assert!(!volume.supports_unknown_length_writes(), "{what}: it settles it");
+        }
+    }
+}
+
+/// A whole first chunk costs one question however many follow, and a file of one
+/// chunk costs none: the only other question is the one at the end.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_first_chunk_is_asked_about_once_and_only_when_a_second_follows() {
+    for listings in [Listings::Whole, Listings::NumberedParts] {
+        for (len, questions) in [(CHUNK, 1), (CHUNK + 1, 2), (4 * CHUNK, 2)] {
+            let (server, volume, path) = on_a_nextcloud().await;
+            server.listings(listings);
+            let asked_before = server.requests("PROPFIND");
+            let bytes = pattern(len);
+
+            write(&volume, &path, StreamLength::Unknown, pieces(&bytes, 333))
+                .await
+                .unwrap_or_else(|e| panic!("{listings:?}, length {len}: {e:?}"));
+
+            assert_eq!(
+                server.stored(NEXTCLOUD_TARGET),
+                Some(bytes),
+                "{listings:?}, length {len}"
+            );
+            assert_eq!(
+                server.requests("PROPFIND") - asked_before,
+                questions,
+                "{listings:?}, length {len}"
+            );
+        }
+    }
+}
+
+/// A file of known length is cut up without a question.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn chunks_of_a_known_length_are_never_asked_about() {
+    let (server, volume, path) = on_a_nextcloud().await;
+    let bytes = pattern(3 * CHUNK);
+    let asked_before = server.requests("PROPFIND");
+    let length = StreamLength::Known(bytes.len() as u64);
+
+    write(&volume, &path, length, pieces(&bytes, 333)).await.expect("lands");
+
+    assert_eq!(server.stored(NEXTCLOUD_TARGET), Some(bytes));
+    assert_eq!(server.requests("PROPFIND"), asked_before);
+}
+
+/// No length to read isn't a verdict: the upload carries on, and the look at the
+/// whole file decides.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_first_chunk_nothing_can_be_read_about_carries_on() {
+    for listings in [
+        Listings::WithoutLengths,
+        Listings::Refused("404 Not Found"),
+        Listings::Refused("500 Internal Server Error"),
+        Listings::Dropped,
+    ] {
+        let (server, volume, path) = on_a_nextcloud().await;
+        server.listings(listings);
+        let bytes = pattern(2 * CHUNK + 5);
+        // The server lists as it should again by the time the file is assembled.
+        let source = {
+            let server = Arc::clone(&server);
+            scripted([
+                Step::Piece(bytes[..CHUNK].to_vec()),
+                Step::Piece(bytes[CHUNK..2 * CHUNK].to_vec()),
+                Step::Do(Box::new(move || server.listings(Listings::Whole))),
+                Step::Piece(bytes[2 * CHUNK..].to_vec()),
+            ])
+        };
+
+        write(&volume, &path, StreamLength::Unknown, source)
+            .await
+            .unwrap_or_else(|e| panic!("{listings:?}: {e:?}"));
+
+        assert_eq!(server.stored(NEXTCLOUD_TARGET), Some(bytes), "{listings:?}");
+        assert!(volume.supports_unknown_length_writes(), "{listings:?}");
+    }
+}
+
+/// ❗ A whole first chunk vouches for itself alone: a later one cut short is still
+/// caught by the length of the assembled file.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_later_chunk_cut_short_is_caught_at_the_end() {
+    let (server, volume, path) = on_a_nextcloud().await;
+    let source = {
+        let server = Arc::clone(&server);
+        scripted([
+            Step::Piece(pattern(CHUNK)),
+            // Asked for once the first chunk is up.
+            Step::Do(Box::new(move || server.lengthless_puts(LengthlessPuts::Keeps(10)))),
+            Step::Piece(pattern(CHUNK)),
+        ])
+    };
+
+    let failed = write(&volume, &path, StreamLength::Unknown, source).await;
+
+    assert!(matches!(failed, Err(VolumeError::LengthRequired(_))), "{failed:?}");
+    assert_eq!(server.requests("MOVE"), 1, "it got as far as assembling");
+    assert_nothing_left(&server);
+}
+
+/// A Cancel while the server keeps the first chunk's length to itself is heard,
+/// though no body is on its way to carry it.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cancel_over_the_first_chunks_length_leaves_nothing() {
+    let (server, volume, path) = on_a_nextcloud().await;
+    server.listings(Listings::Held);
+    let asked_before = server.requests("PROPFIND");
+
+    let cancelled = volume
+        .write_from_stream(
+            &path,
+            WriteMode::CreateOrReplace,
+            StreamLength::Unknown,
+            pieces(&pattern(2 * CHUNK), 333),
+            &|_| {
+                if server.requests("PROPFIND") > asked_before {
+                    ControlFlow::Break(())
+                } else {
+                    ControlFlow::Continue(())
+                }
+            },
+        )
+        .await;
+
+    assert!(matches!(cancelled, Err(VolumeError::Cancelled(_))), "{cancelled:?}");
+    assert_eq!(server.uploads().len(), 1, "no second chunk");
+    assert_nothing_left(&server);
 }
 
 /// A chunk refused while the source keeps its next piece waiting ends the

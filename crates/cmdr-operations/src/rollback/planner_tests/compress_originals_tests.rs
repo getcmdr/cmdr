@@ -11,6 +11,8 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::test_support::*;
+use crate::WriteOperationPhase::{self, CheckingOriginals, RollingBack};
+use crate::rollback::Reversal;
 use cmdr_fs::app_path::AppPath;
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::volume::{BackendKind, InMemoryVolume, ListingProgress, Volume, VolumeError};
@@ -426,13 +428,20 @@ async fn a_stop_during_the_check_keeps_the_archive_and_records_nothing() {
     assert_eq!(stats.load(Ordering::SeqCst), 1, "the stop lands between two originals");
     assert_eq!(read(&disk, ARCHIVE).await, b"ZIPBYTES");
     assert_eq!(rig.read_items("op")[0].rollback_skip_reason, None);
+    assert_eq!(
+        counts(&reversal),
+        [(RollingBack, 0, 1), (CheckingOriginals, 0, 2)],
+        "the last word is the check: no delete ever started"
+    );
 }
 
-/// A runner paused exactly once, right after the check's first stat. Parking runs the
+/// A runner paused exactly once, right after the check's stat number `paused_at`. Parking runs the
 /// clock forward: the archive is still there, and the person deletes `deletes`.
 struct PausedMidCheck<'a> {
     inner: &'a dyn RollbackRunner,
     asked: AtomicUsize,
+    /// Which ask of `is_paused`, one after each stat, is told yes.
+    paused_at: usize,
     parks: AtomicUsize,
     disk: Arc<InMemoryVolume>,
     card: Arc<InMemoryVolume>,
@@ -449,7 +458,7 @@ impl RollbackRunner for PausedMidCheck<'_> {
     }
 
     fn is_paused(&self) -> bool {
-        self.asked.fetch_add(1, Ordering::SeqCst) == 0
+        self.asked.fetch_add(1, Ordering::SeqCst) == self.paused_at
     }
 
     fn wait_while_paused(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
@@ -466,7 +475,9 @@ impl RollbackRunner for PausedMidCheck<'_> {
         })
     }
 
-    fn report_progress(&self, _progress: RollbackProgress<'_>) {}
+    fn report_progress(&self, progress: RollbackProgress<'_>) {
+        self.inner.report_progress(progress);
+    }
 }
 
 /// A pause pressed during the check parks there, and the resumed check starts over: an
@@ -482,6 +493,7 @@ async fn a_pause_during_the_check_starts_it_over() {
         let runner = PausedMidCheck {
             inner: reversal.runner(),
             asked: AtomicUsize::new(0),
+            paused_at: 0,
             parks: AtomicUsize::new(0),
             disk: Arc::clone(&disk),
             card,
@@ -506,6 +518,120 @@ async fn a_pause_during_the_check_starts_it_over() {
             assert!(!exists(&disk, ARCHIVE).await);
         }
     }
+}
+
+/// Every frame `reversal` sent, as (phase, done, total).
+fn counts(reversal: &Reversal) -> Vec<(WriteOperationPhase, usize, usize)> {
+    let frames = reversal.frames();
+    assert!(
+        frames
+            .iter()
+            .filter(|frame| frame.phase == CheckingOriginals)
+            .all(|frame| (frame.bytes_done, frame.bytes_total) == (0, 0)),
+        "a check moves no bytes"
+    );
+    frames
+        .iter()
+        .map(|frame| (frame.phase, frame.files_done, frame.files_total))
+        .collect()
+}
+
+/// On a slow server the check is most of the undo, so it's a step of its own that counts the
+/// originals. The delete then shows as ever, one archive, ❌ never the originals added to it:
+/// the dialog would title that "Deleting the 3 files it created".
+#[tokio::test]
+async fn the_check_counts_the_originals_as_a_step_of_its_own() {
+    let (rig, disk) = compressed().await;
+    rig.register("card", card().await);
+    rig.record_packed("op", both());
+    let reversal = rig.reversal("counts-the-check");
+
+    let report = rig.rollback_driven_by("op", "inv-1", &reversal).await;
+
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    assert!(!exists(&disk, ARCHIVE).await);
+    assert_eq!(
+        counts(&reversal),
+        [
+            (RollingBack, 0, 1),
+            (CheckingOriginals, 0, 2),
+            (CheckingOriginals, 1, 2),
+            (CheckingOriginals, 2, 2),
+            (RollingBack, 0, 1),
+            (RollingBack, 1, 1),
+        ]
+    );
+    let names: Vec<_> = reversal
+        .frames()
+        .iter()
+        .map(|frame| frame.current_file.clone())
+        .collect();
+    assert_eq!(
+        names[1..4],
+        [Some("a.jpg".to_string()), Some("b.jpg".to_string()), None],
+        "each frame names the original it's looking at"
+    );
+}
+
+/// The count stops where the check did, and the undo ends as any other that kept its item.
+#[tokio::test]
+async fn a_check_that_refuses_partway_stops_counting_there() {
+    let (rig, disk) = compressed().await;
+    let card = card().await;
+    card.delete(app("/DCIM/b.jpg")).await.expect("the person deletes it");
+    rig.register("card", card);
+    rig.record_packed("op", both());
+    let reversal = rig.reversal("refuses-partway");
+
+    let report = rig.rollback_driven_by("op", "inv-1", &reversal).await;
+
+    assert_kept(&disk, &report, SkipReason::OriginalGone).await;
+    assert_eq!(
+        counts(&reversal),
+        [
+            (RollingBack, 0, 1),
+            (CheckingOriginals, 0, 2),
+            (CheckingOriginals, 1, 2),
+            (RollingBack, 1, 1),
+        ]
+    );
+}
+
+/// A resumed check starts over, and so does its count.
+#[tokio::test]
+async fn a_paused_check_counts_from_zero_again() {
+    let (rig, disk) = compressed().await;
+    let card = card().await;
+    rig.register("card", Arc::clone(&card));
+    rig.record_packed("op", both());
+    let reversal = rig.reversal("counts-again");
+    let runner = PausedMidCheck {
+        inner: reversal.runner(),
+        asked: AtomicUsize::new(0),
+        paused_at: 1,
+        parks: AtomicUsize::new(0),
+        disk: Arc::clone(&disk),
+        card,
+        deletes: None,
+    };
+
+    let report = execute_rollback(
+        &rig.vm,
+        &rig.writer,
+        &rig.read_op("op"),
+        &OperationId::from_wire("inv-1"),
+        Initiator::User,
+        &runner,
+    )
+    .await;
+
+    assert_eq!(report.final_state, RollbackState::RolledBack, "{report:?}");
+    let checked: Vec<_> = counts(&reversal)
+        .into_iter()
+        .filter(|(phase, ..)| *phase == CheckingOriginals)
+        .map(|(_, done, _)| done)
+        .collect();
+    assert_eq!(checked, [0, 1, 0, 1, 2]);
 }
 
 /// The check asks the operation's own pause gate, the one the Pause button closes.

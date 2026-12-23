@@ -124,7 +124,8 @@ pub(super) async fn resolve_path_volume_with_timeout(path: String, fs_timeout: D
 /// protocol dispatch with `resolve_path_volume`, so `mtp://` / `smb://` virtual
 /// paths resolve correctly (calling `resolve_path_volume_fast` alone would
 /// return `None` for them). `location: None` means no volume contains the path;
-/// `timed_out: true` means the filesystem didn't respond.
+/// `timed_out: true` means the filesystem didn't respond. A `~/…` path comes back
+/// absolute, and any other path as asked.
 #[tauri::command]
 #[specta::specta]
 pub async fn resolve_location(path: String) -> ResolveLocationResult {
@@ -136,9 +137,15 @@ pub async fn resolve_location(path: String) -> ResolveLocationResult {
 /// CPU-saturated box can't trip `timed_out` before the (sub-millisecond) mount-table
 /// closure is even scheduled onto the blocking pool — the flake source.
 async fn resolve_location_inner(path: String, fs_timeout: Duration) -> ResolveLocationResult {
+    // ❗ A pane checks its path against its volume's root as text, and `~/…` is under no root: its
+    // landing counted as foreign, so Escape during the next load skipped back past that folder.
+    let path = cmdr_fs::tilde::expand_tilde(&path);
     let (volume, timed_out) = resolve_path_to_volume(path.clone(), fs_timeout).await;
     ResolveLocationResult {
-        location: volume.map(|v| Location { volume_id: v.id, path }),
+        location: volume.map(|v| Location {
+            volume_id: v.id.into_unswept(),
+            path,
+        }),
         timed_out,
     }
 }
@@ -181,7 +188,7 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
         let manager = crate::file_system::volume::manager::get_volume_manager();
         let volume = manager
             .mount_id_for_path(&path)
-            .and_then(|id| manager.get(&id).map(|volume| (id, volume)));
+            .and_then(|id| manager.get(id.as_str()).map(|volume| (id, volume)));
         return (
             volume.map(|(id, volume)| VolumeInfo {
                 id,
@@ -216,7 +223,7 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
     if path.starts_with("smb://") {
         return (
             Some(VolumeInfo {
-                id: "network".to_string(),
+                id: cmdr_fs::volume::network_volume_id(),
                 name: volume_listing::SERVERS_VOLUME_NAME.to_string(),
                 path: "smb://".to_string(),
                 category: LocationCategory::Network,
@@ -244,6 +251,9 @@ async fn resolve_path_to_volume(path: String, fs_timeout: Duration) -> (Option<V
         );
     }
 
+    // `~/…`, a home folder as the app writes it (a search result's folder), means nothing to the OS:
+    // macOS's `statfs` finds no such path, and Linux's prefix match lands on `/` wherever home is.
+    let path = cmdr_fs::tilde::expand_tilde(&path);
     // Filesystem paths: resolve via the mount table with a timeout. A path INSIDE an
     // archive resolves to the PARENT drive (display semantics — the FE holds the parent
     // drive id, never a per-archive id), so read the `.zip`'s real location, not the
@@ -313,6 +323,23 @@ mod tests {
         assert_eq!(location.path, path);
     }
 
+    /// A search result's folder reads `~/…` (`home_relative_parent`), and its path pills send that
+    /// back. macOS's `statfs` finds no `~`, so there it resolved to no volume at all.
+    #[tokio::test]
+    async fn resolve_location_of_the_home_shorthand_names_the_folder_and_its_drive() {
+        let home = cmdr_fs::tilde::expand_tilde("~");
+        let direct = resolve_location_inner(home.clone(), TEST_FS_TIMEOUT).await;
+
+        let result = resolve_location_inner("~".to_string(), TEST_FS_TIMEOUT).await;
+
+        let location = result.location.expect("the home folder is on a volume");
+        assert_eq!(
+            Some(location.volume_id),
+            direct.location.map(|location| location.volume_id)
+        );
+        assert_eq!(location.path, home);
+    }
+
     #[tokio::test]
     async fn resolve_location_inside_an_archive_returns_the_parent_drive() {
         // A path INSIDE a `.zip` resolves to the parent drive (display semantics),
@@ -356,7 +383,7 @@ mod tests {
 
         assert!(!result.timed_out);
         let volume = result.volume.expect("an smb:// path resolves to the network volume");
-        assert_eq!(volume.id, "network");
+        assert_eq!(volume.id.as_str(), "network");
         assert_eq!(volume.category, LocationCategory::Network);
         // The OS's own name for an SMB mount, so the fs-type predicates recognize it.
         assert_eq!(volume.fs_type.as_deref(), Some(NETWORK_FS_TYPE));
@@ -411,7 +438,7 @@ mod tests {
         let location = result.location.expect("a saved server's path resolves to that server");
         assert_eq!(
             location.volume_id,
-            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1"),
+            cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept(),
             "❗ the id a `saved` row carries is the id the dial will register, so a tab survives the dial"
         );
         assert_ne!(location.volume_id, DEFAULT_VOLUME_ID, "❌ never the boot disk");
@@ -456,7 +483,10 @@ mod tests {
 
         assert!(!result.timed_out);
         let location = result.location.expect("a listed phone's path resolves to its row");
-        assert_eq!(location.volume_id, cmdr_fs::volume::adb_volume_id(SERIAL));
+        assert_eq!(
+            location.volume_id,
+            cmdr_fs::volume::adb_volume_id(SERIAL).into_unswept()
+        );
         assert!(
             fake.requests().is_empty(),
             "❌ resolution never dials; the server saw {:?}",

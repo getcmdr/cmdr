@@ -149,6 +149,7 @@ fn logged_row() -> OperationRow {
         not_rollbackable_reason: None,
         rolls_back_op_id: None,
         inverse_op_id: None,
+        nothing_rolled_back: false,
         source_volume_id: None,
         dest_volume_id: None,
         started_at: 0,
@@ -298,6 +299,24 @@ fn listed(first_items: Vec<OperationItemView>) -> Value {
     .as_the_tool_says_it()
 }
 
+/// The journal's clock is Unix SECONDS: a real date, so reading it as milliseconds (#2259) says 1970.
+#[tokio::test]
+async fn a_listed_operations_times_are_spoken_from_unix_seconds() {
+    let row = OperationRow {
+        started_at: 1_781_964_180, // 2026-06-20 14:03:00 UTC
+        ended_at: Some(1_781_964_300),
+        ..logged_row()
+    };
+    let spoken = ListedOperation {
+        row,
+        first_items: Vec::new(),
+        days: host_without_engine().days_arc(),
+    }
+    .as_the_tool_says_it();
+    assert_eq!(spoken["startedAtHuman"], "2026-06-20 14:03");
+    assert_eq!(spoken["endedAtHuman"], "2026-06-20 14:05");
+}
+
 /// What an operation worked on is the first thing a model asks its history for.
 #[tokio::test]
 async fn a_listed_operation_names_its_first_items_and_their_folders() {
@@ -311,7 +330,6 @@ async fn a_listed_operation_names_its_first_items_and_their_folders() {
     assert_eq!(moved["to"], "/test_user_1/out");
     assert_eq!(moved["names"], json!(["a.txt", "b.txt"]));
     assert!(moved.get("newNames").is_none(), "they kept their names");
-    assert_eq!(moved["startedAtHuman"], "1970-01-01 00:00");
 
     let renamed = listed(vec![item("/old.txt", Some("/new.txt"))]);
     assert_eq!((&renamed["from"], &renamed["to"]), (&json!("/"), &json!("/")));

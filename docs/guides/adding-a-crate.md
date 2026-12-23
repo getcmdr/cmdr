@@ -19,9 +19,9 @@ copy here. A recent small model to copy: `crates/cmdr-sort/` (vocabulary only), 
    consent"). Then `pnpm check index-crate-isolation`.
 4. **No module cycles.** Run `pnpm check module-cycles` on the new crate before landing: it's slow and not in `--fast`,
    so a cycle there has slipped through to CI and failed it (`scripts/check/checks/DETAILS.md` § "Rust module cycles").
-5. **The browser demo.** If `cmdr-demo` links the crate (directly or through another path dep), add it to the demo
-   image's three input lists, or getcmdr.com serves a stale engine (`crates/cmdr-demo/DETAILS.md` § The build, "Every
-   crate the module links is a demo image input").
+5. **The browser demo.** If `cmdr-demo` links the crate (directly or through another path dep), add it to
+   `websiteDemoInputs` in `scripts/check/checks/inputs.go`, or the local website Docker build reuses a stale engine
+   (`crates/cmdr-demo/DETAILS.md` § The build).
 6. **Dependencies.** Each new dep follows `AGENTS.md` § Dependencies: latest stable version checked at the source, and
    `pnpm check desktop-rust-cargo-deny` green.
 7. **The fuzz lockfile.** `fuzz/` keeps its own `Cargo.lock` (`fuzz/CLAUDE.md`), and CI builds it `--locked`. If a fuzz

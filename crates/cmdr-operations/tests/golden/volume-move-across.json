@@ -20,12 +20,17 @@
             "durabilityUnconfirmed": null,
             "filesProcessed": 4,
             "filesSkipped": 0,
+            "leftOut": null,
             "lockedKept": null,
             "metadataLeftBehind": null,
             "operationId": "<volatile>",
             "operationType": "move",
             "refused": null,
-            "topLevelSkipped": null
+            "skipReasons": [],
+            "topLevelSkipped": {
+              "files": 0,
+              "folders": 0
+            }
           }
         },
         {

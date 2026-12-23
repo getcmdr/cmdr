@@ -25,6 +25,8 @@ after the UI or the backend they talk to:
   edge flows that follow a moved root, place, or server.
 - `alt-views/`: the views that stand in for a listing (`ErrorPane`, `ListingStalledView`, `RemoteConnectView`,
   `VolumeUnreachableBanner`). `SearchResultsView` lives in `search-results/` with the snapshot pane's other parts.
+  `ErrorPane` scrolls when it's taller than the pane, and takes the keys of `nav.up` / `down` / `pageUp` / `pageDown` /
+  `home` / `end` for it (`handleErrorScreenKeyDown` in the key router), claimed like the list's.
 - `connect/`: the dialers behind a remote wait (saved place, phone, SMB reconnect, share mount, live retry) and the one
   typed state `RemoteConnectView` renders.
 - `chrome/`: the location bar (`LocationBar.svelte` + `breadcrumb-bar.ts`), pane chrome keys, the status footer's rules
@@ -174,12 +176,21 @@ suite:
   reference).
 - `pressed-rows.ts`: `readPressedRows`, the one revision-checked read of a press's rows, waiting out a busy folder (§
   Compare directories).
+- `settled-rows.ts`: the other direction, a NAME turned into a row number and written to the pane only while it still
+  names that file (§ Compare directories).
 - `snapshot-source-volume.ts`: which real volume a search-results pane's rows live on, for the delete and transfer
   openers. ❌ Never assume `root` there — any volume with a persisted index is searchable, SMB and MTP included.
 - `trash-availability.ts`: `paneOffersTrash`, the one answer to "can this pane trash rather than delete" (the volume's
   `supportsTrash`, plus the archive boundary), shared by the delete opener and the rename conflict dialog. A volume
   missing from the list answers YES on purpose: a refused trash is honest and reversible, a permanent delete isn't. A
   caller with its own reason to force permanence (an online-only cloud file) folds it in on top.
+- `items-can-leave.ts`: `paneLetsItemsGo`, whether a pane's items can be removed at all (a tar, a snapshot, and a
+  read-only mount keep theirs).
+- `cloud-trash-routing.ts`: `cloudOnlineOnlyRouting`, the one question "would a trash here download online-only cloud
+  files first", shared by the delete opener and the compress move-out below.
+- `compress-move-sources.ts`: "Move into the archive"'s follow-up, which hands a completed compress's originals to the
+  ordinary delete flow, or keeps them and says why (`../../file-operations/transfer/DETAILS.md` § "Move into the
+  archive").
 - `share-list-pane.svelte.ts`: a pane's side of a server's share list (Enter mounts, a door's arrival lands, a sign-in
   refusal asks once, the error screen's friendly label), with `share-list-arrival.svelte.ts` (what a door queued, per
   pane), `list-kind-words.ts` (the list's words and the F-key bar's on the kind), and `NetworkOffNote.svelte` (the
@@ -529,7 +540,7 @@ a just-deselected row reads as wrong. The target comes from `firstSelectedIndex`
 land on the same first row it actually selected. Both sides apply the identical skip, so an `idxs` still carrying a
 leading `0` can't park the cursor on the synthetic `..` row.
 
-**Snapshot pane (`volumeId === 'search-results'`).** SEVEN integration points that MUST stay coupled, and skipping one
+**Snapshot pane (`volumeId === 'search-results'`).** EIGHT integration points that MUST stay coupled, and skipping one
 gives an off-by-one selection, a stuck `search-results` path, a delete on rows nobody picked, an MCP delete refused by
 stale pane state, a folder re-sorted from a pane that isn't showing it, or a footer that counts nothing:
 
@@ -549,6 +560,10 @@ stale pane state, a folder re-sorted from a pane that isn't showing it, or a foo
    context item. Both pass the result's absolute `path` to `revealSearchResultInPane`; `parentPath` is display text and
    must never navigate. The context-menu event carries its primary right-clicked path through Rust, so a click outside
    an A/C selection still reveals B rather than rereading cursor or selection state.
+8. Results opened over a folder end that folder's listing and drop its selection (`listing-loader.ts::leaveListing`).
+   While the listing stayed, its selection's row numbers marked results nobody picked, a change in that folder moved
+   them, and an agent's `select` by name found its row in the folder and took it among the results. Tools resolve names
+   on this pane from the snapshot (`mcp/result-rows.ts`), and refuse one that several results share.
 
 `FilePane.handleNavigate` gates the second on the `isSearchResultsView` capability (the `caps.kind === 'search-results'`
 classifier, never a raw id compare), resolves the entry's `Location` (`resolveLocationOrToast`, shared with the other
@@ -794,14 +809,19 @@ There's no Search-specific capabilities shim — `lib/search/capabilities.ts` ke
   are in no column's order (the snapshot pane's ranked state): every header stays clickable, none is active, no caret
   draws, and no column claims the caret allowance in the measured tracks (`measure-column-widths::chromeFor`). Where a
   snapshot pane's click goes and why: `../../search/DETAILS.md` § "The snapshot pane's row order".
-- **MCP sync** (`pane-mcp-sync.svelte.ts`): gated on `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()`
-  accessor (FilePane supplies it from its derived caps); every kind mirrors today. A search-results pane DOES mirror
-  even with no backend listing: its rows come off the frontend snapshot through `snapshot-mcp-rows.ts` (basename in
-  `name`, absolute path in `path`, no recursive fields), its `totalFiles` is the snapshot's own count, and
-  `hasParentRow: false` tells the backend gate that one counted row is one real file. ❌ Don't turn that push back off:
-  MCP's copy/move/delete pre-check reasons on this store, so a pane that pushes nothing leaves it describing whatever
-  directory the pane came FROM, and an old cursor parked on that directory's `..` refused a delete over rows the user
-  could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` § "Empty-operation fast-fail".
+- **MCP sync** (`pane-mcp-sync.svelte.ts`): its rows, selection, and cursor are one revision's, since `tag`,
+  `multi_rename`, and `rename` turn the mirror's row numbers back into files. A folder that never holds still gets an
+  unchecked push after `BACKGROUND_SETTLE_MS`, so `cmdr://state` never freezes, while the push a tool waits on
+  (`flushPaneStateToMcp`) answers `false`, which `mcp/pane-flush.ts` turns into the tool's error. An unchecked push that
+  a tool's flush overtook is dropped, or it could land between the flush and the tool's read. It's gated on
+  `syncsToMcp`. The deps interface carries a single `getSyncsToMcp()` accessor (FilePane supplies it from its derived
+  caps); every kind mirrors today. A search-results pane DOES mirror even with no backend listing: its rows come off the
+  frontend snapshot through `snapshot-mcp-rows.ts` (basename in `name`, absolute path in `path`, no recursive fields),
+  its `totalFiles` is the snapshot's own count, and `hasParentRow: false` tells the backend gate that one counted row is
+  one real file. ❌ Don't turn that push back off: MCP's copy/move/delete pre-check reasons on this store, so a pane
+  that pushes nothing leaves it describing whatever directory the pane came FROM, and an old cursor parked on that
+  directory's `..` refused a delete over rows the user could see. Gate: `src-tauri/src/tools/actions/DETAILS.md` §
+  "Empty-operation fast-fail".
 - **The mirrored rows carry the pane's OWN "is this size still moving" answer**, as `recursiveSizeUpdating`.
   `inFluxAnswerFor(volumeId)` composes it exactly as `FullList` composes its hourglass
   (`aggregating || under a walk || this dir's own pending writes`), resolved once per push and asked per row, so a row
@@ -862,7 +882,7 @@ no session behind it, so every listing on it would refuse until something dials.
   timing assumptions, once per live spell so a real error can't loop. ❗ The structural answer to the Cancel race: a
   Cancel within ~20 ms of a pick left "Not connected yet" over a share whose mount then finished; whatever order the
   cancel answer, the error, and the mount arrive in, "failed, then live" now heals. ❗ Only an error from the pane's OWN
-  volume (`FilePane`'s `friendlyErrorVolumeId`): Back from a share list's sign-in screen onto a live share switched the
+  volume (`FilePane`'s `listingErrorVolumeId`): Back from a share list's sign-in screen onto a live share switched the
   volume while the share list's error still showed, and the retry listed `smb://<server>/` on the share's volume before
   the pane's own load corrected it (QA 2026-11-26).
 - **A pick of the place the pane stands on dials it when it isn't connected** (`picked`, fed from the breadcrumb's
@@ -875,8 +895,8 @@ no session behind it, so every listing on it would refuse until something dials.
   server. A `followed` guard stops a refresh that lands before the pane's root catches up from entering twice.
   `cancelled` clears the view and says nothing. `reconnecting` KEEPS the spinner: the backoff loop owns it, and
   `smb-view-state`'s own `RemoteConnectState` takes over once the row reaches `disconnected`.
-- The listing still runs underneath and fails, setting `friendlyError`. That branch sits BEHIND this one in the chain,
-  so it never shows, and the reload on connect clears it.
+- The listing still runs underneath and fails, setting `listingError`. That branch sits BEHIND this one in the chain, so
+  it never shows, and the reload on connect clears it.
 
 ### A place whose root moved under the pane
 
@@ -1658,13 +1678,14 @@ guard: a phone's pane once re-listed `adb://<serial>` about 15 times a second th
 nobody connected, or a phone nobody dialed, answers "couldn't tell", so the branch shows the error without walking at
 all.
 
-**Three typed reasons are final and skip the existence probe** (`onListingError`, in this order): an access refusal
+**Four typed reasons are final and skip the existence probe** (`onListingError`, in this order): an access refusal
 (`#lib/error-messages/access-refusal.ts::isAccessRefusal`: the OS, TCC, a share, a server, an object store, or a phone
-said no), `archiveNeedsPassword`, and `notConnected`. Each shows the error in place. Gotcha/Why (#1018): a direct SMB
-share's `exists` once read `ACCESS_DENIED` as "not there", so a NAS folder the account may not read walked the pane to
-its parent with no word about permissions. The backend now answers "couldn't tell" there too (`Volume::presence`), but a
-refusal is definitive on its own, so ❌ don't make it wait on a probe. The refusal check runs BEFORE the MTP arm: a
-phone refusing `Android/data` is still attached, ❌ never `onMtpFatalError`'s lost-device fallback.
+said no), `archiveNeedsPassword`, `notConnected`, and `archiveTooLarge` (the probe resolves inside the archive, so it
+would read all of it again). Each shows the error in place. Gotcha/Why (#1018): a direct SMB share's `exists` once read
+`ACCESS_DENIED` as "not there", so a NAS folder the account may not read walked the pane to its parent with no word
+about permissions. The backend now answers "couldn't tell" there too (`Volume::presence`), but a refusal is definitive
+on its own, so ❌ don't make it wait on a probe. The refusal check runs BEFORE the MTP arm: a phone refusing
+`Android/data` is still attached, ❌ never `onMtpFatalError`'s lost-device fallback.
 
 _Decision / why:_ assuming the pane's volume still owns the fallback target strands the pane. An SMB share unmounts, its
 volume id is unregistered, the walk-up climbs from `/Volumes/<share>/sub` out to `/Volumes` (owned by the ROOT volume),
@@ -2149,7 +2170,8 @@ routing happens backend-side in `VolumeManager::resolve(volume_id, path)`.
   skips its open-in-editor for an archive target (the file is created async and an archive-inner path isn't editable in
   place). Deleting inside a zip is PERMANENT (no Trash inside an archive): `openDeleteDialog` forces
   `isPermanent`/`isArchive` and drops `supportsTrash`, and `DeleteDialog` shows the archive warning. The queue row for a
-  zip edit is the `archive_edit` `WriteOperationType` (`file-archive` glyph, "Editing archive" label; no scan phase).
+  zip edit is the `archive_edit` `WriteOperationType` (`file-archive` glyph, "Editing archive" label; it scans while a
+  copy or move into the zip plans).
 - **Navigation is nearly free.** `handleNavigate` forks on `entry.isDirectory || entry.isArchive` (a zip stays
   `isDirectory:false`; `isArchive` is backend-computed, extension-only, crosses IPC on `FileEntry`), routing in-place
   (same parent-drive volume) via `browseIntoEntry`. The Enter-behavior policy (below) runs FIRST and can divert to a
@@ -2491,6 +2513,26 @@ is worded per mode and promises no more than that.
   a watcher insert above the selection reaches the backend before the pane hears the diff, and the old row numbers then
   name the neighbor, so a delete, cut, or drag acts on a file nobody picked. Commands on the CURSOR row read through its
   sibling `readCursorRow`, the same loop (§ "A command that ACTS on the cursor row").
+- **A name turned into a row number is checked before it's written** (`settled-rows.ts`). A file added or removed
+  between the lookup and the write shifts the rows below it, so an agent's `select` for `list.txt` once took `plan.txt`
+  and answered OK (#2260). `applyToCurrentRows` captures the revision, looks up, has the backend confirm it, checks the
+  pane, and writes in that same turn; ❗ read the pane's own selection inside `apply`, never before the lookup.
+  `applyOnceRowsHold` repeats it within `ROW_SETTLE_BUDGET_MS`, waiting out a re-sort (which lands with the selection it
+  was sent). MCP `select`, `move_cursor` by name (so `rename` too), and the tab-switch cursor restore use it, and
+  select-all in a folder with a view row (`overlay-rows.ts`). Rows that never hold still write nothing: a tool answers
+  with an error, ❌ never OK, and a person's ⌘A gets the rows-still-settling toast. The gradual deselect batcher shares
+  the single try. A server's share list finds the share a door asked to mount this way too, or a share appearing between
+  the lookup and the read got mounted in its place. The cursor restore gives up once the cursor has moved: by then a
+  person moved it.
+- **Every tool that writes a pane's selection or cursor starts with `settleForTool`** (`mcp/pane-flush.ts`), row
+  numbers, `all`, and `count: 0` included: it waits out the load and any view change, since that lands with the
+  selection and cursor it was sent and undoes whatever was written before it. It answers the deadline for the write,
+  inside the tool's 5 s round trip: a write after that would change the selection once the agent had already heard it
+  didn't work. Out of time is the typed refusal `rowsUnsettled`.
+- **A tool's `select` ends the running operation's hold on that pane's selection** (`operation-hold.svelte.ts`).
+  Otherwise the next diff selects the operation's files again after the tool said OK. When the operation ends it finds
+  `released` and neither clears nor restores the selection: clearing it left `delete`, `compress`, `change_attributes`,
+  and `multi_rename` with the cursor's file, which nobody named.
 - **A `changed` refusal waits, it doesn't refuse.** In a busy folder (a download running) the watcher fires every few
   hundred ms, and refusing outright turned about a quarter of presses into a toast. `readPressedRows` retries every
   `PRESS_RETRY_MS` (100 ms) within `ROW_SETTLE_BUDGET_MS` (3 s), and only the budget running out shows the

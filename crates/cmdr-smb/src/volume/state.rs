@@ -278,7 +278,7 @@ impl SmbVolumeInner {
         if self.is_retired() {
             return;
         }
-        self.host.events().connection_changed(&self.volume_id, state);
+        self.host.events().connection_changed(self.volume_id.as_str(), state);
     }
 
     /// Snapshot the smb2 client's diagnostics tree.

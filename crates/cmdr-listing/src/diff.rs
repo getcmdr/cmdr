@@ -20,6 +20,7 @@ use super::name_filter::NameFilter;
 #[cfg(test)]
 use super::visible_rows::shows;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::name_fold::{composed, has_other_forms};
 use cmdr_sort::SortColumn;
 
 /// What happened to one row of a listing.
@@ -174,54 +175,171 @@ pub(crate) fn compute_diff(
         .iter()
         .filter(|e| shows(e, include_hidden, name_filter, visibility))
         .collect();
-    diff_rows(&old, &new)
+    diff_rows(&old, &new, |_, _| false)
 }
 
 /// Diff over rows already picked out, so an index is a row.
-pub(crate) fn diff_rows(old: &[&FileEntry], new: &[&FileEntry]) -> Vec<DiffChange> {
+///
+/// Rows pair up by path. A row whose path is gone pairs with a new one whose name differs only
+/// in Unicode form when `same_file` proves them one file, so the cursor and the selection stay on
+/// a file the folder read merely spells another way.
+pub(crate) fn diff_rows(
+    old: &[&FileEntry],
+    new: &[&FileEntry],
+    same_file: impl Fn(&FileEntry, &FileEntry) -> bool,
+) -> Vec<DiffChange> {
     let mut changes = Vec::new();
+    let Pairing { old_of, respelled } = pair_rows(old, new, same_file);
 
-    // Create lookup maps by path
-    let old_map: HashMap<Cow<'_, str>, usize> = old.iter().enumerate().map(|(i, e)| (e.path.wire(), i)).collect();
-    let new_map: HashSet<Cow<'_, str>> = new.iter().map(|e| e.path.wire()).collect();
-
-    // Survivors in NEW order, each carrying where it sat in the old listing.
-    let survivors: Vec<(usize, usize)> = new
-        .iter()
-        .enumerate()
-        .filter_map(|(new_index, entry)| {
-            old_map
-                .get(&*entry.path.wire())
-                .map(|&old_index| (new_index, old_index))
-        })
-        .collect();
-    let old_positions: Vec<usize> = survivors.iter().map(|&(_, old_index)| old_index).collect();
+    // Survivors in NEW order, by where each sat in the old listing.
+    let old_positions: Vec<usize> = old_of.iter().flatten().copied().collect();
     let in_order: HashSet<usize> = longest_increasing_subsequence(&old_positions).into_iter().collect();
 
     // Additions and survivors, in new-listing order.
     let mut survivor_rank = 0usize;
+    let mut survived = vec![false; old.len()];
     for (new_index, new_entry) in new.iter().enumerate() {
-        let Some(&old_index) = old_map.get(&*new_entry.path.wire()) else {
+        let Some(old_index) = old_of[new_index] else {
             changes.push(DiffChange::added((*new_entry).clone(), new_index));
             continue;
         };
+        survived[old_index] = true;
         let rank = survivor_rank;
         survivor_rank += 1;
         if !in_order.contains(&rank) {
             changes.push(DiffChange::moved((*new_entry).clone(), old_index, new_index));
-        } else if is_entry_modified(old[old_index], new_entry) {
+        } else if respelled.contains(&new_index) || is_entry_modified(old[old_index], new_entry) {
             changes.push(DiffChange::modified((*new_entry).clone(), new_index));
         }
     }
 
     // Find removals (index refers to position in old listing)
     for (old_index, old_entry) in old.iter().enumerate() {
-        if !new_map.contains(&*old_entry.path.wire()) {
+        if !survived[old_index] {
             changes.push(DiffChange::removed((*old_entry).clone(), old_index));
         }
     }
 
     changes
+}
+
+/// Which old row each new row is.
+struct Pairing {
+    /// Per new row, the old one, if it was there.
+    old_of: Vec<Option<usize>>,
+    /// The new rows that pair with an old one spelled another way.
+    respelled: HashSet<usize>,
+}
+
+fn pair_rows(old: &[&FileEntry], new: &[&FileEntry], same_file: impl Fn(&FileEntry, &FileEntry) -> bool) -> Pairing {
+    // The old row by path, and whether a new row took it.
+    let mut by_path: HashMap<Cow<'_, str>, (usize, bool)> = HashMap::with_capacity(old.len());
+    // Paths more than one row has on either side: a server's two files that differ only in form,
+    // which macOS spells the same.
+    let mut shared: HashSet<Cow<'_, str>> = HashSet::new();
+    for (index, entry) in old.iter().enumerate() {
+        if by_path.insert(entry.path.wire(), (index, false)).is_some() {
+            shared.insert(entry.path.wire());
+        }
+    }
+    let mut old_of: Vec<Option<usize>> = new
+        .iter()
+        .map(|entry| {
+            let (index, taken) = by_path.get_mut(&*entry.path.wire())?;
+            if std::mem::replace(taken, true) {
+                shared.insert(entry.path.wire());
+            }
+            Some(*index)
+        })
+        .collect();
+
+    if !shared.is_empty() {
+        pair_shared_paths(old, new, &shared, &mut old_of);
+    }
+
+    let mut taken = vec![false; old.len()];
+    for &index in old_of.iter().flatten() {
+        taken[index] = true;
+    }
+    let respelled = pair_look_alikes(old, new, &taken, &mut old_of, same_file);
+    Pairing { old_of, respelled }
+}
+
+/// Pairs the rows of each path in `shared` by node, since the path can't tell them apart. As many
+/// on both sides with no node to go by pair in order; a row left over came or went.
+fn pair_shared_paths(
+    old: &[&FileEntry],
+    new: &[&FileEntry],
+    shared: &HashSet<Cow<'_, str>>,
+    old_of: &mut [Option<usize>],
+) {
+    type Sides = (Vec<usize>, Vec<usize>);
+    let mut rows: HashMap<Cow<'_, str>, Sides> = HashMap::new();
+    for (index, entry) in old.iter().enumerate().filter(|(_, e)| shared.contains(&*e.path.wire())) {
+        rows.entry(entry.path.wire()).or_default().0.push(index);
+    }
+    for (index, entry) in new.iter().enumerate().filter(|(_, e)| shared.contains(&*e.path.wire())) {
+        old_of[index] = None;
+        rows.entry(entry.path.wire()).or_default().1.push(index);
+    }
+    for (mut before, mut after) in rows.into_values() {
+        after.retain(|&new_index| {
+            let node = new[new_index].node_id;
+            let same = before.iter().position(|&i| node.is_some() && old[i].node_id == node);
+            if let Some(position) = same {
+                old_of[new_index] = Some(before.remove(position));
+            }
+            same.is_none()
+        });
+        if before.len() == after.len() {
+            for (old_index, new_index) in before.into_iter().zip(after) {
+                old_of[new_index] = Some(old_index);
+            }
+        }
+    }
+}
+
+/// Pairs an old row nothing took with a new row nothing filled when they're each other's only
+/// look-alike and `same_file` proves them one. Answers the new rows it paired.
+fn pair_look_alikes(
+    old: &[&FileEntry],
+    new: &[&FileEntry],
+    taken: &[bool],
+    old_of: &mut [Option<usize>],
+    same_file: impl Fn(&FileEntry, &FileEntry) -> bool,
+) -> HashSet<usize> {
+    let mut respelled = HashSet::new();
+    // Per composed name, the one leftover old row, or `None` for several.
+    let mut left: HashMap<String, Option<usize>> = HashMap::new();
+    for (index, entry) in old.iter().enumerate().filter(|&(index, _)| !taken[index]) {
+        let name = entry.listed_name();
+        if has_other_forms(&name) {
+            left.entry(composed(&name).into_owned())
+                .and_modify(|only| *only = None)
+                .or_insert(Some(index));
+        }
+    }
+    if left.is_empty() {
+        return respelled;
+    }
+    let mut came: HashMap<String, Option<usize>> = HashMap::new();
+    for (index, entry) in new.iter().enumerate().filter(|&(index, _)| old_of[index].is_none()) {
+        let name = entry.listed_name();
+        if has_other_forms(&name) {
+            came.entry(composed(&name).into_owned())
+                .and_modify(|only| *only = None)
+                .or_insert(Some(index));
+        }
+    }
+    for (name, new_index) in came {
+        if let (Some(new_index), Some(&Some(old_index))) = (new_index, left.get(&name))
+            && same_file(old[old_index], new[new_index])
+        {
+            old_of[new_index] = Some(old_index);
+            respelled.insert(new_index);
+        }
+    }
+    respelled
 }
 
 /// Positions (into `values`) of one longest strictly increasing subsequence, via

@@ -167,17 +167,20 @@
   },
   "suggestedOps.rejectWithReason": "Reject with reason…",
   "@suggestedOps.rejectWithReason": {
-    "description": "Button beside suggestedOps.reject that turns one suggestion down and first opens a small box to type why. Nothing happens to the files. The ellipsis (U+2026) says more input follows before anything happens. Sentence case."
+    "description": "Button beside suggestedOps.reject that turns one suggestion down and first opens a small box to type why. Nothing happens to the files. The ellipsis (U+2026) says more input follows before anything happens. Sentence case.",
+    "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.rejectWithReason.info": "Say why, and the agent remembers it. Its next suggestions follow your reason, so it won’t suggest the same thing again.",
   "@suggestedOps.rejectWithReason.info": {
     "description": "Tooltip on the small info glyph beside suggestedOps.rejectWithReason. Explains why typing a reason helps: the built-in AI agent keeps the reason and steers its future suggestions by it. Friendly and short.",
-    "visibility": "tooltip"
+    "visibility": "tooltip",
+    "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.rejectWithReason.infoLabel": "Why give a reason",
   "@suggestedOps.rejectWithReason.infoLabel": {
     "description": "Spoken name of the small info glyph beside suggestedOps.rejectWithReason, read by screen readers. Not shown on screen. A short phrase, no question mark. Sentence case.",
-    "visibility": "screenReader"
+    "visibility": "screenReader",
+    "screenshot": "suggested-ops-downloads-cleanup.png"
   },
   "suggestedOps.rejectWithReason.popoverLabel": "Your reason for rejecting",
   "@suggestedOps.rejectWithReason.popoverLabel": {

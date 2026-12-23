@@ -102,7 +102,11 @@ export function summarizeDeleteItems(items: DeleteSourceItem[]): DeleteItems {
  * Selected items:  "Delete 3 selected files and 1 folder"
  * Cursor item:     "Delete 1 file under cursor" / "Delete 1 folder under cursor"
  */
-export function generateDeleteTitle({ fileCount, folderCount }: DeleteItems, isFromCursor: boolean): string {
+export function generateDeleteTitle(
+  { fileCount, folderCount }: DeleteItems,
+  isFromCursor: boolean,
+  nothingSelected = false,
+): string {
   if (isFromCursor) {
     if (folderCount > 0) return tString('fileOperations.delete.titleCursorFolder')
     return tString('fileOperations.delete.titleCursorFile')
@@ -110,9 +114,8 @@ export function generateDeleteTitle({ fileCount, folderCount }: DeleteItems, isF
 
   const parts: string[] = []
   if (fileCount > 0) {
-    parts.push(
-      tString('fileOperations.delete.selectedFilesPart', { countText: formatInteger(fileCount), count: fileCount }),
-    )
+    const key = nothingSelected ? 'fileOperations.delete.filesPart' : 'fileOperations.delete.selectedFilesPart'
+    parts.push(tString(key, { countText: formatInteger(fileCount), count: fileCount }))
   }
   if (folderCount > 0) {
     parts.push(
@@ -122,6 +125,15 @@ export function generateDeleteTitle({ fileCount, folderCount }: DeleteItems, isF
   if (parts.length === 0) return tString('fileOperations.delete.titleFallback')
   const phrase = parts.length === 2 ? tString('fileOperations.shared.andJoin', { a: parts[0], b: parts[1] }) : parts[0]
   return tString('fileOperations.delete.titleSelected', { phrase })
+}
+
+/** What a screen reader reads on opening: the lines the dialog shows, by element ID. Each
+ *  exists only while it shows, so pass its own condition, ❌ never `isPermanent`. A refusal replaces
+ *  everything else. */
+export function describedByIds(shown: { refusal: boolean; inArchive: boolean; warning: boolean }): string | undefined {
+  if (shown.refusal) return 'delete-refusal-text'
+  const ids = [shown.inArchive ? 'delete-in-archive-text' : null, shown.warning ? 'delete-warning-text' : null]
+  return ids.filter((id) => id !== null).join(' ') || undefined
 }
 
 /**

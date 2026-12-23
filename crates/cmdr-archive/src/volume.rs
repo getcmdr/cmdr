@@ -56,6 +56,7 @@ use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
     BatchScanResult, CopyScanResult, DirectoryCreation, LaneKey, ListingProgress, LockedContainer, PasswordLocked,
     ScanBoundary, SequentialExtract, SpaceInfo, UnlockOutcome, Volume, VolumeError, VolumeReadStream, WatchCoverage,
+    XattrNames,
 };
 use errors::to_volume_error;
 use paths::{entry_path, root_row_text};
@@ -72,6 +73,8 @@ mod local_copy;
 mod password;
 #[path = "volume_paths.rs"]
 mod paths;
+#[path = "volume_read_progress.rs"]
+mod read_progress;
 #[path = "volume_remote_source.rs"]
 mod remote_source;
 #[path = "volume_scan.rs"]
@@ -147,6 +150,9 @@ pub struct ArchiveVolume {
     /// first use and held for this volume's life (`volume_local_copy.rs`).
     /// Async-locked so concurrent reads wait for one unpack, not start two.
     local_copy: tokio::sync::Mutex<Option<local_copy::LocalCopy>>,
+    /// Slows or holds a listing's parse, for a test ([`with_read_hook`](Self::with_read_hook)).
+    #[cfg(any(test, feature = "testing"))]
+    read_hook: Option<read_progress::ReadHook>,
 }
 
 impl ArchiveVolume {
@@ -188,7 +194,26 @@ impl ArchiveVolume {
             password: Mutex::new(None),
             host,
             local_copy: tokio::sync::Mutex::new(None),
+            #[cfg(any(test, feature = "testing"))]
+            read_hook: None,
         }
+    }
+
+    /// Runs `hook` on the parse's thread before each read a listing makes of the archive's
+    /// file, so a test can play a slow or a silent drive.
+    #[cfg(any(test, feature = "testing"))]
+    #[must_use]
+    pub fn with_read_hook(mut self, hook: read_progress::ReadHook) -> Self {
+        self.read_hook = Some(hook);
+        self
+    }
+
+    /// A fresh count for one parse.
+    fn read_meter(&self) -> Arc<read_progress::ReadMeter> {
+        let meter = read_progress::ReadMeter::of(self.format);
+        #[cfg(any(test, feature = "testing"))]
+        let meter = meter.with_hook(self.read_hook.clone());
+        Arc::new(meter)
     }
 
     /// Reads this volume's archive from `offset` on: a self-extracting RAR, whose archive
@@ -743,6 +768,36 @@ impl Volume for ArchiveVolume {
                 xattrs,
                 ..CarriedMetadata::default()
             }
+        })
+    }
+
+    /// The names a person would miss an entry for, from the index and, for an entry that has one, its
+    /// `__MACOSX` sidecar. One load for all of `paths`.
+    fn list_xattrs_many<'a>(
+        &'a self,
+        paths: &'a [AppPathBuf],
+    ) -> Pin<Box<dyn Future<Output = Vec<XattrNames>> + Send + 'a>> {
+        Box::pin(async move {
+            let (index, source, lease) = match self.load().await {
+                Ok(loaded) => loaded,
+                Err(e) => return paths.iter().map(|_| Err(e.clone())).collect(),
+            };
+            let password = self.password_snapshot();
+            let password = password.as_deref().map(String::as_str);
+            let runtime = self.host.runtime();
+            let mut answers = Vec::with_capacity(paths.len());
+            for path in paths {
+                answers.push(match self.inner_path(path) {
+                    Ok(inner) if index.has_carried_xattrs(&inner) => index
+                        .item_xattr_names(&inner, Arc::clone(&source), password, &runtime)
+                        .await
+                        .ok_or(VolumeError::NotSupported),
+                    Ok(_) => Ok(Vec::new()),
+                    Err(e) => Err(e),
+                });
+            }
+            lease.close().await;
+            answers
         })
     }
 

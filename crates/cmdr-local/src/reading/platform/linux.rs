@@ -7,6 +7,7 @@ use std::io;
 use std::path::Path;
 
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::volume::UnicodeForms;
 
 use super::super::{
     AddedAt, ListingDir, ListingTally, Pick, read_dir_entries, supported_dates_of, withhold_unclaimed_dates,
@@ -57,6 +58,17 @@ fn parent_dir(path: &Path) -> &Path {
 }
 
 pub(crate) fn added_is_supported(_dir: &Path) -> bool {
+    false
+}
+
+/// ext4, XFS, and Btrfs match bytes, but an ext4 folder with the casefold flag folds forms too, and
+/// a CIFS, NFS, or FUSE mount has its server's rules, so nobody can tell from the type alone.
+pub(crate) fn unicode_forms_of(_dir: &Path) -> UnicodeForms {
+    UnicodeForms::CantTell
+}
+
+/// A listing gives a name as the disk or the server holds it.
+pub(crate) fn lists_names_respelled(_dir: &Path) -> bool {
     false
 }
 

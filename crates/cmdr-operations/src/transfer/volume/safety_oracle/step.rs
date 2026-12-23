@@ -61,7 +61,7 @@ pub(crate) struct Transfer {
     /// change, and what it holds is judged by its entries.
     pub(crate) rewrites: Option<String>,
     /// A picked folder that meets a same-named folder is skipped whole instead of merged: a move
-    /// that renames, started with `StartAnswers::skips_folder_merges`.
+    /// inside one volume, started with `StartAnswers::skips_folder_merges`.
     pub(crate) skips_folder_merges: bool,
 }
 

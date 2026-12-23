@@ -84,15 +84,17 @@ pub(crate) fn chunked_copy_with_metadata(
         path: crate::wire_paths::engine_text(source),
         message: format!("Failed to {what}: {e}").into(),
     };
-    let mut src_file = std::fs::File::open(source).map_err(|e| read_error(e, "open source file"))?;
+    let mut src_file = cmdr_fs::disk::open(source).map_err(|e| read_error(e, "open source file"))?;
     // One `fstat` answers the size, the dates, the mode, and the flags.
     let src_meta = src_file.metadata().map_err(|e| read_error(e, "read source metadata"))?;
 
-    let mut dst_file = crate::local_disk::with_mode(
-        std::fs::OpenOptions::new().write(true).create(true).truncate(true),
-        0o600,
+    let mut dst_file = cmdr_fs::disk::open_with(
+        crate::local_disk::with_mode(
+            std::fs::OpenOptions::new().write(true).create(true).truncate(true),
+            0o600,
+        ),
+        dest,
     )
-    .open(dest)
     .map_err(|e| WriteOperationError::WriteError {
         path: crate::wire_paths::engine_text(dest),
         message: format!("Failed to create destination file: {}", e).into(),

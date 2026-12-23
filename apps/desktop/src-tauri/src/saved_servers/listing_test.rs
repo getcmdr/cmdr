@@ -176,7 +176,7 @@ fn an_sftp_account_has_one_place_carrying_the_volume_id() {
     let place = &sftp.places[0];
     assert_eq!(
         place.volume_id,
-        cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1")
+        cmdr_fs::volume::sftp_volume_id(host, 2222, "test_user_1").into_unswept()
     );
     assert_eq!(
         place.volume_id, sftp.id,
@@ -453,10 +453,13 @@ fn a_saved_servers_id_is_the_listings_own_whatever_the_url_spelling() {
         .id
         .clone();
     assert_eq!(
-        place_id(typed(&format!("http://{host}:8080/dav"))),
+        place_id(typed(&format!("http://{host}:8080/dav"))).map(cmdr_fs::volume::VolumeId::into_unswept),
         Some(listed.clone())
     );
-    assert_eq!(place_id(typed(&format!("http://{host}:8080/dav/"))), Some(listed));
+    assert_eq!(
+        place_id(typed(&format!("http://{host}:8080/dav/"))).map(cmdr_fs::volume::VolumeId::into_unswept),
+        Some(listed)
+    );
     assert_eq!(place_id(typed("not a url")), None);
 }
 

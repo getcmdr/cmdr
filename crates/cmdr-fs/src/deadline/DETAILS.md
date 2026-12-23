@@ -28,7 +28,7 @@ must-knows.
   other volume on its tier. The session's transport tells slow from dead on its own (smb2 declares a silent server dead
   and the volume goes `Disconnected`), so a short timer there only turns a busy NAS's 0.3–6 s stall into a wrong answer.
   ❌ Not for `OsMount` or MTP: nothing under them can tell, and a wedged kernel mount blocks for minutes. Callers:
-  `rename.rs`'s validity check and rename, `path_exists` / `destination_exists`.
+  `rename.rs`'s validity check and rename, `path_exists` / `destination_exists` / `free_archive_path`.
 - **`BlockingBudget`**: a semaphore capping one command family's share of the blocking pool. Callers past the cap wait
   as futures, not threads. `try_hold` is the non-waiting door, for work whose thread a volume spawns deeper down: the
   caller moves the `BudgetHold` into its detached work and answers "couldn't check" when none is left (the Suggested ops
@@ -41,6 +41,17 @@ must-knows.
   answers, so a stalled task frees its slot while its thread is still stuck: Quick Look's copy-out
   (`apps/desktop/src-tauri/src/quick_look/DETAILS.md` § Copied-out files), where two pulls hung inside a chunk would
   otherwise hold both slots for good.
+
+## The work is boxed
+
+The future helpers (`timeout_detached_typed`, `timeout_detached_within`, `race_detached`) are plain functions that box
+the work they're handed and return a small future, ❌ not `async fn`s. An `async fn` keeps its arguments by value inside
+its own future, and so inside every future that awaits it, often twice per level. An IPC command's whole future is built
+on the main thread and copied about eight times on its way to a worker, so `rename_file`, which nests four of these,
+handed over 20 KB, and Windows' 1 MB main stack overflowed (#2168; `apps/desktop/src-tauri/src/commands/DETAILS.md` §
+"What a dispatch costs the main thread"). The work was headed for the heap anyway: each helper spawns it. Nothing runs
+earlier: the work still starts when the returned future is first polled. A wrapper that takes work by value
+(`cmdr_operations::reply_within`) keeps the same shape.
 
 ## Callers
 

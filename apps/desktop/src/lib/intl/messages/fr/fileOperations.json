@@ -152,9 +152,17 @@
   "@fileOperations.delete.selectedFilesPart": {
     "sourceHash": "c444d06"
   },
+  "fileOperations.delete.filesPart": "{countText} {count, plural, one {fichier} many {fichiers} other {fichiers}}",
+  "@fileOperations.delete.filesPart": {
+    "sourceHash": "76ef0a6"
+  },
   "fileOperations.delete.foldersPart": "{countText} {count, plural, one {dossier} many {dossiers} other {dossiers}}",
   "@fileOperations.delete.foldersPart": {
     "sourceHash": "9bd56b2"
+  },
+  "fileOperations.delete.nowInArchive": "{count, plural, one {Cet élément est} many {Ces éléments sont} other {Ces éléments sont}} maintenant dans « {archiveName} ».",
+  "@fileOperations.delete.nowInArchive": {
+    "sourceHash": "0d99ef6"
   },
   "fileOperations.delete.symlinkNoticeSingle": "{platform, select, windows {Cet élément est un lien. Seul le lien sera supprimé, pas ce vers quoi il pointe.} other {Cet élément est un lien symbolique. Seul le lien sera supprimé, pas sa cible.}}",
   "@fileOperations.delete.symlinkNoticeSingle": {
@@ -346,6 +354,18 @@
   "@fileOperations.transferDialog.compressLevelCaption": {
     "sourceHash": "fe2e981"
   },
+  "fileOperations.transferDialog.compressMove.toggle": "Déplacer dans l’archive",
+  "@fileOperations.transferDialog.compressMove.toggle": {
+    "sourceHash": "464a63d"
+  },
+  "fileOperations.transferDialog.compressMove.captionTrash": "{platform, select, windows {Une fois l’archive écrite et vérifiée, les originaux sont déplacés vers la Corbeille.} other {Une fois l’archive écrite et vérifiée, les originaux sont placés dans la corbeille.}}",
+  "@fileOperations.transferDialog.compressMove.captionTrash": {
+    "sourceHash": "29cfe11"
+  },
+  "fileOperations.transferDialog.compressMove.captionDelete": "Une fois l’archive écrite et vérifiée, Cmdr vous demande confirmation avant de supprimer définitivement les originaux.",
+  "@fileOperations.transferDialog.compressMove.captionDelete": {
+    "sourceHash": "c250d98"
+  },
   "fileOperations.transferDialog.compressPassword.toggle": "Protéger par un mot de passe",
   "@fileOperations.transferDialog.compressPassword.toggle": {
     "sourceHash": "9bb8dcd"
@@ -436,9 +456,9 @@
   "@fileOperations.transferDialog.scanRetry": {
     "sourceHash": "d8b8392"
   },
-  "fileOperations.transferDialog.sourceNoLongerConnected": "Le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.",
+  "fileOperations.transferDialog.sourceNoLongerConnected": "{platform, select, windows {Le lecteur, le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.} other {Le disque, le téléphone ou le serveur qui contient ces fichiers n’est plus connecté, Cmdr ne peut donc rien en copier.}}",
   "@fileOperations.transferDialog.sourceNoLongerConnected": {
-    "sourceHash": "4741405"
+    "sourceHash": "367918d"
   },
   "fileOperations.transferDialog.conflictsUnknown": "Nous n’avons pas pu vérifier ce qui se trouve déjà à destination. Nous vous demanderons quoi faire à chaque conflit.",
   "@fileOperations.transferDialog.conflictsUnknown": {
@@ -624,6 +644,10 @@
   "@fileOperations.transferProgress.scanTitleCompress": {
     "sourceHash": "c610c90"
   },
+  "fileOperations.transferProgress.scanTitleArchiveEdit": "Vérification avant la modification de l’archive…",
+  "@fileOperations.transferProgress.scanTitleArchiveEdit": {
+    "sourceHash": "2594022"
+  },
   "fileOperations.transferProgress.scanTitleDelete": "Décompte des éléments à supprimer…",
   "@fileOperations.transferProgress.scanTitleDelete": {
     "sourceHash": "d64adf2"
@@ -679,6 +703,10 @@
   "fileOperations.transferProgress.titleReversalDeleting": "{count, plural, =0 {Suppression de ce qui a été créé} one {Suppression du fichier créé} many {Suppression des {countText} fichiers créés} other {Suppression des {countText} fichiers créés}}…",
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
+  },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Vérification de la présence des originaux…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
   },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Restauration des anciens tags} one {Restauration des anciens tags de {countText} fichier} many {Restauration des anciens tags de {countText} fichiers} other {Restauration des anciens tags de {countText} fichiers}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
@@ -948,6 +976,14 @@
   "@fileOperations.transferProgress.compareSame": {
     "sourceHash": "1eef65f"
   },
+  "fileOperations.transferProgress.compareSameExceptTags": "Contenu identique, tags différents",
+  "@fileOperations.transferProgress.compareSameExceptTags": {
+    "sourceHash": "793268e"
+  },
+  "fileOperations.transferProgress.compareSameExceptMetadata": "Contenu identique, métadonnées différentes",
+  "@fileOperations.transferProgress.compareSameExceptMetadata": {
+    "sourceHash": "519221c"
+  },
   "fileOperations.transferProgress.compareDiffers": "Contenu différent",
   "@fileOperations.transferProgress.compareDiffers": {
     "sourceHash": "cac993a"
@@ -1206,6 +1242,14 @@
   "@fileOperations.transferProgress.backgroundedToast": {
     "sourceHash": "b898845"
   },
+  "fileOperations.compressMove.keptLeftOut": "Les originaux sont restés à leur place : {count, plural, one {{countText} élément n’a pas pu être ajouté à l’archive.} many {{countText} éléments n’ont pas pu être ajoutés à l’archive.} other {{countText} éléments n’ont pas pu être ajoutés à l’archive.}}",
+  "@fileOperations.compressMove.keptLeftOut": {
+    "sourceHash": "15cc416"
+  },
+  "fileOperations.compressMove.keptNotConfirmed": "Les originaux sont restés à leur place : Cmdr n’a pas pu confirmer que l’archive est bien enregistrée sur le disque.",
+  "@fileOperations.compressMove.keptNotConfirmed": {
+    "sourceHash": "f1358e4"
+  },
   "fileOperations.backgroundStart.background": "En arrière-plan",
   "@fileOperations.backgroundStart.background": {
     "sourceHash": "ea2b8a8"
@@ -1354,6 +1398,14 @@
   "@fileOperations.cancelRollback.leftBehind": {
     "sourceHash": "bab6eb4"
   },
+  "fileOperations.cancelRollback.stayed": "Voici ce qui n’a pas bougé :",
+  "@fileOperations.cancelRollback.stayed": {
+    "sourceHash": "f59f5f5"
+  },
+  "fileOperations.cancelRollback.tryAgainLater": "Pour réessayer plus tard, revenez en arrière sur cette opération depuis l’historique des opérations.",
+  "@fileOperations.cancelRollback.tryAgainLater": {
+    "sourceHash": "19d5b7a"
+  },
   "fileOperations.cancelRollback.recoveredOriginal": "Cmdr a conservé dans {keptAt} l’original provenant de {path}.",
   "@fileOperations.cancelRollback.recoveredOriginal": {
     "sourceHash": "f0df327"
@@ -1405,6 +1457,14 @@
   "fileOperations.cancelRollback.reason.locked.counted": "{count, plural, one {{countText} élément laissé sur place : il est verrouillé, et Cmdr ne peut pas le déverrouiller.} many {{countText} éléments laissés sur place : ils sont verrouillés, et Cmdr ne peut pas les déverrouiller.} other {{countText} éléments laissés sur place : ils sont verrouillés, et Cmdr ne peut pas les déverrouiller.}}",
   "@fileOperations.cancelRollback.reason.locked.counted": {
     "sourceHash": "17d44dd"
+  },
+  "fileOperations.cancelRollback.reason.inUse.named": "{name} laissé sur place : il est utilisé, peut-être par une autre app.",
+  "@fileOperations.cancelRollback.reason.inUse.named": {
+    "sourceHash": "051d3be"
+  },
+  "fileOperations.cancelRollback.reason.inUse.counted": "{count, plural, one {{countText} élément laissé sur place : il est utilisé, peut-être par une autre app.} many {{countText} éléments laissés sur place : ils sont utilisés, peut-être par une autre app.} other {{countText} éléments laissés sur place : ils sont utilisés, peut-être par une autre app.}}",
+  "@fileOperations.cancelRollback.reason.inUse.counted": {
+    "sourceHash": "ab4b685"
   },
   "fileOperations.cancelRollback.stagedLeftover.named": "Cmdr n’a pas pu supprimer {name}, une copie incomplète restée à destination. Vous pouvez la supprimer sans risque, et Cmdr réessaiera la prochaine fois qu’il se connectera à cet endroit.",
   "@fileOperations.cancelRollback.stagedLeftover.named": {
@@ -1617,6 +1677,10 @@
   "fileOperations.transferDialog.namePortability": "{count, plural, one {{alsoLinux, select, yes {{countText} nom ici ne fonctionnera pas sous Windows ni sous Linux : « {example} »} other {{countText} nom ici ne fonctionnera pas sous Windows : « {example} »}}} many {{alsoLinux, select, yes {{countText} noms ici ne fonctionneront pas sous Windows ni sous Linux, comme « {example} »} other {{countText} noms ici ne fonctionneront pas sous Windows, comme « {example} »}}} other {{alsoLinux, select, yes {{countText} noms ici ne fonctionneront pas sous Windows ni sous Linux, comme « {example} »} other {{countText} noms ici ne fonctionneront pas sous Windows, comme « {example} »}}}}",
   "@fileOperations.transferDialog.namePortability": {
     "sourceHash": "e8c7d0f"
+  },
+  "fileOperations.transferDialog.streamsLeftBehind": "{verb, select, move {Ce disque ne peut pas stocker les données supplémentaires que certaines apps conservent avec les fichiers (flux de données alternatifs), comme pour « {example} ». Un déplacement les fait perdre.} other {Ce disque ne peut pas stocker les données supplémentaires que certaines apps conservent avec les fichiers (flux de données alternatifs), comme pour « {example} ». Les copies ne les auront pas.}}",
+  "@fileOperations.transferDialog.streamsLeftBehind": {
+    "sourceHash": "74138f5"
   },
   "fileOperations.transferTree.treeLabel": "Fichiers de ce transfert",
   "@fileOperations.transferTree.treeLabel": {

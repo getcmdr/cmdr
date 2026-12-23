@@ -42,7 +42,7 @@ use std::sync::Mutex;
 
 use tokio::sync::broadcast;
 
-use super::classify::{Disk, PathSpace};
+use super::classify::{Disk, PathSpace, boot_home};
 use super::scorer::{Explanation, FolderSignals, Score, SignalSet, Weights, explain};
 use super::store::{ImportanceStoreError, importance_db_path, open_read_connection};
 use crate::IndexVolumeKind;
@@ -156,14 +156,13 @@ pub struct ImportanceIndex {
     weights: Weights,
     /// The user's home dir, for deriving a floored-vs-unscored classification of a
     /// path with no stored row (the compaction's derive-on-read). Path-class and
-    /// hidden/system priors are home-relative, so the derivation needs it. Defaults
-    /// to `$HOME`; a caller measuring an arbitrary volume can override it.
+    /// hidden/system priors are home-relative, so the derivation needs it. This
+    /// user's ([`boot_home`]).
     home: String,
     /// Whose paths this volume's index stores, for the same derivation: the boot
-    /// disk's OS roots floor only there. Defaults to the boot disk, the one volume
-    /// the app derives a floor for (`cmdr://importance`'s `?path=` falls back to the
-    /// root index); a consumer deriving floors on another volume sets its kind with
-    /// [`with_path_space`](ImportanceIndex::with_path_space).
+    /// disk's OS roots floor only there. Defaults to the boot disk; a consumer deriving
+    /// floors on another volume sets its kind with
+    /// [`with_kind`](ImportanceIndex::with_kind).
     disk: Disk,
 }
 
@@ -184,18 +183,26 @@ impl ImportanceIndex {
             db_path,
             available,
             weights: Weights::default(),
-            home: std::env::var("HOME").unwrap_or_default(),
-            disk: Disk::Boot,
+            home: boot_home(),
+            disk: Disk::boot(),
         }
     }
 
-    /// Override the home dir and the volume kind used to derive a floored-vs-unscored
-    /// classification (see [`lookup`](ImportanceIndex::lookup)). Defaults to `$HOME`
-    /// on the boot disk.
-    pub fn with_path_space(mut self, home: impl Into<String>, kind: IndexVolumeKind) -> Self {
-        self.home = home.into();
+    /// Set the volume kind the floored-vs-unscored classification
+    /// ([`lookup`](ImportanceIndex::lookup)) reads the disk from. Defaults to the boot
+    /// disk, whose rules would read an external drive's or a share's own top-level
+    /// `Library` or `tmp` as the OS's.
+    pub fn with_kind(mut self, kind: IndexVolumeKind) -> Self {
         self.disk = Disk::of(kind);
         self
+    }
+
+    /// [`with_kind`](ImportanceIndex::with_kind) with a home too, so a test doesn't
+    /// classify by the machine's own. `home` is an index path, so no drive on Windows.
+    #[cfg(test)]
+    pub(crate) fn with_path_space(mut self, home: impl Into<String>, kind: IndexVolumeKind) -> Self {
+        self.home = home.into();
+        self.with_kind(kind)
     }
 
     /// Override the weights used by [`explain`]. The dev tuning surface sets a

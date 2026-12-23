@@ -240,7 +240,9 @@ pub struct FileEntry {
     /// walk's loop guard (`crate::volume::descent`) compares, so a folder link
     /// back up its own path stops on the first lap without a round trip per
     /// folder. Filled by the network backends whose listings name nodes (SMB's
-    /// index numbers, NFS's `fsid` + `fileid`); `None` everywhere else.
+    /// index numbers, NFS's `fsid` + `fileid`), and for the FILES of a share
+    /// macOS mounted, where the listing engine tells one file's two Unicode
+    /// spellings from two files by it; `None` everywhere else.
     ///
     /// ❌ Never read it as hardlink dedup: that's `inode`, a different promise.
     /// For a link the listing marks (`is_symlink`) it names the link itself, ❌

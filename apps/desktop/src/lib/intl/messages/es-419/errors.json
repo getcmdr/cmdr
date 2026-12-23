@@ -263,6 +263,10 @@
   "@errors.listing.archiveUnreadable.explanation": {
     "sourceHash": "0be940f"
   },
+  "errors.listing.archiveTooLarge.explanation": "Contiene tantos elementos, o leerlo requiere tanta memoria, que Cmdr se detuvo antes de ralentizar tu computadora. Puede que el archivo comprimido esté en perfecto estado.",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "186fea9"
+  },
   "errors.listing.archiveNeedsPassword.suggestion": "Ingresa la contraseña para explorarlo.",
   "@errors.listing.archiveNeedsPassword.suggestion": {
     "sourceHash": "22192a3"
@@ -367,13 +371,17 @@
   "@errors.write.sourceNotFound.message.trash": {
     "sourceHash": "b9a26b1"
   },
+  "errors.write.sourceNotFound.message.compress": "El archivo o la carpeta que intentaste comprimir ya no existe.",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "aa456b5"
+  },
   "errors.write.sourceAlreadyAtDestination.suggestion": "Abre el destino para comprobar que lo que hay ahí es lo que esperas. Esta vez Cmdr no cambió nada.",
   "@errors.write.sourceAlreadyAtDestination.suggestion": {
     "sourceHash": "a8ebf3d"
   },
-  "errors.write.noLongerConnected.message": "El teléfono o servidor que contiene estos archivos ya no está conectado, así que no cambió nada.",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no cambió nada.} other {La unidad, el teléfono o el servidor que contiene estos archivos ya no está conectado, así que no cambió nada.}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "61e1555"
+    "sourceHash": "600da8c"
   },
   "errors.write.destinationNotFound.title": "No se pudo encontrar la carpeta de destino",
   "@errors.write.destinationNotFound.title": {
@@ -391,6 +399,10 @@
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "a3cf96c"
   },
+  "errors.write.cancelled.message.other": "Se canceló la operación antes de que terminara.",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "6b947b7"
+  },
   "errors.write.cancelled.message.copy": "Se canceló la operación de copia.",
   "@errors.write.cancelled.message.copy": {
     "sourceHash": "68f3c38"
@@ -407,6 +419,14 @@
   "@errors.write.cancelled.message.trash": {
     "sourceHash": "0b9d43d"
   },
+  "errors.write.cancelled.message.compress": "Se canceló la operación de compresión.",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "667e375"
+  },
+  "errors.write.deviceDisconnected.message.other": "Se desconectó el dispositivo antes de que terminara la operación.",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "a22c849"
+  },
   "errors.write.deviceDisconnected.message.copy": "Se desconectó el dispositivo durante la copia.",
   "@errors.write.deviceDisconnected.message.copy": {
     "sourceHash": "9becb6e"
@@ -422,6 +442,10 @@
   "errors.write.deviceDisconnected.message.trash": "{platform, select, windows {Se desconectó el dispositivo durante el movimiento a la Papelera de reciclaje.} other {Se desconectó el dispositivo durante el movimiento al basurero.}}",
   "@errors.write.deviceDisconnected.message.trash": {
     "sourceHash": "c37240d"
+  },
+  "errors.write.deviceDisconnected.message.compress": "Se desconectó el dispositivo durante la compresión.",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "40bee4a"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, one {{volumeName} se desconectó cuando Cmdr ya había copiado ahí {done} de # archivo. Tu original sigue intacto donde estaba, así que no perdiste nada.} many {{volumeName} se desconectó cuando Cmdr ya había copiado ahí {done} de # archivos. Tus originales siguen intactos donde estaban, así que no perdiste nada.} other {{volumeName} se desconectó cuando Cmdr ya había copiado ahí {done} de # archivos. Tus originales siguen intactos donde estaban, así que no perdiste nada.}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -483,6 +507,10 @@
   "@errors.write.readError.message": {
     "sourceHash": "095c2ef"
   },
+  "errors.write.readError.title.compress": "No se pudo comprimir",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "016474b"
+  },
   "errors.write.writeError.title.copy": "No se pudo copiar",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "5a77ac4"
@@ -502,6 +530,10 @@
   "errors.write.writeError.message": "No se pudo escribir en el destino.",
   "@errors.write.writeError.message": {
     "sourceHash": "15a7a1e"
+  },
+  "errors.write.writeError.title.compress": "No se pudo comprimir",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "016474b"
   },
   "errors.write.trashRefused.title": "{platform, select, windows {No se pudo mover a la Papelera de reciclaje} other {No se pudo mover al basurero}}",
   "@errors.write.trashRefused.title": {
@@ -530,6 +562,10 @@
   "errors.write.trashRefused.message.noTrashForVolume": "{platform, select, macos {{count, plural, one {macOS no encontró un basurero para # elemento.} many {macOS no encontró un basurero para # elementos.} other {macOS no encontró un basurero para # elementos.}}} windows {{count, plural, one {Windows no encontró una Papelera de reciclaje para # elemento.} many {Windows no encontró una Papelera de reciclaje para # elementos.} other {Windows no encontró una Papelera de reciclaje para # elementos.}}} other {{count, plural, one {Cmdr no encontró un basurero para # elemento.} many {Cmdr no encontró un basurero para # elementos.} other {Cmdr no encontró un basurero para # elementos.}}}}",
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "145bbdc"
+  },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, one {La Papelera de reciclaje no puede admitir # elemento por su nombre, así que se quedó donde estaba.} many {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.} other {La Papelera de reciclaje no puede admitir # elementos por sus nombres, así que se quedaron donde estaban.}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "a7c98dd"
   },
   "errors.write.trashRefused.message.inUse": "{count, plural, one {Otra app tiene abierto # elemento, así que se quedó donde estaba.} many {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.} other {Otra app tiene abiertos # elementos, así que se quedaron donde estaban.}}",
   "@errors.write.trashRefused.message.inUse": {
@@ -591,6 +627,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "953a646"
   },
+  "errors.write.ioError.message.other": "Algo salió mal con uno de los elementos.",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "966af0a"
+  },
   "errors.write.ioError.message.copy": "No se pudo copiar el archivo.",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "863ad11"
@@ -606,6 +646,14 @@
   "errors.write.ioError.message.trash": "{platform, select, windows {No se pudo mover el archivo a la Papelera de reciclaje.} other {No se pudo mover el archivo al basurero.}}",
   "@errors.write.ioError.message.trash": {
     "sourceHash": "d2b612f"
+  },
+  "errors.write.ioError.title.compress": "No se pudo comprimir",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "016474b"
+  },
+  "errors.write.ioError.message.compress": "No se pudo crear el archivo comprimido.",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "7aba176"
   },
   "errors.write.permissionDenied.title": "No se pudo acceder a esta ubicación",
   "@errors.write.permissionDenied.title": {
@@ -639,9 +687,17 @@
   "@errors.write.deletePending.message": {
     "sourceHash": "5ff91b5"
   },
+  "errors.write.archiveTooLarge.message": "Contiene tantos elementos, o leerlo requiere tanta memoria, que Cmdr se detuvo antes de ralentizar tu computadora. Puede que el archivo comprimido esté en perfecto estado.",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "186fea9"
+  },
   "errors.write.archiveEntryDamaged.message": "Cmdr no pudo extraer el archivo “{path}” porque sus datos dentro del archivo comprimido están dañados.",
   "@errors.write.archiveEntryDamaged.message": {
     "sourceHash": "b04ad92"
+  },
+  "errors.write.noOverwriteGuard.message": "El servidor no puede garantizar que un archivo nuevo respete uno existente, así que Cmdr no puso ninguno en {path}. Ahí no cambió nada.",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "07d445c"
   },
   "errors.write.cantTellIfSameFile.message": "{platform, select, windows {Esta unidad no indica si {path} es el mismo archivo que estás copiando, solo que accesible por otra ruta. Reemplazar ese archivo podría haber eliminado tu original, así que Cmdr detuvo la copia aquí y dejó ese archivo como estaba.} other {Esta unidad no indica si {path} es el mismo archivo que estás copiando, solo que accesible por otra ruta. Reemplazar ese archivo podría haber eliminado tu original, así que Cmdr detuvo la copia aquí y dejó ese archivo como estaba.}}",
   "@errors.write.cantTellIfSameFile.message": {
@@ -682,6 +738,14 @@
   "errors.write.sourceChanged.message": "El archivo {path} cambió mientras Cmdr hacía la copia, así que Cmdr no guardó nada. El archivo sigue donde estaba.",
   "@errors.write.sourceChanged.message": {
     "sourceHash": "6751aad"
+  },
+  "errors.write.sourceChangedInCompress.title": "Un archivo cambió durante la compresión",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "07780db"
+  },
+  "errors.write.sourceChangedInCompress.message": "El archivo {path} cambió mientras Cmdr lo comprimía, así que Cmdr no guardó ningún archivo comprimido. Tus archivos siguen donde estaban.",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "c2129a9"
   },
   "errors.write.serverConnectionLost.title": "Se perdió la conexión con {volumeName}",
   "@errors.write.serverConnectionLost.title": {
@@ -831,6 +895,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "953a646"
   },
+  "errors.write.fallback.message.other": "Algo salió mal en el camino.",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "7e632ca"
+  },
   "errors.write.fallback.message.copy": "Algo salió mal al copiar.",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "8aec9fd"
@@ -846,6 +914,14 @@
   "errors.write.fallback.message.trash": "{platform, select, windows {Algo salió mal al mover a la Papelera de reciclaje.} other {Algo salió mal al mover al basurero.}}",
   "@errors.write.fallback.message.trash": {
     "sourceHash": "bd69d8e"
+  },
+  "errors.write.fallback.title.compress": "No se pudo comprimir",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "016474b"
+  },
+  "errors.write.fallback.message.compress": "Algo salió mal al comprimir.",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "609557d"
   },
   "errors.mutation.parentNotWritable": "{platform, select, macos {Cmdr no puede escribir en “{path}”. Revisa los permisos de la carpeta en el Finder.} windows {Cmdr no puede escribir en “{path}”. Revisa los permisos de la carpeta en el Explorador de archivos.} other {Cmdr no puede escribir en “{path}”. Revisa los permisos de la carpeta en tu administrador de archivos.}}",
   "@errors.mutation.parentNotWritable": {
@@ -879,6 +955,10 @@
   "@errors.volume.cancelled": {
     "sourceHash": "09a878e"
   },
+  "errors.volume.noOverwriteGuard": "Este servidor no puede garantizar que respete los archivos existentes, así que Cmdr no creó nada.",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "cecfd43"
+  },
   "errors.volume.sourceChanged": "El archivo “{path}” cambió mientras Cmdr hacía la copia, así que Cmdr no guardó nada. Vuelve a intentarlo para copiar la versión nueva.",
   "@errors.volume.sourceChanged": {
     "sourceHash": "899c296"
@@ -902,6 +982,10 @@
   "errors.write.sourcesSpanVolumes.message": "{path} está dentro de las instantáneas de un respaldo, de un archivo comprimido o del historial de un repositorio, y el resto de tu selección no, así que Cmdr no puede leer las dos partes a la vez. No cambió nada.",
   "@errors.write.sourcesSpanVolumes.message": {
     "sourceHash": "9988a05"
+  },
+  "errors.write.sharesItsName.message": "En esta carpeta hay dos elementos llamados “{name}”. Los nombres parecen iguales, pero están guardados de forma distinta, y desde aquí solo se abre uno de los dos. Cmdr no puede saber cuál elegiste, así que no se cambió nada.",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "0bc7214"
   },
   "errors.volume.ambiguousName": "Más de un elemento del servidor coincide con “{path}”, así que Cmdr no eligió ninguno. Elígelo desde su carpeta.",
   "@errors.volume.ambiguousName": {

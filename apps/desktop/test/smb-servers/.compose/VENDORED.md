@@ -8,13 +8,14 @@ be lost the next time we re-vendor.**
 `~/projects-git/vdavid/smb2/crates/smb2/src/testing/fixtures/consumer/` (GitHub:
 https://github.com/vdavid/smb2/tree/main/crates/smb2/src/testing/fixtures/consumer)
 
-**Synced from:** smb2 v0.39.0, identical to the published crate's
-`src/testing/fixtures/consumer/` apart from the two cmdr-owned files and the digest pins on each `FROM` line (Renovate
-pins them here; a re-vendor keeps them). Renovate refreshes only those digests: `renovate.json` blocks tag bumps in this
-folder, because tags follow smb2. Keep this line in step with the `smb2` version in
+**Synced from:** smb2 v0.45.0, identical to the published crate's
+`src/testing/fixtures/consumer/` apart from the two cmdr-owned files and each `FROM` line: Cmdr pins a digest (Renovate
+does that; a re-vendor keeps them), and is still on Alpine 3.24 where smb2 is on 3.25. Renovate refreshes only those
+digests: `renovate.json` blocks tag bumps in this folder, because tags follow smb2. Keep this line in step with the
+`smb2` version in
 `Cargo.lock`: the published crate ships the fixtures, so
 `diff -r ~/.cargo/registry/src/*/smb2-<version>/src/testing/fixtures/consumer apps/desktop/test/smb-servers/.compose`
-shows drift against the locked version (expect only `VENDORED.md` and `docker-compose.override.yml`).
+shows drift against the locked version (expect only `VENDORED.md`, `docker-compose.override.yml`, and the `FROM` lines).
 
 ## Why vendored?
 

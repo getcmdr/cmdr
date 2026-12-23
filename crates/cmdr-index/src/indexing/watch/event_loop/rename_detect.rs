@@ -8,7 +8,7 @@
 
 use std::collections::HashSet;
 
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 use cmdr_fs::log_private::LogPrivate;
 use rusqlite::Connection;
 
@@ -63,7 +63,7 @@ pub(super) fn detect_renames_by_inode(
         let Some(native) = crate::indexing::paths::app_text::local_path(path) else {
             return true;
         };
-        let stat = match NodeStat::lstat(&native) {
+        let stat = match lstat_listed(&native) {
             Ok(m) => m,
             // Path doesn't exist (or is unreadable). Could be the OLD-path
             // event of a successful rename, or a true removal. Phase 2

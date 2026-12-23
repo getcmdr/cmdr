@@ -43,6 +43,10 @@
   "@viewer.error.archiveUnreadable": {
     "sourceHash": "e0b8f4e"
   },
+  "viewer.error.archiveTooLarge": "Ce fichier se trouve dans une archive trop volumineuse pour que Cmdr la lise. L’archive elle-même est peut-être en bon état : essayez de l’ouvrir avec une autre application.",
+  "@viewer.error.archiveTooLarge": {
+    "sourceHash": "1ca3bcf"
+  },
   "viewer.error.coldStorage": "Ce fichier est archivé, il n’y a donc rien à afficher tant qu’il n’a pas été restauré. Restaurez-le dans la console de votre fournisseur de stockage, puis ouvrez-le à nouveau.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

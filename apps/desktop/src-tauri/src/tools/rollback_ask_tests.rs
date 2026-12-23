@@ -42,7 +42,7 @@ struct Rig {
 fn rig(label: &str) -> Rig {
     let scratch = cmdr_fs::testing::scratch_root();
     crate::file_system::volume::manager::get_volume_manager().register_if_absent(
-        "root",
+        &cmdr_fs::testing::test_volume_id("root"),
         Arc::new(cmdr_local::LocalVolume::local_folder(
             "Test root",
             scratch.ancestors().last().expect("an absolute path has a root"),
@@ -93,7 +93,7 @@ impl Rig {
         std::fs::write(at, content).expect("a file");
     }
 
-    /// A copy of `docs/a.txt` into `out`, started by `caller` and journaled. Answers its id.
+    /// A copy of `docs/a.txt` into `out`, started by `caller`, over and journaled. Answers its id.
     async fn copied(&self, caller: Caller) -> String {
         self.make("docs/a.txt", "from a");
         std::fs::create_dir_all(self.root.join("out")).expect("a folder");
@@ -115,6 +115,13 @@ impl Rig {
                 .ok()
                 .and_then(|conn| read_operation(&conn, &id).ok().flatten())
                 .is_some_and(|row| row.execution_status == ExecutionStatus::Done)
+        })
+        .await;
+        // The row reads done a moment before the engine lets the operation go, and a rollback asks
+        // the engine first: until then it's refused as still running, with nobody asked.
+        let engine = self.host.engine().expect("the rig has an engine");
+        wait_until_async(WAIT, "the operation to leave the queue", || {
+            !engine.list_operations().iter().any(|op| op.operation_id == id)
         })
         .await;
         self.log.writer().flush_blocking().expect("the journal drains");

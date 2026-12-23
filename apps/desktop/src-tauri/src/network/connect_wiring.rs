@@ -19,7 +19,7 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{Volume, VolumeId};
 use std::sync::Arc;
 use tokio_util::sync::CancellationToken;
 
@@ -29,7 +29,7 @@ struct Attempt {
     serial: u64,
     cancel: CancellationToken,
     /// The place ids it dials, so a move can call it off by place.
-    places: Vec<String>,
+    places: Vec<VolumeId>,
 }
 
 /// The connect attempts of one backend, by the id their caller made up.
@@ -75,7 +75,7 @@ impl AttemptTable {
     pub fn register_dialing(
         &'static self,
         attempt_id: &str,
-        places: Vec<String>,
+        places: Vec<VolumeId>,
         set_out: DialTicket,
     ) -> (CancellationToken, AttemptGuard) {
         #[cfg(test)]
@@ -111,7 +111,7 @@ impl AttemptTable {
     /// can only end in a refused landing. ❗ Not the guarantee: a dial already
     /// past its last cancel check lands anyway, and [`AttemptGuard::land`] is
     /// what refuses it.
-    pub fn cancel_dials_to(&self, place: &str) -> usize {
+    pub fn cancel_dials_to(&self, place: &VolumeId) -> usize {
         let tokens: Vec<CancellationToken> = self
             .entries
             .lock_ignore_poison()
@@ -198,7 +198,7 @@ pub struct AttemptGuard {
     id: String,
     serial: u64,
     /// The place ids this attempt dials (empty for a dial nothing can move).
-    places: Vec<String>,
+    places: Vec<VolumeId>,
     /// [`MOVE_GENERATION`] when it set out.
     set_out_at: u64,
 }
@@ -218,7 +218,8 @@ impl AttemptGuard {
     /// On `None`, let the volume go ([`let_go`]) and answer `Cancelled`: the
     /// pane that asked followed the place to its new address and dials it there.
     pub async fn land(&self) -> Option<Landing> {
-        let landing = land_since(&self.places, DialTicket(self.set_out_at)).await;
+        let places: Vec<MovablePlace> = self.places.iter().cloned().map(MovablePlace::Volume).collect();
+        let landing = land_since(&places, DialTicket(self.set_out_at)).await;
         if landing.is_none() {
             log::info!(target: "volume", "{} connect landed after its place moved; letting it go", self.table.backend);
         }
@@ -229,7 +230,7 @@ impl AttemptGuard {
 /// [`AttemptGuard::land`] for a dial no attempt table files: holds the landing open, or
 /// `None` when one of `places` moved away after `set_out`. The SMB share-list mount
 /// uses it, since it names no saved place until its mount does.
-pub async fn land_since(places: &[String], set_out: DialTicket) -> Option<Landing> {
+pub async fn land_since(places: &[MovablePlace], set_out: DialTicket) -> Option<Landing> {
     let moved = MOVED_AWAY.read().await;
     let moved_since = places
         .iter()
@@ -278,20 +279,33 @@ impl DialTicket {
     }
 }
 
-/// Each place id a move took away from its address, with the generation it
+/// What a move can take away from its address, and a landing checks for.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub enum MovablePlace {
+    /// A saved place, by the id it registers under.
+    Volume(VolumeId),
+    /// An SMB server, for a mount that names no saved place until it's up (the share-list
+    /// mount). `smb_saved_shares::server_place` makes it.
+    SmbServer {
+        /// The server's `credential_key`, so spellings one password pairs are one server.
+        key: String,
+    },
+}
+
+/// Each place a move took away from its address, with the generation it
 /// moved at. One entry per move for the life of the process, so it stays tiny.
-static MOVED_AWAY: tokio::sync::RwLock<BTreeMap<String, u64>> = tokio::sync::RwLock::const_new(BTreeMap::new());
+static MOVED_AWAY: tokio::sync::RwLock<BTreeMap<MovablePlace, u64>> = tokio::sync::RwLock::const_new(BTreeMap::new());
 
 /// A dial's landing, held across installing the volume and remembering the
 /// server. A move waits for it ([`AttemptGuard::land`]).
 pub struct Landing {
-    _moved: tokio::sync::RwLockReadGuard<'static, BTreeMap<String, u64>>,
+    _moved: tokio::sync::RwLockReadGuard<'static, BTreeMap<MovablePlace, u64>>,
 }
 
 /// A move in progress, from before its secret is copied to after its old
 /// session is dropped. Every dial landing meanwhile waits for it.
 pub struct PlaceMove {
-    moved: tokio::sync::RwLockWriteGuard<'static, BTreeMap<String, u64>>,
+    moved: tokio::sync::RwLockWriteGuard<'static, BTreeMap<MovablePlace, u64>>,
 }
 
 /// Starts a move: waits for the dials landing right now, and holds every later
@@ -307,9 +321,9 @@ impl PlaceMove {
     /// before now can no longer land ([`AttemptGuard::land`]). Call it once the
     /// store holds the new address, ❌ never before: a move the store refused
     /// moved nothing.
-    pub fn moved_away(&mut self, place: &str) {
+    pub fn moved_away(&mut self, place: MovablePlace) {
         let at = MOVE_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
-        self.moved.insert(place.to_string(), at);
+        self.moved.insert(place, at);
     }
 }
 
@@ -326,13 +340,13 @@ pub async fn let_go(volume: Arc<dyn Volume>) {
 /// stream, and the indexer all hold an `Arc` across a re-registration, and
 /// tearing the session down would kill every one of them on a connection that is
 /// perfectly healthy.
-pub async fn install_retiring_incumbent(volume_id: &str, volume: Arc<dyn Volume>) {
+pub async fn install_retiring_incumbent(volume_id: &VolumeId, volume: Arc<dyn Volume>) {
     let manager = crate::file_system::volume::manager::get_volume_manager();
     // Asked BEFORE retiring anyone: a registry that keeps the incumbent would
     // otherwise leave the id pointing at a volume whose background work we just
     // stopped.
-    let refused = manager.would_keep_incumbent(volume_id, volume.root());
-    if !refused && let Some(previous) = manager.get(volume_id) {
+    let refused = manager.would_keep_incumbent(volume_id.as_str(), volume.root());
+    if !refused && let Some(previous) = manager.get(volume_id.as_str()) {
         let _ = tokio::task::spawn_blocking(move || previous.on_superseded()).await;
     }
     manager.register(volume_id, volume);

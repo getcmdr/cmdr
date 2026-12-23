@@ -224,6 +224,18 @@
   "@operationLog.skipReason.targetChanged": {
     "sourceHash": "33b427d"
   },
+  "operationLog.skipReason.nameRefused": "Cmdr položku přeskočil kvůli názvu, který cíl nedokáže uložit.",
+  "@operationLog.skipReason.nameRefused": {
+    "sourceHash": "df3c0c5"
+  },
+  "operationLog.skipReason.noContent": "Cmdr položku přeskočil kvůli symbolickému odkazu nebo speciálnímu souboru bez obsahu ke zkopírování.",
+  "@operationLog.skipReason.noContent": {
+    "sourceHash": "47499fd"
+  },
+  "operationLog.skipReason.brokenLink": "Cmdr položku přeskočil kvůli nefunkčnímu symbolickému odkazu.",
+  "@operationLog.skipReason.brokenLink": {
+    "sourceHash": "38a162d"
+  },
   "operationLog.skipReason.alreadyGone": "Tato položka už byla zpátky tak, jak byla.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"
@@ -232,9 +244,9 @@
   "@operationLog.skipReason.vanished": {
     "sourceHash": "a715fb0"
   },
-  "operationLog.skipReason.originalGone": "Původní soubor už neexistuje, takže Cmdr tuto kopii ponechal, aby nesmazal jedinou, která zbyla.",
+  "operationLog.skipReason.originalGone": "Původní soubor už neexistuje nebo se od zkopírování změnil. Tato kopie může být poslední, která zbyla, takže ji Cmdr ponechal.",
   "@operationLog.skipReason.originalGone": {
-    "sourceHash": "014fcaa"
+    "sourceHash": "998d671"
   },
   "operationLog.skipReason.archiveOriginalGone": "Tato položka zmizela nebo se změnila od chvíle, kdy ji Cmdr zabalil: {path}. V tomto archivu může být její jediná kopie, takže ho Cmdr ponechal.",
   "@operationLog.skipReason.archiveOriginalGone": {
@@ -251,6 +263,10 @@
   "operationLog.skipReason.locked": "Položka je zamčená a odstranit ji může jen správce, proto ji Cmdr nechal na místě.",
   "@operationLog.skipReason.locked": {
     "sourceHash": "39e4c78"
+  },
+  "operationLog.skipReason.inUse": "Položku něco používalo, možná jiná aplikace, proto ji Cmdr nechal na místě.",
+  "@operationLog.skipReason.inUse": {
+    "sourceHash": "1840a6f"
   },
   "operationLog.skipReason.unreadablePath": "Cmdr z historie operací nepoznal, kde přesně tato položka je, takže ji nechal beze změny.",
   "@operationLog.skipReason.unreadablePath": {
@@ -368,6 +384,14 @@
   "operationLog.rollback.partiallyRolledBack": "Změny částečně vráceny",
   "@operationLog.rollback.partiallyRolledBack": {
     "sourceHash": "ea54c83"
+  },
+  "operationLog.rollback.nothingRolledBack": "Nic nebylo vráceno",
+  "@operationLog.rollback.nothingRolledBack": {
+    "sourceHash": "91905e5"
+  },
+  "operationLog.rollback.nothingRolledBackNotice": "Cmdr přeskočil vše, čím si nebyl jistý, takže žádné změny nebyly vráceny. Další pokus o vrácení změn projde operaci ještě jednou a přeskočí vše, čím si Cmdr pořád není jistý.",
+  "@operationLog.rollback.nothingRolledBackNotice": {
+    "sourceHash": "1b27f6e"
   },
   "operationLog.rollback.partiallyRolledBackNotice": "Cmdr vrátil, co šlo, a zbytek nechal tak, jak byl. Vrácení zbývajících změn projde operaci ještě jednou a přeskočí vše, čím si Cmdr pořád není jistý.",
   "@operationLog.rollback.partiallyRolledBackNotice": {

@@ -95,9 +95,19 @@ by `a_system_root_never_captures_home_or_its_ancestors`.
 **The absolute roots (`SYSTEM_ROOTS` and `TEMP_ROOTS`) are the boot disk's own layout, so they apply only there.** Every
 other volume's index stores volume-relative paths, where a NAS share's top-level `Library` or `usr` is the user's data.
 The classifiers take a `PathSpace { home, disk }`, and `Disk::of(kind)` types it from the volume kind (only
-`IndexVolumeKind::Local` is `Disk::Boot`), ❌ never from the id string. `ScoringPolicy::Scored` carries it as
-`Scoring { available, disk }` from wiring to the pass. The home-relative lists and the package rules apply on every
-disk. Pinned by `system_roots_apply_only_on_the_boot_disk` and `read::tests::a_share_derives_no_os_root_floor`.
+`IndexVolumeKind::Local` is the boot disk, `Disk::boot()`), ❌ never from the id string. `ScoringPolicy::Scored` carries
+it as `Scoring { available, disk }` from wiring to the pass. The home-relative lists and the package rules apply on
+every disk. Pinned by `system_roots_apply_only_on_the_boot_disk` and `read::tests::a_share_derives_no_os_root_floor`.
+
+**Windows' boot disk is its own `Disk` variant, `WindowsBoot`**, with its own lists: `WINDOWS_SYSTEM_ROOTS` (`/Windows`,
+`/Program Files`, `/ProgramData`, and what Setup and recovery keep at the drive's root, all without the `C:` since the
+index starts at the drive) and `WINDOWS_HOME_CACHE_FOLDERS` (`AppData` and `go/pkg`; `Library` is an ordinary name
+there). macOS' and Linux' roots don't apply to it. Its home and list comparisons ignore case, as Windows does. It's a
+variant rather than a `cfg`, so every OS runs its tests.
+
+**The home is an index path too** (`classify::boot_home`): `/Users/test_user_1` for `C:\Users\test_user_1`, from
+`cmdr_fs::tilde::home_folder`. ❌ Not `$HOME`, which Windows normally doesn't set: `Documents`, `Desktop`, and
+`Downloads` got no boost there. A home on another drive leaves the boot disk with none.
 
 **Why (live `importance-root.db`, 2026-10-26):** of 193,861 scored rows, `~/go` held 59,199, `/Applications` (bundle
 insides) 56,655, `/Library` 40,450, and `/opt` 21,975. Half the global top 40 was Go module cache and Homebrew

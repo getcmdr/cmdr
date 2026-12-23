@@ -251,6 +251,26 @@
     "description": "Screen-reader name of the progress bar shown while Cmdr unpacks an archive that sits inside another archive (see ui.loadingIcon.unpackingArchive). Never shown. A short phrase naming what the bar measures.",
     "visibility": "screenReader"
   },
+  "ui.loadingIcon.readingArchive": "Reading the archive: {amountText}",
+  "@ui.loadingIcon.readingArchive": {
+    "description": "Progress message shown centered in a pane, above a progress bar, while Cmdr reads an archive (like a .tar.gz or .zip) to find out what’s inside, before it can show the files. For a .tar.gz that means reading the whole file, so a big one can take a while and counts up. Nothing is unpacked: compare ui.loadingIcon.unpackingArchive, which can come right before it.",
+    "placeholders": {
+      "amountText": "how much of the archive has been read so far, already worded by ui.loadingIcon.readingArchiveAmount (for example 48 MB of 312 MB), or a size alone (12 MB) for an archive like a .zip, where only a small part gets read"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAmount": "{doneText} of {totalText}",
+  "@ui.loadingIcon.readingArchiveAmount": {
+    "description": "How much of an archive has been read, for example “48 MB of 312 MB”. Shown at the end of ui.loadingIcon.readingArchive, and read by screen readers as the value of the progress bar under it. Same wording as ui.loadingIcon.unpackingAmount.",
+    "placeholders": {
+      "doneText": "how much has been read so far, already formatted with its unit (e.g. 48 MB)",
+      "totalText": "the archive’s size, already formatted with its unit (e.g. 312 MB)"
+    }
+  },
+  "ui.loadingIcon.readingArchiveAria": "Reading the archive",
+  "@ui.loadingIcon.readingArchiveAria": {
+    "description": "Screen-reader name of the progress bar shown while Cmdr reads an archive to find out what’s inside (see ui.loadingIcon.readingArchive). Never shown. A short phrase naming what the bar measures.",
+    "visibility": "screenReader"
+  },
   "ui.loadingIcon.openingFolder": "Opening folder…",
   "@ui.loadingIcon.openingFolder": {
     "description": "Loading message shown briefly while a folder is being opened, before its entries start arriving.",
@@ -297,8 +317,7 @@
   "ui.startedElsewhere.agent": "An agent started this.",
   "@ui.startedElsewhere.agent": {
     "description": "A line inside a confirmation dialog, or under the inline rename field, that an agent (Cmdr's built-in AI assistant, or an outside AI app) opened by itself. It tells the person the action wasn't theirs and that nothing happens until they confirm it.",
-    "screenshot": "delete-confirmation-started-by-agent.png",
-    "screenshotNote": "Your string isn’t visible in this screenshot. It shows up in another state of this screen, like an open menu or tooltip, a running step, or further down a list. Use the description for the meaning and this image for the context."
+    "screenshot": "delete-confirmation-started-by-agent.png"
   },
   "ui.startedElsewhere.aiClient": "An AI client started this.",
   "@ui.startedElsewhere.aiClient": {
@@ -481,7 +500,8 @@
     "description": "Title of a dialog asking whether an AI assistant may copy one or more items (files or folders) to another folder. Nothing has been copied yet.",
     "placeholders": {
       "count": "how many items would be copied (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.copy.body": "This copies {countText} {count, plural, one {item} other {items}} to {destination}.",
   "@ui.toolAsk.pathWrite.copy.body": {
@@ -490,14 +510,16 @@
       "countText": "how many items, already formatted for display (for example 1,234)",
       "count": "the same number of items (drives the singular/plural form)",
       "destination": "the folder the copies would land in, as a path"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.move.title": "{count, plural, one {Move this item?} other {Move these items?}}",
   "@ui.toolAsk.pathWrite.move.title": {
     "description": "Title of a dialog asking whether an AI assistant may move one or more items (files or folders) to another folder. Nothing has moved yet.",
     "placeholders": {
       "count": "how many items would be moved (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
   "ui.toolAsk.pathWrite.move.body": "This moves {countText} {count, plural, one {item} other {items}} to {destination}.",
   "@ui.toolAsk.pathWrite.move.body": {
@@ -506,11 +528,13 @@
       "countText": "how many items, already formatted for display (for example 1,234)",
       "count": "the same number of items (drives the singular/plural form)",
       "destination": "the folder the items would move to, as a path"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
   "ui.toolAsk.pathWrite.trash.title": "{platform, select, windows {Move to the Recycle Bin?} other {Move to the Trash?}}",
   "@ui.toolAsk.pathWrite.trash.title": {
-    "description": "Title of a dialog asking whether an AI assistant may move items to the system’s trash (the Recycle Bin on Windows). The items can be taken back out until the trash is emptied. Use the platform’s own word for it."
+    "description": "Title of a dialog asking whether an AI assistant may move items to the system’s trash (the Recycle Bin on Windows). The items can be taken back out until the trash is emptied. Use the platform’s own word for it.",
+    "screenshot": "tool-ask-pathWriteTrash.png"
   },
   "ui.toolAsk.pathWrite.trash.body": "{platform, select, windows {This moves {countText} {count, plural, one {item} other {items}} to the Recycle Bin.} other {This moves {countText} {count, plural, one {item} other {items}} to the Trash.}}",
   "@ui.toolAsk.pathWrite.trash.body": {
@@ -518,14 +542,16 @@
     "placeholders": {
       "countText": "how many items, already formatted for display (for example 1,234)",
       "count": "the same number of items (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteTrash.png"
   },
   "ui.toolAsk.pathWrite.compress.title": "{count, plural, one {Compress this item?} other {Compress these items?}}",
   "@ui.toolAsk.pathWrite.compress.title": {
     "description": "Title of a dialog asking whether an AI assistant may pack one or more items (files or folders) into a new archive file, such as a zip.",
     "placeholders": {
       "count": "how many items would be compressed (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCompress.png"
   },
   "ui.toolAsk.pathWrite.compress.body": "This compresses {countText} {count, plural, one {item} other {items}} into {destination}.",
   "@ui.toolAsk.pathWrite.compress.body": {
@@ -534,14 +560,16 @@
       "countText": "how many items, already formatted for display (for example 1,234)",
       "count": "the same number of items (drives the singular/plural form)",
       "destination": "the archive file that would be created, as a path"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCompress.png"
   },
   "ui.toolAsk.pathWrite.rename.title": "{count, plural, one {Rename this item?} other {Rename these items?}}",
   "@ui.toolAsk.pathWrite.rename.title": {
     "description": "Title of a dialog asking whether an AI assistant may give one or more items (files or folders) new names. They stay in their folders.",
     "placeholders": {
       "count": "how many items would be renamed (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteRename.png"
   },
   "ui.toolAsk.pathWrite.rename.body": "This renames {countText} {count, plural, one {item} other {items}}.",
   "@ui.toolAsk.pathWrite.rename.body": {
@@ -549,26 +577,31 @@
     "placeholders": {
       "countText": "how many items, already formatted for display (for example 1,234)",
       "count": "the same number of items (drives the singular/plural form)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteRename.png"
   },
   "ui.toolAsk.pathWrite.onVolume": "The destination is on {volume}.",
   "@ui.toolAsk.pathWrite.onVolume": {
     "description": "A smaller line under the body of a file-operation question. It tells which drive or share the destination folder is on, since the same path can exist on several.",
     "placeholders": {
       "volume": "the volume’s name, as the volume switcher shows it"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.clashSkip": "If a folder meets a folder with the same name, they merge. A file whose name is already taken stays where it is.",
   "@ui.toolAsk.pathWrite.clashSkip": {
-    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken is left where it is."
+    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken is left where it is.",
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.clashKeepBoth": "If a folder meets a folder with the same name, they merge. A file whose name is already taken lands beside it with “(1)” after its name.",
   "@ui.toolAsk.pathWrite.clashKeepBoth": {
-    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken gets a number added to its name instead. Keep “(1)” as it is, and quote it the way your language quotes."
+    "description": "A smaller line in a copy or move question about what happens when names are already taken in the destination. Folders with the same name are merged, and nothing inside them is replaced. A file whose name is already taken gets a number added to its name instead. Keep “(1)” as it is, and quote it the way your language quotes.",
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
   "ui.toolAsk.pathWrite.undoYes": "You can undo all of this afterward.",
   "@ui.toolAsk.pathWrite.undoYes": {
-    "description": "A smaller line in a file-operation question: Cmdr can reverse everything the operation does. Undo is Cmdr’s feature of putting files back the way they were."
+    "description": "A smaller line in a file-operation question: Cmdr can reverse everything the operation does. Undo is Cmdr’s feature of putting files back the way they were.",
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.undoYesButSent": "You can undo this afterward, but not what a synced or shared folder already sent somewhere else.",
   "@ui.toolAsk.pathWrite.undoYesButSent": {
@@ -632,11 +665,13 @@
       "moreText": {
         "description": "How many more it found, as a formatted number."
       }
-    }
+    },
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
   },
   "ui.toolAsk.pathWrite.clashSkipNoMerge": "A folder or file whose name is already taken there stays where it is.",
   "@ui.toolAsk.pathWrite.clashSkipNoMerge": {
-    "description": "A smaller line in a move question an AI agent asked: when the destination already has an item of the same name, folder or file, this item isn't moved and stays where it is (folders don't merge in this move)."
+    "description": "A smaller line in a move question an AI agent asked: when the destination already has an item of the same name, folder or file, this item isn't moved and stays where it is (folders don't merge in this move).",
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
   },
   "ui.toolAsk.pathWrite.clashKeepBothNoMerge": "A folder whose name is already taken there stays where it is. A file whose name is taken lands beside it with “(1)” after its name.",
   "@ui.toolAsk.pathWrite.clashKeepBothNoMerge": {
@@ -644,15 +679,18 @@
   },
   "ui.toolAsk.pathWrite.undoYesButSentOrRan": "You can undo this afterward, but not what a synced or shared folder already sent somewhere else, or anything that already ran.",
   "@ui.toolAsk.pathWrite.undoYesButSentOrRan": {
-    "description": "A smaller line in a file-operation question that also warns about a place programs start from by themselves: Cmdr can put the files back afterward (undo), but it can't take back what a synced or shared folder (Dropbox, iCloud, a network share) already uploaded, or a program that already ran."
+    "description": "A smaller line in a file-operation question that also warns about a place programs start from by themselves: Cmdr can put the files back afterward (undo), but it can't take back what a synced or shared folder (Dropbox, iCloud, a network share) already uploaded, or a program that already ran.",
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
   },
   "ui.toolAsk.pathWrite.undoNo": "Part of this can’t be undone.",
   "@ui.toolAsk.pathWrite.undoNo": {
-    "description": "A smaller line in a file-operation question: at least one thing the operation does can’t be reversed by Cmdr’s undo, so the person should think twice."
+    "description": "A smaller line in a file-operation question: at least one thing the operation does can’t be reversed by Cmdr’s undo, so the person should think twice.",
+    "screenshot": "tool-ask-pathWriteTrash.png"
   },
   "ui.toolAsk.pathWrite.undoUnknown": "Cmdr can’t tell yet whether this can be undone.",
   "@ui.toolAsk.pathWrite.undoUnknown": {
-    "description": "A smaller line in a file-operation question: Cmdr couldn’t work out beforehand whether its undo can reverse the operation, so the person decides without knowing."
+    "description": "A smaller line in a file-operation question: Cmdr couldn’t work out beforehand whether its undo can reverse the operation, so the person decides without knowing.",
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
   "ui.toolAsk.rollback.title": "Roll back an operation?",
   "@ui.toolAsk.rollback.title": {
@@ -706,7 +744,8 @@
     "placeholders": {
       "name": "the item’s own name, a file or folder name",
       "folder": "the folder the item is in, as a path"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteCopy.png"
   },
   "ui.toolAsk.pathWrite.itemRenamed": "{name} in {folder}, to be called {newName}",
   "@ui.toolAsk.pathWrite.itemRenamed": {
@@ -722,14 +761,16 @@
     "description": "Last row of the list of items in a file-operation question, when there are more items than the list shows.",
     "placeholders": {
       "restText": "how many items are not listed, already formatted for display (for example 1,234)"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteTrash.png"
   },
   "ui.toolAsk.pathWrite.resolvesTo": "That folder is really {path}.",
   "@ui.toolAsk.pathWrite.resolvesTo": {
     "description": "A smaller line in a file-operation question. The destination the assistant named is a shortcut (a symbolic link) or another spelling of a different place, so this says where it really is.",
     "placeholders": {
       "path": "the folder the destination really is, as a path"
-    }
+    },
+    "screenshot": "tool-ask-pathWriteMoveKeepBoth.png"
   },
   "ui.toolAsk.pathWrite.cautionHoldsPrivateData": "{path} holds private data, like a browser’s saved logins, mail, or keys. Moving it takes all of that along.",
   "@ui.toolAsk.pathWrite.cautionHoldsPrivateData": {
@@ -738,7 +779,8 @@
       "path": {
         "description": "The item the warning is about. A path, inserted verbatim in this OS's spelling. Do not translate or reformat it."
       }
-    }
+    },
+    "screenshot": "tool-ask-pathWriteMoveHoldsPrivateData.png"
   },
   "ui.toolAsk.pathWrite.cautionHoldsAutostart": "{path} holds a place where programs start by themselves. Moving it takes that along.",
   "@ui.toolAsk.pathWrite.cautionHoldsAutostart": {

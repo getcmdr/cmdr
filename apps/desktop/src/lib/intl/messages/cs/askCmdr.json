@@ -641,6 +641,34 @@
   "@askCmdr.tool.preview.status.unreadable": {
     "sourceHash": "1e9c923"
   },
+  "askCmdr.tool.preview.status.permission": "chybí oprávnění ke čtení",
+  "@askCmdr.tool.preview.status.permission": {
+    "sourceHash": "fb7ff7d"
+  },
+  "askCmdr.tool.preview.status.encrypted": "vyžaduje heslo",
+  "@askCmdr.tool.preview.status.encrypted": {
+    "sourceHash": "6897f95"
+  },
+  "askCmdr.tool.preview.status.corrupt": "poškozený",
+  "@askCmdr.tool.preview.status.corrupt": {
+    "sourceHash": "41f0c27"
+  },
+  "askCmdr.tool.preview.status.unsupported": "ve formátu, který Cmdr neumí přečíst",
+  "@askCmdr.tool.preview.status.unsupported": {
+    "sourceHash": "723f0db"
+  },
+  "askCmdr.tool.preview.status.tooLargeToBrowse": "příliš velký na nahlédnutí dovnitř",
+  "@askCmdr.tool.preview.status.tooLargeToBrowse": {
+    "sourceHash": "3527a99"
+  },
+  "askCmdr.tool.preview.status.tooLargeToExtract": "příliš velký na extrahování",
+  "@askCmdr.tool.preview.status.tooLargeToExtract": {
+    "sourceHash": "bb0b08b"
+  },
+  "askCmdr.tool.preview.status.noMatches": "nic v něm neodpovídá hledání",
+  "@askCmdr.tool.preview.status.noMatches": {
+    "sourceHash": "7faea12"
+  },
   "askCmdr.tool.preview.status.unreachable": "mimo dosah",
   "@askCmdr.tool.preview.status.unreachable": {
     "sourceHash": "86f57c8"
@@ -1433,6 +1461,14 @@
   "askCmdr.renameUndo.skipReason.failed.counted": "{count, plural, one {Cmdr nechal {countText} položku beze změny: původní název se nepodařilo vrátit zpět.} few {Cmdr nechal {countText} položky beze změny: původní názvy se nepodařilo vrátit zpět.} many {Cmdr nechal {countText} položky beze změny: původní názvy se nepodařilo vrátit zpět.} other {Cmdr nechal {countText} položek beze změny: původní názvy se nepodařilo vrátit zpět.}}",
   "@askCmdr.renameUndo.skipReason.failed.counted": {
     "sourceHash": "0c68461"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.named": "Cmdr nechal položku „{name}“ beze změny: něco ji používá, možná jiná aplikace.",
+  "@askCmdr.renameUndo.skipReason.inUse.named": {
+    "sourceHash": "1119412"
+  },
+  "askCmdr.renameUndo.skipReason.inUse.counted": "{count, plural, one {Cmdr nechal {countText} položku beze změny: něco ji používá, možná jiná aplikace.} few {Cmdr nechal {countText} položky beze změny: něco je používá, možná jiná aplikace.} many {Cmdr nechal {countText} položky beze změny: něco je používá, možná jiná aplikace.} other {Cmdr nechal {countText} položek beze změny: něco je používá, možná jiná aplikace.}}",
+  "@askCmdr.renameUndo.skipReason.inUse.counted": {
+    "sourceHash": "0c90f3c"
   },
   "askCmdr.renameUndo.refusedBatches": "Cmdr nemohl odvolat {countText} {count, plural, one {dávku} few {dávky} many {dávky} other {dávek}}. Podrobnosti najdete v historii operací.",
   "@askCmdr.renameUndo.refusedBatches": {

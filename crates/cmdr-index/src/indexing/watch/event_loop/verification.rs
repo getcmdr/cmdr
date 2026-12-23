@@ -22,7 +22,7 @@ use crate::indexing::reconcile::reconciler;
 use crate::indexing::scanner;
 use crate::indexing::store::{self, IndexStore};
 use crate::indexing::writer::{IndexWriter, WriteMessage};
-use cmdr_fs::file_identity::NodeStat;
+use cmdr_fs::dir_read::lstat_listed;
 use cmdr_fs::firmlinks;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
@@ -429,7 +429,7 @@ fn verify_affected_dirs_with(affected_paths: &HashSet<String>, writer: &IndexWri
                 continue;
             }
 
-            let stat = match NodeStat::lstat(&child_path) {
+            let stat = match lstat_listed(&child_path) {
                 Ok(m) => m,
                 Err(_) => continue,
             };

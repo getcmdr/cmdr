@@ -112,6 +112,8 @@ const ONE_FILE: TransferCompletePayload = {
   durabilityUnconfirmed: null,
   alreadyGone: null,
   attributeSkips: null,
+  leftOut: null,
+  skipReasons: [],
 }
 
 /** One file went, one the OS turned down and left in the pane. */
@@ -138,7 +140,7 @@ describe('a completed trash', () => {
     const { content, options } = raisedToast()
     expect(content).toBe(TrashCompleteToastContent)
     expect(options.props).toMatchObject({
-      message: 'Moved 1 file to trash',
+      message: 'Moved 1 item to trash',
       operationId: 'op-1',
       sourceFolderPath: FOLDER,
       explorer,
@@ -204,13 +206,13 @@ describe('a completed trash', () => {
 
     dialogs.handleTransferComplete(ONE_FILE)
 
-    expect(addToast).toHaveBeenCalledWith('Moved 1 file to trash', expect.objectContaining({ level: 'success' }))
+    expect(addToast).toHaveBeenCalledWith('Moved 1 item to trash', expect.objectContaining({ level: 'success' }))
   })
 })
 
 describe('a trash the OS refused part of', () => {
   // The bug this covers: two items in, one trashed, and the completion said
-  // "Moved 1 file to trash" in success green with nothing at all about the one
+  // "Moved 1 item to trash" in success green with nothing at all about the one
   // still sitting in the pane (David's 2026-09-17 log).
   it('says how many items stayed behind, and why', () => {
     onTestFinished(withPlatform('macos'))
@@ -247,7 +249,7 @@ describe('a trash the OS refused part of', () => {
 
     const { content, options } = raisedToast()
     expect(content).toBe(TrashCompleteToastContent)
-    expect(options.props).toMatchObject({ message: 'Moved 1 file to trash', operationId: 'op-1' })
+    expect(options.props).toMatchObject({ message: 'Moved 1 item to trash', operationId: 'op-1' })
   })
 
   it('says nothing extra when the OS took every item', () => {

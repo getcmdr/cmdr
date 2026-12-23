@@ -147,7 +147,9 @@ pub(crate) fn outcome_from_sftp(connection: SftpConnection) -> ServerConnectOutc
         // The rung is dropped here: it is a fact about THIS dial, and the
         // superset's consumers ask `get_sftp_unattended_reconnect` when a banner
         // renders rather than deriving one from a stale rung.
-        SftpConnection::Connected { volume_id, .. } => ServerConnectOutcome::Connected { volume_id },
+        SftpConnection::Connected { volume_id, .. } => ServerConnectOutcome::Connected {
+            volume_id: volume_id.into_unswept(),
+        },
         SftpConnection::NeedsHostKeyApproval(prompt) => ServerConnectOutcome::NeedsHostKeyApproval(prompt),
         SftpConnection::HostKeyRevoked { algorithm, fingerprint } => {
             ServerConnectOutcome::HostKeyRevoked(SftpHostKeyIdentity { algorithm, fingerprint })
@@ -163,7 +165,9 @@ pub(crate) fn outcome_from_sftp(connection: SftpConnection) -> ServerConnectOutc
 /// The WebDAV wiring's outcome, widened into the superset.
 pub(crate) fn outcome_from_webdav(connection: WebdavConnection) -> ServerConnectOutcome {
     match connection {
-        WebdavConnection::Connected { volume_id } => ServerConnectOutcome::Connected { volume_id },
+        WebdavConnection::Connected { volume_id } => ServerConnectOutcome::Connected {
+            volume_id: volume_id.into_unswept(),
+        },
         WebdavConnection::AuthenticationRejected => ServerConnectOutcome::AuthenticationRejected,
         WebdavConnection::NeedsCredentials => ServerConnectOutcome::NeedsCredentials,
         // ❗ Its own variant, ❌ never folded into `AuthenticationRejected`: an
@@ -181,7 +185,9 @@ pub(crate) fn outcome_from_webdav(connection: WebdavConnection) -> ServerConnect
 /// The S3 wiring's outcome, widened into the superset.
 pub(crate) fn outcome_from_s3(connection: S3Connection) -> ServerConnectOutcome {
     match connection {
-        S3Connection::Connected { volume_id } => ServerConnectOutcome::Connected { volume_id },
+        S3Connection::Connected { volume_id } => ServerConnectOutcome::Connected {
+            volume_id: volume_id.into_unswept(),
+        },
         // The keys were offered and named wrong: the same "check what you typed"
         // the other protocols' refusals ask for.
         S3Connection::KeysRejected => ServerConnectOutcome::AuthenticationRejected,
@@ -204,7 +210,9 @@ pub(crate) fn outcome_from_s3(connection: S3Connection) -> ServerConnectOutcome 
 /// The NFS wiring's outcome, widened into the superset.
 pub(crate) fn outcome_from_nfs(connection: NfsConnection) -> ServerConnectOutcome {
     match connection {
-        NfsConnection::Connected { volume_id } => ServerConnectOutcome::Connected { volume_id },
+        NfsConnection::Connected { volume_id } => ServerConnectOutcome::Connected {
+            volume_id: volume_id.into_unswept(),
+        },
         NfsConnection::ExportNotFound => ServerConnectOutcome::ExportNotFound,
         NfsConnection::ExportRefused => ServerConnectOutcome::ExportRefused,
         NfsConnection::ReservedPortRequired => ServerConnectOutcome::ReservedPortRequired,

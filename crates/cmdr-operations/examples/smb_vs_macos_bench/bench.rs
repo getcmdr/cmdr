@@ -182,7 +182,7 @@ impl Target {
     }
 
     fn volume_id(&self) -> String {
-        smb_volume_id(&self.host, self.port, &self.share)
+        smb_volume_id(&self.host, self.port, &self.share).into_unswept()
     }
 
     fn mount(&self) {

@@ -55,9 +55,6 @@ vi.mock('./listing-liveness', () => ({
   untrackLiveListing: h.untrackLiveListing,
 }))
 vi.mock('../../navigation/path-resolution', () => ({ resolveValidPath: h.resolveValidPath }))
-vi.mock('#lib/error-messages/listing-error.js', () => ({
-  renderListingError: (e: unknown) => ({ rendered: e }),
-}))
 vi.mock('#lib/icon-cache.js', () => ({ evictPerPathIconsForDir: vi.fn() }))
 vi.mock('../../rename/rename-activation', () => ({ cancelClickToRename: vi.fn() }))
 vi.mock('#lib/ui/toast/index.js', () => ({ dismissTransientToastsForPane: vi.fn() }))
@@ -151,6 +148,25 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     expect(h.pathExistsChecked).not.toHaveBeenCalled()
     expect(h.resolveValidPath).not.toHaveBeenCalled()
     expect(spies.onPathChange).toHaveBeenCalledWith('adb://R58M/sdcard')
+  })
+
+  it('shows a too-large archive at once, without asking whether it exists', async () => {
+    // The probe resolves inside the archive, so it reads the whole archive a second time
+    // before the pane may say why it stopped.
+    const { loader, state, spies } = makeHarness()
+    h.pathExistsChecked.mockReturnValue(new Promise(() => {}))
+    await loader.loadDirectory({ path: '/a/huge.tar.gz' })
+    h.listeners.error[0]({
+      listingId: state.listingId,
+      message: 'too large',
+      error: { reason: { reason: 'archiveTooLarge' } },
+    })
+    await vi.waitFor(() => {
+      expect(state.error).toBe('too large')
+    })
+
+    expect(h.pathExistsChecked).not.toHaveBeenCalled()
+    expect(spies.onPathChange).toHaveBeenCalledWith('/a/huge.tar.gz')
   })
 
   it.each([
@@ -307,7 +323,7 @@ describe('createListingLoader — error / MTP / cancel handling', () => {
     await vi.waitFor(() => {
       expect(state.error).toBe('permission denied')
     })
-    expect(state.friendlyError).toEqual({ rendered: { code: 'EACCES' } })
+    expect(state.listingError).toEqual({ code: 'EACCES' })
     expect(spies.onPathChange).toHaveBeenCalledWith('/a')
   })
 

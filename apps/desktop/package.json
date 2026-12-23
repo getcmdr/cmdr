@@ -37,6 +37,7 @@
     "intl:keys": "node scripts/gen-message-keys.ts && pnpm exec oxfmt src/lib/intl/keys.gen.ts",
     "intl:shipped-locales": "node scripts/gen-shipped-locales.ts",
     "intl:native-strings": "node scripts/gen-native-strings.ts",
+    "intl:explorer-labels": "node scripts/gen-explorer-labels.ts",
     "i18n:pseudo": "node scripts/gen-pseudolocale.ts",
     "i18n:check-catalogs": "node scripts/i18n-check-catalogs.ts",
     "i18n:check-locale": "node scripts/i18n-check-locale.ts",
@@ -54,6 +55,7 @@
     "i18n:couple": "node scripts/couple-screenshots.ts",
     "i18n:shots": "node scripts/i18n-capture.ts && node scripts/couple-screenshots.ts",
     "i18n:shots:no-couple": "node scripts/i18n-capture.ts",
+    "i18n:shots:linux": "./scripts/e2e-linux.sh --i18n-shots && node scripts/publish-screenshots.ts linux && node scripts/couple-screenshots.ts",
     "i18n:shots:overflow": "node scripts/i18n-capture.ts --locale en-XA"
   },
   "license": "SEE LICENSE IN LICENSE",

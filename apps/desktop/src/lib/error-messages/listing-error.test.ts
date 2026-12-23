@@ -163,6 +163,19 @@ describe('renderListingError', () => {
   })
 })
 
+describe('an archive past what Cmdr spends on one', () => {
+  it('says it is too large and may be fine, never that it is damaged', () => {
+    const message = getListingErrorMessage({ reason: 'archiveTooLarge' })
+    expect(message.title).toContain('too large')
+    expect(message.message).toContain('may be fine')
+    expect(`${message.title} ${message.message} ${message.suggestion}`).not.toMatch(/damaged|fresh copy/)
+  })
+
+  it('offers no error report: it is a known limit', () => {
+    expect(offersErrorReport('archiveTooLarge')).toBe(false)
+  })
+})
+
 describe('an archive inside an archive', () => {
   it('says it is nested too deeply, without a second copy of the path the pane already shows', () => {
     const message = getListingErrorMessage({ reason: 'nestedArchive', path: '/data/a.zip/b.zip/c.zip/d.zip/e.tar.gz' })
@@ -170,14 +183,14 @@ describe('an archive inside an archive', () => {
     expect(message.message).not.toContain('e.tar.gz')
   })
 
-  it('says one too large to unpack is too big, and how to open it anyway', () => {
+  it('says one too large to unpack is too large, and how to open it anyway', () => {
     const message = getListingErrorMessage({
       reason: 'nestedArchiveTooLarge',
       path: '/data/outer.zip/inner.tar.gz',
       size: 9_000_000_000,
       cap: 2_000_000_000,
     })
-    expect(message.title).toContain('too big')
+    expect(message.title).toContain('too large')
     expect(message.suggestion).toContain('Copy it out')
   })
 

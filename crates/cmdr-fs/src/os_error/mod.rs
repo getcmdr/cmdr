@@ -133,6 +133,14 @@ pub enum OsErrorClass {
     Other,
 }
 
+/// Whether `path` (its native text) lies on a network share the OS mounted: a UNC path or a
+/// mapped drive on Windows. Always `false` elsewhere, where a path doesn't say.
+pub(crate) fn is_on_a_share(path: &str) -> bool {
+    platform::is_on_a_share(path)
+}
+
+const _: fn(&str) -> bool = is_on_a_share;
+
 impl OsErrorClass {
     /// The class of `code`, a number this OS produced (an `io::Error`'s
     /// `raw_os_error`).
@@ -169,6 +177,14 @@ impl OsErrorClass {
     #[must_use]
     pub fn host_code(self) -> Option<i32> {
         platform::code_of(self)
+    }
+
+    /// Whether something else holds the item right now, so the same call may well go
+    /// through a moment later: [`Busy`](Self::Busy) or
+    /// [`InUseByAnotherApp`](Self::InUseByAnotherApp).
+    #[must_use]
+    pub fn is_in_use(self) -> bool {
+        matches!(self, Self::Busy | Self::InUseByAnotherApp)
     }
 
     /// Whether this means "the link went away", not "the request was refused".

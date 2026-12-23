@@ -767,6 +767,18 @@
   "@errors.listing.archiveUnreadable.suggestion": {
     "sourceHash": "67b7e70"
   },
+  "errors.listing.archiveTooLarge.title": "这个压缩文件太大，无法浏览",
+  "@errors.listing.archiveTooLarge.title": {
+    "sourceHash": "78a6e82"
+  },
+  "errors.listing.archiveTooLarge.explanation": "它包含的项目太多，或者读取时需要的内存太多，所以 Cmdr 在拖慢你的电脑之前就停止了读取。压缩文件本身可能没有问题。",
+  "@errors.listing.archiveTooLarge.explanation": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.listing.archiveTooLarge.suggestion": "可以试试用其他应用打开它，或者把它解压到一个文件夹，再浏览那个文件夹。",
+  "@errors.listing.archiveTooLarge.suggestion": {
+    "sourceHash": "f99fac9"
+  },
   "errors.listing.nestedArchive.title": "这个压缩文件嵌套得太深",
   "@errors.listing.nestedArchive.title": {
     "sourceHash": "559e562"
@@ -781,7 +793,7 @@
   },
   "errors.listing.nestedArchiveTooLarge.title": "这个压缩文件太大，无法在这里打开",
   "@errors.listing.nestedArchiveTooLarge.title": {
-    "sourceHash": "fa7fea1"
+    "sourceHash": "c5468b2"
   },
   "errors.listing.nestedArchiveTooLarge.explanation": "它被打包在另一个压缩文件里，所以 Cmdr 要先把它解压出来才能显示里面的内容，可它比 Cmdr 在你的磁盘上为此预留的空间还大。",
   "@errors.listing.nestedArchiveTooLarge.explanation": {
@@ -1212,6 +1224,10 @@
   "@errors.write.sourceNotFound.title": {
     "sourceHash": "eff005a"
   },
+  "errors.write.sourceNotFound.message.other": "需要用到的某个文件或文件夹已经不存在了。",
+  "@errors.write.sourceNotFound.message.other": {
+    "sourceHash": "7b25a2e"
+  },
   "errors.write.sourceNotFound.message.copy": "你想拷贝的文件或文件夹已经不存在了。",
   "@errors.write.sourceNotFound.message.copy": {
     "sourceHash": "e572507"
@@ -1232,6 +1248,10 @@
   "@errors.write.sourceNotFound.suggestion": {
     "sourceHash": "1a6cd17"
   },
+  "errors.write.sourceNotFound.message.compress": "你想压缩的文件或文件夹已经不存在了。",
+  "@errors.write.sourceNotFound.message.compress": {
+    "sourceHash": "67d6e31"
+  },
   "errors.write.sourceAlreadyAtDestination.title": "已经移动过了",
   "@errors.write.sourceAlreadyAtDestination.title": {
     "sourceHash": "4c7fd36"
@@ -1248,6 +1268,10 @@
   "@errors.write.destinationNotFound.title": {
     "sourceHash": "ae77ee8"
   },
+  "errors.write.destinationNotFound.message.other": "目标文件夹已经不存在了，所以没有地方放你的文件。",
+  "@errors.write.destinationNotFound.message.other": {
+    "sourceHash": "2fec4c2"
+  },
   "errors.write.destinationNotFound.message.copy": "你要拷贝到的文件夹已经不存在了，所以没有地方放你的文件。原文件没有被动过。",
   "@errors.write.destinationNotFound.message.copy": {
     "sourceHash": "b747547"
@@ -1259,6 +1283,10 @@
   "errors.write.destinationNotFound.suggestion": "它可能被重命名或删除了，也可能是驱动器断开了。换一个目标位置，或者重新打开这个文件夹再试一次。",
   "@errors.write.destinationNotFound.suggestion": {
     "sourceHash": "2e99059"
+  },
+  "errors.write.destinationNotFound.message.compress": "你要用来保存压缩文件的文件夹已经不存在了，所以没有地方放这个压缩文件。原文件没有被动过。",
+  "@errors.write.destinationNotFound.message.compress": {
+    "sourceHash": "debf3e7"
   },
   "errors.write.destinationNotAFolder.title": "有个文件占了位置",
   "@errors.write.destinationNotAFolder.title": {
@@ -1292,13 +1320,13 @@
   "@errors.write.noLongerConnected.title": {
     "sourceHash": "3974fa0"
   },
-  "errors.write.noLongerConnected.message": "存放这些文件的手机或服务器已经断开连接了，所以什么都没有改变。",
+  "errors.write.noLongerConnected.message": "{platform, select, windows {存放这些文件的驱动器、手机或服务器已经断开连接了，所以什么都没有改变。} other {存放这些文件的驱动器、手机或服务器已经断开连接了，所以什么都没有改变。}}",
   "@errors.write.noLongerConnected.message": {
-    "sourceHash": "d0827c4"
+    "sourceHash": "f67b682"
   },
-  "errors.write.noLongerConnected.suggestion": "把手机重新插上，或者从宗卷选择器中打开服务器，然后再试一次。",
+  "errors.write.noLongerConnected.suggestion": "{platform, select, windows {请重新连接驱动器、手机或服务器，然后再试一次。} other {请重新连接驱动器、手机或服务器，然后再试一次。}}",
   "@errors.write.noLongerConnected.suggestion": {
-    "sourceHash": "850ecdb"
+    "sourceHash": "c5f768d"
   },
   "errors.write.destinationExists.title": "文件已存在",
   "@errors.write.destinationExists.title": {
@@ -1336,6 +1364,18 @@
   "@errors.write.destinationInsideSource.suggestion.move": {
     "sourceHash": "ab985a6"
   },
+  "errors.write.destinationInsideSource.title.compress": "无法把压缩文件保存到它要打包的文件夹里",
+  "@errors.write.destinationInsideSource.title.compress": {
+    "sourceHash": "e8c2cd9"
+  },
+  "errors.write.destinationInsideSource.message.compress": "你正想把压缩文件保存到你要压缩的某个文件夹里。",
+  "@errors.write.destinationInsideSource.message.compress": {
+    "sourceHash": "e623b7c"
+  },
+  "errors.write.destinationInsideSource.suggestion.compress": "选择一个在你要压缩的文件夹之外的目标位置。",
+  "@errors.write.destinationInsideSource.suggestion.compress": {
+    "sourceHash": "f8a0d49"
+  },
   "errors.write.symlinkLoop.title": "检测到链接死循环",
   "@errors.write.symlinkLoop.title": {
     "sourceHash": "0bbdc9c"
@@ -1344,9 +1384,9 @@
   "@errors.write.symlinkLoop.message": {
     "sourceHash": "00931eb"
   },
-  "errors.write.symlinkLoop.suggestion": "文件夹结构里存在循环引用。你可能需要移除一些符号链接。",
+  "errors.write.symlinkLoop.suggestion": "其中一个符号链接指向了它自己所在的上级文件夹。请先删除这个链接。如果是网络共享，可能需要直接在服务器上删除。",
   "@errors.write.symlinkLoop.suggestion": {
-    "sourceHash": "87ddbca"
+    "sourceHash": "9445670"
   },
   "errors.write.cancelled.title.copy": "已取消拷贝",
   "@errors.write.cancelled.title.copy": {
@@ -1363,6 +1403,10 @@
   "errors.write.cancelled.title.trash": "{platform, select, windows {已取消移到回收站} other {已取消移到废纸篓}}",
   "@errors.write.cancelled.title.trash": {
     "sourceHash": "97c84cd"
+  },
+  "errors.write.cancelled.message.other": "这项操作还没完成就取消了。",
+  "@errors.write.cancelled.message.other": {
+    "sourceHash": "d04207a"
   },
   "errors.write.cancelled.message.copy": "拷贝操作已取消。",
   "@errors.write.cancelled.message.copy": {
@@ -1384,9 +1428,21 @@
   "@errors.write.cancelled.suggestion": {
     "sourceHash": "21cafca"
   },
+  "errors.write.cancelled.title.compress": "已取消压缩",
+  "@errors.write.cancelled.title.compress": {
+    "sourceHash": "a1339cd"
+  },
+  "errors.write.cancelled.message.compress": "压缩操作已取消。",
+  "@errors.write.cancelled.message.compress": {
+    "sourceHash": "cd0e70f"
+  },
   "errors.write.deviceDisconnected.title": "设备已断开",
   "@errors.write.deviceDisconnected.title": {
     "sourceHash": "f0acd34"
+  },
+  "errors.write.deviceDisconnected.message.other": "这项操作还没完成，设备就断开了连接。",
+  "@errors.write.deviceDisconnected.message.other": {
+    "sourceHash": "b008052"
   },
   "errors.write.deviceDisconnected.message.copy": "设备在拷贝过程中断开了连接。",
   "@errors.write.deviceDisconnected.message.copy": {
@@ -1407,6 +1463,10 @@
   "errors.write.deviceDisconnected.suggestion": "确认设备已正确连接，然后重试。",
   "@errors.write.deviceDisconnected.suggestion": {
     "sourceHash": "f003d9c"
+  },
+  "errors.write.deviceDisconnected.message.compress": "设备在压缩过程中断开了连接。",
+  "@errors.write.deviceDisconnected.message.compress": {
+    "sourceHash": "c6c8b73"
   },
   "errors.write.deviceDisconnected.sided.destination.copy": "{total, plural, =1 {{volumeName} 断开了连接，这时 Cmdr 已往它拷贝了 {done} 个文件（共 # 个）。你的原文件还在原处，没有被动过，所以什么都没丢失。} other {{volumeName} 断开了连接，这时 Cmdr 已往它拷贝了 {done} 个文件（共 # 个）。你的原文件都还在原处，没有被动过，所以什么都没丢失。}}",
   "@errors.write.deviceDisconnected.sided.destination.copy": {
@@ -1592,6 +1652,10 @@
   "@errors.write.readError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.readError.title.compress": "无法压缩",
+  "@errors.write.readError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.writeError.title.copy": "无法拷贝",
   "@errors.write.writeError.title.copy": {
     "sourceHash": "dbb854f"
@@ -1616,6 +1680,10 @@
   "@errors.write.writeError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.writeError.title.compress": "无法压缩",
+  "@errors.write.writeError.title.compress": {
+    "sourceHash": "357023b"
+  },
   "errors.write.nameTooLong.title": "名称过长",
   "@errors.write.nameTooLong.title": {
     "sourceHash": "de4bc1d"
@@ -1628,37 +1696,65 @@
   "@errors.write.nameTooLong.suggestion": {
     "sourceHash": "840936a"
   },
-  "errors.write.archiveEntryNameRefused.title": "这个名称不能放进 zip",
+  "errors.write.archiveEntryNameRefused.title": "这个名称不能放进压缩文件",
   "@errors.write.archiveEntryNameRefused.title": {
-    "sourceHash": "14570b6"
+    "sourceHash": "a44d824"
   },
-  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名称一旦把反斜杠当作文件夹分隔符，就会指向 zip 之外，而 zip 工具正是这样读取的。打开这个 zip 时，这个项目会被隐藏，有些工具还会把这个项目放到解压目标文件夹之外。",
+  "errors.write.archiveEntryNameRefused.message.parentTraversal": "{entry} 的名称一旦把反斜杠当作文件夹分隔符，就会指向压缩文件之外，而压缩工具正是这样读取的。打开这个压缩文件时，这个项目会被隐藏，有些工具还会把这个项目放到解压目标文件夹之外。",
   "@errors.write.archiveEntryNameRefused.message.parentTraversal": {
-    "sourceHash": "9f2ba46"
+    "sourceHash": "06c1598"
   },
-  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的文件夹层级超过了 zip 能安全容纳的深度，所以打开这个 zip 时，这个项目会被隐藏。",
+  "errors.write.archiveEntryNameRefused.message.tooDeep": "{entry} 所在的文件夹层级超过了压缩文件能安全容纳的深度，所以打开这个压缩文件时，这个项目会被隐藏。",
   "@errors.write.archiveEntryNameRefused.message.tooDeep": {
-    "sourceHash": "1bf6d16"
+    "sourceHash": "e225d0b"
   },
-  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名称在 zip 里会变成空的，所以打开这个 zip 时，这个项目会被隐藏。",
+  "errors.write.archiveEntryNameRefused.message.tooLong": "{entry} 的路径太长，超过了压缩文件能容纳的长度。",
+  "@errors.write.archiveEntryNameRefused.message.tooLong": {
+    "sourceHash": "db24ff0"
+  },
+  "errors.write.archiveEntryNameRefused.message.empty": "{entry} 的名称在压缩文件里会变成空的，所以打开这个压缩文件时，这个项目会被隐藏。",
   "@errors.write.archiveEntryNameRefused.message.empty": {
-    "sourceHash": "01e89c2"
+    "sourceHash": "56ff83e"
   },
   "errors.write.archiveEntryNameRefused.suggestion": "给这个项目改名，或者取消选中它，然后重新压缩。",
   "@errors.write.archiveEntryNameRefused.suggestion": {
     "sourceHash": "c306071"
   },
-  "errors.write.archiveEntryNamesCollide.title": "两个项目在 zip 里会重名",
+  "errors.write.archiveEntryNamesCollide.title": "两个项目在压缩文件里会重名",
   "@errors.write.archiveEntryNamesCollide.title": {
-    "sourceHash": "3d59f36"
+    "sourceHash": "307a9ae"
   },
-  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在 zip 里都会占用 {archivePath}，因为 zip 工具会把反斜杠读作文件夹分隔符。打开这个 zip 时只会显示其中一个。",
+  "errors.write.archiveEntryNamesCollide.message": "{entry} 和 {other} 在压缩文件里都会占用 {archivePath}，因为压缩工具会把反斜杠读作文件夹分隔符。打开这个压缩文件时只会显示其中一个。",
   "@errors.write.archiveEntryNamesCollide.message": {
-    "sourceHash": "59d028d"
+    "sourceHash": "86a87f0"
   },
   "errors.write.archiveEntryNamesCollide.suggestion": "给其中一个改名，或者取消选中其中一个，然后重新压缩。",
   "@errors.write.archiveEntryNamesCollide.suggestion": {
     "sourceHash": "33fd97c"
+  },
+  "errors.write.archiveTooBigToOpen.title": "内容太多，一个压缩文件放不下",
+  "@errors.write.archiveTooBigToOpen.title": {
+    "sourceHash": "7b7569d"
+  },
+  "errors.write.archiveTooBigToOpen.message.items": "Cmdr 只能打开项目少于 {max} 个的压缩文件（文件夹也算在内），所以就算创建了这个压缩文件，Cmdr 也无法打开它。",
+  "@errors.write.archiveTooBigToOpen.message.items": {
+    "sourceHash": "e629cf6"
+  },
+  "errors.write.archiveTooBigToOpen.message.pathBytes": "所选项目的名称和文件夹路径加起来，超过了 Cmdr 打开一个压缩文件时的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.pathBytes": {
+    "sourceHash": "09a24b6"
+  },
+  "errors.write.archiveTooBigToOpen.message.listMemory": "列出这个 7z 里的内容所需的内存，会超过 Cmdr 为此使用的上限（{max}）。",
+  "@errors.write.archiveTooBigToOpen.message.listMemory": {
+    "sourceHash": "8eb8920"
+  },
+  "errors.write.archiveTooBigToOpen.suggestion": "每次少选择一些项目，分别压缩成多个压缩文件。",
+  "@errors.write.archiveTooBigToOpen.suggestion": {
+    "sourceHash": "2e1ea94"
+  },
+  "errors.write.archiveTooBigToOpen.suggestionZip": "可以改为制作 zip，它没有这个上限；也可以每次少选择一些项目。",
+  "@errors.write.archiveTooBigToOpen.suggestionZip": {
+    "sourceHash": "3a42411"
   },
   "errors.write.archiveDuplicateEntryName.title": "这个 zip 里有两个同名项目",
   "@errors.write.archiveDuplicateEntryName.title": {
@@ -1740,6 +1836,10 @@
   "@errors.write.trashRefused.message.noTrashForVolume": {
     "sourceHash": "fe7b856"
   },
+  "errors.write.trashRefused.message.nameNotRecyclable": "{count, plural, other {回收站因为名称的缘故收不下 # 个项目，所以它们留在了原处。}}",
+  "@errors.write.trashRefused.message.nameNotRecyclable": {
+    "sourceHash": "c67a5c2"
+  },
   "errors.write.trashRefused.message.inUse": "{count, plural, other {有 # 个项目正被另一个 App 打开着，所以留在了原处。}}",
   "@errors.write.trashRefused.message.inUse": {
     "sourceHash": "4768e4e"
@@ -1779,6 +1879,14 @@
   "errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": "{platform, select, windows {有些位置没有自己的回收站，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。} other {有些位置没有自己的废纸篓，比如云端文件夹和大多数网络驱动器。你还是可以用“彻底删除”命令把这些项目删掉。}}",
   "@errors.write.trashRefused.suggestion.noTrashForVolumeWithoutKey": {
     "sourceHash": "d582f73"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用 {deletePermanentlyKey} 把它们彻底删除。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithKey": {
+    "sourceHash": "be993bc"
+  },
+  "errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": "Windows 会把以句点或空格结尾的名称，或者“aux”这类保留名称，当成别的东西。请先给这些项目重命名，或者用“彻底删除”命令把它们删掉。",
+  "@errors.write.trashRefused.suggestion.nameNotRecyclableWithoutKey": {
+    "sourceHash": "718552f"
   },
   "errors.write.trashRefused.message.cloudDriveRefused": "{count, plural, other {你的云盘不让 Cmdr 把 # 个项目移到废纸篓。}}",
   "@errors.write.trashRefused.message.cloudDriveRefused": {
@@ -1828,6 +1936,10 @@
   "@errors.write.ioError.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.ioError.message.other": "处理其中一个项目时发生了意外问题。",
+  "@errors.write.ioError.message.other": {
+    "sourceHash": "0b2ddb3"
+  },
   "errors.write.ioError.message.copy": "无法拷贝这个文件。",
   "@errors.write.ioError.message.copy": {
     "sourceHash": "f25dd52"
@@ -1848,9 +1960,21 @@
   "@errors.write.ioError.suggestion": {
     "sourceHash": "791f737"
   },
+  "errors.write.ioError.title.compress": "无法压缩",
+  "@errors.write.ioError.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.ioError.message.compress": "无法创建压缩文件。",
+  "@errors.write.ioError.message.compress": {
+    "sourceHash": "bbbaa9e"
+  },
   "errors.write.permissionDenied.title": "无法访问这个位置",
   "@errors.write.permissionDenied.title": {
     "sourceHash": "bc7f0ff"
+  },
+  "errors.write.permissionDenied.message.other": "你没有权限在这里执行这项操作。",
+  "@errors.write.permissionDenied.message.other": {
+    "sourceHash": "20cb7f0"
   },
   "errors.write.permissionDenied.message.copy": "你没有权限在这里拷贝文件。",
   "@errors.write.permissionDenied.message.copy": {
@@ -1903,6 +2027,10 @@
   "errors.write.permissionDenied.suggestion.systemProtected": "{platform, select, macos {这是 macOS 自己保护的，管理员权限也改不了。它可能被锁定了：在 Finder 里选中它，选取“显示简介”，然后取消勾选“已锁定”。} windows {这是 Windows 自己保护的，光有管理员权限也改不了。系统文件通常属于 Windows，最好别动它们。} other {这是系统自己保护的，管理员权限也改不了。它可能带着一个需要先清除的保护标记。}}",
   "@errors.write.permissionDenied.suggestion.systemProtected": {
     "sourceHash": "b1780bc"
+  },
+  "errors.write.permissionDenied.message.compress": "你没有权限在这里创建压缩文件。",
+  "@errors.write.permissionDenied.message.compress": {
+    "sourceHash": "172c75a"
   },
   "errors.write.permissionDenied.message.sourceCopy": "你没有权限读取这个项目，所以无法拷贝它。",
   "@errors.write.permissionDenied.message.sourceCopy": {
@@ -2060,6 +2188,30 @@
   "@errors.write.archiveMissingPart.suggestion": {
     "sourceHash": "4aee6a5"
   },
+  "errors.write.archiveTooLarge.title": "这个压缩文件太大，无法读取",
+  "@errors.write.archiveTooLarge.title": {
+    "sourceHash": "156ba39"
+  },
+  "errors.write.archiveTooLarge.message": "它包含的项目太多，或者读取时需要的内存太多，所以 Cmdr 在拖慢你的电脑之前就停止了读取。压缩文件本身可能没有问题。",
+  "@errors.write.archiveTooLarge.message": {
+    "sourceHash": "e8fb298"
+  },
+  "errors.write.archiveTooLarge.suggestion": "可以试试用其他应用解压它。",
+  "@errors.write.archiveTooLarge.suggestion": {
+    "sourceHash": "91bf713"
+  },
+  "errors.write.nestedArchiveTooLarge.title": "这个压缩文件太大，无法在这里打开",
+  "@errors.write.nestedArchiveTooLarge.title": {
+    "sourceHash": "c5468b2"
+  },
+  "errors.write.nestedArchiveTooLarge.message": "{path} 被打包在另一个压缩文件里，所以 Cmdr 要先把它解压出来才能读取里面的内容，可它比 Cmdr 在你的磁盘上为此预留的空间还大。",
+  "@errors.write.nestedArchiveTooLarge.message": {
+    "sourceHash": "e572516"
+  },
+  "errors.write.nestedArchiveTooLarge.suggestion": "先把它从外层的压缩文件拷贝到一个文件夹，再从这份副本里拷贝你需要的内容。",
+  "@errors.write.nestedArchiveTooLarge.suggestion": {
+    "sourceHash": "dae1d74"
+  },
   "errors.write.archiveEntryDamaged.title": "这个压缩文件里有一个文件已损坏",
   "@errors.write.archiveEntryDamaged.title": {
     "sourceHash": "f1d2a7e"
@@ -2095,6 +2247,18 @@
   "errors.write.folderHoldsUnlistedItems.suggestion": "请在存储提供方的控制台里或用别的 S3 工具删除这些项目，然后再试一次。",
   "@errors.write.folderHoldsUnlistedItems.suggestion": {
     "sourceHash": "b3e259b"
+  },
+  "errors.write.noOverwriteGuard.title": "这台服务器无法保护已有的文件",
+  "@errors.write.noOverwriteGuard.title": {
+    "sourceHash": "5c0731d"
+  },
+  "errors.write.noOverwriteGuard.message": "服务器无法保证新文件不会替换已有的文件，所以 Cmdr 没有把文件放到 {path}。那里没有任何变化。",
+  "@errors.write.noOverwriteGuard.message": {
+    "sourceHash": "fe2acde"
+  },
+  "errors.write.noOverwriteGuard.suggestion": "换一个目标位置，或者请管理这台服务器的人启用 WebDAV 的 MOVE 方法并支持 Overwrite 标头。",
+  "@errors.write.noOverwriteGuard.suggestion": {
+    "sourceHash": "ca6cb44"
   },
   "errors.write.cantTellIfSameFile.title": "这可能就是你正在拷贝的文件",
   "@errors.write.cantTellIfSameFile.title": {
@@ -2236,6 +2400,18 @@
   "@errors.write.sourceChanged.suggestion": {
     "sourceHash": "97fc945"
   },
+  "errors.write.sourceChangedInCompress.title": "有文件在压缩期间发生了变化",
+  "@errors.write.sourceChangedInCompress.title": {
+    "sourceHash": "f388cc8"
+  },
+  "errors.write.sourceChangedInCompress.message": "位于 {path} 的文件在 Cmdr 压缩期间发生了变化，所以 Cmdr 没有保存压缩文件。你的文件仍留在原处。",
+  "@errors.write.sourceChangedInCompress.message": {
+    "sourceHash": "2c6703e"
+  },
+  "errors.write.sourceChangedInCompress.suggestion": "如果还有其他 App 在写入这个文件（比如正在下载，或者在记录日志），请等待那个 App 完成写入，或者压缩时不要包含这个文件。然后再试一次。",
+  "@errors.write.sourceChangedInCompress.suggestion": {
+    "sourceHash": "3d3dc29"
+  },
   "errors.write.landingNotRecorded.title": "Cmdr 没有替换这个文件",
   "@errors.write.landingNotRecorded.title": {
     "sourceHash": "c4a4940"
@@ -2295,6 +2471,18 @@
   "errors.write.landsProtected.suggestion": "你可以自己移动它，或者再让代理试一次，并在 Cmdr 询问时选择“允许”。",
   "@errors.write.landsProtected.suggestion": {
     "sourceHash": "1ee1a81"
+  },
+  "errors.write.sharesItsName.title": "这里有两个项目重名",
+  "@errors.write.sharesItsName.title": {
+    "sourceHash": "73a8e34"
+  },
+  "errors.write.sharesItsName.message": "这个文件夹里有两个名为“{name}”的项目。两个名称看起来一样，但存储方式不同，从这里只能打开其中一个。Cmdr 无法判断你选的是哪一个，所以什么都没有更改。",
+  "@errors.write.sharesItsName.message": {
+    "sourceHash": "e474f2d"
+  },
+  "errors.write.sharesItsName.suggestion": "如果这是网络共享，请在 Cmdr 中直接连接到它，这样两个项目都能访问；或者在服务器上给其中一项改名。",
+  "@errors.write.sharesItsName.suggestion": {
+    "sourceHash": "38bbad5"
   },
   "errors.write.newDataKeptAt.title": "你的新文件换了个名字",
   "@errors.write.newDataKeptAt.title": {
@@ -2388,6 +2576,10 @@
   "@errors.write.fallback.title.trash": {
     "sourceHash": "f9058f1"
   },
+  "errors.write.fallback.message.other": "中途发生了意外问题。",
+  "@errors.write.fallback.message.other": {
+    "sourceHash": "40f1cb7"
+  },
   "errors.write.fallback.message.copy": "拷贝时发生了意外问题。",
   "@errors.write.fallback.message.copy": {
     "sourceHash": "271fa92"
@@ -2407,6 +2599,14 @@
   "errors.write.fallback.suggestion": "重试，或查看下方的技术详情了解更多信息。",
   "@errors.write.fallback.suggestion": {
     "sourceHash": "23de5a9"
+  },
+  "errors.write.fallback.title.compress": "无法压缩",
+  "@errors.write.fallback.title.compress": {
+    "sourceHash": "357023b"
+  },
+  "errors.write.fallback.message.compress": "压缩时发生了意外问题。",
+  "@errors.write.fallback.message.compress": {
+    "sourceHash": "5957275"
   },
   "errors.mutation.notFound": "“{path}”已经不存在了。",
   "@errors.mutation.notFound": {
@@ -2528,13 +2728,17 @@
   "@errors.volume.archiveDamaged": {
     "sourceHash": "a7de585"
   },
+  "errors.volume.archiveTooLarge": "这个压缩文件太大，Cmdr 无法读取。可以试试用其他应用解压它。",
+  "@errors.volume.archiveTooLarge": {
+    "sourceHash": "829eac6"
+  },
   "errors.volume.nestedArchive": "“{path}”嵌套在太多层压缩文件里，Cmdr 无法打开。",
   "@errors.volume.nestedArchive": {
     "sourceHash": "6e0afb0"
   },
   "errors.volume.nestedArchiveTooLarge": "“{path}”太大，无法在另一个压缩文件里打开。请先把它拷贝出来，再试一次。",
   "@errors.volume.nestedArchiveTooLarge": {
-    "sourceHash": "71903bb"
+    "sourceHash": "8c14315"
   },
   "errors.volume.notADirectory": "“{path}”是个文件，但那里需要一个文件夹。",
   "@errors.volume.notADirectory": {
@@ -2563,6 +2767,10 @@
   "errors.volume.holdsUnlistedItems": "“{path}”看起来是空的，但存储里仍有一些项目放在这个文件夹下，它们的名称 Cmdr 无法显示。请先用别的 S3 工具删除这些项目。",
   "@errors.volume.holdsUnlistedItems": {
     "sourceHash": "8cfaa58"
+  },
+  "errors.volume.noOverwriteGuard": "这台服务器无法保证不动已有的文件，所以 Cmdr 什么都没有创建。",
+  "@errors.volume.noOverwriteGuard": {
+    "sourceHash": "f7522b5"
   },
   "errors.volume.sourceChanged": "“{path}”在 Cmdr 拷贝期间发生了变化，所以 Cmdr 什么都没保存。再试一次就能拷贝新版本。",
   "@errors.volume.sourceChanged": {
@@ -2700,13 +2908,13 @@
   "@errors.eject.unmountRefusedByCmdr": {
     "sourceHash": "1f682f4"
   },
-  "errors.eject.needsAdministrator": "这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。",
+  "errors.eject.needsAdministrator": "{platform, select, macos {这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。} windows {这需要管理员权限。请让管理员推出这个驱动器，或者用管理员账户登录后再试一次。} other {只有管理员可以卸载它，比如在终端里用 sudo。}}",
   "@errors.eject.needsAdministrator": {
-    "sourceHash": "0a3d436"
+    "sourceHash": "b394627"
   },
-  "errors.eject.timedOut": "这个驱动器还没有响应，可能过一会儿它会自己推出。",
+  "errors.eject.timedOut": "{platform, select, macos {这个驱动器还没有响应，可能过一会儿它会自己推出。} windows {这个驱动器还没有响应，可能过一会儿它会自己推出。} other {还没有收到响应，操作可能过一会儿会自己完成。}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "这个驱动器没有响应，所以仍处于连接状态。请稍后再试。",
   "@errors.eject.notResponding": {
@@ -2879,6 +3087,10 @@
   "errors.write.duplicateSourceNames.suggestion.move": "一个一个地移动，或者先给其中一个改名。",
   "@errors.write.duplicateSourceNames.suggestion.move": {
     "sourceHash": "8af755e"
+  },
+  "errors.write.duplicateSourceNames.suggestion.compress": "一个一个地压缩，或者先给其中一个改名。",
+  "@errors.write.duplicateSourceNames.suggestion.compress": {
+    "sourceHash": "b17a5c6"
   },
   "errors.write.landsOnItsOwnArchive.title.copy": "无法把项目拷贝到它所在的压缩文件上",
   "@errors.write.landsOnItsOwnArchive.title.copy": {
