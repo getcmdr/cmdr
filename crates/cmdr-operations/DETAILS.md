@@ -1717,7 +1717,7 @@ the optional seams), what each seam's contract is, and where Cmdr answers it: `s
 crate exposes, measured with no headroom, so an addition has to be argued for. Everything counted exists for a named
 caller.
 
-Root promises (131), by who needs them:
+Root promises (132), by who needs them:
 
 - **The handle** (3): `Operations`, `OperationsBuilder` (from `Operations::builder`), and `AlreadyClaimed` (a second
   `claim_ledger`'s refusal).
@@ -4189,10 +4189,11 @@ its way to.
 **What the sweep does with one** (`src/in_flight_sweep_parked.rs`): its old name if that's free, else its new one if
 that is (a crash right before the last step of a swap), else a ` (recovered)` name beside the old one. Every rename
 refuses a taken name, nothing is ever deleted, and an answer the drive can't give defers. A record whose FOLDER isn't
-there defers too, on the startup disk (a drive under its own path, `/Volumes/USB`, leaves no folder behind) and on a
-mounted drive (another one can be in under an id made from its mount point). In the middle of a three-way cycle both
-names are taken (the old one by the item that moved in, the new one by the one that hasn't left), so that item ends up
-` (recovered)`: the sweep moves only what was hidden, ❌ never the other items to finish the cycle.
+there defers too, on the startup disk (a drive under its own path, `/Volumes/USB`, leaves no folder behind), on a
+mounted drive (another one can be in under an id made from its mount point), and on a server (`Surface::has_no_folder`,
+which an aside's record asks too). In the middle of a three-way cycle both names are taken (the old one by the item that
+moved in, the new one by the one that hasn't left), so that item ends up ` (recovered)`: the sweep moves only what was
+hidden, ❌ never the other items to finish the cycle.
 
 **The history follows** (`OperationLog::note_back_from_private_name`): `crates/cmdr-operation-log/DETAILS.md` § "An item
 that was stuck under a private name".
