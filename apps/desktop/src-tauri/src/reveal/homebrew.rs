@@ -34,7 +34,7 @@ pub(super) fn installed(bundle: &Path, caskrooms: &[PathBuf], quarantine: Option
 /// Whether the cask's record in `caskroom` links to `bundle`: one version folder in practice,
 /// and `.metadata` beside it, which holds no app.
 fn points_at(caskroom: &Path, bundle: &Path) -> bool {
-    std::fs::read_dir(caskroom.join(CASK_TOKEN)).is_ok_and(|versions| {
+    cmdr_fs::dir_read::read_dir(caskroom.join(CASK_TOKEN)).is_ok_and(|versions| {
         versions
             .flatten()
             .any(|version| std::fs::read_link(version.path().join(CASK_APP)).is_ok_and(|target| target == bundle))
