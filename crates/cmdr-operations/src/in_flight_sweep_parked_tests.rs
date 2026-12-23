@@ -1,7 +1,6 @@
 //! Which name a parked item gets back, one cell per state its folder can be in. The deaths that
 //! leave one are `rename/batch_order_tests/cut_off_tests.rs`'s.
 
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::super::super::{ItemHome, Ledger, OperationLog, Record};
@@ -128,11 +127,7 @@ async fn one_that_isnt_there_says_nothing() {
 #[tokio::test]
 async fn it_waits_while_its_folder_isnt_there() {
     let mut fixture = Fixture::new();
-    let away = |path: &RecordPath| {
-        let path = path.native().expect("native");
-        RecordPath::Native(gone_folder(&fixture.dir).join(path.file_name().expect("a name")))
-    };
-    fixture.item.path = away(&fixture.item.path);
+    fixture.item.path = RecordPath::Native(fixture.dir.join("not mounted").join(&fixture.private));
     let record = Record::Tracked(fixture.item.clone());
 
     let mut tally = SweepTally::default();
@@ -141,10 +136,6 @@ async fn it_waits_while_its_folder_isnt_there() {
     assert_eq!(tally.left_alone, 1);
     assert_eq!(fixture.ledger.live_paths().len(), 1, "still recorded");
     assert_eq!(fixture.told(), []);
-}
-
-fn gone_folder(dir: &Path) -> PathBuf {
-    dir.join("not mounted")
 }
 
 /// ❗ A record may only ever move what a batch rename parked: a damaged one, or one written by
