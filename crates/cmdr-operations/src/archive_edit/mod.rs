@@ -20,7 +20,7 @@
 //!   and the post-commit source deletion.
 //! - [`remote`]: the REMOTE leg of existing-archive mutation (pull, apply
 //!   locally, upload to a temp name, swap).
-//! - `fresh_plan` + `fresh_compress` + `fresh_zip` + `fresh_validate`: fresh-source
+//! - `fresh_plan` + `fresh_openable` + `fresh_compress` + `fresh_zip` + `fresh_validate`: fresh-source
 //!   planning and identity checks, the managed seedless driver, its bounded
 //!   producer, and the staged-ZIP validation that gates publication.
 //! - [`edit_error`]: `EditError`, the cancel-vs-fault split every stage returns.
@@ -53,6 +53,7 @@ mod edit_error;
 mod engine;
 mod fresh_7z;
 mod fresh_compress;
+mod fresh_openable;
 mod fresh_pipeline;
 mod fresh_plan;
 mod fresh_publish;
@@ -80,6 +81,8 @@ mod test_support;
 
 #[cfg(test)]
 mod compress_7z_tests;
+#[cfg(test)]
+mod compress_check_tests;
 #[cfg(test)]
 mod compress_encrypted_tests;
 #[cfg(test)]

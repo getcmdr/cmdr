@@ -160,7 +160,7 @@ fn a_7z_whose_list_takes_a_byte_too_much_memory_is_refused_and_a_zip_isnt() {
             sevenz_header_bytes,
             ..ReadLimits::default()
         };
-        check_readable_size(&plan, format, limits).err()
+        check_readable_size(&plan, format, limits, &tokio_util::sync::CancellationToken::new()).err()
     };
 
     assert!(check(CompressFormat::SevenZ, needed).is_none());

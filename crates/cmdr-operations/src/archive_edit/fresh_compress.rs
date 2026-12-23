@@ -29,13 +29,12 @@ use super::super::types::{
 };
 use super::edit_error::EditError;
 use super::engine::{EditLeftovers, MutatorHooks, emit_archive_terminal};
+use super::fresh_openable::{check_plan, off_thread};
 use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, pipeline_failure, volume_write_error};
 use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
-use super::fresh_validate::{
-    ExpectedIndex, check_entry_names, check_readable_size, refuse_unholdable_folder_of, validate_stage,
-};
+use super::fresh_validate::{ExpectedIndex, refuse_unholdable_folder_of, validate_stage};
 use super::fresh_zip::HeldXattrs;
 use super::left_out::LeftOut;
 use super::outage_wait::{Next, StepError, wait_out};
@@ -365,9 +364,8 @@ async fn run(
         &report_walk,
     )
     .await?;
-    // The size first: names would be checked again on the smaller selection anyway.
-    check_readable_size(&plan, settings.format, settings.read_limits).map_err(EditError::Op)?;
-    check_entry_names(&plan).map_err(EditError::Op)?;
+    let plan = Arc::new(plan);
+    let expected = check_plan(&plan, &settings, &state, &archive_path).await?;
     // Before the packing, so a big list drains to the journal while the bytes stream. A
     // compress that replaces an archive is never undone, so its originals serve nobody.
     if !replace_existing && let Some((source_volume_id, _)) = &state.journal_volumes {
@@ -381,13 +379,19 @@ async fn run(
     // relative to the selection's parent. Each entry's row pairs with the
     // entry index `produce` reports (`CompressRows`).
     // A tree bug builds none: no rows, and the compress runs as it would without them.
-    let (tree, entry_rows) = from_archive_plan(
-        plan.entries
-            .iter()
-            .map(|entry| (entry.name.as_str(), entry.is_directory, entry.size)),
-        &TreeOrder::active(state.scope().host()),
-    )
-    .unzip();
+    let (tree, entry_rows) = {
+        let (plan, order) = (Arc::clone(&plan), TreeOrder::active(state.scope().host()));
+        off_thread(&state, &archive_path, move |_| {
+            from_archive_plan(
+                plan.entries
+                    .iter()
+                    .map(|entry| (entry.name.as_str(), entry.is_directory, entry.size)),
+                &order,
+            )
+        })
+        .await?
+        .unzip()
+    };
     state.transfer_tree.install(tree, TreeLanding::nowhere());
     let rows = CompressRows::new(
         state.transfer_tree.reporter(),
@@ -444,9 +448,9 @@ async fn run(
         replace_existing,
     };
     if direct {
-        produce_direct(&plan, &target, &state, &runs).await?;
+        produce_direct(&plan, &expected, &target, &state, &runs).await?;
     } else {
-        produce_via_spool(&plan, &target, &state, &hooks, &runs).await?;
+        produce_via_spool(&plan, &expected, &target, &state, &hooks, &runs).await?;
     }
     let packed = runs.held.as_ref().map(|held| {
         let held = held.lock_ignore_poison();
@@ -462,7 +466,7 @@ async fn run(
         )
     });
     Ok(Ran {
-        left_out: plan.left_out,
+        left_out: plan.left_out.clone(),
         packed,
     })
 }
@@ -484,11 +488,11 @@ struct Ran {
 /// it published.
 async fn produce_direct(
     plan: &FreshPlan,
+    expected: &ExpectedIndex,
     target: &Target,
     state: &Arc<WriteOperationState>,
     runs: &ProducerRuns,
 ) -> Result<(), EditError> {
-    let expected = ExpectedIndex::of_plan(plan);
     let dest_volume = &target.volume;
     let volumes = [&plan.source_volume, dest_volume];
     let mut outages = 0;
@@ -507,16 +511,9 @@ async fn produce_direct(
         let checked = match (&end.written, &end.produced) {
             (Ok(written), Ok(produced)) => {
                 let written = *written;
-                validate_stage(
-                    dest_volume,
-                    &stage_path,
-                    written,
-                    *produced,
-                    &expected,
-                    runs.read_back(),
-                )
-                .await
-                .map(|()| written)
+                validate_stage(dest_volume, &stage_path, written, *produced, expected, runs.read_back())
+                    .await
+                    .map(|()| written)
             }
             _ => Err(pipeline_failure(end, plan, &stage_path, state)),
         };
@@ -554,12 +551,12 @@ async fn produce_direct(
 /// the archive again; a publish the drop cut off settles first.
 async fn produce_via_spool(
     plan: &FreshPlan,
+    expected: &ExpectedIndex,
     target: &Target,
     state: &Arc<WriteOperationState>,
     hooks: &Arc<MutatorHooks>,
     runs: &ProducerRuns,
 ) -> Result<(), EditError> {
-    let expected = ExpectedIndex::of_plan(plan);
     let archive_path = &target.archive_path;
     let seven_z = runs.format() == CompressFormat::SevenZ;
     let scratch = ScratchDir::new("cmdr-fresh-zip").map_err(|error| io_write_error(archive_path, error))?;
@@ -602,7 +599,7 @@ async fn produce_via_spool(
                     &spool_path,
                     *written,
                     *produced,
-                    &expected,
+                    expected,
                     runs.read_back(),
                 )
                 .await
@@ -637,16 +634,9 @@ async fn produce_via_spool(
         )
         .await
         {
-            Ok(uploaded) => validate_stage(
-                dest_volume,
-                &stage_path,
-                uploaded,
-                produced,
-                &expected,
-                runs.read_back(),
-            )
-            .await
-            .map(|()| uploaded),
+            Ok(uploaded) => validate_stage(dest_volume, &stage_path, uploaded, produced, expected, runs.read_back())
+                .await
+                .map(|()| uploaded),
             Err(failed) => Err(failed),
         };
         let uploaded = match checked {
