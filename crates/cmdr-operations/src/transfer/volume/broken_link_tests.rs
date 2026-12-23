@@ -228,12 +228,14 @@ async fn the_skip_list_names_a_broken_link() {
     .await;
 
     assert!(result.is_ok(), "{result:?}");
-    let mut named: Vec<_> = state.skips.snapshot().items;
-    named.sort_by(|a, b| a.path.cmp(&b.path));
+    let named = state.skips.snapshot().items;
     assert_eq!(named.len(), 2, "{named:?}");
     assert!(named.iter().all(|item| item.reason == SkipCause::Link), "{named:?}");
-    assert_eq!(named[0].path, "/gone");
-    assert!(named[1].path.ends_with("/tree/sub/gone"), "{named:?}");
+    assert!(named.iter().any(|item| item.path == "/gone"), "{named:?}");
+    assert!(
+        named.iter().any(|item| item.path.ends_with("/tree/sub/gone")),
+        "{named:?}"
+    );
 }
 
 /// Picked alone, it's a finished operation that landed nothing.
@@ -478,5 +480,34 @@ async fn a_folder_set_aside_for_a_broken_link_comes_back() {
                 "{what}: nothing wears a scratch name: {names:?}"
             );
         }
+    }
+}
+
+/// A link to a folder moves as what it leads to. When something in there stayed
+/// behind, the link stays too: it's the person's way to what never arrived.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_moved_link_to_a_folder_stays_when_something_in_it_was_left_out() {
+    for picked in ["/linked", "/holder"] {
+        let tmp = planted();
+        symlink("tree", tmp.join("linked")).expect("a link to a folder");
+        std::fs::create_dir(tmp.join("holder")).expect("mkdir");
+        symlink("../tree", tmp.join("holder/linked")).expect("a link to a folder");
+        let dest = share().await;
+        // Where it is on the disk, as a pane selects it and the walk's listing names it.
+        let at = crate::testing::app_path_of(&tmp.join(&picked[1..])).wire().into_owned();
+        let (result, events) = run(Verb::Move, local(&tmp), &[&at], dest.clone(), ConflictResolution::Stop).await;
+
+        assert!(result.is_ok(), "{picked}: {result:?}");
+        let (link, landed) = match picked {
+            "/linked" => ("linked", "/inbox/linked/sub/b.txt"),
+            _ => ("holder/linked", "/inbox/holder/linked/sub/b.txt"),
+        };
+        assert_eq!(holds(&*dest, landed).await.as_deref(), Some(&b"b"[..]), "{picked}");
+        assert_eq!(completion(&events).files_skipped, 1, "{picked}");
+        assert!(is_link(tmp.join(link)), "{picked}: the link leads to what stayed");
+        assert!(is_link(tmp.join("tree/sub/gone")), "{picked}");
+        assert!(tmp.join("tree/a.txt").exists(), "{picked}: the target is never swept");
+        let done = events.source_items_done.lock_ignore_poison();
+        assert!(done.iter().all(|event| !event.source_removed), "{picked}: {done:?}");
     }
 }

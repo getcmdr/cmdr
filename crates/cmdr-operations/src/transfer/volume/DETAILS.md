@@ -2552,6 +2552,8 @@ one step that knows, the failed open: the source answered `NotFound`, and `Volum
   cross-type one has already set the entry aside when the open fails, so a completed operation puts back every aside
   nothing replaced (`DisplacedLedger::discard_replaced`, ❌ never discards on "the operation completed" alone; the same
   held for a `NoContent` link of any source).
+- **A moved link to a folder stays when something behind it was left out** (`source_sweep.rs::left_out_under`), selected
+  or nested: the destination hasn't got that item, and the link is the person's way to it.
 - **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::leaves_out_a_broken_link`, which a
   synchronize run's replacement does (`../../../DETAILS.md` § "Synchronize").
 - **Not covered**: an ADB phone, whose open answers for the link itself, so the gone target shows only mid-read, with no
