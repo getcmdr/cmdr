@@ -150,6 +150,8 @@ unsafe fn map_view(file: RawHandle, len: usize) -> Option<NonNull<c_void>> {
         unsafe { CloseHandle(section) };
         return None;
     }
+    // ❗ `len` as it is. Microsoft documents a multiple of the page size, or 0 for the whole file, and
+    // Windows refuses both here when the file ends inside a page (DETAILS § "Mapped-file faults").
     // SAFETY: `start` is the placeholder made above, of `len` rounded up to whole pages, and nothing
     // else knows about it.
     let view = unsafe {

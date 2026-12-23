@@ -587,7 +587,8 @@ so the load runs again and the app lives. What qualifies, why a page of a loaded
 - **Windows arms its own handler.** `install_native_crash_hooks` calls `mapped_file_faults::prepare`, whose vectored
   handler runs before the unhandled filter and answers only a read inside a view `gix` got from it. A page error in any
   other view, and every other exception, is recorded as ever (`exception_filter_tests.rs`,
-  `a_write_to_a_view_the_recovery_made_is_recorded_as_the_crash_it_is`).
+  `a_write_to_a_view_the_recovery_made_is_recorded_as_the_crash_it_is`, and
+  `a_page_error_in_a_view_the_recovery_didnt_make_is_recorded_with_its_details`, on a drive that's really pulled).
 - **❌ No `SA_RESETHAND`.** A recovered fault returns, and the NEXT dead page (an 8 MiB pack is hundreds of them) must
   find the handler still installed. The crash path calls `restore_default_action` first instead, which is what
   `SA_RESETHAND` did, so the re-raise (or the re-executed fault) still ends the process.

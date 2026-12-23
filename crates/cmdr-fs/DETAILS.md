@@ -3142,10 +3142,20 @@ mapped view. `prepare()` (the crash reporter's setup calls it) installs a vector
 - **`prepare` must run before the first map.** A view made earlier is an ordinary one. The app's crash reporter runs at
   startup, long before a repo opens; a test calls `install_test_handler` first.
 
-**Tests and evidence.** `view_table_test.rs` runs the table's decisions on every host. `windows_test.rs` runs the real
-calls: maps of lengths around a page and an allocation unit, a view swapped for zeros, three readers of 200 views losing
-their file while two threads allocate, and child processes that must still die of `EXCEPTION_ACCESS_VIOLATION`. Its
-`on_a_pulled_drive` cells detach a virtual disk (`testing::detachable_disk`, `diskpart`) under a mapped file: a view of
-ours read as 8 MiB of zeros, and an ordinary view of the same file ended its process with `EXCEPTION_IN_PAGE_ERROR`.
-(Verified on Windows Server 2025 build 26100, CI run 51389860909, 2026-12-23. Not yet run on Windows 10, nor with a USB
-drive.) Without an administrator's token those cells skip themselves; on CI they fail instead.
+- **❗ `MapViewOfFile3` gets the file's exact length**, though its documentation asks for whole pages, or 0 for the
+  whole file. For files of 1, 5,000, and 65,537 bytes, Windows took the exact length and refused the other two (Windows
+  Server 2025 build 26100, CI run 51405451500, 2026-12-23). A Windows that refuses it gets `memmap2`'s own view, so a
+  dead drive crashes there as before; `a_map_of_any_length_shows_its_file_and_gives_its_addresses_back` fails on it.
+- **What it costs**: nothing measurable. In that run, a debug build made and dropped 1,000 maps in 16 ms against 17 ms
+  for `memmap2`'s own, and read a cached 128 MiB in 38 ms either way. Swapping such a view and reading it all as zeros
+  took 23 ms. Only pages somebody reads take memory.
+
+**Tests and evidence.** `view_table_test.rs` runs the table's decisions on every host, and stray reads against views
+that come and go, which Miri runs too. `windows_test.rs` runs the real calls: maps of lengths around a page and an
+allocation unit, part of a file, a 5 GiB view, a full table, a swap stopped after each step, a view unmapped under its
+handlers, readers of 100 views losing their file while two threads allocate, and child processes that must still die of
+`EXCEPTION_ACCESS_VIOLATION`. Its `on_a_pulled_drive` cells detach a virtual disk (`testing::detachable_disk`,
+`diskpart`) under a mapped file: a view of ours read as 8 MiB of zeros, on 32 threads at once too, and an ordinary view
+of the same file ended its process with `EXCEPTION_IN_PAGE_ERROR`. (Verified on Windows Server 2025 build 26100, CI run
+51405334951, 2026-12-23. Not yet run on Windows 10, on ARM64, nor with a USB drive.) Without an administrator's token
+those cells skip themselves; on CI they fail instead.
