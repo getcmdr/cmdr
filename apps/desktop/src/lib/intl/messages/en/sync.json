@@ -592,7 +592,7 @@
   "@sync.review.nothing": {
     "description": "Shown on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match when the run would change nothing."
   },
-  "sync.guard.tooManyRemovals": "This would delete {removingText} of the {totalText} compared items on the {side, select, left {left} other {right}}, more than the {limitText} % limit. Change the plan, or raise the limit in Settings.",
+  "sync.guard.tooManyRemovals": "This would delete {removingText} of the {totalText} compared items on the {side, select, left {left} other {right}}, more than the {limitText}% limit. Change the plan, or raise the limit in Settings.",
   "@sync.guard.tooManyRemovals": {
     "description": "Shown on the review step of the Synchronize folders dialog (Option+Shift+F5), which compares a left and a right folder row by row and copies or deletes files so they match, in place of starting: something stops the run. Start stays disabled until the plan or the options change.",
     "placeholders": {
