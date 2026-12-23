@@ -116,15 +116,14 @@ pub fn init(opts: InitOptions) -> Result<(), fern::InitError> {
     set_stdout_threshold(stdout_default);
 
     // Capture the resolved stdout default + per-module overrides for the error-report
-    // manifest. The error reporter's `log_level_overrides::record` is `OnceLock`-backed,
-    // so subsequent calls (only in tests) are no-ops.
+    // manifest. `log_level_overrides::record` is `OnceLock`-backed, so subsequent calls (only in tests) are no-ops.
     {
         let mut all_overrides: Vec<(String, log::LevelFilter)> = default_noise_overrides()
             .into_iter()
             .map(|(m, l)| (m.to_string(), l))
             .collect();
         all_overrides.extend(stdout_overrides.iter().cloned());
-        crate::error_reporter::log_level_overrides::record(stdout_default, all_overrides);
+        super::log_level_overrides::record(stdout_default, all_overrides);
     }
 
     // Stdout chain. Stderr (not stdout) so logs don't pollute commands that pipe stdout.

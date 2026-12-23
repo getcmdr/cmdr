@@ -654,7 +654,7 @@ impl log::Log for StormGuard {
         let target = record.target();
         // A `log_error!` backtrace is kept or dropped with the error line it follows, on the
         // same thread, so a storming error site doesn't still write every backtrace.
-        if target == crate::error_reporter::BACKTRACE_TARGET {
+        if target == super::BACKTRACE_TARGET {
             if LAST_KEPT.get() {
                 self.inner.log(record);
             }

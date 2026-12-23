@@ -209,7 +209,7 @@ again with `cargo nextest run -p cmdr storm_watch_per_record_cost --run-ignored 
 
 **`log_error!` passes its own module and line** (`error_reporter::LogSite`), and `report_error` builds the record by
 hand with them; without that, every error-level site in the app would be ONE call site, `report_error`'s. Its debug
-backtrace record (`error_reporter::BACKTRACE_TARGET`) isn't a site: it's kept or dropped with the error line before it
+backtrace record (`logging::BACKTRACE_TARGET`) isn't a site: it's kept or dropped with the error line before it
 on the same thread (a thread-local verdict), so a storming error site doesn't keep writing every backtrace.
 
 ### Third-party error counts
@@ -260,7 +260,7 @@ flush, so a record is never split across files. It removes `cmdr.log.N`, shifts 
 
 ## Manifest snapshot
 
-`init` records the resolved stdout default + per-module overrides into `error_reporter::log_level_overrides::record` so
+`init` records the resolved stdout default + per-module overrides into `log_level_overrides::record` (`log_level_overrides.rs`) so
 the bundle's `logLevels` field shows triagers what could have been logged. The file chain's `Debug` is hard-coded in the
 manifest: the dispatch tree is the single source of truth, and a triager seeing `fileChain: "debug"` should match this.
 
