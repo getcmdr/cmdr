@@ -227,7 +227,9 @@ pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<
         folding: boot_folding(),
     };
     let home = plain(&cmdr_fs::disk::canonicalize(&facts.home).ok()?)?;
-    let mounts: Vec<PathBuf> = facts.mounts?.iter().filter_map(|mount| plain(mount)).collect();
+    // In the one spelling `Ground::on` compares places in: macOS can name a mount through its Data volume.
+    let as_compared = |path: &Path| Some(without_data_volume(&plain(path)?));
+    let mounts: Vec<PathBuf> = facts.mounts?.iter().filter_map(|mount| as_compared(mount)).collect();
     // A mount above home (`/`, `/home`) is the volume home is on.
     let holds_home = |mount: &Path| strip_folded(&home, mount, boot.folding).is_some();
 
@@ -235,7 +237,7 @@ pub(crate) fn read_ground(facts: HostFacts<'_>) -> Option<(Arc<HostPlaces>, Arc<
     let mut mounted = Vec::new();
     for fact in facts.volumes.volumes.iter().filter(|fact| fact.live) {
         let Some(class) = class_of(fact.kind) else { continue };
-        let native = crate::app_text::native_plain(&fact.root);
+        let native = crate::app_text::native_plain(&fact.root).and_then(|root| as_compared(&root));
         if let Some(root) = &native {
             // A cloud drive's folder, or the boot disk: a row of its own in the switcher, on the disk
             // home is on. Only a real mount is another volume.
@@ -371,9 +373,9 @@ pub(crate) fn carve_outs(os: Os, home: &Path) -> Vec<PathBuf> {
 
 /// The folders each lent row stands for. `known` are the OS's own answers for its named folders (a
 /// Linux or Windows person can move them); a Mac's sit where they always do, and its cloud drives in
-/// two fixed places inside `~/Library`.
+/// two fixed places inside `~/Library`. ❗ One the OS has no answer for (a Linux with no `user-dirs.dirs`)
+/// is where it usually sits: left out, an unticked Documents would be plain home ground.
 pub(crate) fn lent_folders(os: Os, home: &Path, known: KnownFolders) -> Vec<(LentFolder, Vec<PathBuf>)> {
-    let some = |paths: Vec<Option<PathBuf>>| paths.into_iter().flatten().collect::<Vec<_>>();
     if os == Os::Macos {
         let at = |names: &[&str]| names.iter().map(|name| home.join(name)).collect::<Vec<_>>();
         return vec![
@@ -387,11 +389,19 @@ pub(crate) fn lent_folders(os: Os, home: &Path, known: KnownFolders) -> Vec<(Len
             ),
         ];
     }
+    let or_usual = |known: Option<PathBuf>, usual: &str| known.unwrap_or_else(|| home.join(usual));
     vec![
-        (LentFolder::Desktop, some(vec![known.desktop])),
-        (LentFolder::Documents, some(vec![known.documents])),
-        (LentFolder::Downloads, some(vec![known.downloads])),
-        (LentFolder::Media, some(vec![known.pictures, known.videos, known.music])),
+        (LentFolder::Desktop, vec![or_usual(known.desktop, "Desktop")]),
+        (LentFolder::Documents, vec![or_usual(known.documents, "Documents")]),
+        (LentFolder::Downloads, vec![or_usual(known.downloads, "Downloads")]),
+        (
+            LentFolder::Media,
+            vec![
+                or_usual(known.pictures, "Pictures"),
+                or_usual(known.videos, "Videos"),
+                or_usual(known.music, "Music"),
+            ],
+        ),
     ]
 }
 
