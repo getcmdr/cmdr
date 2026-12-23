@@ -24,6 +24,8 @@ use crate::types::WriteSourceItemDoneEvent;
 
 mod cut_off_tests;
 mod dying_drive;
+#[cfg(unix)] // `SIGKILL`; `cut_off_tests` covers the same steps everywhere
+mod killed_tests;
 mod stuck_undo_tests;
 
 const WAIT: Duration = Duration::from_secs(6);

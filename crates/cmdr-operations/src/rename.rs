@@ -744,6 +744,8 @@ async fn notify_rename_in_listing(host: &host::EngineHost, volume_id: &str, from
 
 #[cfg(test)]
 mod batch_order_tests;
+#[cfg(all(test, target_os = "macos"))]
+mod real_image;
 #[cfg(test)]
 mod replace_tests;
 #[cfg(test)]
