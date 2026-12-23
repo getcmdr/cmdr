@@ -71,7 +71,7 @@ pub enum FactsState {
     /// nothing. `text`/`tags` may still be empty (nothing found).
     Analyzed,
     /// Image indexing is off and Cmdr couldn't look: gone, not an image format it reads,
-    /// unreadable, or the look ran out of time.
+    /// unreadable, only in the cloud (the row's `note` says so), or the look ran out of time.
     Unreadable,
     /// The user excluded the image's folder from image search, so Cmdr didn't look.
     Excluded,
@@ -108,7 +108,7 @@ pub struct FileFacts {
     /// Why a `protected` row carries nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<Protected>,
-    /// What to tell the user about a `protected` row.
+    /// What to tell the user about a row that carries nothing.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub note: Option<&'static str>,
 }

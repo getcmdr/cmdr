@@ -11,6 +11,8 @@
 //! - **Same egress**: the rows carry the content kinds the indexed path already sends (OCR text
 //!   and tags) through the same row shaping, so there's no new disclosure and no
 //!   `CLOUD_AI_CONSENT_VERSION` bump.
+//! - **Downloads nothing**: an image that's only in the cloud answers `unreadable` with a note saying
+//!   why. The engine never opens one (`cmdr_index::media_index`'s one local read).
 //! - **Gated before decoding**: every path passes the sensitive-content gate
 //!   ([`path_gate_within`]) and the user's image-search exclusions before the engine opens it.
 
@@ -18,6 +20,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use cmdr_fs::cloud_files::{BytesPlace, DeviceFiles, SystemFiles};
 use cmdr_index::media_index::read::ImageFacts;
 use tokio_util::sync::CancellationToken;
 
@@ -43,6 +46,9 @@ const GATE_BUDGET: Duration = Duration::from_secs(5);
 const EXCLUDED_NOTE: &str =
     "The user excluded this folder from image search, so Cmdr didn't look inside this image. Use its name instead.";
 
+/// Why a looked-at row carries nothing: the image's bytes aren't on this computer.
+const ONLINE_ONLY_NOTE: &str = "This image is only in the cloud, so Cmdr didn't look inside it: that would download it. Use its name instead, or ask the user to download it first.";
+
 /// What the model relays about a look: it happened now, nothing was kept, and how to get more.
 fn looked_note(truncated: bool) -> String {
     let base = "Image indexing is off, so Cmdr looked at these images just now and kept nothing.";
@@ -61,13 +67,24 @@ pub(super) type LookFn = Arc<dyn Fn(&Path) -> Option<ImageFacts> + Send + Sync>;
 /// request order. Stops early on `cancel` or a look past [`LOOK_BUDGET`], answering the rows
 /// it has.
 pub(super) async fn look_now(look: LookFn, paths: Vec<String>, cancel: &CancellationToken) -> ImageFactsResult {
+    look_now_in(look, Arc::new(SystemFiles), paths, cancel).await
+}
+
+/// [`look_now`] over `files`, which say why a look came back empty: only a cloud provider can make an
+/// online-only file, so a test hands in its own.
+async fn look_now_in(
+    look: LookFn,
+    files: Arc<dyn DeviceFiles>,
+    paths: Vec<String>,
+    cancel: &CancellationToken,
+) -> ImageFactsResult {
     let total = paths.len();
     let mut rows = Vec::new();
     for mut slot in not_indexed_slots(&paths).into_iter().take(LOOK_MAX) {
         if cancel.is_cancelled() {
             break;
         }
-        let keep_going = look_one(&look, &mut slot, cancel).await;
+        let keep_going = look_one(&look, &files, &mut slot, cancel).await;
         rows.push(slot);
         if !keep_going {
             break;
@@ -90,7 +107,12 @@ pub(super) async fn look_now(look: LookFn, paths: Vec<String>, cancel: &Cancella
 }
 
 /// Answer one slot. `false` when the batch must stop: Stop, or an engine that didn't answer.
-async fn look_one(look: &LookFn, slot: &mut FileFacts, cancel: &CancellationToken) -> bool {
+async fn look_one(
+    look: &LookFn,
+    files: &Arc<dyn DeviceFiles>,
+    slot: &mut FileFacts,
+    cancel: &CancellationToken,
+) -> bool {
     let path = slot.path.clone();
     let gate = tokio::task::spawn_blocking(move || path_gate_within(&path, GATE_BUDGET)).await;
     match gate {
@@ -121,18 +143,22 @@ async fn look_one(look: &LookFn, slot: &mut FileFacts, cancel: &CancellationToke
     }
 
     let look = Arc::clone(look);
-    let task = tokio::task::spawn_blocking(move || look(&native));
+    let files = Arc::clone(files);
+    let task = tokio::task::spawn_blocking(move || {
+        look(&native).ok_or_else(|| files.place_of(&native) == BytesPlace::OnlineOnly)
+    });
     let answer = tokio::select! {
         () = cancel.cancelled() => return false,
         answer = tokio::time::timeout(LOOK_BUDGET, task) => answer,
     };
     match answer {
-        Ok(Ok(Some(found))) => {
+        Ok(Ok(Ok(found))) => {
             fill_slot(slot, found, FactsState::Analyzed, MAX_TEXT_CHARS);
             true
         }
-        Ok(Ok(None)) => {
+        Ok(Ok(Err(is_online_only))) => {
             slot.state = FactsState::Unreadable;
+            slot.note = is_online_only.then_some(ONLINE_ONLY_NOTE);
             true
         }
         Ok(Err(_panicked)) => {
@@ -243,6 +269,38 @@ mod tests {
         assert_eq!(facts[0].state, FactsState::Unreadable);
         assert_eq!(facts[0].text, None);
         assert_eq!(facts[1].state, FactsState::Analyzed);
+    }
+
+    /// The engine opens no image that's only in the cloud, and the row says why it's empty.
+    #[tokio::test]
+    async fn an_image_only_in_the_cloud_says_so() {
+        struct Cloud;
+        impl DeviceFiles for Cloud {
+            fn place_of(&self, path: &Path) -> BytesPlace {
+                if path.extension().is_some_and(|ext| ext == "heic") {
+                    BytesPlace::OnlineOnly
+                } else {
+                    BytesPlace::OnDevice
+                }
+            }
+            fn open(&self, path: &Path) -> std::io::Result<Box<dyn cmdr_fs::cloud_files::DeviceFile>> {
+                panic!("asking opened {}", path.display())
+            }
+        }
+        let paths = vec![local("x/cloud.heic"), local("x/broken.png"), local("x/a.jpg")];
+        let looked = look_now_in(
+            scripted(Arc::default()),
+            Arc::new(Cloud),
+            paths,
+            &CancellationToken::new(),
+        )
+        .await;
+        let (facts, ..) = unpack(looked);
+        assert_eq!(facts[0].state, FactsState::Unreadable);
+        assert_eq!(facts[0].note, Some(ONLINE_ONLY_NOTE));
+        assert_eq!(facts[1].state, FactsState::Unreadable);
+        assert_eq!(facts[1].note, None, "a broken file isn't in the cloud");
+        assert_eq!(facts[2].state, FactsState::Analyzed);
     }
 
     /// The sensitive-content gate runs BEFORE the engine opens anything.

@@ -224,6 +224,7 @@ fn build_note_leads_with_degradation_then_indexing() {
         indexing: false,
         enriched_count: 10,
         qualifying_count: Some(10),
+        online_only_count: None,
         incomplete: false,
     }];
     assert!(build_note(false, &complete).is_none());
@@ -233,11 +234,43 @@ fn build_note_leads_with_degradation_then_indexing() {
         indexing: true,
         enriched_count: 3,
         qualifying_count: Some(10),
+        online_only_count: None,
         incomplete: true,
     }];
     assert!(build_note(false, &incomplete).unwrap().contains("still indexing"));
     // Degradation wins the note slot even when a volume is also incomplete.
     assert!(build_note(true, &incomplete).unwrap().contains("in-image text only"));
+}
+
+/// Photos only the cloud has are named in one clause, and aren't "still indexing": they'd never
+/// finish.
+#[test]
+fn cloud_only_photos_are_named_and_arent_work_left() {
+    let mut left_out = state(false, 6, Some(1_210));
+    left_out.online_only_count = Some(1_204);
+    let settled = derive_coverage("root", &left_out);
+    assert!(settled.incomplete, "an empty answer over it still proves nothing");
+    assert_eq!(settled.online_only_count, Some(1_204));
+    let clause = "This leaves out 1,204 photos stored only in the cloud, which Cmdr doesn't download to look inside.";
+    assert_eq!(
+        build_note(false, std::slice::from_ref(&settled)).as_deref(),
+        Some(clause)
+    );
+    // It's just as true beside the other notes.
+    let degraded = build_note(true, &[settled]).expect("a note");
+    assert!(degraded.contains("in-image text only") && degraded.ends_with(clause));
+
+    // Two more that a pass hasn't reached: both are true.
+    left_out.qualifying_count = Some(1_212);
+    let both = build_note(false, &[derive_coverage("root", &left_out)]).expect("a note");
+    assert!(both.contains("still indexing") && both.ends_with(clause));
+
+    // Asked, and there are none: nothing to say.
+    let mut none = state(false, 6, Some(6));
+    none.online_only_count = Some(0);
+    let complete = derive_coverage("root", &none);
+    assert_eq!(complete.online_only_count, None);
+    assert_eq!(build_note(false, &[complete]), None);
 }
 
 #[test]

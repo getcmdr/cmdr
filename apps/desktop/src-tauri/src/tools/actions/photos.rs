@@ -102,8 +102,12 @@ pub struct VolumeCoverage {
     /// `None` when the index isn't ready (offline / still scanning).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub qualifying_count: Option<u64>,
+    /// How many of the rest are only in the cloud, so the index never looked inside them. Absent
+    /// when there are none, or no pass has asked yet.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub online_only_count: Option<u64>,
     /// `true` when this volume's coverage is a lower bound (still indexing, or fewer enriched
-    /// than qualify), so any empty or short result may be incomplete.
+    /// than qualify, cloud-only photos included), so any empty or short result may be incomplete.
     pub incomplete: bool,
 }
 
@@ -319,25 +323,43 @@ pub(super) fn derive_coverage(volume: &str, state: &MediaIndexVolumeState) -> Vo
         indexing: state.indexing,
         enriched_count: state.enriched_count,
         qualifying_count: denominator,
+        online_only_count: state.online_only_count.filter(|count| *count > 0),
         incomplete,
     }
 }
 
+impl VolumeCoverage {
+    /// Whether indexing still has work here. A photo that's only in the cloud isn't work: the
+    /// index leaves it out until its bytes are on the disk.
+    fn is_still_indexing(&self) -> bool {
+        let settled = self.enriched_count + self.online_only_count.unwrap_or(0);
+        self.indexing || (self.incomplete && self.qualifying_count.is_none_or(|q| settled < q))
+    }
+}
+
 /// The coverage caveat to relay, if any: OCR degradation leads (it changes what was
-/// searched), then a still-indexing note when any searched volume is incomplete.
+/// searched), or else a still-indexing note when any searched volume has work left. Then how many
+/// photos are only in the cloud, which is true beside either.
 /// `image_facts` shares this with `degraded_to_ocr: false` (it never runs a CLIP query).
 pub(super) fn build_note(degraded_to_ocr: bool, coverage: &[VolumeCoverage]) -> Option<String> {
+    let mut notes = Vec::new();
     if degraded_to_ocr {
-        return Some(
+        notes.push(
             "No photo-search model is installed, so this searched in-image text only, not descriptions. \
              The user can add description search under Settings › AI › Image search."
                 .to_string(),
         );
+    } else if coverage.iter().any(VolumeCoverage::is_still_indexing) {
+        notes.push("Some volumes are still indexing, so these results may be incomplete.".to_string());
     }
-    if coverage.iter().any(|c| c.incomplete) {
-        return Some("Some volumes are still indexing, so these results may be incomplete.".to_string());
+    let online_only: u64 = coverage.iter().filter_map(|c| c.online_only_count).sum();
+    if online_only > 0 {
+        notes.push(format!(
+            "This leaves out {} stored only in the cloud, which Cmdr doesn't download to look inside.",
+            cmdr_fs::pluralize::pluralize_grouped(online_only, "photo")
+        ));
     }
-    None
+    (!notes.is_empty()).then(|| notes.join(" "))
 }
 
 // ── Schema + handler ──────────────────────────────────────────────────────────
