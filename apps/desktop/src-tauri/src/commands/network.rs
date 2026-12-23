@@ -570,9 +570,9 @@ pub async fn list_shares_with_system_saved_password(
 
 // --- Disconnect Command ---
 
-/// Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
-/// Uses a 15s timeout because `statfs` on hung mounts can block indefinitely
-/// and `diskutil unmount` may wait for the OS to release the mount.
+/// Unmounts all SMB shares mounted from `host`, answering the mount paths that went and, on
+/// Linux, the shares that stayed and why. Bounded: 15 s for all of them on macOS and Windows, the
+/// eject's own deadlines per share on Linux.
 ///
 /// ❗ Takes the whole host, because what identifies its mounts is where it dials:
 /// every name it goes by (hostname, IP, the discovery name's host half), each on
@@ -580,10 +580,7 @@ pub async fn list_shares_with_system_saved_password(
 /// port would take another server's mounts on the same machine.
 #[tauri::command]
 #[specta::specta]
-pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
-    use cmdr_fs::deadline::blocking_with_timeout;
-    use std::time::Duration;
-
+pub async fn disconnect_network_host(host: NetworkHost) -> crate::file_system::volume::eject::ServerDisconnect {
     // Drop the cached share list so a later browse re-fetches fresh shares and
     // auth mode rather than serving a stale (up to 30 s TTL) entry for a host
     // the user just disconnected from.
@@ -591,16 +588,13 @@ pub async fn disconnect_network_host(host: NetworkHost) -> Vec<String> {
 
     let targets = crate::network::server_identity::smb_servers_of(&host);
     let in_app_ids = crate::network::smb_in_app_only::in_app_volume_ids_of(&targets);
-    let unmounted = blocking_with_timeout(Duration::from_secs(15), vec![], move || {
-        os_mount::unmount_smb_shares_from_host(&targets)
-    })
-    .await;
+    let disconnected = os_mount::unmount_host_shares(targets).await;
     // In-app-only shares of this host have no mount to unmount: their
     // sessions are dropped the remote-place way.
     for volume_id in &in_app_ids {
         crate::network::smb_in_app_only::disconnect_volume(volume_id).await;
     }
-    unmounted
+    disconnected
 }
 
 /// Whether a share from `host` is mounted, found the way [`disconnect_network_host`] finds what

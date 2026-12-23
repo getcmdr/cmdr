@@ -236,6 +236,27 @@ pub enum EjectError {
     },
 }
 
+/// What a server's Disconnect did to the shares mounted from it.
+// DEFAULT-OK: a server with nothing mounted lost nothing and kept nothing.
+#[derive(Debug, Clone, Default, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct ServerDisconnect {
+    /// The mount paths that went.
+    pub unmounted: Vec<String>,
+    /// The shares that are still mounted, and why. ❗ Linux only: macOS and Windows log a share
+    /// that stayed and leave this empty.
+    pub kept: Vec<KeptShare>,
+}
+
+/// A share a server's Disconnect couldn't unmount.
+#[derive(Debug, Clone, Serialize, Deserialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptShare {
+    /// The share's name, as its row calls it.
+    pub name: String,
+    pub error: EjectError,
+}
+
 /// Which pre-unmount step stalled, for [`EjectError::NotResponding`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]

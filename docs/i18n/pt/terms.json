@@ -1094,7 +1094,8 @@
     "sources": "macOS Finder pt-BR (Discos rígidos, Discos externos, ~40 disco values)",
     "exceptions": {
       "settings.indexing.overriddenBadge": "Badge brevity: it renders only under the Indexação de disco toggle, so the short a indexação carries the drive.",
-      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form."
+      "commands.handler.openTerminalHere.commandPromptNetworkFolder": "Windows-only toast: names a drive the way Windows does (Map network drive), the ruling's windows form.",
+      "errors.eject.timedOut": "Its windows branch keeps the sentence Windows already showed, since only the Linux wording changed."
     },
     "decision": "`drive` is always `disco`",
     "windows": {

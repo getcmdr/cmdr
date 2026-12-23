@@ -1,5 +1,5 @@
 //! The unmount tool an eject or an SMB disconnect runs (`diskutil` on macOS,
-//! `umount` on Linux, none on Windows yet; which, and how, is `platform/`), and what
+//! `umount` or `gio` on Linux, `WNetCancelConnection2W` on Windows; which, and how, is `platform/`), and what
 //! its run means.
 //!
 //! [`run`] reports HOW the tool ended as a [`ToolOutcome`], keeping the exit
@@ -27,7 +27,7 @@ use crate::ignore_poison::IgnorePoison;
 /// macOS 26.6.2, `diskutil eject` against a DMG held open, 2026-09-12). At 15 s two
 /// of those five read as a false `TimedOut`, skipped the retry, and lost the stderr
 /// naming the holder.
-const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
+pub(super) const TOOL_TIMEOUT: Duration = Duration::from_secs(30);
 
 /// Which teardown the tool performs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -234,11 +234,11 @@ pub(super) fn settle(outcome: &ToolOutcome, verb: UnmountVerb, still_mounted: im
     }
 }
 
-/// Whether `mount_path` is still in the OS mount table, read without touching the
-/// mount itself. A table that can't be read answers "still mounted": reading it
-/// as gone would turn a real refusal into a silent success.
+/// Whether `mount_path` is still mounted, by the OS mount table (or, for a GVFS share, by GVFS's
+/// own list), read without touching the mount itself. One that can't be read answers "still
+/// mounted": reading it as gone would turn a real refusal into a silent success.
 pub(in crate::file_system::volume) fn is_still_mounted(mount_path: &str) -> bool {
-    cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path)).unwrap_or(true)
+    super::platform::is_mounted(mount_path).unwrap_or(true)
 }
 
 /// The pause before each retry of a refused unmount: at most three more runs,

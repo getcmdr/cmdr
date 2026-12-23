@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.",
+  "errors.eject.timedOut": "{platform, select, macos {Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.} windows {Le disque n’a pas encore répondu, donc l’éjection peut encore aboutir d’elle-même.} other {Il n’y a pas encore de réponse, donc l’opération peut encore aboutir d’elle-même.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Le disque ne répond pas, il est donc toujours connecté. Réessayez dans un instant.",
   "@errors.eject.notResponding": {

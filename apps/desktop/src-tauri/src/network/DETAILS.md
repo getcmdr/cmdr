@@ -36,7 +36,7 @@ of the app build.
   - `top_folder_parent.rs`: where `..` leads out of every server's top folder (a share list, a share, a place, a bucket), on every listing's `listing-complete` and `listing-error` (§ "`..` out of every server's top folder").
 - **Mounting** (`os_mount/`, a platform seam: `os_mount/platform/mod.rs` pins each arm's fns; `MountResult` and `MountError` are defined once in `os_mount/mod.rs`):
   - `os_mount/platform/macos/mount.rs`: macOS `NetFSMountURLSync` for native `/Volumes/` mounts, each success confirmed against `statfs` (§ "A reported mount counts once it's there"); also `unmount_smb_shares_from_host` (iterates `/Volumes/`, matches via `statfs`, unmounts via `diskutil`)
-  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way
+  - `os_mount/platform/linux/mount.rs`: Linux `gio mount` for GVFS-based user-space mounts, confirmed the same way. A server's Disconnect goes through the eject (`file_system/volume/DETAILS.md` § "Eject", "Linux: a GVFS share")
   - `os_mount/platform/windows/`: a mapped drive through `WNetAddConnection2W` (`wnet.rs`), Windows' saved sign-ins in Credential Manager (`credential_manager.rs`); the pure rules (letters, UNC and target names, Win32 codes) are `os_mount/platform/wnet_rules.rs`, compiled for the tests everywhere (§ "Windows mounting via mapped drives")
   - `os_mount/share_access.rs`: every OS's second opinion on a mount's "not found", asked of the server itself through
     `os_mount::mount_share`, the one async mount entry point every arm shares (§ "A share that says not found")
@@ -380,7 +380,7 @@ the direct smb2 session on top, keyed by the drive table's id (`smb_mount_identi
   access denied is `PermissionDenied` for an account. A server off 445 is `PortNotSupported`: Windows' SMB client dials
   445 only.
 - **Already mapped**: a letter mapped to the same whole share (server by identity, share folded) answers
-  `already_mounted`, whoever mapped it. Disconnect (`unmount_smb_shares_from_host`) takes every letter mapped to the
+  `already_mounted`, whoever mapped it. Disconnect (`os_mount::unmount_host_shares`) takes every letter mapped to the
   server's shares through `WNetCancelConnection2W`, unforced, as macOS unmounts Finder's mounts too. Windows has no SMB
   mount table (`volumes::smb_mounts` answers nothing), so a Servers row asks `os_mount::smb_mounts_from_host` (the
   mapped letters here, the mount table elsewhere) before it offers Disconnect. ⏏ on a mapped share takes its one letter

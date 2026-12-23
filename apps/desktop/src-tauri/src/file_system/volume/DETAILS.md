@@ -775,8 +775,7 @@ kernel mount by path through `run_teardown`. Then:
 - A registered volume's force runs as its own eject flight (`in_flight::join_or_start`), so the switcher shows it
   ejecting, and it skips the index stop: the normal eject only reaches the tool, and so its timeout, after the stop let
   go. A volume gone from the registry by then answers `AlreadyGone` (the unmount the timeout didn't cancel landed).
-- Linux scope: `umount -f` covers a kernel CIFS mount. A GVFS share isn't a kernel mount, so neither verb reaches it;
-  its eject answers whatever Linux's eject answers for one today.
+- Linux scope: `umount -f` covers a kernel CIFS mount, `gio mount -u -f` a GVFS share (§ "Linux: a GVFS share").
 - Not verified against a real dead mount (one can't be staged in a test): the escalation rule is unit-pinned in
   `escalate.rs` with scripted answers, and the move's ordering in `server_move_smb_test.rs`.
 
@@ -979,7 +978,7 @@ reconnect view's Disconnect, a separate action.
 **A registered volume whose mount root already left the table is done before anything runs.** Once a flight lands,
 the control re-enables while the row lingers until `volumes-changed` arrives, and a click there would reach
 `resolve_is_ejectable`, which answers "not ejectable" for a path that's gone. So `eject_now` asks `is_already_unmounted`
-first, for every registered non-device volume, and answers `Ok` with an `info` line. It trusts "not listed" only for
+first, for every registered non-device volume, and answers `Ok` with an `info` line. It trusts "not mounted" only for
 an ID whose scheme names a mount (`cmdr_fs::volume::VolumeScheme::is_mount_backed`: `vol-`, `path-`, `smb-`): a cloud
 drive's root is a plain folder that was never in the table, so it keeps answering `NotEjectable`, and `root` is always
 mounted. It's the same non-probing read `settle` uses, so a hung mount can't block it and an unreadable table counts as
@@ -991,8 +990,33 @@ lists on a network filesystem (`smbfs`, NFS, AFP, WebDAV; `platform::is_network_
 mounted that Cmdr hasn't moved onto its own connection yet: a `LocalPosixVolume` (`BackendKind::Local`) on an `smbfs`
 mount. NSURL calls every network mount not ejectable, so before this it answered `NotEjectable` ("This drive isn't
 removable") for the Eject its row offered. The listing marks network rows `is_ejectable` for the same reason, so the
-picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux and Windows answer `false`: a GVFS
-FUSE mount serves every share, so `umount` there takes more than the row.
+picker's offer and this route agree (`volumes/DETAILS.md` § "Hung mounts"). Linux answers `true` for a GVFS share alone,
+and Windows always `false`.
+
+**Linux: a GVFS share** (`eject/platform/gvfs_unmount.rs`). GVFS serves every share through one FUSE mount, so a share is
+never in the mount table: asking it read every mounted share as `AlreadyGone`, and Unmount said it worked with the share
+still there (#2270). So `platform::is_mounted` asks GVFS's own list (`volumes::gvfs_shares`), and `gio mount -u` does the
+unmounting, by path, since a share mounted as a guest and with an account is two mounts and only the path names one.
+
+- Decision: **Cmdr looks for holders before it asks `gio`** (`eject/platform/open_files.rs`, a `/proc` walk that never
+  touches the share), and refuses as `umount` would. Why: GVFS calls a share busy only while a request to its server is
+  running, so `gio` took a share with a file open between two writes, and one with a `cp` running, exited 0, and left
+  the writer with `EIO` (gvfs 1.54.4, Samba 4.19, 2026-12-23). The same walk names the holders in the refusal. Cmdr's own
+  folder listings don't count, or one stuck on a dead share would keep it mounted; its own open files do.
+- What the walk can't see: an app that talks to GVFS without FUSE (GNOME Files, or anything opening an `smb://` address)
+  has no open file in `/proc`. `gio` still refuses while such an app has a request running, and an idle one is cut off,
+  as by any other unmount on that desktop. A process that opens a file after the walk and before the unmount, too.
+- ❗ **`gio`'s exit 0 counts only once the folder is gone** from the list, and a list that can't be read (a frozen
+  `gvfsd-fuse`) leaves `gio`'s word, which is `gvfsd`'s.
+- **A dead server costs 20 s**: GVFS waits that long for it, then unmounts anyway (same setup, `smbd` stopped). With a
+  request stuck on it, longer: past `TOOL_TIMEOUT` the answer is `TimedOut`, and the unmount still lands on its own, since
+  killing `gio` doesn't cancel it.
+- **Both kinds of Disconnect do the same.** One share's runs the teardown (`platform::disconnect_unmounts`). A server's
+  (`eject/platform/server_shares.rs`) runs one eject flight per share, all at once, with the busy check, and answers
+  which shares stayed and why (`ServerDisconnect::kept`), so the Servers list never says "Disconnected" or "No mounted
+  shares" over one that did. macOS and Windows log those instead and answer an empty `kept`.
+- A CIFS mount stays with `umount`, which only root may run. A share's Disconnect therefore only drops the direct session
+  there, and a server's names it as kept.
 
 **An ID the registry no longer knows stays `VolumeNotFound`.** It could be a volume that finished unmounting a moment
 ago, or an ID that never existed (an MCP caller's typo), and with no mount root left there's nothing typed to ask, so
@@ -1010,7 +1034,7 @@ never into the toast; who held the drive rides beside it as the typed `HolderSca
 drive").
 Returns once teardown is *initiated* — `volume-unmounted` / `mtp-device-disconnected` fire
 shortly after and panes rooted at the volume redirect to root. `disconnect_smb_volume` (in `commands::network`) is the
-same `diskutil unmount` pattern for the explicit SMB-disconnect path.
+same unmount for the explicit SMB-disconnect path.
 
 **Why the drive indexer stops before `diskutil unmount` runs.** Unmounting a local volume — especially FAT/exFAT via
 macOS's FSKit `msdos` service — while a process still holds it open (an FSEvents watcher or open file handle) can wedge

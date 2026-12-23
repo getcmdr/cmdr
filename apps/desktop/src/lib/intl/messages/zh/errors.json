@@ -2840,9 +2840,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "这个驱动器还没有响应，可能过一会儿它会自己推出。",
+  "errors.eject.timedOut": "{platform, select, macos {这个驱动器还没有响应，可能过一会儿它会自己推出。} windows {这个驱动器还没有响应，可能过一会儿它会自己推出。} other {还没有收到响应，操作可能过一会儿会自己完成。}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "这个驱动器没有响应，所以仍处于连接状态。请稍后再试。",
   "@errors.eject.notResponding": {

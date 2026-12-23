@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Диск ще не відповів, тож він, можливо, ще вийметься сам.",
+  "errors.eject.timedOut": "{platform, select, macos {Диск ще не відповів, тож він, можливо, ще вийметься сам.} windows {Диск ще не відповів, тож він, можливо, ще вийметься сам.} other {Відповіді ще немає, тож операція, можливо, ще завершиться сама.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Диск не відповідає, тож він досі підʼєднаний. Спробуйте ще раз за мить.",
   "@errors.eject.notResponding": {

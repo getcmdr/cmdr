@@ -53,10 +53,16 @@ use super::drive_flight::{DriveSide, RequestAnswer};
 use crate::volumes::UnitKey;
 use crate::volumes::storage::{ioctl, open_volume, volume_device};
 
-/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session, as on
-/// Linux, and leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
+/// A disconnect (the reconnect view's, the unreachable banner's) drops the direct session and
+/// leaves a mapped drive mapped. ⏏ and a server's Disconnect take the letter away
 /// (`run_tool_blocking`, `network::os_mount`'s Windows arm).
-pub(crate) const SMB_DISCONNECT_UNMOUNTS: bool = false;
+pub(crate) fn disconnect_unmounts(_mount_path: Option<&str>) -> bool {
+    false
+}
+
+pub(crate) fn is_mounted(mount_path: &str) -> Option<bool> {
+    cmdr_local::mounts::is_mount_point(crate::volumes::os_mount_path(mount_path))
+}
 
 pub(crate) fn tool_command(verb: UnmountVerb) -> &'static str {
     match verb {

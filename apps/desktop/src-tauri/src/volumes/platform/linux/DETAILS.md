@@ -91,6 +91,19 @@ The D-Bus half runs against a real `dbus-daemon` in
 `the_mount_tracker_and_its_daemon_are_heard_on_a_real_bus`, `#[ignore]`d because the Rust test containers have none. The
 whole path is `test/e2e-playwright/favorites-offline-smb.spec.ts` in the Linux Docker lane.
 
+## Who may read the GVFS folder
+
+`gvfsd-fuse` serves `/run/user/<uid>/gvfs`, so listing it blocks for as long as that daemon is frozen, and a `stat` on a
+share folder blocks for as long as the share's server is silent. `gvfs_shares.rs` owns every read of the folder:
+
+- **The watch** reads it with no limit (`read`), on a blocking thread of its own.
+- **Someone acting on a share** (an eject, a mount, a server's Disconnect) reads it fresh under a 1 s limit
+  (`is_mounted`, `mounted`). While an abandoned read is still stuck, the next one answers "couldn't tell" at once, so a
+  frozen daemon costs one second and one thread, however often someone asks.
+
+Reading means LISTING the folder. ❌ Never `stat` a share's path to learn whether it's mounted: the kernel goes on
+answering for it for about a second after it's gone (gvfs 1.54.4, 2026-12-23).
+
 ## Choosing what counts as a volume
 
 **Decision**: filter virtual filesystems by an explicit fstype allowlist (proc, sysfs, devpts, tmpfs, cgroup/cgroup2,

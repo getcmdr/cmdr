@@ -37,7 +37,7 @@ pub fn enrich_from_volume_registry(volumes: &mut [LocationInfo]) {
 /// Returns `None` if the path is neither, or parsing fails. A folder inside a share is
 /// not the mount.
 pub fn get_smb_mount_info(mount_path: &str) -> Option<SmbMountInfo> {
-    if gvfs_share_root(mount_path) == Some(mount_path) {
+    if is_gvfs_share(mount_path) {
         let dirname = crate::volumes::os_mount_path(mount_path).file_name()?.to_str()?;
         let gvfs = parse_gvfs_smb_dirname(dirname)?;
         return Some(SmbMountInfo {
@@ -171,6 +171,12 @@ pub(crate) fn gvfs_share_root(path: &str) -> Option<&str> {
     }
     let root_len = "/run/user/".len() + uid.len() + "/gvfs/".len() + dirname.len();
     path.get(..root_len)
+}
+
+/// Whether `mount_path` is a GVFS share's own folder, ❌ not one inside it. Pure, by the path alone:
+/// it says how a share is mounted, never that it still is (`gvfs_shares::is_mounted`).
+pub(crate) fn is_gvfs_share(mount_path: &str) -> bool {
+    gvfs_share_root(mount_path) == Some(mount_path)
 }
 
 #[cfg(test)]

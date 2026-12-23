@@ -22,7 +22,7 @@
 //! [`HolderKind::Unclassified`] rather than dropping the ones it never reached.
 //!
 //! That's macOS. Windows asks its own two questions behind the same budget and the same two stages
-//! (`platform/windows/`), and Linux has no walk.
+//! (`platform/windows/`), and Linux walks `/proc`, which says no kinds.
 //!
 //! **Then one more question, inside the same budget** (macOS): the walk sees same-uid processes
 //! only, and an image Finder opened is served by a `diskimagesiod` under its own uid. So
@@ -363,7 +363,7 @@ fn scan_path_with<D: PartialEq>(
 /// blocks 30–120 s on a wedged mount). It's sound only here, because the whole scan runs
 /// on the thread the budget abandons, and `proc_listpidspath` `stat`s the same path
 /// anyway. ❌ Never lift it out of that thread.
-fn root_device(path: &Path) -> Option<u64> {
+pub(super) fn root_device(path: &Path) -> Option<u64> {
     let metadata = std::fs::metadata(path).ok()?;
     cmdr_fs::file_identity::device_of(&metadata).map(cmdr_fs::file_identity::DeviceId::raw)
 }

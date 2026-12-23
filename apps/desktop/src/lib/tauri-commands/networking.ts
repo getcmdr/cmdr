@@ -10,6 +10,7 @@ import type {
   CredentialSource,
   DirectConnectionSwitch,
   MountResult,
+  ServerDisconnect,
   ShareParent as ShareParentWire,
   SignInShape,
   SystemSavedAccount,
@@ -600,12 +601,13 @@ function wireHost(host: NetworkHost) {
 }
 
 /**
- * Unmounts all SMB shares mounted from `host`, answering the mount paths that went.
+ * Unmounts all SMB shares mounted from `host`, answering the mount paths that went and, on
+ * Linux, the shares that stayed and why.
  * ❗ The whole host: its mounts are found by where it dials (hostname, IP, each on
  * its port), never by a display name. The backend never refuses: a host with nothing
- * mounted answers an empty list.
+ * mounted answers two empty lists.
  */
-export async function disconnectNetworkHost(host: NetworkHost): Promise<string[]> {
+export async function disconnectNetworkHost(host: NetworkHost): Promise<ServerDisconnect> {
   return commands.disconnectNetworkHost(wireHost(host))
 }
 

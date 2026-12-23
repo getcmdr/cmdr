@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.",
+  "errors.eject.timedOut": "{platform, select, macos {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} windows {De schijf heeft nog niet gereageerd, dus hij wordt misschien toch nog uitgeworpen.} other {Er is nog geen reactie, dus misschien lukt het toch nog.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "De schijf reageert niet en is dus nog verbonden. Probeer het zo nog eens.",
   "@errors.eject.notResponding": {

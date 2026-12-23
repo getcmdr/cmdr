@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Ổ đĩa vẫn chưa phản hồi, nên việc tháo vẫn có thể tự hoàn tất.",
+  "errors.eject.timedOut": "{platform, select, macos {Ổ đĩa vẫn chưa phản hồi, nên việc tháo vẫn có thể tự hoàn tất.} windows {Ổ đĩa vẫn chưa phản hồi, nên việc tháo vẫn có thể tự hoàn tất.} other {Vẫn chưa có phản hồi, nên thao tác vẫn có thể tự hoàn tất.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Ổ đĩa không phản hồi nên vẫn đang được kết nối. Hãy thử lại sau giây lát.",
   "@errors.eject.notResponding": {

@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.",
+  "errors.eject.timedOut": "{platform, select, macos {O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.} windows {O disco ainda não respondeu, então a ejeção ainda pode ser concluída sozinha.} other {Ainda não houve resposta, então a operação ainda pode ser concluída sozinha.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "O disco não está respondendo, então ele continua conectado. Tente de novo daqui a pouco.",
   "@errors.eject.notResponding": {

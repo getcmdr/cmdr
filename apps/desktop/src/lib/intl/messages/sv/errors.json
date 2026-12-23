@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.",
+  "errors.eject.timedOut": "{platform, select, macos {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} windows {Enheten har inte svarat än, så utmatningen kan fortfarande gå igenom.} other {Det har inte kommit något svar än, så åtgärden kan fortfarande gå igenom.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "Enheten svarar inte, så den är fortfarande ansluten. Försök igen om en stund.",
   "@errors.eject.notResponding": {

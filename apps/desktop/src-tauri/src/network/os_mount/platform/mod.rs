@@ -7,6 +7,7 @@ use std::future::Future;
 use cmdr_smb::{ShareListError, ShareListResult};
 
 use super::{MountError, MountResult};
+use crate::file_system::volume::eject::ServerDisconnect;
 use crate::network::server_identity::SmbServer;
 
 #[cfg_attr(target_os = "macos", path = "macos/mod.rs")]
@@ -28,7 +29,6 @@ type ShareList = Result<ShareListResult, ShareListError>;
 type MountAnswer = Result<MountResult, MountError>;
 
 const _: fn(&str, &str, Option<&str>, Option<&str>, u16) -> MountAnswer = mount_share_sync;
-const _: fn(&[SmbServer]) -> Vec<String> = unmount_smb_shares_from_host;
 const _: fn(&[SmbServer]) -> Vec<String> = smb_mounts_from_host;
 const _: fn() -> Option<u32> = sign_in_helper_pid;
 const _: bool = CAN_WEDGE;
@@ -43,18 +43,34 @@ const _: fn() = || {
     resolves_to::<ShareList, _>(list_shares_cli_as_guest("", None, 0));
     resolves_to::<ShareList, _>(list_shares_cli_on_open_session("", None, 0));
     resolves_to::<Option<ShareList>, _>(list_shares_cli_with_password("", None, 0, "", ""));
+    resolves_to::<ServerDisconnect, _>(unmount_host_shares(Vec::new()));
 };
 
 /// Mounts `share` on `server` through the OS, blocking until it answers. Call it through
 /// [`super::mount_share`], which bounds it, reads a give-up, and words a "not found".
 pub(crate) use imp::mount_share_sync;
 
-/// Unmounts every SMB share the OS has mounted from `targets`, answering the mount paths that
-/// went.
-pub(crate) use imp::unmount_smb_shares_from_host;
+/// Unmounts every SMB share the OS has mounted from `targets`, answering what went and, on Linux,
+/// what stayed and why.
+#[cfg(target_os = "linux")]
+pub(crate) use imp::unmount_host_shares;
+
+/// Unmounts every SMB share the OS has mounted from `targets`, answering what went. Under 15 s in
+/// all, because `diskutil unmount` may wait for the OS to release a mount.
+#[cfg(any(target_os = "macos", target_os = "windows"))]
+pub(crate) async fn unmount_host_shares(targets: Vec<SmbServer>) -> ServerDisconnect {
+    let limit = std::time::Duration::from_secs(15);
+    let unmounted =
+        cmdr_fs::deadline::blocking_with_timeout(limit, vec![], move || imp::unmount_smb_shares_from_host(&targets))
+            .await;
+    ServerDisconnect {
+        unmounted,
+        kept: Vec::new(),
+    }
+}
 
 /// The mount roots of the SMB shares the OS has mounted from `targets`: what
-/// [`unmount_smb_shares_from_host`] would take, read without touching a mount. A Servers row
+/// [`unmount_host_shares`] would take, read without touching a mount. A Servers row
 /// offers Disconnect when there's any.
 pub(crate) use imp::smb_mounts_from_host;
 

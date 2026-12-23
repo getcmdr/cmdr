@@ -2841,9 +2841,9 @@
   "@errors.eject.needsAdministrator": {
     "sourceHash": "0a3d436"
   },
-  "errors.eject.timedOut": "El disco aún no ha respondido, así que es posible que sí se expulse por su cuenta.",
+  "errors.eject.timedOut": "{platform, select, macos {El disco aún no ha respondido, así que es posible que sí se expulse por su cuenta.} windows {El disco aún no ha respondido, así que es posible que sí se expulse por su cuenta.} other {Aún no hay respuesta, así que es posible que la operación sí termine por su cuenta.}}",
   "@errors.eject.timedOut": {
-    "sourceHash": "3feb944"
+    "sourceHash": "b86bc86"
   },
   "errors.eject.notResponding": "El disco no responde, así que sigue conectado. Vuelve a intentarlo en un momento.",
   "@errors.eject.notResponding": {
