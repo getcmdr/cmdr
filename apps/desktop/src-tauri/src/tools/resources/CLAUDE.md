@@ -24,7 +24,7 @@ size bound, so both callers read one thing.
 - **The user's paths and names render verbatim; raw diagnostic text is redacted.** The caller is trusted and
   must name the user's files to serve them, so panes, `volumes:` `mountPath`, `favorites:`, and every `operations:`
   field stay as-is. `recentErrors` and `cmdr://logs` go through unsalted `crate::redact::redact_line` (bare tokens, ❌
-  never a `RedactionContext`); `logs` `filter` matches the REDACTED line, ❌ never the raw one (a raw match lets a
+  never a `RedactionContext`), then `without_folders`; `logs` `filter` matches the REDACTED line, ❌ never the raw one (a raw match lets a
   caller probe for a path by line count). Why: `DETAILS.md` § "What renders verbatim".
 - **Builders are pure over an injected snapshot** (`snapshot_volumes`, `snapshot_indexing`, and friends, with `now_*`
   passed in), so formatting is unit-tested off fixtures without a live app. Keep new builders on that seam.

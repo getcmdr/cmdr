@@ -2060,7 +2060,7 @@
             initialPath,
             currentPath: untrack(() => currentPath),
         })) {
-            log.info('Tab became reachable (retry succeeded), loading directory: {path}', { path: initialPath })
+            log.info('Tab became reachable (retry succeeded), loading directory: {loadPath}', { loadPath: initialPath })
             void loader.loadDirectory({ path: initialPath })
             void refreshVolumeSpace()
         }

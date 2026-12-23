@@ -345,8 +345,8 @@ export function initListingDiffSync(deps: ListingDiffSyncDeps): void {
     const listenerPromise = onDirectoryDeleted((payload) => {
       if (payload.listingId !== deps.getListingId()) return
 
-      log.info('Directory deleted externally, navigating to nearest valid parent: {path}', {
-        path: payload.path,
+      log.info('Directory deleted externally, navigating to nearest valid parent: {loadPath}', {
+        loadPath: payload.path,
       })
 
       // From the deleted folder's parent, asking the pane's own volume (#1341).

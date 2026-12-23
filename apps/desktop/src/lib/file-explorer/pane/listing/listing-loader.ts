@@ -481,8 +481,10 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
 
     // Debug logging for diagnosing concurrent list_directory calls
     log.debug(
-      '[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={path}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}',
-      { paneId: deps.paneId, volumeId, path, selectName, loading: deps.getLoading(), listingId },
+      '[FilePane] loadDirectory called: paneId={paneId}, volumeId={volumeId}, path={loadPath}, selectName={selectName}, currentLoading={loading}, currentListingId={listingId}',
+      // `loadPath`, ❌ never `path`: a pane opens folders, and one named `old.git` would log as a file with
+      // that ending, which tells an agent reading the log view which folder it was.
+      { paneId: deps.paneId, volumeId, loadPath: path, selectName, loading: deps.getLoading(), listingId },
     )
 
     // Reject any pending load from a previous navigation
@@ -625,7 +627,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
             // walked the pane to the parent as if the folder were deleted (#1018).
             // Ahead of the MTP arm too: a phone refusing `Android/data` is still attached.
             if (isAccessRefusal(reason)) {
-              log.info('Listing of {path} refused access, showing it in place', { path: loadPath })
+              log.info('Listing of {loadPath} refused access, showing it in place', { loadPath })
               showListingError()
               return
             }
@@ -701,9 +703,7 @@ export function createListingLoader(deps: ListingLoaderDeps): ListingLoader {
                     showListingError()
                     return
                   }
-                  log.info('Listing error for deleted path, navigating to valid parent: {path}', {
-                    path: loadPath,
-                  })
+                  log.info('Listing error for deleted path, navigating to valid parent: {loadPath}', { loadPath })
                   navigateToFallback(validPath)
                 })
               } else {
