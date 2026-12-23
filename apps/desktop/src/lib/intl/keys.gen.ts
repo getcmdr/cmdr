@@ -7299,6 +7299,7 @@ export type MessageKey =
   | 'viewer.copyDialog.refuseMessage'
   | 'viewer.copyDialog.saveAsFile'
   | 'viewer.encoding.couldNotSwitch'
+  | 'viewer.error.archiveLink'
   | 'viewer.error.archiveTooLarge'
   | 'viewer.error.archiveUnreadable'
   | 'viewer.error.cancel'

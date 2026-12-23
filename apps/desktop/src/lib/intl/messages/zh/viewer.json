@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "这是一个链接，里面没有可显示的内容。请打开它指向的东西。",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "这个文件已存档，恢复之前没有要显示的内容。请在存储提供方的控制台里恢复它，然后再打开。",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

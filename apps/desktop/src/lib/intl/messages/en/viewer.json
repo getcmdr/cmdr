@@ -74,6 +74,12 @@
     "screenshot": "viewer-search.png",
     "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
   },
+  "viewer.error.archiveLink": "This is a link, so there’s nothing in it to show. Open what it points to instead.",
+  "@viewer.error.archiveLink": {
+    "description": "Shown in the viewer window in place of the content when the person opens a symbolic link that sits inside an archive (a .zip, .7z, or .tar.gz browsed like a folder). \"Link\" is a file system link to another file or folder, not a web link. Calm: nothing is wrong with the archive. \"What it points to\" is the file or folder the link leads to, which often sits in the same archive.",
+    "screenshot": "viewer-search.png",
+    "screenshotNote": "The file viewer window, pictured here with its find bar open. Your string is part of its chrome (title, toolbar, status bar), one of the file-kind or media labels it shows there, or one of the messages it shows in place of content when a file can’t be loaded."
+  },
   "viewer.error.coldStorage": "This file is archived, so there’s nothing to show until it’s restored. Restore it in your storage provider’s console, then open it again.",
   "@viewer.error.coldStorage": {
     "description": "Shown in place of the file's content when the file sits in cloud cold storage (for example S3 Glacier) and can't be read until it's restored. \"Storage provider’s console\" means the provider's website or admin tool (for example the AWS console). \"Archived\" here means the file's bytes sit in a cloud provider's cold storage tier (for example S3 Glacier) and must be restored before they can be read. It does NOT mean a zip or other archive file.",

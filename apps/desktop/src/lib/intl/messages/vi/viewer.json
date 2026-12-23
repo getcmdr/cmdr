@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Đây là một liên kết nên không có nội dung để hiển thị. Hãy mở thứ mà liên kết trỏ tới.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Tệp này đang ở kho lưu trữ lạnh, nên chưa có gì để hiển thị cho đến khi tệp được khôi phục. Hãy khôi phục tệp trong bảng điều khiển của nhà cung cấp dịch vụ lưu trữ, rồi mở lại.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"
