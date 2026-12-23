@@ -191,6 +191,23 @@ async fn a_rename_cut_off_is_a_fault_nothing_waits_out() {
     }
 }
 
+/// Whether the share tells its links from its folders is asked right before a delete: cut off on
+/// the way, or asked after the switch, the answer is the switch. ❌ Never "couldn't be reached",
+/// which a person may go on from over the system's mount.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_question_about_links_answers_the_switch() {
+    let (server, share) = docs().await;
+    let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
+    let asking = Arc::clone(&share);
+    let cut_off = cut_off_at(&share, &hold, async move { asking.tells_links_apart().await }).await;
+    assert!(is_switched_off(&cut_off), "{cut_off:?}");
+
+    let after = share.tells_links_apart().await;
+    assert!(is_switched_off(&after), "{after:?}");
+    let picked = share.undecided_folder(&[at("folder")]).await;
+    assert!(is_switched_off(&picked), "{picked:?}");
+}
+
 /// An upload cut off mid-file leaves what it sent under the name it was sent to, which for
 /// a copy is a temp's. One frame carries a small file whole, so its name holds all of it
 /// or nothing.

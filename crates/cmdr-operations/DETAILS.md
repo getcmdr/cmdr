@@ -1471,6 +1471,10 @@ Where each operation asks (files under `src/`):
 - **Asked twice.** An operation can wait in the queue while a file becomes a link or a switch goes off, so whatever
   still runs through the mount asks again as it starts (`still_as_asked`, `still_as_asked_on_disk`), and refuses if it
   would now need the connection. Over the direct connection the walk itself is the second question.
+- **Switched off while it waits, or as it's asked**: an operation that started on the direct connection ends with
+  `DirectConnectionOff`, as it does anywhere (`src/transfer/DETAILS.md` § "A direct connection switched off"), and asks
+  nothing. A start that meets the switch at the question refuses with it (`tells`): ❗
+  `VolumeError::DirectConnectionOff` is ❌ never "not reachable", which a person's yes goes past.
 - **A synchronize deletes by path**, off a plan a person reviewed a while ago, so a folder on the way that has become a
   link leads to a file that can look exactly like the one reviewed. `RealFolders` asks about each folder between the
   root and the item, and keeps an answer for five seconds.

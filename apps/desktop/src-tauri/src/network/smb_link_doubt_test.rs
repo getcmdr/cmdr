@@ -126,3 +126,30 @@ async fn a_switch_flipped_during_the_dial_keeps_the_share_on_its_mount_and_is_th
 
 const FLIP_ALL: fn(bool) = crate::file_system::set_direct_smb_enabled;
 const FLIP_ONE: fn(bool) = |on| crate::network::known_shares::set_direct_connection_enabled("127.0.0.1", "docs", on);
+
+/// A share still served by the session its person just switched off isn't connected: the answer is
+/// the switch, until the system's mount serves it again.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_session_that_was_just_switched_off_is_no_connection() {
+    let server = MemorySmbServer::start(&["docs"]).await;
+    let id = format!("test-link-doubt-just-off-{}", server.port());
+    let volume_id = cmdr_fs::testing::test_volume_id(&id);
+    let session = cmdr_smb::volume::connect_smb_volume(
+        "docs",
+        cmdr_smb::volume::MountAnchor::at_share_root("/Volumes/docs"),
+        &volume_id,
+        cmdr_smb::volume::SmbConnectionParams::new("127.0.0.1", "docs", server.port(), None, None),
+        crate::volume_host::host(),
+    )
+    .await
+    .expect("a guest gets in");
+    get_volume_manager().register(&volume_id, Arc::new(session));
+    assert_eq!(connect_to_see_links(&id).await, Ok(()));
+
+    let direct = get_volume_manager().get(&id).expect("registered");
+    direct.off_switch().expect("SMB has a switch").switch_off().await;
+    assert_eq!(connect_to_see_links(&id).await, Err(LinkDoubt::SwitchedOffForShare));
+    FLIP_ALL(false);
+    assert_eq!(connect_to_see_links(&id).await, Err(LinkDoubt::SwitchedOffForAll));
+    get_volume_manager().unregister(&id);
+}

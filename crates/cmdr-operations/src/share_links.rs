@@ -19,6 +19,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic as _};
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
+use crate::held_volumes::is_switched_off;
 use crate::host::EngineHost;
 use crate::state::WriteOperationState;
 use crate::transfer::volume::failed_path_text;
@@ -38,9 +39,10 @@ pub(crate) enum WayIn {
 }
 
 /// Whether `volume` could call a link a folder: a mount of the OS's, or a server whose listings
-/// do. Any other shows its links, and [`way_into`] has nothing to ask there.
+/// do. Any other shows its links, and [`way_into`] has nothing to ask there. Nor on a connection
+/// that was switched off since: every call on it ends with that as the reason.
 pub(crate) fn may_hide_links(volume: &dyn Volume) -> bool {
-    volume.local_path().is_some() || !volume.backend_kind().listings_mark_links()
+    !is_switched_off(volume) && (volume.local_path().is_some() || !volume.backend_kind().listings_mark_links())
 }
 
 /// Settles how an operation may go into the folders among `paths`, connecting to their share
@@ -80,22 +82,24 @@ pub(crate) async fn way_into(
         match volumes.connect_share(&share).await {
             Err(why) => Some((folder, why)),
             Ok(()) => match volumes.get(&share).filter(|_| by_its_name) {
-                Some(direct) if !direct.backend_kind().listings_mark_links() => match tells(&direct, paths).await {
-                    Ok(()) => {
-                        return Ok(WayIn::Direct {
-                            volume_id: share,
-                            volume: direct,
-                        });
+                Some(direct) if !direct.backend_kind().listings_mark_links() => {
+                    match tells(host, &share, &direct, paths).await {
+                        Ok(()) => {
+                            return Ok(WayIn::Direct {
+                                volume_id: share,
+                                volume: direct,
+                            });
+                        }
+                        Err(why) => Some((folder, why)),
                     }
-                    Err(why) => Some((folder, why)),
-                },
+                }
                 // Handed back to the mount since: the answer went with the connection. Or it
                 // can't read `paths` as they're spelled.
                 _ => Some((folder, LinkDoubt::NotReachable)),
             },
         }
     } else {
-        match tells(&volume, paths).await {
+        match tells(host, &share, &volume, paths).await {
             Ok(()) => None,
             Err(why) => first_folder(&volume, paths).await.map(|folder| (folder, why)),
         }
@@ -212,17 +216,23 @@ fn may_sit_on_a_share(host: &EngineHost, paths: &[AppPathBuf]) -> bool {
     paths.first().is_some_and(known) || folders_of(paths).iter().any(mounted)
 }
 
-/// Whether the server behind a direct connection says which of `paths` are links, and which of
-/// the folders in them.
-async fn tells(volume: &Arc<dyn Volume>, paths: &[AppPathBuf]) -> Result<(), LinkDoubt> {
-    match volume.tells_links_apart().await {
-        Ok(true) => {}
-        Ok(false) => return Err(LinkDoubt::ServerTooOld),
-        Err(_) => return Err(LinkDoubt::NotReachable),
-    }
-    match volume.undecided_folder(paths).await {
-        Ok(None) => Ok(()),
-        Ok(Some(_)) => Err(LinkDoubt::ServerTooOld),
+/// Whether the server behind `share`'s direct connection says which of `paths` are links, and
+/// which of the folders in them.
+async fn tells(
+    host: &EngineHost,
+    share: &str,
+    volume: &Arc<dyn Volume>,
+    paths: &[AppPathBuf],
+) -> Result<(), LinkDoubt> {
+    let asked = async { Ok(volume.tells_links_apart().await? && volume.undecided_folder(paths).await?.is_none()) };
+    match asked.await {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(LinkDoubt::ServerTooOld),
+        // ❗ Switched off a moment ago, ❌ never "not reachable", which a person can go on from.
+        Err(VolumeError::DirectConnectionOff(_)) => Err(match host.volumes().connect_share(share).await {
+            Err(which) if which.is_switched_off() => which,
+            _ => LinkDoubt::SwitchedOffForShare,
+        }),
         Err(_) => Err(LinkDoubt::NotReachable),
     }
 }

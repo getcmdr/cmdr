@@ -204,25 +204,26 @@ async fn run_volume_delete(
     originals_gone: &mut Option<OriginalsGone>,
 ) -> ExecutionStatus {
     state.note_hidden_links_accepted(config.accept_hidden_links);
-    // Asked again now: the delete may have waited behind others, and the share's direct
-    // connection may have gone since its start (`share_links.rs`).
     let host = state.scope().host();
-    let way = match crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
-        Ok(way) => way,
-        Err(refusal) => {
-            events.emit_error(WriteErrorEvent::new(
-                op_id.to_string(),
-                WriteOperationType::Delete,
-                refusal,
-            ));
-            return ExecutionStatus::Failed;
-        }
-    };
-    // ❗ The very volume that was asked, ❌ never whichever serves the id a moment later. Otherwise
-    // by id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
-    let volume = match way {
-        WayIn::Direct { volume, .. } => Some(volume),
-        WayIn::AsAsked => state.volume(volume_id),
+    // By id, not by path: `delete_files_start` sent an in-zip batch to the archive-edit driver.
+    let volume = match state.held_volumes.switched_off(volume_id) {
+        // The connection it started on: it ends there and says why (`../held_volumes.rs`).
+        Some(off) => Some(off),
+        // Asked again now: the delete may have waited behind others, and the share's direct
+        // connection may have gone since its start (`share_links.rs`). ❗ The very volume that was
+        // asked, ❌ never whichever serves the id a moment later.
+        None => match crate::share_links::way_into(host, volume_id, &sources, config.accept_hidden_links).await {
+            Ok(WayIn::Direct { volume, .. }) => Some(volume),
+            Ok(WayIn::AsAsked) => state.volume(volume_id),
+            Err(refusal) => {
+                events.emit_error(WriteErrorEvent::new(
+                    op_id.to_string(),
+                    WriteOperationType::Delete,
+                    refusal,
+                ));
+                return ExecutionStatus::Failed;
+            }
+        },
     };
     let Some(volume) = volume else {
         let first_source = sources

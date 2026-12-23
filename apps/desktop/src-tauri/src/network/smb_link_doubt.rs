@@ -18,6 +18,7 @@ use crate::network::smb_server_address::{
 use crate::network::smb_upgrade::{MOUNT_READ_LIMIT, try_smb_upgrade};
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::app_path::{AppPath, PathArithmetic as _};
+use cmdr_fs::volume::ConnectionState;
 use cmdr_operations::LinkDoubt;
 use std::time::Duration;
 
@@ -46,7 +47,12 @@ async fn connect_to_see_links_within(
         return Err(LinkDoubt::NotReachable);
     };
     if volume.backend_kind() == BackendKind::Smb {
-        return Ok(());
+        // Switched off a moment ago, and not yet back on its mount: ❌ never "it's connected".
+        return match volume.connection_state() {
+            Some(ConnectionState::SwitchedOff) if is_direct_smb_enabled() => Err(LinkDoubt::SwitchedOffForShare),
+            Some(ConnectionState::SwitchedOff) => Err(LinkDoubt::SwitchedOffForAll),
+            _ => Ok(()),
+        };
     }
     if !is_direct_smb_enabled() {
         return Err(LinkDoubt::SwitchedOffForAll);

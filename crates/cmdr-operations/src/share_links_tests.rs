@@ -45,6 +45,8 @@ enum Reached {
     Directly,
     /// The same, to a server too old to.
     DirectlyOnAnOldServer,
+    /// The same, and the person switched it off just now.
+    DirectlyUntilSwitchedOff,
 }
 
 struct PlayedShare {
@@ -79,7 +81,7 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
     fn backend_kind(&self) -> BackendKind {
         match self.reached {
             Reached::Mounted => self.inner.backend_kind(),
-            Reached::Directly | Reached::DirectlyOnAnOldServer => BackendKind::Smb,
+            Reached::Directly | Reached::DirectlyOnAnOldServer | Reached::DirectlyUntilSwitchedOff => BackendKind::Smb,
         }
     }
 
@@ -157,7 +159,12 @@ crate::forward_volume_methods!(impl Volume for PlayedShare, inner => every_other
     }
 
     fn tells_links_apart<'a>(&'a self) -> Answer<'a, Result<bool, VolumeError>> {
-        Box::pin(async move { Ok(self.reached != Reached::DirectlyOnAnOldServer) })
+        Box::pin(async move {
+            match self.reached {
+                Reached::DirectlyUntilSwitchedOff => Err(VolumeError::DirectConnectionOff("pub".into())),
+                reached => Ok(reached != Reached::DirectlyOnAnOldServer),
+            }
+        })
     }
 });
 

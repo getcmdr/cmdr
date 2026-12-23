@@ -322,6 +322,28 @@ async fn a_direct_connection_to_an_old_server_asks_like_a_mount_does() {
     rig.assert_nothing_moved("an old server, directly");
 }
 
+/// Switched off between the connection and the question: the person's own switch, so they're
+/// refused, ❌ never asked to go on, and a yes from before doesn't count either.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_switch_flipped_before_the_question_refuses_whoever_agreed_to_go_on() {
+    if skip_without_symlinks() {
+        return;
+    }
+    for already_direct in [false, true] {
+        let rig = Rig::new("off-just-now", Ok(Reached::DirectlyUntilSwitchedOff));
+        if already_direct {
+            let direct = Rig::volume(&rig.share, Reached::DirectlyUntilSwitchedOff, &rig.questions);
+            rig.engine.volumes().register(SHARE, direct);
+        }
+        for accept in [false, true] {
+            let what = format!("already direct: {already_direct}, agreed: {accept}");
+            let refused = rig.delete(SHARE, "picked", accept).await;
+            assert_eq!(doubt_of(refused, &what), LinkDoubt::SwitchedOffForShare);
+            rig.assert_nothing_moved(&what);
+        }
+    }
+}
+
 impl Rig {
     /// Packs `picked` into a new zip on the disk, as "Move into the archive" does before it
     /// deletes. Answers the compress's id.
