@@ -47,9 +47,17 @@ pub(super) fn config(change: AttributeChange, inside: Option<AttributesInside>) 
     }
 }
 
+/// Where in a write a [`Gate`] holds it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Held {
+    BeforeItLands,
+    OnceItLanded,
+}
+
 /// A write held until the test lets it go: the `after`-th write (1-based) waits.
 struct Gate {
     after: usize,
+    held: Held,
     reached: AtomicBool,
     released: tokio::sync::Notify,
 }
@@ -164,8 +172,19 @@ impl TestVolume {
 
     /// Holds the `after`-th write until [`Self::release`].
     pub(super) fn hold_write(&self, after: usize) {
+        self.hold(after, Held::BeforeItLands);
+    }
+
+    /// Holds the `after`-th write until [`Self::release`], once it landed and before the walk
+    /// hears of it.
+    pub(super) fn hold_landed_write(&self, after: usize) {
+        self.hold(after, Held::OnceItLanded);
+    }
+
+    fn hold(&self, after: usize, held: Held) {
         *self.gate.lock_ignore_poison() = Some(Arc::new(Gate {
             after,
+            held,
             reached: AtomicBool::new(false),
             released: tokio::sync::Notify::new(),
         }));
@@ -185,6 +204,16 @@ impl TestVolume {
     pub(super) fn release(&self) {
         if let Some(gate) = self.gate.lock_ignore_poison().take() {
             gate.released.notify_one();
+        }
+    }
+
+    /// Waits here if a gate holds write `nth` at this point of it.
+    async fn wait_at(&self, nth: usize, held: Held) {
+        let gate = self.gate.lock_ignore_poison().clone();
+        if let Some(gate) = gate.filter(|gate| gate.after == nth && gate.held == held) {
+            let released = gate.released.notified();
+            gate.reached.store(true, Ordering::Release);
+            released.await;
         }
     }
 
@@ -236,17 +265,14 @@ crate::forward_volume_methods!(impl Volume for TestVolume, inner => every_other_
     ) -> Pin<Box<dyn Future<Output = Result<AttributeState, AttributeWriteError>> + Send + 'a>> {
         Box::pin(async move {
             let nth = self.writes.fetch_add(1, Ordering::AcqRel) + 1;
-            let gate = self.gate.lock_ignore_poison().clone();
-            if let Some(gate) = gate.filter(|gate| gate.after == nth) {
-                let released = gate.released.notified();
-                gate.reached.store(true, Ordering::Release);
-                released.await;
-            }
+            self.wait_at(nth, Held::BeforeItLands).await;
             self.reachable(path)
                 .await
                 .map_err(|e| AttributeWriteError::untouched(AttributeRefusal::Volume(e)))?;
             self.written.lock_ignore_poison().push(path.wire().into_owned());
-            self.inner.write_attributes(path, target).await
+            let landed = self.inner.write_attributes(path, target).await;
+            self.wait_at(nth, Held::OnceItLanded).await;
+            landed
         })
     }
 });
@@ -259,7 +285,7 @@ pub(super) fn store() -> InMemoryVolume {
 /// An engine journaling into its own opened log, one [`TestVolume`] registered as `v`.
 pub(super) struct Rig {
     pub(super) engine: TestOperations,
-    log: TestOperationLog,
+    pub(super) log: TestOperationLog,
     pub(super) store: Arc<InMemoryVolume>,
     pub(super) volume: Arc<TestVolume>,
 }
@@ -287,6 +313,22 @@ impl Rig {
             log,
             store,
             volume,
+        }
+    }
+
+    /// The next launch after a crash right now: the history as the database has it, over the same
+    /// volume. The write a gate holds here never comes back.
+    pub(super) fn relaunched_after_a_crash(&self) -> Self {
+        let log = self.log.after_a_crash("attributes-relaunched");
+        let engine = TestOperations::journaling_into(&log);
+        engine
+            .volumes()
+            .register(VOLUME_ID, Arc::clone(&self.volume) as Arc<dyn Volume>);
+        Self {
+            engine,
+            log,
+            store: Arc::clone(&self.store),
+            volume: Arc::clone(&self.volume),
         }
     }
 

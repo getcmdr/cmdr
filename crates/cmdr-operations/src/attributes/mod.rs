@@ -55,6 +55,8 @@ impl AttributesInside {
     }
 }
 
+#[cfg(test)]
+mod crash_tests;
 #[cfg(all(test, unix))] // POSIX modes on the real disk; Windows keeps DOS attributes, no mode
 mod local_tests;
 #[cfg(test)]

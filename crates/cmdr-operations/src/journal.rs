@@ -120,6 +120,11 @@ use split::{journal_split, journal_split_app};
 mod originals;
 pub(super) use originals::{OriginalsGone, finalize_op_counting, record_packed_originals};
 
+/// A metadata edit's rows, recorded a chunk ahead of its writes.
+#[path = "journal_in_place.rs"]
+mod in_place;
+pub(crate) use in_place::{INTENDED_CHUNK, InPlaceChange, IntendedWrites, in_place_row};
+
 /// The archive edits' own open and finalize, a compress included.
 #[path = "journal_archive.rs"]
 mod archive;
@@ -299,56 +304,6 @@ pub(super) fn record_volume_leaf(
         overwrote,
         outcome,
         None,
-    );
-}
-
-/// What an in-place write changed on one item, for its journal row: its attributes (Change
-/// attributes) or its tags value (a tag rename).
-pub(super) enum InPlaceChange {
-    Attributes(cmdr_fs::metadata::AttributesChange),
-    #[cfg(not(target_family = "wasm"))]
-    Tags(cmdr_fs::entry::TagsChange),
-}
-
-/// Record one in-place row: the item at `path` on `volume_id` (its REAL id), what it held
-/// before the write, and what the write LEFT. Called right after each write, so `seq` is write
-/// order, which the undo's `seq DESC` stream relies on to restore folders in an access-safe
-/// order (`attributes/DETAILS.md` § "Access order"), and leaves alone an item someone changed
-/// since (it no longer reads the after).
-pub(super) fn record_in_place_change(
-    scope: &OpScope,
-    entry_type: EntryType,
-    volume_id: &str,
-    path: &AppPath,
-    change: InPlaceChange,
-) {
-    let (source_dir, source_name) = journal_split_app(path);
-    let (attributes, tags) = match change {
-        InPlaceChange::Attributes(change) => (Some(change), None),
-        #[cfg(not(target_family = "wasm"))]
-        InPlaceChange::Tags(change) => (None, Some(change)),
-    };
-    journal_record_items(
-        scope,
-        vec![JournalItem {
-            seq: 0,
-            entry_type,
-            row_role: RowRole::RollbackUnit,
-            source_volume_id: volume_id.to_string(),
-            source_dir,
-            source_name,
-            dest_volume_id: None,
-            dest_dir: None,
-            dest_name: None,
-            size: None,
-            mtime: None,
-            source_mtime: None,
-            outcome: ItemOutcome::Done,
-            overwrote: false,
-            dest_identity: None,
-            tags,
-            attributes,
-        }],
     );
 }
 
