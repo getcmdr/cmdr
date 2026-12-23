@@ -33,7 +33,7 @@ use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, 
 use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
-use super::fresh_validate::{ExpectedIndex, check_entry_names, validate_stage};
+use super::fresh_validate::{ExpectedIndex, check_entry_names, refuse_unholdable_folder_of, validate_stage};
 use super::outage_wait::{Next, StepError, wait_out};
 use super::routing::archive_and_inner;
 use cmdr_fs::volume::{
@@ -345,6 +345,7 @@ async fn run(
     events: &dyn OperationEventSink,
     operation_id: &str,
 ) -> Result<Ran, EditError> {
+    refuse_unholdable_folder_of(&archive_path, &dest_volume, &state).await?;
     let report_walk = |tick: PlanProgress<'_>| hooks.emit_scan_progress(tick, Some(tick.current_dir), false);
     let read_from = crate::rt::wall_now();
     let source_archive =

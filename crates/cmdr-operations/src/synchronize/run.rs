@@ -38,7 +38,6 @@ use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipRea
 
 use super::super::event_sinks::OperationEventSink;
 use super::super::manager::ManagedTaskGuard;
-use super::super::name_rules::DestinationNames;
 use super::super::source_binding::SourceFingerprint;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::target_binding::TargetExpectation;
@@ -199,8 +198,6 @@ pub(super) async fn drive(op: Admitted) {
         rebase: Arc::new(Mutex::new(Rebase::planned(plan.items(), plan.bytes()))),
         tally: Tally::default(),
         left_out_folders: Vec::new(),
-        left_names: DestinationNames::default(),
-        right_names: DestinationNames::default(),
     };
     let ending = runner.run(&plan).await;
     let Runner { parts, tally, .. } = runner;
@@ -271,9 +268,6 @@ struct Runner {
     /// The folders a person left out because the destination can't store their name, each
     /// with the side it would have landed on (`run_refused_folder.rs`).
     left_out_folders: Vec<(SyncSide, AppPathBuf)>,
-    /// Which names each side refuses, asked once, when the first batch lands there.
-    left_names: DestinationNames,
-    right_names: DestinationNames,
 }
 
 impl Runner {
@@ -600,7 +594,7 @@ impl Runner {
         let dest_volume = Arc::clone(self.volume(batch.from.other()));
         // Asked before anything looks at the landings: a drive that drops the period of `dir.`
         // would answer for `dir`.
-        let refused = self.folder_refused_by_name(batch).await;
+        let (names, refused) = self.refused_by_name(batch).await;
         let mut kept: Vec<&CopyItem> = Vec::with_capacity(batch.items.len());
         for item in &batch.items {
             if self.state.stop_or_park_async().await {
@@ -631,7 +625,7 @@ impl Runner {
                 );
                 continue;
             }
-            if refused.is_some() || self.refuses_the_name_of(batch.from.other(), &item.landing) {
+            if refused.is_some() || refuses_the_name_of(&names, &item.landing) {
                 kept.push(item);
                 continue;
             }
@@ -748,7 +742,7 @@ mod refused_folder;
 #[path = "run_removal.rs"]
 mod removal;
 
-use refused_folder::refused_folder;
+use refused_folder::{refused_folder, refuses_the_name_of};
 use removal::trash_one;
 
 /// The phase a delete reports under.

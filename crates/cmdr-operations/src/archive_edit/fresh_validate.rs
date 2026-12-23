@@ -2,7 +2,7 @@
 //! the three byte counts agree, and the archive reads back as exactly the
 //! planned tree.
 
-use cmdr_fs::app_path::AppPath;
+use cmdr_fs::app_path::{AppPath, PathArithmetic};
 use std::collections::{BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -10,6 +10,8 @@ use cmdr_archive::read::{QuarantineReason, SanitizedName, sanitize_entry_name};
 use cmdr_archive::{ArchiveFormat, ArchiveIndex, ArchiveVolume};
 use cmdr_fs::volume::host::VolumeHost;
 
+use super::super::refused_destination::refuse_unholdable_destination_on;
+use super::super::state::WriteOperationState;
 use super::super::types::{ArchiveNameRefusal, CompressFormat, WriteOperationError};
 use super::edit_error::EditError;
 use super::fresh_plan::FreshPlan;
@@ -101,6 +103,21 @@ impl ExpectedIndex {
             nodes,
             quarantined: index.quarantined().len(),
         }
+    }
+}
+
+/// Refuses `archive` when its drive would open the folder it goes into under another name, which
+/// puts the archive in the wrong one (`refused_destination.rs`).
+pub(super) async fn refuse_unholdable_folder_of(
+    archive: &AppPath,
+    volume: &Arc<dyn Volume>,
+    state: &WriteOperationState,
+) -> Result<(), EditError> {
+    match archive.parent() {
+        Some(folder) => refuse_unholdable_destination_on(state, volume, folder)
+            .await
+            .map_err(EditError::Op),
+        None => Ok(()),
     }
 }
 

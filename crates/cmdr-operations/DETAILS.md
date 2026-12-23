@@ -3117,15 +3117,19 @@ the batch still has a good name. So the transfer parks on the person, per item: 
   `src/synchronize/refused_folder_tests.rs`. The name rules are asked first (the next bullet), before the run looks at a
   landing or makes any folder.
 - **A destination FOLDER the rules refuse is refused before it's made** (`refused_destination.rs`), at every level of
-  its path: by both volume engines ahead of their `create_directory_all`, by the local copy and move ahead of
-  `ensure_destination_dir`, and by a synchronize run, which asks about it. **Why**: a new destination folder is no item,
-  so nothing checked its name, and Linux's vfat and exfat drop a trailing period with no error, so `dir.`'s files landed
-  in `dir`, where the next mirror deletes them as strays (#2296, measured on real images:
-  `docs/notes/fat-folder-names-on-linux-2026-12-23.md`). ❌ Never decide by whether the folder exists: the driver
-  answers for `dir`. A refused name passes only when it opens a node its stripped name doesn't (`is_its_own_folder`), as
-  `dir.` does on ntfs3. For the same reason a run doesn't look at a landing whose own name is refused. Windows is left
-  out: its own API decides what such a name means. Pinned by `src/refused_destination_tests.rs`,
-  `src/synchronize/refused_by_rules_tests.rs`, and by hand on a mounted stick `src/synchronize/real_fat_tests.rs`.
+  its path: by all three volume engines ahead of their `create_directory_all`, by the local copy and move ahead of
+  `ensure_destination_dir`, by a compress for its archive's folder, and by a synchronize run, which asks about it.
+  **Why**: a new destination folder is no item, so nothing checked its name, and Linux's vfat and exfat drop a trailing
+  period with no error, so `dir.`'s files landed in `dir`, where the next mirror deletes them as strays (#2296, measured
+  on real images: `docs/notes/fat-folder-names-on-linux-2026-12-23.md`). ❌ Never decide by whether the folder exists:
+  the driver answers for `dir`. A refused name passes only when it opens a node its stripped name doesn't
+  (`is_its_own_folder`), as a folder above the mount point does. For the same reason a run doesn't look at a landing
+  whose own name is refused. NTFS on Linux is left out (`name_rules.rs::answers_for_a_refused_name`): ntfs3 makes `dir.`
+  as asked or refuses it out loud. ❗ A run asks per batch, ❌ never once per side: a stick can be mounted inside the
+  synchronized folder. An item INSIDE a copied tree is still held to the rules of the folder the copy lands in, so a
+  tree merged over a mounted stick isn't covered. Windows is left out: its own API decides what such a name means.
+  Pinned by `src/refused_destination_tests.rs`, `src/synchronize/refused_by_rules_tests.rs`, and by hand on a mounted
+  stick `src/synchronize/real_fat_tests.rs`.
 - **Data safety**: nothing of a refused item is at the destination (the failed landing took its temp back), and it is in
   no rollback ledger. A move keeps its source: a deep skip is `record_skip`ed (which the source sweep spares) and taken
   off the carried-source ledger; a top-level skip returns before the sweep; the local cross-FS move deletes only what

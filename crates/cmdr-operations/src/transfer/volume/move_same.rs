@@ -23,6 +23,7 @@ use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::manager;
+use super::super::super::refused_destination::refuse_unholdable_destination_on;
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer_tree::{TreeLanding, TreeOrder, from_sources};
 use super::super::super::types::{
@@ -358,6 +359,9 @@ pub async fn move_within_same_volume_with_progress(
     if let Some(refusal) = super::copy::destination_refusal(&*volume, dest_app).await {
         return Err(refusal);
     }
+    // So is one the drive would make under another name. Only the folder: the items keep names
+    // this volume already stores.
+    refuse_unholdable_destination_on(state, &volume, dest_app).await?;
     // Safe to run twice (a folder already there is an answer), so a dropped
     // share is waited for like the reads around it.
     through_outages(state, &[&volume], || async {

@@ -88,15 +88,33 @@ fn backend_rules(kind: FilesystemKind) -> NameRules {
 /// ❗ One `statfs` (a `/proc/mounts` read on Linux) plus a `stat` per missing
 /// level, which a hung network mount can hold.
 fn probe_local(path: &Path) -> NameRules {
+    kind_holding(path)
+        .name_rules()
+        .for_host_local_disk()
+        .with_path_limit(Some(HOST_PATH_LIMIT))
+}
+
+/// The kind of the filesystem a local `path` is on, or would be made on.
+fn kind_holding(path: &Path) -> FilesystemKind {
     let existing = path
         .ancestors()
         .find(|ancestor| std::fs::symlink_metadata(ancestor).is_ok())
         .unwrap_or(path);
-    crate::local_disk::filesystem_at(existing)
-        .map_or(FilesystemKind::Other, |filesystem| filesystem.kind)
-        .name_rules()
-        .for_host_local_disk()
-        .with_path_limit(Some(HOST_PATH_LIMIT))
+    crate::local_disk::filesystem_at(existing).map_or(FilesystemKind::Other, |filesystem| filesystem.kind)
+}
+
+/// Whether the disk a local `path` is on answers for itself about a FOLDER name its rules refuse
+/// ([`answers_for_a_refused_name`]). ❗ Blocks as [`local_rules_at`] does.
+pub(crate) fn disk_answers_for_a_refused_name(path: &Path) -> bool {
+    answers_for_a_refused_name(kind_holding(path))
+}
+
+/// Whether Linux's driver for `kind` makes a folder under the very name it was asked for, or
+/// refuses it out loud, and never lands it under another name. ntfs3 does (`EINVAL` with
+/// `windows_names`), vfat and exfat drop a trailing period and say nothing (measured:
+/// `docs/notes/fat-folder-names-on-linux-2026-12-23.md`).
+fn answers_for_a_refused_name(kind: FilesystemKind) -> bool {
+    kind == FilesystemKind::Ntfs
 }
 
 /// The name rules of the filesystem holding `dir` on `volume_id`, for the
@@ -159,8 +177,11 @@ pub(crate) fn local_rules_at(dir: &Path) -> NameRules {
 /// the blocking pool.
 pub(crate) fn name_rules_on(volume: &dyn Volume, dir: &AppPath) -> NameRules {
     #[cfg(test)]
-    if volume.as_any().is::<crate::fat_on_linux_test_support::FatOnLinux>() {
-        return crate::fat_on_linux_test_support::fat_on_linux();
+    if let Some(stick) = volume
+        .as_any()
+        .downcast_ref::<crate::fat_on_linux_test_support::FatOnLinux>()
+    {
+        return stick.rules_at(dir);
     }
     match probe_for_volume(volume, dir) {
         Probe::Known(kind) => backend_rules(kind),

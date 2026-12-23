@@ -1,5 +1,6 @@
 //! `dir.` against the REAL driver of a mounted stick (Linux, #2296): what the driver does with
-//! it, and that a sync, a copy, and a move leave the user's `dir` alone.
+//! it, and that a sync, a copy, and a move leave the user's `dir` alone. A driver that keeps the
+//! period (ntfs3) takes the files into a `dir.` of its own, with no question.
 //!
 //! `#[ignore]`d: it needs a writable vfat, exfat, or ntfs3 mount, named in `CMDR_STICK_MOUNT`.
 //! How to get one where the kernel has no such driver, and what each answered:
@@ -63,6 +64,18 @@ fn keeps_the_period(folder: &Path) -> bool {
     let _ = std::fs::remove_dir(folder.join("probe."));
     let _ = std::fs::remove_dir(folder.join("probe"));
     kept
+}
+
+/// `before` plus `rows` and the folders they're in: what a driver that keeps the period ends with.
+fn with_the_new(before: &[String], rows: &[&str]) -> Vec<String> {
+    let mut names = before.to_vec();
+    for row in rows {
+        names.extend(row.match_indices('/').map(|(end, _)| row[..end].to_string()));
+        names.push((*row).to_string());
+    }
+    names.sort();
+    names.dedup();
+    names
 }
 
 /// Two loose files of a `dir.` the comparison took a file out of, synchronized with a Skip for
@@ -153,11 +166,17 @@ async fn a_sync_never_puts_the_files_of_dir_period_into_dir() {
             ("below", ["dir./sub/new.txt", "dir./sub/other.txt"]),
         ] {
             let stick = on_the_stick(label, with_dir);
+            let kept = keeps_the_period(&stick);
             let before = names_below(&stick);
             let asked = sync_loose_rows(&stick, &rows).await;
             let after = names_below(&stick);
             println!("SYNC {label}, asked {asked:?}: {before:?} -> {after:?}");
-            if after != before || !matches!(&asked[..], [folder] if folder.ends_with("/dir.")) {
+            let right = if kept {
+                asked.is_empty() && after == with_the_new(&before, &rows)
+            } else {
+                after == before && matches!(&asked[..], [folder] if folder.ends_with("/dir."))
+            };
+            if !right {
                 strayed.push((label, with_dir));
             }
         }
@@ -169,15 +188,30 @@ async fn a_sync_never_puts_the_files_of_dir_period_into_dir() {
 #[ignore = "needs a mounted stick, named in CMDR_STICK_MOUNT"]
 async fn a_transfer_into_a_typed_dir_period_lands_nowhere_else() {
     let mut strayed = Vec::new();
-    for moving in [false, true] {
+    let links = TestDir::new("links-to-the-stick");
+    for (moving, through_a_link) in [(false, false), (true, false), (false, true), (true, true)] {
         for typed in ["dir.", "dir./sub", "new."] {
             let stick = on_the_stick("typed", true);
+            let kept = keeps_the_period(&stick);
             let before = names_below(&stick);
-            let error = transfer_into(&stick.join(typed), moving).await;
+            // The mount table knows only the mount's own path, so a link to it hides the driver.
+            let link = links.join(format!("{typed}-{moving}").replace('/', "-"));
+            let folder: &Path = if through_a_link {
+                std::os::unix::fs::symlink(&*stick, &link).unwrap();
+                &link
+            } else {
+                &stick
+            };
+            let error = transfer_into(&folder.join(typed), moving).await;
             let after = names_below(&stick);
-            println!("TYPED {typed}, moving {moving}: {before:?} -> {after:?}, {error:?}");
-            if after != before || !matches!(error, Some(WriteOperationError::InvalidName { .. })) {
-                strayed.push((typed, moving));
+            println!("TYPED {typed}, moving {moving}, link {through_a_link}: {before:?} -> {after:?}, {error:?}");
+            let right = if kept {
+                error.is_none() && after == with_the_new(&before, &[&format!("{typed}/typed.txt")])
+            } else {
+                after == before && matches!(error, Some(WriteOperationError::InvalidName { .. }))
+            };
+            if !right {
+                strayed.push((typed, moving, through_a_link));
             }
         }
     }

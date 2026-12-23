@@ -6,12 +6,11 @@
 //! so its refusal ends that call with nobody asked. The run asks here, about the FOLDER, and a
 //! Skip leaves out every batch under it. DETAILS § "A name the destination refuses".
 //!
-//! Two ways to know: the drive's rules say so up front ([`Runner::folder_refused_by_name`]), or
+//! Two ways to know: the drive's rules say so up front ([`Runner::refused_by_name`]), or
 //! the server says so when the engine makes the folder ([`refused_folder`]). ❗ The rules go
 //! first: finding the refused level by making the ones above it would itself make `dir` for
 //! `dir./sub` on Linux's FAT drivers, which report no refusal at all (#2296).
 
-use std::ffi::OsStr;
 use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
@@ -19,15 +18,14 @@ use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::super::event_sinks::OperationEventSink;
-use super::super::super::local_disk::HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES;
 use super::super::super::name_rules::DestinationNames;
-use super::super::super::refused_destination::{refused_by_the_rules, refused_folder_on};
+use super::super::super::refused_destination::{last_name, names_refused_at, refused_by_the_rules, refused_folder_on};
 use super::super::super::refused_name::{RefusedItem, RefusedNameAnswer, ask_async, refusal_reason};
 use super::super::super::state::WriteOperationState;
 use super::super::super::transfer::volume::{PathRole, failed_path_text, map_volume_error};
 use super::super::super::types::{RefusedNameReason, SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
-use super::{CopyBatch, CopyItem, Ending, Runner, SyncSide};
+use super::{CopyBatch, CopyItem, Ending, Runner};
 
 /// The folder a destination refused the name of, at or above a batch's `dest_parent`.
 pub(super) struct RefusedFolder {
@@ -76,34 +74,27 @@ pub(super) async fn refused_folder(
     Some(refused)
 }
 
-impl Runner {
-    /// Which names `side` refuses, resolved by the first [`Self::folder_refused_by_name`] there.
-    fn names(&self, side: SyncSide) -> &DestinationNames {
-        match side {
-            SyncSide::Left => &self.left_names,
-            SyncSide::Right => &self.right_names,
-        }
-    }
+/// Whether `names` refuse the last name of `landing`: whatever a lookup there finds has another
+/// name, so the copy engine gets the item and asks about it.
+pub(super) fn refuses_the_name_of(names: &DestinationNames, landing: &AppPath) -> bool {
+    last_name(landing).is_some_and(|name| names.refuses(name.as_ref()))
+}
 
-    /// The folder at or above `batch`'s that its side's rules refuse. ❌ Never told by making it
-    /// or by looking whether it's there (`refused_destination.rs`).
-    pub(super) async fn folder_refused_by_name(&self, batch: &CopyBatch) -> Option<RefusedFolder> {
-        let (to, host) = (batch.from.other(), self.state.scope().host());
-        let (names, volume) = (self.names(to), self.volume(to));
-        names.resolve_on(host, volume, &batch.dest_parent).await;
-        let path = refused_folder_on(names, host, volume, &batch.dest_parent).await?;
-        Some(RefusedFolder {
+impl Runner {
+    /// Which names the disk under `batch` refuses, and the folder at or above the batch's that
+    /// they do. Asked per batch, since a drive can be mounted inside the side's folder. ❌ Never
+    /// told by making the folder or by looking whether it's there (`refused_destination.rs`).
+    pub(super) async fn refused_by_name(&self, batch: &CopyBatch) -> (DestinationNames, Option<RefusedFolder>) {
+        let (host, volume) = (self.state.scope().host(), self.volume(batch.from.other()));
+        let landings = batch.items.iter().map(|item| &*item.landing);
+        let names = names_refused_at(host, volume, &batch.dest_parent, landings).await;
+        let folder = refused_folder_on(&names, host, volume, &batch.dest_parent).await;
+        let refused = folder.map(|path| RefusedFolder {
             reason: RefusedNameReason::NotAllowed,
             error: refused_by_the_rules(failed_path_text(&path)),
             path,
-        })
-    }
-
-    /// Whether `side`'s rules refuse the last name of `landing`: whatever a lookup there finds has
-    /// another name, so the copy engine gets the item and asks about it.
-    pub(super) fn refuses_the_name_of(&self, side: SyncSide, landing: &AppPath) -> bool {
-        let name = landing.file_name().and_then(|name| name.native_text());
-        HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES && name.is_some_and(|name| self.names(side).refuses(OsStr::new(&*name)))
+        });
+        (names, refused)
     }
 
     /// Skips `batch` when the person already left out a folder it lands in or under, and says

@@ -223,3 +223,44 @@ async fn a_folder_copied_whole_asks_with_a_look_alike_there() {
     assert_eq!(verdict_for(&events, &rig.path(Left, "dir.")), LEFT_OUT);
     assert_eq!(on_the_stick(&rig).await, before);
 }
+
+/// A stick mounted INSIDE the synchronized folder, on a disk that keeps every name: each folder
+/// answers by the disk it's on, whichever one the run reached first.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_stick_mounted_inside_the_folder_answers_for_its_own_names_only() {
+    for stick_first in [false, true] {
+        let mut rig = Rig::mem_mem().await;
+        let disk: Arc<dyn Volume> = Arc::new(FatOnLinux::mounted_at(in_memory("Right"), rig.path(Right, "stick")));
+        rig.engine.volumes().register("right", Arc::clone(&disk));
+        rig.right = disk;
+        rig.mkdir(Right, "").await;
+        rig.file(Right, "stick/dir/a.txt", THEIRS).await;
+        let mut rows = ["kept./x.txt", "stick/dir./new.txt"];
+        if stick_first {
+            rows.reverse();
+        }
+        let steps = vec![new_file(&rig, rows[0]).await, new_file(&rig, rows[1]).await];
+
+        let (events, started) = rig.start(steps).await;
+        let asked = question(&events).await;
+        rig.engine.resolve_write_conflict(
+            &OperationId::from_wire(started.operation_id),
+            asked,
+            ConflictResolution::Skip,
+            false,
+        );
+        settled(&events).await;
+
+        let questions = events.conflicts.lock_ignore_poison().clone();
+        assert_eq!(questions.len(), 1, "stick_first={stick_first}: {questions:?}");
+        assert_eq!(
+            questions[0].destination_path,
+            failed_path_text(&rig.path(Right, "stick/dir."))
+        );
+        assert_eq!(
+            on_the_stick(&rig).await,
+            ["kept.", "kept./x.txt", "stick", "stick/dir", "stick/dir/a.txt"],
+            "stick_first={stick_first}"
+        );
+    }
+}

@@ -9,8 +9,8 @@
 //!
 //! ❗ Whether the folder EXISTS is no answer: the driver answers for `dir`. A refused name is
 //! still the person's own folder when it opens something its stripped name doesn't
-//! ([`is_its_own_folder`]): NTFS on Linux holds `dir.` beside `dir`, and a folder above the
-//! mount point can have any name.
+//! ([`is_its_own_folder`]): a folder above the mount point can have any name. And NTFS on Linux
+//! holds `dir.` beside `dir`, so its driver's own answer stands (`disk_answers_for_a_refused_name`).
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,7 +21,7 @@ use cmdr_fs::volume::Volume;
 
 use super::host::EngineHost;
 use super::local_disk::HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES;
-use super::name_rules::{DestinationNames, in_a_windows_class, local_rules_at};
+use super::name_rules::{DestinationNames, disk_answers_for_a_refused_name, in_a_windows_class, local_rules_at};
 use super::state::WriteOperationState;
 use super::transfer::volume::failed_path_text;
 use super::types::WriteOperationError;
@@ -50,10 +50,60 @@ pub(crate) async fn hold_to_the_name_rules(
 ) -> Result<(), WriteOperationError> {
     let (names, host) = (&state.destination_names, state.scope().host());
     names.resolve_on(host, volume, dest).await;
+    refuse_folder_on(names, host, volume, dest).await
+}
+
+/// [`hold_to_the_name_rules`] for an operation that holds no item to the rules, so `dest` is all
+/// there is to ask about: a move within one volume, and a compress into `dest`.
+///
+/// # Errors
+///
+/// As [`hold_to_the_name_rules`].
+pub(crate) async fn refuse_unholdable_destination_on(
+    state: &WriteOperationState,
+    volume: &Arc<dyn Volume>,
+    dest: &AppPath,
+) -> Result<(), WriteOperationError> {
+    let host = state.scope().host();
+    let names = names_refused_at(host, volume, dest, std::iter::empty()).await;
+    refuse_folder_on(&names, host, volume, dest).await
+}
+
+async fn refuse_folder_on(
+    names: &DestinationNames,
+    host: &EngineHost,
+    volume: &Arc<dyn Volume>,
+    dest: &AppPath,
+) -> Result<(), WriteOperationError> {
     match refused_folder_on(names, host, volume, dest).await {
         Some(folder) => Err(refused_by_the_rules(failed_path_text(&folder))),
         None => Ok(()),
     }
+}
+
+/// Which names `volume` refuses at `dest`, asked only when some disk would refuse a name on the
+/// way there or the last name of one of `landings`; unresolved, so refusing nothing, otherwise.
+/// ❗ For ONE folder: a drive can be mounted inside another, so the next folder asks again.
+pub(crate) async fn names_refused_at<'p>(
+    host: &EngineHost,
+    volume: &Arc<dyn Volume>,
+    dest: &'p AppPath,
+    landings: impl Iterator<Item = &'p AppPath>,
+) -> DestinationNames {
+    let names = DestinationNames::default();
+    let worth_asking = HOLDS_NEW_FOLDERS_TO_THE_NAME_RULES
+        && std::iter::successors(Some(dest), |folder| folder.parent())
+            .chain(landings)
+            .any(|path| last_name(path).is_some_and(|name| in_a_windows_class(&name)));
+    if worth_asking {
+        names.resolve_on(host, volume, dest).await;
+    }
+    names
+}
+
+/// The last name of `path`, as the native text it spells.
+pub(crate) fn last_name(path: &AppPath) -> Option<String> {
+    Some(path.file_name()?.native_text()?.into_owned())
 }
 
 /// The topmost folder at or above `dest` on `volume` that `names` (resolved for it) refuse and
@@ -68,9 +118,7 @@ pub(crate) async fn refused_folder_on(
         return None;
     }
     let folders: Vec<&AppPath> = std::iter::successors(Some(dest), |folder| folder.parent()).collect();
-    let mut levels = refused_levels(&folders, names, |folder| {
-        Some(folder.file_name()?.native_text()?.into_owned())
-    });
+    let mut levels = refused_levels(&folders, names, |folder| last_name(folder));
     // Only the disk itself can say that a refused name is there all the same.
     if !levels.is_empty()
         && volume.local_path().is_some()
@@ -117,8 +165,12 @@ fn refused_levels<F>(folders: &[F], names: &DestinationNames, name_of: impl Fn(&
         .collect()
 }
 
-/// The `levels` above `dest` that aren't there under their own name.
+/// The `levels` above `dest` that aren't there under their own name, on a disk that would land
+/// them under another one.
 fn not_on_the_disk(dest: &Path, levels: Vec<usize>) -> Vec<usize> {
+    if levels.is_empty() || disk_answers_for_a_refused_name(dest) {
+        return Vec::new();
+    }
     let folders: Vec<&Path> = dest.ancestors().collect();
     let missing = |level: &usize| !folders.get(*level).is_some_and(|folder| is_its_own_folder(folder));
     levels.into_iter().filter(missing).collect()

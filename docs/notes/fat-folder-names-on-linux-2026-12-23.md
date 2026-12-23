@@ -20,9 +20,13 @@ busybox's `mkdir`, `stat`, and `mv`. Both kernels answered the same everywhere.
 | `mkdir dots...`                  | makes `dots`            | makes `dots`            | `EINVAL`                | makes `dots...`  | `EINVAL`               |
 | `mkdir "space "`                 | `EINVAL`                | keeps the space         | keeps the space         | keeps the space  | `EINVAL`               |
 
+The FUSE drivers keep the period, so a `fuseblk` mount needs no rule for it: exfat-fuse 1.4.0 and ntfs-3g both made
+`dir.` beside `dir` with an inode of its own, and `dir./new.txt` landed in `dir.` (kernel 7.2.12, OrbStack, Alpine 3.24,
+2026-12-23). vfat on that kernel answered as in the table.
+
 So on the default vfat and exfat mounts no answer from the driver says that `dir.` isn't there: a create, a lookup, and
 a write all answer for `dir`. Only the name rules know, or two names opening one inode. ntfs3 keeps `dir.` and `dir`
-apart, which is why a refused name that opens a folder of its own takes its files.
+apart, or refuses out loud, which is why a folder on NTFS isn't held to the rules.
 
 ## What a Cmdr sync did with it
 
@@ -31,8 +35,10 @@ one, a `dir` holding `a.txt` already on the stick:
 
 - **Before the fix**, vfat and exfat: nobody was asked, and `dir` held `a.txt`, `new.txt`, and `other.txt` after the
   run. A copy or move into a typed `dir.` put its file into `dir` the same way, and one into `new.` made `new`.
-- **After it**, all three: one question about `dir.`, and a Skip leaves the stick as it was. A copy or move into a typed
-  one is refused before anything is made. On ntfs3, a `dir.` that's already there takes its files.
+- **After it**, vfat and exfat: one question about `dir.`, and a Skip leaves the stick as it was. A copy or move into a
+  typed one is refused before anything is made, also through a link to the stick (`/proc/mounts` is matched by the
+  path's text, so the probe resolves links first).
+- **ntfs3**, before and after: the files land in a `dir.` of their own, with no question.
 
 ## Taking it again
 
@@ -46,6 +52,8 @@ emulation boots a distribution's kernel all the same, in about 3 s to a shell:
    `nls_utf8`, `nls_iso8859-1`; vfat is built in), and an `/init` that loads them, mounts each `/dev/vd*`, and prints
    what it sees. For Cmdr's cells, add the stripped `cmdr-operations` test binary with the libraries `ldd` names, a
    tmpfs on `/tmp`, and run it with
-   `CMDR_STICK_MOUNT=<the mount> … real_fat_tests --ignored --nocapture --test-threads=1`.
+   `CMDR_STICK_MOUNT=<the mount> … real_fat_tests --ignored --nocapture --test-threads=1`. On a Mac, the same works in
+   an arm64 `ubuntu:24.04` container with `qemu-system-aarch64 -M virt`, `console=ttyAMA0`, and the kernel from
+   `zcat vmlinuz-…`, about 15 s in all.
 3. `qemu-system-x86_64 -accel tcg -cpu max -m 1500 -nographic -no-reboot -kernel <vmlinuz> -initrd <initrd> -append "console=ttyS0 quiet panic=-1" -drive file=<image>,format=raw,if=virtio …`,
    with `poweroff -f` at the end of `/init`.

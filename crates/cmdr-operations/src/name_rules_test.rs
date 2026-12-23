@@ -103,3 +103,20 @@ async fn a_windows_local_disk_refuses_what_win32_refuses() {
         }
     }
 }
+
+/// Only a driver that lands a folder under another name with no error is held to the rules for
+/// one: ntfs3 keeps `dir.`, vfat and exfat make it `dir`.
+#[test]
+fn only_ntfs_answers_for_itself_about_a_refused_folder_name() {
+    use cmdr_fs::filesystem_kind::FilesystemKind;
+
+    for raw_type in ["ntfs3", "ntfs-3g", "fuse.ntfs-3g"] {
+        assert!(super::answers_for_a_refused_name(FilesystemKind::from_raw_type(
+            raw_type
+        )));
+    }
+    for raw_type in ["vfat", "exfat"] {
+        let kind = FilesystemKind::from_raw_type(raw_type);
+        assert!(!super::answers_for_a_refused_name(kind), "{raw_type}");
+    }
+}

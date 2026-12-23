@@ -6,16 +6,20 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf};
-use cmdr_fs::testing::TestDir;
+use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::testing::{TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
+use cmdr_operation_log::types::Initiator;
 
 use super::{is_its_own_folder, refuse_unholdable_destination, refused_folder_on};
 use crate::event_sinks::CollectorEventSink;
 use crate::fat_on_linux_test_support::{FatOnLinux, fat_on_linux};
 use crate::name_rules::{DestinationNames, in_a_windows_class};
 use crate::testing::TestOperations;
-use crate::transfer::volume::{copy_volumes_with_progress, move_volumes_with_progress};
-use crate::types::{VolumeCopyConfig, WriteOperationError};
+use crate::transfer::volume::{
+    copy_volumes_with_progress, move_volumes_with_progress, move_within_same_volume_with_progress,
+};
+use crate::types::{ConflictResolution, VolumeCopyConfig, WriteOperationError};
 
 fn app(path: &str) -> AppPathBuf {
     AppPath::from_normalized(path).expect("a canonical path").to_owned()
@@ -155,4 +159,76 @@ fn an_ordinary_path_asks_nothing() {
     refuse_unholdable_destination(&names, Path::new("/home/user/v1.0/new")).unwrap();
     names.resolve(fat_on_linux);
     assert!(names.refuses("dir.".as_ref()), "the rules were still unresolved");
+}
+
+/// A move that stays on the stick makes its folder through a third door.
+#[tokio::test]
+async fn a_move_within_the_stick_into_such_a_folder_is_refused_too() {
+    let stick: Arc<dyn Volume> = Arc::new(FatOnLinux::over(in_memory("Stick")));
+    stick.create_directory(&app("/dir")).await.expect("the user's folder");
+    stick.create_file(&app("/a.txt"), b"mine").await.expect("a file");
+    let state = Arc::new(TestOperations::new().new_operation_state(Duration::from_millis(50)));
+    let events = Arc::new(CollectorEventSink::new());
+
+    let result = move_within_same_volume_with_progress(
+        events,
+        "op",
+        &state,
+        Arc::clone(&stick),
+        &[app("/a.txt")],
+        &app("/dir./sub"),
+        &VolumeCopyConfig::default(),
+    )
+    .await;
+
+    assert!(
+        matches!(&result, Err(WriteOperationError::InvalidName { path, .. }) if path == "/dir."),
+        "{result:?}"
+    );
+    assert!(stick.exists(&app("/a.txt")).await);
+    let held = stick.list_directory(&app("/dir"), None).await.expect("listed");
+    assert!(held.is_empty(), "{held:?}");
+}
+
+/// A compress into a typed `dir.` would put its archive into `dir`.
+#[tokio::test]
+async fn a_compress_into_such_a_folder_is_refused_before_anything_is_written() {
+    let source = Arc::new(in_memory("Source"));
+    source
+        .create_file(&app("/a.txt"), b"packed")
+        .await
+        .expect("a source file");
+    let stick: Arc<dyn Volume> = Arc::new(FatOnLinux::over(in_memory("Stick")));
+    stick.create_directory(&app("/dir")).await.expect("the user's folder");
+    let engine = TestOperations::new();
+    engine.volumes().register("stick", Arc::clone(&stick));
+    let events = Arc::new(CollectorEventSink::new());
+
+    engine
+        .compress_start(
+            Arc::clone(&events) as _,
+            source,
+            vec!["/a.txt".into()],
+            "/dir./packed.zip".into(),
+            "stick".into(),
+            ConflictResolution::Overwrite,
+            0,
+            None,
+            None,
+            Initiator::User,
+        )
+        .await
+        .expect("the compress starts");
+    wait_until_async(Duration::from_secs(10), "the compress to settle", || {
+        !events.settled.lock_ignore_poison().is_empty()
+    })
+    .await;
+
+    let errors = events.errors.lock_ignore_poison().clone();
+    assert!(
+        matches!(&errors[..], [e] if matches!(&e.error, WriteOperationError::InvalidName { path, .. } if path == "/dir.")),
+        "{errors:?}"
+    );
+    let held = stick.list_directory(&app("/dir"), None).await.expect("listed");
+    assert!(held.is_empty(), "{held:?}");
 }
