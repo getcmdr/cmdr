@@ -16876,6 +16876,11 @@ export type KeptAsideReason =
    */
   | 'replacementUnfinished'
   /**
+   *  A synchronize run couldn't put the entry it was replacing back: something else has the
+   *  name at `path`. The original is whole at `kept_at`, under a ` (recovered)` name.
+   */
+  | 'nameTaken'
+  /**
    *  A synchronize run's replacement is complete and has the name. What the run didn't
    *  remove of the old entry (it turned up or changed since the review, wouldn't go, or the
    *  person stopped the run) is at `kept_at`, under a ` (recovered)` name.

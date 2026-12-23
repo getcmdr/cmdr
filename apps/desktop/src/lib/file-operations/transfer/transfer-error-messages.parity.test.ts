@@ -1824,6 +1824,21 @@ const cases: Case[] = [
     },
   },
   {
+    // Something else has the name, a file or a folder: words that fit both.
+    name: 'originals_kept_aside (a replaced entry whose name something else took)',
+    error: {
+      type: 'originals_kept_aside',
+      cause: { type: 'insufficient_space', required: REQUIRED, available: AVAILABLE, volumeName: null },
+      recovered: [{ path: '/nas/photos', keptAt: '/nas/photos (recovered)', reason: 'nameTaken' }],
+    },
+    expected: {
+      title: 'The destination may not have enough space',
+      message: `This needs up to ${requiredSize}, and the destination has ${availableSize} free. Something else has the name /nas/photos now, so what was there before is at /nas/photos (recovered).`,
+      suggestion:
+        'Files already at the destination may mean the copy needs less space. If the destination fills up, Cmdr stops and tells you. To be safe, free up some space or choose a different location.',
+    },
+  },
+  {
     // One entry off its name keeps the title and the advice; the finished replacement comes last.
     name: 'originals_kept_aside (one waiting for its share, one replaced)',
     error: {

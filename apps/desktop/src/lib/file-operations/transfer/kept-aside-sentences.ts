@@ -10,8 +10,8 @@
  * next launch). A list with several reasons says each one's sentences in turn.
  *
  * What a synchronize run keeps of a type replacement (`replacementSentences`) reads the other way
- * round: the original is under its name, or its full replacement is, so the news is why the run
- * stopped, and where the rest is comes after it.
+ * round: the original is under its name, or its full replacement is, or something else took it, so
+ * the news is why the run stopped, and where the rest is comes after it.
  */
 
 import { joinSentences } from '#lib/intl/sentence-join.js'
@@ -27,8 +27,8 @@ export interface KeptAsideSentences {
   next: string
 }
 
-/** The reasons that leave a name empty or taken, against the ones a type replacement ends with. */
-type OffItsName = Exclude<KeptAsideReason, 'replacementUnfinished' | 'leftOfReplaced'>
+/** The reasons a copy or move leaves an original off its name for, against the ones a type replacement ends with. */
+type OffItsName = Exclude<KeptAsideReason, 'replacementUnfinished' | 'nameTaken' | 'leftOfReplaced'>
 
 /** The key each of those reasons' sentences hang off, in the order a mixed list says them: the one
  *  the person has to act on first. */
@@ -43,12 +43,13 @@ export function replacementSentences(recovered: RecoveredOriginal[]): string[] {
   return recovered.flatMap((entry) => {
     const paths = { path: pathHtml(entry.path), keptAt: pathHtml(entry.keptAt) }
     if (entry.reason === 'replacementUnfinished') return [w('originalsKeptAside.replacementUnfinished', paths)]
+    if (entry.reason === 'nameTaken') return [w('originalsKeptAside.nameTaken', paths)]
     if (entry.reason === 'leftOfReplaced') return [w('originalsKeptAside.leftOfReplaced', paths)]
     return []
   })
 }
 
-/** The entries whose own name is empty or taken, which `keptAsideSentences` is about. */
+/** The entries a copy or move left off their own name, which `keptAsideSentences` is about. */
 export function offTheirNames(recovered: RecoveredOriginal[]): RecoveredOriginal[] {
   return recovered.filter(({ reason }) => reason in REASON_FAMILIES)
 }

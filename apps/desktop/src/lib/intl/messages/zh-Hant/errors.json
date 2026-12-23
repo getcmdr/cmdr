@@ -2677,6 +2677,10 @@
   "@errors.write.originalsKeptAside.leftOfReplaced": {
     "sourceHash": "bbc6909"
   },
+  "errors.write.originalsKeptAside.nameTaken": "{path} 這個名字現在屬於別的項目，所以原本的項目在 {keptAt}。",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "sourceHash": "b611cdc"
+  },
   "errors.write.sourceNotRemoved.title": "副本已經送達，但原本的檔案還在原處",
   "@errors.write.sourceNotRemoved.title": {
     "sourceHash": "ac5a888"

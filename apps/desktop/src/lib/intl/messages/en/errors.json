@@ -4266,6 +4266,20 @@
     "screenshot": "error-message-example.png",
     "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
   },
+  "errors.write.originalsKeptAside.nameTaken": "Something else has the name {path} now, so what was there before is at {keptAt}.",
+  "@errors.write.originalsKeptAside.nameTaken": {
+    "description": "Last sentence of the error dialog’s body when a synchronize run stopped partway. The sentences before it say what stopped the run. The run had moved a file or folder out of the way to replace it, and when Cmdr wanted to put it back, another file or folder had taken its name meanwhile. Neither was touched: the old one is kept whole under a name ending in \"(recovered)\", always in English. It can be a file or a folder, and so can the one that has the name now, so use words that fit both. Plain text. It has to be clear that nothing was lost.",
+    "placeholders": {
+      "path": {
+        "description": "The full path the old item had and something else has now, inserted verbatim. Do not translate or reformat it."
+      },
+      "keptAt": {
+        "description": "The full path where the old item is now, inserted verbatim. Do not translate or reformat it."
+      }
+    },
+    "screenshot": "error-message-example.png",
+    "screenshotNote": "Cmdr renders every friendly error with one shared layout: a bold title, an explanation paragraph, and a suggestion below it (plus an optional action button and a collapsed \"Technical details\"). This screenshot shows a DIFFERENT error, but your string appears as the title, explanation, or suggestion text in this same panel, in the same position. errors.provider.* names (Dropbox, Google Drive, OneDrive, and so on) are brand names, so keep them as-is."
+  },
   "errors.write.sourceNotRemoved.title": "The copy arrived, but the original stayed",
   "errors.write.sourceNotRemoved.message": "Everything arrived at {landedAt}, but Cmdr couldn’t remove the original at {path}, so it’s in both places now. Nothing was lost.",
   "errors.write.sourceNotRemoved.suggestion": "To finish the move, delete the original yourself.",
