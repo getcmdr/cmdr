@@ -605,7 +605,7 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   `Changeset::deletes_spare_hidden`, so a dir source takes only the entries the reader's tree SHOWED under it, which are
   exactly what extracted: a raw entry the tree hides (a `..` component, a file under a file, a file at a folder's path)
   never landed, so a raw-name prefix match would have deleted its only copy (#525, pinned by
-  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). F8 keeps the prefix match for a FOLDER. A FILE,
+  `move_out_of_a_folder_keeps_the_entries_the_reader_hid_under_it`). F8 takes a FOLDER's hidden entries too. A FILE,
   F8'd or moved, takes its entry alone, so what's stored hidden under it stays and shows as a folder of that name
   (mutation DETAILS § "a delete or Overwrite of a FILE takes that entry alone"). **The deep-skip count is
   load-bearing**: a merge child resolved to Skip is invisible to the driver's top-level accounting, so the copy engine

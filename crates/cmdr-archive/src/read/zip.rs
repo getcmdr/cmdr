@@ -36,12 +36,20 @@ const GP_FLAG_ENCRYPTED: u16 = 1 << 0;
 /// [`run_decrypt_producer`]).
 pub(super) struct ZipHandle {
     entry: Entry,
+    /// The entry's place in the central directory, which tells it from every
+    /// other one, where a name or a header offset can be shared.
+    ordinal: usize,
 }
 
 impl ZipHandle {
     /// Where the entry's local header starts in the archive.
     pub(super) fn header_offset(&self) -> u64 {
         self.entry.header_offset
+    }
+
+    /// The entry's place in the central directory.
+    pub(super) fn ordinal(&self) -> usize {
+        self.ordinal
     }
 }
 
@@ -119,53 +127,73 @@ fn parse_in(source: &dyn ArchiveByteSource, local_zone: &TimeZone) -> Result<Vec
                 xattrs: Vec::new(),
                 sidecar_xattrs: None,
             };
-            (raw, ZipHandle { entry })
+            (raw, ZipHandle { entry, ordinal })
         })
         .collect())
 }
 
-/// Every central-directory entry's local header offset and name as the reader
-/// decodes it, in directory order, duplicate names included.
-///
-/// The writer (the `zip` crate) decodes a name lacking the UTF-8 flag as CP437,
-/// where rc-zip detects Shift-JIS too, so the two can disagree on what an entry
-/// is called. The offset is what both agree on (`ZipFile::header_start`), unlike
-/// the ordinal, which the `zip` crate shifts when it collapses a duplicate name.
-pub(crate) fn shown_names_with_header_offsets(
-    source: &dyn ArchiveByteSource,
-) -> Result<Vec<(u64, String)>, ArchiveError> {
+/// One central-directory entry as an edit has to know it.
+pub(crate) struct ZipListing {
+    /// Where its local header starts: what pairs it with the writer's entry for
+    /// it (the `zip` crate's `ZipFile::header_start`). ❌ Not the ordinal, which
+    /// that crate shifts when it collapses a duplicate name.
+    pub(crate) header_offset: u64,
+    /// Its name as the reader decodes it, separators as stored. The `zip` crate
+    /// decodes a name lacking the UTF-8 flag as CP437, where rc-zip detects
+    /// Shift-JIS too, so the two can disagree on what an entry is called.
+    pub(crate) name: String,
+    /// Whether the reader takes it for a folder.
+    pub(crate) is_dir: bool,
+    /// Where the tree shows it, or `None` when it shows it nowhere: a sidecar, a
+    /// name that climbs out or nests too deep, a file under a file or at a
+    /// folder's path, the earlier of two files at one path. So the paths are also
+    /// what extracting a folder writes out.
+    pub(crate) shown_at: Option<Arc<str>>,
+}
+
+/// Every central-directory entry, in directory order, without the tree
+/// (`shown_at` is `None` throughout): enough for an edit that only adds.
+pub(crate) fn zip_names(source: &dyn ArchiveByteSource) -> Result<Vec<ZipListing>, ArchiveError> {
     Ok(parse_central_directory(source)?
         .into_iter()
-        .map(|entry| (entry.header_offset, entry.name))
+        .map(|entry| ZipListing {
+            header_offset: entry.header_offset,
+            is_dir: is_dir_entry(&entry),
+            name: entry.name,
+            shown_at: None,
+        })
         .collect())
 }
 
-/// Every central-directory entry's local header offset, in directory order,
-/// with its inner path in the reader's tree when the tree shows it: every file
-/// node's own entry, and every explicit folder entry at a folder node. What the
-/// tree hides gets `None`: a name that climbs out or nests too deep, a file
-/// under a file or at a folder's path, the earlier of two same-named files. So
-/// the paths are also what extracting a folder writes out, which a move out
-/// needs to delete exactly that.
-pub(crate) fn shown_entry_paths(
-    source: Arc<dyn ArchiveByteSource>,
-) -> Result<Vec<(u64, Option<String>)>, ArchiveError> {
-    let index = super::ArchiveIndex::parse(Arc::clone(&source), super::ArchiveFormat::Zip, None)?;
-    let shown_path = |entry: &Entry| {
-        let super::SanitizedName::Accepted(path) = super::sanitize_entry_name(&entry.name) else {
-            return None;
-        };
-        let is_shown = match index.is_directory(&path) {
-            Some(true) => is_dir_entry(entry),
-            Some(false) => !is_dir_entry(entry) && index.zip_header_offset(&path) == Some(entry.header_offset),
-            None => false,
-        };
-        is_shown.then_some(path)
-    };
-    Ok(parse_central_directory(source.as_ref())?
+/// The tree, and every central-directory entry in directory order with where
+/// the tree shows it, from one parse.
+pub(crate) fn zip_listing(
+    source: &dyn ArchiveByteSource,
+) -> Result<(super::ArchiveIndex, Vec<ZipListing>), ArchiveError> {
+    let parsed = parse(source)?;
+    let mut entries: Vec<ZipListing> = parsed
         .iter()
-        .map(|entry| (entry.header_offset, shown_path(entry)))
-        .collect())
+        .map(|(raw, handle)| ZipListing {
+            header_offset: handle.header_offset(),
+            name: raw.name.clone(),
+            is_dir: raw.is_dir,
+            shown_at: None,
+        })
+        .collect();
+    let index = super::ArchiveIndex::from_zip(parsed)?;
+    // A file by the tree's own handle for it, ❌ never by its name: two entries
+    // can share a path, and the tree picks one.
+    for (path, ordinal) in index.zip_files() {
+        entries[ordinal].shown_at = Some(Arc::clone(path));
+    }
+    for entry in entries.iter_mut().filter(|entry| entry.is_dir) {
+        if let super::SanitizedName::Accepted(path) = super::sanitize_entry_name(&entry.name)
+            && index.is_directory(&path) == Some(true)
+        {
+            entry.shown_at = Some(Arc::from(path));
+        }
+    }
+    Ok((index, entries))
 }
 
 /// Drives rc-zip's central-directory state machine over the byte source,

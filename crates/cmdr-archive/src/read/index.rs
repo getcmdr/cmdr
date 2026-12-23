@@ -315,6 +315,8 @@ impl std::fmt::Debug for ArchiveIndex {
     }
 }
 
+mod zip_entries;
+
 impl ArchiveIndex {
     /// Parses `source` into an index for the given `format`: reads the format's
     /// directory (zip central directory, one tar scan, or the 7z header),
@@ -355,10 +357,7 @@ impl ArchiveIndex {
             // A document container IS a zip, so it reads through the identical
             // path. The two part company only on the write side (no sidecars
             // go into a document, and Compress never creates one).
-            ArchiveFormat::Zip | ArchiveFormat::Ooxml => {
-                let entries = super::zip::parse(source.as_ref())?;
-                Ok(build_index(entries, SidecarLayout::MacosxFolder)?.into_index(EntryStore::Zip))
-            }
+            ArchiveFormat::Zip | ArchiveFormat::Ooxml => Self::from_zip(super::zip::parse(source.as_ref())?),
             ArchiveFormat::Tar(codec) => {
                 let entries = super::tar::parse(source, codec)?;
                 Ok(build_index(entries, SidecarLayout::Siblings)?
@@ -389,6 +388,11 @@ impl ArchiveIndex {
             // A multi-volume set's later parts are named after the first.
             ArchiveFormat::Rar => Self::from_rar(super::rar::parse(source.as_ref(), archive_name, password)?),
         }
+    }
+
+    /// The tree over a zip parse, or over what's left of one.
+    pub(super) fn from_zip(entries: Vec<(RawEntry, super::zip::ZipHandle)>) -> Result<Self, ArchiveError> {
+        Ok(build_index(entries, SidecarLayout::MacosxFolder)?.into_index(EntryStore::Zip))
     }
 
     /// The tree over a RAR parse (no AppleDouble convention, like 7z), apart so a
@@ -435,61 +439,6 @@ impl ArchiveIndex {
     /// `None` if it doesn't exist.
     pub fn is_directory(&self, inner_path: &str) -> Option<bool> {
         self.nodes.get(normalize_lookup(inner_path)).map(|n| n.is_dir)
-    }
-
-    /// This zip's tree as it reads once the FILE entries at `files` are gone,
-    /// parsed again from `source`, the bytes this index came from: what the
-    /// tree hid beneath them (an entry under a file) shows. It's what an edit
-    /// that replaces such a file with a folder will hold, since that edit keeps
-    /// those entries (`Changeset::replaced_files`), so the edit plans against
-    /// it. A path that isn't a zip file node here is ignored.
-    pub fn zip_without_files(&self, source: &dyn ArchiveByteSource, files: &[String]) -> Result<Self, ArchiveError> {
-        let gone: HashSet<u64> = files.iter().filter_map(|file| self.zip_header_offset(file)).collect();
-        let entries = super::zip::parse(source)?
-            .into_iter()
-            .filter(|(_, handle)| !gone.contains(&handle.header_offset()))
-            .collect();
-        Ok(build_index(entries, SidecarLayout::MacosxFolder)?.into_index(EntryStore::Zip))
-    }
-
-    /// Whether two of this zip's entries share bytes: some entry's local header and compressed data
-    /// run past where the next entry's local header starts (or two entries start at the same place).
-    /// An honest zip lays its entries end to end; overlap is how a "zip quine" or an overlapping
-    /// bomb gets a few kilobytes of data to unpack to gigabytes. A lower bound (the 30-byte fixed
-    /// header plus the compressed size; the name and extra field only add to it), so an honest zip
-    /// never trips it. `false` for every other format.
-    pub fn zip_entries_overlap(&self) -> bool {
-        let EntryStore::Zip(files) = &self.store else {
-            return false;
-        };
-        const LOCAL_HEADER_FIXED: u64 = 30;
-        let mut spans: Vec<(u64, u64)> = files
-            .iter()
-            .map(|(path, handle)| {
-                let packed = self.nodes.get(path).and_then(|node| node.compressed_size).unwrap_or(0);
-                (handle.header_offset(), LOCAL_HEADER_FIXED.saturating_add(packed))
-            })
-            .collect();
-        spans.sort_unstable();
-        spans
-            .windows(2)
-            .any(|pair| pair[0].0.saturating_add(pair[0].1) > pair[1].0)
-    }
-
-    /// Where the local header of the zip entry behind the FILE node at
-    /// `inner_path` starts, or `None` when there's no such zip file node.
-    pub(super) fn zip_header_offset(&self, inner_path: &str) -> Option<u64> {
-        match &self.store {
-            EntryStore::Zip(files) => files
-                .get(normalize_lookup(inner_path))
-                .map(super::zip::ZipHandle::header_offset),
-            EntryStore::Tar(_)
-            | EntryStore::SevenZ(_)
-            | EntryStore::Compressed(_)
-            | EntryStore::Lha(_)
-            | EntryStore::Cab(_)
-            | EntryStore::Rar(_) => None,
-        }
     }
 
     /// The later parts of a multi-volume archive as the parse read them, empty
@@ -1007,13 +956,11 @@ impl Tree {
     fn sort_children(&mut self) {
         let nodes = &self.nodes;
         for paths in self.children.values_mut() {
-            paths.sort_by(|a, b| {
-                let (na, nb) = (leaf_name(a), leaf_name(b));
-                nodes[b]
-                    .is_dir
-                    .cmp(&nodes[a].is_dir)
-                    .then_with(|| na.to_lowercase().cmp(&nb.to_lowercase()))
-                    .then_with(|| na.cmp(nb))
+            // Each key built once, ❌ never per comparison: lowercasing there took
+            // most of a big archive's parse.
+            paths.sort_by_cached_key(|path| {
+                let name = leaf_name(path);
+                (!nodes[path].is_dir, name.to_lowercase(), Arc::clone(path))
             });
         }
     }

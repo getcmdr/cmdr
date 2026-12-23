@@ -79,6 +79,8 @@ pub use {edit_error::EditError, remote::pull_apply_upload_swap};
 mod test_support;
 
 #[cfg(test)]
+mod backslash_zip_tests;
+#[cfg(test)]
 mod compress_7z_tests;
 #[cfg(test)]
 mod compress_encrypted_tests;
