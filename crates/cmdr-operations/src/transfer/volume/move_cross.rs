@@ -203,6 +203,8 @@ pub async fn move_volumes_with_progress(
     pre_skip_paths.extend(source_paths.iter().filter(|source| locked.skips_at(source)).cloned());
     // So does a folder that stays because a folder has its name.
     pre_skip_paths.extend(staying);
+    let landing = source_paths.iter().filter(|source| !pre_skip_paths.contains(*source));
+    super::naming::expect_picked_items(state, &dest_volume, dest_path, landing, &config.leaves);
     let bulk_skipped = SourceHint::leaves_of_all(&pre_skip_paths, &source_hints);
 
     // Operation-wide leaf-file counter for the File progress bar, and what the

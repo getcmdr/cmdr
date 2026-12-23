@@ -1115,7 +1115,8 @@ skip the later item without a prompt. A skipped item keeps its source, so a move
 on the effective resolution (policy plus latch) in both resolvers, the local `../conflict.rs::resolve_conflict` and
 `volume/conflict.rs::resolve_volume_conflict`, after self-collision and the dir-vs-dir merge (merging into our own
 folder is fine: its children then clash one by one) and before the Stop arm. What counts as ours is
-`WriteOperationState::placed` (`../placed_entries.rs`).
+`WriteOperationState::placed` (`../placed_entries.rs`), plus, on a volume, a ` (N)` name this operation handed out whose
+bytes haven't landed yet (`ClaimedNames::handed_out_on_volume`).
 
 **Why.** An Overwrite consents to replacing what was at the destination BEFORE the operation, ❌ never an item the same
 batch just put there. Two items of one batch meet at one name when their names differ only in Unicode form (a byte-exact

@@ -17,13 +17,14 @@
 //! spells a name the source never had (#1316).
 
 use cmdr_fs::disk as fs;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, ListedFolder, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::name_fold::{differ_only_in_form, fold_name};
 use cmdr_fs::numbered_names::{
     numbered_name, numbered_native_name, split_extension, split_native_sequence, split_sequence,
 };
@@ -45,10 +46,14 @@ use super::validation::path_exists_or_is_symlink;
 /// resolves several top-level sources at once. Lives on the op state
 /// (`state::WriteOperationState::claimed_names`), so the ledger is per operation.
 ///
+/// The volume engine lists a destination folder ONCE, before anything lands, so the
+/// numbered names its incoming items bring along are on this ledger too
+/// ([`Self::expect_on_volume`], `transfer/volume/DETAILS.md`).
+///
 /// Two key spaces, one per engine: the local engine claims NATIVE paths
 /// ([`Self::claim`]), the volume engine claims APP paths ([`Self::claim_on_volume`]),
-/// keyed by their text. ❌ Never a volume pick keyed by its `std::path` spelling:
-/// `Path`'s `Hash` and `Eq` read Windows separators, so a POSIX server's
+/// keyed by their folded text ([`volume_key`]). ❌ Never a volume pick keyed by its
+/// `std::path` spelling: `Path`'s `Hash` and `Eq` read Windows separators, so a POSIX server's
 /// `a\b (1).txt` and `a/b (1).txt` were one key there, and one pick's claim (or
 /// its placeholder's release) shadowed the other's.
 ///
@@ -57,7 +62,7 @@ use super::validation::path_exists_or_is_symlink;
 #[derive(Debug, Default)]
 pub(crate) struct ClaimedNames {
     native: Mutex<HashSet<PathBuf>>,
-    on_volume: Mutex<HashSet<AppPathBuf>>,
+    on_volume: Mutex<VolumeNames>,
     /// The volume picks whose claim PUT SOMETHING ON DISK: the volume namer's
     /// zero-byte `O_EXCL` placeholders, held until a write lands on them. What's
     /// still here when the operation ends is a reservation nothing filled, which
@@ -69,6 +74,30 @@ pub(crate) struct ClaimedNames {
     placeholders: Mutex<HashSet<AppPathBuf>>,
 }
 
+/// The volume engine's names, under ONE lock: a pick and a folder's incoming names
+/// can arrive at once, and whichever comes second has to see the other.
+// DEFAULT-OK: a fresh operation has handed out no name and listed no source folder.
+#[derive(Debug, Default)]
+struct VolumeNames {
+    picked: HashMap<String, VolumePick>,
+    incoming: HashSet<String>,
+}
+
+/// A name on a volume this operation handed out.
+#[derive(Debug, Clone)]
+pub(crate) struct VolumePick {
+    pub(crate) path: AppPathBuf,
+    /// Whether it went to a folder.
+    pub(crate) is_directory: bool,
+}
+
+/// The key for `path` on a volume: NFC and lowercase, as `DestNameIndex` compares names. Coarse on
+/// purpose, because all a match costs a pick is a higher number. ❌ Never enough to call two paths
+/// one entry, which on a case-sensitive destination they may not be ([`ClaimedNames::picked_on_volume`]).
+fn volume_key(path: &AppPath) -> String {
+    fold_name(&path.wire()).into_owned()
+}
+
 impl ClaimedNames {
     /// Records the native `path` as spoken for, answering whether it was still
     /// free. The test and the record are one step, so two tasks racing on one
@@ -77,9 +106,65 @@ impl ClaimedNames {
         self.native.lock_ignore_poison().insert(path.to_path_buf())
     }
 
-    /// [`Self::claim`] for a name on a volume, keyed by its app path's text.
-    pub(crate) fn claim_on_volume(&self, path: &AppPath) -> bool {
-        self.on_volume.lock_ignore_poison().insert(path.to_owned())
+    /// [`Self::claim`] for a name on a volume, refusing an incoming item's own name too.
+    /// `is_ours` has the last word, for a caller that creates something at `path` to hold
+    /// it. It runs under the lock (one local create), so a name it finds somebody else's
+    /// never reads as handed out, not even for a moment.
+    pub(crate) fn claim_on_volume(&self, path: &AppPath, is_directory: bool, is_ours: impl FnOnce() -> bool) -> bool {
+        let key = volume_key(path);
+        let mut names = self.on_volume.lock_ignore_poison();
+        if names.incoming.contains(&key) || names.picked.contains_key(&key) || !is_ours() {
+            return false;
+        }
+        let path = path.to_owned();
+        names.picked.insert(key, VolumePick { path, is_directory });
+        true
+    }
+
+    /// Whether [`Self::claim_on_volume`] would refuse `path`, for asking before the
+    /// destination is.
+    pub(crate) fn is_spoken_for_on_volume(&self, path: &AppPath) -> bool {
+        let key = volume_key(path);
+        let names = self.on_volume.lock_ignore_poison();
+        names.incoming.contains(&key) || names.picked.contains_key(&key)
+    }
+
+    /// The item that was handed `path` didn't land and the operation goes on, so nothing
+    /// of ours comes to that name. A no-op for a path nobody was handed.
+    pub(crate) fn give_back_on_volume(&self, path: &AppPath) {
+        let mut names = self.on_volume.lock_ignore_poison();
+        let key = volume_key(path);
+        if names.picked.get(&key).is_some_and(|pick| *pick.path == *path) {
+            names.picked.remove(&key);
+        }
+    }
+
+    /// Records names on a volume that this operation's own items land under, so no
+    /// pick takes one. A name already handed out stays with its pick: the item finds
+    /// it through [`Self::picked_on_volume`].
+    pub(crate) fn expect_on_volume(&self, paths: impl Iterator<Item = AppPathBuf>) {
+        let mut names = self.on_volume.lock_ignore_poison();
+        names.incoming.extend(paths.map(|path| volume_key(&path)));
+    }
+
+    /// The pick an item landing at `path` would meet: the same name in the same folder, or
+    /// that name in another Unicode form. ❌ Not one that differs in capitals, there or in a
+    /// folder above: whether those are one entry is the destination's call, and its answer
+    /// is the landing's.
+    pub(crate) fn picked_on_volume(&self, path: &AppPath) -> Option<VolumePick> {
+        let names = self.on_volume.lock_ignore_poison();
+        if names.picked.is_empty() {
+            return None;
+        }
+        let pick = names.picked.get(&volume_key(path))?;
+        let (asked, picked) = (path.file_name()?.wire(), pick.path.file_name()?.wire());
+        let one_name = asked == picked || differ_only_in_form(&asked, &picked);
+        (one_name && pick.path.parent() == path.parent()).then(|| pick.clone())
+    }
+
+    /// Whether exactly `path` was handed out: what's there is this operation's own, landed or not.
+    pub(crate) fn handed_out_on_volume(&self, path: &AppPath) -> bool {
+        self.picked_on_volume(path).is_some_and(|pick| *pick.path == *path)
     }
 
     /// Records that claiming `path` left a zero-byte placeholder on disk.

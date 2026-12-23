@@ -236,3 +236,107 @@ async fn a_non_numeric_parenthetical_is_not_a_sequence_on_a_volume() {
     .path;
     assert_eq!(unique.file_name().unwrap(), "Report (final) (1).pdf");
 }
+
+// ======================================================================
+// The operation's own ledger: names on their way, and names handed out
+// ======================================================================
+
+/// An empty folder with a local path, and a volume without one.
+fn both_destinations() -> (tempfile::TempDir, [Arc<dyn Volume>; 2]) {
+    let temp = tempfile::TempDir::new().unwrap();
+    let local = cmdr_local::LocalVolume::local_folder(
+        "dst",
+        temp.path().to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    );
+    (temp, [Arc::new(local), Arc::new(InMemoryVolume::new("dst"))])
+}
+
+/// Every incoming number is stepped past, however long the series, and the destination
+/// is asked about none of them (a thousand questions is where the namer gives up).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_pick_steps_past_a_long_series_of_incoming_names() {
+    let (_temp, destinations) = both_destinations();
+    for dest in destinations {
+        dest.create_file(app_path!("/trip (1).jpg"), b"old").await.unwrap();
+        let claimed = ClaimedNames::default();
+        let incoming: Vec<String> = (1..=1500).map(|n| format!("trip ({n}).jpg")).collect();
+        let incoming = incoming.iter().map(|name| ListedName::new(name).unwrap());
+        expect_incoming(&claimed, &dest, app_path!("/"), incoming);
+
+        for expected in ["trip (1501).jpg", "trip (1502).jpg"] {
+            let pick = find_unique_volume_name(&dest, app_path!("/trip (1).jpg"), false, &claimed).await;
+            assert_eq!(pick.path.file_name().unwrap(), expected);
+        }
+    }
+}
+
+/// ❗ What the namer found taken is somebody else's: the ledger calls only the pick its own,
+/// or an item meeting the person's `notes (1).txt` would be skipped without a question.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_name_found_taken_is_not_one_the_operation_handed_out() {
+    let (_temp, destinations) = both_destinations();
+    for dest in destinations {
+        for taken in [app_path!("/notes.txt"), app_path!("/notes (1).txt")] {
+            dest.create_file(taken, b"old").await.unwrap();
+        }
+        let claimed = ClaimedNames::default();
+        let pick = find_unique_volume_name(&dest, app_path!("/notes.txt"), false, &claimed).await;
+
+        assert_eq!(pick.path, *app_path!("/notes (2).txt"));
+        assert!(claimed.handed_out_on_volume(&pick.path));
+        assert!(!claimed.handed_out_on_volume(app_path!("/notes (1).txt")));
+        assert!(
+            !claimed.handed_out_on_volume(app_path!("/Notes (2).txt")),
+            "another name"
+        );
+    }
+}
+
+/// An item bound for a number that's been handed out meets the pick, in the pick's own
+/// spelling, whether or not its bytes are there yet. Two folders merge instead, and names
+/// that differ in capitals, or sit in such folders, are the destination's to tell apart.
+#[test]
+fn a_handed_out_name_is_met_like_an_entry_of_the_destination() {
+    let claimed = ClaimedNames::default();
+    assert!(claimed.claim_on_volume(app_path!("/album/a (1)"), true, || true));
+    assert!(claimed.claim_on_volume(app_path!("/album/\u{e9} (1).txt"), false, || true));
+    let meet = |path: &AppPath, lands_as_a_folder| {
+        let (path, entry) = seen_or_handed_out(&claimed, path.to_owned(), None, lands_as_a_folder);
+        (path.wire().into_owned(), entry.map(|entry| entry.is_directory))
+    };
+
+    let file = ("/album/\u{e9} (1).txt".to_owned(), Some(false));
+    assert_eq!(meet(app_path!("/album/\u{e9} (1).txt"), false), file);
+    assert_eq!(meet(app_path!("/album/e\u{301} (1).txt"), false), file);
+    assert_eq!(meet(app_path!("/album/\u{e9} (1).txt"), true), file);
+    let folder = ("/album/a (1)".to_owned(), Some(true));
+    assert_eq!(meet(app_path!("/album/a (1)"), false), folder);
+    assert_eq!(meet(app_path!("/album/a (1)"), true), ("/album/a (1)".into(), None));
+    for free in ["/album/b (1)", "/album/A (1)", "/Album/a (1)"] {
+        let free = AppPath::from_normalized(free).unwrap();
+        assert_eq!(meet(free, false), (free.wire().into_owned(), None));
+    }
+
+    claimed.give_back_on_volume(app_path!("/album/A (1)"));
+    assert_eq!(meet(app_path!("/album/a (1)"), false), folder, "another name's");
+    claimed.give_back_on_volume(app_path!("/album/a (1)"));
+    assert_eq!(meet(app_path!("/album/a (1)"), false), ("/album/a (1)".into(), None));
+}
+
+#[test]
+fn only_a_name_a_pick_could_take_is_numbered() {
+    for name in ["a (1).txt", "a (12)", "v1.2 (3)", "a (1).tar"] {
+        assert!(is_numbered(name), "{name}");
+    }
+    for name in [
+        "a.txt",
+        "a(1).txt",
+        "a (final).txt",
+        "a (1).tar.gz",
+        "a (1) b.txt",
+        "..",
+    ] {
+        assert!(!is_numbered(name), "{name}");
+    }
+}

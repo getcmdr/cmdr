@@ -452,7 +452,8 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   is about to create a directory makes the merge walker merge into it, and leaves rollback nothing to remove). That
   difference is exactly why there's no shared search loop to layer them on as "search, then reserve". `attempts()` (not
   the counter's absolute value) is what a search bounds its own effort by, since a name ending in a high ` (N)` starts
-  the sequence there.
+  the sequence there. The volume namer counts the names it asked the destination about instead, so a long series the
+  ledger below already settles costs it nothing.
 - **Reach for the non-reserving `next_available_name` when a file placeholder would be in the way**: a directory claims
   its name with `create_dir` instead, and an ordinary non-overwrite write would otherwise find `find_unique_name`'s own
   placeholder sitting at the destination and raise a conflict against it.
@@ -467,7 +468,8 @@ decisions"; the estimator in § "ETA + throughput"; `WriteSettledGuard` in § "S
   `std::path` spelling, whose `Hash`/`Eq` read Windows separators (a POSIX server's `a\b (1).txt` and `a/b (1).txt` were
   one key there, so one claim or placeholder release shadowed the other). It also holds which of those picks left a
   zero-byte `O_EXCL` placeholder on disk and no write has filled yet, for the volume engine's post-loop to take back
-  (`src/transfer/DETAILS.md`, the volume-side Rename reservation).
+  (`src/transfer/DETAILS.md`, the volume-side Rename reservation). And, for the volume engine, the numbered names its
+  incoming items have themselves, so no pick takes one (`expect_on_volume`, `src/transfer/volume/DETAILS.md`).
 - **`create.rs` co-locates the instant listing update** (`should_emit_synthetic_diff` / `patch_listings_after_create`,
   both `pub(super)`) that lands a brand-new entry in the pane on local-FS-backed volumes, through the local backend's
   mutation patch (`MutationEvent::Created`, so the composer's index apply and badge invalidation run too).

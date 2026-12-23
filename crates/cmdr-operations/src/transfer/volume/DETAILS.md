@@ -716,6 +716,22 @@ specific to volumes:
   never reserves at all (bullet above), and three or more top-level sources put the copy on the CONCURRENT driver, so
   several picks happen at once and the `exists()` probe of a backend with no exclusive create can't see a name whose
   bytes haven't landed. `photo.jpg` and `photo (1).jpg` duplicated together would otherwise both take `photo (2).jpg`.
+- **A pick steps past the numbers the other incoming items have** (#2397). A clashing `a.txt` lands as `a (2).txt` when
+  the source holds an `a (1).txt` too, which keeps its name. A destination folder is listed once, before anything lands,
+  so nothing there says `a (1).txt` is about to be taken, and two files going for one name end the whole copy or move
+  (`LandingName::ExpectedFree` refuses the second). So the incoming items' numbered names go on the same ledger before
+  anything lands: each merge level's entries (`Walk::open_level`) and the picked items
+  (`naming.rs::expect_picked_items`, from both cross-volume pipelines). They compare folded, as `DestNameIndex` compares
+  names, since stepping past one name too many only costs a higher number.
+  - Two picked folders can merge into one, and the second may be listed after the first handed out a number. So a walk
+    also meets a handed-out name as an entry of the destination (`naming.rs::seen_or_handed_out`), and the resolver
+    settles it as the batch's own (`../DETAILS.md` § "An item the batch itself placed"). That takes the same name in the
+    same folder, or its other Unicode form: ❌ never a match in capitals alone, which on a case-sensitive destination
+    would send the file to another folder, or skip one that had room. A leaf that doesn't land gives its number back.
+  - ❌ Never clear the way at a taken name instead, and never loosen `ExpectedFree`: a refusal there is what protects a
+    file somebody else just put at it. A same-volume move needs none of this, since it meets a taken name as a new
+    clash.
+  - Pinned by `keep_both_incoming_tests.rs` and `naming_tests.rs`.
 - **A pre-known conflict naming the source itself never bulk-skips it.** The pre-flight matches by NAME, so a copy into
   the folder the sources already live in lists every one of them as conflicting; under `Skip all`
   `copy_volumes_with_progress`'s bulk-skip prelude would drop them all and the duplicate would silently do nothing. The
