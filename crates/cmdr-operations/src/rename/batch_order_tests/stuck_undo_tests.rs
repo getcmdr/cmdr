@@ -502,11 +502,7 @@ async fn a_wait_for_the_hidden_item_never_names_its_private_name() {
         ran.undo_telling(Arc::clone(&sink) as Arc<dyn OperationEventSink>).await;
 
         let lines = wait_lines(&sink.progress.lock_ignore_poison());
-        assert_eq!(
-            lines,
-            [known_as, "-", known_as, "-"],
-            "the other held {other_held} times"
-        );
+        assert_eq!(lines, [known_as, "-", known_as, "-"], "other_held = {other_held}");
     }
 }
 

@@ -5,6 +5,7 @@
 
 use super::super::Operations;
 use super::{OperationSnapshot, PauseAllOutcome, PauseOutcome, QueueMoveDirection, QueueMoveOutcome};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_operation_log::types::OperationId;
 
 impl Operations {
@@ -20,7 +21,17 @@ impl Operations {
     /// here. It resolves at once for an operation that isn't on the list; the wait
     /// for one that's still working is as long as its work, so bound it.
     pub async fn operation_left_the_list(&self, operation_id: &OperationId) {
-        self.manager().left_the_list(operation_id).await;
+        let manager = self.manager();
+        loop {
+            // Armed BEFORE the look, so a departure between the two still wakes this.
+            let departed = manager.departures.notified();
+            tokio::pin!(departed);
+            departed.as_mut().enable();
+            if !manager.inner.lock_ignore_poison().records.contains_key(operation_id) {
+                return;
+            }
+            departed.await;
+        }
     }
 
     /// Whether an operation still needs `volume_id`: one the manager holds,
