@@ -2505,9 +2505,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "目標位置的檔案系統存不了符號連結，所以 Cmdr 沒有把連結放到 {path}。那裡什麼都沒變。",
+  "errors.write.linksNotSupported.message": "目標位置的檔案系統存不了連結，所以 Cmdr 沒有把這個連結放到 {path}。那裡什麼都沒變。",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {請複製到 APFS 或 Mac OS 擴充格式的磁碟機，或者複製時略過這個連結。} windows {請複製到 NTFS 格式的磁碟機，或者複製時略過這個連結。} other {請複製到使用 Linux 檔案系統（例如 ext4）的磁碟機，或者複製時略過這個連結。}}",
   "@errors.write.linksNotSupported.suggestion": {

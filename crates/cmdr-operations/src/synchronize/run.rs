@@ -550,7 +550,10 @@ impl Runner {
             if let Some(unit) = item.replacement.as_ref().filter(|unit| !cleared.contains(*unit)) {
                 let reason = match held.get(unit) {
                     Some(
-                        why @ (SkipReason::NoContent | SkipReason::BrokenLink | SkipReason::UnverifiablePrecondition),
+                        why @ (SkipReason::NoContent
+                        | SkipReason::BrokenLink
+                        | SkipReason::LinkNotHeld
+                        | SkipReason::UnverifiablePrecondition),
                     ) => *why,
                     _ => SkipReason::TargetChanged,
                 };

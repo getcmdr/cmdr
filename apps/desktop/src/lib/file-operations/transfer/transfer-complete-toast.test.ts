@@ -57,6 +57,7 @@ describe('composeTransferCompleteToast', () => {
     it('stays a short list with every reason at once', () => {
       const skipReasons: SkipReasonCount[] = [
         { reason: 'noContent', count: 2 },
+        { reason: 'linkNotHeld', count: 5 },
         { reason: 'brokenLink', count: 3 },
         { reason: 'dirNotEmpty', count: 1 },
         { reason: 'targetChanged', count: 1_200 },
@@ -64,14 +65,15 @@ describe('composeTransferCompleteToast', () => {
         { reason: 'drift', count: 34 },
         { reason: 'unverifiablePrecondition', count: 2 },
       ]
-      const toast = composeTransferCompleteToast({ ...run, filesProcessed: 1_247, filesSkipped: 1_244, skipReasons })
+      const toast = composeTransferCompleteToast({ ...run, filesProcessed: 1_252, filesSkipped: 1_249, skipReasons })
       expect(toast.split('\n')).toEqual([
-        'Synchronized 3 files, 1,244 skipped',
+        'Synchronized 3 files, 1,249 skipped',
         '1,234 items changed since the review.',
         'Cmdr couldn’t check 2 items.',
         '1 folder still holds items.',
         'Skipped 2 items because of names the destination can’t store.',
         'Skipped 3 items because of broken symbolic links.',
+        'Skipped 5 items because the destination can’t hold links.',
         'Skipped 2 items because of symbolic links or special files with no contents to copy.',
       ])
     })
@@ -81,6 +83,22 @@ describe('composeTransferCompleteToast', () => {
     expect(composeTransferCompleteToast({ operationType: 'archive_edit', filesProcessed: 4, filesSkipped: 0 })).toBe(
       'Done',
     )
+  })
+
+  // #1843: a FAT or exFAT drive.
+  it('says how many links a drive that can’t hold them did without', () => {
+    const copied = (count: number) =>
+      composeTransferCompleteToast({
+        operationType: 'copy',
+        filesProcessed: 4 + count,
+        filesSkipped: count,
+        fileCount: 0,
+        folderCount: 1,
+        topLevelSkipped: { files: 0, folders: 0 },
+        skipReasons: [{ reason: 'linkNotHeld', count }],
+      })
+    expect(copied(1)).toBe('Copied 1 folder.\nSkipped 1 item because the destination can’t hold links.')
+    expect(copied(3)).toBe('Copied 1 folder.\nSkipped 3 items because the destination can’t hold links.')
   })
 
   describe('broken links on their way to a place that can’t hold links (#2287)', () => {

@@ -243,6 +243,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "Cmdr hat dieses Objekt übersprungen, weil das Ziel keine Verknüpfungen speichern kann.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Das war schon wieder so wie vorher.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

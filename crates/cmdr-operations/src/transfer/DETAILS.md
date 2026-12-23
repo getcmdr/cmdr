@@ -963,6 +963,38 @@ Note the shape of the IN-FLIGHT rollback: `rollback_with_progress` deletes `crea
 copy leaves its (now empty) directory skeleton behind, duplicates included. The journal-driven reversal doesn't:
 `created_dirs` is journaled as `dir` rows on every terminal path, and it removes them empty-only after the files.
 
+### Links a drive can't hold
+
+**Decision** (David, 2026-12-23, #1843): a copy or move onto a drive whose file system has no links (FAT, exFAT) brings
+everything else, leaves each link out as one counted skip (`SkipReason::LinkNotHeld`, `SkipCause::Link` for an agent),
+and says at the end how many. A move leaves the links, and the folders that hold them, at the source. The same rule for
+every engine that can meet such a drive: the two local ones (`links_left_out.rs`), and every volume copy, a synchronize
+run's included (`volume/link_carry.rs`). **Why**: the copy used to stop at the first link, with an empty folder on the
+stick and the files after the link not copied, and nobody can take a link out of a folder they're copying.
+
+- **What a link points at is ❌ never copied in its place** there, so a stick gets the same files whichever engine ran.
+  A destination whose BACKEND has no links (SMB, MTP, WebDAV, S3) still follows them, as do volume moves:
+  `volume/DETAILS.md` § "A copy carries a link as the link".
+- **A junction on Windows is a link here**, though Explorer copies a junction's contents to FAT: following one can copy
+  a whole other drive, or loop, and a move would then have to guess what to remove. So the texts say "links", ❌ never
+  "symbolic links".
+- **Known before the name is asked about.** A person never answers a clash for a link that can't land, and "Keep both"
+  reserves no `name (1)` for one. A free name costs nothing (making the link is the question); a taken one is asked once
+  per operation, with a link on a temp beside it (`overwrite::try_out_link`).
+- **One link picked by itself is refused** (`LinksNotSupported`) and leaves nothing on the drive: there's nothing else
+  to carry on for, and the dialog says which drives do hold links.
+- **What makes the move safe is the ledger**, as for every skip: a link that didn't land is in no `landed_files`, so the
+  sweep never removes it, and `remove_dir` keeps every folder above it. The links are on the skip list too, so they
+  don't read as "appeared during the move".
+- **Undo needs nothing**: a link left out has no row and no ledger entry. A moved folder that stayed at the source for
+  its links gets its files back into it.
+- **Not a drive's answer**: Windows without Developer Mode (`LinksNeedDeveloperMode`) and any permission refusal still
+  stop, because the person can do something about those.
+
+Pinned by `links_left_out_tests.rs` (real folders; `real_stick` runs the same cells on a mounted FAT or exFAT stick:
+`docs/notes/links-on-fat-2026-12-23.md`), `copy/link_landing_tests.rs`, `volume/link_carry_tests.rs`, and
+`../synchronize/broken_link_tests.rs`.
+
 ### Symlinks are opaque to a move
 
 **Decision.** Every local move engine treats a symlink as a LEAF: it renames the link itself, and never walks through

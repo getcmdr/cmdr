@@ -239,6 +239,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "目標位置存不了連結，所以 Cmdr 略過了這個項目。",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "這個項目已經回到原本的樣子了。",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

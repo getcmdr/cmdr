@@ -1076,12 +1076,14 @@ A copied LINK over a file or a link lands through `overwrite::stage_and_land_lin
 destination and then make the link, so any refusal (a drive or share with no link operation, Windows today, Linux's
 exFAT and FAT, an immutable folder) came after the person's file was gone. The refusal is typed at the link's creation
 (`error_classification::classify_link_creation_error`): only `Unsupported`, `ENOTSUP`/`EOPNOTSUPP`, and `ENOSYS` become
-`LinksNotSupported`, so the dialog says the drive can't hold links and that the file there stays. `EPERM` is ambiguous
-(Linux's exFAT and FAT answer it, and so does an immutable folder everywhere), so it keeps the permission-style refusal.
-macOS's own FAT32, exFAT, and HFS+ make links fine, and its `chflags uchg` APFS folder answers `EPERM` (verified on
-macOS 27.0.1, `symlink(2)` on `hdiutil` images and a locked folder, 2026-11-19; macOS SMB unverified). Undo is
-unchanged: the item settles as the same overwrite it always did. Pinned by `src/transfer/copy/link_landing_tests.rs`
-(the `EPERM` cell included), which arms the scope's `refuse_links` test seam.
+`LinksNotSupported`. `EPERM` is ambiguous (Linux's exFAT and FAT answer it, and so does an immutable folder everywhere),
+so it means that only when the mount under the link is one of those two (`cmdr_local::refused_by_a_fat_driver`), and
+keeps the permission-style refusal otherwise. What a copy or move does with a link the drive can't hold:
+`src/transfer/DETAILS.md` § "Links a drive can't hold". macOS's own FAT32, exFAT, and HFS+ make links fine, and its
+`chflags uchg` APFS folder answers `EPERM` (verified on macOS 27.0.1, `symlink(2)` on `hdiutil` images and a locked
+folder, 2026-11-19; macOS SMB unverified). Undo is unchanged: the item settles as the same overwrite it always did.
+Pinned by `src/transfer/copy/link_landing_tests.rs` (the `EPERM` cell included), which arms the scope's `refuse_links`
+test seam.
 
 The four copy mechanisms (`copy_strategy::LocalCopyStrategy`) each hand `stage_and_land_file` a closure that puts bytes
 at a path, so the landing is written once rather than once per branch. ❌ Don't add a mechanism that writes straight to
@@ -2022,7 +2024,8 @@ M8a.
   level's entries, files included, are asked by their own stat first (`hidden_links::mark_every_hidden_link`, one
   `entry_kind` per entry there, none elsewhere). Some links a Samba names to nobody: an accepted limit
   (`docs/threat-model.md` § "8. Cloud AI providers and prompt injection"). The native engines never follow one: the scan
-  treats a link as a leaf, the copy lands it as a link or refuses `LinksNotSupported` typed on a drive that holds none.
+  treats a link as a leaf, and the copy lands it as a link or leaves it out, counted `SkipCause::Link`, on a drive that
+  holds none.
 - **A folder meeting a folder, on a move, is skipped when the start's answers say so**
   (`StartAnswers::skips_folder_merges`, default true; ❌ never inferred from the answers existing, so a windowless
   operation that isn't an agent's says false and merges as a person's does; a batch rename skips too, by a rule of its
@@ -2080,9 +2083,10 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
   § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A volume copy
-  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`, `BrokenLink`), and a
-  synchronize run does for every reason it has (§ "Synchronize"); the rest of a copy's or move's `files_skipped` met a
-  clash. ❌ Never word `files_skipped` alone as "already existed".
+  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`, `BrokenLink`,
+  `LinkNotHeld`), a local one counts `LinkNotHeld` there, and a synchronize run does for every reason it has (§
+  "Synchronize"); the rest of a copy's or move's `files_skipped` met a clash. ❌ Never word `files_skipped` alone as
+  "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -3108,16 +3112,17 @@ its side). Before any delete, the run re-checks the unit's copies' sources: when
 copy), every removal in it is skipped (`Drift`), since removing the old entry with nothing to put in its place is a
 delete nobody asked for. **A link whose target is gone lands nothing either, nor an item no path reaches
 (`UnverifiablePrecondition`), nor a folder holding only those**, so a unit whose every holding copy is one the copy
-would leave out is held back whole the same way (`BrokenLink`): the folder a now-broken link used to lead to may be the
-only copy left of it (`run_removal.rs::replacements_held_back`, asking `link_carry.rs::copy_would_land_nothing`, whose
-walk of a folder ends at the first file). **So is one whose copy is a link back up its own path** (`NoContent`), where
-the link would be followed: it would land everything around it once more. **And one whose copy leads to what the removal
-takes** (`NoContent`): the entry itself, something in it, or, for a link the copy follows, a folder holding it (`photos`
-moved to a backup drive with a link left behind, then mirrored there: the only copy went, and a link to nothing took its
-place). Both ends are compared where they really are (`Volume::resolved_path`, folded names), where the two sides' paths
-share a namespace (`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers
-no `resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't
-be READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
+would leave out is held back whole the same way (`BrokenLink`, or `LinkNotHeld` for a link this drive can't hold): the
+folder a now-broken link used to lead to may be the only copy left of it (`run_removal.rs::replacements_held_back`,
+asking `link_carry.rs::copy_would_land_nothing`, whose walk of a folder ends at the first file). **So is one whose copy
+is a link back up its own path** (`NoContent`), where the link would be followed: it would land everything around it
+once more. **And one whose copy leads to what the removal takes** (`NoContent`): the entry itself, something in it, or,
+for a link the copy follows, a folder holding it (`photos` moved to a backup drive with a link left behind, then
+mirrored there: the only copy went, and a link to nothing took its place). Both ends are compared where they really are
+(`Volume::resolved_path`, folded names), where the two sides' paths share a namespace
+(`link_carry.rs::share_one_namespace`). **Not covered**: two sides on one server whose backend answers no
+`resolved_path` (an NFS export, a direct SMB connection with no mount on this machine). **A file or link that can't be
+READ ends the run there, before any delete** (a loop, no permission, a server that's out past the wait), because its
 copy would stop the run with the old entry already gone. Pinned by `src/synchronize/broken_link_tests.rs`. ❗ One open
 per unit, the first thing that lands: a later file of the same unit that can't be read still stops the run after the
 deletes. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't empty (a removal
@@ -3133,10 +3138,10 @@ every item of a batch right before the batch starts. The window that leaves befo
 closed at the write itself: the target binding (§ "Binding the targets") is on the run's state, so every clash asks
 again inside the resolver. A source that changes after its batch started is copied as it is then; that writes newer
 bytes, never over anything unreviewed. A mismatch skips the item with its typed `skip_reason`, and the run goes on. A
-skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`, `BrokenLink`). Without one, a
-file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and a folder only
-when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed behind for
-several, and nothing there changed.
+skip the copy engine decided keeps the engine's own reason (`NameRefused`, `NoContent`, `BrokenLink`, `LinkNotHeld`).
+Without one, a file reads as `TargetChanged` (the engine skips one with no reason only for a clash at its landing), and
+a folder only when the binding skipped a clash inside it. Any other folder says no reason (`None`): its children stayed
+behind for several, and nothing there changed.
 
 **Decision: each part runs on a state of its own that obeys the run's controls (`WriteOperationState::child_of`).**
 **Why**: a state carries its journal (through its `OpScope`) and the per-transfer facts the drivers read off it: the
@@ -3398,8 +3403,10 @@ including the move keeping each skipped source), plus `transfer/copy/copy_tests.
 synchronize run's `Drift`, `TargetChanged`, `UnverifiablePrecondition`, or `DirNotEmpty`; and the cross-volume copy's
 and move's `NameRefused`, `NoContent` (`VolumeError::NoContent`: a link or a special file with no contents to copy), and
 `BrokenLink` (the same error for a link whose target is gone, told apart by `FailureCause::LeadsNowhere`), which a
-synchronize run passes on. `None` for every other skip, the local engine's refused name included: a synchronize run
-never goes through that engine, and `write-settled`'s skip list names the item either way.
+synchronize run passes on. `LinkNotHeld` comes from every engine (a link on its way to a drive that can't hold one; a
+folder a move leaves standing says it when links are all that stayed). `None` for every other skip, the local engine's
+refused name included: a synchronize run never goes through that engine, and `write-settled`'s skip list names the item
+either way.
 
 A folder is `Skipped` when no file of it landed and something was left out (`CreatedPaths::left_anything_out`: a skipped
 child, or a refused folder, even an empty one). Its reason is the one every skip in it shares, or none

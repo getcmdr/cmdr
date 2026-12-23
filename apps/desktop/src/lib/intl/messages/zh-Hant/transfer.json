@@ -139,6 +139,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, other {已略過 {countText} 個項目：目標位置存不了連結。}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "「{folderName}」中的「{name}」",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

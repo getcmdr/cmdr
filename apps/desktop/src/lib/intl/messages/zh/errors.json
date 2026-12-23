@@ -2504,9 +2504,9 @@
   "@errors.write.linksNotSupported.title": {
     "sourceHash": "d084f5e"
   },
-  "errors.write.linksNotSupported.message": "目标位置的文件系统无法存放符号链接，所以 Cmdr 没有把链接放到 {path}。那里没有任何变化。",
+  "errors.write.linksNotSupported.message": "目标位置的文件系统无法存放链接，所以 Cmdr 没有把这个链接放到 {path}。那里没有任何变化。",
   "@errors.write.linksNotSupported.message": {
-    "sourceHash": "7453d01"
+    "sourceHash": "a3f661d"
   },
   "errors.write.linksNotSupported.suggestion": "{platform, select, macos {请拷贝到采用 APFS 或 Mac OS 扩展格式的驱动器，或者不拷贝这个链接。} windows {请拷贝到采用 NTFS 格式的驱动器，或者不拷贝这个链接。} other {请拷贝到采用 Linux 文件系统（比如 ext4）的驱动器，或者不拷贝这个链接。}}",
   "@errors.write.linksNotSupported.suggestion": {

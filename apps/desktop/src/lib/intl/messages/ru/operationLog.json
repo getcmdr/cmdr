@@ -240,6 +240,10 @@
   "@operationLog.skipReason.brokenLink": {
     "sourceHash": "38a162d"
   },
+  "operationLog.skipReason.linkNotHeld": "Cmdr пропустил этот объект, потому что место назначения не может хранить ссылки.",
+  "@operationLog.skipReason.linkNotHeld": {
+    "sourceHash": "4c3466d"
+  },
   "operationLog.skipReason.alreadyGone": "Этот объект уже вернулся в прежнее состояние.",
   "@operationLog.skipReason.alreadyGone": {
     "sourceHash": "71176d1"

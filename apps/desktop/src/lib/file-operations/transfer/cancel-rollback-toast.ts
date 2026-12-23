@@ -127,6 +127,7 @@ const REASON_KEYS: Record<SkipReason, { named: MessageKey; counted: MessageKey }
   // Only a transfer leaves an item out for having no contents to copy; a reversal copies nothing.
   noContent: null,
   brokenLink: null,
+  linkNotHeld: null,
   // Only the journal's undo of a FINISHED move copies a file home from another place.
   movedCopyInUse: null,
   movedCopyStays: null,

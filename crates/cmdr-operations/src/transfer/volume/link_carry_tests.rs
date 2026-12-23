@@ -321,25 +321,73 @@ async fn a_destination_with_no_links_still_gets_what_a_local_link_points_at() {
     assert!(dest.exists(app_path!("/tree/link/a.txt")).await);
 }
 
-/// A link-capable backend on a filesystem with no links (exFAT under a local
-/// volume): the proof fails BEFORE any conflict is decided, so the older route
-/// runs whole, and the proof leaves nothing behind.
-#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_destination_whose_filesystem_refuses_links_takes_the_older_route() {
-    let engine = TestOperations::new();
-    let dir = TestDir::new("link-carry-refused");
-    local_tree(&dir);
-    let dest = Arc::new(
+/// A stick (exFAT under a local volume): a link-capable backend on a filesystem with none.
+fn stick() -> Arc<InMemoryVolume> {
+    Arc::new(
         InMemoryVolume::new("exFAT")
             .with_space_info(10_000_000, 10_000_000)
             .with_links_refused(),
-    );
+    )
+}
+
+/// How many links the ending counts as left out for the drive, and nothing else.
+fn links_not_held(events: &CollectorEventSink) -> usize {
+    let complete = events.complete.lock_ignore_poison();
+    let counted: Vec<_> = complete[0].skip_reasons.iter().map(|c| (c.reason, c.count)).collect();
+    assert_eq!(counted, [(SkipReason::LinkNotHeld, complete[0].files_skipped)]);
+    complete[0].files_skipped
+}
+
+/// A drive that can't hold links gets everything but the links, on both drivers, nested and
+/// selected, ❌ never what they point at (#1843). The proof leaves nothing behind.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_destination_whose_filesystem_refuses_links_gets_everything_but_them() {
+    let all = [
+        PathBuf::from("/tree"),
+        PathBuf::from("/picked"),
+        PathBuf::from("/real/a.txt"),
+        PathBuf::from("/loose.txt"),
+    ];
+    for sources in [&all[..1], &all[..]] {
+        let engine = TestOperations::new();
+        let dir = TestDir::new("link-carry-refused");
+        local_tree(&dir);
+        symlink("real", dir.join("picked")).unwrap();
+        std::fs::write(dir.join("loose.txt"), b"loose").unwrap();
+        let dest = stick();
+        let (result, events) = copy(&engine, local_folder(&dir), sources, dest.clone()).await;
+
+        assert!(result.is_ok(), "{result:?}");
+        assert!(dest.exists(app_path!("/tree/keep.txt")).await);
+        assert!(!dest.exists(app_path!("/tree/link")).await && !dest.exists(app_path!("/picked")).await);
+        assert_eq!(links_not_held(&events), if sources.len() == 1 { 1 } else { 2 });
+        let last = events.progress.lock_ignore_poison().last().cloned().expect("progress");
+        assert_eq!(last.files_done, last.files_total, "the bars finish");
+        no_temps(&names_at(&*dest, "/").await);
+        no_temps(&names_at(&*dest, "/tree").await);
+    }
+}
+
+/// A folder refused for a reason of its own says nothing about links, so the copy meets that
+/// reason, ❌ never "this drive can't hold links".
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_refusal_that_is_not_about_links_leaves_none_out() {
+    let engine = TestOperations::new();
+    let dir = TestDir::new("link-carry-denied");
+    local_tree(&dir);
+    let denied = VolumeError::PermissionDenied {
+        path: "/link".into(),
+        raw_os_error: Some(libc::EPERM),
+    };
+    let dest = FaultyVolume::wrapping(holds_links())
+        .failing_call(FaultyOp::CreateSymlink, 1, denied)
+        .arc();
     let (result, events) = copy(&engine, local_folder(&dir), &[PathBuf::from("/tree")], dest.clone()).await;
 
+    assert!(dest.fault_fired(FaultyOp::CreateSymlink));
     assert!(result.is_ok(), "{result:?}");
-    assert!(dest.exists(app_path!("/tree/link/a.txt")).await);
-    assert_eq!(skipped(&events), 0);
-    no_temps(&names_at(&*dest, "/").await);
+    assert!(dest.exists(app_path!("/tree/link/a.txt")).await, "the older route");
+    assert!(events.complete.lock_ignore_poison()[0].skip_reasons.is_empty());
 }
 
 /// A move's rule stands (#570): followed, and the sweep takes the link alone.

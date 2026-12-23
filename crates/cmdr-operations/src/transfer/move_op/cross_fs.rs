@@ -25,6 +25,7 @@ use cmdr_fs::metadata::{LandedMetadata, apply_landed};
 use super::super::copy::{
     JournalDestUnder, apply_created_dirs_metadata, copy_single_item, create_scanned_dirs_at_destination,
 };
+use super::super::links_left_out::LinksLeftOut;
 use super::super::named_destination::Landings;
 use super::MoveTransaction;
 use super::merge_move_directory;
@@ -245,6 +246,7 @@ pub(super) fn move_with_staging(
     );
 
     let mut tracker = SourceItemTracker::new(&scan_result.files);
+    let mut links = LinksLeftOut::new(sources, &scan_result.files);
 
     // The originals Phase 2 actually staged. Phase 4 removes THIS list, so a
     // file that appears in the source after the scan is never in the delete set
@@ -312,6 +314,7 @@ pub(super) fn move_with_staging(
                 &mut skipped_subtrees,
                 &mut data_covered,
                 Some(&mut deferred_landed),
+                &mut links,
                 &row,
             )?;
 
@@ -341,7 +344,7 @@ pub(super) fn move_with_staging(
                     // again with `source_removed: true` for the ones it deletes.
                     source_removed: false,
                     outcome: finished.outcome,
-                    skip_reason: None,
+                    skip_reason: links.reason_for(&finished.source_path),
                 });
             }
         }
@@ -443,6 +446,11 @@ pub(super) fn move_with_staging(
             // mounted share calls a folder: nothing was staged to land.
             if locked.skips(source) || scan_result.loops_left_out.contains(source) {
                 skipped_source_paths.insert(source.clone());
+                continue;
+            }
+            // Or left out of it on its own: a link this drive can't hold, a name it refused.
+            // Nothing of it is staged, so there's nothing to rename, and its original stays.
+            if skipped_source_paths.contains(source) {
                 continue;
             }
 
@@ -756,6 +764,7 @@ pub(super) fn move_with_staging(
             .collect(),
         &scan_result,
         skipped_source_paths,
+        links.paths().clone(),
     );
     // Nobody saw the dialog's line about the extra data this drive can't store.
     let sweep = if config.warned_of_lost_streams {
@@ -828,7 +837,7 @@ pub(super) fn move_with_staging(
         already_gone: None,
         attribute_skips: None,
         left_out: None,
-        skip_reasons: Vec::new(),
+        skip_reasons: state.skip_counts.take_reasons(),
         out_of_reach: state.out_of_reach(sources.iter().map(|source| crate::wire_paths::engine_text(source))),
         asked_about_archive: None,
     });

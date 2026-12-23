@@ -139,6 +139,10 @@
   "@transfer.skipReason.brokenLink": {
     "sourceHash": "f74b18c"
   },
+  "transfer.skipReason.linkNotHeld": "{count, plural, one {Cmdr пропустил {countText} объект, потому что место назначения не может хранить ссылки.} few {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.} many {Cmdr пропустил {countText} объектов, потому что место назначения не может хранить ссылки.} other {Cmdr пропустил {countText} объекта, потому что место назначения не может хранить ссылки.}}",
+  "@transfer.skipReason.linkNotHeld": {
+    "sourceHash": "938905d"
+  },
   "transfer.outOfReach.item": "«{name}» в папке «{folderName}»",
   "@transfer.outOfReach.item": {
     "sourceHash": "e316d4f"

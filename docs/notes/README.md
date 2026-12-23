@@ -34,6 +34,8 @@ Some notes here are load-bearing rather than historical. Those are grouped below
 
 **Dated records:**
 
+- `links-on-fat-2026-12-23.md`: a folder with links copied, moved, and undone on Linux's real vfat and exfat drivers
+  (#1843), and how to run those cells again.
 - `fat-folder-names-on-linux-2026-12-23.md`: what Linux's vfat, exfat, and ntfs3 drivers make of a folder named `dir.`,
   and how to boot a kernel that has them where the machine's own doesn't (#2296).
 - `move-start-200k-2026-12-13.md`: a same-disk move of 200,000 files, engine start to first rename and a Cancel's
