@@ -2,11 +2,10 @@
 //! `loop -> ..` used to be scanned lap after lap (#2224), and copied as real files where the
 //! server stopped at its own limit on links. The move's cell is in
 //! `transfer/move_op/move_source_sweep_tests.rs`, the delete's in
-//! `delete/local_link_delete_tests.rs`, and the zip's in `archive_edit/copy_into_tests.rs`.
+//! `delete/local_link_delete_tests.rs`, and the zip's in `archive_edit/copy_into_tests.rs`. Merges,
+//! attributes, and tags are in `hidden_loop_write_tests.rs`.
 
 use std::path::Path;
-#[cfg(unix)]
-use std::pin::Pin;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -14,16 +13,10 @@ use crate::event_sinks::CollectorEventSink;
 use crate::testing::TestOperations;
 use crate::transfer::copy::copy_files_with_progress_inner;
 use crate::types::{SkipCause, WriteOperationConfig, WriteOperationType};
-#[cfg(unix)]
-use cmdr_fs::app_path::AppPath;
-#[cfg(unix)]
-use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
 #[cfg(unix)]
-use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
-#[cfg(unix)]
-use tokio_util::sync::CancellationToken;
+use cmdr_fs::volume::Volume;
 
 /// share/beside/other.txt, and share/album/{a.txt, sub/b.txt, up -> .., link -> ../beside}
 pub(crate) fn share(name: &str) -> TestDir {
@@ -39,60 +32,16 @@ pub(crate) fn share(name: &str) -> TestDir {
     dir
 }
 
-/// A local volume over a share the OS mounted: its rows call a link the folder it points to.
+/// A local volume over `dir`, which the test makes play a share the OS mounted
+/// (`hide_links_under`): its rows call a link the folder it points to, in every listing call.
 #[cfg(unix)] // `LocalPosixVolume`.
-pub(crate) struct MountedShare {
-    inner: Arc<dyn Volume>,
+pub(crate) fn mounted_share(dir: &Path) -> Arc<dyn Volume> {
+    Arc::new(cmdr_local::LocalPosixVolume::local_folder(
+        "Share",
+        dir.to_path_buf(),
+        crate::host::testing::pane_order_host(),
+    ))
 }
-
-#[cfg(unix)]
-impl MountedShare {
-    pub(crate) fn at(dir: &Path) -> Arc<dyn Volume> {
-        Arc::new(Self {
-            inner: Arc::new(cmdr_local::LocalPosixVolume::local_folder(
-                "Share",
-                dir.to_path_buf(),
-                crate::host::testing::pane_order_host(),
-            )),
-        })
-    }
-}
-
-#[cfg(unix)]
-crate::forward_volume_methods!(impl Volume for MountedShare, inner => every_other_method {
-    fn as_any(&self) -> &dyn std::any::Any {
-        self
-    }
-
-    fn list_directory<'a>(
-        &'a self,
-        path: &'a AppPath,
-        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        Box::pin(async move {
-            let mut rows = self.inner.list_directory(path, on_progress).await?;
-            rows.iter_mut().for_each(|row| row.is_symlink = false);
-            Ok(rows)
-        })
-    }
-
-    // What a delete lists through.
-    fn list_directory_with_cancel<'a>(
-        &'a self,
-        path: &'a AppPath,
-        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
-        _cancel: Option<&'a CancellationToken>,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        self.list_directory(path, on_progress)
-    }
-
-    fn list_directory_as_source<'a>(
-        &'a self,
-        path: &'a AppPath,
-    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
-        self.list_directory(path, None)
-    }
-});
 
 #[test]
 fn a_copy_takes_each_folder_once_and_counts_the_link_back_up_as_skipped() {

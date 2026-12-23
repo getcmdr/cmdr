@@ -103,7 +103,7 @@ async fn a_link_back_up_that_lists_as_a_folder_is_left_out_of_the_plan() {
     for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
         let dir = crate::hidden_loop_tests::share("hidden-loop-plan");
         let _hidden = hide_links_under(&dir, ids);
-        let source = crate::hidden_loop_tests::MountedShare::at(&dir);
+        let source = crate::hidden_loop_tests::mounted_share(&dir);
         let state = Arc::new(TestOperations::new().new_operation_state(Duration::ZERO));
 
         let plan = plan_sources_with_context(

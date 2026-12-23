@@ -25,7 +25,7 @@ use std::sync::Arc;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, NotAnAppPath};
 use cmdr_fs::durable::DeviceBarriers;
 use cmdr_fs::entry::FileEntry;
-use cmdr_fs::file_identity::{FileId, Follow};
+use cmdr_fs::file_identity::{FileId, Follow, NodeStat};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{
     AttributeModelAnswer, AttributeState, AttributeWriteError, CarriedMetadata, MetadataCaps, MetadataClasses,
@@ -330,9 +330,8 @@ impl Volume for LocalWindowsVolume {
         let at = self.located(path);
         Box::pin(blocking("is_directory", move || {
             let at = at?;
-            std::fs::symlink_metadata(&at.os)
-                .map(|metadata| metadata.is_dir())
-                .map_err(|e| at.error(&e))
+            let stat = NodeStat::lstat(&at.os).map_err(|e| at.error(&e))?;
+            Ok(stat.metadata().is_dir())
         }))
     }
 
@@ -343,7 +342,8 @@ impl Volume for LocalWindowsVolume {
         let at = self.located(path);
         Box::pin(blocking("entry_kind", move || {
             let at = at?;
-            let file_type = std::fs::symlink_metadata(&at.os).map_err(|e| at.error(&e))?.file_type();
+            let stat = NodeStat::lstat(&at.os).map_err(|e| at.error(&e))?;
+            let file_type = stat.metadata().file_type();
             Ok(if file_type.is_symlink() {
                 EntryKind::Symlink
             } else if file_type.is_dir() {

@@ -1,6 +1,6 @@
 //! A test's Samba share: a folder on the local disk whose links list as what they point at,
 //! as an OS-mounted share shows them, so every walk over OS paths meets the case on any
-//! machine.
+//! machine. Beside it, a mount that shows its links ([`mount_showing_links_under`]).
 
 use std::hash::{DefaultHasher, Hash as _, Hasher as _};
 use std::path::{Path, PathBuf};
@@ -24,49 +24,80 @@ pub enum FolderIds {
     Repeated,
 }
 
-static PLAYED: Mutex<Vec<(PathBuf, FolderIds)>> = Mutex::new(Vec::new());
+#[derive(Clone)]
+struct Mount {
+    root: PathBuf,
+    ids: FolderIds,
+    hides_links: bool,
+}
+
+static PLAYED: Mutex<Vec<Mount>> = Mutex::new(Vec::new());
 /// How many shares are played, so the check costs one relaxed load while none is.
 static COUNT: AtomicUsize = AtomicUsize::new(0);
 
 /// While held, the folder plays a share whose listings hide their links.
-#[must_use = "the links show again when the guard drops"]
+#[must_use = "the folder is an ordinary one again when the guard drops"]
 pub struct HiddenLinks(PathBuf);
 
 /// Hides the links under `root`, a folder this test alone uses. See [`HiddenLinks`].
 pub fn hide_links_under(root: &Path, ids: FolderIds) -> HiddenLinks {
+    play(Mount {
+        root: root.to_path_buf(),
+        ids,
+        hides_links: true,
+    })
+}
+
+/// Makes `root`, a folder this test alone uses, play a mount that isn't a known local disk and
+/// still calls each link a link, as an NFS or `sshfs` one does.
+pub fn mount_showing_links_under(root: &Path) -> HiddenLinks {
+    play(Mount {
+        root: root.to_path_buf(),
+        ids: FolderIds::Kept,
+        hides_links: false,
+    })
+}
+
+fn play(mount: Mount) -> HiddenLinks {
+    let root = mount.root.clone();
     let mut played = PLAYED.lock_ignore_poison();
-    played.push((root.to_path_buf(), ids));
+    played.push(mount);
     COUNT.store(played.len(), Ordering::Relaxed);
-    HiddenLinks(root.to_path_buf())
+    HiddenLinks(root)
 }
 
 impl Drop for HiddenLinks {
     fn drop(&mut self) {
         let mut played = PLAYED.lock_ignore_poison();
-        if let Some(at) = played.iter().position(|(root, _)| *root == self.0) {
+        if let Some(at) = played.iter().position(|mount| mount.root == self.0) {
             played.swap_remove(at);
         }
         COUNT.store(played.len(), Ordering::Relaxed);
     }
 }
 
-fn ids_under(path: &Path) -> Option<FolderIds> {
+fn mount_of(path: &Path) -> Option<Mount> {
     if COUNT.load(Ordering::Relaxed) == 0 {
         return None;
     }
     let played = PLAYED.lock_ignore_poison();
-    played
-        .iter()
-        .find_map(|(root, ids)| path.starts_with(root).then_some(*ids))
+    played.iter().find(|mount| path.starts_with(&mount.root)).cloned()
 }
 
 pub(crate) fn plays(path: &Path) -> bool {
-    ids_under(path).is_some()
+    mount_of(path).is_some()
+}
+
+/// Whether a listing or an `lstat` of the link at `path` shows what it points at instead, on a
+/// played share. For the readers that ask the OS themselves (`cmdr-local`'s listers), so a
+/// volume over a played share hides its links in every listing call it has.
+pub fn hides_link_at(path: &Path) -> bool {
+    mount_of(path).is_some_and(|mount| mount.hides_links) && std::fs::metadata(path).is_ok()
 }
 
 /// What a listing calls `path`, on a played share.
 pub(crate) fn listed_kind(path: &Path) -> Option<FileType> {
-    plays(path)
+    hides_link_at(path)
         .then(|| std::fs::metadata(path).ok())
         .flatten()
         .map(|m| m.file_type().into())
@@ -74,17 +105,13 @@ pub(crate) fn listed_kind(path: &Path) -> Option<FileType> {
 
 /// How a read of `path` itself treats a link there: a share has none to not follow.
 pub(crate) fn follow(path: &Path, asked: Follow) -> Follow {
-    if plays(path) && std::fs::metadata(path).is_ok() {
-        Follow::Links
-    } else {
-        asked
-    }
+    if hides_link_at(path) { Follow::Links } else { asked }
 }
 
 /// `id`, as the played share answers it for `path`.
 pub(crate) fn id_at(path: &Path, id: Option<FileId>) -> Option<FileId> {
     let id = id?;
-    let node = match ids_under(path) {
+    let node = match mount_of(path).map(|mount| mount.ids) {
         None | Some(FolderIds::Kept) => return Some(id),
         Some(FolderIds::MadeUpPerPath) => {
             let mut hasher = DefaultHasher::new();

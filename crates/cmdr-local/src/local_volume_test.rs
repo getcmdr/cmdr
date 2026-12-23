@@ -11,7 +11,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::AppTestDir;
 use cmdr_fs::volume::host::VolumeHost;
 use cmdr_fs::volume::{
-    ListingProgress, MountClass, SourceItemInfo, SpaceInfo, StreamLength, Volume, VolumeError, WriteMode,
+    EntryKind, ListingProgress, MountClass, ScanListingClock, SourceItemInfo, SpaceInfo, StreamLength, Volume,
+    VolumeError, WriteMode,
 };
 
 /// The app path of a folder that's never there: a name under a fresh scratch folder.
@@ -301,6 +302,48 @@ async fn reached_node_follows_a_link_to_the_folder_it_reaches() {
         cmdr_fs::testing::symlink("real", test_dir.native().join("link")).unwrap();
         assert_eq!(volume.reached_node(&at(&volume, "link")).await, folder);
     }
+}
+
+/// The test double a walk's loop guard is proven with (#2224) has to answer as the share does
+/// through every read a volume offers, or a walk that uses another one passes unproven: a link
+/// is the folder it leads to in each. One that leads back up is the kind a path can prove.
+#[tokio::test]
+async fn a_played_share_calls_a_link_a_folder_in_every_read() {
+    if !cmdr_fs::testing::can_create_symlinks() {
+        return;
+    }
+    let test_dir = AppTestDir::new("played_share_reads");
+    let volume = volume_at(&test_dir);
+    volume.create_directory(&at(&volume, "real")).await.unwrap();
+    cmdr_fs::testing::symlink("real", test_dir.native().join("aside")).unwrap();
+    cmdr_fs::testing::symlink("..", test_dir.native().join("real").join("up")).unwrap();
+    let _hidden = cmdr_fs::testing::hide_links_under(test_dir.native(), cmdr_fs::testing::FolderIds::Kept);
+    let (dir, aside) = (test_dir.app_path(), at(&volume, "aside"));
+
+    let listings = [
+        ("plain", volume.list_directory(dir, None).await),
+        ("with cancel", volume.list_directory_with_cancel(dir, None, None).await),
+        ("pane", volume.list_directory_for_pane(dir, None, None).await),
+        ("refresh", volume.list_directory_for_refresh(dir).await),
+        ("source", volume.list_directory_as_source(dir).await),
+        (
+            "scan",
+            volume
+                .list_directory_for_scan(dir, None, &ScanListingClock::default())
+                .await,
+        ),
+    ];
+    for (read, listed) in listings {
+        let listed = listed.unwrap();
+        let row = listed.iter().find(|row| row.name.wire() == "aside").unwrap();
+        assert!(row.is_directory && !row.is_symlink, "{read}");
+    }
+    let row = volume.get_metadata(&aside).await.unwrap();
+    assert!(row.is_directory && !row.is_symlink);
+    assert!(volume.is_directory(&aside).await.unwrap());
+    assert_eq!(volume.entry_kind(&aside).await.unwrap(), EntryKind::Directory);
+    let up = at(&volume, "real/up");
+    assert_eq!(volume.entry_kind(&up).await.unwrap(), EntryKind::Symlink, "proven");
 }
 
 // ── Copy: the scan and the streams ────────────────────────────────────

@@ -304,6 +304,7 @@ fn entry_from_record(
     let is_symlink = attrs.obj_type == VLNK;
     let target_is_dir = is_symlink && dir.follow().target_is_dir(&path);
     let is_dir = attrs.obj_type == VDIR || target_is_dir;
+    let is_symlink = is_symlink && !super::hides_its_links(&path);
     // `Metadata::is_file()`: a regular file, never a link, device, or socket.
     let regular = attrs.file.filter(|_| attrs.obj_type == VREG);
 

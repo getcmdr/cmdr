@@ -33,7 +33,7 @@
 //! that exists to survive a wedged mount.
 //!
 //! [`hide_links_under`] makes a folder play an OS-mounted Samba share, whose listings call a
-//! link the folder it points to.
+//! link the folder it points to. [`mount_showing_links_under`] plays a mount that shows them.
 //!
 //! [`alloc_count`] counts heap allocations, for the cells that pin an allocation ceiling.
 #![allow(
@@ -54,7 +54,9 @@ pub mod scan_recording;
 pub mod tcp_proxy;
 mod wedged_volume;
 
-pub use crate::dir_read::hidden_loops::played::{FolderIds, HiddenLinks, hide_links_under};
+pub use crate::dir_read::hidden_loops::played::{
+    FolderIds, HiddenLinks, hide_links_under, hides_link_at, mount_showing_links_under,
+};
 pub use crate::file_identity::{HiddenIdentities, hide_identity_of};
 #[cfg(cmdr_host)]
 pub use app_paths::app_path_of_native;

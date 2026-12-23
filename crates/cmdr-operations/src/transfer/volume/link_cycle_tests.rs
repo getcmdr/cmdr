@@ -254,7 +254,7 @@ async fn a_link_back_up_that_lists_as_a_folder_is_a_counted_skip_too() {
         let _hidden = hide_links_under(&dir, ids);
         let dest = no_links();
 
-        let (result, events) = copy_tree_of(crate::hidden_loop_tests::MountedShare::at(&dir), dest.clone()).await;
+        let (result, events) = copy_tree_of(crate::hidden_loop_tests::mounted_share(&dir), dest.clone()).await;
 
         assert!(result.is_ok(), "{ids:?}: {result:?}");
         assert!(dest.exists(app_path!("/tree/sub/a.txt")).await);

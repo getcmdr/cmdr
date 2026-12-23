@@ -406,6 +406,20 @@ pub(crate) fn entry_from_lstat(
     }
 }
 
+/// Whether the mount lists the link at `path` as what it points at. Only a test's played share
+/// says so here (`cmdr_fs::testing::hide_links_under`): on a real one the OS already did it, and
+/// `lstat` answers a folder.
+pub(crate) fn hides_its_links(path: &Path) -> bool {
+    #[cfg(any(test, feature = "testing"))]
+    let hides = cmdr_fs::testing::hides_link_at(path);
+    #[cfg(not(any(test, feature = "testing")))]
+    let hides = {
+        let _ = path;
+        false
+    };
+    hides
+}
+
 /// The row for an entry nothing could be read about: its name, whether it's a
 /// link (from the caller's `d_type` or record type: it picks the
 /// `symlink-broken` icon), and nothing else. No size, no dates, no owner, never a
@@ -541,6 +555,7 @@ pub(crate) fn entry_from_metadata(
     let is_symlink = metadata.file_type().is_symlink();
     let target_is_dir = is_symlink && follow.target_is_dir(path);
     let is_dir = metadata.is_dir() || target_is_dir;
+    let is_symlink = is_symlink && !hides_its_links(path);
 
     let modified = metadata
         .modified()

@@ -25,6 +25,7 @@ use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::app_path::NativeRefusal;
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_fs::entry::FileEntry;
+use cmdr_fs::file_identity::NodeStat;
 #[cfg(feature = "playwright-e2e")]
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
@@ -634,9 +635,8 @@ impl Volume for LocalPosixVolume {
         Box::pin(async move {
             let abs_path = abs_path?;
             spawn_blocking(move || {
-                let metadata =
-                    std::fs::symlink_metadata(&abs_path).map_err(|e| VolumeError::from_io_at(&e, &abs_path))?;
-                Ok(metadata.is_dir())
+                let stat = NodeStat::lstat(&abs_path).map_err(|e| VolumeError::from_io_at(&e, &abs_path))?;
+                Ok(stat.metadata().is_dir())
             })
             .await
             .expect("spawn_blocking is_directory closure doesn't panic and the task is uncancelable")
@@ -653,8 +653,9 @@ impl Volume for LocalPosixVolume {
         Box::pin(async move {
             let abs_path = abs_path?;
             spawn_blocking(move || {
-                let file_type = std::fs::symlink_metadata(&abs_path)
+                let file_type = NodeStat::lstat(&abs_path)
                     .map_err(|e| VolumeError::from_io_at(&e, &abs_path))?
+                    .metadata()
                     .file_type();
                 Ok(if file_type.is_symlink() {
                     EntryKind::Symlink
