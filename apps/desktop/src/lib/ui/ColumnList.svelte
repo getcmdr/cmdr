@@ -566,6 +566,7 @@
         flex: 1 1 auto;
         min-height: 0;
         line-height: var(--font-line-height-normal);
+        isolation: isolate;
     }
 
     /* A hidden row, so it takes the row height the script reads in pixels; a text-size change
@@ -627,6 +628,11 @@
        anchoring: a list past the height cap moves its drawn rows within the content as it
        scrolls (`windowPlacement`), and an engine that anchors would scroll back against it. */
     .column-list-viewport {
+        /* Under the grid's own outline: WebKit gives a scroller its own layer and paints it over
+           the parent's outline, which left the focus ring around the header alone. The
+           `isolation` above keeps the -1 inside the list. */
+        position: relative;
+        z-index: -1;
         flex: 1 1 auto;
         min-height: 0;
         overflow-y: auto;
