@@ -805,6 +805,10 @@
         flex-direction: column;
         align-items: flex-start;
         gap: var(--spacing-xs);
+        /* The button's own outline vanishes on the banner's tint. */
+        --color-button-secondary-border: currentcolor;
+        --color-button-secondary-border-top: currentcolor;
+        --color-button-secondary-border-bottom: currentcolor;
     }
 
     .hidden-links p {
