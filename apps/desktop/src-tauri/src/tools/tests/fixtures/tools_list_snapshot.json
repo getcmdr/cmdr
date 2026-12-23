@@ -1870,11 +1870,11 @@
         "properties": {
           "since": {
             "type": "integer",
-            "description": "Start time at or after this (Unix ms)."
+            "description": "Start time at or after this (Unix seconds, as `startedAt` is)."
           },
           "until": {
             "type": "integer",
-            "description": "Start time at or before this (Unix ms)."
+            "description": "Start time at or before this (Unix seconds, as `startedAt` is)."
           },
           "name": {
             "type": "string",

@@ -312,6 +312,16 @@ async fn a_listed_operation_names_its_first_items_and_their_folders() {
     assert_eq!(moved["names"], json!(["a.txt", "b.txt"]));
     assert!(moved.get("newNames").is_none(), "they kept their names");
     assert_eq!(moved["startedAtHuman"], "1970-01-01 00:00");
+    // The journal keeps whole seconds: 2026-12-23 05:54 UTC, ❌ never a day in January 1970.
+    let mut today = logged_row();
+    today.started_at = 1_798_005_274;
+    let today = ListedOperation {
+        row: today,
+        first_items: Vec::new(),
+        days: host_without_engine().days_arc(),
+    }
+    .as_the_tool_says_it();
+    assert_eq!(today["startedAtHuman"], "2026-12-23 05:54");
 
     let renamed = listed(vec![item("/old.txt", Some("/new.txt"))]);
     assert_eq!((&renamed["from"], &renamed["to"]), (&json!("/"), &json!("/")));
