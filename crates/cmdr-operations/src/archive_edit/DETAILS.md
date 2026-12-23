@@ -127,8 +127,8 @@ landing's own outcome (`NewDataKeptAt`) outranks it, and an original left at its
 naming the aside (`EditLeftovers`, #1697: the archive's name stays empty until the share is back); a Cancel reads as the
 cancel it is, and its `write-cancelled` names a landing it kept or a ` (recovered)` archive it saved
 (`engine.rs::EditLeftovers`, the `LandsWhenBack` and `Rescued` lines a copy's carries), as a failure does beside its
-cause (`NewFilesKept`). A blip with nothing to wait for takes the per-file retry's backoff, then the same settle
-(`transfer/retry.rs::after_a_cut_off_landing_wait`). Neither shape ever leaves the share without a whole archive: a
+cause (`NewFilesKept`). A server that didn't answer with its session live is given time the same way, then the same
+settle (`transfer/volume_outage.rs::wait_to_run_again`). Neither shape ever leaves the share without a whole archive: a
 one-step replace never empties the name, and an aside swap keeps the original whole at its aside. Pinned by
 `remote_outage_tests.rs` (a drop at the pull, the upload, and each step of the swap, both shapes, a stale error on the
 move aside, a share that stays gone before and after the move aside, a Cancel in either wait, a refusal that fails at

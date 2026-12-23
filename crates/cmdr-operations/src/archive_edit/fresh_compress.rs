@@ -19,6 +19,7 @@ use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::summary::volume_items_at;
 use super::super::transfer::StagedWrite;
+use super::super::transfer::retry::WaitBudget;
 use super::super::transfer::staged_write::announce_app_on;
 use super::super::transfer::volume::{failed_path_text, label_of};
 use super::super::transfer::volume_outage::StartedOn;
@@ -493,7 +494,7 @@ async fn produce_direct(
     let expected = ExpectedIndex::of_plan(plan);
     let dest_volume = &target.volume;
     let volumes = [&plan.source_volume, dest_volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     loop {
         let started_on = StartedOn::now(&volumes);
         let stage = begin_stage(
@@ -525,7 +526,7 @@ async fn produce_direct(
         let written = match checked {
             Ok(written) => written,
             Err(failed) => {
-                let next = wait_out(state, failed, &volumes, &started_on, &mut outages, &target.archive_path).await;
+                let next = wait_out(state, failed, &volumes, &started_on, &budget, &target.archive_path).await;
                 // The stage goes once the share can take the delete, so after
                 // the wait; one it can't take stays recorded for the sweep.
                 stage.abandon(dest_volume).await;
@@ -539,7 +540,7 @@ async fn produce_direct(
             stage.abandon(dest_volume).await;
             return Err(EditError::Cancelled);
         }
-        match publish_stage(stage, target, written, state, &mut outages).await {
+        match publish_stage(stage, target, written, state, &budget).await {
             Published::Yes => return Ok(()),
             Published::RunAgain => continue,
             Published::Ended(ended) => return Err(ended),
@@ -581,7 +582,7 @@ async fn produce_via_spool(
         state.scope().host().volume_host().clone(),
     );
     let source_volumes = [&plan.source_volume];
-    let mut outages = 0;
+    let budget = WaitBudget::new();
     let produced = loop {
         let started_on = StartedOn::now(&source_volumes);
         // A run after an outage starts on an empty spool: the producer writes
@@ -615,7 +616,7 @@ async fn produce_via_spool(
             }
             _ => pipeline_failure(end, plan, &spool_path, state),
         };
-        match wait_out(state, failed, &source_volumes, &started_on, &mut outages, archive_path).await {
+        match wait_out(state, failed, &source_volumes, &started_on, &budget, archive_path).await {
             Next::Again => {}
             Next::Stop(ended) => return Err(ended),
         }
@@ -654,7 +655,7 @@ async fn produce_via_spool(
         let uploaded = match checked {
             Ok(uploaded) => uploaded,
             Err(failed) => {
-                let next = wait_out(state, failed, &dest_volumes, &started_on, &mut outages, archive_path).await;
+                let next = wait_out(state, failed, &dest_volumes, &started_on, &budget, archive_path).await;
                 stage.abandon(dest_volume).await;
                 match next {
                     Next::Again => continue,
@@ -666,7 +667,7 @@ async fn produce_via_spool(
             stage.abandon(dest_volume).await;
             return Err(EditError::Cancelled);
         }
-        match publish_stage(stage, target, uploaded, state, &mut outages).await {
+        match publish_stage(stage, target, uploaded, state, &budget).await {
             Published::Yes => return Ok(()),
             Published::RunAgain => continue,
             Published::Ended(ended) => return Err(ended),

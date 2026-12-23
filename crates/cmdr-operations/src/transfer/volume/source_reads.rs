@@ -69,11 +69,16 @@ impl SourceReads {
         self.stored_read.load(Ordering::Acquire)
     }
 
+    /// Whether the source is the side that failed.
+    pub(super) fn source_failed(&self) -> bool {
+        self.failed.load(Ordering::Acquire)
+    }
+
     /// Labels a failed `write_from_stream` with the side that broke: the source,
     /// at `source_path`, when one of its reads failed, else the destination, at
     /// `dest_path`.
     pub(super) fn label(&self, error: VolumeError, source_path: &AppPath, dest_path: &AppPath) -> PathedVolumeError {
-        if self.failed.load(Ordering::Acquire) {
+        if self.source_failed() {
             PathedVolumeError::new(PathRole::Source, source_path, error)
         } else {
             PathedVolumeError::new(PathRole::Destination, dest_path, error)

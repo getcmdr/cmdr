@@ -1402,6 +1402,9 @@ mod retry_tests;
 #[path = "copy_rollback_tests.rs"]
 mod rollback_tests;
 #[cfg(test)]
+#[path = "silent_server_tests.rs"]
+mod silent_server_tests;
+#[cfg(test)]
 #[path = "copy_source_hint_tests.rs"]
 mod source_hint_tests;
 #[cfg(test)]

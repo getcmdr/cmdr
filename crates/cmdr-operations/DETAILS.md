@@ -645,14 +645,15 @@ first sample after the answer divides one file's bytes by five minutes: a QA pas
 - **Only a wait that isn't the transfer's speed counts**, and there are exactly three: the user's pause
   (`PauseGate::pause` / `resume`), an unanswered clash (`ConflictSlot`, which mirrors "a prompt is on screen" onto the
   clock from inside its own transitions, so no path can arm one and forget), and a volume the transfer waits on to come
-  back (`OutageSlot`, from the first waiter in to the last one out: nothing moves and nothing CAN, and the UI names the
-  wait). A slow SMB read, a busy device, a retry backoff are all the TRANSFER being slow, and the ETA has to say so —
-  `eta_tests.rs`'s `a_device_wait_still_moves_the_eta` is the guard.
+  back or to answer again (`OutageSlot`, from the first waiter in to the last one out: nothing moves and nothing CAN,
+  and the UI names the wait). A slow SMB read, a busy device, one file's wait while others move are all the TRANSFER
+  being slow, and the ETA has to say so — `eta_tests.rs`'s `a_device_wait_still_moves_the_eta` is the guard.
 - **The sources are a UNION, not a sum.** The main window pauses an operation before prompting about its clash, so the
   intervals overlap; adding them would subtract the same seconds twice and leave real working time excluded afterwards.
 - **The frontend hides the SPEED during those waits and keeps the ETA** (`operation-session/DETAILS.md` § "Read
   surface"). The two are one design: the speed is a claim about right now, which is nothing; the ETA is a claim about
-  the work left, which this exclusion keeps true.
+  the work left, which this exclusion keeps true. A wait for a server carries neither (`enrich_progress`): nobody knows
+  when it's back.
 
 **Skipped work is subtracted before the sample.** `enrich_progress` feeds the estimator `bytes_done` / `bytes_total` /
 `files_done` / `files_total` NET of `state.skipped_totals()`, while the event it enriches keeps the gross numbers the
@@ -4019,6 +4020,12 @@ host, for the cells that assert on its modules (`listing_host/tests/smb_pane_clo
   state and generation, and the proxy's or the flaky share's state) to its panic, because CI shows a stalled cell as
   that one line: the Overwrite cut and the flaky soak each stalled there under load with nothing to tell a starved share
   from a reconnect that never came (#638).
+- **A silent share, end to end** (`smb_silent_server_test.rs`): the share stops answering for 45 s behind a
+  `cmdr_fs::testing::tcp_proxy::TcpProxy`, past smb2's 30 s deadline, then goes on over the same connections. A copy cut
+  among its small files and a move cut inside a big one must wait, and land every byte once. smb2 calls that session
+  dead after half a minute, so these ride the reconnect wait; a third cell drops the connection eight times inside one
+  file, back at once each time, which only a budget counted in new bytes survives. Real time, because a real client's
+  deadline is what's under test; the long silences run in virtual time (`transfer/volume/silent_server_tests.rs`).
 - **The stress test's hung-run diagnostic gates on the log TARGET** (`MutexCaptureLogger::enabled` in
   `smb_stress_test.rs`): `cmdr_smb::*` for the `client-mutex:` records and `smb2::*` for `recv:`. Without that gate the
   whole process-wide trace stream flows through `log()` and gets `format!`-ed per record, which pushed

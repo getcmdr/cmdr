@@ -28,9 +28,13 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use crate::testing::TestOperations;
-use crate::transfer::{retry, transfer_probe};
+use crate::transfer::transfer_probe;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{InMemoryVolume, Volume, VolumeError};
+
+/// How often a write runs in all where no server is behind the volume, which is
+/// what `FlakyDest` plays: the first run, and two quick ones after it.
+const PHONE_RUNS: usize = 3;
 
 const PAYLOAD: &[u8] = b"the-bytes-that-must-arrive-whole";
 
@@ -95,7 +99,7 @@ async fn a_transport_blip_runs_the_file_again_and_it_lands_whole() {
 /// The single most important property of a retry loop: it stops. Three attempts,
 /// then the failure is reported — never a fourth, never a spin.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn a_destination_that_never_recovers_gives_up_at_the_attempt_cap() {
+async fn a_destination_with_no_server_gives_up_after_two_quick_tries() {
     let engine = TestOperations::new();
     let guard = engine.register_state("retry-cap", make_state(&engine));
     let source = source_with_payload().await;
@@ -107,11 +111,7 @@ async fn a_destination_that_never_recovers_gives_up_at_the_attempt_cap() {
         .expect_err("a destination that never recovers must surface the failure");
 
     assert!(matches!(err, VolumeError::ConnectionTimeout(_)), "got {err:?}");
-    assert_eq!(
-        flaky.write_calls(),
-        retry::MAX_ATTEMPTS as usize,
-        "the loop must terminate at the cap"
-    );
+    assert_eq!(flaky.write_calls(), PHONE_RUNS, "the loop must terminate at the cap");
 }
 
 /// A resend the person's own pause caused spends no attempt (GitHub #621): a
@@ -123,7 +123,7 @@ async fn pauses_the_server_outlasted_spend_no_attempt() {
     let engine = TestOperations::new();
     let guard = engine.register_state("retry-pause-outlasted", make_state(&engine));
     let source = source_with_payload().await;
-    let pauses = retry::MAX_ATTEMPTS as usize + 2;
+    let pauses = PHONE_RUNS + 2;
     let flaky = FlakyDest::new(
         pauses,
         VolumeError::PauseOutlasted("the server cut off a body the pause left silent".into()),
@@ -248,7 +248,7 @@ async fn a_cancel_during_the_backoff_ends_the_retries() {
         "a cancel must be reported as a cancel, not as the transport error that triggered the retry; got {err:?}"
     );
     assert!(
-        flaky.write_calls() < retry::MAX_ATTEMPTS as usize,
+        flaky.write_calls() < PHONE_RUNS,
         "the cancel must cut the attempts short, not let them run out (ran {})",
         flaky.write_calls()
     );

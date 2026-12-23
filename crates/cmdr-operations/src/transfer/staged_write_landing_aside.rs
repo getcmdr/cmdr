@@ -315,7 +315,11 @@ pub(super) async fn give_up_onto_aside(
         // Our temp is gone from a name that was empty: the rename happened,
         // when the name holds exactly what we wrote.
         Err(VolumeError::NotFound(_))
-            if !landing.discard_asked && holds_our_size(dest_volume, &landing.final_path, landing.size).await =>
+            if !landing.discard_asked
+                && matches!(
+                    holds_our_size(dest_volume, &landing.final_path, landing.size).await,
+                    Ok(true)
+                ) =>
         {
             landing.settled();
             landing.discard_aside(dest_volume).await;

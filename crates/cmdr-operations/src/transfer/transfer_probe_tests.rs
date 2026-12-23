@@ -328,6 +328,34 @@ fn a_task_flushing_its_destination_is_waiting_on_the_destination() {
     );
 }
 
+/// Ten files flushing under their folders' walkers wait on the destination, and
+/// the notice says so. A walker stands by for its files and has no reason of its
+/// own, so counted in the vote it turned the answer into "unknown". One file
+/// that streams still does: something else is holding the transfer up then.
+#[test]
+fn walkers_have_no_vote_on_what_the_files_wait_for() {
+    let engine = TestOperations::new();
+    let guard = engine.register("probe-walkers-vote");
+    let probe = probe_for(guard.id().as_str(), guard.state());
+    let mut rows = Vec::new();
+    for n in 0..3 {
+        let walker = probe.begin_task(TaskRow::source(n), TaskRole::Walker, &at("/src/dir"), &at("/dst/dir"));
+        walker.probe().set_phase(TaskPhase::Walking);
+        let file = probe.begin_task(TaskRow::source(n).leaf(0), TaskRole::File, &at("/src/a"), &at("/dst/a"));
+        file.probe().set_phase(TaskPhase::FlushingDestination);
+        rows.push((walker, file));
+    }
+    assert_eq!(probe.wait_reason(12), TransferWaitReason::Destination);
+
+    rows[1].1.probe().set_phase(TaskPhase::Streaming);
+    assert_eq!(probe.wait_reason(12), TransferWaitReason::Unknown);
+
+    // Walkers alone explain nothing.
+    let walkers: Vec<_> = rows.into_iter().map(|(walker, _)| walker).collect();
+    assert_eq!(probe.wait_reason(12), TransferWaitReason::Unknown);
+    drop(walkers);
+}
+
 /// The hole this closes: a wedged transfer emits NO progress events, because
 /// progress events are driven by chunk callbacks and no chunk ever lands. So
 /// the last event the UI holds says "moving" forever, and the dialog keeps a
@@ -630,6 +658,29 @@ fn the_watchdog_ends_the_wait_on_a_task_that_stopped_moving() {
         "the dump must record that we gave up on the task: {}",
         probe.render_dump("test")
     );
+}
+
+/// A file that runs again on a server that let it down can hang on a dead
+/// connection like any other, and the operation already says it waits then. The
+/// watchdog still ends that hang, or the wait would have no end.
+#[test]
+fn a_run_that_hangs_during_the_wait_for_a_server_is_still_ended() {
+    let engine = TestOperations::new();
+    let guard = engine.register("probe-abort-in-wait");
+    let state = guard.state();
+    let probe = probe_with_abort_window(guard.id().as_str(), state, Duration::from_secs(5));
+    let _waits = state.outage.begin_retry("Testnas", false);
+    let task = probe.begin_task(TaskRow::source(0), TaskRole::File, &at("/src/a"), &at("/dst/a"));
+    task.probe().set_phase(TaskPhase::Streaming);
+    let signal = task.probe().arm_stall_abort();
+
+    let mut watchdog = WatchdogState::new();
+    for tick in 1..=8 {
+        probe.watchdog_step(&mut watchdog, Duration::from_secs(tick));
+    }
+
+    assert!(signal.is_cancelled());
+    assert_eq!(probe.activity().waiting_on, TransferWaitReason::Reconnecting);
 }
 
 /// THE OTHER HALF OF THE CONJUNCTION: a `Dead` verdict is not sufficient on its
