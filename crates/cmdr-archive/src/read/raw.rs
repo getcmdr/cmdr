@@ -7,7 +7,7 @@
 use cmdr_fs::metadata::Xattr;
 
 use super::error::ArchiveError;
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::name::MAX_ENTRY_PATH_BYTES;
 
 /// Maximum number of nodes (files plus synthesized directories) in one archive's

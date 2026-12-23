@@ -25,7 +25,7 @@ const BYTES_PER_FILE: u64 = 256 * 1024;
 /// Links asked for their targets, per input.
 const LINKS_ASKED: usize = 8;
 
-/// The longest target `symlink(2)` takes anywhere (`read/links.rs::MAX_LINK_TARGET_BYTES`).
+/// The longest target `symlink(2)` takes anywhere (`read/link_target.rs::MAX_LINK_TARGET_BYTES`).
 const MAX_TARGET_BYTES: usize = 4095;
 
 /// Files a tar's one-pass extract is followed through, for the same reason.

@@ -66,7 +66,7 @@
     {
       "property": "fuzz:archive_index",
       "why": "any target passes, so one longer than a link can hold, or one with a NUL, reaches the disk",
-      "file": "crates/cmdr-archive/src/read/links.rs",
+      "file": "crates/cmdr-archive/src/read/link_target.rs",
       "find": "!target.is_empty() && target.len() <= MAX_LINK_TARGET_BYTES && !target.contains(&0)",
       "replace": "!target.is_empty()",
       "input": "fuzz/seeds/archive_index/links.tar.bin",

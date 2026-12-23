@@ -24,7 +24,6 @@ use super::super::super::event_sinks::OperationEventSink;
 use super::super::super::journal;
 use super::super::super::ledger::WrittenFile;
 use super::super::super::state::WriteOperationState;
-use super::super::super::transfer_tree::NodeId;
 use super::super::super::types::{DestinationEntry, SkipCause, VolumeCopyConfig};
 use super::super::transfer_driver::{
     LeafProgressLedger, SourceLeaves, SourceProgress, SourceVerdict, emit_source_outcome,
@@ -37,25 +36,13 @@ use super::folder_metadata::FolderMetadata;
 use super::landing::{DestFolder, NewName, destination_refuses, landing_at};
 use super::link_carry::{LinkCarry, ListedLink, not_held};
 use super::listed_name::{TopLevel, top_level};
-use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx};
+use super::merge_ctx::{CreatedPaths, FileWindow, MergeCtx, WaitingLink};
 use super::naming::take_back_reservation;
 use super::preflight::SourceHint;
 use super::refused_item::{RefusalSubject, name_refused_at, no_content_reason, skip_if_refused};
 use super::strategy::{LandingName, Replaces, staging_for};
 use super::stream_pipe::land_link;
 use super::transfer_error::{AtPath, PathedVolumeError, WriteFailure, failed_path_text};
-
-/// A link the copy makes at the end.
-pub(super) struct WaitingLink {
-    pub(super) source: AppPathBuf,
-    /// Where it goes: its name in the folder the walk made or found for its own folder.
-    pub(super) dest: AppPathBuf,
-    /// What the scan counted for it, which the bars get however it ends.
-    pub(super) listed_size: u64,
-    pub(super) node: Option<NodeId>,
-    /// Its folder can't hold the name at all: `dest` is what the question shows.
-    pub(super) name_refused: bool,
-}
 
 /// A top-level source whose files are in, waiting for its links.
 pub(super) struct HeldSource {

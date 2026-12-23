@@ -31,7 +31,7 @@ use cmdr_fs::rt::Runtime;
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
 use super::format::TarCodec;
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::name::MAX_ENTRY_PATH_BYTES;
 use super::name_decode::{UndecodedName, decode_names};
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, XattrBudget};

@@ -2701,7 +2701,7 @@ none):
 | Route                                                | The walk                                         | The link                                                    |
 | ---------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------- |
 | One selected link                                    | set aside before the driver runs                 | the pass, last of all                                       |
-| A folder, zip, plain tar, LZH                        | `merge.rs` notes it (`LinksLast::wait`)          | the pass                                                    |
+| A folder, zip, plain tar, LZH                        | `merge.rs` notes it (`CreatedPaths::wait_with`)  | the pass                                                    |
 | A folder, one-pass extract (compressed tar, 7z, RAR) | the plan pass notes it, the decode never sees it | the pass                                                    |
 | Several selected files of a sequential archive       | a link is never batched                          | the pass                                                    |
 | Move out of a zip                                    | the same copy                                    | the pass; the zip loses a source only once its links landed |

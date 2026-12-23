@@ -30,7 +30,7 @@ use super::compressed::OuterFile;
 use super::error::ArchiveError;
 use super::extract::{SubtreeExtractReader, SubtreeMember};
 use super::format::ArchiveFormat;
-use super::links::{LinkTarget, TargetsInData};
+use super::link_target::{LinkTarget, TargetsInData};
 use super::name::{QuarantineReason, SanitizedName, sanitize_entry_name};
 use super::raw::{PathBudget, RawEntry, TreeLimits, held_name};
 use super::reader::ArchiveEntryReader;

@@ -27,7 +27,7 @@ use jiff::tz::TimeZone;
 use super::error::ArchiveError;
 use super::lha_codec;
 use super::lha_header::{self, Header, HeaderError, Method, Mtime, Step, crc16_update};
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::name_encoding::ByteEncoding;
 use super::raw::{MAX_TREE_NODES, RawEntry};
 use super::reader::{ArchiveEntryReader, pump_read};

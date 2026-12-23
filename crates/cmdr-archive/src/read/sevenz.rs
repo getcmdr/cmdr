@@ -28,7 +28,7 @@ use sevenz_rust2::{ArchiveReader, EncoderMethod, EntryDecision, Password};
 
 use super::error::ArchiveError;
 use super::extract::{Delivery, SubtreeMember, SubtreeTx};
-use super::links::LinkTarget;
+use super::link_target::LinkTarget;
 use super::raw::{MAX_PATH_BYTES, MAX_TREE_NODES, PathBudget, RawEntry, held_name};
 use super::reader::{ArchiveEntryReader, discard, pump_chunks, pump_read};
 use super::source::{ArchiveByteSource, SourceReader};
