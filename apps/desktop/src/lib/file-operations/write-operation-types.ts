@@ -76,6 +76,7 @@ export type WriteOperationPhase =
   | 'finishing_transfer'
   | 'deleting'
   | 'trashing'
+  | 'checking_originals'
   | 'rolling_back'
   | 'flushing'
   | 'instant_change'

@@ -62,6 +62,7 @@ describe('rowTreeOperation', () => {
   it('shows none for a delete, or for an operation that is undoing something', () => {
     expect(rowTreeOperation(row({ operationType: 'delete' }, 'deleting'))).toBeNull()
     expect(rowTreeOperation(row({}, 'rolling_back'))).toBeNull()
+    expect(rowTreeOperation(row({}, 'checking_originals'))).toBeNull()
     expect(rowTreeOperation(row({ operationType: 'move', reverses: 'move' }))).toBeNull()
   })
 })

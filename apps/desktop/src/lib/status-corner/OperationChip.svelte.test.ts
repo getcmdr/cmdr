@@ -198,6 +198,25 @@ describe('OperationChip', () => {
     expect(target.querySelector('.tooltip-content')?.textContent).toBe('Deleting what it created · 214 items · 42%')
   })
 
+  it('says it is checking the originals while an undone compress does', () => {
+    store?._testApplySnapshot([
+      snapshot({ operationType: 'delete', destination: null, reverses: 'archiveEdit', rollbackSupport: 'isReversal' }),
+    ])
+    emitProgress(
+      progress({
+        operationType: 'delete',
+        phase: 'checking_originals',
+        filesDone: 3,
+        filesTotal: 10,
+        bytesDone: 0,
+        bytesTotal: 0,
+      }),
+    )
+    renderChip()
+    expect(chip()?.querySelector('.chip-label')?.textContent).toBe('Checking the originals')
+    expect(target.querySelector('[role="progressbar"]')?.getAttribute('aria-valuenow')).toBe('30')
+  })
+
   it('counts files when the operation moves no bytes', () => {
     // A same-volume move renames server-side: a bytes bar would read 0% start
     // to finish.

@@ -346,7 +346,7 @@
       "reason": "TODO: split it, because it is 13 unrelated `Volume` / `VolumeReadStream` doubles serving nine suites and the seams show in who reads what. `RecursiveDeleteVolume` and `UndeletableSource` (lines 371-502, ~130 lines) have no `strategy_*` consumer at all; their readers are `cleanup_tests.rs`, `conflict_tests.rs`, and `move_failure_tests.rs`, so they belong in a `cleanup_test_support.rs`. The auto-yield cluster `ReleasingStream` + `ReleasingSource` + `AutoYieldTuningGuard` + `YieldingSource` + `NeverPendingYieldSource` (lines 765-1129, ~365 lines) is read only by `strategy_yield_tests.rs`, `strategy_dest_yield_tests.rs`, and `copy_wedge_test_support.rs`, and should join the existing `strategy_dest_yield_test_support.rs` or get its own `strategy_yield_test_support.rs`. `FlakyDest` (~125 lines) pairs with `strategy_retry_tests.rs`. That leaves the abort and stale-handle doubles (`SlowChunkedStream`, `SlowSource`, `FailOnceStaleDest`, `WedgedThenWorkingDest`, `WedgedOpenSource`, `TierOneWitnessDest`) at ~500 lines here. The header comment still claims four suites, so the file has outgrown its own description, and note that a `_test_support.rs` name gets the 800-line budget, not the 1,200-line test one."
     },
     "crates/cmdr-operations/src/types.rs": {
-      "lines": 800,
+      "lines": 885,
       "reason": "TODO: the engine's wire vocabulary in one file, crossing 800 by the `WriteOperationType::Tag` arm. Move the conflict answers (`ConflictResolution`, `ConflictId`, `ConflictResolutionOutcome`, `LockedSourcesAnswerOutcome`, `SourcesGoneAnswerOutcome`, about 130 lines) into `types/conflict.rs`, leaving the operation, phase, lifecycle, and config types here."
     },
     "crates/cmdr-operations/src/types/errors.rs": {

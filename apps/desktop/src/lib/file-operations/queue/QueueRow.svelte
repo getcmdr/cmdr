@@ -24,7 +24,7 @@
         reversalLabelKey,
     } from '../reversal-wording'
     import { opKindForWireType } from '../op-kind'
-    import { archivePhaseLabel, isIndeterminateProgressPhase, progressCountKind } from '../progress-readout'
+    import { archivePhaseLabel, isIndeterminateProgressPhase, isReversalPhase, progressCountKind } from '../progress-readout'
     import { requestForegroundOperation, retryFailedOperation } from '#lib/tauri-commands/index.js'
     import { offersRetry } from '../transfer/transfer-error-messages'
     import TransferTree from '../transfer-tree/TransferTree.svelte'
@@ -172,7 +172,7 @@
     /** The backend switched this op to undoing what it wrote. The lifecycle
      *  status stays `running` throughout (rollback is an INTENT, not a
      *  lifecycle state), so the live progress phase is the only signal. */
-    const isRollingBack = $derived(progress?.phase === 'rolling_back')
+    const isRollingBack = $derived(isReversalPhase(progress?.phase ?? null))
 
     /** The operation is counting, not yet writing: it holds an `operationId`
      *  and its lanes from the moment the user confirmed, and the backend's own
@@ -235,7 +235,7 @@
             ? archivePhase === null
                 ? tString('queue.row.label', { type: snapshot.operationType })
                 : tString(archivePhase.key, archivePhase.params)
-            : tString(reversalLabelKey(reversalVariant)),
+            : tString(reversalLabelKey(reversalVariant, progress?.phase ?? null)),
     )
 
     /** The status cell names the LIFECYCLE, and twice it doesn't: an in-flight

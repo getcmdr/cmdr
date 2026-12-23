@@ -39,6 +39,10 @@
   "@queue.row.reversalRestoringAttributes": {
     "sourceHash": "7dcf677"
   },
+  "queue.row.reversalCheckingOriginals": "Đang kiểm tra các bản gốc",
+  "@queue.row.reversalCheckingOriginals": {
+    "sourceHash": "60bdeff"
+  },
   "queue.row.reversalInFolder": "trong {folder}",
   "@queue.row.reversalInFolder": {
     "sourceHash": "da9d7fa"

@@ -201,6 +201,11 @@ pub enum WriteOperationPhase {
     Deleting,
     /// Moving items to trash
     Trashing,
+    /// Undoing a compress: checking that everything it packed is still in place, before the
+    /// archive is deleted. Nothing has changed yet. `files_done` / `files_total` count the
+    /// originals checked of all of them, files and folders; no bytes. The operation is a
+    /// reversal in this phase as much as in `RollingBack`, which the delete itself runs in.
+    CheckingOriginals,
     /// Rolling back: deleting files created during a cancelled copy/move
     RollingBack,
     /// Flushing freshly-written destinations to disk (`fdatasync`) before

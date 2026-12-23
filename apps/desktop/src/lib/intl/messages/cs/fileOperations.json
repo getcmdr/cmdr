@@ -677,6 +677,10 @@
   "@fileOperations.transferProgress.titleReversalDeleting": {
     "sourceHash": "587f4a3"
   },
+  "fileOperations.transferProgress.titleReversalCheckingOriginals": "Kontrola, jestli jsou původní soubory pořád na místě…",
+  "@fileOperations.transferProgress.titleReversalCheckingOriginals": {
+    "sourceHash": "b59198e"
+  },
   "fileOperations.transferProgress.titleReversalRestoringTags": "{count, plural, =0 {Vracení původních značek} one {Vracení původních značek u {countText} souboru} few {Vracení původních značek u {countText} souborů} many {Vracení původních značek u {countText} souboru} other {Vracení původních značek u {countText} souborů}}…",
   "@fileOperations.transferProgress.titleReversalRestoringTags": {
     "sourceHash": "71e6947"

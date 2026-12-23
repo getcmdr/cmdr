@@ -35,6 +35,14 @@ export function isIndeterminateProgressPhase(phase: WriteOperationPhase | null):
   return phase === 'scanning' || phase === 'finishing_compression' || phase === 'finishing_transfer'
 }
 
+/** Whether an operation in `phase` is undoing something: taking back what it did, or
+ * first checking that the originals are still there (undoing a compress). ❌ Never compare
+ * with `rolling_back` alone: a reversal in its check would then read as an ordinary
+ * operation, with a Rollback button and a live tree. */
+export function isReversalPhase(phase: WriteOperationPhase | null): boolean {
+  return phase === 'rolling_back' || phase === 'checking_originals'
+}
+
 /** One phase's wording: the plain label, and the one that also says which step
  * it is ("Step 1 of 2: Compressing"). */
 const ARCHIVE_PHASE_KEYS: Partial<Record<WriteOperationPhase, { plain: MessageKey; stepped: MessageKey }>> = {
@@ -117,14 +125,16 @@ export function transferReadout(event: {
  * stage removes the originals one TOP-LEVEL source at a time (`remove_dir_all`
  * takes a whole subtree in one call and reports nothing from inside it), so its
  * denominator is the selection, not the leaf count the copy stage counted.
- * The start's check of the sources (`preparing`) counts the selection too.
+ * The start's check of the sources (`preparing`) counts the selection too, and an
+ * undo's check of what a compress packed (`checking_originals`) counts files and folders.
  * Both surfaces that render the readout ask this, so neither can label the same
  * phase differently from the other.
  */
 export function progressCountKind(kind: OpKind, phase: WriteOperationPhase | null): 'files' | 'items' {
   // A trash and a Change attributes run count items: a top-level item per step, and every file
   // AND folder changed in place.
-  if (kind === 'trash' || kind === 'attributes' || phase === 'preparing') return 'items'
+  if (kind === 'trash' || kind === 'attributes') return 'items'
+  if (phase === 'preparing' || phase === 'checking_originals') return 'items'
   return kind === 'move' && phase === 'deleting' ? 'items' : 'files'
 }
 

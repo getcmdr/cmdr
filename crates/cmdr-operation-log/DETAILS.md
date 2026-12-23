@@ -847,8 +847,13 @@ there, unchanged. "Move into the archive" (#2075) relies on this.
   the same files costs. Where a stat lists the whole parent folder (a phone, `Volume::stat_lists_the_parent`), the check
   lists each folder once and reads its files off that; only a miss asks for a stat. A stop lands between two originals
   and records nothing. A pause parks there too, and the resumed check starts over, since what it saw before a long pause
-  authorizes no delete. The bar counts the archive as its one item, so a long check shows 0 of 1. ❌ Don't raise
-  `files_total` by the originals: the progress dialog's title reads that number as the files the undo is deleting.
+  authorizes no delete.
+- **The check is a progress step of its own** (`RollbackProgress::checking_originals`, the runner's
+  `WriteOperationPhase::CheckingOriginals`): originals checked, of all of them, from zero again after a pause. It goes
+  through the operation's throttle, all but the frame that starts the step, restarts its count, or completes it. The
+  delete then shows as one archive in `RollingBack`; a stop inside the check sends no such frame, since no delete
+  started. ❌ Never add the originals to `RollingBack`'s `files_total`: the progress dialog's title reads that number as
+  the files the undo is deleting.
 - **Known limit**: an original another app deletes after its own stat and before the archive's delete isn't noticed. A
   second pass would only move that window. Cmdr's own operations can't do it: the undo holds the lanes of both the
   originals' and the archive's volumes.
@@ -861,10 +866,10 @@ there, unchanged. "Move into the archive" (#2075) relies on this.
   `apps/desktop/src/lib/operation-log/operation-tree-labels.ts`).
 
 Pinned by `crates/cmdr-operations/src/archive_edit/compress_undo_tests.rs` (real compresses on a real disk),
-`crates/cmdr-operations/src/rollback/planner_tests/compress_originals_tests.rs` (the journal's and the volumes' edges, a
-view that answers from memory, a phone's listing, a stop, a pause, an archive changed mid-check), `root_move_tests.rs`
-beside it, `writer/retention_tests.rs::a_compress_keeps_its_originals_until_its_pruned`, and `store/tests.rs` (the v7→v8
-step, a crash halfway through it, and an older app opening the newer file).
+`crates/cmdr-operations/src/rollback/planner_tests/compress_originals_tests.rs` (the check's counts, the journal's and
+the volumes' edges, a view that answers from memory, a phone's listing, a stop, a pause, an archive changed mid-check),
+`root_move_tests.rs` beside it, `writer/retention_tests.rs::a_compress_keeps_its_originals_until_its_pruned`, and
+`store/tests.rs` (the v7→v8 step, a crash halfway through it, and an older app opening the newer file).
 
 ### A landed item must still be the node that landed
 
