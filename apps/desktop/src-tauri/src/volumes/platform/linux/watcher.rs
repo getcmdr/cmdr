@@ -456,12 +456,15 @@ fn register_volume_with_manager(volume_path: &str) {
     else {
         return;
     };
-    get_volume_manager().register(&volume_id, volume);
-    debug!(
-        "Registered mounted volume: {} -> {}",
-        volume_id,
-        LogPrivate::dir_path(volume_path)
-    );
+    // ❌ Never `register`: the share's direct session may already serve this root (Cmdr's own
+    // mounts are heard here too), and that would put the slow mount back in its place.
+    if get_volume_manager().register_if_absent(&volume_id, volume) {
+        debug!(
+            "Registered mounted volume: {} -> {}",
+            volume_id,
+            LogPrivate::dir_path(volume_path)
+        );
+    }
 }
 
 /// Drop a gone mount root from the volume that owned it.
@@ -564,6 +567,26 @@ pcloud /home/rin/pCloudDrive fuse.pcloud rw,relatime,user_id={someone_else},grou
         let mut watched: Vec<String> = real_mounts(table).into_keys().collect();
         watched.sort();
         assert_eq!(watched, ["/", "/home/test_user_6/pCloudDrive"]);
+    }
+
+    /// Cmdr's own mount of a share is heard here too, and by the time it is, the direct
+    /// connection may already serve it: hearing of the mount must not put the slow one back.
+    #[test]
+    fn hearing_of_a_mount_keeps_the_session_already_serving_it() {
+        use crate::file_system::volume::Volume;
+        use crate::file_system::volume::manager::get_volume_manager;
+        use crate::file_system::volume::manager::test_support::{RetiringVolume, TestVolumeRegistration};
+
+        let path = "/run/user/1000/gvfs/smb-share:server=testnas.local,share=already-direct";
+        let id = super::super::volume_id_for_mount(path);
+        let (direct, _) = RetiringVolume::at(path);
+        let direct: Arc<dyn Volume> = direct;
+        let _registered = TestVolumeRegistration::install(&id, Arc::clone(&direct));
+
+        register_volume_with_manager(path);
+
+        let serving = get_volume_manager().get(&id).expect("the share is still registered");
+        assert!(Arc::ptr_eq(&serving, &direct), "the direct session was replaced");
     }
 
     /// Regression anchor for the self-feeding watch: an inotify watch on

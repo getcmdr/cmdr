@@ -22,6 +22,10 @@ GVFS directory), and `crate::file_system::volume::{manager::get_volume_manager, 
 individual SMB shares are subdirectories of that FUSE mount, so a share mount/unmount is a directory create/remove,
 invisible to `/proc/mounts`. Watching both sources is the only way to detect all volume changes.
 
+**Decision**: both watchers register a mount with `register_if_absent`, as the macOS arm does.
+**Why**: they hear about Cmdr's own mounts too, and by then the share's direct `SmbVolume` may be serving. `register`
+replaces a volume at the same root, so a late event would drop the direct session for the slow mount.
+
 ## Watching the mount table
 
 A dedicated `mount-table-watch` thread blocks in `poll()` on an open `/proc/self/mounts`, asking for `POLLPRI`. The
