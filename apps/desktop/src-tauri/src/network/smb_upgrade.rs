@@ -413,7 +413,7 @@ pub(crate) async fn register_smb_volume(
     // "Connect directly to SMB shares" off means no share does, whoever mounted it: a mount
     // from the Servers list and a saved share's both arrive here without having asked.
     if !crate::file_system::is_direct_smb_enabled() {
-        log::debug!("Direct SMB connections are switched off; {volume_id} stays on the OS mount");
+        log::debug!("Direct SMB is switched off, so not upgrading {volume_id} from the OS mount");
         return;
     }
     // The user's per-share switch, read at act time for the same reason: a toggle
