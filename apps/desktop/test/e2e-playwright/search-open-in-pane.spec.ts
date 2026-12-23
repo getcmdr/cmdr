@@ -22,9 +22,10 @@ import {
   SEARCH_INPUT,
   openSearchDialog,
   resetSearchDialog,
-  scopeSearchToThisVolume,
+  waitForFinishedResults,
   type PageLike,
 } from './search-helpers.js'
+import { ensureLocalIndexAnswers } from './search-walk-ground.js'
 
 /**
  * The query bar's Run button (`QueryBar.svelte` renders the house `Button`, so `.btn`).
@@ -268,8 +269,15 @@ async function rightPaneLists(tauriPage: PageLike, name: string): Promise<boolea
   )
 }
 
-/** Navigates the right pane to `folder` and waits for its fixture rows. */
-async function showFolderInRightPane(tauriPage: PageLike, folder: string): Promise<void> {
+/**
+ * Shows `left/` in the right pane, and makes sure the index can answer for it.
+ *
+ * The pane's folder is what the search covers, and `left/` holds the `file-*` fixtures. It's also
+ * the folder ⌘[ comes back to, with rows for the key probes (`right/` is empty).
+ */
+async function showSearchGroundInRightPane(tauriPage: PageLike): Promise<void> {
+  await ensureLocalIndexAnswers()
+  const folder = `${getFixtureRoot()}/left`
   await tauriPage.evaluate(`(function(){
         window.__TAURI_INTERNALS__.invoke('plugin:event|emit', {
             event: 'mcp-nav-to-path',
@@ -305,12 +313,9 @@ async function typeAndRunSearch(tauriPage: PageLike, query: string): Promise<voi
   // times out, reading as "nav history is broken" instead of "the click missed".
   await resetSearchDialog(tauriPage)
 
-  // The fixtures this spec matches (`file-a.txt`, …) live under `<root>/left`, but the
-  // spec focuses the RIGHT pane so "Open in pane" targets it — and an unset scope now
-  // means the focused pane's current folder. Widen to the volume, or the search runs in
-  // the empty `<root>/right` and the Open-in-pane button never enables. ⌘N resets the
-  // scope too, so this has to come after it.
-  await scopeSearchToThisVolume(tauriPage)
+  // ⌘N emptied the scope too, and an empty scope means the focused pane's folder: `left/`, which
+  // `showSearchGroundInRightPane` put in the right pane. ❌ Don't widen it to the volume, where
+  // every folder an earlier spec made in the last 30 s turns this into a live walk.
 
   // Returns whether the input was there. A swallowed miss would leave the box holding
   // whatever an earlier spec typed and run THAT query, which still lands rows and still
@@ -332,18 +337,21 @@ async function typeAndRunSearch(tauriPage: PageLike, query: string): Promise<voi
     .toBe(query)
 
   await tauriPage.click(RUN_BUTTON)
-  // The footer's "Open in pane" only enables once `resultCount > 0`. Waiting
-  // for the button is the observable signal that the search ran and landed
-  // results, no magic timer. After the ⌘N above, the only run that can enable it
-  // is this one.
-  await tauriPage.waitForSelector(OPEN_IN_PANE_BUTTON, 5000)
+  // The footer's "Open in pane" only enables once `resultCount > 0`, and after the ⌘N above
+  // the only run that can enable it is this one.
+  await waitForFinishedResults(tauriPage)
 }
 
 test.describe('Search dialog: Open in pane', () => {
+  // Headroom for `ensureLocalIndexAnswers`' rare rebuild of an index an earlier spec left empty
+  // (`search-recent.spec.ts` has the numbers); a normal run takes about two seconds.
+  test.describe.configure({ timeout: waitBudget(45_000) })
+
   test('Open in pane lands the right pane on a search-results snapshot', async ({ tauriPage }) => {
     await ensureAppReady(tauriPage)
     await ensureMcpClient(tauriPage)
     await resetRightPaneToLocalIfNeeded(tauriPage, LOCAL_VOLUME_NAME, `${getFixtureRoot()}/right`)
+    await showSearchGroundInRightPane(tauriPage)
 
     // Focus the right pane so "Open in pane" targets it: the promotion routes to
     // `focusedPane`, and prior tests (plus the reset above) can leave focus on
@@ -380,8 +388,7 @@ test.describe('Search dialog: Open in pane', () => {
     await ensureAppReady(tauriPage)
     await ensureMcpClient(tauriPage)
     await resetRightPaneToLocalIfNeeded(tauriPage, LOCAL_VOLUME_NAME, `${getFixtureRoot()}/right`)
-    // A populated folder to come back to (`right/` is empty), so the keys can be probed there.
-    await showFolderInRightPane(tauriPage, `${getFixtureRoot()}/left`)
+    await showSearchGroundInRightPane(tauriPage)
     await focusRightPane(tauriPage)
     await openSearchDialog(tauriPage)
     await typeAndRunSearch(tauriPage, 'file')

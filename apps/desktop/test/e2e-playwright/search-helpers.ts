@@ -9,8 +9,9 @@
  */
 
 import { waitBudget } from './wait-budget.js'
+import { expect } from './fixtures.js'
 import type { TauriPage, BrowserPageAdapter } from '@srsholmes/tauri-playwright'
-import { dismissOverlay, dispatchMenuCommand, escapeOverlayUntilGone, pollUntil, pressKey } from './helpers.js'
+import { dispatchMenuCommand, escapeOverlayUntilGone, pollUntil, pressKey } from './helpers.js'
 import { defaultKey, defaultKeyInit } from './helpers/registry-keys.js'
 
 export type PageLike = TauriPage | BrowserPageAdapter
@@ -30,10 +31,6 @@ export const SEARCH_INPUT = '.search-overlay .query-bar input.text-field-control
 export const ACTIVE_MODE_CHIP = '.search-overlay .tg-item[aria-selected="true"]'
 /** All mode chips in the dialog. Used to confirm the chip set (and indirectly, whether AI is on). */
 export const MODE_CHIPS = '.search-overlay .tg-item'
-/** The "Search in" filter chip, which opens the scope popover. Matches configured and default states. */
-export const SCOPE_CHIP = '.search-overlay .chip[aria-label^="Search in"]'
-/** The scope popover's body (`FilterPopover` renders the section class). */
-export const SCOPE_POPOVER = '.scope-popover'
 
 /** Opens the search dialog via the `search.open` registry command and waits for it to mount. */
 export async function openSearchDialog(tauriPage: PageLike): Promise<void> {
@@ -124,22 +121,33 @@ export async function setSearchInputValue(tauriPage: PageLike, value: string): P
 }
 
 /**
- * Widens the dialog's scope to the whole volume — the ⌥V rung, the most a single
- * search can cover.
+ * Waits until the search has rows to promote AND has finished, so "Show all in main window" hands
+ * over a finished list.
  *
- * A search covers one volume at most, and an unset scope means the FOCUSED PANE's
- * current folder, so a spec whose fixtures live outside that folder has to say so.
- * Clicking the footer button (rather than the ⌥V key combo) keeps the test off the
- * macOS Option-key glyph remapping.
+ * ❗ Rows alone aren't enough. Promoting a run that's still walking hands the walk to the pane, with
+ * a "Still searching" notice that outlives the test (`walk-handoff.svelte.ts`). And a search walks
+ * more often than it looks: a folder made in the last 30 s is in the index but not listed yet
+ * (`NEW_SUBTREE_SETTLE_DELAY`), so any earlier spec's new folder inside the scope gets walked.
+ * `search-walk-handoff.spec.ts` is the one spec that promotes a running search on purpose.
  */
-export async function scopeSearchToThisVolume(tauriPage: PageLike): Promise<void> {
-  await tauriPage.click(SCOPE_CHIP)
-  await tauriPage.waitForSelector(SCOPE_POPOVER, 3000)
-  // Footer buttons in order: "Use current folder" (⌥C), "This volume" (⌥V).
-  await tauriPage.click(`${SCOPE_POPOVER} .popover-footer button:nth-of-type(2)`)
-  // `dismissOverlay` finds `.ui-popover` before `.search-overlay`, so it closes the
-  // popover and leaves the dialog mounted (the chip-popover focus contract).
-  await dismissOverlay(tauriPage)
+export async function waitForFinishedResults(tauriPage: PageLike, timeoutMs = waitBudget(5000)): Promise<void> {
+  // One read for both, and it reports the phase, so a failure says whether the run never
+  // started, is still walking, or is parked behind another walk.
+  await expect
+    .poll(
+      async () =>
+        tauriPage.evaluate<string>(`(function(){
+            var overlay = document.querySelector(${JSON.stringify(SEARCH_OVERLAY)});
+            if (!overlay) return 'no search dialog';
+            var hasRows = overlay.querySelector('.query-dialog__actions .btn-primary:not([disabled])') !== null;
+            var running = overlay.querySelector('.status-stop') !== null;
+            if (hasRows && !running) return 'finished';
+            var bar = overlay.querySelector('.status-bar');
+            return (hasRows ? 'rows' : 'no rows') + ', live-phase=' + (bar ? bar.getAttribute('data-live-phase') : 'no status bar');
+        })()`),
+      { timeout: timeoutMs },
+    )
+    .toBe('finished')
 }
 
 /** Returns the current value of the dialog's search input. Empty string if absent. */

@@ -21,6 +21,7 @@
 import { waitBudget } from './wait-budget.js'
 import { test, expect } from './fixtures.js'
 import { ensureAppReady, getFixtureRoot, pollUntil } from './helpers.js'
+import { waitForFinishedResults } from './search-helpers.js'
 import { ensureLocalIndexAnswers } from './search-walk-ground.js'
 import { ensureMcpClient, mcpCall } from '../e2e-shared/mcp-client.js'
 
@@ -67,38 +68,19 @@ test.describe('Search dialog: recent searches', () => {
     // results.
     //
     // ❗ The SCOPE is prefilled for the same reason, and it is the load-bearing one:
-    // search state survives the dialog's close, `search-open-in-pane.spec.ts` runs
-    // just before this one on the same shard, and it scopes its search to "this
-    // volume". Inheriting that chip pointed this run at the whole boot drive, so a
-    // test that means to search a fixture tree was waiting on the root volume's index
-    // coverage instead: 0.5 s when the machine was idle, past the 5 s wait when it
-    // wasn't.
+    // search state survives the dialog's close, so an earlier spec's scope would
+    // decide what this run searches. It's `left/`, the ground the probe above proved,
+    // rather than the fixture root, where other specs keep making folders the index
+    // hasn't listed yet.
     const seededQuery = 'file'
     await mcpCall('open_search_dialog', {
       query: seededQuery,
       mode: 'filename',
-      scope: getFixtureRoot(),
+      scope: `${getFixtureRoot()}/left`,
       autoRun: true,
     })
 
-    // The footer's "Open in pane" only enables once `resultCount > 0`, so the button
-    // is the observable signal that the search ran and landed results. Poll rather
-    // than `waitForSelector` so a failure reports the phase the run is sitting in
-    // (`data-live-phase` on the status bar) instead of a bare timeout — the whole
-    // difference between "it parked waiting for another walk" and "it never started".
-    await expect
-      .poll(
-        async () => {
-          const enabled = (await tauriPage.count(OPEN_IN_PANE_BUTTON)) > 0
-          if (enabled) return 'enabled'
-          return await tauriPage.evaluate<string>(`(function(){
-              var bar = document.querySelector('.search-overlay .status-bar');
-              return 'live-phase=' + (bar ? bar.getAttribute('data-live-phase') : 'no status bar');
-          })()`)
-        },
-        { timeout: waitBudget(5000) },
-      )
-      .toBe('enabled')
+    await waitForFinishedResults(tauriPage)
 
     await tauriPage.click(OPEN_IN_PANE_BUTTON)
 

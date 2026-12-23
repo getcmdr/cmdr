@@ -1576,12 +1576,17 @@ has (turn indexing off for the drive, then forget its index): `search-walk-groun
 behind it.
 
 **Gotcha**: a search spec inherits the PREVIOUS spec's search state, scope chip included. **Why**: the search state
-survives the dialog's unmount by design (`⌘N` is the only sanctioned reset), and the shard runs the specs
-alphabetically, so `search-open-in-pane.spec.ts` scoping itself to "this volume" left `search-recent.spec.ts` searching
-the whole boot drive: the run sat in "Working out what's already indexed…" against the root volume's index instead of
-the fixture tree, 0.5 s on an idle machine and past its 5 s wait on a busy one. A spec that cares what it searches names
-its own scope (`open_search_dialog`'s `scope` parameter, or `resetSearchDialog`'s `⌘N`) rather than trusting what it
-finds.
+survives the dialog's unmount by design (`⌘N` is the only sanctioned reset), so a spec that scoped itself to the whole
+volume once left the next one searching the whole boot drive, past its 5 s wait on a busy machine. A spec that cares
+what it searches names its own scope (`open_search_dialog`'s `scope` parameter, or `resetSearchDialog`'s `⌘N`) rather
+than trusting what it finds.
+
+**Gotcha**: a search over the fixture root or the volume can walk live even with a fresh index, and promoting it leaves
+a "Still searching" notice behind. **Why**: a folder made while the app runs is listed only 30 s later
+(`NEW_SUBTREE_SETTLE_DELAY` in `cmdr-index`), so any earlier spec's new folder is unlisted ground in that scope
+(`operation-queue.spec.ts` right before `search-open-in-pane.spec.ts` failed it on Linux, 2026-12-23). A spec that wants
+an index-served search scopes it to `left/` after `ensureLocalIndexAnswers`, and calls `waitForFinishedResults`
+(`search-helpers.ts`) before "Show all in main window". ❌ Rows on screen don't mean the run is over.
 
 **Gotcha**: The clipboard is mocked, not real. **Why**: E2E builds compile with the `playwright-e2e` Cargo feature,
 which swaps the real `NSPasteboard` interop for an in-process mock store
