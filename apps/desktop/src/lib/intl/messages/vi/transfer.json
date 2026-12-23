@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: tệp nén không chứa dữ liệu bổ sung của ứng dụng khác (luồng dữ liệu thay thế) hoặc các thuộc tính khác của {count, plural, other {mục đó}}.} other {{countText} {count, plural, other {mục}} vẫn ở lại trong {scope, select, manyFolders {{folderName} và các thư mục nguồn khác} other {{folderName}}}: tệp nén không chứa thẻ hoặc các thuộc tính khác của {count, plural, other {mục đó}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr chưa xác nhận được các bản sao đã được ghi đầy đủ vào {volumeName}. Nếu ổ đĩa đã bị rút ra hoặc đang trục trặc, hãy kiểm tra các bản sao trước khi dựa vào chúng.",
   "@transfer.durabilityUnconfirmed": {

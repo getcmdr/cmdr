@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "有 {countText} {count, plural, other {个项目}}仍留在 {scope, select, manyFolders {{folderName} 等源文件夹} other {{folderName}}} 中：压缩文件里没有保存这些项目的标签或其他属性。",
+  "transfer.notHeldByArchive": "{platform, select, windows {有 {countText} {count, plural, other {个项目}}仍留在 {scope, select, manyFolders {{folderName} 等源文件夹} other {{folderName}}} 中：压缩文件里没有保存这些项目上其他 App 的额外数据（备用数据流）或其他属性。} other {有 {countText} {count, plural, other {个项目}}仍留在 {scope, select, manyFolders {{folderName} 等源文件夹} other {{folderName}}} 中：压缩文件里没有保存这些项目的标签或其他属性。}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr 无法确认拷贝的文件是否已完整写入 {volumeName}。如果驱动器被拔下过或者正在出故障，请先检查这些文件，再放心使用。",
   "@transfer.durabilityUnconfirmed": {

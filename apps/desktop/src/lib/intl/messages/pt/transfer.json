@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o arquivo compactado não guarda {count, plural, one {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos do item} many {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos dos itens} other {os dados extras de outros apps (fluxos de dados alternativos) nem outros atributos dos itens}}.} other {{count, plural, one {{countText} item continua} many {{countText} itens continuam} other {{countText} itens continuam}} em {scope, select, manyFolders {{folderName} e em outras pastas de origem} other {{folderName}}}: o arquivo compactado não guarda {count, plural, one {as etiquetas nem outros atributos do item} many {as etiquetas nem outros atributos dos itens} other {as etiquetas nem outros atributos dos itens}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "O Cmdr não conseguiu confirmar que as cópias foram totalmente gravadas no disco {volumeName}. Se o disco foi desconectado ou está com problemas, confira as cópias antes de contar com elas.",
   "@transfer.durabilityUnconfirmed": {

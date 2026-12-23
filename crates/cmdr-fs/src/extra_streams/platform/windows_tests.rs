@@ -1,7 +1,9 @@
 //! The real listing, on NTFS.
 
 use super::super::super::volume_keeps_extra_streams;
-use super::{holds_extra_stream, holds_extra_stream_at, open_item_itself, open_where_it_leads};
+use super::{
+    holds_extra_stream, holds_extra_stream_at, open_item_itself, open_where_it_leads, try_holds_extra_stream_at,
+};
 use crate::testing::TestDir;
 
 fn write_stream(item: &std::path::Path, name: &str, bytes: &[u8]) {
@@ -29,6 +31,30 @@ fn a_named_stream_shows_on_a_file_and_on_a_folder() {
     write_stream(&folder, "tags", b"red");
     assert!(holds_extra_stream_at(&folder));
     assert!(!holds_extra_stream_at(&dir.join("missing")));
+}
+
+/// What a permanent delete asks: the same answers, and an error where the lenient form says "none".
+#[test]
+fn a_delete_hears_an_error_where_a_note_hears_none() {
+    let dir = TestDir::new("extra_streams_strict");
+    let file = dir.join("ads.txt");
+    std::fs::write(&file, "its own bytes").unwrap();
+    write_stream(&file, "Zone.Identifier", b"[ZoneTransfer]\r\nZoneId=3\r\n");
+    assert!(
+        !try_holds_extra_stream_at(&file).unwrap(),
+        "the download mark doesn't count"
+    );
+    write_stream(&file, "extra", b"");
+    assert!(try_holds_extra_stream_at(&file).unwrap());
+
+    let folder = dir.join("folder");
+    std::fs::create_dir(&folder).unwrap();
+    assert!(!try_holds_extra_stream_at(&folder).unwrap(), "a folder with no stream");
+    write_stream(&folder, "tags", b"red");
+    assert!(try_holds_extra_stream_at(&folder).unwrap());
+
+    assert!(!holds_extra_stream_at(&dir.join("missing")));
+    assert!(try_holds_extra_stream_at(&dir.join("missing")).is_err());
 }
 
 /// More streams than the first buffer lists.

@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses données supplémentaires d’autres apps (flux de données alternatifs) ni ses autres attributs} many {ni leurs données supplémentaires d’autres apps (flux de données alternatifs) ni leurs autres attributs} other {ni leurs données supplémentaires d’autres apps (flux de données alternatifs) ni leurs autres attributs}}.} other {{countText} {count, plural, one {élément reste} many {éléments restent} other {éléments restent}} dans {scope, select, manyFolders {{folderName} et d’autres dossiers source} other {{folderName}}} : l’archive ne contient {count, plural, one {ni ses tags ni ses autres attributs} many {ni leurs tags ni leurs autres attributs} other {ni leurs tags ni leurs autres attributs}}.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr n’a pas pu confirmer que les copies soient entièrement écrites sur {volumeName}. Si le disque a été débranché ou est défaillant, vérifiez les copies avant de vous y fier.",
   "@transfer.durabilityUnconfirmed": {

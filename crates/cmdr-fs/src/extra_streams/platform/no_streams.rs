@@ -16,6 +16,16 @@ pub fn holds_extra_stream_at(_path: &Path) -> bool {
     false
 }
 
+/// No item holds one here, so there's nothing to fail at.
+///
+/// # Errors
+///
+/// Never here.
+#[inline]
+pub fn try_holds_extra_stream_at(_path: &Path) -> std::io::Result<bool> {
+    Ok(false)
+}
+
 /// No volume keeps them here.
 pub fn volume_of_open_keeps_extra_streams(_file: &File) -> Option<bool> {
     None

@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：封存檔裡沒有保存這些項目的標籤或其他屬性。",
+  "transfer.notHeldByArchive": "{platform, select, windows {有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：封存檔裡沒有保存這些項目上其他 App 的額外資料（替代資料流）或其他屬性。} other {有 {countText} {count, plural, other {個項目}}仍留在 {scope, select, manyFolders {{folderName} 等來源資料夾} other {{folderName}}} 中：封存檔裡沒有保存這些項目的標籤或其他屬性。}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr 無法確認副本已完整寫入 {volumeName}。如果磁碟機曾被拔掉，或可能快壞了，請先檢查這些副本，確認沒問題再使用。",
   "@transfer.durabilityUnconfirmed": {

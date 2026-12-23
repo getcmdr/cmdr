@@ -154,3 +154,21 @@ fn the_store_drops_its_oldest_records_when_they_get_big_and_always_keeps_the_new
     store.release("third");
     assert!(store.of("third").is_none());
 }
+
+/// The delete is permanent, so an item whose data streams couldn't be listed is never taken to have
+/// none.
+#[test]
+fn an_item_that_could_not_list_its_streams_is_not_held() {
+    assert!(holds_no_extra_stream(Ok(false)));
+    assert!(!holds_no_extra_stream(Ok(true)));
+    let refused = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+    assert!(!holds_no_extra_stream(Err(refused)));
+}
+
+/// The same, all the way from the disk: nothing opens there, so nothing can say.
+#[cfg(target_os = "windows")] // Only NTFS has streams to ask about.
+#[test]
+fn an_archive_never_vouches_for_an_item_windows_cannot_open() {
+    let dir = cmdr_fs::testing::TestDir::new("packed_unreadable");
+    assert!(!archive_holds(&dir.join("missing.txt"), UserFlags::NONE, None));
+}

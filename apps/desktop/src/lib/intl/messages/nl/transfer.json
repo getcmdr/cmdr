@@ -75,9 +75,9 @@
   "@transfer.unprovenDuringMove": {
     "sourceHash": "192fa4f"
   },
-  "transfer.notHeldByArchive": "{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.",
+  "transfer.notHeldByArchive": "{platform, select, windows {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van het onderdeel} other {de extra gegevens van andere apps (alternatieve gegevensstromen) of andere kenmerken van de onderdelen}} niet.} other {{countText} {count, plural, one {onderdeel} other {onderdelen}} {count, plural, one {blijft} other {blijven}} in {scope, select, manyFolders {{folderName} en andere bronmappen} other {{folderName}}} staan: het archief bevat {count, plural, one {de tags of andere kenmerken van het onderdeel} other {de tags of andere kenmerken van de onderdelen}} niet.}}",
   "@transfer.notHeldByArchive": {
-    "sourceHash": "14b75bd"
+    "sourceHash": "3aaca35"
   },
   "transfer.durabilityUnconfirmed": "Cmdr kon niet bevestigen dat de kopieën volledig naar {volumeName} zijn geschreven. Als de schijf werd losgekoppeld of defect raakt, controleer de kopieën dan voordat je erop vertrouwt.",
   "@transfer.durabilityUnconfirmed": {

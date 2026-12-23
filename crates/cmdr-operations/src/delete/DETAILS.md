@@ -317,7 +317,11 @@ sidecar's 16 MiB. A kept folder's other files still go. Pinned by `packed_attrib
   folder copied off one, keeps the tags there, and the kernel never shows them as the item's own.
 - **A 7z made on a FAT or exFAT stick** holds the tags as the `._name` file it packed, and the item still stays: its
   xattrs read the same as on any disk, and this only keeps more.
-- **Windows' alternate data streams** aren't seen (#1375), so nothing there keeps a file for one.
+- **Windows' alternate data streams** keep an item (#2320): no archive has a place for one, so there's nothing to
+  compare. `archive_holds` asks `cmdr_fs::extra_streams::try_holds_extra_stream_at`, ❗ the strict form, where an item
+  whose streams couldn't be listed is an error and stays; a FAT or exFAT disk has none, so nothing there stays for one.
+  `Zone.Identifier` never counts. Pinned on the Windows lane by `packed_attributes_tests.rs`. Files on a share Cmdr
+  reads itself have their streams listed as attributes, so the server half covers them.
 
 **A folder goes only once a fresh listing shows nothing left in it**, because a WebDAV server deletes a folder with
 whatever it holds. OS junk the compress left out goes with its folder, as in a move.
@@ -332,8 +336,8 @@ be missed for as long as an ask's answers are used (above).
 **The history counts what went** (`finalize_op_counting`), ❌ never the plan: a finished operation is summed up by its
 item count, and "Deleted 3 items" over a file that stayed is a lie.
 
-What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` and `notHeldCount` are this delete's
-alone). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
+What stayed goes out on the completion's `appearedDuringMove` (`unprovenCount` is this delete's alone, `notHeldCount`
+also a move into a zip's). Pinned by `packed_sweep_tests.rs` and `../packed_originals_tests.rs`.
 
 ## An item that's already gone is done (`already_gone.rs`)
 
