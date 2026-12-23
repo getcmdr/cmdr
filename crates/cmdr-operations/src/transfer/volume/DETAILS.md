@@ -1418,14 +1418,18 @@ is done; a `NotFound` on the first run keeps its meaning (`SourceNotRemoved`). A
 a refusal, reported at once. Pinned by `move_outage_tests.rs` (a folder's drop with a save over a carried file during
 the outage, a swallowed delete, a top-level file saved over during the outage, and a live share's refusal).
 
-**A Cancel stops the sweep at its next delete request, however deep** (#2277, `source_sweep.rs::Sweep::halts`; both
-callers, this move's held sweeps and an into-zip move's). A request is one file, or `Volume::delete_batch_size` of them
-on an object store. The sweep answers `Swept::Stopped`; what's left stays, its folders and their locks included. The
-held source stays in the queue, so `originals_still_in_place` counts it (top-level items, plus swept ones something had
-to stay in), and the history gets what went (`held_sweeps.rs::journal_what_went`, `crates/cmdr-operation-log/DETAILS.md`
-§ "What a volume leaf's snapshot carries"). A sweep a refusal ends partway journals the same. `Removals` notes each file
-BEFORE its request: a delete whose answer was lost may have happened, and a row too many is skipped by the undo's own
-check, while a row too few loses a file from it.
+**A Cancel stops the sweep at its next request that removes a file, however deep** (#2277,
+`source_sweep.rs::Sweep::halts`; both callers, this move's held sweeps and an into-zip move's). A request is one file,
+or `Volume::delete_batch_size` of them on an object store; one already sent finishes, and its answer decides what the
+count and the history say. **A folder that request emptied still goes**, and its parents with it if they're empty too:
+nobody's data is in them, and an object store has no such folder left, so stopping short of it counted an original that
+wasn't there. The sweep answers `Swept::Stopped`; what's left stays, its folders and their locks included. The held
+source stays in the queue, so `originals_still_in_place` speaks (`../DETAILS.md` § "A stop in the source sweep says
+where the files are"), and the history gets what went (`held_sweeps.rs::journal_what_went`,
+`crates/cmdr-operation-log/DETAILS.md` § "What a volume leaf's snapshot carries"). A sweep that a refusal, or a source
+drive that left, ends partway journals the same. `Removals` notes each file BEFORE its request: a delete whose answer
+was lost may have happened, and a row too many is skipped by the undo's own check, while a row too few loses a file from
+it.
 
 **A Pause ends the run too, and the Resume sweeps again from the top**, ❌ never a park between a listing and its
 deletes: the stamps would be as old as the pause, and a file saved over meanwhile would go. Pinned by

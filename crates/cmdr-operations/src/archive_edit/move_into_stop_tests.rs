@@ -235,7 +235,7 @@ async fn a_cancel_between_two_originals_keeps_the_rest() {
         run.settle().await;
 
         assert_eq!(
-            run.source.requests(),
+            run.source.removed().len(),
             1,
             "{kind:?}: the first went, and nothing after it"
         );
@@ -267,17 +267,46 @@ async fn a_cancel_deep_inside_a_folder_stops_right_there() {
             run.settle().await;
 
             let what = format!("{kind:?}, after removal {nth}");
-            assert_eq!(run.source.requests(), nth, "{what}: nothing goes after the cancel");
+            assert_eq!(
+                run.source.files_removed_after(nth),
+                Vec::<String>::new(),
+                "{what}: no file goes after the cancel"
+            );
             run.assert_the_zip_is_whole(&what);
             if !run.source.exists(&crate::testing::under_root(&*run.source, "d")).await {
                 // The last original went before the cancel: the move is done, and says so.
                 assert_eq!(run.events().complete.lock_ignore_poison().len(), 1, "{what}");
                 assert!(run.events().cancelled.lock_ignore_poison().is_empty(), "{what}");
-                assert!(nth > 5, "{what}: the folder took several removals");
+                assert_eq!(run.still_there().await, Vec::<&str>::new(), "{what}");
+                assert!(nth >= 5, "{what}: the folder took several removals");
                 break;
             }
             run.assert_cancelled_with(1, &what);
         }
+    }
+}
+
+/// Removing the originals is a stage of its own, over the picked items: the rewrite left the bar
+/// full, and this is still ahead.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn removing_the_originals_is_a_stage_of_its_own() {
+    for kind in EVERY_SOURCE {
+        let run = Move::of(kind).await;
+        run.start().await;
+        run.settle().await;
+
+        let progress = run.events().progress.lock_ignore_poison();
+        let told: Vec<_> = progress
+            .iter()
+            .skip_while(|event| event.phase != WriteOperationPhase::Deleting)
+            .map(|event| {
+                assert_eq!(event.phase, WriteOperationPhase::Deleting, "{kind:?}: the last stage");
+                assert_eq!(event.operation_type, WriteOperationType::ArchiveEdit, "{kind:?}");
+                (event.files_done, event.files_total)
+            })
+            .collect();
+        assert_eq!(told.first(), Some(&(0, 3)), "{kind:?}: it opens at zero");
+        assert_eq!(told.last(), Some(&(3, 3)), "{kind:?}: and ends full");
     }
 }
 
@@ -330,8 +359,8 @@ async fn a_pause_holds_the_removal_and_rechecks_after_it() {
         run.start().await;
 
         wait_until_async(WAIT, "the third removal", || run.source.requests() >= 3).await;
-        let held = park_holds_at(|| run.source.requests() as u64, "a paused removal goes nowhere").await;
-        assert_eq!(held, 3, "{kind:?}");
+        park_holds_at(|| run.source.requests() as u64, "a paused removal goes nowhere").await;
+        assert_eq!(run.source.files_removed_after(3), Vec::<String>::new(), "{kind:?}");
         let newcomer = crate::testing::under_root(&*run.source, "d/new.txt");
         run.source
             .create_file(&newcomer, b"made while it was paused")

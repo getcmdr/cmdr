@@ -17,6 +17,7 @@ use super::super::manager::{ManagedTaskGuard, OperationDescriptor, OperationSumm
 use super::super::scratch_dir::ScratchDir;
 use super::super::state::{WriteOperationState, WriteSettledGuard};
 use super::super::transfer::left_in_source::LeftInSource;
+use super::super::transfer::originals_progress::OriginalsProgress;
 use super::super::transfer::volume::pull_path_to_local;
 use super::super::transfer::volume::{
     CarriedSource, Removals, Swept, failed_path_text, label_of, leftover_folder_name, source_not_removed, stamp_source,
@@ -225,6 +226,8 @@ impl MaterializedSources {
     /// `landed_in` is the archive the copies went into.
     async fn delete_originals(
         &self,
+        events: &dyn OperationEventSink,
+        operation: (&str, WriteOperationType),
         state: &Arc<WriteOperationState>,
         landed_in: &AppPath,
     ) -> Result<OriginalsAfter, WriteOperationError> {
@@ -232,6 +235,8 @@ impl MaterializedSources {
         let nothing_skipped = HashSet::new();
         // The originals already gone through that still stand, for something in them had to stay.
         let mut spared = 0;
+        // A stage of its own: the rewrite left the bar full, and all of this is still ahead.
+        let mut progress = OriginalsProgress::open(events, state, operation, 0, self.carried.len());
         for (done, (path, carried)) in self.carried.iter().enumerate() {
             let swept = sweep_carried_source(
                 state,
@@ -268,7 +273,9 @@ impl MaterializedSources {
                 kept.appeared,
                 kept.changed,
             );
+            progress.tick(done + 1, || label_of(path));
         }
+        progress.close(self.carried.len());
         Ok(OriginalsAfter::Removed(left))
     }
 }
@@ -607,7 +614,7 @@ impl crate::Operations {
 
                     let left = if should_delete_sources {
                         materialized
-                            .delete_originals(&state, &archive_path)
+                            .delete_originals(events.as_ref(), (op_id.as_str(), operation_type), &state, &archive_path)
                             .await
                             .map_err(EditError::Op)?
                     } else {

@@ -84,6 +84,7 @@ impl UnsettledSource {
                 None,
                 &crate::journal_landed::LandedReadBack::default(),
                 self.created.any_overwrote(),
+                &self.created.take_landed_from(),
             );
         }
         ctx.cells.copied_paths.lock_ignore_poison().extend(files);
@@ -97,7 +98,7 @@ impl Settlements {
         match joined {
             Ok((id, Ok(CopyTaskEnd::Landed(success)))) => {
                 self.settle(id);
-                self.record_success(ctx, success);
+                self.record_success(ctx, *success);
             }
             // A source left out whole (`CopyTaskEnd::Skipped`): counted like a
             // conflict Skip, and nothing of it is in
@@ -140,6 +141,7 @@ impl Settlements {
             overwrote,
             created_files,
             created_dirs: task_created_dirs,
+            landed_from,
             landed,
             source_path: done_source,
             skipped_count: task_skipped_count,
@@ -192,6 +194,7 @@ impl Settlements {
                 source_modified,
                 &landed,
                 overwrote,
+                &landed_from,
             );
         }
         // For a DIRECTORY source, record the individual files and the
@@ -230,6 +233,7 @@ impl Settlements {
             overwrote,
             created_files,
             created_dirs: task_created_dirs,
+            landed_from,
         } = failure;
         // A cancel decided nothing about the source, so it gets no verdict.
         if !matches!(reported.error, VolumeError::Cancelled(_)) {
@@ -269,6 +273,7 @@ impl Settlements {
                     None,
                     &crate::journal_landed::LandedReadBack::default(),
                     overwrote,
+                    &landed_from,
                 );
             }
             ctx.cells.copied_paths.lock_ignore_poison().extend(created_files);

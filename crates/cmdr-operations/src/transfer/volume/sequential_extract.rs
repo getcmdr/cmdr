@@ -293,6 +293,7 @@ pub(super) async fn land_members(
         if planned.replaces.overwrites() {
             created.record_overwrite();
         }
+        created.record_landing(member_path, &planned.dest_path);
         created.record_file(
             planned.dest_path,
             PipedFile {

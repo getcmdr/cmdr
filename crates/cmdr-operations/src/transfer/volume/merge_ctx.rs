@@ -7,13 +7,14 @@
 //! bytes: these types are what `merge.rs`, both copy drivers, both moves,
 //! `naming.rs`, and `sequential_extract.rs` import.
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use super::super::super::conflict::ApplyToAll;
 use super::super::super::event_sinks::OperationEventSink;
+use super::super::super::journal::{LandedFrom, TransferRoots};
 use super::super::super::ledger::WrittenFile;
 use super::super::super::locked_sources::LockedPlan;
 use super::super::super::state::WriteOperationState;
@@ -211,6 +212,10 @@ pub(super) struct CreatedPaths {
     // When a top-level FILE source was last modified, for its journal row. `files` lists
     // no top-level file (the caller owns that path's bookkeeping), so its date rides here.
     source_modified: Mutex<Option<u64>>,
+    // The folder walk in progress, by its two ends, and the originals of the files that
+    // landed under another name in it (`journal::LandedFrom`).
+    walk: Mutex<Option<(AppPathBuf, Namer, AppPathBuf)>>,
+    landed_from: Mutex<LandedFrom>,
 }
 
 impl CreatedPaths {
@@ -242,14 +247,27 @@ impl CreatedPaths {
         }
     }
 
-    /// Notes where a carried source file landed, for the history of a move whose
-    /// landing took another name. A no-op on a copy.
-    pub(super) fn record_carried_landing(&self, file: &AppPath, at: &AppPath) {
-        if let Some(ledger) = &self.source_ledger {
-            ledger
-                .lock_ignore_poison()
-                .record_landing(file.to_owned(), at.to_owned());
+    /// Notes the folder walk these paths come from: `source`, landing at `dest`.
+    pub(super) fn record_walk(&self, source: &AppPath, source_namer: Namer, dest: &AppPath) {
+        *self.walk.lock_ignore_poison() = Some((source.to_owned(), source_namer, dest.to_owned()));
+    }
+
+    /// Notes which original landed at `at`, for the history: the names can differ. Only inside a
+    /// walked folder; a picked file's own row has both ends already.
+    pub(super) fn record_landing(&self, original: &AppPath, at: &AppPath) {
+        if let Some((source, source_namer, dest)) = &*self.walk.lock_ignore_poison() {
+            let roots = TransferRoots {
+                source,
+                source_namer: *source_namer,
+                dest,
+            };
+            self.landed_from.lock_ignore_poison().note(roots, at, original);
         }
+    }
+
+    /// The originals [`Self::record_landing`] noted, handed over whole.
+    pub(super) fn take_landed_from(&self) -> LandedFrom {
+        std::mem::take(&mut *self.landed_from.lock_ignore_poison())
     }
 
     /// Takes back a carried source file that never landed (a refused name the

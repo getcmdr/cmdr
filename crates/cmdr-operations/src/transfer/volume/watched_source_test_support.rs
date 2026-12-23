@@ -7,7 +7,7 @@ use std::num::NonZeroUsize;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::FileEntry;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
@@ -27,6 +27,14 @@ pub(crate) enum Moment {
     },
 }
 
+/// One request that removed something.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Removal {
+    paths: Vec<String>,
+    /// It removed an emptied folder, so nobody's data.
+    folder: bool,
+}
+
 type Watcher = Box<dyn Fn(Moment) + Send + Sync>;
 
 /// A volume whose removals and reads a test watches (module doc).
@@ -34,13 +42,14 @@ pub(crate) struct WatchedSource {
     inner: Arc<dyn Volume>,
     batch: Option<NonZeroUsize>,
     /// What each removal took, in order: one entry per request.
-    removals: Mutex<Vec<Vec<String>>>,
+    removals: Mutex<Vec<Removal>>,
     watcher: Mutex<Option<Watcher>>,
 }
 
 impl WatchedSource {
-    /// Watches `inner`, removing up to `batch` files in one request, as an object store does, or
-    /// one at a time with none.
+    /// Watches `inner`, removing up to `batch` files in one request, or one at a time with none.
+    /// With a batch it's an object store all the way: a folder there is only its objects, so it's
+    /// gone with the last of them.
     pub(crate) fn batching(inner: Arc<dyn Volume>, batch: Option<usize>) -> Arc<Self> {
         Arc::new(Self {
             inner,
@@ -62,7 +71,16 @@ impl WatchedSource {
 
     /// Everything removed so far, in order.
     pub(crate) fn removed(&self) -> Vec<String> {
-        self.removals.lock_ignore_poison().concat()
+        let removals = self.removals.lock_ignore_poison();
+        removals.iter().flat_map(|removal| removal.paths.clone()).collect()
+    }
+
+    /// The files that went after the `nth` request that removed something: none, once a Cancel
+    /// came with it. Emptied folders still go, which no list of files names.
+    pub(crate) fn files_removed_after(&self, nth: usize) -> Vec<String> {
+        let removals = self.removals.lock_ignore_poison();
+        let late = removals.iter().skip(nth).filter(|removal| !removal.folder);
+        late.flat_map(|removal| removal.paths.clone()).collect()
     }
 
     /// How many requests removed something.
@@ -76,10 +94,10 @@ impl WatchedSource {
         }
     }
 
-    fn note_removed(&self, paths: Vec<String>) {
+    fn note_removed(&self, paths: Vec<String>, folder: bool) {
         let nth = {
             let mut removals = self.removals.lock_ignore_poison();
-            removals.push(paths);
+            removals.push(Removal { paths, folder });
             removals.len()
         };
         self.tell(Moment::Removed { nth });
@@ -113,7 +131,7 @@ super::forward_volume_methods!(impl Volume for WatchedSource, inner => every_oth
     fn delete<'a>(&'a self, path: &'a AppPath) -> Answer<'a, ()> {
         Box::pin(async move {
             self.inner.delete(path).await?;
-            self.note_removed(vec![path.wire().into_owned()]);
+            self.note_removed(vec![path.wire().into_owned()], false);
             Ok(())
         })
     }
@@ -125,7 +143,7 @@ super::forward_volume_methods!(impl Volume for WatchedSource, inner => every_oth
     ) -> Answer<'a, ()> {
         Box::pin(async move {
             self.inner.delete_directory(path, cancel).await?;
-            self.note_removed(vec![path.wire().into_owned()]);
+            self.note_removed(vec![path.wire().into_owned()], true);
             Ok(())
         })
     }
@@ -136,16 +154,28 @@ super::forward_volume_methods!(impl Volume for WatchedSource, inner => every_oth
     ) -> Pin<Box<dyn Future<Output = Vec<Result<(), VolumeError>>> + Send + 'a>> {
         Box::pin(async move {
             let Some(batch) = self.batch else {
-                // The trait's own default: one `delete` at a time.
+                // The trait's own default: one `delete` at a time, a missing file deleted.
                 let mut answers = Vec::new();
                 for path in paths {
-                    answers.push(self.delete(path).await);
+                    answers.push(match self.delete(path).await {
+                        Err(VolumeError::NotFound(_)) => Ok(()),
+                        answer => answer,
+                    });
                 }
                 return answers;
             };
             assert!(paths.len() <= batch.get(), "a request never holds more than a batch");
             let answers = self.inner.delete_files(paths).await;
-            self.note_removed(paths.iter().map(|path| path.wire().into_owned()).collect());
+            for path in paths {
+                // Empty-only, so the first folder still holding something ends it.
+                let mut folder = path.parent().filter(|folder| folder.parent().is_some());
+                while let Some(emptied) = folder
+                    && self.inner.delete_directory(emptied, None).await.is_ok()
+                {
+                    folder = emptied.parent().filter(|folder| folder.parent().is_some());
+                }
+            }
+            self.note_removed(paths.iter().map(|path| path.wire().into_owned()).collect(), false);
             answers
         })
     }

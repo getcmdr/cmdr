@@ -485,6 +485,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         None,
                                         &landed,
                                         source_overwrote,
+                                        &created.take_landed_from(),
                                     );
                                 }
                                 copied_paths.lock_ignore_poison().extend(files);
@@ -512,6 +513,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         created.source_modified(),
                                         &landed,
                                         source_overwrote,
+                                        &created.take_landed_from(),
                                     );
                                 }
                                 copied_paths
@@ -602,6 +604,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                         // a stop never waits on the share.
                                         &crate::journal_landed::LandedReadBack::default(),
                                         created.any_overwrote(),
+                                        &created.take_landed_from(),
                                     );
                                 }
                                 copied_paths.lock_ignore_poison().extend(files);

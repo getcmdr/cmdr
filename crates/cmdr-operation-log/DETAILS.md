@@ -1487,9 +1487,11 @@ inverse the schema can't express today ("remove the copy while its original stay
 interrupted child IS a finished copy, journals from its failure arms. Pinned by
 `crates/cmdr-operations/src/transfer/volume/move_sweep_stop_tests.rs`.
 
-**A move's row names the original by its own name** (`journal.rs::record_volume_move_source`): a file that landed as
-`a (1).txt` beside a taken name came from `a.txt`, which the source ledger knows. Rebasing the landing's name onto the
-source folder, as a copy's row still does, sent an undo's file home under a name it never had.
+**A row names the original by its own name** (`crates/cmdr-operations/src/journal_landed_from.rs`): a file that landed
+as `a (1).txt` beside a taken name came from `a.txt`. Rebasing the landing's name onto the source folder sent a move's
+undo home under a name the file never had, and made a copy's undo look for an original that isn't there and keep the
+copy. Only a landing its place doesn't explain is noted, so a big transfer keeps no second list of paths. Pinned by
+`crates/cmdr-operations/src/journal_capture_volume_tests.rs::a_copy_that_kept_both_names_goes_back_whole`.
 
 The `InMemoryVolume` fixtures are case- and normalization-sensitive, so they stand in for SFTP to Linux and S3; the
 case-insensitive side of the self-collision guard runs on the real macOS temp dir (`case_twin_tests.rs`), which returns

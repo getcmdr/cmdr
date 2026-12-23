@@ -193,7 +193,11 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
 
             let ended = run.cancelled_after(nth, ConflictResolution::Stop).await;
 
-            assert_eq!(run.source.requests(), nth, "{what}: nothing goes after the cancel");
+            assert_eq!(
+                run.source.files_removed_after(nth),
+                Vec::<String>::new(),
+                "{what}: no file goes after the cancel"
+            );
             assert_eq!(
                 MoveRun::files_on(&run.dest).await,
                 everything(),
@@ -207,9 +211,19 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
                 .collect();
             assert_eq!(run.journaled_files(), expected, "{what}: the history lists what moved");
 
+            let picked_left =
+                u32::from(run.memory.exists(&app_path_buf("/d")).await) + u32::from(left.contains_key("/loose.txt"));
+            assert_eq!(
+                ended.is_ok(),
+                picked_left == 0,
+                "{what}: a cancel that came with the last original leaves the move done"
+            );
             if ended.is_ok() {
                 assert!(left.is_empty(), "{what}: only a move that took everything is done");
-                break;
+                if run.source.requests() < nth {
+                    break;
+                }
+                continue;
             }
             assert!(
                 matches!(
@@ -221,12 +235,10 @@ async fn a_cancel_anywhere_in_the_sweep_stops_there_and_undoes() {
                 ),
                 "{what}"
             );
-            let folder_stands = run.memory.exists(&app_path_buf("/d")).await;
             {
                 let cancelled = run.events.cancelled.lock_ignore_poison();
                 assert_eq!(cancelled.len(), 1, "{what}");
                 // The picked folder is one item, however little of it is left.
-                let picked_left = u32::from(folder_stands) + u32::from(left.contains_key("/loose.txt"));
                 assert_eq!(
                     cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
                     Some(picked_left),

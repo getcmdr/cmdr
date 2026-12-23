@@ -279,3 +279,79 @@ async fn a_source_drive_that_left_is_not_reported_as_removed() {
         "the folder isn't reported moved"
     );
 }
+
+/// A source drive that left in the middle of a folder's sweep: what the sweep had removed by then is
+/// only at the destination, so the history lists it, and an undo can bring it home once the drive is
+/// back.
+#[tokio::test(flavor = "current_thread")]
+async fn what_went_before_the_source_drive_left_is_in_the_history() {
+    use super::super::watched_source::{Moment, WatchedSource};
+    use std::sync::atomic::{AtomicBool, Ordering};
+
+    let log = crate::testing::TestOperationLog::opened("vanished-mid-sweep");
+    let engine = TestOperations::journaling_into(&log);
+    let usb = tempfile::tempdir().expect("tempdir");
+    let folder = usb.path().join("photos");
+    std::fs::create_dir(&folder).unwrap();
+    for name in ["a.jpg", "b.jpg", "c.jpg"] {
+        std::fs::write(folder.join(name), b"photo").unwrap();
+    }
+    let source = WatchedSource::batching(local("Tëstusb", usb.path()), None);
+    let gone = Arc::new(AtomicBool::new(false));
+    {
+        let (gone, folder) = (Arc::clone(&gone), folder.clone());
+        source.watch(move |moment| {
+            if moment == (Moment::Removed { nth: 1 }) {
+                cmdr_fs::dir_read::remove_dir_all(&folder).unwrap();
+                gone.store(true, Ordering::SeqCst);
+            }
+        });
+    }
+    let root = usb.path().to_path_buf();
+    let _hook = test_hook::answer(move |path| (path == root).then(|| Some(!gone.load(Ordering::SeqCst))));
+    let state = state(&engine);
+    crate::journal::open_volume_op(
+        state.scope(),
+        &cmdr_operation_log::types::OperationId::from_wire("op-vanished"),
+        cmdr_operation_log::types::OpKind::Move,
+        cmdr_operation_log::types::Initiator::User,
+        "vol-source",
+        Some("vol-destination"),
+        1,
+    );
+
+    let ended = run_move(
+        &state,
+        &Arc::new(CollectorEventSink::new()),
+        Arc::clone(&source) as Arc<dyn Volume>,
+        &[PathBuf::from("/photos")],
+        phone(),
+    )
+    .await;
+
+    assert!(
+        matches!(
+            &ended,
+            Err(WriteFailure {
+                error: WriteOperationError::DeviceDisconnected { .. },
+                ..
+            })
+        ),
+        "{ended:?}"
+    );
+    crate::journal::finalize_op(
+        state.scope(),
+        cmdr_operation_log::types::OpKind::Move,
+        cmdr_operation_log::types::ExecutionStatus::Failed,
+    );
+    let conn = cmdr_operation_log::store::open_read_connection(log.db()).expect("read conn");
+    let detail = cmdr_operation_log::query::get_operation(&conn, "op-vanished", 100, 0)
+        .expect("read")
+        .expect("the move is in the history");
+    let listed: Vec<_> = detail.items.iter().map(|item| item.source_path.clone()).collect();
+    let removed = source.removed();
+    assert!(
+        listed.iter().any(|path| *path == removed[0]),
+        "{removed:?} went, and the history lists {listed:?}"
+    );
+}

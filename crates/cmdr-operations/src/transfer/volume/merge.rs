@@ -132,6 +132,7 @@ pub(super) async fn copy_directory_streaming(
 ) -> Result<u64, PathedVolumeError> {
     // ONE pool for this whole subtree, so a file at depth 5 shares the window
     // with a file at depth 1 instead of opening one of its own per level.
+    created.record_walk(source_path, source_volume.namer(), dest_path);
     let mut pool = LeafPool::new(
         merge.map_or_else(FileWindow::serial, |ctx| ctx.window.clone()),
         merge.and_then(|ctx| ctx.probe.clone()),

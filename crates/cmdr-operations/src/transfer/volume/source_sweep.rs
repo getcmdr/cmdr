@@ -24,10 +24,13 @@
 //! reason a share that drops under the sweep re-runs it whole once it's back
 //! ([`sweep_carried_source`]), ❌ never one delete blind.
 //!
-//! **A Cancel stops it at the next delete request**, however deep (#2277): every
-//! request asks first ([`Sweep::halts`]), and what's left stays, its folders
-//! included. A Pause unwinds to the same place and sweeps again from the top on
-//! the Resume, since what it had listed may be hours old by then.
+//! **A Cancel stops it at the next request that removes a file**, however deep
+//! (#2277): each one asks first ([`Sweep::halts`]), and what's left stays, its
+//! folders included. Only a folder the sweep had emptied by then still goes: it
+//! holds nobody's data, and left standing it would count as an original still in
+//! place, which on an object store is a folder that isn't there. A Pause unwinds
+//! to the same place and sweeps again from the top on the Resume, since what it
+//! had listed may be hours old by then.
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use std::collections::{HashMap, HashSet};
@@ -84,10 +87,6 @@ pub(crate) struct SourceLedger {
     /// a POSIX server's `a\b` as the file `b` in a folder `a`, and would vouch
     /// for that other file.
     files: HashMap<AppPathBuf, SourceStamp>,
-    /// Which carried file each landed file came from, landing first: its name
-    /// there can differ (a kept-both `a (1).txt`, a respelled one), and the
-    /// history has to name the original.
-    landed_from: HashMap<AppPathBuf, AppPathBuf>,
     walked_dirs: HashSet<AppPathBuf>,
     /// What the walk left out (`WriteOperationState::os_junk`): a folder that
     /// holds nothing else once its carried files are gone goes WITH them.
@@ -109,16 +108,6 @@ impl SourceLedger {
 
     pub(super) fn record_carried_file(&mut self, file: AppPathBuf, stamp: SourceStamp) {
         self.files.insert(file, stamp);
-    }
-
-    /// Notes that the carried `file` landed at `at`.
-    pub(super) fn record_landing(&mut self, file: AppPathBuf, at: AppPathBuf) {
-        self.landed_from.insert(at, file);
-    }
-
-    /// Which original each landed file came from, by where it landed.
-    pub(super) fn landed_from(&self) -> &HashMap<AppPathBuf, AppPathBuf> {
-        &self.landed_from
     }
 
     /// Takes back a file the walk recorded as carried but never landed.
@@ -160,7 +149,8 @@ pub(crate) enum Swept {
 ///
 /// ❗ Noted BEFORE each request and taken back only on a plain refusal or a
 /// listing that still shows the file. A delete whose answer was lost with the
-/// share may have happened, and missing it would leave the undo without that
+/// share may have happened, and a file someone else removed first has its only
+/// copy at the destination. Missing either would leave the undo without that
 /// file, while one listed here that never went is skipped by the undo's own check
 /// (its old place is taken).
 // DEFAULT-OK: no removals is a sweep that hasn't asked for any.
@@ -183,7 +173,10 @@ impl Removals {
 
     /// Reads the answer to a request for `file`.
     fn answered(&self, file: &AppPath, answer: &Result<(), VolumeError>) {
-        if answer.as_ref().is_err_and(|e| e.transport_fault().is_none()) {
+        let gone = |e: &VolumeError| {
+            e.transport_fault().is_some() || matches!(e, VolumeError::NotFound(_) | VolumeError::DeletePending(_))
+        };
+        if answer.as_ref().is_err_and(|e| !gone(e)) {
             self.still_there(file);
         }
     }
@@ -244,8 +237,9 @@ async fn sweep_moved_folder(
         dir_app: folder.to_owned(),
     });
     loop {
-        // Before a listing is taken, so a Pause here holds nothing that ages.
-        if sweep.halts() {
+        // Before a listing is taken, so a Pause here holds nothing that ages. ❌ Not on
+        // the way back up, where a folder may be empty by now (`Sweep::finish`).
+        if opening.is_some() && sweep.halts() {
             return Ok(SweepRun::Halted);
         }
         // `Ok(true)`: something stays under the folder that just ended, so the
@@ -322,7 +316,7 @@ struct SweepLevel {
 
 impl Sweep<'_> {
     /// Whether a Cancel or a Pause is waiting. ❗ Asked right before every request
-    /// that removes something, so nothing goes after a Cancel. ❌ Never park here:
+    /// that removes a file or a link, so none goes after a Cancel. ❌ Never park here:
     /// what the sweep has listed and compared would age while it's parked.
     fn halts(&self) -> bool {
         self.state.is_stopping_or_paused()
@@ -527,9 +521,9 @@ impl Sweep<'_> {
         if held {
             return Ok(true);
         }
-        if self.halts() {
-            return Err(Cut::Halted);
-        }
+        // Nothing asks about a Cancel here: the folder is empty, so all of it moved, and
+        // the count of what's still in place has to say so (the module doc).
+        //
         // ❗ As a folder, never `delete`: once such a folder's last file goes, a
         // plain delete finds only a file of its name, which the move never copied.
         match volume.delete_directory(&dir_app, None).await {

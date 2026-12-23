@@ -27,7 +27,11 @@ use cmdr_operation_log::types::{SearchCoverage, SearchCoverageReason};
 /// The rows of a volume copy or a cross-volume move, a source at a time.
 #[path = "journal_volume_transfer.rs"]
 mod volume_transfer;
-pub(super) use volume_transfer::{record_volume_move_source, record_volume_transfer_source};
+pub(super) use volume_transfer::record_volume_transfer_source;
+/// Which original each landed file came from.
+#[path = "journal_landed_from.rs"]
+mod landed_from;
+pub(super) use landed_from::{LandedFrom, TransferRoots};
 
 /// Record item rows for the scope's operation (buffered and batched by the journal).
 fn journal_record_items(scope: &OpScope, items: Vec<JournalItem>) {
@@ -586,14 +590,14 @@ pub(super) fn retract_source(scope: &OpScope, source: &Path, final_dest: &Path, 
 /// the first frame still reads `0` done there (#1433). It raises `items_done`, capped
 /// at the planned total.
 fn header_totals_from_status(scope: &OpScope, completed: usize) -> (Option<u64>, u64, u64) {
-    let status = scope
+    let totals = scope
         .journal()
-        .and_then(|journal| scope.status().snapshot(journal.op_id().as_str(), None));
-    match status {
-        Some(status) if status.files_total > 0 => (
-            Some(status.files_total as u64),
-            status.files_done.max(completed.min(status.files_total)) as u64,
-            status.bytes_total,
+        .and_then(|journal| scope.status().header_totals(journal.op_id().as_str()));
+    match totals {
+        Some(totals) if totals.files_total > 0 => (
+            Some(totals.files_total as u64),
+            totals.files_done.max(completed.min(totals.files_total)) as u64,
+            totals.bytes_total,
         ),
         _ => (None, completed as u64, 0),
     }

@@ -557,25 +557,26 @@ pub enum CancelRollbackOutcome {
 /// reversal ran here and none can: the bytes are across a filesystem boundary,
 /// so carrying them home would be a second full transfer the user never asked
 /// for. `NotRolledBack` says that truthfully and says all it can. What it can't
-/// say is that the move ALREADY LANDED — every source's copy is at the
-/// destination and durable, some originals are gone for good, and the ones
-/// counted here are duplicates of files that now live somewhere else. Without
+/// say is that some of the move ALREADY LANDED — what it moved is at the
+/// destination and durable, some originals are gone for good, and at least one
+/// counted here is a duplicate of files that now live somewhere else. Without
 /// this the readout stays silent on all of it, which is the one reading a user
 /// who pressed Rollback must not be left with.
 ///
 /// Set by the three moves that copy before they delete: the local cross-FS
 /// move's phase-4 source sweep (`transfer/move_op/cross_fs.rs`), once the whole
 /// copy is at the destination and durable, the cross-volume move
-/// (`transfer/volume/held_sweeps.rs`), for the landed sources whose originals
-/// were still there, and a move into a zip (`archive_edit/copy_into.rs`), once
+/// (`transfer/volume/held_sweeps.rs`), once it kept a landed original, which it
+/// can while it still copies, and a move into a zip (`archive_edit/copy_into.rs`), once
 /// the zip holds everything.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, specta::Type)]
 #[serde(rename_all = "camelCase")]
 pub struct OriginalsStillInPlace {
     /// Top-level items — the ones the user picked, files and folders alike, and
-    /// the same unit the sweep's own progress counts in. A folder the stop caught
+    /// the same unit the sweep's own progress counts in. Everything that isn't
+    /// gone, items the move never got to included. A folder the stop caught
     /// halfway counts as one: part of it is still in place. Never zero: the sweep
-    /// reads the intent at the top of each item, so a stop always leaves at
+    /// asks about a stop right before a file goes, so a stop always leaves at
     /// least the item it was about to take.
     pub count: u32,
 }

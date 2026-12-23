@@ -380,10 +380,23 @@ ledger, and a leaf-granular bar would re-count what Phase 2 already showed. A so
 sweep is as finished with it as with a deleted one, and leaving it out would strand the bar short of full. Bytes stay
 zero throughout, which is how the readout knows to drop its size bar instead of freezing it at whatever the copy left.
 The frontend titles the phase "Removing the originals..." rather than "Deleting"
-(`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Removing the originals"). Cross-VOLUME moves need none of
-this: `volume/move.rs` copies and deletes PER FILE, so its bar already covers the deletion. Same-FS moves have no Phase
-4 at all. Pinned by
-`move_progress_tests.rs::cross_fs_local_move_reports_the_source_deletion_instead_of_sitting_at_full`.
+(`apps/desktop/src/lib/file-operations/transfer/DETAILS.md` § "Removing the originals"). Same-FS moves have no Phase 4
+at all. Pinned by `move_progress_tests.rs::cross_fs_local_move_reports_the_source_deletion_instead_of_sitting_at_full`.
+
+**Every move that copies first ticks through `originals_progress.rs`**: this one, a move between two volumes, and a move
+into a zip. A move between volumes sweeps in batches while it still copies, and those stay under the copy's bar; the
+stage is its CLOSING sweep, over the sources that landed, opened only after the barrier that allows it
+(`volume/held_sweeps.rs::sweep_the_rest`). ❗ The stage's counts replace the transfer's in the status cache, so the
+cache keeps what the move had counted for its history row (`StatusCache::header_totals`), ❌ or the history says "1
+item, 0 bytes". Pinned by `volume/move_held_sweep_tests.rs::the_closing_sweep_is_a_stage_of_its_own`,
+`../archive_edit/move_into_stop_tests.rs::removing_the_originals_is_a_stage_of_its_own`, and
+`../status_cache_tests.rs::a_moves_history_totals_are_what_it_carried_not_what_it_removed`.
+
+**A Cancel stops the sweep at its next file** (`remove_landed`'s `stops`), inside a picked folder too, and a Pause parks
+there: a file is looked at only after that question, so a save during the pause keeps it. The folders come after the
+files and aren't asked about: they go only once they're empty, and an emptied one left standing would count as an
+original still in place. Pinned by
+`move_source_sweep_tests.rs::{a_cancel_inside_a_folder_stops_at_the_next_file, a_file_saved_while_the_sweep_waited_inside_its_folder_stays}`.
 
 **The cross-FS source sweep deletes a LEDGER, never a tree** (`move_op/source_sweep.rs`). Phase 2 records every source
 file it actually staged; Phase 4 removes exactly that list, then the scanned directories under each source, deepest
@@ -469,15 +482,17 @@ told nothing at all.
   carries that inference or is a lie. The field mirrors `staged_leftovers` exactly: independent of `outcome`, additive
   on the wire, and it obliges the readout to speak where `outcome` alone would stay quiet.
 - **What the count counts.** Top-level sources, the same unit as the sweep's own bar: the ones the loop never reached
-  PLUS the Skipped ones it walked past on purpose, both of which the user still has in the source folder. Never zero —
-  the intent is read at the top of each turn, so a stop always leaves at least the item it was about to take. The
-  already-deleted ones are deliberately absent: they aren't actionable (their content is whole at the destination), and
-  a second number would need its own wording for the stop-before-the-first-delete case.
+  PLUS the Skipped ones it walked past on purpose, both of which the user still has in the source folder. A move between
+  volumes can stop while it still copies, and counts the items it never got to as well: whatever isn't gone
+  (`volume/held_sweeps.rs::still_in_place`), once at least one landed original was kept. Never zero — a stop is asked
+  about right before a file goes, so it always leaves at least the item it was about to take. The already-deleted ones
+  are deliberately absent: they aren't actionable (their content is whole at the destination), and a second number would
+  need its own wording for the stop-before-the-first-delete case.
 - **What it reads as.** `fileOperations.cancelRollback.moveAlreadyLanded`, at `info` level, in the order what-happened →
-  why-that's-fine → the number: Cmdr stopped part-way through removing the originals (so the user reads that some are
-  gone, rather than inferring it from the count), everything it moved is already at the destination and stays there,
-  then how many originals are still in their old place. It claims nothing about an undo, because none is coming, and it
-  carries no hint of a warning, because nothing went wrong.
+  why-that's-fine → the number: Cmdr stopped before all the originals were gone (so the user reads that some may be,
+  rather than inferring it from the count, and nothing claims WHEN it stopped), everything it moved is at the
+  destination and stays there, then how many originals are still in their old place. It claims nothing about an undo,
+  because none is coming, and it carries no hint of a warning, because nothing went wrong.
 - **`cross_fs.rs` has no post-loop intent check**, unlike `copy/mod.rs`'s `PostLoopIntent`. A Rollback pressed after the
   Phase-2 copy loop drains does NOT stop the operation there: Phase 3 renames the whole tree into place and the flush
   runs regardless, and the sweep's first `is_cancelled` is what catches the click. The report stays honest either way
@@ -1404,8 +1419,9 @@ ETA's barrier time (`durable/tests.rs::time_spent_leaves_the_passs_file_syncs_ou
   - A sweep that refuses one original stops there with `SourceNotRemoved` for that item; the rest of its batch stays.
   - A cancel (before or during a batch) sweeps nothing more: every held source stays in both places, its last
     `source_item_done` the copy's `source_removed: false`, and `write-cancelled` counts them in
-    `originals_still_in_place`. One inside a source's own sweep stops at its next delete request (`volume/DETAILS.md`).
-    ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means stop).
+    `originals_still_in_place`, with every other picked item that isn't gone. One inside a source's own sweep stops at
+    its next file (`volume/DETAILS.md`). ❌ A cancel never runs a barrier or a delete it didn't have to (a stop means
+    stop).
   - A loop that FAILS on something else (a full destination, one unreadable file) still runs the closing barrier and
     sweeps the held batch, best effort: those copies had nothing to do with the failure, and leaving them in both places
     would undo a move that worked. The loop's own error stays the one reported; a barrier or sweep that refuses there is

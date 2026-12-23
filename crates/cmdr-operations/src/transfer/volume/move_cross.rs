@@ -680,6 +680,7 @@ pub async fn move_volumes_with_progress(
                         verdict,
                         created_files: std::mem::take(&mut *created.files.lock_ignore_poison()),
                         created_dirs: std::mem::take(&mut *created.dirs.lock_ignore_poison()),
+                        landed_from: created.take_landed_from(),
                         bytes,
                         source_modified: created.source_modified(),
                         overwrote: source_overwrote,
@@ -717,14 +718,14 @@ pub async fn move_volumes_with_progress(
     // retried, so what it reports stays true.
     match &outcome.intent {
         PostLoopIntent::Completed => {
-            if let Err(e) = held_sweeps.sweep_held().await {
+            if let Err(e) = held_sweeps.sweep_the_rest().await {
                 outcome.intent = PostLoopIntent::stopped_by(e);
             }
         }
         PostLoopIntent::Cancelled | PostLoopIntent::Failed(WriteOperationError::SourceNotRemoved { .. }) => {}
         PostLoopIntent::Failed(_) => {
             // The refusal itself is logged where it happened, path and all.
-            if held_sweeps.sweep_held().await.is_err() {
+            if held_sweeps.sweep_the_rest().await.is_err() {
                 log::warn!(
                     target: "move",
                     "move_between_volumes: {} landed sources stay in both places after the move failed",
@@ -809,8 +810,7 @@ pub async fn move_volumes_with_progress(
             let mut rollback = CancelRollback::none()
                 .with_staged_leftovers(staged_leftovers)
                 .with_recovered(recovered);
-            let still_in_place = held_sweeps.still_in_place();
-            if still_in_place > 0 {
+            if let Some(still_in_place) = held_sweeps.still_in_place(source_paths.len()) {
                 rollback = rollback.with_originals_still_in_place(u32::try_from(still_in_place).unwrap_or(u32::MAX));
             }
             events.emit_cancelled(WriteCancelledEvent {
