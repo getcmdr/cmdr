@@ -18,7 +18,7 @@ use std::time::Duration;
 
 use cmdr_fs::app_path::AppPathBuf;
 use cmdr_fs::apple_double::SidecarRule;
-use cmdr_fs::listed_once::{ListedOnce, is_listed};
+use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 
@@ -373,11 +373,7 @@ impl<E> Walk<'_, '_, E> {
             Ok(stat) => stat,
             // Its folder lists it and no lookup finds it, which no picked item is
             // (`twin_names.rs`): left where it is, ❌ never the end of the walk.
-            Err(e)
-                if e.kind() == std::io::ErrorKind::NotFound
-                    && path.parent() != Some(self.source_root)
-                    && is_listed(path) =>
-            {
+            Err(e) if path.parent() != Some(self.source_root) && is_out_of_reach(path, &e) => {
                 (ctx.on_out_of_reach)(path);
                 return Ok(None);
             }
@@ -464,7 +460,8 @@ impl<E> Walk<'_, '_, E> {
                     cached.retain(|entry| {
                         let repeats = cached_native_name(&entry.name.wire()).is_ok_and(|name| {
                             let repeats = rows.repeats(&name);
-                            if repeats {
+                            // A sidecar goes with its owner, so it's no item of its own.
+                            if repeats && !is_left_out(ctx, path, device, &name, is_folder(entry)) {
                                 // allowed-std-join: a local walk's native folder and the native name its cached row spells
                                 (ctx.on_out_of_reach)(&path.join(&name));
                             }
@@ -522,13 +519,7 @@ impl<E> Walk<'_, '_, E> {
                     (ctx.park_while_paused)();
                     let native_name =
                         cached_native_name(&entry.name.wire()).map_err(|e| (ctx.on_io_error)(&dir.path, e))?;
-                    if is_left_out(
-                        ctx,
-                        &dir.path,
-                        dir.device,
-                        &native_name,
-                        entry.is_directory && !entry.is_symlink,
-                    ) {
+                    if is_left_out(ctx, &dir.path, dir.device, &native_name, is_folder(&entry)) {
                         continue;
                     }
                     // allowed-std-join: a local walk's native folder and the native name its cached row spells
@@ -536,7 +527,7 @@ impl<E> Walk<'_, '_, E> {
                     // A row nothing could be read about may be one no lookup finds: visited, so its
                     // own `lstat` settles it.
                     let unread = entry.size.is_none() && !entry.is_symlink && !native_name.is_ascii();
-                    if (entry.is_directory && !entry.is_symlink) || unread {
+                    if is_folder(&entry) || unread {
                         return Ok(Some(child_path));
                     }
                     self.record_cached_file(&entry, child_path);
@@ -624,6 +615,11 @@ impl<E> Walk<'_, '_, E> {
             *self.last_progress_time = crate::rt::now();
         }
     }
+}
+
+/// Whether a cached row is a folder to walk, a link to one never being it.
+fn is_folder(entry: &FileEntry) -> bool {
+    entry.is_directory && !entry.is_symlink
 }
 
 /// Whether the walk leaves out `name`, listed in `dir`: an OS junk file the

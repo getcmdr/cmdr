@@ -1872,8 +1872,8 @@ for every folder of a Mac's `LocalPosixVolume`, mounted shares included. What th
 `crates/cmdr-operations/src/twin_names.rs` refuses.
 
 `listed_once.rs` tells such items from a listing: `ListedOnce::repeats` (a second row of one non-ASCII spelling) and
-`is_listed` (the folder lists a name whose lookup just said `NotFound`). In tests `testing::PlayedTwin` makes a folder
-really list an entry under a name that reaches another one, on every OS.
+`out_of_reach` (the folder lists a name whose lookup just said `NotFound`, and a second lookup still does). In tests
+`testing::PlayedTwin` makes a folder really list an entry under a name that reaches another one, on every OS.
 
 ## The one place prose is produced here
 

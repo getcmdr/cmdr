@@ -31,7 +31,7 @@ use super::super::types::{WriteOperationConfig, WriteOperationError};
 #[cfg(test)]
 use super::super::types::{SourceItemOutcome, WriteOperationType, WriteSourceItemDoneEvent};
 use super::super::validation::{is_real_directory, path_exists_or_is_symlink, refuse_if_cant_tell};
-use cmdr_fs::listed_once::{ListedOnce, is_listed};
+use cmdr_fs::listed_once::{ListedOnce, is_out_of_reach};
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_operation_log::rollback::ItemResult;
 use cmdr_operation_log::types::SkipReason;
@@ -565,13 +565,14 @@ impl LocalMerge<'_, '_> {
     fn open(&self, source_dir: &Path, dest_dir: &Path) -> Result<MergingDir, WriteOperationError> {
         let unlocked_dir = self.locked.unlock(source_dir);
         // A row whose path is an earlier row's is an item no path reaches: it stays, and its
-        // folder with it (`out_of_reach.rs`).
+        // folder with it (`out_of_reach.rs`). ❌ Never in a staged tree, which holds only copies
+        // this move made: leaving one there would let Phase 4 remove an original that never landed.
         let mut rows = ListedOnce::default();
         let mut unreached: HashMap<PathBuf, u32> = HashMap::new();
         let mut entries: Vec<std::io::Result<PathBuf>> = Vec::new();
         for entry in cmdr_fs::dir_read::read_dir(source_dir).with_path(source_dir)? {
             match entry {
-                Ok(entry) if rows.repeats(entry.file_name_ref()) => {
+                Ok(entry) if self.staged.is_none() && rows.repeats(entry.file_name_ref()) => {
                     let items = unreached.entry(entry.path()).or_default();
                     *items += 1;
                     self.state.note_unreached(self.original_text(&entry.path()), *items);
@@ -621,12 +622,16 @@ impl LocalMerge<'_, '_> {
             // preserves the node id, so this describes what lands at `dest_child` —
             // and it's the ONLY identity a cancelled merge has to reverse from, since
             // the journal marks a directory merge unreversible.
-            let child_stat = fs::symlink_metadata(&source_child).ok();
-            // Listed, and no lookup finds it: it stays, ❌ never the end of the merge.
-            if child_stat.is_none() && is_listed(&source_child) {
-                state.note_unreached(self.original_text(&source_child), 1);
-                continue;
-            }
+            let child_stat = match fs::symlink_metadata(&source_child) {
+                Ok(stat) => Some(stat),
+                // Listed, and no lookup finds it: it stays, ❌ never the end of the merge. A staged
+                // copy that can't be found is one that can't land, and ends it (`open`).
+                Err(error) if self.staged.is_none() && is_out_of_reach(&source_child, &error) => {
+                    state.note_unreached(self.original_text(&source_child), 1);
+                    continue;
+                }
+                Err(_) => None,
+            };
 
             if is_real_directory(&source_child) && is_real_directory(&dest_child) {
                 // Both are real directories: merge into it next. A symlink on

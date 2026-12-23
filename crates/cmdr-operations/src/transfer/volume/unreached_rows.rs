@@ -9,6 +9,7 @@ use cmdr_fs::entry::FileEntry;
 use cmdr_fs::listed_once::ListedOnce;
 use cmdr_fs::volume::{Volume, VolumeError};
 
+use super::super::super::out_of_reach::out_of_reach_on;
 use super::super::super::state::WriteOperationState;
 use super::transfer_error::failed_path_text;
 
@@ -35,8 +36,14 @@ impl Unreached {
 
 /// Takes the rows no path reaches out of `entries`, a listing of one folder on `volume`: a second
 /// row under one name, whose path opens the first, and a row whose own lookup finds nothing. Costs
-/// nothing for ASCII names, and a lookup only for a row the listing could read nothing about.
-pub(crate) async fn take_out_unreached(volume: &Arc<dyn Volume>, entries: &mut Vec<FileEntry>) -> Unreached {
+/// nothing for ASCII names, and a lookup only for a row the listing could read nothing about. A row
+/// that isn't proven to be one stays, so an item that vanished meanwhile, or that didn't answer, is
+/// met as it always was.
+pub(crate) async fn take_out_unreached(
+    state: &WriteOperationState,
+    volume: &Arc<dyn Volume>,
+    entries: &mut Vec<FileEntry>,
+) -> Unreached {
     let mut unreached = Vec::new();
     if volume.local_path().is_none() || entries.iter().all(|entry| entry.name.wire().is_ascii()) {
         return Unreached(unreached);
@@ -54,7 +61,9 @@ pub(crate) async fn take_out_unreached(volume: &Arc<dyn Volume>, entries: &mut V
         !repeats
     });
     for path in unread {
-        if matches!(volume.entry_kind(&path).await, Err(VolumeError::NotFound(_))) {
+        if matches!(volume.entry_kind(&path).await, Err(VolumeError::NotFound(_)))
+            && matches!(out_of_reach_on(state, volume.as_ref(), &path).await, Ok(true))
+        {
             entries.retain(|entry| *entry.path.as_app_path() != *path);
             unreached.push(path);
         }

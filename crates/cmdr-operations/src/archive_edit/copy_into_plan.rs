@@ -11,7 +11,7 @@ use std::sync::Arc;
 use super::super::OperationEventSink;
 use super::super::conflict::{ApplyToAll, IncomingItem};
 use super::super::state::WriteOperationState;
-use cmdr_fs::listed_once::is_listed;
+use cmdr_fs::listed_once::is_out_of_reach;
 
 use super::super::types::{ConflictResolution, TransferLeaves, WriteOperationError};
 use super::conflicts::{ArchiveClash, ConflictMode, conditional_overwrites, find_unique_inner, resolve_effective};
@@ -218,7 +218,7 @@ fn build_copy_into_changeset_inner(
                     let size = match entry.metadata() {
                         Ok(meta) => meta.len(),
                         // Listed, and no lookup finds it: it stays out, ❌ never the end of the edit.
-                        Err(error) if error.kind() == std::io::ErrorKind::NotFound && is_listed(entry.path()) => {
+                        Err(error) if is_out_of_reach(entry.path(), &error) => {
                             plan.unreached.push(entry.path().to_path_buf());
                             continue;
                         }

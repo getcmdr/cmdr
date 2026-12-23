@@ -249,7 +249,7 @@ impl Sweep<'_> {
             }
             Err(e) => return Err(e).at_source(&*dir_app),
         };
-        let unreached = take_out_unreached(self.volume, &mut entries).await;
+        let unreached = take_out_unreached(self.state, self.volume, &mut entries).await;
         unreached.note(self.state);
         left.unreached += u32::try_from(unreached.len()).unwrap_or(u32::MAX);
         Ok(Some(SweepLevel {

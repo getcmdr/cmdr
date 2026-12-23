@@ -360,7 +360,7 @@ impl DeleteScan<'_> {
             .map_err(|stop| stop.into_error(path))?,
         };
         // What no path reaches stays, and every folder above it (`out_of_reach.rs`).
-        take_out_unreached(volume, &mut entries).await.note(state);
+        take_out_unreached(state, volume, &mut entries).await.note(state);
         Ok(entries)
     }
 

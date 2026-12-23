@@ -9,15 +9,15 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic as _};
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::os_junk_files::OsJunkFiles;
 use cmdr_fs::testing::{PlayedTwin, TestDir, wait_until_async};
 use cmdr_fs::volume::{InMemoryVolume, Volume};
-use cmdr_operation_log::types::Initiator;
+use cmdr_operation_log::types::{Initiator, OperationId};
 
 use crate::event_sinks::{CollectorEventSink, CollectorScanPreviewSink};
-use crate::testing::{TestOperations, app_path_buf, app_path_of};
+use crate::testing::{TestOperationLog, TestOperations, app_path_buf, app_path_of};
 use crate::transfer::move_op::test_support::run_cross_fs_move;
 use crate::types::{
     ConflictResolution, ScanPreviewPurpose, VolumeCopyConfig, WriteCompleteEvent, WriteOperationConfig,
@@ -272,6 +272,73 @@ fn a_move_from_another_disk_adds_no_look_alike() {
     assert_says(&events, ROW, 0, 1, 1);
 }
 
+/// The staged tree is this move's own, so a row of it that no lookup finds is no look-alike: its
+/// copy can't land, and an original whose copy didn't land is ❌ never removed.
+#[test]
+fn a_staged_copy_that_cannot_land_keeps_its_original() {
+    let share = Share::new("deep-twins-move-staged-row");
+    std::fs::write(share.old().join(HIDDEN), b"only copy").expect("a file to move");
+    std::fs::create_dir_all(share.out().join("letters/old")).expect("a folder to merge into");
+    let staging = format!("{}move-staged-row", cmdr_fs::staging::STAGING_DIR_PREFIX);
+    let _row = PlayedTwin::of(&share.out().join(staging).join("letters/old"), HIDDEN, ROW);
+    let moved = run_cross_fs_move(
+        &share.engine,
+        &[share.picked()],
+        &share.out(),
+        ConflictResolution::Overwrite,
+        "move-staged-row",
+    );
+    // Where it couldn't land, ❌ not at the flush, which has nothing to sync for a chunked copy.
+    let stopped = moved.err().expect("a copy that didn't land is no finished move");
+    assert!(
+        matches!(&stopped, WriteOperationError::SourceNotFound { path } if path.ends_with(ROW)),
+        "{stopped:?}"
+    );
+    let original = std::fs::read(share.old().join(HIDDEN)).expect("the original is still there");
+    assert_eq!(original, b"only copy");
+}
+
+/// A lookup the disk refuses for another reason says nothing about look-alikes: the merge stops with
+/// that reason, as it does for any other item.
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_merging_move_stops_at_an_item_it_could_not_ask_about() {
+    let mut share = Share::new("deep-twins-move-refused");
+    std::fs::create_dir_all(share.out().join("letters/old")).expect("a folder to merge into");
+    // A name past what the file system takes, so its lookup is refused rather than answered.
+    let refused = "\u{e9}".repeat(200);
+    share.hide(&share.old(), &refused);
+    let events = share
+        .move_picked("root", "root", &share.out(), ConflictResolution::Overwrite)
+        .await;
+    share.assert_the_other_one_stayed();
+    assert!(events.complete.lock_ignore_poison().is_empty(), "never done over it");
+    let errors = events.errors.lock_ignore_poison();
+    let error = &errors.first().expect("it says why").error;
+    assert!(matches!(error, WriteOperationError::NameTooLong { .. }), "{error:?}");
+}
+
+/// A move of what an earlier one left finds nothing more to take, and says so again.
+#[test]
+fn a_second_move_leaves_the_other_twin_alone_too() {
+    let share = Share::twins("deep-twins-move-again");
+    for run in ["move-first", "move-second"] {
+        let events = run_cross_fs_move(
+            &share.engine,
+            &[share.picked()],
+            &share.out(),
+            ConflictResolution::Overwrite,
+            run,
+        )
+        .expect("the move completes");
+        share.assert_the_other_one_stayed();
+        assert_eq!(really_in(&share.old()), [HIDDEN], "{run}");
+        let landed = std::fs::read(share.out().join("letters/old").join(ROW)).expect("it moved");
+        assert_eq!(landed, b"composed", "{run}");
+        assert_says(&events, ROW, 1, 0, 1);
+    }
+}
+
 /// To another server: the volume engine reads the mount through its local volume.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_move_to_another_server_takes_the_reachable_twin_once_and_leaves_the_other() {
@@ -304,6 +371,52 @@ async fn a_move_to_another_server_takes_the_reachable_twin_once_and_leaves_the_o
         assert_eq!(landed, expected, "{label}");
         assert_says(&events, ROW, 1, 0, 1);
     }
+}
+
+/// An undo puts the file it took back beside the one that stayed, which is how they were.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn an_undone_move_puts_the_reachable_twin_back_beside_the_other() {
+    let log = TestOperationLog::opened("deep-twins-undo");
+    let mut share = Share::twins("deep-twins-move-undo");
+    share.engine = TestOperations::journaling_into(&log);
+    share.engine.register_local_root();
+    let server = share.server();
+    let events = share
+        .move_picked("root", "server", Path::new("/"), ConflictResolution::Stop)
+        .await;
+    assert_eq!(really_in(&share.old()), [HIDDEN], "the move went");
+
+    log.writer().flush_blocking().expect("the journal flushes");
+    let id = OperationId::from_wire(&completed(&events).operation_id);
+    let report = (share.engine)
+        .undo_operations(&[id], Initiator::User, Arc::new(CollectorEventSink::new()))
+        .await;
+    assert_eq!(report.skipped, 0, "{report:?}");
+    share.assert_the_other_one_stayed();
+    let back = std::fs::read(share.old().join(ROW)).expect("it came back");
+    assert_eq!(back, b"composed");
+    assert_eq!(really_in(&share.old()), [ROW, "plain.txt", HIDDEN]);
+    assert!(!server.exists(&app_path_buf(&format!("/letters/old/{ROW}"))).await);
+}
+
+/// The volume engine asks the disk about a row nothing could be read about, and ❌ only a name its
+/// folder still lists is out of reach: one that vanished meanwhile is met as it always was.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_row_that_vanished_since_its_listing_is_no_look_alike() {
+    let share = Share::unreachable("deep-twins-vanished-row");
+    let host = cmdr_fs::volume::host::VolumeHost::detached();
+    let volume = crate::local_disk::folder_volume("Share", share.root.join("share"), host);
+    let row = |name: &str| {
+        let path = app_path_of(&share.old().join(name));
+        let name = path.file_name().expect("a name").to_owned();
+        cmdr_fs::entry::FileEntry::new(name.into(), path.clone().into(), false, false)
+    };
+    let mut rows = vec![row(ROW), row("gone-\u{e9}.txt")];
+    let state = share.engine.new_state();
+    let unreached = crate::transfer::volume::take_out_unreached(&state, &volume, &mut rows).await;
+    assert_eq!(unreached.len(), 1);
+    let left: Vec<_> = rows.iter().map(|row| row.name.wire().into_owned()).collect();
+    assert_eq!(left, ["gone-\u{e9}.txt"]);
 }
 
 // Copy and merge.

@@ -16,7 +16,8 @@
 //!
 //! ❗ On a mounted share or a USB stick `NotFound` isn't absence by itself: a file whose own
 //! lookup finds nothing can still be there. Its folder's listing tells the two apart, and it's
-//! kept out of the batch as unreached (`crate::out_of_reach`), ❌ never counted as done.
+//! kept out of the batch as unreached (`crate::out_of_reach`), ❌ never counted as done. A folder
+//! that doesn't answer leaves it in the batch.
 //!
 //! It runs BEFORE the source binding and the queue check, so a queued delete
 //! whose items left meanwhile completes instead of asking "delete the rest?"
@@ -30,12 +31,13 @@ use std::path::{Path, PathBuf};
 use cmdr_fs::app_path::AppPathBuf;
 
 use super::super::event_sinks::{OperationEventSink, SinkDecorator};
+use super::super::out_of_reach::out_of_reach_on;
 use super::super::source_entry::SourceEntry;
 use super::super::state::WriteOperationState;
 use super::super::types::{
     AlreadyGone, SourceItemOutcome, WriteCompleteEvent, WriteOperationType, WriteSourceItemDoneEvent,
 };
-use cmdr_fs::listed_once::is_listed;
+use cmdr_fs::listed_once::out_of_reach;
 use cmdr_fs::log_private::{LogPrivate, LogText};
 use cmdr_fs::volume::{Volume, VolumeError};
 
@@ -62,6 +64,18 @@ enum Probed {
     Unreached,
 }
 
+impl Probed {
+    /// A source whose lookup found nothing, once its folder was asked. A folder that didn't answer
+    /// says nothing, so the item is the engine's, whose own word it is then.
+    fn missing(listed: std::io::Result<bool>) -> Self {
+        match listed {
+            Ok(true) => Self::Unreached,
+            Ok(false) => Self::Gone,
+            Err(_) => Self::Kept,
+        }
+    }
+}
+
 impl GoneSplit {
     /// The items at `kept`, in order. Positional, so a parallel list (trash's
     /// item sizes) filters through it too.
@@ -85,8 +99,7 @@ pub(crate) fn split_local(
     let probed: Vec<Probed> = (sources.iter().zip(entries))
         .map(|(source, entry)| match entry.is_gone() {
             false => Probed::Kept,
-            true if is_listed(source) => Probed::Unreached,
-            true => Probed::Gone,
+            true => Probed::missing(out_of_reach(source)),
         })
         .collect();
     let named = |source: &PathBuf| GoneName {
@@ -124,10 +137,9 @@ pub(super) async fn split_on(
                 probed.insert(source.clone(), listed);
                 answers.push(Probed::Kept);
             }
-            Err(VolumeError::NotFound(_)) if is_listed_on(state, volume, source).await => {
-                answers.push(Probed::Unreached);
+            Err(VolumeError::NotFound(_)) => {
+                answers.push(Probed::missing(out_of_reach_on(state, volume, source).await));
             }
-            Err(VolumeError::NotFound(_)) => answers.push(Probed::Gone),
             Err(_) => answers.push(Probed::Kept),
         }
     }
@@ -139,22 +151,6 @@ pub(super) async fn split_on(
         split: finish_split(state, events, operation_id, sources, &answers, named),
         probed,
     }
-}
-
-/// [`is_listed`] for a source on `volume`, off the runtime's workers. Only a volume over a local
-/// path can list what no lookup finds.
-async fn is_listed_on(state: &WriteOperationState, volume: &dyn Volume, source: &AppPathBuf) -> bool {
-    if volume.local_path().is_none() || source.wire().is_ascii() {
-        return false;
-    }
-    let Ok(native) = crate::wire_paths::start_native_on(volume, source) else {
-        return false;
-    };
-    let runtime = state.scope().host().runtime();
-    runtime
-        .spawn_blocking(move || is_listed(&native))
-        .await
-        .unwrap_or(false)
 }
 
 /// How a gone source reads: its whole path, as the item event carries it, and its

@@ -23,7 +23,7 @@ use super::platform::{SizedListing, list_with_sizes};
 use super::{FileType, ReadDir, as_listed, lstat_listed};
 use crate::dir_read::hidden_loops::{Entering, FolderFacts, LoopGuard, Place, too_deep_error};
 use crate::file_identity::{NodeStat, SeenNodes, SizedNode};
-use crate::listed_once::{ListedOnce, is_listed};
+use crate::listed_once::{ListedOnce, is_out_of_reach};
 use crate::log_error::{ErrorLogText, ErrorText, write_plain};
 use crate::log_private::LogPrivate;
 
@@ -335,7 +335,7 @@ impl Iterator for Walk {
             if let Some(pending) = self.pending.take() {
                 match self.read_level(pending) {
                     Ok(level) => self.stack.push(level),
-                    Err(e) if e.depth > 0 && e.source.kind() == io::ErrorKind::NotFound && is_listed(&e.path) => {
+                    Err(e) if e.depth > 0 && is_out_of_reach(&e.path, &e.source) => {
                         self.unreached.push(e.path);
                     }
                     Err(e) => return Some(Err(e)),

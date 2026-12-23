@@ -12,8 +12,10 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use cmdr_fs::volume::Volume;
 
 use super::local_disk::ListedNames;
 use super::types::{OutOfReach, OutOfReachItem, OutOfReachItems, SkipCause};
@@ -257,6 +259,28 @@ pub(crate) fn note_unreached_paths(state: &super::state::WriteOperationState, ro
         *under_one_name += 1;
         state.note_unreached(super::wire_paths::engine_text(path), *under_one_name);
     }
+}
+
+/// [`cmdr_fs::listed_once::out_of_reach`] for an item on `volume` whose lookup just found nothing,
+/// off the runtime's workers. Only a volume over a local path can list what no lookup finds.
+///
+/// # Errors
+///
+/// The folder didn't answer, or the check didn't finish: nothing then says what the item is.
+pub(crate) async fn out_of_reach_on(
+    state: &super::state::WriteOperationState,
+    volume: &dyn Volume,
+    path: &AppPath,
+) -> std::io::Result<bool> {
+    if volume.local_path().is_none() || path.wire().is_ascii() {
+        return Ok(false);
+    }
+    let Ok(native) = super::wire_paths::start_native_on(volume, path) else {
+        return Ok(false);
+    };
+    let runtime = state.scope().host().runtime();
+    let asked = runtime.spawn_blocking(move || cmdr_fs::listed_once::out_of_reach(&native));
+    asked.await.unwrap_or_else(|error| Err(std::io::Error::other(error)))
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]

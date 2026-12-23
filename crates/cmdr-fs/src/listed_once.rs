@@ -10,6 +10,7 @@
 
 use std::collections::HashSet;
 use std::ffi::{OsStr, OsString};
+use std::io::{self, ErrorKind};
 use std::path::Path;
 
 /// The names of ONE folder's listing, as its rows go by. See the module docs.
@@ -32,15 +33,48 @@ impl ListedOnce {
     }
 }
 
-/// Whether the folder holding `path` lists its name, for a caller whose lookup of `path` just
-/// found nothing: then the item is there and no path reaches it, where an item that vanished
-/// isn't listed either. Reads the folder, so ask it only then. `false` for an ASCII name, and for
-/// a folder that can't be read.
-pub fn is_listed(path: &Path) -> bool {
+/// Whether `path`, which a lookup just didn't find, is an item no path reaches: its folder lists
+/// the name, and a second lookup still finds nothing, so an item that vanished or came back in
+/// between isn't one. Reads the folder, so ask it only after a miss. `Ok(false)` for an ASCII name,
+/// and for a folder that's gone or may not be listed.
+///
+/// # Errors
+///
+/// Why the folder couldn't be read, or the second lookup answered nothing: ❌ never "it's gone" or
+/// "it's out of reach" then.
+pub fn out_of_reach(path: &Path) -> io::Result<bool> {
     let (Some(folder), Some(name)) = (path.parent(), path.file_name().filter(|name| !name.is_ascii())) else {
-        return false;
+        return Ok(false);
     };
-    crate::dir_read::read_dir(folder).is_ok_and(|entries| entries.flatten().any(|entry| entry.file_name_ref() == name))
+    let nothing_to_read = |error: io::Error| match error.kind() {
+        ErrorKind::NotFound | ErrorKind::NotADirectory | ErrorKind::PermissionDenied => Ok(false),
+        _ => Err(error),
+    };
+    let entries = match crate::dir_read::read_dir(folder) {
+        Ok(entries) => entries,
+        Err(error) => return nothing_to_read(error),
+    };
+    for entry in entries {
+        match entry {
+            Ok(entry) if entry.file_name_ref() == name => {
+                return match std::fs::symlink_metadata(path) {
+                    Ok(_) => Ok(false),
+                    Err(error) if error.kind() == ErrorKind::NotFound => Ok(true),
+                    Err(error) => Err(error),
+                };
+            }
+            Ok(_) => {}
+            Err(error) => return nothing_to_read(error),
+        }
+    }
+    Ok(false)
+}
+
+/// [`out_of_reach`] for a caller that stops on `refusal`, what its lookup of `path` answered,
+/// unless the item is proven to be one. Any other refusal, and any doubt, is `false`: the refusal
+/// stands.
+pub fn is_out_of_reach(path: &Path, refusal: &io::Error) -> bool {
+    refusal.kind() == ErrorKind::NotFound && matches!(out_of_reach(path), Ok(true))
 }
 
 #[cfg(all(test, not(target_family = "wasm")))]
@@ -66,9 +100,34 @@ mod tests {
     fn an_item_nothing_opens_is_listed_and_one_that_vanished_is_not() {
         let dir = TestDir::new("listed-once");
         std::fs::write(dir.join("other"), b"x").expect("a file");
-        assert!(!is_listed(&dir.join(ROW)), "nothing of that name");
+        let gone = ErrorKind::NotFound.into();
+        assert!(!is_out_of_reach(&dir.join(ROW), &gone), "nothing of that name");
         let _played = PlayedTwin::of(&dir, "other", ROW);
         assert!(std::fs::symlink_metadata(dir.join(ROW)).is_err(), "no lookup finds it");
-        assert!(is_listed(&dir.join(ROW)));
+        assert!(is_out_of_reach(&dir.join(ROW), &gone));
+        let refused = ErrorKind::PermissionDenied.into();
+        assert!(!is_out_of_reach(&dir.join(ROW), &refused), "a refusal proves nothing");
+    }
+
+    /// An app that saves by replacing its file takes the name away for a moment.
+    #[test]
+    fn an_item_that_came_back_is_in_reach() {
+        let dir = TestDir::new("listed-once-back");
+        std::fs::write(dir.join(ROW), b"x").expect("a file");
+        assert!(!is_out_of_reach(&dir.join(ROW), &ErrorKind::NotFound.into()));
+    }
+
+    #[test]
+    fn a_folder_that_left_with_its_item_holds_nothing_out_of_reach() {
+        let dir = TestDir::new("listed-once-left");
+        assert!(matches!(out_of_reach(&dir.join("gone").join(ROW)), Ok(false)));
+    }
+
+    /// A folder that didn't answer says nothing either way.
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_could_not_be_read_answers_nothing() {
+        let dir = TestDir::new("listed-once-unread");
+        assert!(out_of_reach(&dir.join("x".repeat(300)).join(ROW)).is_err());
     }
 }

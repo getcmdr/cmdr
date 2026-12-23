@@ -496,7 +496,7 @@ impl<'a> Walk<'a, '_> {
             .await?;
         let ((dest_index, made_here), mut entries) = level;
         // What no path reaches stays where it is; the scan counted each as one entry.
-        let unreached = take_out_unreached(source_volume, &mut entries).await;
+        let unreached = take_out_unreached(state, source_volume, &mut entries).await;
         if !unreached.is_empty() {
             unreached.note(state);
             created.record_unreached(unreached.len());

@@ -316,7 +316,7 @@ async fn plan_sources_with_context(
                     .await?;
                 // What no path reaches stays out of the archive too. The completion names it apart
                 // (`crate::out_of_reach`), so it's no part of `left_out`.
-                let unreached = take_out_unreached(source, &mut children).await;
+                let unreached = take_out_unreached(state, source, &mut children).await;
                 unreached.note(state);
                 state.note_unreached_skips(unreached.len());
                 dirs += 1;
