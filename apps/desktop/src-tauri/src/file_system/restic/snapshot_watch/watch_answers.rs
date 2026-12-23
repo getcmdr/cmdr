@@ -59,7 +59,7 @@ fn a_snapshot_that_comes_or_goes_relists_and_a_read_does_not() {
 fn a_deleted_repo_relists() {
     let mut repo = Repo::new("restic-answers-root");
 
-    std::fs::remove_dir_all(&repo.folders.watched).expect("delete the folder");
+    cmdr_fs::dir_read::remove_dir_all(&repo.folders.watched).expect("delete the folder");
 
     repo.heard.next_where(is_a_change);
 }

@@ -114,7 +114,7 @@ fn a_deleted_folder_says_so_about_itself() {
     let mut pane = Pane::new("pane-answers-root-deleted");
     let gone = ListingChange::Structural(listing_spelling_of(&pane.folders.watched));
 
-    std::fs::remove_dir_all(&pane.folders.watched).expect("delete the folder");
+    cmdr_fs::dir_read::remove_dir_all(&pane.folders.watched).expect("delete the folder");
 
     pane.heard.next_where(|change| *change == gone);
 }

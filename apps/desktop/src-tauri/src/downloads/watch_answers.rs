@@ -68,7 +68,7 @@ fn a_file_that_lands_surfaces_and_one_that_changes_or_leaves_does_not() {
     let (file, away) = (downloads.file("a.zip"), downloads.folders.outside.join("a.zip"));
 
     fs::write(&file, b"one").expect("create");
-    assert_eq!(downloads.surfaced(), [file.clone()], "a create");
+    assert_eq!(downloads.surfaced(), std::slice::from_ref(&file), "a create");
     fs::write(&file, b"two").expect("change");
     // FSEvents ORs a young file's flags together, so a change can arrive as a create there.
     if !cfg!(target_os = "macos") {
@@ -77,7 +77,7 @@ fn a_file_that_lands_surfaces_and_one_that_changes_or_leaves_does_not() {
     fs::rename(&file, &away).expect("move out");
     assert_eq!(downloads.surfaced(), [] as [PathBuf; 0], "a move out");
     fs::rename(&away, &file).expect("move in");
-    assert_eq!(downloads.surfaced(), [file.clone()], "a move in");
+    assert_eq!(downloads.surfaced(), std::slice::from_ref(&file), "a move in");
     fs::remove_file(&file).expect("delete");
     assert_eq!(downloads.surfaced(), [] as [PathBuf; 0], "a delete");
 }
@@ -120,7 +120,7 @@ fn a_file_in_a_new_folder_surfaces_and_the_root_going_does_not() {
     fs::write(&file, b"x").expect("create in it");
     assert_eq!(downloads.surfaced(), [file]);
 
-    fs::remove_dir_all(&root).expect("delete the root");
+    cmdr_fs::dir_read::remove_dir_all(&root).expect("delete the root");
     let gone = downloads
         .heard
         .next_where(|event| event.paths.contains(&root) && event.kind.is_remove());
