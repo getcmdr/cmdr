@@ -2288,11 +2288,12 @@ sweep reverses nothing and only stops the sweep. The frontend names that window 
 `list_operations` (the thin snapshot), `cancel_operation(id)`, `cancel_operations(ids)` (the queue window's "Cancel
 selected"), `pause_operation(id)` / `resume_operation(id)`, and `pause_all` / `resume_all`. Cancel routes through
 `cancel_operation`: a Queued op is dropped from the registry without ever spawning (`cancel_if_queued`), and a queued
-reversal gives the operation it claimed back as it goes (`rollback.rs::UnrunReversal`); a Running/Paused op falls
-through to the existing `cancel_write_operation(id, rollback=false)` keep-partials path. Pause/resume flip BOTH the live
-`WriteOperationState` pause gate (so the driver parks) AND the manager record's `LifecycleStatus` (so the UI shows
-Paused), via `set_paused`, and both RETURN a `PauseOutcome` (`Applied` / `AlreadyInState` / `NotApplicable`) that rides
-out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismiss_failed_operation(id)` /
+reversal gives the operation it claimed back as it goes (`rollback.rs::UnrunReversal`), a journal write that waits its
+turn behind whatever a big copy is journaling, so both cancel commands run off the main thread; a Running/Paused op
+falls through to the existing `cancel_write_operation(id, rollback=false)` keep-partials path. Pause/resume flip BOTH
+the live `WriteOperationState` pause gate (so the driver parks) AND the manager record's `LifecycleStatus` (so the UI
+shows Paused), via `set_paused`, and both RETURN a `PauseOutcome` (`Applied` / `AlreadyInState` / `NotApplicable`) that
+rides out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismiss_failed_operation(id)` /
 `dismiss_all_failed_operations()`, which drop retained failures and re-emit, and `retry_failed_operation(id)`, which
 starts one again and answers a `RetryOutcome` ([Retained failures](#retained-failures)). And
 `move_queued_operation(id, direction)`, which reorders the line and returns a `QueueMoveOutcome`

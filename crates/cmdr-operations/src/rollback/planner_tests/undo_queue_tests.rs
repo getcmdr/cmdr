@@ -152,3 +152,77 @@ async fn cancelling_an_undo_that_still_waits_gives_the_operation_back() {
     assert_eq!(state_of("second"), RollbackState::Rollbackable);
     engine.cancel_operation(&OperationId::from_wire(first));
 }
+
+/// What the journal said of `op` each time the queue changed.
+struct StateAtEveryChange {
+    db: std::path::PathBuf,
+    op: &'static str,
+    said: Mutex<Vec<(usize, RollbackState)>>,
+}
+
+impl EngineEvents for StateAtEveryChange {
+    fn operations_changed(&self, snapshot: OperationsChanged) {
+        let conn = open_read_connection(&self.db).expect("read conn");
+        let row = read_operation(&conn, self.op).expect("read").expect("the operation");
+        let said = (snapshot.operations.len(), row.rollback_state);
+        self.said.lock_ignore_poison().push(said);
+    }
+    fn volumes_busy_changed(&self, _: Vec<String>) {}
+    fn transfer_started(&self, _: &[String]) {}
+    fn transfer_finished(&self, _: &[String]) {}
+    fn leftovers_kept(&self, _: LeftoversKeptEvent) {}
+    fn instant_mutation_settled(&self, _: InstantMutationFact) {}
+    fn rollback_settled(&self, _: Initiator, _: bool, _: &RollbackReport) {}
+    fn error_report(&self, _: OperationErrorReport) {}
+    fn scan_wait_progress(&self, _: WriteProgressEvent) {}
+    fn conflict_compare_progress(&self, _: WriteConflictCompareProgressEvent) {}
+    fn conflict_compared(&self, _: WriteConflictComparedEvent) {}
+}
+
+/// "Roll back the rest", cancelled while it waits: the operation is partly rolled back again
+/// before the queue says the undo is gone (a history row read on that word shows it), and the
+/// next try reverses what's left, once.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waiting_retry_that_is_cancelled_leaves_a_partial_undo_to_try_again() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = operation_log_db_path(dir.path());
+    let log = OperationLog::detached();
+    log.open(&db, &|_| None).expect("open the log");
+    let writer = log.writer().expect("an opened log has a writer");
+    let events = Arc::new(StateAtEveryChange {
+        db: db.clone(),
+        op: "op",
+        said: Mutex::default(),
+    });
+    let volumes = Arc::new(FakeVolumes::default());
+    let v = Arc::new(InMemoryVolume::new("V"));
+    volumes.register("v", v.clone());
+    put(&v, "/d.txt", b"data").await;
+    seed_rename(&writer, "op", vec![file_unit(0, "v", "/c.txt", "v", "/d.txt", 4)]);
+    let op = OperationId::from_wire("op");
+    writer
+        .set_rollback_state(&op, RollbackState::PartiallyRolledBack, None)
+        .expect("an earlier try got partway");
+    let engine = Operations::builder(volumes.clone(), Arc::clone(&events) as _)
+        .operation_log(log)
+        .build();
+    let undo = || engine.dispatch_rollback(&op, Initiator::User, None, Arc::new(CollectorEventSink::new()) as _);
+    let last_said = || events.said.lock_ignore_poison().last().copied();
+
+    // Nothing starts on a drive that's being ejected, so the undo waits.
+    volumes.set_ejecting("v", true);
+    let waiting = undo().expect("dispatch").inverse_op_id;
+    assert_eq!(last_said(), Some((1, RollbackState::RollingBack)));
+    assert!(undo().is_err(), "it's already rolling back");
+
+    engine.cancel_operation(&OperationId::from_wire(waiting));
+
+    assert_eq!(last_said(), Some((0, RollbackState::PartiallyRolledBack)));
+    volumes.set_ejecting("v", false);
+    undo().expect("the operation is free to roll back again");
+    wait_until_async(Duration::from_secs(5), "the undo to finish", || {
+        last_said() == Some((0, RollbackState::RolledBack))
+    })
+    .await;
+    assert!(exists(&v, "/c.txt").await && !exists(&v, "/d.txt").await);
+}
