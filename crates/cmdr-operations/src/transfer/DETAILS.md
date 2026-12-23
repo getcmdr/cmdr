@@ -482,12 +482,13 @@ told nothing at all.
   carries that inference or is a lie. The field mirrors `staged_leftovers` exactly: independent of `outcome`, additive
   on the wire, and it obliges the readout to speak where `outcome` alone would stay quiet.
 - **What the count counts.** Top-level sources, the same unit as the sweep's own bar: the ones the loop never reached
-  PLUS the Skipped ones it walked past on purpose, both of which the user still has in the source folder. A move between
-  volumes can stop while it still copies, and counts the items it never got to as well: whatever isn't gone
-  (`volume/held_sweeps.rs::still_in_place`), once at least one landed original was kept. Never zero — a stop is asked
-  about right before a file goes, so it always leaves at least the item it was about to take. The already-deleted ones
-  are deliberately absent: they aren't actionable (their content is whole at the destination), and a second number would
-  need its own wording for the stop-before-the-first-delete case.
+  PLUS the ones it went past that still stand (a Skip, a changed file, a newcomer, an original that would lose its
+  streams), all of which the user still has in the source folder. A move between volumes can stop while it still copies,
+  and counts the items it never got to as well: whatever isn't gone (`volume/held_sweeps.rs::still_in_place`), once at
+  least one landed original was kept. Never zero — a stop is asked about right before a file goes, so it always leaves
+  at least the item it was about to take. The already-deleted ones are deliberately absent: they aren't actionable
+  (their content is whole at the destination), and a second number would need its own wording for the
+  stop-before-the-first-delete case.
 - **What it reads as.** `fileOperations.cancelRollback.moveAlreadyLanded`, at `info` level, in the order what-happened →
   why-that's-fine → the number: Cmdr stopped before all the originals were gone (so the user reads that some may be,
   rather than inferring it from the count, and nothing claims WHEN it stopped), everything it moved is at the

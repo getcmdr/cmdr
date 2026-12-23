@@ -149,6 +149,74 @@ fn an_original_that_would_lose_streams_goes_only_after_a_warning() {
     }
 }
 
+/// A Cancel counts every original that's still in its place: the ones the sweep never reached,
+/// and the ones it went past because they stay for their streams or because they changed.
+#[test]
+fn a_cancel_counts_the_originals_that_stay_for_their_streams() {
+    use crate::event_sinks::OperationEventSink;
+    use crate::types::*;
+
+    /// Cancels at the first original that goes.
+    struct CancelAtTheFirstRemoval {
+        inner: CollectorEventSink,
+        state: Arc<crate::state::WriteOperationState>,
+    }
+    impl OperationEventSink for CancelAtTheFirstRemoval {
+        fn emit_source_item_done(&self, event: WriteSourceItemDoneEvent) {
+            if event.source_removed {
+                self.state.intent().set_for_test(crate::OperationIntent::Stopped);
+            }
+        }
+        fn emit_cancelled(&self, event: WriteCancelledEvent) {
+            self.inner.emit_cancelled(event);
+        }
+        fn emit_settled(&self, _event: WriteSettledEvent) {}
+        fn emit_complete(&self, _event: WriteCompleteEvent) {}
+        fn emit_progress(&self, _event: WriteProgressEvent) {}
+        fn emit_error(&self, _event: WriteErrorEvent) {}
+        fn emit_conflict(&self, _event: crate::ArmedConflict) {}
+        fn emit_conflict_resolved(&self, _event: WriteConflictResolvedEvent) {}
+        fn emit_scan_progress(&self, _event: ScanProgressEvent) {}
+        fn emit_scan_conflict(&self, _conflict: ConflictInfo) {}
+        fn emit_dry_run_complete(&self, _result: DryRunResult) {}
+    }
+
+    let dir = TestDir::new("stream_losses_cancel");
+    let (src, dst) = (dir.join("src"), dir.join("dst"));
+    fs::create_dir(&src).expect("src");
+    fs::create_dir(&dst).expect("dst");
+    let picks = ["tagged.txt", "goes.txt", "never reached.txt"].map(|name| src.join(name));
+    for pick in &picks {
+        fs::write(pick, "same").expect("a file");
+    }
+    let engine = TestOperations::new();
+    let state = Arc::new(engine.new_operation_state(Duration::ZERO));
+    state.destination_streams.drop_all_for_test();
+    state.destination_streams.pretend_for_test(pretended_streams);
+    let sink = CancelAtTheFirstRemoval {
+        inner: CollectorEventSink::new(),
+        state: Arc::clone(&state),
+    };
+
+    let ended = crate::transfer::move_op::test_support::run_local_move_engine(
+        true,
+        &sink,
+        "op-streams-cancel",
+        &state,
+        &picks,
+        &dst,
+        &WriteOperationConfig::default(),
+    );
+
+    assert!(matches!(ended, Err(WriteOperationError::Cancelled { .. })), "{ended:?}");
+    assert_eq!(picks.each_ref().map(|pick| pick.exists()), [true, false, true]);
+    let cancelled = sink.inner.cancelled.lock().expect("the cancels");
+    assert_eq!(
+        cancelled[0].rollback.originals_still_in_place.map(|kept| kept.count),
+        Some(2)
+    );
+}
+
 /// The folder itself is what would lose something: its files go, and it stays with its junk.
 #[test]
 fn a_folder_that_would_lose_its_own_streams_stays_without_its_files() {

@@ -301,9 +301,10 @@ fn stop(error: WriteOperationError, originals_removed: usize, sources_total: usi
 /// is worth a sentence — the whole copy landed and was flushed before the sweep
 /// began, some originals are gone for good, and the rest are duplicates of files
 /// that now live at the destination. So the cancel carries
-/// `originals_still_in_place`: the sources the sweep never reached, plus the
-/// Skipped ones it walked past on purpose, both of which the user still has in
-/// the source folder. Counted in the same top-level items as the bar above.
+/// `originals_still_in_place`: the sources the sweep never reached, plus the ones
+/// it went past that still stand (a Skip, or one that keeps something: a changed
+/// file, a newcomer, an original that would lose its streams), all of which the
+/// user still has in the source folder. Counted in the same top-level items as the bar above.
 pub(super) fn delete_sources_after_move(
     events: &dyn OperationEventSink,
     operation_id: &str,
@@ -321,7 +322,7 @@ pub(super) fn delete_sources_after_move(
     // Top-level originals this sweep has actually unlinked, counted from what
     // the disk says afterwards rather than from what the move intended.
     let mut originals_removed = 0usize;
-    // Originals the sweep has walked past and deliberately left where they are.
+    // Originals the sweep has gone past that still stand, whole or in part.
     // A stop has to count these alongside the ones it never reached: both are
     // still sitting in the user's source folder.
     let mut originals_spared = 0usize;
@@ -412,8 +413,8 @@ pub(super) fn delete_sources_after_move(
             }
             if source_removed {
                 originals_removed += 1;
-            }
-            if !source_removed {
+            } else {
+                originals_spared += 1;
                 let appeared = count_unscanned_entries(
                     source,
                     &sweep.scanned_paths,
