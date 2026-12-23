@@ -121,10 +121,10 @@ fn a_journal_from_the_version_before_keeps_every_row_and_claims_no_agent() {
     assert_eq!(copied.inverse_op_id.as_deref(), Some("undone"));
 }
 
-/// A journal two versions behind (v9, what 0.65.0 left) takes both steps in one start: the word on
-/// a half-done move back (v10), then the agents (v11).
+/// A journal two versions behind (v9, what 0.65.0 left) takes every later step in one start: the
+/// word on a half-done move back (v10) and the agents (v11) among them.
 #[test]
-fn a_journal_from_v9_takes_both_later_steps_in_one_start() {
+fn a_journal_from_v9_takes_every_later_step_in_one_start() {
     let dir = tempfile::tempdir().expect("temp dir");
     let path = operation_log_db_path(dir.path());
     let old = seed_history_at(&path, 9);
@@ -140,7 +140,10 @@ fn a_journal_from_v9_takes_both_later_steps_in_one_start() {
     let store = OperationLogStore::open(&path, &|_| panic!("a good file is never set aside")).expect("open");
 
     let conn = store.conn();
-    assert_eq!(read_schema_version(conn).expect("version"), 11);
+    assert_eq!(
+        read_schema_version(conn).expect("version"),
+        MIGRATIONS.last().expect("ladder non-empty").version
+    );
     assert_eq!(operations(conn), history);
     let (items, home): (u32, u32) = conn
         .query_row("SELECT COUNT(*), COUNT(came_home) FROM operation_items", [], |row| {
@@ -153,6 +156,32 @@ fn a_journal_from_v9_takes_both_later_steps_in_one_start() {
         "every item is still there, and none claims it came home"
     );
     agents::insert(conn, "made", &agent()).expect("the v11 table is there");
+}
+
+/// A history the version with the agents left (v11): the next start keeps every row and the agent
+/// an operation is credited to, and the older app then refuses the file.
+#[test]
+fn a_journal_from_v11_keeps_its_agents_and_the_older_app_refuses_it_afterwards() {
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = operation_log_db_path(dir.path());
+    let old = seed_history_at(&path, 11);
+    agents::insert(&old, "made", &agent()).expect("a credit");
+    let history = everything(&old);
+    drop(old);
+
+    let store = OperationLogStore::open(&path, &|_| panic!("a good file is never set aside")).expect("open");
+
+    let conn = store.conn();
+    let newest = MIGRATIONS.last().expect("ladder non-empty").version;
+    assert_eq!(read_schema_version(conn).expect("version"), newest);
+    assert_eq!(everything(conn), history);
+    let made = read_operation(conn, "made").expect("read").expect("the create");
+    assert_eq!(made.agent, Some(agent()));
+    assert!(matches!(
+        run_migrations(conn, &MIGRATIONS[..11]),
+        Err(OperationLogStoreError::SchemaDowngrade { found, .. }) if found == newest
+    ));
+    assert_eq!(everything(conn), history, "refused, and untouched");
 }
 
 #[test]

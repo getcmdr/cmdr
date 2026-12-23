@@ -486,6 +486,8 @@ pub(crate) fn awaits_reversal(outcome: ItemOutcome, skip_reason: Option<SkipReas
     match outcome {
         ItemOutcome::Done => true,
         ItemOutcome::Skipped => skip_reason.is_some(),
+        // Its write may have landed: the undo looks at the item to find out.
+        ItemOutcome::Pending => true,
         ItemOutcome::Failed | ItemOutcome::RolledBack => false,
     }
 }

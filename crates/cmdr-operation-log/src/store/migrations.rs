@@ -103,6 +103,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_agents: which outside agent an operation is credited to",
         up: migrate_v11_operation_agents,
     },
+    Migration {
+        version: 12,
+        description: "operation_items.outcome may read pending: a metadata write recorded before it happens",
+        up: migrate_v12_pending_outcome,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -473,4 +478,14 @@ fn migrate_v11_operation_agents(tx: &Transaction<'_>) -> rusqlite::Result<()> {
          ) WITHOUT ROWID;
          CREATE INDEX operation_agents_agent ON operation_agents (agent_id);",
     )
+}
+
+/// Version 12: a row's `outcome` may read `pending`: a tag write or an attributes change is
+/// recorded before it happens (#2139).
+///
+/// Nothing to transform: `outcome` is free text, and no older row is pending. The step is here for
+/// its number alone. An older build can't read the token, and would show or drop such a row, so it
+/// has to refuse the file.
+fn migrate_v12_pending_outcome(_tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    Ok(())
 }

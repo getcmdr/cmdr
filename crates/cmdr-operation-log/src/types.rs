@@ -238,6 +238,13 @@ token_enum! {
         Skipped => "skipped",
         Failed => "failed",
         RolledBack => "rolled_back",
+        // Recorded before the item's metadata write, and nothing said since whether it landed: a
+        // crash, or a volume that left in the middle of it. Never something that happened, and it
+        // can't cross a wire.
+        // `DETAILS.md` § "A metadata write is recorded before it happens".
+        #[serde(skip)]
+        #[specta(skip)]
+        Pending => "pending",
     }
 }
 
