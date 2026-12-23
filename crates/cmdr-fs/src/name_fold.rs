@@ -35,10 +35,16 @@ pub fn fold_name(name: &str) -> Cow<'_, str> {
     for c in visible.collect::<String>().nfc().flat_map(char::to_lowercase) {
         match c {
             // The full case folds `to_lowercase` leaves apart, which APFS opens as one name (the long s,
-            // sharp s, and final sigma).
+            // sharp s, final sigma, and the Latin ligatures: `.con\u{fb01}g` opens `.config`).
             '\u{17f}' => key.push('s'),
             '\u{df}' => key.push_str("ss"),
             '\u{3c2}' => key.push('\u{3c3}'),
+            '\u{fb00}' => key.push_str("ff"),
+            '\u{fb01}' => key.push_str("fi"),
+            '\u{fb02}' => key.push_str("fl"),
+            '\u{fb03}' => key.push_str("ffi"),
+            '\u{fb04}' => key.push_str("ffl"),
+            '\u{fb05}' | '\u{fb06}' => key.push_str("st"),
             c => key.push(c),
         }
     }
@@ -229,6 +235,15 @@ mod tests {
             (".\u{17f}sh", ".ssh"),
             (".\u{17f}\u{17f}h", ".ssh"),
             ("\u{3c2}x", "\u{3c3}x"),
+            // The ligatures (verified on macOS 27.0.1, APFS, every code point tried between two letters,
+            // 2026-12-24): these seven are all it folds to ASCII beside the ones above.
+            ("sta\u{fb00}", "staff"),
+            (".con\u{fb01}g", ".config"),
+            ("\u{fb02}ow", "flow"),
+            ("o\u{fb03}ce", "office"),
+            ("ba\u{fb04}e", "baffle"),
+            ("te\u{fb05}", "test"),
+            ("te\u{fb06}", "test"),
         ] {
             assert_eq!(fold_name(spelled), fold_name(plain), "{spelled:?}");
         }
