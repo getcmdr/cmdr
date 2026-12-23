@@ -25,6 +25,7 @@ use super::channel::{self, FolderActivity, ForcedWake, WakeControl, WakeMessage}
 use super::followup::{self, FollowUpQueue};
 use super::importance::ImportanceCache;
 use super::indicator;
+use super::lasting::Lasting;
 use super::runner::{self, BackgroundTurn, ResolvedSlot};
 use super::schedule;
 use super::settings::{self, WakeSettings};
@@ -32,7 +33,7 @@ use super::snapshot::readiness_snapshot;
 use super::spend;
 use super::{Inbox, InboxRow, InboxSummary, PrepareOutcome, PrepareParams, persist, prepare_wake};
 use crate::agent::chat::budget;
-use crate::agent::chat::runtime::{day_for, read_cmdr_md_unattended};
+use crate::agent::chat::runtime::{UnreadableCmdrMd, day_for, read_cmdr_md_unattended};
 use crate::agent::chat::session::{
     AgentSlot, chat_memory_tokens, local_offset, resolve_agent_llm, resolve_prompt_budget_for,
     resolve_wake_call_settings,
@@ -91,6 +92,7 @@ fn run(app: AppHandle, db_path: PathBuf, data_dir: PathBuf, receiver: Receiver<W
         forced: None,
         follow_ups: FollowUpQueue::default(),
         budget_noted: None,
+        rules_unreadable: Lasting::default(),
         app,
         conn,
     };
@@ -185,6 +187,8 @@ struct WakeLoop {
     /// The local day the daily ceiling was last reported for, so it is said once rather than
     /// every few minutes. See [`WakeLoop::note_budget_spent`].
     budget_noted: Option<String>,
+    /// Whether the last wake that came due found a `CMDR.md` it couldn't read.
+    rules_unreadable: Lasting,
 }
 
 impl WakeLoop {
@@ -397,10 +401,28 @@ impl WakeLoop {
 
         // Resolved BEFORE the thread is opened, so a wake with nowhere to think declines
         // without leaving an empty conversation behind.
-        let Some(slot) = self.resolve_slot() else {
-            runner::record_outcome("unavailable", None, self.inbox.len(), 0);
-            return;
+        let slot = match self.resolve_slot() {
+            Ok(slot) => slot,
+            Err(NoSlot::NowhereToThink) => {
+                runner::record_outcome("unavailable", None, self.inbox.len(), 0);
+                return;
+            }
+            Err(NoSlot::RulesUnreadable(why)) => {
+                // Once per stretch, ❌ never per attempt, as `note_budget_spent` says: this can stay
+                // so for weeks, and the loop is back every few minutes.
+                if self.rules_unreadable.begins() {
+                    log::warn!(
+                        target: LOG_TARGET,
+                        "a wake came due and CMDR.md can't be read ({why}), so none runs until it can"
+                    );
+                    runner::record_outcome("unavailable", None, self.inbox.len(), 0);
+                }
+                return;
+            }
         };
+        if self.rules_unreadable.ends() {
+            log::info!(target: LOG_TARGET, "CMDR.md can be read again, so wakes run");
+        }
 
         // The one moment every row is in memory: for as long as this wake is prepared.
         let Some(mut inbox) = self.load_inbox("wake") else {
@@ -518,9 +540,15 @@ impl WakeLoop {
         };
         // Resolved the same way a wake resolves it, and only once there is something to say, so
         // a follow-up with nowhere to think costs nothing.
-        let Some(slot) = self.resolve_slot() else {
-            runner::record_outcome("followup_unavailable", None, 0, 0);
-            return;
+        let slot = match self.resolve_slot() {
+            Ok(slot) => slot,
+            Err(declined) => {
+                if let NoSlot::RulesUnreadable(why) = declined {
+                    log::warn!(target: LOG_TARGET, "a follow-up came due and CMDR.md can't be read ({why}), so it's dropped");
+                }
+                runner::record_outcome("followup_unavailable", None, 0, 0);
+                return;
+            }
         };
         self.wake_in_flight = true;
         runner::spawn(
@@ -533,12 +561,12 @@ impl WakeLoop {
     /// The provider, the model, and the budget this wake would think with — resolved the same
     /// way a rail send resolves them, and read FRESH, so a wake never thinks with a different
     /// window than the rail would.
-    fn resolve_slot(&self) -> Option<PendingSlot> {
+    fn resolve_slot(&self) -> Result<PendingSlot, NoSlot> {
         let (llm, provider, model) = match resolve_agent_llm(&self.app, AgentSlot::Wake) {
             Ok(resolved) => resolved,
             Err(kind) => {
                 log::debug!(target: LOG_TARGET, "a wake came due with no provider configured: {kind:?}");
-                return None;
+                return Err(NoSlot::NowhereToThink);
             }
         };
         // A wake thinks on Recommended, whatever the rail's pick, and its budget leaves room for
@@ -548,17 +576,14 @@ impl WakeLoop {
             Ok(tokens) => tokens,
             Err(refusal) => {
                 log::warn!(target: LOG_TARGET, "a wake came due with a budget it cannot use: {refusal:?}");
-                return None;
+                return Err(NoSlot::NowhereToThink);
             }
         };
         // The person's own rules, read fresh for each turn. Nobody watches this one, so it doesn't run
         // without rules that are there and can't be read: a wake keeps its rows and tries again later.
-        let Ok(cmdr_md) = read_cmdr_md_unattended() else {
-            log::warn!(target: LOG_TARGET, "a turn of Cmdr's own came due and CMDR.md can't be read, so it isn't running");
-            return None;
-        };
+        let cmdr_md = read_cmdr_md_unattended().map_err(NoSlot::RulesUnreadable)?;
         let chat_memory_tokens = chat_memory_tokens(&self.app, provider, &model).unwrap_or(prompt_budget);
-        Some(PendingSlot {
+        Ok(PendingSlot {
             cmdr_md,
             llm,
             provider,
@@ -568,6 +593,14 @@ impl WakeLoop {
             call,
         })
     }
+}
+
+/// Why a background turn that came due doesn't run.
+enum NoSlot {
+    /// No provider, or a budget it can't use.
+    NowhereToThink,
+    /// The person has rules, and Cmdr can't read them.
+    RulesUnreadable(UnreadableCmdrMd),
 }
 
 /// A resolved slot whose LLM is not built yet, because the conversation id it must be keyed on
