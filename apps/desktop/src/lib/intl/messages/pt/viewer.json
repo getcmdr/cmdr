@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Isto é um link, então não há nada nele para mostrar. Abra o destino dele.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Este arquivo está arquivado, então não há nada para mostrar até que ele seja restaurado. Restaure o arquivo no console do seu provedor de armazenamento e abra-o de novo.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

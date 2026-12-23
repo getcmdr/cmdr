@@ -47,6 +47,10 @@
   "@viewer.error.archiveTooLarge": {
     "sourceHash": "1ca3bcf"
   },
+  "viewer.error.archiveLink": "Dit is een link, dus er is niets om te laten zien. Open in plaats daarvan het doel ervan.",
+  "@viewer.error.archiveLink": {
+    "sourceHash": "49c45df"
+  },
   "viewer.error.coldStorage": "Dit bestand is gearchiveerd, dus er valt niets te tonen tot het is hersteld. Herstel het bestand in de console van je opslagaanbieder en open het daarna opnieuw.",
   "@viewer.error.coldStorage": {
     "sourceHash": "236cd1b"

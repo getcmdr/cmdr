@@ -269,6 +269,8 @@ pub enum ArchiveFailureKind {
     /// The archive is past what Cmdr spends on reading one. It may be fine, and
     /// another app may open it.
     TooLarge,
+    /// The entry is a link, which has no contents of its own.
+    Link,
     /// The archive entry could not be read for another archive-specific reason.
     Unreadable,
 }
