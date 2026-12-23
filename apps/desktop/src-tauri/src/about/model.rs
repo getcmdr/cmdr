@@ -1,7 +1,7 @@
 //! The card as a model may read it: the host's half of `cmdr-about`'s one
 //! projection (`model::for_model`).
 //!
-//! Both senders (the agent tool and the verdict) call [`for_model`] here, never
+//! Both senders (the agent tool, through [`for_agent`], and the verdict) call [`for_model`] here, never
 //! the crate's own function, and [`for_model`] takes only a [`Gate`] that [`gate`]
 //! answered: this is where the sensitive-content gate and the app's own size and
 //! date words go in, so neither sender can skip the gate or word a number its own
@@ -10,6 +10,7 @@
 use std::time::Duration;
 
 use cmdr_about::card::AboutCard;
+use cmdr_about::fact::Fact;
 use cmdr_about::model::{ModelCard, ProtectedReason, Speak, SpokenSize};
 
 use crate::tools::sensitive::{self, GateStop, Protected};
@@ -117,6 +118,23 @@ pub(crate) fn for_model(card: &AboutCard, path: &str, gated: Gate) -> ModelCard 
     cmdr_about::model::for_model(card, path, gated.protected(), &AppWords)
 }
 
+/// [`for_model`] for an agent's lookup: the same projection without how often or how recently the
+/// person opened the folder, which no agent gets (`docs/security.md` § Folder-importance visit
+/// signal). The card's own AI take keeps both, on its own consent line.
+pub(crate) fn for_agent(card: &AboutCard, path: &str, gated: Gate) -> ModelCard {
+    let mut card = card.clone();
+    if let Some(Fact::Known(importance)) = &mut card.importance {
+        importance.visits = None;
+        importance
+            .reasons
+            .retain(|token| !VISIT_REASONS.contains(&token.as_str()));
+    }
+    for_model(&card, path, gated)
+}
+
+/// The importance reasons (`index::reasons`) that say the person opened a folder often or lately.
+const VISIT_REASONS: [&str; 2] = ["visitActivity", "lastUsed"];
+
 fn reason(protected: Protected) -> ProtectedReason {
     match protected {
         Protected::Credentials => ProtectedReason::Credentials,
@@ -206,6 +224,33 @@ mod tests {
             assert!(open.get("contentsStayHome").is_none());
             assert_eq!(open["realType"], serde_json::json!({ "state": "pending" }));
         }
+    }
+
+    /// An agent's lookup says nothing of visits; the card's own AI take, whose consent line names
+    /// them, still sends them.
+    #[test]
+    fn a_folders_visits_leave_with_the_cards_own_take_only() {
+        use cmdr_about::payload::{Importance, ImportanceBand};
+
+        let mut folder = card();
+        folder.importance = Some(Fact::Known(Importance {
+            band: ImportanceBand::High,
+            stale: false,
+            reasons: ["visitActivity", "projectMarker", "lastUsed"]
+                .map(str::to_string)
+                .to_vec(),
+            visits: Some(41),
+        }));
+        let path = "/Users/jane/code";
+        let gated = || gate(path, GateReach::NamesOnly);
+        let row =
+            |leaving: ModelCard| serde_json::to_value(leaving).expect("serializes")["importance"]["value"].clone();
+
+        assert_eq!(
+            row(for_agent(&folder, path, gated())),
+            serde_json::json!({ "band": "high", "stale": false, "reasons": ["projectMarker"] })
+        );
+        assert_eq!(row(for_model(&folder, path, gated()))["visits"], 41);
     }
 
     /// `inspect_file`'s gate follows a link; so does this one, so a symlink into

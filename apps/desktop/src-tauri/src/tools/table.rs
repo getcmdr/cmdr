@@ -828,7 +828,7 @@ mcp_tools! {
     "folder_importance" => {
         id: FolderImportance,
         brief: "Explain one folder's importance score.",
-        desc: "Explain one folder's importance: scored (0-1 score, signal breakdown, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
+        desc: "Explain one folder's importance: scored (0-1 score, why, and whether it is stale since the latest scan), floored to zero by design (with the reason), or unscored. Works offline.",
         schema: crate::tools::read::importance::folder_importance_schema(),
         subject: SubjectSpec::Custom,
         access: Access::Read,

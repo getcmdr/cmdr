@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, ale bez nahlédnutí dovnitř",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "Když Cmdr zjišťuje, co je soubor nebo složka, stejné údaje, jaké odesílá „Povězte mi o tom“, kromě nahlédnutí dovnitř a toho, jak často složku v Cmdru otevíráte",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "d49e844"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Podrobnosti o fotkách a skladbách, když je přejmenování použije: datum pořízení, fotoaparát, název, interpret, album a podobně",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {

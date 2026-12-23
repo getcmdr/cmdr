@@ -183,9 +183,9 @@
   "@ai.cloudConsent.askCmdr.item.attachments": {
     "sourceHash": "b9ad2af"
   },
-  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utan titten in i filen",
+  "ai.cloudConsent.askCmdr.item.aboutThis": "När Cmdr tar reda på vad en fil eller mapp är: samma fakta som ”Berätta om det här” skickar, utom titten in i filen och hur ofta du öppnar en mapp i Cmdr",
   "@ai.cloudConsent.askCmdr.item.aboutThis": {
-    "sourceHash": "1c8e78d"
+    "sourceHash": "d49e844"
   },
   "ai.cloudConsent.askCmdr.item.mediaFields": "Uppgifter om bilder och låtar när ett namnbyte använder dem: tagningsdatum, kamera, titel, artist, album och liknande",
   "@ai.cloudConsent.askCmdr.item.mediaFields": {
