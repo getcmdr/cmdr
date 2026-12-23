@@ -53,8 +53,8 @@ use super::tree::TreeAxis;
 use super::tree::status::BackfillRegistry;
 use super::tree::summary::{RowFacts, TreeDirRow};
 use super::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
-    RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationAgent,
+    OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
 };
 use cmdr_fs::entry::TagsChange;
 use cmdr_fs::ignore_poison::IgnorePoison;
@@ -240,6 +240,8 @@ enum WriteMessage {
         finalize: Box<FinalizeOperation>,
         reply: mpsc::Sender<FinalizeOutcome>,
     },
+    AttributeOperation(String, OperationAgent),
+    ReleaseAttributions(Vec<String>, Box<dyn FnOnce() + Send>),
     RetractSources {
         op_id: String,
         sources: Vec<SourceItem>,
@@ -294,7 +296,7 @@ pub struct OperationLogWriter {
     /// The browser build's write connection, applied to inline; `None` once shut
     /// down (as a gone thread is).
     #[cfg(target_family = "wasm")]
-    inline: Arc<Mutex<Option<Connection>>>,
+    inline: Arc<Mutex<Option<WriterState>>>,
     db_path: PathBuf,
 }
 
@@ -311,7 +313,7 @@ impl OperationLogWriter {
             let (sender, receiver) = mpsc::sync_channel::<WriteMessage>(CHANNEL_CAPACITY);
             let handle = thread::Builder::new()
                 .name("operation-log-writer".into())
-                .spawn(move || writer_loop(conn, receiver))
+                .spawn(move || writer_loop(WriterState::new(conn), receiver))
                 .map_err(OperationLogStoreError::Io)?;
             Ok(Self {
                 sender,
@@ -322,7 +324,7 @@ impl OperationLogWriter {
         // The browser build's writer: the connection, applied to inline (module docs).
         #[cfg(target_family = "wasm")]
         Ok(Self {
-            inline: Arc::new(Mutex::new(Some(conn))),
+            inline: Arc::new(Mutex::new(Some(WriterState::new(conn)))),
             db_path: db_path.to_path_buf(),
         })
     }
@@ -480,10 +482,10 @@ impl OperationLogWriter {
     #[cfg(target_family = "wasm")]
     fn send(&self, msg: WriteMessage) -> Result<(), OperationLogStoreError> {
         let mut inline = self.inline.lock_ignore_poison();
-        let Some(conn) = inline.as_mut() else {
+        let Some(state) = inline.as_mut() else {
             return Err(writer_gone(mpsc::RecvError));
         };
-        if apply_message(conn, msg).is_break() {
+        if apply_message(state, msg).is_break() {
             inline.take();
         }
         Ok(())
@@ -500,9 +502,9 @@ fn writer_gone(_: mpsc::RecvError) -> OperationLogStoreError {
 /// The writer thread's main loop: own the write connection, apply each message,
 /// exit on `Shutdown` or channel close.
 #[cfg(not(target_family = "wasm"))]
-fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
+fn writer_loop(mut state: WriterState, receiver: mpsc::Receiver<WriteMessage>) {
     while let Ok(msg) = receiver.recv() {
-        if apply_message(&mut conn, msg).is_break() {
+        if apply_message(&mut state, msg).is_break() {
             break;
         }
     }
@@ -511,10 +513,11 @@ fn writer_loop(mut conn: Connection, receiver: mpsc::Receiver<WriteMessage>) {
 /// Applies one message to the write connection: what the writer thread does with
 /// each (and the browser build's inline writer, with each call). `Break` is
 /// `Shutdown`.
-fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlFlow<()> {
+fn apply_message(state: &mut WriterState, msg: WriteMessage) -> std::ops::ControlFlow<()> {
+    let WriterState { conn, held } = state;
     match msg {
         WriteMessage::OpenOperation(open) => {
-            if let Err(e) = apply_open(conn, &open) {
+            if let Err(e) = apply_open_credited(conn, &open, held.take(open.op_id.as_str())) {
                 log::warn!(target: "operation_log", "open_operation({}) failed: {e}", open.op_id);
             }
         }
@@ -531,6 +534,8 @@ fn apply_message(conn: &mut Connection, msg: WriteMessage) -> std::ops::ControlF
             });
             let _ = reply.send(outcome);
         }
+        WriteMessage::AttributeOperation(op_id, agent) => apply_attribute(conn, held, op_id, agent),
+        WriteMessage::ReleaseAttributions(op_ids, done) => held.release(&op_ids, done),
         WriteMessage::RetractSources { op_id, sources, reply } => {
             let _ = reply.send(apply_retract_sources(conn, &op_id, &sources));
         }
@@ -766,6 +771,10 @@ use prune::handle_prune;
 mod originals;
 use originals::{OriginalHeldBy, OriginalsBatch, apply_note_original_held_by, apply_record_originals};
 
+/// Which outside agent an operation is credited to, and the credits that arrive first.
+mod attribution;
+use attribution::{WriterState, apply_attribute, apply_open_credited};
+
 /// Taking a staged write's rows back: the rows and the tree summary, one transaction.
 mod retract;
 use retract::{RetractedRows, apply_retract_sources};
@@ -778,12 +787,14 @@ use backfill::{apply_fill_self_dirs, apply_write_tree_summary};
 
 /// How an op opened and ended, and its rollback state transitions: the header's writes.
 mod op_state;
-use op_state::{apply_claim_rollback, apply_end_interrupted, apply_finalize, apply_open, apply_set_rollback_state};
+use op_state::{apply_claim_rollback, apply_end_interrupted, apply_finalize, apply_set_rollback_state};
 
 /// The tree summary's delta, written in the same transaction as the rows it counts.
 mod tree_summary;
 use tree_summary::{SummaryBatch, read_row_facts};
 
+#[cfg(test)]
+mod attribution_tests;
 #[cfg(test)]
 mod retention_tests;
 #[cfg(test)]

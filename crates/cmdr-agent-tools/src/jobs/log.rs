@@ -422,10 +422,18 @@ pub(crate) async fn journaled_operation<R: Send + 'static>(
 /// `operations_rollback` take, since models handed `opId` guessed wrong. The journal's own row
 /// keeps `opId`, which the operation log dialog reads over IPC.
 ///
+/// `agent` is said only of an operation credited to one: its `name` is the OS's, `verified` how
+/// far to trust it, and `clientName` only what the agent calls itself.
+///
 /// ❗ Under `preserve_order` (the app's build) `Map::remove` swap-removes, so the row's last
 /// field (`devSummary`) takes `opId`'s slot. The goldens pin that order.
 fn operation_as_a_tool_says_it(row: &OperationRow) -> Value {
     let mut value = wire(row);
+    if row.agent.is_none()
+        && let Some(fields) = value.as_object_mut()
+    {
+        fields.remove("agent");
+    }
     if let Some(fields) = value.as_object_mut()
         && let Some(id) = fields.remove("opId")
     {
@@ -445,6 +453,8 @@ fn list_filters(request: &OperationsListRequest) -> (OperationSearchFilters, u32
         initiator: request.initiator.map(InitiatorFilter::engine),
         execution_status: request.execution_status.map(ExecutionStatusFilter::engine),
         rollback_state: request.rollback_state.map(RollbackStateFilter::engine),
+        // One agent's own operations are a scoped caller's read, which comes with its scope.
+        agent_id: None,
     };
     (
         filters,
@@ -462,6 +472,7 @@ fn filters_are_empty(f: &OperationSearchFilters) -> bool {
         && f.initiator.is_none()
         && f.execution_status.is_none()
         && f.rollback_state.is_none()
+        && f.agent_id.is_none()
 }
 
 /// A `name` filter, defaulting to prefix match. The name is an exact or prefix match on the

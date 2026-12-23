@@ -440,6 +440,7 @@ pub(super) fn blank_op_row() -> OperationRow {
         bytes_total: 0,
         search_coverage: SearchCoverage::Full,
         search_coverage_reason: None,
+        agent: None,
         dev_summary: None,
     }
 }

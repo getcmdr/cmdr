@@ -41,7 +41,7 @@ use rusqlite::Connection;
 
 use super::store::fold_name;
 use super::store::{
-    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_from_inverses,
+    ITEM_COLUMNS, OPERATION_COLUMNS, OperationItemRow, OperationLogStoreError, OperationRow, fill_beside_the_row,
     join_leaf_text, map_item_row, map_operation_row, resolve_dir,
 };
 use super::types::{EntryType, ExecutionStatus, Initiator, ItemOutcome, OpKind, RollbackState, RowRole, SkipReason};
@@ -115,6 +115,9 @@ pub struct OperationSearchFilters {
     pub execution_status: Option<ExecutionStatus>,
     /// Only operations in this rollback state.
     pub rollback_state: Option<RollbackState>,
+    /// Only operations credited to the agent with this id
+    /// ([`OperationAgent::id`](super::types::OperationAgent)).
+    pub agent_id: Option<String>,
 }
 
 /// An operation's header plus a page of its items, with dir prefixes resolved to
@@ -206,7 +209,7 @@ pub fn recent_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -251,7 +254,7 @@ pub fn operations_started_by(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -273,7 +276,7 @@ pub fn get_operation(
                 None => return Ok(None),
             }
         };
-        fill_from_inverses(conn, &mut header)?;
+        fill_beside_the_row(conn, &mut header)?;
         header.pop().expect("the header row was just mapped")
     };
 
@@ -326,7 +329,7 @@ pub fn search_operations(
             out.push(map_operation_row(row)?);
         }
     }
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -393,6 +396,13 @@ fn build_search_query(
     if let Some(state) = filters.rollback_state {
         where_clauses.push(format!("o.rollback_state = ?{}", params.len() + 1));
         params.push(Box::new(state.as_token().to_string()));
+    }
+    if let Some(agent_id) = &filters.agent_id {
+        where_clauses.push(format!(
+            "o.op_id IN (SELECT op_id FROM operation_agents WHERE agent_id = ?{})",
+            params.len() + 1
+        ));
+        params.push(Box::new(agent_id.clone()));
     }
 
     // Prefix the shared column list with the `o` alias so the join can't make

@@ -158,6 +158,7 @@ function journalDetail(executionStatus: ExecutionStatus): Awaited<ReturnType<typ
       bytesTotal: 300,
       searchCoverage: 'full',
       searchCoverageReason: null,
+      agent: null,
       devSummary: null,
     },
     items: [],

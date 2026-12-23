@@ -42,6 +42,7 @@ function row(over: Partial<OperationRow> = {}): OperationRow {
     bytesTotal: 10,
     searchCoverage: 'complete',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
     ...over,
   } as OperationRow

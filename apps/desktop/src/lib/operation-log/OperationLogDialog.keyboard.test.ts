@@ -88,6 +88,7 @@ function opRow(opId: string): OperationRow {
     bytesTotal: 0,
     searchCoverage: 'full',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
   }
 }
