@@ -130,9 +130,18 @@ export function generateDeleteTitle(
 /** What a screen reader reads on opening: the lines the dialog shows, by element ID. Each
  *  exists only while it shows, so pass its own condition, ❌ never `isPermanent`. A refusal replaces
  *  everything else. */
-export function describedByIds(shown: { refusal: boolean; inArchive: boolean; warning: boolean }): string | undefined {
+export function describedByIds(shown: {
+  refusal: boolean
+  inArchive: boolean
+  warning: boolean
+  hiddenLinks: boolean
+}): string | undefined {
   if (shown.refusal) return 'delete-refusal-text'
-  const ids = [shown.inArchive ? 'delete-in-archive-text' : null, shown.warning ? 'delete-warning-text' : null]
+  const ids = [
+    shown.inArchive ? 'delete-in-archive-text' : null,
+    shown.warning ? 'delete-warning-text' : null,
+    shown.hiddenLinks ? 'delete-hidden-links-text' : null,
+  ]
   return ids.filter((id) => id !== null).join(' ') || undefined
 }
 

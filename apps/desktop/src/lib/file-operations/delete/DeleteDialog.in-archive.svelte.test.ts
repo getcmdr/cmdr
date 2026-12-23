@@ -11,6 +11,7 @@ import DeleteDialog from './DeleteDialog.svelte'
 
 vi.mock('#lib/tauri-commands/index.js', () => ({
   estimateOperationCost: vi.fn(() => Promise.resolve([])),
+  checkHiddenLinks: vi.fn(() => Promise.resolve(null)),
   notifyDialogOpened: vi.fn(() => Promise.resolve()),
   notifyDialogClosed: vi.fn(() => Promise.resolve()),
   startScanPreview: vi.fn(() => Promise.resolve({ previewId: 'preview-1' })),
