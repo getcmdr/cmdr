@@ -175,7 +175,7 @@ export function planCompletionToasts(
   const quiet =
     (keptOpen && saysOnlyCounts) ||
     (!doneToasts && level === 'success' && saysOnlyCounts && !saysWhyItSkipped(input)) ||
-    ((input.keptAside?.length ?? 0) === 0 && nothingWent(input, kept, outOfReach))
+    nothingWent(input, kept, outOfReach)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
     level,
@@ -216,10 +216,15 @@ function composeKeptOriginalsToast(
 /** Whether the count would be a zero another toast explains: every item stayed, was out of reach,
  *  or was already gone. */
 function nothingWent(
-  input: Pick<TransferCompleteToastInput, 'filesProcessed' | 'filesSkipped' | 'alreadyGone' | 'outOfReach'>,
+  input: Pick<
+    TransferCompleteToastInput,
+    'filesProcessed' | 'filesSkipped' | 'alreadyGone' | 'outOfReach' | 'keptAside'
+  >,
   kept: string | null,
   outOfReach: string | null,
 ): boolean {
+  // The completion toast is the only one that says where a part was kept.
+  if ((input.keptAside?.length ?? 0) > 0) return false
   return (
     (kept !== null && input.filesProcessed === 0) ||
     (outOfReach !== null && countsWithinReach(input).filesProcessed === 0) ||

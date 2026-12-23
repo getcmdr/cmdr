@@ -32,6 +32,7 @@ import { untrack } from 'svelte'
 import { tString } from '#lib/intl/messages.svelte.js'
 import { getAppLogger } from '#lib/logging/logger.js'
 import { showQueueHandoffToast } from '#lib/file-operations/queue/queue-handoff-toast.js'
+import { completionPayload } from '#lib/file-operations/transfer/completion-payload.js'
 import { startTransferOperation } from '#lib/file-operations/transfer/transfer-dispatch.js'
 import { getOperationSessions } from '#lib/file-operations/operation-session/window-operation-sessions.svelte.js'
 import type { OperationOutcome } from '#lib/file-operations/operation-session/operation-session.svelte.js'
@@ -91,28 +92,7 @@ export function createBackgroundOperations(deps: BackgroundOperationsDeps) {
       if (outcome.kind === 'error' && outcome.event.error.type === 'archive_needs_password') {
         deps.onNeedsPassword(props, outcome.event.error, operationId)
       } else if (outcome.kind === 'complete') {
-        const event = outcome.event
-        deps.onCompleted(
-          props,
-          {
-            filesProcessed: event.filesProcessed,
-            filesSkipped: event.filesSkipped,
-            bytesProcessed: event.bytesProcessed,
-            appearedDuringMove: event.appearedDuringMove ?? null,
-            topLevelSkipped: event.topLevelSkipped ?? null,
-            refused: event.refused ?? null,
-            metadataLeftBehind: event.metadataLeftBehind ?? null,
-            lockedKept: event.lockedKept ?? null,
-            durabilityUnconfirmed: event.durabilityUnconfirmed ?? null,
-            alreadyGone: event.alreadyGone ?? null,
-            attributeSkips: event.attributeSkips ?? null,
-            leftOut: event.leftOut ?? null,
-            skipReasons: event.skipReasons ?? [],
-            outOfReach: event.outOfReach ?? null,
-            keptAside: event.keptAside ?? [],
-          },
-          operationId,
-        )
+        deps.onCompleted(props, completionPayload(outcome.event), operationId)
       }
     }
 
