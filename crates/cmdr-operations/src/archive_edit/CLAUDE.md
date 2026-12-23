@@ -13,7 +13,7 @@ are temp+rename rewrites. Up: `../../CLAUDE.md`; mutation: `crates/cmdr-archive/
   onto its own archive: refused), and `compress.rs`. Fresh creation: `fresh_plan.rs` (sources/identity, `left_out.rs`),
   `fresh_compress.rs` (driver), `fresh_zip.rs` / `fresh_7z.rs` (producers), `fresh_pipeline.rs` (run, join),
   `fresh_publish.rs` (publish, settle), `fresh_rows.rs` (tree rows), `fresh_validate.rs` (checks), `fresh_openable.rs`
-  (too big). Create, rename: `../create.rs`, `../rename.rs`.
+  (too big), `fresh_sidecars.rs`. Create, rename: `../create.rs`, `../rename.rs`.
 
 ## Must-knows
 

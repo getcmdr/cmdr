@@ -64,6 +64,16 @@ pub(crate) async fn ask(
     settled(events, state, answer)
 }
 
+/// [`ask`] from a thread that may block: the producer's, partway through the packing.
+pub(crate) fn ask_blocking(
+    events: &Arc<dyn OperationEventSink>,
+    state: &WriteOperationState,
+    question: WriteUnopenableArchiveEvent,
+) -> Option<UnopenableArchiveAnswer> {
+    let answer = put(events, state, question).blocking_recv().ok();
+    settled(events, state, answer)
+}
+
 fn put(
     events: &Arc<dyn OperationEventSink>,
     state: &WriteOperationState,

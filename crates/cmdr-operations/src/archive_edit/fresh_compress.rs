@@ -35,6 +35,7 @@ use super::fresh_pipeline::{ProducerRuns, continue_unless, operation_cancelled, 
 use super::fresh_plan::{FreshPlan, PlanProgress, PlannedEntry, plan_sources, validate_aliases};
 use super::fresh_publish::{Published, Target, publish_stage};
 use super::fresh_rows::CompressRows;
+use super::fresh_sidecars::SidecarWork;
 use super::fresh_validate::{refuse_unholdable_folder_of, validate_stage};
 use super::fresh_zip::HeldXattrs;
 use super::left_out::LeftOut;
@@ -429,6 +430,7 @@ async fn run(
     if !direct {
         hooks.number_steps_as_zip_then_upload();
     }
+    let readers = settings.sidecars;
     let runs = ProducerRuns {
         state: Arc::clone(&state),
         hooks: Arc::clone(&hooks),
@@ -436,7 +438,11 @@ async fn run(
         total_entries: plan.entries.len(),
         total_bytes: plan.source_bytes,
         settings,
-        held: (state.remembers_originals && !openable.made_anyway()).then(HeldXattrs::default),
+        sidecars: SidecarWork {
+            readers,
+            names: openable.sidecar_names(),
+            held: (state.remembers_originals && !openable.made_anyway()).then(HeldXattrs::default),
+        },
         openable,
     };
     MutationHooks::on_progress(
@@ -454,7 +460,9 @@ async fn run(
     } else {
         produce_via_spool(&plan, &target, &state, &hooks, &runs).await?;
     }
-    let packed = runs.held.as_ref().map(|held| {
+    // Not when the sidecars put it past the limit on the way, either.
+    let held = runs.sidecars.held.as_ref().filter(|_| !runs.openable.made_anyway());
+    let packed = held.map(|held| {
         let held = held.lock_ignore_poison();
         PackedOriginals::of(
             &*source_volume,
@@ -470,7 +478,7 @@ async fn run(
     Ok(Ran {
         left_out: plan.left_out.clone(),
         packed,
-        asked: runs.openable.asked,
+        asked: runs.openable.asked(),
         made: (target.archive_path, !target.replace_existing),
     })
 }

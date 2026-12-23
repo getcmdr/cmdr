@@ -255,6 +255,23 @@ them, so ❌ don't raise them, and don't keep a person from making one.
 
 Pinned by `compress_too_big_tests.rs`, with small `ReadLimits`.
 
+### Hidden entries count too
+
+(`fresh_sidecars.rs`, #2309) A `__MACOSX/…/._name` entry is no item, but the reader adds its name to the others', so on
+a Mac they can take a zip past the 256 MiB its plan fits. ❌ Never counted as if every file had one: most have none, and
+the warning would come for archives Cmdr opens.
+
+- **Up front, only where they could matter** (`push_over`): the names alone say whether a sidecar for every file would
+  still fit, which is every ordinary selection, and then no file is looked at. Otherwise each file is asked for its
+  xattrs until the answer is known.
+- **Again while packing** (`SidecarNames`, per sidecar, before it's written), since a file can gain tags in between.
+  Past the limit, a person gets the same question partway, once, and an agent's compress stops there rather than after
+  hours. A run that starts over after a dropped share counts from nothing, and keeps the yes.
+- An archive that went past the limit this way is one Cmdr can't open like any other: counted instead of listed (its
+  sidecars with it), and its originals stay.
+
+The readers are a setting (`SidecarReaders`), so tests run on any system.
+
 ## The driver, op by op
 
 - **Driver shape.** `archive_edit_start(events, request, interval)` mirrors the volume-delete branch: a deferred async
@@ -491,15 +508,15 @@ Pinned by `compress_too_big_tests.rs`, with small `ReadLimits`.
   counts about four times over there, so 2,000,000 files with 134-byte paths need some 1.1 GB. `fresh_7z::header_bytes`
   adds up what the reader charges for the header this writer writes, a few hundred bytes short and never over, pinned
   against the real parser by `the_header_estimate_is_what_the_reader_charges_and_never_more`. What the plan can't know
-  is the `__MACOSX` names a Mac's xattrs add to a zip; those are the stage check's to catch. The stage check stays as
-  the backstop. SFTP validates through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd`
-  windows, so neither downloads the staged archive. Cancellation or any mismatch abandons only the owned stage. Local
-  POSIX and SMB publish with their declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends
-  without one use the existing tracked `DisplacedDestination`: set the original aside, land without force, restore on
-  refusal, and surface `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name.
-  Stage and aside recovery records carry the real destination volume ID and remain live until landing, deletion, or
-  rescue settles. No sole good copy remains in reapable temp space. After publication, the driver notifies the final
-  archive path (never the hidden stage) and journals that same target.
+  is the `__MACOSX` names a Mac's xattrs add to a zip: § "Hidden entries count too". The stage check stays as the
+  backstop. SFTP validates through positioned reads; ADB uses bounded, safely quoted device-side Toybox `dd` windows, so
+  neither downloads the staged archive. Cancellation or any mismatch abandons only the owned stage. Local POSIX and SMB
+  publish with their declared atomic replace rename (SMB's is one `ReplaceIfExists` SET_INFO). Backends without one use
+  the existing tracked `DisplacedDestination`: set the original aside, land without force, restore on refusal, and
+  surface `OriginalsKeptAside` if the shared rescue had to keep it under a stable ` (recovered)` name. Stage and aside
+  recovery records carry the real destination volume ID and remain live until landing, deletion, or rescue settles. No
+  sole good copy remains in reapable temp space. After publication, the driver notifies the final archive path (never
+  the hidden stage) and journals that same target.
 
   **A dropped share is waited for** (the copy's wait, `../transfer/volume_outage.rs`, one outage cap per compress). The
   producer can't resume mid-stream, so the plan is replayable: its entries keep a remote source as a path

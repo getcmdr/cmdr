@@ -58,6 +58,7 @@ mod fresh_pipeline;
 mod fresh_plan;
 mod fresh_publish;
 mod fresh_rows;
+mod fresh_sidecars;
 mod fresh_validate;
 mod fresh_zip;
 mod left_out;

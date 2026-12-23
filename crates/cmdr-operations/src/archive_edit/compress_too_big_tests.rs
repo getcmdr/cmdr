@@ -11,7 +11,7 @@ use super::left_out::LeftOut;
 use super::test_support::*;
 use crate::types::{
     ArchivePassword, ArchiveReadLimit, AskedAboutArchive, CompressEncryption, CompressFormat, CompressSettings,
-    ReadLimits, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, WriteOperationConfig,
+    ReadLimits, SidecarReaders, UnopenableArchiveAnswer, UnopenableArchiveAnswerOutcome, WriteOperationConfig,
     WriteUnopenableArchiveEvent,
 };
 use cmdr_fs::os_junk_files::OsJunkFiles;
@@ -39,7 +39,8 @@ struct Compress {
 #[derive(Default)]
 struct Settings {
     read_limits: ReadLimits,
-    /// `None` is a person.
+    sidecars: SidecarReaders,
+    /// `false` is a person.
     agent: bool,
     moves_originals: bool,
     encryption: Option<CompressEncryption>,
@@ -81,6 +82,7 @@ impl Compress {
                 0,
                 CompressSettings {
                     read_limits: settings.read_limits,
+                    sidecars: settings.sidecars,
                     remember_originals_on: settings.moves_originals.then_some(volume_id),
                     encryption: settings.encryption,
                     ..CompressSettings::default()
@@ -594,4 +596,162 @@ async fn an_archive_cut_short_after_packing_is_refused_though_nobody_can_open_it
     assert!(check("/whole.zip", 2).await);
     assert!(!check("/whole.zip", 3).await, "an entry is missing");
     assert!(!check("/cut.zip", 2).await, "the end is missing");
+}
+
+/// What a Mac keeps beside a file's bytes, for a test on any system: the same few bytes for every
+/// file and folder of the tree.
+fn tagged(of_file: bool, at: bool) -> SidecarReaders {
+    SidecarReaders {
+        of_file: if of_file { |_| Some(b"tags".to_vec()) } else { |_| None },
+        at: if at { |_| Some(b"tags".to_vec()) } else { |_| None },
+    }
+}
+
+/// The sidecars' names when every item of the tree has one.
+fn sidecar_name_bytes() -> usize {
+    [
+        "project/",
+        "project/readme.txt",
+        "project/empty.txt",
+        "project/sub/",
+        "project/sub/deep.txt",
+    ]
+    .iter()
+    .map(|name| cmdr_archive::mutator::sidecar_entry_name(name).len())
+    .sum()
+}
+
+fn path_bytes(path_bytes: usize) -> ReadLimits {
+    ReadLimits {
+        path_bytes,
+        ..ReadLimits::default()
+    }
+}
+
+/// An agent's compress of the tree, held to `limit` bytes of names.
+async fn agents_zip(sidecars: SidecarReaders, limit: usize) -> Compress {
+    let settings = Settings {
+        read_limits: path_bytes(limit),
+        sidecars,
+        agent: true,
+        ..Settings::default()
+    };
+    let compress = Compress::start("project.zip", settings).await;
+    compress.settled().await;
+    compress
+}
+
+/// Every name in the zip at `path`, the hidden ones with the rest.
+fn all_names(path: &Path) -> Vec<String> {
+    let file = std::fs::File::open(path).expect("the zip");
+    let zip = ZipArchive::new(file).expect("a zip");
+    zip.file_names()
+        .map(|name| name.expect("a name").into_owned())
+        .collect()
+}
+
+/// The reader counts the hidden names with the rest (#2309).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_zip_at_the_limit_with_its_hidden_entries_is_made_and_a_byte_less_refuses_it() {
+    let limit = ZIP_NAME_BYTES + sidecar_name_bytes();
+
+    let fits = agents_zip(tagged(true, true), limit).await;
+    assert_eq!(
+        fits.landed(),
+        ["project.zip"],
+        "{:?}",
+        fits.events.errors.lock_ignore_poison()
+    );
+    let names = all_names(&fits.dest.join("project.zip"));
+    assert_eq!(names.len(), 2 * (ITEMS - 1), "a hidden entry beside each");
+    assert_eq!(names.iter().map(String::len).sum::<usize>(), limit);
+    let deep = read_entry(&fits.dest.join("project.zip"), "project/sub/deep.txt");
+    assert_eq!(deep.as_deref(), Some(&b"nested"[..]), "and Cmdr opens it");
+
+    let over = agents_zip(tagged(true, true), limit - 1).await;
+    let errors = over.events.errors.lock_ignore_poison();
+    assert_too_big(
+        errors.first().map(|event| event.error.clone()),
+        ArchiveReadLimit::PathBytes,
+        limit - 1,
+    );
+    assert_eq!((over.packed(), over.landed().len()), (false, 0), "known up front");
+}
+
+/// A file can gain a tag once the packing started. The compress stops there, not after the rest.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn hidden_entries_that_turn_up_while_packing_stop_it_partway() {
+    let over = agents_zip(tagged(true, false), ZIP_NAME_BYTES).await;
+    let errors = over.events.errors.lock_ignore_poison();
+    assert_too_big(
+        errors.first().map(|event| event.error.clone()),
+        ArchiveReadLimit::PathBytes,
+        ZIP_NAME_BYTES,
+    );
+    assert!(over.packed());
+    assert_eq!(over.landed(), [""; 0], "and leaves nothing behind");
+    let packed = over.events.progress.lock_ignore_poison();
+    let most = packed.iter().map(|event| event.files_done).max();
+    assert!(most < Some(ITEMS - 1), "it stopped partway: {most:?}");
+}
+
+/// A person is asked, before the packing when it's known then and partway when it isn't. ❗ Either
+/// way their originals stay.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_person_is_asked_about_hidden_entries_too() {
+    for known_up_front in [true, false] {
+        for yes in [true, false] {
+            let settings = Settings {
+                read_limits: path_bytes(ZIP_NAME_BYTES),
+                sidecars: tagged(true, known_up_front),
+                moves_originals: true,
+                ..Settings::default()
+            };
+            let compress = Compress::start("project.zip", settings).await;
+            wait_until_async(Duration::from_secs(20), "the question", || {
+                compress
+                    .engine
+                    .pending_unopenable_archive(&compress.operation_id)
+                    .is_some()
+            })
+            .await;
+            assert_eq!(compress.packed(), !known_up_front);
+            let question = compress.events.unopenable_archives.lock_ignore_poison()[0].clone();
+            assert_eq!(
+                (
+                    question.limit,
+                    question.max,
+                    question.can_make_zip,
+                    question.originals_stay
+                ),
+                (ArchiveReadLimit::PathBytes, ZIP_NAME_BYTES as u64, false, true)
+            );
+            if !yes {
+                compress.engine.cancel_write_operation(&compress.operation_id, false);
+                compress.settled().await;
+                assert_eq!(compress.events.cancelled.lock_ignore_poison().len(), 1);
+                assert_eq!(compress.landed(), [""; 0], "nothing is left behind");
+                continue;
+            }
+            let done = compress.answer(UnopenableArchiveAnswer::MakeAnyway).await;
+            assert_eq!(done.asked_about_archive, Some(AskedAboutArchive::MadeAnyway));
+            assert_eq!(
+                compress.events.unopenable_archives.lock_ignore_poison().len(),
+                1,
+                "one question, however many more turn up"
+            );
+            let hidden = if known_up_front { ITEMS - 1 } else { 3 };
+            assert_eq!(
+                all_names(&compress.dest.join("project.zip")).len(),
+                ITEMS - 1 + hidden,
+                "everything is in it"
+            );
+            let kept = compress
+                .engine
+                .stores()
+                .packed_originals()
+                .of(compress.operation_id.as_str());
+            assert!(kept.is_none(), "nothing read it back, so every original stays");
+        }
+    }
 }

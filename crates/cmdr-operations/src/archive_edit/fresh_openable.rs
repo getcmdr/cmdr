@@ -6,6 +6,10 @@
 //! and an agent's compress stops. An archive made anyway is checked less thoroughly
 //! ([`Openable::reads_back_as`]), and its originals stay whatever the compress was to do with them.
 //!
+//! A zip on a Mac can still outgrow its plan, by the names of what it carries beside each file's
+//! bytes: `fresh_sidecars.rs` counts those, up front as far as they can be known and again while
+//! packing, and the same question or refusal comes then.
+//!
 //! Near the limits the checks take seconds and a gigabyte, so they run off the shared threads,
 //! and a cancel ends the operation without waiting for them ([`off_thread`]).
 
@@ -18,7 +22,7 @@ use tokio_util::sync::CancellationToken;
 use super::super::OperationEventSink;
 use super::super::state::WriteOperationState;
 use super::super::types::{
-    ArchiveReadLimit, AskedAboutArchive, CompressFormat, CompressSettings, ReadLimits, UnopenableArchiveAnswer,
+    ArchiveReadLimit, AskedAboutArchive, CompressFormat, CompressSettings, UnopenableArchiveAnswer,
     WriteOperationError, WriteOperationType, WriteUnopenableArchiveEvent,
 };
 use super::super::unique_name::AppNameCandidates;
@@ -28,7 +32,9 @@ use super::edit_error::EditError;
 use super::fresh_7z;
 use super::fresh_plan::FreshPlan;
 use super::fresh_publish::Target;
+use super::fresh_sidecars::{SidecarNames, push_over, room_beside};
 use super::fresh_validate::{ExpectedIndex, ReadsBackAs, check_entry_names, check_readable_size};
+use super::fresh_zip::FreshZipError;
 use crate::transfer::volume::failed_path_text;
 
 /// Runs `job` on the blocking pool. A cancel answers at once: nothing is written yet, so the job
@@ -70,6 +76,28 @@ pub(super) struct Asker {
 }
 
 impl Asker {
+    /// Counts the sidecars' names of a zip whose plan leaves them `room`, and settles what
+    /// happens once they pass it, the way it would have been settled up front.
+    fn counting_sidecars(&self, archive: &AppPath, room: usize, max: u64) -> SidecarNames {
+        if !self.may_ask {
+            return SidecarNames::new(room, Box::new(move || Err(FreshZipError::TooBigToOpen { max })));
+        }
+        let (events, state) = (Arc::clone(&self.events), Arc::clone(&self.state));
+        let over = OverLimit {
+            limit: ArchiveReadLimit::PathBytes,
+            max,
+        };
+        let question = self.question(archive, over, false);
+        SidecarNames::new(
+            room,
+            Box::new(move || {
+                unopenable_archive::ask_blocking(&events, &state, question.clone())
+                    .map(|_| ())
+                    .ok_or(FreshZipError::Cancelled)
+            }),
+        )
+    }
+
     fn question(&self, archive: &AppPath, over: OverLimit, can_make_zip: bool) -> WriteUnopenableArchiveEvent {
         WriteUnopenableArchiveEvent {
             operation_id: self.operation_id.clone(),
@@ -87,17 +115,19 @@ impl Asker {
 pub(super) struct Openable {
     /// What the archive reads back as; `None` for one made though Cmdr can't open it.
     expected: Option<ExpectedIndex>,
-    /// What came of asking, when it asked.
-    pub(super) asked: Option<AskedAboutArchive>,
+    /// What came of asking before the packing, when it asked then.
+    asked: Option<AskedAboutArchive>,
+    /// Counts a zip's sidecars as they're written. `None` for a 7z, which has none.
+    sidecars: Option<Arc<SidecarNames>>,
 }
 
 impl Openable {
     /// What every finished stage of `plan` has to be before it's published.
     pub(super) fn reads_back_as(&self, plan: &FreshPlan) -> ReadsBackAs<'_> {
         match &self.expected {
-            Some(expected) => ReadsBackAs::Tree(expected),
-            None => ReadsBackAs::EntryCount {
-                entries: plan.entries.len() as u64,
+            Some(expected) if !self.made_anyway() => ReadsBackAs::Tree(expected),
+            _ => ReadsBackAs::EntryCount {
+                entries: plan.entries.len() as u64 + self.sidecars.as_ref().map_or(0, |names| names.entries()),
                 sevenz_memory_kib: fresh_7z::memory_to_read_back_kib(&plan.entries),
             },
         }
@@ -106,7 +136,21 @@ impl Openable {
     /// Whether the archive is made though Cmdr can't open it. ❗ Its originals stay then: nothing
     /// read it back in full.
     pub(super) fn made_anyway(&self) -> bool {
-        self.expected.is_none()
+        self.expected.is_none() || self.sidecars.as_ref().is_some_and(|names| names.went_over())
+    }
+
+    /// What the producer counts a zip's sidecars with.
+    pub(super) fn sidecar_names(&self) -> Option<Arc<SidecarNames>> {
+        self.sidecars.clone()
+    }
+
+    /// How the compress went on after asking about its archive, before the packing or partway.
+    pub(super) fn asked(&self) -> Option<AskedAboutArchive> {
+        if self.made_anyway() {
+            Some(AskedAboutArchive::MadeAnyway)
+        } else {
+            self.asked.clone()
+        }
     }
 }
 
@@ -119,8 +163,15 @@ struct OverLimit {
 
 /// What the check found.
 enum Found {
-    Opens(ExpectedIndex),
-    TooBig { over: OverLimit, zip_opens: bool },
+    Opens {
+        expected: ExpectedIndex,
+        /// What a zip's sidecars may add in names.
+        sidecar_room: Option<usize>,
+    },
+    TooBig {
+        over: OverLimit,
+        zip_opens: bool,
+    },
 }
 
 /// Settles whether Cmdr can open the archive of `plan`, and asks the person when it couldn't.
@@ -138,18 +189,21 @@ pub(super) async fn settle(
     loop {
         let found = {
             let plan = Arc::clone(plan);
-            let (format, limits, may_ask) = (settings.format, settings.read_limits, asker.may_ask);
+            let (settings, may_ask) = (settings.clone(), asker.may_ask);
             off_thread(&asker.state, &target.archive_path, move |cancel| {
-                look(&plan, format, limits, may_ask, cancel)
+                look(&plan, &settings, may_ask, cancel)
             })
             .await?
             .map_err(EditError::Op)?
         };
         let (over, zip_opens) = match found {
-            Found::Opens(expected) => {
+            Found::Opens { expected, sidecar_room } => {
+                let max = settings.read_limits.path_bytes as u64;
                 return Ok(Openable {
                     expected: Some(expected),
                     asked,
+                    sidecars: sidecar_room
+                        .map(|room| Arc::new(asker.counting_sidecars(&target.archive_path, room, max))),
                 });
             }
             Found::TooBig { over, zip_opens } => (over, zip_opens),
@@ -161,7 +215,8 @@ pub(super) async fn settle(
             Some(UnopenableArchiveAnswer::MakeAnyway) => {
                 return Ok(Openable {
                     expected: None,
-                    asked: Some(AskedAboutArchive::MadeAnyway),
+                    asked: None,
+                    sidecars: (settings.format == CompressFormat::Zip).then(|| Arc::new(SidecarNames::without_limit())),
                 });
             }
             Some(UnopenableArchiveAnswer::MakeZip) => {
@@ -179,16 +234,24 @@ pub(super) async fn settle(
 /// The whole check. Blocking; its answer means nothing once `cancel` fires.
 fn look(
     plan: &FreshPlan,
-    format: CompressFormat,
-    limits: ReadLimits,
+    settings: &CompressSettings,
     may_ask: bool,
     cancel: &CancellationToken,
 ) -> Result<Found, WriteOperationError> {
+    let limits = settings.read_limits;
+    let sized = |format| match format {
+        CompressFormat::Zip => check_readable_size(plan, format, limits, cancel)
+            .and_then(|()| room_for_sidecars(plan, settings, cancel).map(Some)),
+        CompressFormat::SevenZ => check_readable_size(plan, format, limits, cancel).map(|()| None),
+    };
     // The size first: names would be checked again on the smaller selection anyway.
-    let refused = match check_readable_size(plan, format, limits, cancel) {
-        Ok(()) => {
+    let refused = match sized(settings.format) {
+        Ok(sidecar_room) => {
             check_entry_names(plan, cancel)?;
-            return Ok(Found::Opens(ExpectedIndex::of_plan(plan, cancel)));
+            return Ok(Found::Opens {
+                expected: ExpectedIndex::of_plan(plan, cancel),
+                sidecar_room,
+            });
         }
         Err(refused) => refused,
     };
@@ -202,9 +265,26 @@ fn look(
     Ok(Found::TooBig {
         over: OverLimit { limit, max },
         // Only a 7z has a limit a zip hasn't.
-        zip_opens: limit == ArchiveReadLimit::ListMemory
-            && check_readable_size(plan, CompressFormat::Zip, limits, cancel).is_ok(),
+        zip_opens: limit == ArchiveReadLimit::ListMemory && sized(CompressFormat::Zip).is_ok(),
     })
+}
+
+/// How many bytes of names a zip of `plan` has left for its sidecars, or that they need more, as
+/// the files are now.
+fn room_for_sidecars(
+    plan: &FreshPlan,
+    settings: &CompressSettings,
+    cancel: &CancellationToken,
+) -> Result<usize, WriteOperationError> {
+    let max = settings.read_limits.path_bytes;
+    let room = room_beside(plan, max);
+    if push_over(plan, room, settings.sidecars, cancel) {
+        return Err(WriteOperationError::ArchiveTooBigToOpen {
+            limit: ArchiveReadLimit::PathBytes,
+            max: max as u64,
+        });
+    }
+    Ok(room)
 }
 
 /// A free name for a zip beside `archive`, a 7z: `photos.7z` makes `photos.zip`, numbered while

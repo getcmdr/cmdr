@@ -124,8 +124,8 @@ fn names_until<'a>(
 /// ❗ Never stricter than the reader: a refusal here is of an archive it would have
 /// turned down. The names go through the reader's own pass (`ArchiveIndex::check_names`),
 /// and a 7z's header is added up the way its parser charges it
-/// (`fresh_7z::header_bytes`). What the plan can't know, the AppleDouble sidecars a
-/// Mac's xattrs add to a zip, is left to the read-back: they're no items, only names.
+/// (`fresh_7z::header_bytes`). The AppleDouble sidecars a Mac's xattrs add to a zip
+/// are no items, only names the plan doesn't have: `fresh_sidecars.rs` counts those.
 ///
 /// Its answer means nothing once `cancel` fires.
 pub(super) fn check_readable_size(
