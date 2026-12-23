@@ -349,6 +349,14 @@ pub(super) fn parse(
         }
     }
 
+    if input.ends_in_links_zeros()
+        && let Some((link, _)) = out.last_mut()
+        && link.size.is_some()
+    {
+        link.size = Some(0);
+        link.compressed_size = 0;
+    }
+
     tar_links::resolve(&mut out, &undecoded, &links, &mut xattr_budget);
     xattr_budget.log_dropped();
     // A name that is UTF-8 stays as it is, whatever else the archive holds.

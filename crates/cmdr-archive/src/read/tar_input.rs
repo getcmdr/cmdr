@@ -48,6 +48,9 @@ const SOLARIS_PAX: u8 = b'X';
 struct Said {
     records: PaxRecords,
     sparse: Option<SparseHeaders>,
+    /// No member at all, but the archive's end, after a hard link whose data was
+    /// nothing but zeros: they were the end too.
+    is_end_after_zeros: bool,
 }
 
 /// It, from the input to the parser's side.
@@ -68,6 +71,9 @@ pub(super) struct TarInput {
     blank: u64,
     /// How much of a member's data, or of a long name, goes through as it is.
     passing: u64,
+    /// Whether what's passing is a hard link's data that starts like the archive's
+    /// end, and has been nothing but zeros so far.
+    may_be_end: bool,
     /// What's left of [`MAX_MEMBER_METADATA_BYTES`] for the next member.
     metadata_left: u64,
     /// The records of the pax header in front of the next member.
@@ -104,6 +110,7 @@ impl Read for TarInput {
             self.ahead.read(buf)?
         };
         self.passing -= read as u64;
+        self.may_be_end = self.may_be_end && buf[..read].iter().all(|byte| *byte == 0);
         Ok(read)
     }
 }
@@ -114,6 +121,9 @@ impl TarInput {
     fn settle_header(&mut self) -> io::Result<()> {
         self.spend(BLOCK as u64)?;
         self.look(1)?;
+        if std::mem::take(&mut self.may_be_end) && self.ahead.iter().all(|byte| *byte == 0) {
+            self.handover.lock_ignore_poison().is_end_after_zeros = true;
+        }
         let header = self.header_at(0);
         let len = self.ahead.len().min(BLOCK);
         self.ready.extend(self.ahead.drain(..len));
@@ -211,7 +221,11 @@ impl TarInput {
         self.hand_out(header);
         self.passing = padded(stored)?;
         self.metadata_left = MAX_MEMBER_METADATA_BYTES;
-        *self.handover.lock_ignore_poison() = Said { records, sparse };
+        *self.handover.lock_ignore_poison() = Said {
+            records,
+            sparse,
+            is_end_after_zeros: false,
+        };
         Ok(())
     }
 
@@ -222,11 +236,14 @@ impl TarInput {
     ///
     /// So it has none when a header follows, which is what GNU tar and bsdtar take
     /// for an old tar. The archive's end may follow too, or data that starts like
-    /// it: once a pax header went by, the size counts there, as bsdtar has it.
+    /// it: once a pax header went by, the size counts there, as bsdtar has it, unless
+    /// there are only zeros up to the end ([`InputState::ends_in_links_zeros`]).
     fn link_has_data(&mut self) -> io::Result<bool> {
         self.look(2)?;
         let ends_here = self.ahead.iter().all(|byte| *byte == 0);
-        Ok(self.header_at(0).is_none() && (self.is_pax || !ends_here))
+        let has_data = self.header_at(0).is_none() && (self.is_pax || !ends_here);
+        self.may_be_end = has_data && ends_here;
+        Ok(has_data)
     }
 
     /// The map of the GNU sparse file whose header was read last. Its header has
@@ -380,8 +397,14 @@ impl InputState {
             Ok(entry) => entry,
             Err(err) => return Some(Err(self.faults.classify(err).into())),
         };
-        let Said { records, sparse } = std::mem::take(&mut *self.handover.lock_ignore_poison());
+        let Said { records, sparse, .. } = std::mem::take(&mut *self.handover.lock_ignore_poison());
         Some(Ok(Member { entry, records, sparse }))
+    }
+
+    /// Whether the last member was a hard link and what passed for its data the
+    /// archive's end. Known once there's no next member.
+    pub(super) fn ends_in_links_zeros(&self) -> bool {
+        self.handover.lock_ignore_poison().is_end_after_zeros
     }
 }
 
@@ -403,6 +426,7 @@ pub(super) fn open_archive(
         ready: VecDeque::new(),
         blank: 0,
         passing: 0,
+        may_be_end: false,
         metadata_left: MAX_MEMBER_METADATA_BYTES,
         records: PaxRecords::default(),
         global_size: None,

@@ -620,3 +620,51 @@ async fn a_size_on_what_has_no_contents_never_hides_the_next_member() {
         }
     }
 }
+
+/// The zeros at the end of a pax tar aren't the data of a link that claims some: its
+/// file keeps its contents, and a link that leads nowhere fails, where both read as
+/// zeros. `tar -x` leaves the file alone too (GNU tar 1.35, run on 2026-12-23).
+#[tokio::test]
+async fn the_archives_end_never_passes_for_a_links_data() {
+    let to_a_file = tar_of(&[file("a", "contents").pax(), link("last", "a").claims(512)]);
+    let to_nothing = tar_of(&[file("a", "contents").pax(), link("last", "gone").claims(512)]);
+    let to_damage = tar_of(&[
+        file("a", "contents").raw_records("99 nonsense\n"),
+        link("last", "a").claims(512),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &to_a_file);
+        for path in ["a", "last"] {
+            assert_eq!(
+                archive.read(path).await.as_deref(),
+                Ok(b"contents".as_slice()),
+                "{codec:?} {path}"
+            );
+        }
+        let archive = open(codec, &to_nothing);
+        archive.assert_unreadable("last");
+        assert_eq!(archive.read("a").await.as_deref(), Ok(b"contents".as_slice()));
+        let archive = open(codec, &to_damage);
+        archive.assert_unreadable("a");
+        archive.assert_unreadable("last");
+    }
+}
+
+/// Data that starts like the archive's end is a link's all the same when it holds
+/// more than zeros, or a member follows.
+#[tokio::test]
+async fn zeros_a_link_does_carry_are_its_data() {
+    let mut zeros_then_more = vec![0u8; 1500];
+    zeros_then_more.extend(b"more");
+    for (data, next) in [(zeros_then_more, None), (vec![0u8; 1500], Some(file("next", "next")))] {
+        let mut carrying = link("b", "a").pax();
+        carrying.data.clone_from(&data);
+        let mut members = vec![file("a", ""), carrying];
+        members.extend(next);
+        for codec in CODECS {
+            let archive = open(codec, &tar_of(&members));
+            assert_eq!(archive.read("a").await.as_ref(), Ok(&data), "{codec:?}");
+            assert_eq!(archive.read("b").await.as_ref(), Ok(&data), "{codec:?}");
+        }
+    }
+}
