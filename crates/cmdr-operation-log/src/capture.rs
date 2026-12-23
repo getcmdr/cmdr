@@ -23,6 +23,8 @@
 //!   never reaches. So a canceled/failed op stays rollbackable for
 //!   what it reached.
 
+#[cfg(any(test, feature = "testing"))]
+use std::collections::HashSet;
 use std::sync::Arc;
 #[cfg(any(test, feature = "testing"))]
 use std::sync::Mutex;
@@ -96,6 +98,15 @@ pub trait OperationJournal: Send + Sync {
     /// covered it.
     fn retract_sources(&self, op_id: &OperationId, volume_id: &str, sources: Vec<(String, String)>)
     -> Option<Vec<u64>>;
+
+    /// From here on this op's rows say where files WILL be: a staged write records them while the
+    /// files still sit in its staging folder. So they stay in memory until [`Self::release_rows`]
+    /// or the op's end, up to a bound (`open_ops.rs`, `HELD_BATCH`), and a crash before then leaves
+    /// no row for a file that never arrived.
+    fn hold_rows(&self, op_id: &OperationId);
+
+    /// What the held rows say is true now: hand them over, and stop holding.
+    fn release_rows(&self, op_id: &OperationId);
 
     /// Finalize the operation: compute eligibility from the accumulated
     /// overwrote flags plus `inputs`, apply the per-`row_role` completeness
@@ -382,11 +393,7 @@ impl OperationJournal for WriterJournal {
         // Forward OUTSIDE the ops lock: `record_items` can block briefly under
         // writer backpressure, and holding the per-op map lock across that would
         // serialize unrelated ops.
-        if let Some(batch) = batch
-            && let Err(e) = self.open.writer.record_items(op_id, batch)
-        {
-            log::warn!(target: "operation_log", "journal record_items failed: {e}");
-        }
+        self.open.send(op_id, batch.unwrap_or_default());
     }
 
     fn record_originals(&self, op_id: &OperationId, total: u64, originals: Vec<JournalItem>) {
@@ -460,17 +467,29 @@ impl OperationJournal for WriterJournal {
         }
     }
 
+    fn hold_rows(&self, op_id: &OperationId) {
+        if let Some(accum) = self.open.ops().get_mut(op_id) {
+            accum.waiting.hold();
+        }
+    }
+
+    fn release_rows(&self, op_id: &OperationId) {
+        let Some(order) = self.open.send_order(op_id) else {
+            return;
+        };
+        let _sending = order.lock_ignore_poison();
+        let rows = self.open.ops().get_mut(op_id).map(|accum| accum.waiting.release());
+        // Outside the ops lock, as a full batch goes.
+        self.open.send(op_id, rows.unwrap_or_default());
+    }
+
     fn finalize(&self, op_id: &OperationId, inputs: FinalizeInputs) -> FinalizeOutcome {
         // From here the timer can't find the op: what it took is queued already.
         let mut accum = self.open.ops().remove(op_id).unwrap_or_default();
 
         // Flush the waiting tail BEFORE finalize so the writer commits every
         // record before it counts rows (messages are processed in FIFO order).
-        if !accum.waiting.is_empty()
-            && let Err(e) = self.open.writer.record_items(op_id, accum.waiting.take())
-        {
-            log::warn!(target: "operation_log", "journal finalize flush failed: {e}");
-        }
+        self.open.send(op_id, accum.waiting.take());
 
         // A driver's note wins over the per-kind rule: it saw something the item
         // rows can't express (a directory merge, a conflict resolved after the
@@ -553,6 +572,8 @@ pub struct CapturingJournal {
     pub not_rollbackable_notes: Mutex<Vec<(String, NotRollbackableReason)>>,
     /// Every retraction asked for, as `(op_id, volume id, "dir/name")`.
     pub retractions: Mutex<Vec<(String, String, String)>>,
+    /// The operations whose rows are held right now ([`OperationJournal::hold_rows`]).
+    pub held: Mutex<HashSet<OperationId>>,
 }
 
 #[cfg(any(test, feature = "testing"))]
@@ -613,6 +634,12 @@ impl OperationJournal for CapturingJournal {
         });
         self.retractions.lock_ignore_poison().extend(named);
         Some(taken)
+    }
+    fn hold_rows(&self, op_id: &OperationId) {
+        self.held.lock_ignore_poison().insert(op_id.clone());
+    }
+    fn release_rows(&self, op_id: &OperationId) {
+        self.held.lock_ignore_poison().remove(op_id);
     }
     fn finalize(&self, op_id: &OperationId, inputs: FinalizeInputs) -> FinalizeOutcome {
         let counts = {

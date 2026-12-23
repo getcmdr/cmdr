@@ -241,6 +241,21 @@ impl OpJournal {
         }
     }
 
+    /// Keep the rows recorded from here on in memory: they say where files WILL be
+    /// ([`OperationJournal::hold_rows`]).
+    pub fn hold_rows(&self) {
+        if let Some(journal) = &self.journal {
+            journal.hold_rows(&self.op_id);
+        }
+    }
+
+    /// The held rows are true now ([`OperationJournal::release_rows`]).
+    pub fn release_rows(&self) {
+        if let Some(journal) = &self.journal {
+            journal.release_rows(&self.op_id);
+        }
+    }
+
     /// Finalize the operation, returning the durable per-`row_role` counts. Zero
     /// counts for an unjournaled operation.
     pub fn finalize(self, inputs: FinalizeInputs) -> FinalizeOutcome {

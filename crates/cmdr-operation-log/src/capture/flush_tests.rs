@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::time::Duration;
 
-use super::open_ops::{FLUSH_INTERVAL, RECORD_BATCH};
+use super::open_ops::{FLUSH_INTERVAL, HELD_BATCH, RECORD_BATCH};
 use super::*;
 use crate::store::{open_read_connection, operation_log_db_path, read_operation};
 use crate::types::{EntryType, Initiator, ItemOutcome};
@@ -270,6 +270,73 @@ fn rows_taken_back_are_never_flushed_and_their_neighbors_are() {
     assert_eq!(outcome.rollback_unit_rows, 1);
     let state = read_operation(&conn, op.as_str()).expect("read").expect("row");
     assert_eq!(state.rollback_state, RollbackState::Rollbackable);
+}
+
+/// A staged move's rows name where its files will be. A crash before they get there must leave a
+/// history that doesn't claim they did, so neither the timer nor a full batch writes them.
+#[test]
+fn rows_held_for_files_still_on_their_way_are_written_once_released() {
+    let disk = OnDisk::new();
+    let op = disk.start("op", OpKind::Move);
+    disk.journal.hold_rows(&op);
+    disk.journal.record_items(&op, rows(0..RECORD_BATCH + 1));
+    disk.journal.flush_by_timer();
+    assert!(disk.written(&op).is_empty(), "none of these files is there yet");
+
+    disk.journal.release_rows(&op);
+    assert_eq!(disk.written(&op).len(), RECORD_BATCH + 1);
+    // And the timer is back for what comes after.
+    disk.journal.record_items(&op, vec![row("after")]);
+    disk.journal.flush_by_timer();
+    assert_eq!(disk.written(&op).last().map(String::as_str), Some("after"));
+}
+
+/// A stop takes the held rows back, or keeps those of what did land, and the end writes the rest.
+#[test]
+fn rows_still_held_when_their_operation_ends_are_written_unless_taken_back() {
+    let disk = OnDisk::new();
+    let op = disk.start("op", OpKind::Move);
+    disk.journal.hold_rows(&op);
+    disk.journal.record_items(&op, vec![row("landed"), row("never")]);
+    let never = vec![("/src".to_string(), "never".to_string())];
+    assert_eq!(disk.journal.retract_sources(&op, "root", never), Some(vec![1]));
+    let outcome = disk.journal.finalize(&op, ended(OpKind::Move));
+    assert_eq!(outcome.rollback_unit_rows, 1);
+    assert_eq!(disk.written(&op), ["landed"]);
+}
+
+/// Holding has a bound, so a move of millions of files doesn't keep a row in memory for each.
+#[test]
+fn an_operation_holds_only_so_many_rows() {
+    let (writer, held) = HeldWriter::new();
+    let journal = WriterJournal::stepped(writer);
+    let op = OperationId::from_wire("op");
+    journal.open(header(&op, OpKind::Move));
+    journal.hold_rows(&op);
+    journal.record_items(&op, rows(0..HELD_BATCH - 1));
+    assert!(matches!(held.already_queued(), Some(Queued::Other)), "the header");
+    assert!(held.already_queued().is_none());
+    journal.record_items(&op, vec![row("one more")]);
+    let batches = HELD_BATCH / RECORD_BATCH;
+    assert_eq!((0..batches).map(|_| next_batch(&held).len()).sum::<usize>(), HELD_BATCH);
+}
+
+/// Held rows go over in batches of the usual size, in order: as one transaction, a crash while the
+/// originals already go would cost the history every one of them.
+#[test]
+fn released_rows_go_over_batch_by_batch() {
+    let (writer, held) = HeldWriter::new();
+    let journal = WriterJournal::stepped(writer);
+    let op = OperationId::from_wire("op");
+    journal.open(header(&op, OpKind::Move));
+    journal.hold_rows(&op);
+    journal.record_items(&op, rows(0..2 * RECORD_BATCH + 1));
+    journal.release_rows(&op);
+
+    let batches = [next_batch(&held), next_batch(&held), next_batch(&held)];
+    assert_eq!(batches.each_ref().map(Vec::len), [RECORD_BATCH, RECORD_BATCH, 1]);
+    let seqs: Vec<i64> = batches.iter().flatten().map(|(seq, _)| *seq).collect();
+    assert_eq!(seqs, (0..=2 * RECORD_BATCH as i64).collect::<Vec<_>>());
 }
 
 /// The names in the next batch the writer is handed.

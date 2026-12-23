@@ -319,6 +319,12 @@ impl OperationJournal for Unconfirmed {
     fn retract_sources(&self, _: &OperationId, _: &str, sources: Vec<(String, String)>) -> Option<Vec<u64>> {
         self.1.map(|taken| vec![taken; sources.len()])
     }
+    fn hold_rows(&self, op_id: &OperationId) {
+        self.0.hold_rows(op_id);
+    }
+    fn release_rows(&self, op_id: &OperationId) {
+        self.0.release_rows(op_id);
+    }
     fn finalize(&self, op_id: &OperationId, inputs: FinalizeInputs) -> FinalizeOutcome {
         self.0.finalize(op_id, inputs)
     }

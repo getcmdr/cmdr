@@ -191,6 +191,7 @@ pub(super) fn move_with_staging(
     };
 
     // Phase 2: Copy files to staging directory (using scan results, same as copy operation)
+    journal::hold_rows(state.scope());
     let mut transaction = CopyTransaction::new();
     let mut files_done = 0;
     let mut bytes_done = 0u64;
@@ -674,6 +675,8 @@ pub(super) fn move_with_staging(
     // wrote those), so a `seq DESC` reversal still removes files before dirs. Where each LANDED,
     // so the staged folder of a source phase 3 skipped gets no row naming the destination's own.
     journal::record_created_dirs(state.scope(), &final_created_dirs);
+    // Everything is where its row says, and no original is gone yet.
+    journal::release_rows(state.scope());
     // The staging tree is renamed into place, so nothing this transaction recorded
     // is still a partial to clean up: commit, or the `Drop` net runs a pointless
     // rollback over paths that moved.
