@@ -149,12 +149,12 @@ pub(crate) enum ShellRefusal {
     /// Any other `HRESULT`.
     Other(i32),
     /// No app by the asked handler's name offers to open this type any more
-    /// (`assoc::invoke`): it was uninstalled since the list was read.
+    /// (`shell_handlers_windows::invoke`): it was uninstalled since the list was read.
     NoHandler,
 }
 
 impl ShellRefusal {
-    pub(super) fn of_hresult(hresult: i32) -> Self {
+    pub(crate) fn of_hresult(hresult: i32) -> Self {
         win32_code(hresult).map_or(Self::Other(hresult), Self::Win32)
     }
 }
@@ -210,16 +210,16 @@ fn shell_paths_of(path: &str) -> Result<ShellLaunchPaths, OpenPathError> {
 }
 
 /// An ID list the Shell allocated for one item, freed on drop.
-pub(super) struct ItemIdList(*mut ITEMIDLIST);
+pub(crate) struct ItemIdList(*mut ITEMIDLIST);
 
 impl ItemIdList {
     /// The list, for a call that reads it while `self` lives.
-    pub(super) fn as_ptr(&self) -> *const core::ffi::c_void {
+    pub(crate) fn as_ptr(&self) -> *const core::ffi::c_void {
         self.0.cast_const().cast()
     }
 
     /// The item at `path` (NUL-terminated), pinned: the Shell finds it now, by this exact name.
-    pub(super) fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
+    pub(crate) fn parse(path: &[u16]) -> Result<Self, ShellRefusal> {
         let mut item = std::ptr::null_mut();
         // SAFETY: `path` is NUL-terminated and outlives the call; no bind context, no attribute
         // query; `item` receives an ID list the Shell allocates, owned by `Self` from here.

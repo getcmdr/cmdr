@@ -140,10 +140,6 @@ pub(crate) use imp::apartment;
 #[cfg(target_os = "windows")]
 pub(crate) use imp::files;
 
-/// The apps Windows offers for a file type, and handing files to one (`windows/assoc.rs`).
-#[cfg(target_os = "windows")]
-pub(crate) use imp::assoc;
-
 /// The Shell calls that open a file in its default app and show one in File Explorer.
 #[cfg(target_os = "windows")]
 pub(crate) use imp::shell;
