@@ -27,7 +27,7 @@
 //! the prior steps produced, so it must be written against that shape, not the
 //! latest structs.
 
-use rusqlite::{Connection, Transaction};
+use rusqlite::{Connection, Transaction, TransactionBehavior};
 
 use super::OperationLogStoreError;
 
@@ -133,7 +133,12 @@ pub fn run_migrations(conn: &Connection, migrations: &[Migration]) -> Result<(),
         // The ladder runs while the app launches, so a slow step is a slow launch:
         // every step logs what it cost.
         let started = cmdr_fs::rt::now();
-        let tx = conn.unchecked_transaction()?;
+        // The write lock first, then the version again: another process may have run this step
+        // since we read it, and running it twice would fail and leave us without a history.
+        let tx = Transaction::new_unchecked(conn, TransactionBehavior::Immediate)?;
+        if read_schema_version(&tx)? >= migration.version {
+            continue;
+        }
         (migration.up)(&tx)?;
         stamp_schema_version(&tx, migration.version)?;
         tx.commit()?;

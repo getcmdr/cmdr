@@ -178,6 +178,28 @@ fn a_cut_off_in_the_middle_of_the_step_leaves_the_old_journal_and_the_next_start
     agents::insert(store.conn(), "made", &agent()).expect("the table is there");
 }
 
+/// Two processes that open the same old journal at once both end up with it: the one that comes
+/// second finds the step done, where running it again would leave that process with no history.
+#[test]
+fn two_starts_at_once_both_get_the_whole_history() {
+    const STARTS: usize = 4;
+    let dir = tempfile::tempdir().expect("temp dir");
+    let path = operation_log_db_path(dir.path());
+    let history = everything(&seed_history(&path));
+    let together = std::sync::Barrier::new(STARTS);
+
+    std::thread::scope(|scope| {
+        for _ in 0..STARTS {
+            scope.spawn(|| {
+                together.wait();
+                let store =
+                    OperationLogStore::open(&path, &|_| panic!("a good file is never set aside")).expect("open");
+                assert_eq!(everything(store.conn()), history);
+            });
+        }
+    });
+}
+
 #[test]
 fn an_older_build_refuses_the_new_file_and_leaves_every_byte() {
     let dir = tempfile::tempdir().expect("temp dir");
