@@ -50,7 +50,7 @@ fn verb_of(action: TagAction) -> TagVerb {
 
 async fn write(change: TagChange) -> TagsWritten {
     let colors: Vec<u8> = change.colors.iter().copied().map(color_index).collect();
-    let mut written = TagWrites::default();
+    let mut written = TagWrites::by(change.initiator);
     let applied = apply_tag_action(
         Some(change.volume_id.as_str()),
         verb_of(change.action),
@@ -60,8 +60,8 @@ async fn write(change: TagChange) -> TagsWritten {
     )
     .await;
     let changed = written.changed_count() as u64;
-    // Journal what landed, even when a later file refused: those files changed.
-    let operation_id = written.journal_off_thread(change.initiator, applied.is_ok()).await;
+    // What landed stays in the history, even when a later file refused: those files changed.
+    let operation_id = written.finish_off_thread(applied.is_ok()).await;
     match applied {
         Ok(outcome) => {
             refresh_open_panes(&change.volume_id, outcome.updates.iter().map(|(path, _)| path.as_str()));

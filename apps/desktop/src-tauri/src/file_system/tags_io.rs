@@ -8,6 +8,7 @@
 //!
 //! macOS only; `tags_io_off_macos.rs` stands in under this name elsewhere.
 
+use super::tags_journal::TagWrite;
 pub use super::tags_journal::TagWrites;
 
 /// The tag names the tag editor suggests: every tag a pane showed or a write left, plus
@@ -15,6 +16,7 @@ pub use super::tags_journal::TagWrites;
 #[path = "known_tags.rs"]
 pub(crate) mod known_tags;
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
+use cmdr_operation_log::OpJournal;
 use cmdr_operation_log::types::Initiator;
 
 use super::tags::{
@@ -23,7 +25,7 @@ use super::tags::{
 };
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::log_error::LogError;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use cmdr_fs::deadline::{BlockingBudget, TimedOut, io_budget, timeout_detached_typed};
@@ -383,7 +385,37 @@ pub(crate) async fn read_for_merge(volume_id: Option<&str>, paths: Vec<String>) 
     (current, skipped)
 }
 
-/// Writes the full tag set to a file's `_kMDItemUserTags`. An empty set writes an empty
+/// One file's tag write, decided and not made yet.
+struct FileWrite {
+    volume_id: String,
+    volume: Arc<dyn Volume>,
+    path: String,
+    /// `path` in its app spelling, what the write addresses.
+    app: AppPathBuf,
+    /// The attribute as read, `None` for none.
+    before: Option<Vec<u8>>,
+    after: Vec<u8>,
+}
+
+impl FileWrite {
+    fn refused(&self, reason: VolumeError) -> TagWriteError {
+        refused(&self.path, reason)
+    }
+}
+
+fn refused(path: &str, reason: VolumeError) -> TagWriteError {
+    TagWriteError::Refused {
+        path: path.to_string(),
+        reason,
+    }
+}
+
+/// The bytes `tags` are on disk, for the file at `path`.
+fn encoded(tags: &[TagRef], path: &str) -> Result<Vec<u8>, TagWriteError> {
+    encode_tags_plist(tags).map_err(|e| refused(path, VolumeError::from_io_at(&e, path)))
+}
+
+/// Writes each file's full tag set to its `_kMDItemUserTags`. An empty set writes an empty
 /// plist array, which is what macOS itself does to clear them (verified on macOS 27.0.1,
 /// `NSURLTagNamesKey` on APFS, 2026-10-31), and what a QNAP needs: it answers success to a
 /// delete and keeps the attribute (`crates/cmdr-smb/DETAILS.md` § "Extended attributes").
@@ -393,67 +425,64 @@ pub(crate) async fn read_for_merge(volume_id: Option<&str>, paths: Vec<String>) 
 /// from `_kMDItemUserTags`, so a custom folder icon survives a tag write. Each write is
 /// atomic per attribute, so there's no partial-write window for a single file.
 ///
-/// Every write that lands goes into `written` with the value it replaced, so the caller
-/// can journal it for undo, including the files that landed before a later one failed.
-async fn write_tags(
-    file: TagTarget<'_>,
-    before: Option<&[u8]>,
-    tags: &[TagRef],
-    written: &mut TagWrites,
-) -> Result<(), TagWriteError> {
-    let refused = |reason| TagWriteError::Refused {
-        path: file.path.to_string(),
-        reason,
-    };
-    let bytes = encode_tags_plist(tags).map_err(|e| refused(VolumeError::from_io_at(&e, file.path)))?;
-    file.volume
-        .write_xattr(file.app, TAGS_XATTR, &bytes)
-        .await
-        .map_err(refused)?;
-    written.record(file.volume_id, file.path, before, bytes);
+/// Every file goes into `written` with the value it holds BEFORE its write, a chunk at a time, so
+/// the history can undo the ones that landed however this ends: a refusal, or a crash. On a
+/// failure, earlier files keep their new tags.
+async fn write_files(files: Vec<FileWrite>, written: &mut TagWrites) -> Result<(), TagWriteError> {
+    let planned = files.len();
+    for files in files.chunks(OpJournal::INTENDED_CHUNK) {
+        let ahead = files
+            .iter()
+            .map(|file| TagWrite::new(&file.volume_id, &file.path, file.before.as_deref(), file.after.clone()))
+            .collect();
+        let mut chunk = written.intend(ahead, planned).await;
+        let mut landed = 0;
+        let mut outcome = Ok(());
+        for (at, file) in files.iter().enumerate() {
+            if let Err(reason) = file.volume.write_xattr(&file.app, TAGS_XATTR, &file.after).await {
+                // The volume left, or was told to stop: the write may have landed all the same.
+                if reason.transport_fault().is_some() || matches!(reason, VolumeError::Cancelled(_)) {
+                    chunk.in_doubt(at);
+                }
+                outcome = Err(file.refused(reason));
+                break;
+            }
+            chunk.wrote(at);
+            landed += 1;
+        }
+        written.settle(chunk, landed);
+        outcome?;
+    }
     Ok(())
-}
-
-/// The file a tag write goes to, and the volume (with its registered id) that stores it.
-#[derive(Clone, Copy)]
-struct TagTarget<'a> {
-    volume_id: &'a str,
-    volume: &'a dyn Volume,
-    path: &'a str,
-    app: &'a AppPath,
 }
 
 /// Writes `desired(tags)` to each file, skipping every file already there so it doesn't
 /// churn the modification date on a server that bumps it (`streams_xattr` does), and
 /// answers each file's resulting set. On a failure, earlier files keep their new tags,
-/// and `written` holds them.
+/// and `written` holds them. A path given twice is written once.
 pub(crate) async fn apply_merge(
     current: Vec<CurrentTags>,
     desired: impl Fn(&[TagRef]) -> Vec<TagRef>,
     written: &mut TagWrites,
 ) -> Result<Vec<(String, Vec<TagRef>)>, TagWriteError> {
     let mut results = Vec::with_capacity(current.len());
-    for CurrentTags {
-        volume_id,
-        volume,
-        path,
-        app,
-        tags,
-        raw,
-    } in current
-    {
-        let new_tags = desired(&tags);
-        if new_tags != tags {
-            let target = TagTarget {
-                volume_id: &volume_id,
-                volume: volume.as_ref(),
-                path: &path,
-                app: &app,
-            };
-            write_tags(target, raw.as_deref(), &new_tags, written).await?;
+    let mut writes = Vec::new();
+    let mut seen = HashSet::new();
+    for file in current {
+        let new_tags = desired(&file.tags);
+        if new_tags != file.tags && seen.insert((file.volume_id.clone(), file.app.clone())) {
+            writes.push(FileWrite {
+                after: encoded(&new_tags, &file.path)?,
+                volume_id: file.volume_id,
+                volume: file.volume,
+                path: file.path.clone(),
+                app: file.app,
+                before: file.raw,
+            });
         }
-        results.push((path, new_tags));
+        results.push((file.path, new_tags));
     }
+    write_files(writes, written).await?;
     Ok(results)
 }
 
@@ -478,6 +507,8 @@ pub(crate) async fn clear_tags(
         })
         .collect();
     let mut cleared = Vec::new();
+    let mut writes = Vec::new();
+    let mut seen = HashSet::new();
     for group in &groups {
         let answers = group
             .volume
@@ -498,47 +529,65 @@ pub(crate) async fn clear_tags(
                 None => true,
                 Some(bytes) => parse_tags_plist_strict(bytes).is_ok_and(|tags| tags.is_empty()),
             };
-            if !already_clear {
-                let target = TagTarget {
-                    volume_id: &group.volume_id,
-                    volume: group.volume.as_ref(),
-                    path,
-                    app,
-                };
-                write_tags(target, before.as_deref(), &[], written).await?;
+            if !already_clear && seen.insert((group.volume_id.clone(), app.clone())) {
+                writes.push(FileWrite {
+                    volume_id: group.volume_id.clone(),
+                    volume: group.volume.clone(),
+                    path: path.clone(),
+                    app: app.clone(),
+                    before,
+                    after: encoded(&[], path)?,
+                });
             }
             cleared.push((path.clone(), Vec::new()));
         }
     }
+    write_files(writes, written).await?;
     Ok(TagToggleOutcome {
         updates: cleared,
         skipped,
     })
 }
 
-/// Toggles one system color across a selection, preserving every OTHER tag on every file,
-/// and answers the resulting per-path sets for the listing cache.
+/// Toggles system colors across a selection, preserving every OTHER tag on every file, and
+/// answers the resulting per-path sets for the listing cache. One write per file however many
+/// colors, each color decided on what the ones before it leave.
 ///
 /// Finder's multi-file rule, mirrored here: if ALL readable paths already carry the color,
 /// remove it from all; otherwise add it to all (`tags::toggled_tags`). A file whose current
 /// tags can't be read is left untouched, reported in `skipped`, and doesn't count toward
 /// the all-have decision.
-pub async fn toggle_color(
+pub async fn toggle_colors(
     volume_id: Option<&str>,
     paths: Vec<String>,
-    color: u8,
+    colors: &[u8],
     written: &mut TagWrites,
 ) -> Result<TagToggleOutcome, TagWriteError> {
-    let color_name = system_color_name(color).ok_or(TagWriteError::NotAColor(color))?;
+    let named = colors
+        .iter()
+        .map(|&color| Ok((color, system_color_name(color).ok_or(TagWriteError::NotAColor(color))?)))
+        .collect::<Result<Vec<_>, _>>()?;
     let path_count = paths.len();
     let (current, skipped) = read_for_merge(volume_id, paths).await;
-    let all_have = !current.is_empty()
-        && current
-            .iter()
-            .all(|file| file.tags.iter().any(|tag| tag.color == color));
-    let add = !all_have;
-    let updates = apply_merge(current, |tags| toggled_tags(tags, color, color_name, add), written).await;
-    emit_tag_analytics(add, color_name, path_count, updates.is_ok() && skipped.is_empty());
+    let mut sets: Vec<Vec<TagRef>> = current.iter().map(|file| file.tags.clone()).collect();
+    let mut toggles = Vec::with_capacity(named.len());
+    for (color, name) in named {
+        let all_have = !sets.is_empty() && sets.iter().all(|tags| tags.iter().any(|tag| tag.color == color));
+        let add = !all_have;
+        for tags in &mut sets {
+            *tags = toggled_tags(tags, color, name, add);
+        }
+        toggles.push((color, name, add));
+    }
+    let toggled = |tags: &[TagRef]| {
+        toggles.iter().fold(tags.to_vec(), |tags, &(color, name, add)| {
+            toggled_tags(&tags, color, name, add)
+        })
+    };
+    let updates = apply_merge(current, toggled, written).await;
+    for &(_, name, add) in &toggles {
+        emit_tag_analytics(add, name, path_count, updates.is_ok() && skipped.is_empty());
+    }
     Ok(TagToggleOutcome {
         updates: updates?,
         skipped,
@@ -572,9 +621,9 @@ pub(crate) async fn edit_tags(
 /// at its next read. What landed is journaled as the user's, so the history can undo it.
 async fn toggle_and_patch(app: tauri::AppHandle, listing_id: String, paths: Vec<String>, color: u8) {
     let volume_id = volume_of_listing(&listing_id);
-    let mut written = TagWrites::default();
-    let toggled = toggle_color(volume_id.as_deref(), paths, color, &mut written).await;
-    written.journal_off_thread(Initiator::User, toggled.is_ok()).await;
+    let mut written = TagWrites::by(Initiator::User);
+    let toggled = toggle_colors(volume_id.as_deref(), paths, &[color], &mut written).await;
+    written.finish_off_thread(toggled.is_ok()).await;
     match toggled {
         Ok(outcome) => {
             super::tags::report_skips(&app, &outcome.skipped);

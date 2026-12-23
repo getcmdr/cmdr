@@ -6,7 +6,7 @@
 //! scratch folder it removes. The check a person's Finder makes on what it wrote goes through
 //! a fresh mount, by hand: `docs/notes/smb-finder-tags-2026-10-31.md`.
 
-use super::tags_io::{TagWrites, clear_tags, toggle_color};
+use super::tags_io::{TagWrites, clear_tags, toggle_colors};
 use cmdr_fs::app_path::{AppName, AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::entry::TagRef;
 use cmdr_fs::volume::host::VolumeHost;
@@ -96,11 +96,11 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
     };
 
     // Toggling a color lands, and the sweep's read path shows it in the listing.
-    let outcome = toggle_color(
+    let outcome = toggle_colors(
         Some(id.as_str()),
         vec![path_of("red.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
@@ -113,17 +113,21 @@ async fn smb_integration_finder_tags_work_with_no_mount() {
 
     // Toggling it off, and clearing, leave macOS's empty array where a tag was, and no
     // attribute where none was.
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("red.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
-    clear_tags(Some(id.as_str()), vec![path_of("plain.txt")], &mut TagWrites::default())
-        .await
-        .unwrap();
+    clear_tags(
+        Some(id.as_str()),
+        vec![path_of("plain.txt")],
+        &mut TagWrites::unrecorded(),
+    )
+    .await
+    .unwrap();
     let paths = [child(&folder, "red.txt"), child(&folder, "plain.txt")];
     let raw = volume
         .read_xattr_many(&paths, TAGS, cmdr_fs::volume::XattrReadMode::Verified)
@@ -172,19 +176,19 @@ async fn nas_a_seeded_folder_sweeps_and_toggles_with_no_mount() {
     assert!(red > 50, "the seed's tagged rows show, got {red} of {}", shown.len());
 
     let path_of = |name: &str| child(&folder, name).wire().into_owned();
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("file-00101.txt")],
-        4,
-        &mut TagWrites::default(),
+        &[4],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();
-    toggle_color(
+    toggle_colors(
         Some(id.as_str()),
         vec![path_of("file-00120.txt")],
-        6,
-        &mut TagWrites::default(),
+        &[6],
+        &mut TagWrites::unrecorded(),
     )
     .await
     .unwrap();

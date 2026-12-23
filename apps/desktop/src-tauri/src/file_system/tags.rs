@@ -107,7 +107,7 @@ pub(crate) fn system_color_name(color: u8) -> Option<&'static str> {
 
 /// For a (possibly multi-file) selection, which of the seven colors (index 1..=7)
 /// EVERY file already carries — the "applied" set that drives the context menu's
-/// checked circles and `toggle_color`'s all-have→remove decision. Pure, so it's
+/// checked circles and `toggle_colors`'s all-have→remove decision. Pure, so it's
 /// unit-testable without touching the filesystem. An empty selection → none applied.
 ///
 /// macOS-only: its sole caller builds the macOS file context menu.
@@ -134,7 +134,7 @@ pub fn encode_tags_plist(tags: &[TagRef]) -> std::io::Result<Vec<u8>> {
 /// One file's tags after a toggle. Adding appends the canonical system tag only when the
 /// file lacks the color (no duplicate, and a same-color custom tag is left intact);
 /// removing strips every tag of that color. "Has the color" means any tag of it, a custom
-/// tag included. Pure, so the rule is unit-testable. `tags_io::toggle_color` decides `add`.
+/// tag included. Pure, so the rule is unit-testable. `tags_io::toggle_colors` decides `add`.
 #[cfg(target_os = "macos")]
 pub(super) fn toggled_tags(tags: &[TagRef], color: u8, color_name: &str, add: bool) -> Vec<TagRef> {
     let mut new_tags = tags.to_vec();
@@ -192,7 +192,7 @@ pub struct TagSkip {
     pub reason: TagReadError,
 }
 
-/// Reports one tag toggle, PII-free. Called from `tags_io::toggle_color`'s single exit, so
+/// Reports one tag toggle, PII-free. Called from `tags_io::toggle_colors`'s single exit, so
 /// it covers all three triggers (the keyboard commands, the context-menu circles,
 /// and the MCP `tag` tool) without any of them having to remember.
 ///

@@ -70,7 +70,7 @@ pub async fn enrich_packages(listing_id: String, paths: Vec<String>) -> TimedOut
 /// resulting tags into the cached listing so the panes re-render immediately.
 ///
 /// Read-modify-write that PRESERVES every other tag on each file (see
-/// `tags::toggle_color` for the multi-file all-have/some-have semantics). The
+/// `tags::toggle_colors` for the multi-file all-have/some-have semantics). The
 /// frontend supplies `listing_id` so the cache refresh targets the right pane; an
 /// empty / unknown id still writes to disk but skips the in-place refresh (the dots
 /// then update on the next visible-range enrich). Files whose existing tags couldn't

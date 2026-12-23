@@ -1124,7 +1124,7 @@ export const commands = {
    *  resulting tags into the cached listing so the panes re-render immediately.
    *
    *  Read-modify-write that PRESERVES every other tag on each file (see
-   *  `tags::toggle_color` for the multi-file all-have/some-have semantics). The
+   *  `tags::toggle_colors` for the multi-file all-have/some-have semantics). The
    *  frontend supplies `listing_id` so the cache refresh targets the right pane; an
    *  empty / unknown id still writes to disk but skips the in-place refresh (the dots
    *  then update on the next visible-range enrich). Files whose existing tags couldn't
@@ -28624,7 +28624,7 @@ export type TagsOnSelection = {
 /**
  *  `tags-skipped`: a color-tag toggle (keyboard command or context-menu circle) left
  *  `count` files alone because their existing tags couldn't be read or fully decoded
- *  (`file_system::tags_io::toggle_color`). Emitted to the main window, which raises a
+ *  (`file_system::tags_io::toggle_colors`). Emitted to the main window, which raises a
  *  warning toast, so the person learns why those files didn't change color.
  */
 export type TagsSkipped = {

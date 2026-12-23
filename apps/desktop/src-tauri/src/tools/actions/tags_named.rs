@@ -54,14 +54,12 @@ pub(super) async fn execute_named<R: Runtime>(
     }
     let paths = super::super::pane_target_paths(app, &pane, &state, names.as_deref()).await?;
 
-    let mut written = crate::file_system::tags_io::TagWrites::default();
+    let mut written = crate::file_system::tags_io::TagWrites::by(ctx.caller.initiator());
     let applied =
         crate::file_system::tags_io::edit_tags(state.volume_id.as_deref(), paths.clone(), &edits, &mut written)
             .await
             .map_err(|e| ToolError::internal(format!("Couldn't change tags: {e}")));
-    let operation_id = written
-        .journal_off_thread(ctx.caller.initiator(), applied.is_ok())
-        .await;
+    let operation_id = written.finish_off_thread(applied.is_ok()).await;
     let outcome = applied?;
     super::refresh_listing_tags(&state, outcome.updates);
     let _ = super::super::flush_pane_state(app, &pane).await;
