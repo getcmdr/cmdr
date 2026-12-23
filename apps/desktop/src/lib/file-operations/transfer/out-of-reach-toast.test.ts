@@ -85,6 +85,19 @@ describe('the completion beside it', () => {
     expect(doneSkippedLine({ ...event, filesProcessed: 4, filesSkipped: 2 })).toContain('1 file')
   })
 
+  it('counts what a compress packed, beside a link it left out for another reason', () => {
+    const event = {
+      operationType: 'compress',
+      filesProcessed: 3,
+      filesSkipped: 2,
+      leftOut: { itemCount: 1, names: ['shortcut'], reason: 'links' },
+      outOfReach: left({ unreached: items(1), skippedFiles: 1 }),
+    } as WriteCompleteEvent
+    expect(doneTitle('compress', event)).toContain('2 files')
+    expect(doneSkippedLine(event)).toContain('shortcut')
+    expect(doneSkippedLine(event)).not.toContain('café.txt')
+  })
+
   it('leaves the word to the warning when nothing else went', () => {
     const nothing = plan({
       operationType: 'delete',

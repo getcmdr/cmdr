@@ -714,6 +714,54 @@ async fn no_compress_adds_a_second_archive_that_looks_the_same() {
     assert_eq!(really_in(&share.out()), [HIDDEN]);
 }
 
+/// "Move into the archive" then removes only what the archive holds, ❌ never the file it lacks.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_move_into_a_new_archive_leaves_the_other_twin_in_its_folder() {
+    let share = Share::twins("deep-twins-zip-move");
+    // Long settled, so each file's date vouches for it.
+    let settled = std::time::SystemTime::now() - Duration::from_secs(3600);
+    for name in ["plain.txt", ROW, HIDDEN] {
+        let file = std::fs::File::options().write(true).open(share.old().join(name));
+        (file.expect("a file").set_modified(settled)).expect("an older date");
+    }
+    let events = Arc::new(CollectorEventSink::new());
+    let config = VolumeCopyConfig {
+        remember_originals: true,
+        ..VolumeCopyConfig::default()
+    };
+    let zip = app_path_of(&share.out().join("new.zip")).wire().into_owned();
+    let (sink, picked) = (Arc::clone(&events) as _, vec![app_path_of(&share.picked())]);
+    let start = (share.engine).start_volume_compress(
+        sink,
+        "root".into(),
+        picked.clone(),
+        "root".into(),
+        zip,
+        config,
+        None,
+        Initiator::User,
+    );
+    let packed_by = start.await.expect("it starts").operation_id;
+    self::settled(&events).await;
+    assert_says(&events, ROW, 1, 0, 0);
+
+    let events = Arc::new(CollectorEventSink::new());
+    let config = WriteOperationConfig {
+        packed_by: Some(packed_by),
+        ..WriteOperationConfig::default()
+    };
+    let sink = Arc::clone(&events) as _;
+    (share.engine)
+        .delete_files_start(sink, picked, config, Some("root".into()), Initiator::User, None)
+        .await
+        .expect("it starts");
+    self::settled(&events).await;
+    share.assert_the_other_one_stayed();
+    assert_eq!(really_in(&share.old()), [HIDDEN], "what the archive holds went");
+    let zipped = files_in_zip(&share.out().join("new.zip"));
+    assert_eq!(zipped, [ROW, "plain.txt"], "and it's all there");
+}
+
 /// The files `zip` holds under `letters/old/`, sorted, an entry packed twice listed twice.
 fn files_in_zip(zip: &Path) -> Vec<String> {
     let bytes = std::fs::read(zip).expect("the zip");
