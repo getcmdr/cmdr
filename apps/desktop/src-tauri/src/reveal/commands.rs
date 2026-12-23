@@ -26,7 +26,7 @@ const HOMEBREW_PREFIXES: [&str; 2] = ["/opt/homebrew", "/usr/local"];
 
 /// Whether Homebrew installed the copy this process runs from (`homebrew.rs` holds the rule).
 fn installed_by_homebrew() -> bool {
-    let Ok(bundle) = crate::updater::platform::installer::running_bundle() else {
+    let Ok(bundle) = crate::install_location::running_bundle() else {
         return false;
     };
     let caskrooms = HOMEBREW_PREFIXES.map(|prefix| Path::new(prefix).join("Caskroom"));
