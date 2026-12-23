@@ -282,13 +282,15 @@ const LOOK: Duration = Duration::from_millis(100);
 #[tokio::test(start_paused = true)]
 async fn a_server_silent_about_a_container_stalls_like_a_folder_and_then_opens() {
     for kind in [RoutedKind::Archive, RoutedKind::Restic] {
-        let rig = Rig::new(kind, Silent::Unanswered).await;
+        // A direct connection names itself. A local drive's word comes off the mount table, by the
+        // path's native spelling, and `/box` has none on Windows.
+        let rig = Rig::on(BackendKind::Smb, kind, Silent::Unanswered).await;
         let (_guard, _state, task) = rig.open();
 
         let took = rig.until_stalled().await;
         let due = StallPolicy::PRODUCTION.stall_after;
         assert!(took >= due && took <= due + LOOK, "{kind:?}: said so after {took:?}");
-        assert_eq!(rig.stalled(), [StalledOn::Server], "the mount names it");
+        assert_eq!(rig.stalled(), [StalledOn::Server], "{kind:?}");
 
         // However long it takes: one question, and one report.
         let_pass(Duration::from_secs(600)).await;
