@@ -311,19 +311,21 @@ The full top-level inventory is here:
   `outage_slot.rs`). Layering, so the three stay out of a cycle: `source_binding` → `queued_sources` → `state` →
   `sources_gone_slot`, how a check ended the op is the leaf `check_ended.rs`, and the empty batch's terminal shape is
   `WriteCompleteEvent::all_skipped` in `types`. `locked_sources.rs` is a move's question about Locked items and the plan
-  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a
-  transfer's question about a name the destination refuses, asked through the conflict slot (§ "A name the destination
-  refuses"); its "Skip all" latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs`
-  refuses a new destination folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what
-  test cells outside the engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the
-  park-window wait, and the queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing
-  periods as Linux's FAT drivers do). Every backend's cells through this pipeline live app-side, in
-  `operations_host/backend_suites/`, because they need the app around the engine
-  (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites"). `testing/bench.rs` is the Criterion
-  bench's door in: thin wrappers over six entry points, each with a no-op sink and an unregistered state on an engine
-  the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`; `docs/tooling/testing.md` § `criterion`). The
-  same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path against the macOS mount on a live share,
-  whose numbers back every public SMB speed claim (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
+  its answer makes, parking on `locked_sources_slot.rs` the same way (§ "Moving Locked items"), and
+  `unopenable_archive.rs` + `unopenable_archive_slot.rs` a compress's about an archive Cmdr couldn't open
+  (`src/archive_edit/DETAILS.md` § "An archive Cmdr couldn't open"). `refused_name.rs` is a transfer's question about a
+  name the destination refuses, asked through the conflict slot (§ "A name the destination refuses"); its "Skip all"
+  latch is `refused_names_latch.rs`, a leaf the state owns, and `refused_destination.rs` refuses a new destination
+  folder for its name before it's made. Fixtures: `testing/` (an engine a test owns, and what test cells outside the
+  engine reach beyond its public list), `test_support.rs` (the placeholder conflict, the park-window wait, and the
+  queued-operation fixture), and `fat_on_linux_test_support.rs` (a volume that drops trailing periods as Linux's FAT
+  drivers do). Every backend's cells through this pipeline live app-side, in `operations_host/backend_suites/`, because
+  they need the app around the engine (`apps/desktop/src-tauri/src/operations_host/DETAILS.md` § "Backend suites").
+  `testing/bench.rs` is the Criterion bench's door in: thin wrappers over six entry points, each with a no-op sink and
+  an unregistered state on an engine the bench owns (`crates/cmdr-operations/benches/transfer_benchmarks.rs`;
+  `docs/tooling/testing.md` § `criterion`). The same door serves `examples/smb_vs_macos_bench/bench.rs`, Cmdr's SMB path
+  against the macOS mount on a live share, whose numbers back every public SMB speed claim
+  (`docs/notes/smb-vs-macos-bench-2026-12-03.md`).
 
 What the mechanisms DO is in the sections below: the registry, lanes, and `run_instant` in § "Operation manager"; the
 zip-edit driver in § "Archive edits"; cancellation, pause, Stop-mode conflicts, safe overwrite, scan-preview caching,
