@@ -4,7 +4,7 @@
 use std::borrow::Cow;
 use std::sync::Arc;
 
-use cmdr_fs::app_path::{AppPathBuf, Namer, NotAnAppPath, PathFlavor, PathKind};
+use cmdr_fs::app_path::{AppPath, AppPathBuf, Namer, NotAnAppPath, PathFlavor, PathKind};
 use cmdr_fs::volume::AnchorRefusal;
 use std::path::Path;
 
@@ -113,10 +113,30 @@ pub(crate) struct ResolvedDestination {
     pub(crate) path: AppPathBuf,
 }
 
+/// The refusal for a destination in what may be a `kind` route's place, which the route couldn't
+/// decide (its question failed or outran its deadline). It reads as the drive, but a write there
+/// could put a real folder inside someone's repo, or files meant for an archive outside it, so it
+/// refuses (`ResolvedVolume::unconfirmed`'s contract).
+pub(super) fn destination_undecided(kind: RoutedKind, path: &AppPath) -> WriteOperationError {
+    let path = crate::transfer::volume::failed_path_text(path);
+    match kind {
+        // The question went unanswered, and asking again is what helps: the connection is why.
+        kind if kind.is_archive() => WriteOperationError::ConnectionInterrupted { path },
+        // Worded for the place the person typed, with no device name: the drive underneath
+        // is fine, so "your drive is read-only" would be wrong (the dialog says "that folder").
+        _ => WriteOperationError::ReadOnlyDevice {
+            path,
+            device_name: None,
+            side: crate::types::ReadOnlySide::Destination,
+        },
+    }
+}
+
 impl crate::Operations {
     /// A copy's or move's destination, anchored on its volume ([`resolve_dest_path`]) and
     /// then resolved: a `.zip`-crossing one routes to the managed archive-edit driver.
-    /// Refuses a volume nothing registers and a route that takes no writes (a snapshot).
+    /// Refuses a volume nothing registers, a route that takes no writes (a snapshot), and a
+    /// place whose route couldn't be decided ([`destination_undecided`]).
     ///
     /// ❗ Anchored BEFORE the resolve: the transfer dialog's box is volume-relative, and a
     /// `.zip` boundary is confirmed by the place the path names, so `/z/box.zip` on a
@@ -142,18 +162,8 @@ impl crate::Operations {
         if resolved.routed.is_some_and(|kind| !kind.takes_writes()) {
             return Err(destination_takes_no_writes(&volume));
         }
-        // A restic repo the route couldn't decide on (its listing failed or outran its
-        // deadline) reads as the drive, but a write there could put a real `Browse snapshots`
-        // folder inside someone's repo: refuse it, as the old window check's fail-closed
-        // intent (and `ResolvedVolume::unconfirmed`'s contract) asks.
-        // Worded for the place the person typed, with no device name: the drive underneath
-        // is fine, so "your drive is read-only" would be wrong (the dialog says "that folder").
-        if resolved.unconfirmed == Some(RoutedKind::Restic) {
-            return Err(WriteOperationError::ReadOnlyDevice {
-                path: crate::transfer::volume::failed_path_text(&path),
-                device_name: None,
-                side: crate::types::ReadOnlySide::Destination,
-            });
+        if let Some(kind) = resolved.unconfirmed {
+            return Err(destination_undecided(kind, &path));
         }
         Ok(ResolvedDestination {
             volume,
