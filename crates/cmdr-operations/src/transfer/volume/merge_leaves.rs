@@ -296,7 +296,7 @@ impl<'a> LeafPool<'a> {
             let bytes = refused.size.unwrap_or(0);
             created.forget_carried_source(&refused.source);
             created.record_skipped_subtree(refused.source, 1, bytes, Some(SkipReason::NameRefused));
-            progress.skip_leaf(bytes, refused.node);
+            progress.skip_leaves(1, bytes, refused.node, Some(SkipReason::NameRefused));
         }
         Ok(())
     }
@@ -392,7 +392,7 @@ fn leaf_stopped_short(
     if has_no_content(&error) {
         let bytes = size.unwrap_or(0);
         created.record_skipped_subtree(source, 1, bytes, Some(SkipReason::NoContent));
-        progress.skip_leaf(bytes, node);
+        progress.skip_leaves(1, bytes, node, Some(SkipReason::NoContent));
         return Ok(LeafEnd::Landed(0));
     }
     let subject = RefusalSubject {
@@ -554,6 +554,6 @@ pub(super) async fn skip_if_folder_refused(
         }
     };
     created.record_skipped_subtree(folder.source.to_owned(), files, bytes, Some(SkipReason::NameRefused));
-    progress.skip_leaves(files, bytes, folder.node);
+    progress.skip_leaves(files, bytes, folder.node, Some(SkipReason::NameRefused));
     Ok(())
 }

@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Hoppade över {countText} objekt på grund av ett namn som målet inte kan lagra.} other {Hoppade över {countText} objekt på grund av namn som målet inte kan lagra.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Hoppade över {countText} objekt på grund av en symbolisk länk eller en specialfil utan innehåll att kopiera.} other {Hoppade över {countText} objekt på grund av symboliska länkar eller specialfiler utan innehåll att kopiera.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "skapelsedatum",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

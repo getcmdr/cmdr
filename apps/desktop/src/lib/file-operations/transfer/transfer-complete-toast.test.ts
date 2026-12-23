@@ -7,7 +7,7 @@ import {
   planCompletionToasts,
 } from './transfer-complete-toast'
 import { _setLocaleForTests } from '#lib/intl/locale.js'
-import type { LostMetadata } from '#lib/ipc/bindings.js'
+import type { LostMetadata, SkipReasonCount } from '#lib/ipc/bindings.js'
 
 // The composer resolves its wording through `t()` (catalog + ICU), which reads
 // the active locale. Pin en-US so these golden assertions are the parity net:
@@ -31,6 +31,72 @@ describe('composeTransferCompleteToast', () => {
     expect(composeTransferCompleteToast({ operationType: 'archive_edit', filesProcessed: 4, filesSkipped: 0 })).toBe(
       'Done',
     )
+  })
+
+  describe('links with nothing to copy (a broken link on its way to a share, #2287)', () => {
+    const links = (count: number): SkipReasonCount[] => [{ reason: 'noContent', count }]
+    const ONE_LINK = 'Skipped 1 item because of a symbolic link or special file with no contents to copy.'
+    const TWO_LINKS = 'Skipped 2 items because of symbolic links or special files with no contents to copy.'
+
+    it('says a picked link was left out, never that it was already at the target', () => {
+      const picked = { filesProcessed: 3, filesSkipped: 1, fileCount: 3, folderCount: 0, skipReasons: links(1) }
+      const topLevelSkipped = { files: 1, folders: 0 }
+      expect(composeTransferCompleteToast({ operationType: 'copy', ...picked, topLevelSkipped })).toBe(
+        `Copied 2 files.\n${ONE_LINK}`,
+      )
+      expect(composeTransferCompleteToast({ operationType: 'move', ...picked, topLevelSkipped })).toBe(
+        `Moved 2 files.\n${ONE_LINK}`,
+      )
+    })
+
+    it('counts a folder that arrived around a link inside it, and the file beside it', () => {
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'copy',
+          filesProcessed: 6,
+          filesSkipped: 2,
+          fileCount: 1,
+          folderCount: 1,
+          topLevelSkipped: { files: 0, folders: 0 },
+          skipReasons: links(2),
+        }),
+      ).toBe(`Copied 1 file and 1 folder.\n${TWO_LINKS}`)
+    })
+
+    it('keeps the files that were already there apart from the links', () => {
+      const mixed = { operationType: 'copy' as const, filesProcessed: 6, filesSkipped: 3, skipReasons: links(1) }
+      expect(
+        composeTransferCompleteToast({
+          ...mixed,
+          fileCount: 6,
+          folderCount: 0,
+          topLevelSkipped: { files: 3, folders: 0 },
+        }),
+      ).toBe(`Copied 3 files, skipped 2 files (already at the target).\n${ONE_LINK}`)
+      expect(composeTransferCompleteToast(mixed)).toBe(
+        `Copy complete: copied 3, skipped 2. All 5 of your selected files are now at the target.\n${ONE_LINK}`,
+      )
+    })
+
+    it('says nothing was copied when a link was all there was', () => {
+      const alone = { filesProcessed: 1, filesSkipped: 1, skipReasons: links(1) }
+      expect(
+        composeTransferCompleteToast({
+          operationType: 'copy',
+          ...alone,
+          fileCount: 1,
+          folderCount: 0,
+          topLevelSkipped: { files: 1, folders: 0 },
+        }),
+      ).toBe(`Nothing copied\n${ONE_LINK}`)
+      expect(composeTransferCompleteToast({ operationType: 'move', ...alone })).toBe(`Nothing moved\n${ONE_LINK}`)
+    })
+
+    it('speaks even when the person turned off toasts for clean completions, but not over a dialog that says it', () => {
+      const input = { operationType: 'copy' as const, filesProcessed: 3, filesSkipped: 1, skipReasons: links(1) }
+      expect(planCompletionToasts(input, { keptOpen: false, doneToasts: false }).message).toContain(ONE_LINK)
+      expect(planCompletionToasts(input, { keptOpen: true, doneToasts: true }).message).toBeNull()
+    })
   })
 
   describe('copy with selection split (fileCount / folderCount available)', () => {

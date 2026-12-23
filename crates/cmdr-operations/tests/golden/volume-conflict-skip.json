@@ -25,7 +25,11 @@
             "operationId": "<volatile>",
             "operationType": "copy",
             "refused": null,
-            "topLevelSkipped": null
+            "skipReasons": [],
+            "topLevelSkipped": {
+              "files": 1,
+              "folders": 0
+            }
           }
         },
         {

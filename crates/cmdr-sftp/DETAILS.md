@@ -377,6 +377,9 @@ The mode, and nothing else: SFTP v3 attrs carry no flags or DOS attributes, so `
   the aggregate). So a batch of one directory is a full recursive walk, ❌ never a cheap "what is this path?". A caller
   that wants the type and size of some top-level paths stats them instead: the model is
   `apps/desktop/src-tauri/src/commands/file_system/volume_copy.rs`'s `stat_source_paths`, one `get_metadata` per path.
+- **A selected link whose target is gone scans as the one entry it is** (`metadata_or_the_link_impl`: one `LSTAT` more,
+  only where `STAT` said nothing is there). As a `NotFound` it failed the scan, and with it the transfer of everything
+  picked beside it, where the transfer leaves out that one link (#2287). `get_metadata` itself still answers `NotFound`.
 - ❌ **Nothing here calls `authoritative_listing`.** There is no watcher, so `listing_watch_coverage` is `None` and a
   cached listing is only as fresh as the last look. SMB's scan may consult the cache because its watcher backs the
   claim; borrowing that here is how a pre-flight conflict scan misses a file and a copy overwrites it.

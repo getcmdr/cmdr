@@ -31,7 +31,7 @@ use super::transfer_error::{AtPath, PathRole, PathedVolumeError, failed_path_tex
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
 use cmdr_fs::metadata::{CarriedMetadata, MetadataClasses};
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 #[path = "stream_pipe_steps.rs"]
 mod steps;
@@ -550,6 +550,11 @@ impl FileRun<'_> {
                     ControlFlow::Continue(())
                 }
                 OutageEnd::Cancelled => ControlFlow::Break(Err(volume_outage::cancelled()).at_source(self.source_app)),
+                // A link whose target is gone has no contents to copy: the typed
+                // skip, ❌ never the end of the transfer (#2287).
+                OutageEnd::NotWaitable if self.leads_nowhere(&error).await => ControlFlow::Break(
+                    Err(VolumeError::NoContent(failed_path_text(self.source_app))).at_source(self.source_app),
+                ),
                 OutageEnd::GaveUp { .. } | OutageEnd::NotWaitable => {
                     ControlFlow::Break(Err(PathedVolumeError::new(PathRole::Source, self.source_app, error)
                         .with_lost_connection(connection_lost)))
@@ -633,6 +638,20 @@ impl FileRun<'_> {
                     .await
             }
         }
+    }
+
+    /// Whether an open that failed with `error` met a link whose target is GONE:
+    /// the source said nothing is there, while the link itself still stands. A
+    /// source that vanished answers `NotFound` to both, and a target that's
+    /// there but won't open (no permission, a lost connection, a loop) never
+    /// answers `NotFound`, so both stay failures. Asked only on a failure, so an
+    /// ordinary transfer pays nothing for it.
+    async fn leads_nowhere(&self, error: &VolumeError) -> bool {
+        matches!(error, VolumeError::NotFound(_))
+            && matches!(
+                self.source_volume.entry_kind(self.source_app).await,
+                Ok(EntryKind::Symlink)
+            )
     }
 
     /// A cut-off landing whose wait ended without the destination: settled by

@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um nome que o destino não consegue armazenar.} many {O Cmdr ignorou {countText} itens por causa de nomes que o destino não consegue armazenar.} other {O Cmdr ignorou {countText} itens por causa de nomes que o destino não consegue armazenar.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {O Cmdr ignorou {countText} item por causa de um link simbólico ou de um arquivo especial sem conteúdo para copiar.} many {O Cmdr ignorou {countText} itens por causa de links simbólicos ou de arquivos especiais sem conteúdo para copiar.} other {O Cmdr ignorou {countText} itens por causa de links simbólicos ou de arquivos especiais sem conteúdo para copiar.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "datas de criação",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

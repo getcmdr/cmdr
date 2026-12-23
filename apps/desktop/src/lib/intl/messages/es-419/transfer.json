@@ -62,5 +62,13 @@
   "transfer.metadataLeftBehind": "Este destino no puede guardar algunos datos, así que se quedaron atrás: {classes}.",
   "@transfer.metadataLeftBehind": {
     "sourceHash": "e1f40c0"
+  },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Se omitió {countText} elemento por un nombre que el destino no puede guardar.} many {Se omitieron {countText} elementos por nombres que el destino no puede guardar.} other {Se omitieron {countText} elementos por nombres que el destino no puede guardar.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "d96a115"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Se omitió {countText} elemento por un enlace simbólico o un archivo especial sin contenido que copiar.} many {Se omitieron {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.} other {Se omitieron {countText} elementos por enlaces simbólicos o archivos especiales sin contenido que copiar.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "86fcb7d"
   }
 }

@@ -18,6 +18,7 @@ import type {
   MetadataLeftBehind,
   DurabilityUnconfirmed,
   LockedKept,
+  SkipReasonCount,
   TopLevelSkipped,
   TrashRefusedItems,
   OpKind,
@@ -175,6 +176,9 @@ export interface TransferCompletePayload {
   /** What a Change attributes run left as it was, per typed reason. `null` on every other ending
    *  and on a run that changed everything it reached. */
   attributeSkips: AttributeSkips | null
+  /** Why a copy, move, or synchronize run left items out, counted per typed reason. Empty when no
+   *  reason came up; the rest of `filesSkipped` were files that already existed. */
+  skipReasons: SkipReasonCount[]
 }
 
 /**

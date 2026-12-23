@@ -70,6 +70,8 @@ pub(crate) use displaced_destination::{DisplacedDestination, displace_destinatio
 /// The cross-volume copy body, reused as the extract phase of an out-of-zip
 /// move (`archive_edit`).
 pub(crate) use item_identity::{is_the_same_volume_path, same_item_key};
+/// Whether a synchronize run's replacement would clear a place for nothing.
+pub(crate) use link_carry::leaves_out_a_broken_link;
 /// The one way a listed name joins under a folder (the remote zip edit's temp reap).
 pub(crate) use listed_name::{ListedName, TopLevel, label_of, listed_path, own_name, top_level};
 /// Move ONE file across two volumes, staged and mid-file cancelable, with no
@@ -255,6 +257,9 @@ mod top_level_name_tests;
 /// Two items of one batch landing on one name never cost the first (#1691).
 #[cfg(test)]
 mod batch_landing_tests;
+/// A link whose target is gone is that skip where links can't be stored (#2287).
+#[cfg(test)]
+mod broken_link_tests;
 /// A stopped transfer names the new files its stop kept at the destination.
 #[cfg(test)]
 mod kept_new_data_tests;

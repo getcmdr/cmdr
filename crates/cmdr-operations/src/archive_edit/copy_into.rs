@@ -189,9 +189,10 @@ struct MaterializedSources {
     /// Each original's volume-relative path and what the move carried out of it.
     /// Empty on a copy, which removes nothing.
     carried: Vec<(AppPathBuf, CarriedSource)>,
-    /// The sources left out of the pull (a name the zip can't take): counted as skipped, so
-    /// a move deletes no original.
-    refused: usize,
+    /// What the pull left out: a source whose name the zip can't take, or one that has no
+    /// contents (a link whose target is gone), or as many such items inside a folder. Counted
+    /// as skipped, so a move deletes no original.
+    left_out: usize,
     /// Keeps the pulled copies alive for the op; `None` for a local source.
     _scratch: Option<ScratchDir>,
 }
@@ -297,7 +298,7 @@ async fn materialize_sources(
             absolute,
             source_volume: Arc::clone(source_volume),
             carried,
-            refused: 0,
+            left_out: 0,
             _scratch: None,
         });
     }
@@ -316,6 +317,8 @@ async fn materialize_sources(
 
     let mut absolute = Vec::with_capacity(source_paths.len());
     let mut refused: Vec<&AppPathBuf> = Vec::new();
+    // Items without contents INSIDE a pulled folder.
+    let mut inside = 0;
     for src in source_paths {
         // The entry takes the scratch file's name, so the scratch must hold the source's own
         // name as the app path splits it. On Windows it can't hold a POSIX server's ONE name
@@ -339,8 +342,13 @@ async fn materialize_sources(
             refused.push(src);
             continue;
         };
-        pull_one_source(source_volume, src, &dest_volume, &dest_app, state).await?;
-        absolute.push(dest_path);
+        match pull_one_source(source_volume, src, &dest_volume, &dest_app, state).await? {
+            Pulled::Landed { left_out } => {
+                inside += left_out;
+                absolute.push(dest_path);
+            }
+            Pulled::NoContent => refused.push(src),
+        }
     }
     carried.retain(|(path, _)| !refused.contains(&path));
 
@@ -348,9 +356,17 @@ async fn materialize_sources(
         absolute,
         source_volume: Arc::clone(source_volume),
         carried,
-        refused: refused.len(),
+        left_out: refused.len() + inside,
         _scratch: Some(scratch),
     })
+}
+
+/// What pulling one source came to.
+enum Pulled {
+    /// It's in the scratch dir, but for `left_out` items inside it with no contents.
+    Landed { left_out: usize },
+    /// The source itself has no contents to pull, so nothing of it is in the scratch dir.
+    NoContent,
 }
 
 /// Streams one remote source (a file or a whole subtree) into the local scratch
@@ -364,24 +380,27 @@ async fn pull_one_source(
     dest_volume: &Arc<dyn Volume>,
     dest_path: &AppPath,
     state: &Arc<WriteOperationState>,
-) -> Result<(), EditError> {
-    let is_directory = source_volume.is_directory(source_path).await.map_err(|e| {
+) -> Result<Pulled, EditError> {
+    let unreadable = |e: VolumeError| {
         EditError::Op(WriteOperationError::ReadError {
             path: failed_path_text(source_path),
             message: cmdr_fs::error_detail::ErrorDetail::of(e),
         })
-    })?;
+    };
+    let is_directory = match source_volume.is_directory(source_path).await {
+        Ok(is_directory) => is_directory,
+        // A backend whose stat follows links says "nothing there" of a link whose target
+        // is gone: the pull below tells that apart from a source that left.
+        Err(VolumeError::NotFound(_)) => false,
+        Err(e) => return Err(unreadable(e)),
+    };
 
-    pull_path_to_local(source_volume, source_path, is_directory, dest_volume, dest_path, state)
-        .await
-        .map(|_bytes| ())
-        .map_err(|e| match e {
-            VolumeError::Cancelled(_) => EditError::Cancelled,
-            other => EditError::Op(WriteOperationError::ReadError {
-                path: failed_path_text(source_path),
-                message: cmdr_fs::error_detail::ErrorDetail::of(other),
-            }),
-        })
+    match pull_path_to_local(source_volume, source_path, is_directory, dest_volume, dest_path, state).await {
+        Ok(left_out) => Ok(Pulled::Landed { left_out }),
+        Err(VolumeError::NoContent(_)) => Ok(Pulled::NoContent),
+        Err(VolumeError::Cancelled(_)) => Err(EditError::Cancelled),
+        Err(e) => Err(unreadable(e)),
+    }
 }
 
 impl crate::Operations {
@@ -504,7 +523,7 @@ impl crate::Operations {
                     let materialized =
                         materialize_sources(&source_volume, &source_paths, src_local_root, is_move, &state).await?;
                     let absolute_sources = materialized.absolute.clone();
-                    let refused = materialized.refused;
+                    let left_out = materialized.left_out;
 
                     let (should_delete_sources, skipped_count) = run_managed_edit(
                         &parent_volume_id,
@@ -560,8 +579,8 @@ impl crate::Operations {
                                 plan.changeset.compression_level = compression_level;
                                 // A document or app package takes no `__MACOSX` sidecar.
                                 plan.changeset.document = document;
-                                // A source the pull refused is a skip: a move deletes no original.
-                                plan.skipped_count += refused;
+                                // What the pull left out is a skip: a move deletes no original.
+                                plan.skipped_count += left_out;
                                 let should_delete = is_move && plan.skipped_count == 0;
                                 mutator::apply(working, &plan.changeset, &*hooks_for_blocking).map_err(
                                     |e| match e {

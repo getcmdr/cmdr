@@ -491,6 +491,7 @@ pub(super) fn move_with_rename(
         locked_kept: locked.kept(),
         already_gone: None,
         attribute_skips: None,
+        skip_reasons: Vec::new(),
     });
 
     Ok(())

@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, other {已略過 {countText} 個項目：有名稱是目標位置存不下的。}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, other {已略過 {countText} 個項目：有符號連結或特殊檔案沒有內容可以複製。}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "製作日期",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

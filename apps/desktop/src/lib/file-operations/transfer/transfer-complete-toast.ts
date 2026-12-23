@@ -40,6 +40,7 @@ import type {
   LockedKept,
   LostMetadataClass,
   MetadataLeftBehind,
+  SkipReasonCount,
   TopLevelSkipped,
   TrashRefusedItems,
 } from '#lib/ipc/bindings.js'
@@ -47,6 +48,7 @@ import type { TransferOperationType } from '#lib/file-explorer/types.js'
 import type { NonErrorToastLevel } from '#lib/ui/toast/index.js'
 import { trashRefusedCountSentence } from './transfer-error-messages'
 import { attributeSkipSentences, attributesOutcome } from '../attributes/attributes-outcome'
+import { skipReasonSentences, unexplainedSkips } from './skip-reasons'
 
 export interface TransferCompleteToastInput {
   operationType: TransferOperationType
@@ -87,12 +89,22 @@ export interface TransferCompleteToastInput {
   /** What a Change attributes run left as it was, per typed reason. Its sentences follow the
    *  count; the done state says them too, so a kept-open dialog's toast stays quiet. */
   attributeSkips?: AttributeSkips | null
+  /** Why items were left out, counted per typed reason. Each reason's sentence takes a line of its
+   *  own under the outcome; the done state says them too, so a kept-open dialog's toast stays quiet. */
+  skipReasons?: SkipReasonCount[] | null
 }
 
-/** Composes the copy/move/trash/delete completion toast from catalog keys. */
+/**
+ * Composes the copy/move/trash/delete completion toast from catalog keys.
+ *
+ * The sentences about the outcome run together. Each reason something was skipped takes a line
+ * of its own below them (`ToastItem` keeps line breaks), so five at once still read as a short
+ * list, ❌ never as one paragraph.
+ */
 export function composeTransferCompleteToast(input: TransferCompleteToastInput): string {
-  const toast = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
-  return withLockedKept(withMetadataLeftBehind(toast, input.metadataLeftBehind), input.lockedKept)
+  const sentences = joinSentences([composeOutcome(input), ...leftBehindInCompletion(input)])
+  const outcome = withLockedKept(withMetadataLeftBehind(sentences, input.metadataLeftBehind), input.lockedKept)
+  return [outcome, ...skipReasonSentences(input.skipReasons)].join('\n')
 }
 
 /** The toasts a completion raises, for the started and the adopted progress dialog alike. */
@@ -146,7 +158,8 @@ export function planCompletionToasts(
     (!doneToasts &&
       level === 'success' &&
       saysOnlyCounts &&
-      attributeSkipSentences(input.attributeSkips).length === 0) ||
+      attributeSkipSentences(input.attributeSkips).length === 0 &&
+      skipReasonSentences(input.skipReasons).length === 0) ||
     nothingWent(input, kept)
   return {
     message: quiet ? null : composeTransferCompleteToast(input),
@@ -389,9 +402,16 @@ function composeOutcome(input: TransferCompleteToastInput): string {
   return composeTransferOutcome(input)
 }
 
-/** A copy's or a move's outcome, by the items the person picked where that split is known. */
+/** A copy's or a move's outcome, by the items the person picked where that split is known.
+ *
+ *  Its own wordings call a skipped file one that's "already at the target", so they take only the
+ *  skips no reason explains: a link with nothing to copy is nowhere near the target, and its
+ *  sentence follows on a line of its own. */
 function composeTransferOutcome(input: TransferCompleteToastInput): string {
-  const { operationType, filesProcessed, filesSkipped, fileCount, folderCount, topLevelSkipped } = input
+  const { operationType, fileCount, folderCount, topLevelSkipped } = input
+  const filesSkipped = unexplainedSkips(input.filesSkipped, input.skipReasons)
+  const filesProcessed = input.filesProcessed - (input.filesSkipped - filesSkipped)
+  if (filesProcessed === 0 && input.filesProcessed > 0) return nothingLanded(operationType)
   const verb = verbParam(operationType)
 
   // Selection split: report the top-level items the user picked, so each count
@@ -405,7 +425,7 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
   // knows reports `topLevelSkipped`, and each count is reduced by its own kind.
   //
   // The fallback is that same old heuristic, kept deliberately: an engine that
-  // doesn't report (cross-volume, in-archive) is one whose skips ARE top-level
+  // doesn't report (in-archive, a same-volume rename) is one whose skips ARE top-level
   // files today, so it keeps the wording it has rather than silently switching
   // to "nothing was skipped".
   if (fileCount !== undefined && folderCount !== undefined) {
@@ -433,6 +453,11 @@ function composeTransferOutcome(input: TransferCompleteToastInput): string {
 
   // Fallback (clipboard paste): no selection split available, report file counts.
   return composeFileOnlyToast(operationType, filesProcessed, filesSkipped)
+}
+
+/** "Nothing copied": every item was left out for a reason its own sentence says. */
+function nothingLanded(type: TransferOperationType): string {
+  return tString('fileOperations.transferProgress.titleDone', { type, count: 0, countText: formatNumber(0) })
 }
 
 /** `'copy'` stays `'copy'`; everything else maps to the `other` (move) ICU branch. */

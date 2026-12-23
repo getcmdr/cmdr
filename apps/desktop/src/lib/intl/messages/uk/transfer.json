@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr пропустив {countText} елемент через назву, яку місце призначення не може зберегти.} few {Cmdr пропустив {countText} елементи через назви, які місце призначення не може зберегти.} many {Cmdr пропустив {countText} елементів через назви, які місце призначення не може зберегти.} other {Cmdr пропустив {countText} елемента через назви, які місце призначення не може зберегти.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Cmdr пропустив {countText} елемент через символічне посилання або спеціальний файл без вмісту, який можна скопіювати.} few {Cmdr пропустив {countText} елементи через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.} many {Cmdr пропустив {countText} елементів через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.} other {Cmdr пропустив {countText} елемента через символічні посилання або спеціальні файли без вмісту, який можна скопіювати.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "дати створення",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

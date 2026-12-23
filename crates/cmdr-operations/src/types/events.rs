@@ -20,7 +20,8 @@ use cmdr_operation_log::rollback::SkipBreakdown;
 
 use super::{
     AttributeSkips, CompareVolumes, ConflictId, KnownSize, OperationSnapshot, ProgressAxis, RecoveredOriginal,
-    StagedLeftovers, TransferActivity, TrashRefusalKind, WriteOperationError, WriteOperationPhase, WriteOperationType,
+    SkipReasonCount, StagedLeftovers, TopLevelSkipped, TransferActivity, TrashRefusalKind, WriteOperationError,
+    WriteOperationPhase, WriteOperationType,
 };
 
 // ============================================================================
@@ -202,6 +203,13 @@ pub struct WriteCompleteEvent {
     /// nothing. See [`AttributeSkips`].
     #[serde(default)]
     pub attribute_skips: Option<AttributeSkips>,
+    /// Why items were left out, counted per typed reason, for a copy, move, or
+    /// synchronize run: a link with no contents to copy, a name the destination
+    /// can't store. The rest of `files_skipped` had no reason of its own, which
+    /// for a copy or move is a file that already existed. Empty, the ordinary
+    /// case, means no reason came up.
+    #[serde(default)]
+    pub skip_reasons: Vec<SkipReasonCount>,
 }
 
 impl WriteCompleteEvent {
@@ -209,12 +217,24 @@ impl WriteCompleteEvent {
     /// top-level sources before touching anything: nothing was written, so
     /// `bytes_processed` is zero and `files_skipped` is the whole batch.
     pub fn all_skipped(operation_id: &str, operation_type: WriteOperationType, skipped: usize) -> Self {
+        Self::counted(operation_id, operation_type, 0, skipped, 0)
+    }
+
+    /// A completion with its counts and nothing more to say, for a caller that adds
+    /// only what its engine can report.
+    pub(crate) fn counted(
+        operation_id: &str,
+        operation_type: WriteOperationType,
+        files_processed: usize,
+        files_skipped: usize,
+        bytes_processed: u64,
+    ) -> Self {
         Self {
             operation_id: operation_id.to_string(),
             operation_type,
-            files_processed: 0,
-            files_skipped: skipped,
-            bytes_processed: 0,
+            files_processed,
+            files_skipped,
+            bytes_processed,
             appeared_during_move: None,
             top_level_skipped: None,
             refused: None,
@@ -223,6 +243,7 @@ impl WriteCompleteEvent {
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
+            skip_reasons: Vec::new(),
         }
     }
 }
@@ -330,27 +351,6 @@ pub struct AlreadyGone {
     /// The gone item's own name when exactly one was gone, so the note can
     /// name it. `None` for several.
     pub name: Option<String>,
-}
-
-/// The top-level items an operation landed nothing for, split the way the
-/// user's SELECTION is.
-///
-/// ❗ Not derivable from `files_skipped`, and the summary breaks if you try.
-/// `files_skipped` counts LEAVES, nested ones included, while the FE's phrase
-/// ("Copied 2 files and 1 folder") is about the things the user picked. The FE
-/// used to subtract the one from the other, which held only while every skip
-/// was a top-level file: once a folder's child could be skipped, a Skip-All
-/// over `readme.txt` + `docs/` reported "Copied 1 folder, skipped 3 files" and
-/// lost the top-level file that did copy. So the engine reports both, and each
-/// count is subtracted from its own kind.
-///
-/// A folder counts here only when NOTHING under it landed. One refused child
-/// leaves its folder `Done`, because the folder did partly arrive.
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, specta::Type)]
-#[serde(rename_all = "camelCase")]
-pub struct TopLevelSkipped {
-    pub files: usize,
-    pub folders: usize,
 }
 
 /// What a move's source sweep left in place because the move didn't carry it:

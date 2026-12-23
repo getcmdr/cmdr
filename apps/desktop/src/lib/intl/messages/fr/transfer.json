@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {{countText} élément ignoré à cause d’un nom que la destination ne peut pas stocker.} many {{countText} éléments ignorés à cause de noms que la destination ne peut pas stocker.} other {{countText} éléments ignorés à cause de noms que la destination ne peut pas stocker.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {{countText} élément ignoré à cause d’un lien symbolique ou d’un fichier spécial sans contenu à copier.} many {{countText} éléments ignorés à cause de liens symboliques ou de fichiers spéciaux sans contenu à copier.} other {{countText} éléments ignorés à cause de liens symboliques ou de fichiers spéciaux sans contenu à copier.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "les dates de création",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

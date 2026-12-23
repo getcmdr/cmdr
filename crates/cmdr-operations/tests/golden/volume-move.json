@@ -25,6 +25,7 @@
             "operationId": "<volatile>",
             "operationType": "move",
             "refused": null,
+            "skipReasons": [],
             "topLevelSkipped": null
           }
         },

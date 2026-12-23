@@ -205,6 +205,26 @@
     "screenshot": "toast-transfer-complete.png",
     "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another outcome of the same toast: a move to trash or a delete, a compress, some files skipped, or files that appeared during a move."
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Skipped {countText} item because of a name the destination can’t store.} other {Skipped {countText} items because of names the destination can’t store.}}",
+  "@transfer.skipReason.nameRefused": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: the user chose to skip some items because the destination can't store their name (too long, reserved, or a character it can't hold). For a folder, the name may belong to something inside it, so say 'because of a name', not 'its name'. The items are still where they were. Same wording as operationLog.skipReason.nameRefused.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Skipped {countText} item because of a symbolic link or special file with no contents to copy.} other {Skipped {countText} items because of symbolic links or special files with no contents to copy.}}",
+  "@transfer.skipReason.noContent": {
+    "description": "A line of its own under the outcome in the notice (toast) after a copy, move, or folder synchronization, and in the progress window's finished state: some items were left out because there was nothing to copy. The usual case is a broken symbolic link (its target is gone) on its way to a place that can't hold links, such as a network share; also special system files such as devices or named pipes. The item itself is usually the link, but a folder can stay as it was because a broken link would have replaced it, so say 'because of', not 'N links'. Everything else arrived, and the left-out items are still where they were. Calm and matter-of-fact. Same two terms as operationLog.skipReason.noContent.",
+    "placeholders": {
+      "count": "how many items were left out, used only to pick the plural form",
+      "countText": "the same number, already formatted for display"
+    },
+    "screenshot": "toast-transfer-complete.png",
+    "screenshotNote": "The toast Cmdr shows when an operation finishes, pictured here. Your string is another line of the same toast, on a line of its own under the outcome."
+  },
   "transfer.metadataClass.creationDates": "creation dates",
   "@transfer.metadataClass.creationDates": {
     "description": "One kind of file information a copy couldn’t carry to its destination, as it appears inside the list in transfer.metadataLeftBehind (“…, so they stayed behind: {classes}.”), so write it as a lowercase plural noun phrase that reads in a list after a colon. This one: the date a file or folder was first created (the file manager’s “Date Created” column).",

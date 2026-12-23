@@ -106,6 +106,8 @@ where
             ledger.source_ended(source);
         }
         tree.skip_whole(tree.source(source));
+        state.skip_counts.note(reason, 1);
+        state.skip_counts.note_source(source);
         if config.report_source_outcomes {
             emit_source_outcome(events, operation_id, source, SourceVerdict::Skipped(reason), false);
         }

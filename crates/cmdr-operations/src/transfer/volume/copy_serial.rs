@@ -438,6 +438,7 @@ pub(super) async fn drive_transfer_serial(ctx: SerialCopy<'_>) -> SerialOutcome 
                                 && created.left_anything_out()
                                 && created.files.lock_ignore_poison().is_empty()
                             {
+                                state.skip_counts.note_source(&source_path);
                                 SourceVerdict::Skipped(created.skip_reason())
                             } else {
                                 SourceVerdict::Done

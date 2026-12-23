@@ -28,7 +28,7 @@ use super::super::staged_write::{StagedWrite, WriteStaging, announce_app_on};
 use super::listed_name::ListedName;
 use cmdr_fs::log_error::LogError;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{EntryKind, Volume, VolumeError};
 
 /// How many selected sources the preflight reads a link target from at once.
 const SELECTED_READS_AT_ONCE: usize = 16;
@@ -166,6 +166,31 @@ impl LinkCarry {
             .get_or_init(|| prove_it_holds_links(state, dest_volume, dest_root))
             .await
     }
+}
+
+/// Whether a copy of `source` into `dest_folder` would leave it out as a link whose
+/// target is gone: nothing to copy, and the destination can't hold the link itself.
+///
+/// For a caller about to clear the destination FOR that copy (a synchronize run's
+/// type replacement), before anything goes. Everything the engine can't settle
+/// answers `false`, so the copy meets it, and says what's wrong, itself.
+pub(crate) async fn leaves_out_a_broken_link(
+    state: &Arc<WriteOperationState>,
+    source_volume: &Arc<dyn Volume>,
+    source: &AppPath,
+    dest_volume: &Arc<dyn Volume>,
+    dest_folder: &AppPath,
+) -> bool {
+    if !matches!(source_volume.entry_kind(source).await, Ok(EntryKind::Symlink))
+        || !matches!(
+            source_volume.open_read_stream(source).await,
+            Err(VolumeError::NotFound(_))
+        )
+    {
+        return false;
+    }
+    let links = LinkCarry::for_copy(state, source_volume, &[source.to_owned()], dest_volume, dest_folder).await;
+    links.selected_target(source).is_none()
 }
 
 /// Makes one link in `folder` on a tracked temp and takes it away again, so a

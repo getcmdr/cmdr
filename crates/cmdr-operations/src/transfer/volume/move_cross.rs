@@ -619,6 +619,7 @@ pub async fn move_volumes_with_progress(
                     // whose every file was declined landed nothing: a skip.
                     let verdict =
                         if source_is_dir && !skipped.is_empty() && created.files.lock_ignore_poison().is_empty() {
+                            state.skip_counts.note_source(&source_path);
                             SourceVerdict::Skipped(created.skip_reason())
                         } else {
                             SourceVerdict::Done
@@ -725,7 +726,7 @@ pub async fn move_volumes_with_progress(
     // beside a half-moved folder under a ` (recovered)` name).
     let recovered = match outcome.intent {
         PostLoopIntent::Completed => {
-            displaced.discard_all(&dest_volume).await;
+            displaced.discard_replaced(&dest_volume).await;
             Vec::new()
         }
         PostLoopIntent::Cancelled | PostLoopIntent::Failed(_) => {
@@ -742,19 +743,18 @@ pub async fn move_volumes_with_progress(
                 bytes_done
             );
             events.emit_complete(WriteCompleteEvent {
-                operation_id: operation_id.to_string(),
-                operation_type: WriteOperationType::Move,
-                files_processed: files_done,
-                files_skipped,
-                bytes_processed: bytes_done,
                 appeared_during_move: left_in_source.lock_ignore_poison().appeared_during_move(),
-                top_level_skipped: None,
-                refused: None,
                 metadata_left_behind: state.metadata_losses.left_behind(operation_id),
-                durability_unconfirmed: None,
                 locked_kept: locked.kept(),
-                already_gone: None,
-                attribute_skips: None,
+                top_level_skipped: Some(state.skip_counts.take_top_level(&known_directory_paths)),
+                skip_reasons: state.skip_counts.take_reasons(),
+                ..WriteCompleteEvent::counted(
+                    operation_id,
+                    WriteOperationType::Move,
+                    files_done,
+                    files_skipped,
+                    bytes_done,
+                )
             });
             Ok(())
         }

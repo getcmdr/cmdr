@@ -493,6 +493,8 @@
 
     .toast-message {
         color: var(--color-text-primary);
+        /* A message that lists several things puts each on a line of its own (`\n`). */
+        white-space: pre-line;
     }
 
     /* Pinned the same distance from the top and right edges, centered on the first text line. */

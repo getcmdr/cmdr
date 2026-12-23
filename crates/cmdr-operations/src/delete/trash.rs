@@ -480,6 +480,7 @@ pub(crate) fn trash_files_with_progress(
         locked_kept: None,
         already_gone: None,
         attribute_skips: None,
+        skip_reasons: Vec::new(),
     });
 
     // Log partial failures

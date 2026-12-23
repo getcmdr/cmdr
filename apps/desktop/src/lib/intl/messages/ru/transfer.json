@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr пропустил {countText} объект из-за имени, которое место назначения не может хранить.} few {Cmdr пропустил {countText} объекта из-за имен, которые место назначения не может хранить.} many {Cmdr пропустил {countText} объектов из-за имен, которые место назначения не может хранить.} other {Cmdr пропустил {countText} объекта из-за имен, которые место назначения не может хранить.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Cmdr пропустил {countText} объект из-за символической ссылки или специального файла, в которых нечего копировать.} few {Cmdr пропустил {countText} объекта из-за символических ссылок или специальных файлов, в которых нечего копировать.} many {Cmdr пропустил {countText} объектов из-за символических ссылок или специальных файлов, в которых нечего копировать.} other {Cmdr пропустил {countText} объекта из-за символических ссылок или специальных файлов, в которых нечего копировать.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "даты создания",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

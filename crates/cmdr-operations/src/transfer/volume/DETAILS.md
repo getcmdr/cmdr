@@ -2532,16 +2532,36 @@ measure), `../transfer_driver/progress_tests.rs` (the work beside the written by
 ## A child with no bytes is one skipped item
 
 **Decision**: an item whose source answers `VolumeError::NoContent` (a symlink on a destination that can't hold it, a
-device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skip` and
-`SourceProgress::skip_leaf` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected source
-(`refused_item.rs::has_no_content`, asked by all three drivers). A move's sweep spares it like any skipped item. It
-reaches the person as `files_skipped` on the completion, and its source's `source_item_done` says `NoContent`
-(`../../../DETAILS.md` § "Per-source outcomes").
+device, fifo, or socket; a restic snapshot's read stream) is one counted skip: `CreatedPaths::record_skipped_subtree`
+and `SourceProgress::skip_leaves` for a merge leaf, `TransferOutcome::Skipped` / `CopyTaskEnd::Skipped` for a selected
+source (`refused_item.rs::has_no_content`, asked by all three drivers). A move's sweep spares it like any skipped item.
+It reaches the person as a sentence of its own (`WriteCompleteEvent::skip_reasons`, counted by `../../skip_counts.rs`),
+and its source's `source_item_done` says `NoContent` (`../../../DETAILS.md` § "Per-source outcomes").
+
+**A link whose target is gone is that same skip (#2287)**, wherever the transfer follows links: a destination that can't
+hold them, any cross-volume move, a copy inside one volume. `stream_pipe.rs::FileRun::leads_nowhere` settles it at the
+one step that knows, the failed open: the source answered `NotFound`, and `Volume::entry_kind` still finds the link.
+
+- **Only "gone" counts.** No permission, a dropped connection, or a link loop never answers `NotFound`, and a source
+  that vanished has no entry left to be a link, so each still stops the operation. On an SFTP server a loop reads as
+  gone: OpenSSH answers both with `SSH_FX_NO_SUCH_FILE` (verified on 9.6p1, a raw `STAT` of each, 2026-12-23).
+- **A SELECTED one has to survive the scan first.** A following stat finds nothing there, which used to fail the scan of
+  everything picked with it. Every backend whose listings show links answers for the link itself instead, as one entry:
+  `crates/cmdr-local/src/copy_scan.rs::one_broken_link`, and SFTP's `metadata_or_the_link_impl`.
+- **It never costs what's on the other side.** A file→file Overwrite opens the source before it touches the original. A
+  cross-type one has already set the entry aside when the open fails, so a completed operation puts back every aside
+  nothing replaced (`DisplacedLedger::discard_replaced`, ❌ never discards on "the operation completed" alone; the same
+  held for a `NoContent` link of any source).
+- **Someone about to clear the place FOR the copy asks first**: `link_carry.rs::leaves_out_a_broken_link`, which a
+  synchronize run's replacement does (`../../../DETAILS.md` § "Synchronize").
+- **Not covered**: an ADB phone, whose open answers for the link itself, so the gone target shows only mid-read, with no
+  errno. `/sdcard` holds no links.
 
 **Why**: a backup of a Mac is full of symlinks, so failing a folder on the first link made every real folder impossible
 to restore onto a share with no links, and a link selected alone failed as an I/O error nobody could act on. Pinned by
-`no_content_skip_tests.rs` (serial and concurrent copies, a move) and `link_carry_tests.rs` (selected, both drivers, and
-the file bar finishing).
+`no_content_skip_tests.rs` (serial and concurrent copies, a move), `link_carry_tests.rs` (selected, both drivers, and
+the file bar finishing), and `broken_link_tests.rs` (picked and two levels down, every driver, the refusals that still
+stop, and what stands at the link's name).
 
 ## A copy carries a link as the link
 
@@ -2559,7 +2579,8 @@ nested, whatever it points at. `link_carry.rs` decides; `stream_pipe.rs::land_li
 - **What happens where, per pair**:
   - Source reads + destination holds: the link lands. Today's sources: local, restic, SFTP. Destinations: local, SFTP.
   - Destination can't hold, source has bytes (local or SFTP onto SMB, MTP, WebDAV, S3): the older route, what it points
-    at (`../DETAILS.md`, deliberate: a NAS copy of a linked cloud folder should hold the files).
+    at (`../DETAILS.md`, deliberate: a NAS copy of a linked cloud folder should hold the files). When that's gone, a
+    counted skip (§ above).
   - Destination can't hold, source has no bytes (restic onto SMB): a counted skip (§ above).
   - A source with no seam yet (NFS, ADB, archives, git, SMB): the older route. NFS could join: it has `READLINK`, and
     only `SYMLINK` is missing from its protocol layer.

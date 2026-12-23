@@ -259,12 +259,13 @@ The full top-level inventory is here:
   another Unicode spelling, and where a new folder, file, or rename target goes; § "Look-alike names"). An agent's write
   (§ "An agent's write: answers at start"): `src/types/start_answers.rs` (`StartAnswers` and the skip list's types),
   `src/state/answers.rs`, `skip_list.rs` (the per-operation collector), and `reversibility.rs` (`plan_reversibility`).
-  Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`. `rollback.rs` wears two hats: the
-  history dialog's reversal, and the executor the operation-log engine injects (its two in-place acts, a tag undo's
-  xattr write and an attributes undo, in `rollback/in_place_acts.rs`). `dispatch_rollback` takes the Operation log
-  tree's `RollbackSelection` (`None` = the whole operation, which MCP and undo always pass) and hands it to the log's
-  gate and its executor, which normalize it and only drop rows from the stream (`crates/cmdr-operation-log/DETAILS.md` §
-  "The selection").
+  `skip_counts.rs` (types in `src/types/left_out.rs`) counts what a person reads: items per typed reason, and the
+  top-level sources that landed nothing. Cancellation and durability: `cancellable.rs`, `rollback.rs`, `durability.rs`.
+  `rollback.rs` wears two hats: the history dialog's reversal, and the executor the operation-log engine injects (its
+  two in-place acts, a tag undo's xattr write and an attributes undo, in `rollback/in_place_acts.rs`).
+  `dispatch_rollback` takes the Operation log tree's `RollbackSelection` (`None` = the whole operation, which MCP and
+  undo always pass) and hands it to the log's gate and its executor, which normalize it and only drop rows from the
+  stream (`crates/cmdr-operation-log/DETAILS.md` § "The selection").
 - Vocabulary and edges: `types.rs` (+ `types/events.rs`, every event payload the app broadcasts, and `types/errors.rs`,
   `WriteOperationError` with the typed payloads its variants carry, and `types/kept_aside.rs`, `RecoveredOriginal` and
   its `KeptAsideReason`, and `src/types/conflict_compare.rs`, what comparing a clash's files puts on the wire — all
@@ -1884,7 +1885,9 @@ Pinned by `start_answers_tests.rs` (both engines, end to end), `reversibility_te
 - **`write-complete`**: Operation finished successfully. A cross-volume copy or move also carries `metadata_left_behind`
   when the destination couldn't keep something a source item had (`metadata_losses.rs`), and a local copy carries
   `durability_unconfirmed` when its closing flush couldn't confirm the files are on the disk (`src/transfer/DETAILS.md`
-  § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items").
+  § "Durability"). A move that left Locked items in place carries `locked_kept` (§ "Moving Locked items"). A volume copy
+  or move counts what it left out per typed reason in `skip_reasons` (`NameRefused`, `NoContent`); the rest of
+  `files_skipped` met a clash. ❌ Never word `files_skipped` alone as "already existed".
 - **`write-cancelled`**: Operation cancelled. Carries `rollback: CancelRollback` — the three-state outcome
   (`notRolledBack` / `rolledBack` / `partiallyRolledBack`), how many items the reversal undid, and what it left behind
   grouped by `SkipReason`.
@@ -2898,9 +2901,13 @@ whose target expectation is `Absent`, so the copy never meets a cross-type clash
 **Decision/Why: a type replacement is ONE unit** (`SyncStep::{Copy, Delete}::replacement`, the replaced entry's path on
 its side). Before any delete, the run re-checks the unit's copies' sources: when none still holds (or the unit has no
 copy), every removal in it is skipped (`Drift`), since removing the old entry with nothing to put in its place is a
-delete nobody asked for. After the deletes, the run reads each unit's place once: a copy into a unit whose place isn't
-empty (a removal held back, a folder kept) is skipped as held back (`TargetChanged`) and counted in the run's
-`files_skipped`, ❌ never run into the file still there (the copy engine would fail the part on the file in its way).
+delete nobody asked for. **A link whose target is gone lands nothing either**, so a unit whose every holding copy is one
+the copy would leave out is held back whole the same way (`NoContent`): the folder a now-broken link used to lead to may
+be the only copy left of it (`run_removal.rs::replacements_held_back`; pinned by
+`src/synchronize/broken_link_tests.rs`). After the deletes, the run reads each unit's place once: a copy into a unit
+whose place isn't empty (a removal held back, a folder kept) is skipped as held back (`TargetChanged`) and counted in
+the run's `files_skipped`, ❌ never run into the file still there (the copy engine would fail the part on the file in
+its way).
 
 **The per-item re-check, right before each item acts.** A delete's item against its expectation (gone already is `Done`,
 `source_removed: true`, as `delete/already_gone.rs` answers; changed is `Skipped(TargetChanged)`). A copy's source

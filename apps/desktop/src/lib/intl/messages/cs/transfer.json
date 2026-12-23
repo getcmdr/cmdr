@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli názvu, který cíl nedokáže uložit.} few {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} many {Cmdr přeskočil {countText} položky kvůli názvům, které cíl nedokáže uložit.} other {Cmdr přeskočil {countText} položek kvůli názvům, které cíl nedokáže uložit.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {Cmdr přeskočil {countText} položku kvůli symbolickému odkazu nebo speciálnímu souboru bez obsahu ke zkopírování.} few {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.} many {Cmdr přeskočil {countText} položky kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.} other {Cmdr přeskočil {countText} položek kvůli symbolickým odkazům nebo speciálním souborům bez obsahu ke zkopírování.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "data vytvoření",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

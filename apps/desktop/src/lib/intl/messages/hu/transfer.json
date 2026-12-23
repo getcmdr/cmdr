@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {{countText} elem kihagyva egy olyan név miatt, amelyet a célhely nem tud tárolni.} other {{countText} elem kihagyva olyan nevek miatt, amelyeket a célhely nem tud tárolni.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {{countText} elem kihagyva egy olyan szimbolikus link vagy speciális fájl miatt, amelynek nincs átmásolható tartalma.} other {{countText} elem kihagyva olyan szimbolikus linkek vagy speciális fájlok miatt, amelyeknek nincs átmásolható tartalmuk.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "létrehozási dátumok",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

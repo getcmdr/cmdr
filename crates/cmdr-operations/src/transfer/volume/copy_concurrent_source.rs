@@ -352,6 +352,8 @@ impl ConcurrentCopy<'_> {
         self.leaf_ledger.source_ended(source_path);
         let tree = self.state.transfer_tree.reporter();
         tree.skip_whole(tree.source(source_path));
+        self.state.skip_counts.note(reason, 1);
+        self.state.skip_counts.note_source(source_path);
         emit_source_outcome(
             &*self.events,
             self.operation_id,

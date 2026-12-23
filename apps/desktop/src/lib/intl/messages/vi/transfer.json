@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, other {Đã bỏ qua {countText} mục vì tên mà đích không lưu được.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, other {Đã bỏ qua {countText} mục vì liên kết mềm hoặc tệp đặc biệt không có nội dung để sao chép.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "ngày tạo",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

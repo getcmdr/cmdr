@@ -26268,6 +26268,17 @@ export type SkipReason =
    */
   | 'noContent'
 
+/**
+ *  How many items one completed operation left out for one typed reason. Typed,
+ *  never a sentence: the FE words it.
+ */
+export type SkipReasonCount = {
+  // Why they were left out.
+  reason: SkipReason
+  // How many items: files, links, and, in a synchronize run, folders.
+  count: number
+}
+
 // One item an operation left out, and why.
 export type SkippedItem = {
   /**
@@ -31889,6 +31900,14 @@ export type WriteCompleteEvent = {
    *  nothing. See [`AttributeSkips`].
    */
   attributeSkips?: AttributeSkips | null
+  /**
+   *  Why items were left out, counted per typed reason, for a copy, move, or
+   *  synchronize run: a link with no contents to copy, a name the destination
+   *  can't store. The rest of `files_skipped` had no reason of its own, which
+   *  for a copy or move is a file that already existed. Empty, the ordinary
+   *  case, means no reason came up.
+   */
+  skipReasons?: SkipReasonCount[]
 }
 
 /**

@@ -79,6 +79,14 @@
   "@transfer.systemLockedKept": {
     "sourceHash": "5aa9499"
   },
+  "transfer.skipReason.nameRefused": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een naam die de bestemming niet kan opslaan.} other {{countText} onderdelen overgeslagen vanwege namen die de bestemming niet kan opslaan.}}",
+  "@transfer.skipReason.nameRefused": {
+    "sourceHash": "54da75a"
+  },
+  "transfer.skipReason.noContent": "{count, plural, one {{countText} onderdeel overgeslagen vanwege een symbolische koppeling of een speciaal bestand zonder inhoud om te kopiëren.} other {{countText} onderdelen overgeslagen vanwege symbolische koppelingen of speciale bestanden zonder inhoud om te kopiëren.}}",
+  "@transfer.skipReason.noContent": {
+    "sourceHash": "3fddd94"
+  },
   "transfer.metadataClass.creationDates": "aanmaakdatums",
   "@transfer.metadataClass.creationDates": {
     "sourceHash": "4b3c6e7"

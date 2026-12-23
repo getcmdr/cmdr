@@ -163,6 +163,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
         durabilityUnconfirmed,
         alreadyGone,
         attributeSkips,
+        skipReasons,
       }: TransferCompletePayload,
       view: CompletionView = { keptOpen: false },
     ): void {
@@ -193,6 +194,7 @@ export function createAdoptedOperation(deps: AdoptedOperationDeps) {
           durabilityUnconfirmed,
           alreadyGone,
           attributeSkips,
+          skipReasons,
         },
         { keptOpen: view.keptOpen, doneToasts: getSetting('behavior.notifications.operationDone') },
       )

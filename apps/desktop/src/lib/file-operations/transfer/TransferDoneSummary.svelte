@@ -1,8 +1,8 @@
 <script lang="ts">
     /**
      * The lines under a finished operation's full bars, in the progress dialog's
-     * done state: how much, how long, and how fast on average; what it skipped
-     * because it already existed; and what the OS refused to move to the trash.
+     * done state: how much, how long, and how fast on average; what it skipped,
+     * a line per reason; and what the OS refused to move to the trash.
      * The wording rules live in `transfer-done-summary.ts`.
      */
     import type { WriteCompleteEvent } from '#lib/ipc/bindings.js'
@@ -11,7 +11,7 @@
     import Size from '#lib/ui/Size.svelte'
     import { formatDuration, seconds } from '#lib/units/index.js'
     import { composeTrashRefusedToast } from './transfer-complete-toast'
-    import { doneFigures, doneSkippedLine } from './transfer-done-summary'
+    import { doneFigures, doneSkippedLines } from './transfer-done-summary'
 
     interface Props {
         event: WriteCompleteEvent
@@ -22,12 +22,12 @@
     const { event, elapsedMs }: Props = $props()
 
     const figures = $derived(doneFigures(event, elapsedMs))
-    const skipped = $derived(doneSkippedLine(event))
+    const skipped = $derived(doneSkippedLines(event))
     /** The same sentence the trash's completion toast uses for what stayed behind. */
     const refused = $derived(composeTrashRefusedToast(event.refused))
 </script>
 
-{#if figures !== null || skipped !== null || refused !== null}
+{#if figures !== null || skipped.length > 0 || refused !== null}
     <div class="done-summary type-caption" role="status">
         {#if figures?.kind === 'rate'}
             <p>
@@ -46,9 +46,9 @@
                 })}
             </p>
         {/if}
-        {#if skipped !== null}
-            <p>{skipped}</p>
-        {/if}
+        {#each skipped as line (line)}
+            <p>{line}</p>
+        {/each}
         {#if refused !== null}
             <p class="refused">{refused}</p>
         {/if}

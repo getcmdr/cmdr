@@ -65,6 +65,13 @@ pub(crate) fn scan_subtree<'a>(
     } = subtree;
     Box::pin(async move {
         spawn_blocking(move || {
+            // The top-level stat, following a link: what a selected file or folder is, and its dates.
+            let top_meta = std::fs::metadata(&abs_path);
+            if top_meta.as_ref().is_err_and(|e| leads_nowhere(e, &abs_path)) {
+                return Ok(one_broken_link(&as_called, recorder.as_deref()));
+            }
+            let top_meta = top_meta.ok();
+
             // Each entry as the caller spells it, for the recorder.
             let mut names = EntryNames::under(as_called);
 
@@ -138,10 +145,8 @@ pub(crate) fn scan_subtree<'a>(
                 }
             }
 
-            // Top-level stat (also fills in single-file / empty-dir edge cases).
-            // This runs regardless so we can populate `top_level_is_directory`
-            // without re-statting downstream.
-            let top_meta = std::fs::metadata(&abs_path).ok();
+            // The top-level stat also fills in the single-file and empty-dir edge
+            // cases, and `top_level_is_directory` without a re-stat downstream.
             let top_level_is_directory = top_meta.as_ref().map(|m| m.is_dir()).unwrap_or(false);
 
             // If the path is a single file, count it
@@ -170,6 +175,30 @@ pub(crate) fn scan_subtree<'a>(
         .await
         .expect("spawn_blocking scan_for_copy closure doesn't panic and the task is uncancelable")
     })
+}
+
+/// Whether `stat_error`, a following `stat` of the selected `path`, is a link whose target is
+/// gone, rather than nothing at `path` at all.
+fn leads_nowhere(stat_error: &std::io::Error, path: &std::path::Path) -> bool {
+    stat_error.kind() == std::io::ErrorKind::NotFound
+        && std::fs::symlink_metadata(path).is_ok_and(|link| link.file_type().is_symlink())
+}
+
+/// A SELECTED link whose target is gone: one entry worth no bytes, as the walk counts a nested
+/// one. ❌ Never a failed scan: the transfer leaves that one link out and carries on (#2287).
+fn one_broken_link(as_called: &AppPath, recorder: Option<&dyn ScanRecorder>) -> CopyScanResult {
+    if let Some(recorder) = recorder {
+        recorder.file(as_called, 0);
+    }
+    CopyScanResult {
+        file_count: 1,
+        dir_count: 0,
+        total_bytes: 0,
+        dedup_bytes: 0,
+        top_level_is_directory: false,
+        top_level_modified_at: None,
+        top_level_created_at: None,
+    }
 }
 
 /// Walks each source in turn, asking `boundary` between paths and handing each walk the

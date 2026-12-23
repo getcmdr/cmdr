@@ -27,13 +27,13 @@
 //! and stops inside itself. A failed part ends the run with that part's error;
 //! a refused trash fails only its item, as a trash batch does.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use cmdr_fs::app_path::{AppPath, AppPathBuf, PathArithmetic};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::Volume;
+use cmdr_fs::volume::{EntryKind, Volume};
 use cmdr_operation_log::types::{ExecutionStatus, Initiator, OperationId, SkipReason};
 
 use super::super::event_sinks::OperationEventSink;
@@ -223,6 +223,7 @@ pub(super) async fn drive(op: Admitted) {
             locked_kept: None,
             already_gone: None,
             attribute_skips: None,
+            skip_reasons: Vec::new(),
         }),
         Ending::Cancelled => events.emit_cancelled(WriteCancelledEvent {
             operation_id: id,
@@ -278,8 +279,9 @@ impl Runner {
             WriteOperationPhase::Deleting
         };
         self.tick(first_phase);
-        // A replacement is one unit: when none of its copies still has the source
-        // the plan saw, nothing of the old entry goes.
+        // A replacement is one unit: when none of its copies would land anything
+        // (each source changed, or is a link whose target is gone), nothing of the
+        // old entry goes.
         let held = match self.replacements_held_back(plan).await {
             Some(held) => held,
             None => return Ending::Cancelled,
@@ -288,12 +290,12 @@ impl Runner {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
             }
-            if item.replacement.as_ref().is_some_and(|unit| held.contains(unit)) {
+            if let Some(why) = item.replacement.as_ref().and_then(|unit| held.get(unit)) {
                 self.settle_unrun(
                     &item.path,
                     SourceItemOutcome::Skipped,
                     false,
-                    Some(SkipReason::Drift),
+                    Some(*why),
                     item.size,
                     phase_of(item),
                 );
@@ -310,7 +312,7 @@ impl Runner {
             if self.state.stop_or_park_async().await {
                 return Ending::Cancelled;
             }
-            if let Some(ending) = self.copy(batch, &cleared).await {
+            if let Some(ending) = self.copy(batch, &cleared, &held).await {
                 return ending;
             }
         }
@@ -585,7 +587,12 @@ impl Runner {
     }
 
     /// One copy batch: re-check each item, then one call into the copy engine.
-    async fn copy(&mut self, batch: &CopyBatch, cleared: &HashSet<AppPathBuf>) -> Option<Ending> {
+    async fn copy(
+        &mut self,
+        batch: &CopyBatch,
+        cleared: &HashSet<AppPathBuf>,
+        held: &HashMap<AppPathBuf, SkipReason>,
+    ) -> Option<Ending> {
         let phase = WriteOperationPhase::Copying;
         if self.left_out_with_its_folder(batch) {
             return None;
@@ -599,24 +606,35 @@ impl Runner {
             }
             if !item.source_holds(&*source_volume).await {
                 // "Changed" and "gone" read differently: `source_removed` says which.
-                let gone = !source_volume.exists(&item.source).await;
+                let mut gone = !source_volume.exists(&item.source).await;
+                let mut reason = SkipReason::Drift;
+                // A server whose stat follows links finds nothing at one whose target
+                // is gone, while the link itself still stands.
+                if gone && matches!(source_volume.entry_kind(&item.source).await, Ok(EntryKind::Symlink)) {
+                    (gone, reason) = (false, SkipReason::NoContent);
+                }
                 self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
                     gone,
-                    Some(SkipReason::Drift),
+                    Some(reason),
                     item.size,
                     phase,
                 );
                 continue;
             }
-            // Part of a replacement whose old entry is still there: held back.
-            if item.replacement.as_ref().is_some_and(|unit| !cleared.contains(unit)) {
+            // Part of a replacement whose old entry is still there: held back. When the
+            // run kept that entry because these have no contents, that's why.
+            if let Some(unit) = item.replacement.as_ref().filter(|unit| !cleared.contains(*unit)) {
+                let reason = match held.get(unit) {
+                    Some(SkipReason::NoContent) => SkipReason::NoContent,
+                    _ => SkipReason::TargetChanged,
+                };
                 self.settle_unrun(
                     &item.source,
                     SourceItemOutcome::Skipped,
                     false,
-                    Some(SkipReason::TargetChanged),
+                    Some(reason),
                     item.size,
                     phase,
                 );

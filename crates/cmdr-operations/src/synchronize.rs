@@ -198,6 +198,8 @@ fn volume_id_of(run: &SyncRun, side: SyncSide) -> &str {
     }
 }
 
+#[cfg(all(test, unix))] // Real symlinks through the local disk.
+mod broken_link_tests;
 #[cfg(test)]
 mod control_tests;
 #[cfg(test)]

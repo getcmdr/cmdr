@@ -1,49 +1,74 @@
 //! The run's half of "a sync never deletes recursively": a folder delete that
 //! removes the folder only once it's empty, and a type replacement as one unit
-//! (its removal waits on its copies' sources, its copies on its place being
-//! empty), and one item to the OS trash. `crates/cmdr-operations/DETAILS.md` § "Synchronize".
+//! (its removal waits on its copies having something to land, its copies on its
+//! place being empty), and one item to the OS trash. `crates/cmdr-operations/DETAILS.md` § "Synchronize".
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
-use cmdr_fs::app_path::AppPathBuf;
+use cmdr_fs::app_path::{AppPathBuf, PathArithmetic};
 use cmdr_fs::volume::{Volume, VolumeError};
 use cmdr_operation_log::types::SkipReason;
 
 use super::super::super::state::WriteOperationState;
 use super::super::super::target_binding::TargetExpectation;
+use super::super::super::transfer::volume::leaves_out_a_broken_link;
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
-use super::{DeleteItem, Plan, Runner};
+use super::{CopyItem, DeleteItem, Plan, Runner, SyncSide};
 
 impl Runner {
-    /// The replacements none of whose copies still has its reviewed source (a
-    /// replacement with no copy at all among them). `None` when cancelled.
-    pub(super) async fn replacements_held_back(&self, plan: &Plan) -> Option<HashSet<AppPathBuf>> {
+    /// The replacements that would land nothing, each with why the old entry stays:
+    /// no copy among theirs (they may have none at all) still has its reviewed
+    /// source (`Drift`), or each that does is a link whose target is gone, which the
+    /// copy leaves out (`NoContent`). `None` when cancelled.
+    pub(super) async fn replacements_held_back(&self, plan: &Plan) -> Option<HashMap<AppPathBuf, SkipReason>> {
         let units: HashSet<&AppPathBuf> = plan.deletes.iter().filter_map(|d| d.replacement.as_ref()).collect();
-        let mut held = HashSet::new();
+        let mut held = HashMap::new();
         for unit in units {
-            let mut any_holds = false;
+            let mut lands = false;
+            let mut why = SkipReason::Drift;
             for batch in &plan.batches {
-                let source_volume = self.volume(batch.from);
                 for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
                     if self.state.stop_or_park_async().await {
                         return None;
                     }
-                    if item.source_holds(&**source_volume).await {
-                        any_holds = true;
-                        break;
+                    if !item.source_holds(&**self.volume(batch.from)).await {
+                        continue;
                     }
+                    if self.lands_nothing(batch.from, item, unit).await {
+                        why = SkipReason::NoContent;
+                        continue;
+                    }
+                    lands = true;
+                    break;
                 }
-                if any_holds {
+                if lands {
                     break;
                 }
             }
-            if !any_holds {
-                held.insert(unit.clone());
+            if !lands {
+                held.insert(unit.clone(), why);
             }
         }
         Some(held)
+    }
+
+    /// Whether `item`, copied into the place `unit` held, is a link the copy would
+    /// leave out: clearing the place for it would cost the old entry for nothing.
+    async fn lands_nothing(&self, from: SyncSide, item: &CopyItem, unit: &AppPathBuf) -> bool {
+        // The folder the replaced entry sits in, which is there as long as it is.
+        let Some(folder) = unit.parent().filter(|_| !item.fingerprint.is_directory()) else {
+            return false;
+        };
+        leaves_out_a_broken_link(
+            &self.state,
+            self.volume(from),
+            &item.source,
+            self.volume(from.other()),
+            folder,
+        )
+        .await
     }
 
     /// The replaced places that are empty now: their copies may land.

@@ -510,8 +510,10 @@ ignored, delete-failure doesn't fail the edit, a recorded year-old temp spared).
   and directories. When `route_archive_copy_into` walks the sources, any entry that's a symlink or special file
   (fifo/socket/device — including a broken symlink, since `symlink_metadata` classifies it as neither file nor dir) is
   counted as skipped rather than added. On a MOVE, any skip suppresses the source deletion (all-or-nothing — the whole
-  transfer degrades to a copy, so a symlink is never removed from the source while absent from the archive). The skip
-  count rides in `ArchiveEditRequest.skipped_count` and surfaces as `files_skipped` on the terminal event.
+  transfer degrades to a copy, so a symlink is never removed from the source while absent from the archive). A remote
+  source's pull counts what it couldn't bring the same way (`MaterializedSources::left_out`: a link whose target is
+  gone, a link or special file with no bytes), ❌ never packs the scratch copy as if it were whole. The skip count rides
+  in `ArchiveEditRequest.skipped_count` and surfaces as `files_skipped` on the terminal event.
 - **An entry name is the source name's own Unicode text, or the item is refused and counted** (#1832; never lossy past
   the OS boundary, `crates/cmdr-fs/DETAILS.md` § "App paths"). Copy-in, compress (zip and 7z), and the inner paths
   create, rename, delete, and move out target all go through `routing::entry_name_text` (a native `OsStr`) or
