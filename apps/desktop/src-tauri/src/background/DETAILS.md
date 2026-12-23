@@ -11,9 +11,9 @@ recommendation comment on #1991 (David, 2026-12-19). Measured basis: `docs/notes
    window anyway unless `background_close_sheet_shown` arrives. The answer (`background_close_sheet_answered`) either
    goes on with the close or quits through the gate.
 3. On, later times (the flag is spent): straight to `go_windowless`.
-4. `go_windowless` sets `WINDOWLESS`, closes every child window through `child_window_lifecycle::close` (settings,
-   viewers, the queue: the same windows a quit used to take), and destroys `main` from `run_on_main_thread`, off the
-   close event's own stack.
+4. `go_windowless` sets `WINDOWLESS` (in `main_window_visibility.rs`), closes every child window through
+   `child_window_lifecycle::close` (settings, viewers, the queue: the same windows a quit used to take), and destroys
+   `main` from `run_on_main_thread`, off the close event's own stack.
 5. `Destroyed` on `main` reaches `on_main_destroyed`, which, only while `WINDOWLESS`, ends every pane listing
    (`Listings::end_all`, reads in flight cancelled first), forgets the frontend in `SoftDialogTracker` (open dialogs and
    the registered latch, so a question answers `noWindow` at once), clears the archive-password prompt, drops open
