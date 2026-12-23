@@ -244,7 +244,8 @@ async function upgradeWithCredentials(
  * another press once it wakes, so that's an `error` and the volume is
  * `stillOnOsMount`. A share that's gone, or a volume that was never one, isn't
  * worth any press: nothing broke, there was just nothing left to connect, so
- * that's a `warn` and the volume is `gone`.
+ * that's a `warn` and the volume is `gone`. Direct connections switched off since the
+ * press are the person's own doing, so that one is an `info`.
  */
 function announceNoUpgrade(result: NoUpgrade, shareName: string): DirectConnectOutcome {
   if (result.status === 'networkError') {
@@ -256,6 +257,11 @@ function announceNoUpgrade(result: NoUpgrade, shareName: string): DirectConnectO
     } else {
       addToast(text, { level: 'error', report })
     }
+    return 'stillOnOsMount'
+  }
+  if (result.status === 'switchedOff') {
+    // Their own newer choice, so nothing broke: the toast only closes the loop on the press.
+    addToast(tString('fileExplorer.navigation.connectionTooltipSwitchedOff'), { level: 'info' })
     return 'stillOnOsMount'
   }
   if (result.status === 'mountNotResponding') {

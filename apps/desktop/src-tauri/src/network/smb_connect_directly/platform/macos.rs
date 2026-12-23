@@ -37,6 +37,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
         volume_id,
         mount_path,
         info,
+        asked_by,
     } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
@@ -62,6 +63,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
 
     let upgraded = try_smb_upgrade(
         &info,
+        asked_by,
         &mount_path,
         Some(&creds.username),
         Some(&creds.password),
@@ -82,6 +84,7 @@ pub(crate) async fn connect_directly_with_system_saved_password(volume_id: &str)
             credentials_needed(info, display_name, Some(creds.username), refusal.into())
         }
         Err(UpgradeError::Network { reason, display_name }) => UpgradeResult::NetworkError { reason, display_name },
+        Err(UpgradeError::SwitchedOff) => UpgradeResult::SwitchedOff,
     }
 }
 

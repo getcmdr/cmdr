@@ -88,6 +88,20 @@ mod tracking {
         pub(super) on_superseded_called: Arc<AtomicBool>,
         root: AppPathBuf,
         smb_state: Option<crate::file_system::volume::ConnectionState>,
+        session: Arc<Session>,
+    }
+
+    /// The part of it a person's switch closes.
+    #[derive(Default)]
+    struct Session {
+        switched_off: AtomicBool,
+    }
+
+    impl cmdr_fs::volume::SwitchesOff for Session {
+        fn switch_off<'a>(&'a self) -> Pin<Box<dyn Future<Output = ()> + Send + 'a>> {
+            self.switched_off.store(true, Ordering::Relaxed);
+            Box::pin(async {})
+        }
     }
 
     /// The hook flags of one `TrackingVolume`, for assertions.
@@ -130,6 +144,7 @@ mod tracking {
                     .expect("a canonical mount path")
                     .to_owned(),
                 smb_state,
+                session: Arc::default(),
             }) as Arc<dyn Volume>;
             (vol, Hooks { unmounted, superseded })
         }
@@ -182,7 +197,14 @@ mod tracking {
             Box::pin(async { Err(VolumeError::NotSupported) })
         }
         fn connection_state(&self) -> Option<crate::file_system::volume::ConnectionState> {
-            self.smb_state
+            match self.session.switched_off.load(Ordering::Relaxed) {
+                true => Some(crate::file_system::volume::ConnectionState::SwitchedOff),
+                false => self.smb_state,
+            }
+        }
+        fn off_switch(&self) -> Option<cmdr_fs::volume::OffSwitch> {
+            let session: std::sync::Weak<Session> = Arc::downgrade(&self.session);
+            self.smb_state.map(|_| cmdr_fs::volume::OffSwitch::new(session))
         }
         /// ❗ Paired with `smb_state`: a state without the kind is a volume the
         /// upgrade's `is_already_direct` sees as some other backend's live session,
@@ -485,6 +507,7 @@ async fn upgrading_an_already_direct_volume_costs_nothing() {
 
     let result = try_smb_upgrade(
         &mount_of(server, share, 445),
+        AskedBy::person(),
         "/Volumes/unreachable",
         None,
         None,
@@ -827,6 +850,7 @@ async fn switching_the_setting_off_leaves_no_share_on_a_direct_session() {
     let mut hooks = Vec::new();
     for (id, root, state) in shares {
         let (volume, hook) = tracking::TrackingVolume::create_at(root, Some(state));
+        note_session(id, &["198.51.100.32"], "setting-off", volume.off_switch());
         manager.register(&test_volume_id(id), volume);
         hooks.push(hook);
         // Every real session was opened under this lock.
@@ -834,6 +858,7 @@ async fn switching_the_setting_off_leaves_no_share_on_a_direct_session() {
     }
     let in_app = "test-setting-off-in-app";
     let (volume, _) = tracking::TrackingVolume::create_at("smb-in-app://nas:445/data", Some(ConnectionState::Direct));
+    note_session(in_app, &["198.51.100.32"], "data", volume.off_switch());
     manager.register(&test_volume_id(in_app), volume);
     drop(lock_volume_upgrade(in_app).await);
 
@@ -913,7 +938,8 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     let (direct, hooks) = tracking::TrackingVolume::create_at("/Volumes/back-to-os", Some(ConnectionState::Direct));
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
-    let served = serve_without_direct_connection(volume_id, || true).await;
+    direct.off_switch().expect("SMB has a switch").switch_off().await;
+    let served = serve_without_direct_connection(volume_id).await;
 
     let current = manager.get(volume_id).expect("the share stays registered");
     manager.unregister(volume_id);
@@ -927,6 +953,39 @@ async fn returning_a_direct_share_to_the_os_mount_supersedes_its_session() {
     );
 }
 
+/// The switch flips while a share is being dialed, and the server doesn't answer. "You're on
+/// the slow connection, connect directly?" would be about what the person just chose.
+#[tokio::test]
+async fn a_dial_that_ends_after_the_flip_raises_no_notice() {
+    use crate::network::smb_direct_switch::set_direct_connections_enabled;
+
+    // Bound and dropped, so nothing listens there: the dial is refused, and retried.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .and_then(|listener| listener.local_addr())
+        .expect("a free port")
+        .port();
+    let share = "nobody-answers";
+    let dial = tokio::spawn(register_smb_volume(
+        "127.0.0.1",
+        share,
+        "/Volumes/nobody-answers",
+        None,
+        None,
+        port,
+        FallbackNotice::Announce,
+    ));
+    let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, share).to_string();
+    crate::test_support::wait_until_async(Duration::from_secs(5), "the dial to start", || {
+        tried_volume_ids().contains(&volume_id)
+    })
+    .await;
+    set_direct_connections_enabled(false);
+    dial.await.expect("no panic");
+    set_direct_connections_enabled(true);
+
+    assert!(!crate::network::os_mount_notice::server_is_told("127.0.0.1"));
+}
+
 /// A share already on the OS mount has nothing to hand back, and nothing is swapped.
 #[tokio::test]
 async fn a_share_already_on_the_os_mount_is_left_alone() {
@@ -937,7 +996,7 @@ async fn a_share_already_on_the_os_mount_is_left_alone() {
     let (os_mount, _) = tracking::TrackingVolume::create_at("/Volumes/already-os", None);
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&os_mount));
 
-    let served = serve_without_direct_connection(volume_id, || true).await;
+    let served = serve_without_direct_connection(volume_id).await;
 
     let current = manager.get(volume_id).expect("still registered");
     manager.unregister(volume_id);
@@ -945,10 +1004,10 @@ async fn a_share_already_on_the_os_mount_is_left_alone() {
     assert!(std::sync::Arc::ptr_eq(&current, &os_mount), "nothing was swapped");
 }
 
-/// A share switched back on while the flip waited for a dial in flight keeps the session that
-/// dial brought: the person wants it.
+/// The flip closes the sessions there were, so a live one is newer than it: a person clicked
+/// "Connect directly", or switched direct connections back on. It stays.
 #[tokio::test]
-async fn a_live_session_stays_when_the_switch_is_on_again() {
+async fn a_live_session_is_a_newer_choice_and_stays() {
     use crate::file_system::volume::ConnectionState;
     use crate::network::smb_direct_switch::{ServedBy, serve_without_direct_connection};
 
@@ -957,7 +1016,7 @@ async fn a_live_session_stays_when_the_switch_is_on_again() {
     let (direct, _) = tracking::TrackingVolume::create_at("/Volumes/on-again", Some(ConnectionState::Direct));
     manager.register(&test_volume_id(volume_id), std::sync::Arc::clone(&direct));
 
-    let served = serve_without_direct_connection(volume_id, || false).await;
+    let served = serve_without_direct_connection(volume_id).await;
 
     let current = manager.get(volume_id).expect("still registered");
     manager.unregister(volume_id);
@@ -991,6 +1050,7 @@ async fn smb_integration_upgrade_reads_a_guest_refused_at_the_share() {
     let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private");
     let result = try_smb_upgrade(
         &mount_of("127.0.0.1", "private", port),
+        AskedBy::person(),
         "/Volumes/never-mounted",
         None,
         None,
@@ -1022,6 +1082,7 @@ async fn smb_integration_upgrade_reads_a_wrong_password_as_refused_at_sign_in() 
     let volume_id = crate::file_system::volume::smb_volume_id("127.0.0.1", port, "private");
     let result = try_smb_upgrade(
         &mount_of("127.0.0.1", "private", port),
+        AskedBy::person(),
         "/Volumes/never-mounted",
         Some("testuser"),
         Some("not-the-password"),

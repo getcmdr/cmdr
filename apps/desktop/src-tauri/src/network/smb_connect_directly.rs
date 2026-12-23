@@ -7,9 +7,10 @@
 //! ([`connect_directly_with_system_saved_password`]). The Tauri commands in
 //! `commands::network` pass straight through.
 //!
-//! A person clicked for each of those, so each connects whatever the settings say, and
-//! turns the share's "Use Cmdr's fast direct connection" switch back on first
-//! (`claim_mounted_share`).
+//! A person clicked for each of those, so each connects whatever the settings said at the
+//! click, and turns the share's "Use Cmdr's fast direct connection" switch back on first
+//! (`claim_mounted_share`). ❗ A switch flipped off while the click is still on its way wins
+//! over it (`smb_direct_off::AskedBy`).
 //!
 //! ❗ Nobody clicked for a direct connection when an agent calls `upgrade_smb_to_direct` or
 //! the indexer needs a session (`ensure_direct_smb`, which a resume reaches on its own), so
@@ -27,6 +28,7 @@
 use crate::file_system::volume::manager::get_volume_manager;
 use crate::network::keychain;
 use crate::network::smb_connect_failure::{CredentialsNeededReason, UpgradeError, UpgradeFailure};
+use crate::network::smb_direct_off::AskedBy;
 use crate::network::smb_server_address::{
     CredentialLookup, DiscoveredServer, discover_server, friendly_server_name, get_keychain_password,
 };
@@ -89,6 +91,9 @@ pub enum UpgradeResult {
     /// server went quiet, or the network dropped without the mount noticing yet.
     /// Nothing was dialed, and a later press may work.
     MountNotResponding,
+    /// The person switched direct connections off while this press was still on its way, so
+    /// there's none: the newer choice wins.
+    SwitchedOff,
 }
 
 /// The OS mount a direct session would take over from.
@@ -98,6 +103,8 @@ struct MountedShare {
     volume_id: VolumeId,
     mount_path: String,
     info: SmbMountInfo,
+    /// Who the connection is for, as of when it was asked for.
+    asked_by: AskedBy,
 }
 
 /// What the OS says is at a volume's root.
@@ -164,6 +171,7 @@ async fn find_mounted_share_within(
             volume_id,
             mount_path,
             info,
+            asked_by: AskedBy::Cmdr,
         }),
         MountRead::NotSmb => Err(UpgradeResult::NotSmbMount),
         MountRead::Gone => Err(UpgradeResult::VolumeGone),
@@ -189,7 +197,10 @@ async fn claim_mounted_share_within(
 ) -> Result<MountedShare, UpgradeResult> {
     let share = find_mounted_share_within(volume_id, limit, read).await?;
     crate::network::known_shares::set_direct_connection_enabled(&share.info.server, &share.info.share, true);
-    Ok(share)
+    Ok(MountedShare {
+        asked_by: AskedBy::person(),
+        ..share
+    })
 }
 
 /// The `CredentialsNeeded` answer for the share `info` describes.
@@ -255,9 +266,13 @@ async fn connect_directly_unless_switched_off_within(
     refuse_if_switched_off(&server, &name)?;
     let sign_in = stored_sign_in(&share).await;
     refuse_if_switched_off(&server, &name)?;
-    let answer = connect_with_stored(share, sign_in).await;
-    refuse_if_switched_off(&server, &name)?;
-    Ok(answer)
+    match connect_with_stored(share, sign_in).await {
+        UpgradeResult::SwitchedOff => Err(DirectConnectionOff),
+        answer => {
+            refuse_if_switched_off(&server, &name)?;
+            Ok(answer)
+        }
+    }
 }
 
 fn refuse_if_switched_off(server: &str, share: &str) -> Result<(), DirectConnectionOff> {
@@ -281,6 +296,7 @@ async fn stored_sign_in(share: &MountedShare) -> StoredSignIn {
         volume_id,
         mount_path,
         info,
+        asked_by: _,
     } = share;
     log::info!(
         "Upgrading volume {} to SmbVolume: server={:?}, share={:?}, user={:?}",
@@ -316,6 +332,7 @@ async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> Upgr
         volume_id,
         mount_path,
         info,
+        asked_by,
     } = share;
     let StoredSignIn {
         credentials,
@@ -329,7 +346,15 @@ async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> Upgr
     };
     log::info!("Found Keychain credentials for user={:?}", LogPrivate::user(&username));
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, Some(&username), Some(&password), &volume_id).await;
+    let upgraded = try_smb_upgrade(
+        &info,
+        asked_by,
+        &mount_path,
+        Some(&username),
+        Some(&password),
+        &volume_id,
+    )
+    .await;
     match upgraded {
         Ok(()) => UpgradeResult::Success,
         Err(UpgradeError::Refused(refusal)) => {
@@ -337,6 +362,7 @@ async fn connect_with_stored(share: MountedShare, sign_in: StoredSignIn) -> Upgr
             credentials_needed(info, display_name, Some(username), refusal.into())
         }
         Err(UpgradeError::Network { reason, display_name }) => UpgradeResult::NetworkError { reason, display_name },
+        Err(UpgradeError::SwitchedOff) => UpgradeResult::SwitchedOff,
     }
 }
 
@@ -352,6 +378,7 @@ pub(crate) async fn connect_directly_with_credentials(
         volume_id,
         mount_path,
         info,
+        asked_by,
     } = match claim_mounted_share(volume_id).await {
         Ok(share) => share,
         Err(answer) => return answer,
@@ -362,7 +389,15 @@ pub(crate) async fn connect_directly_with_credentials(
     let hostname = discovered.hostname.as_deref();
     let display_name = friendly_server_name(&info.server);
 
-    let upgraded = try_smb_upgrade(&info, &mount_path, username.as_deref(), password.as_deref(), &volume_id).await;
+    let upgraded = try_smb_upgrade(
+        &info,
+        asked_by,
+        &mount_path,
+        username.as_deref(),
+        password.as_deref(),
+        &volume_id,
+    )
+    .await;
     match upgraded {
         Ok(()) => {
             if remember_in_keychain && let (Some(u), Some(p)) = (&username, &password) {
@@ -376,6 +411,7 @@ pub(crate) async fn connect_directly_with_credentials(
         }
         Err(UpgradeError::Refused(refusal)) => credentials_needed(info, display_name, username, refusal.into()),
         Err(UpgradeError::Network { reason, display_name }) => UpgradeResult::NetworkError { reason, display_name },
+        Err(UpgradeError::SwitchedOff) => UpgradeResult::SwitchedOff,
     }
 }
 

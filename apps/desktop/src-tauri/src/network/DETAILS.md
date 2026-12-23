@@ -1253,14 +1253,18 @@ lives on for as long as a copy runs, or comes back after a sleep, isn't.
 The two flips, "Connect directly to SMB shares" (`set_direct_connections_enabled`) and a share's own switch
 (`set_direct_connection_for`), run the same three steps:
 
-1. **Store the choice.** From here on, no dial nobody clicked for gets a session (`smb_direct_off::switched_off`).
+1. **Store the choice.** From here on, no dial gets a session: each asks right before it dials and again as it lands
+   (`register_session_unless_switched_off`), and closes its own session if the answer changed. A person's "Connect
+   directly" asks too: it goes past a switch that was off when they clicked, not past one they flipped since
+   (`smb_direct_off::AskedBy`). A share's own switch is saved by the names its mount goes by, or, when the mount hangs,
+   by the ones its open session was dialed for.
 2. **Close every session the switch covers** (`smb_direct_off`), all at once. ❗ Not off the registry, which knows only the
    newest volume under an id: a running copy can hold the one before it. So each session the app opens leaves its
    `Volume::off_switch` there (`note_session`), and it stays as long as anyone holds the session. The share's own switch
-   closes by server and share rather than by volume id, since one share can be mounted under two ids. What closing does
-   inside a session: `crates/cmdr-smb/DETAILS.md` § "Switched off by a person".
+   closes by server and share rather than by volume id, since one share can be mounted under two ids. Which sessions is
+   settled at the flip, so one a person clicks for right after it stays. What closing does inside a session: `crates/cmdr-smb/DETAILS.md` § "Switched off by a person".
 3. **Serve the share without one** (`serve_without_direct_connection`), under `lock_volume_upgrade`, so it waits for a
-   dial in flight and takes that session too:
+   dial in flight. A session that's live by then is a newer choice, and stays:
    - The system has it mounted: a `LocalPosixVolume` at the same root takes over under the same id, through
      `register_replacing_predecessor`. It reports a watch gap, so the share's index reads stale: the session's watcher
      stopped with it, and the OS mount reports only this machine's changes.
@@ -1284,12 +1288,14 @@ share, and the share list through `smb_in_app_only::way_in`; a waiting operation
 
 ❗ **Only the on-to-off flip closes anything.** The frontend may push "off" again, and a direct session under a
 switched-off setting is one a person clicked "Connect directly" for since, so its reconnects are theirs too. ❗ A share
-switched back on while the flip waited for a dial keeps the session that dial brought, and still loses one that was
-closed, which nothing can bring back.
+switched back on right away still loses the session that was closed, which nothing can bring back: the system mount serves
+it until the next upgrade.
 
 Pinned by `smb_switched_off_test.rs`, end to end on the in-memory SMB server through the app's engine: both switches, with
 a running copy each way, a running move, a file just being finished, a waiting operation, an undo, a share kept inside
-Cmdr only, an open file in the viewer, and everything that could reconnect. The registry's half is `smb_upgrade_test.rs`.
+Cmdr only, an open file in the viewer, a click still on its way, and everything that could reconnect. Its
+`smb_switched_off_edits_test.rs` cuts off every step of an overwrite, a delete, a batch rename, a zip edit, "Move into the
+archive", and an undo, then runs each again. The registry's half is `smb_upgrade_test.rs`.
 
 ## Keeping an SMB share inside Cmdr only (no system mount)
 

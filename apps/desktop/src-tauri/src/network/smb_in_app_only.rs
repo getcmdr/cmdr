@@ -16,8 +16,8 @@
 //! mode has no way in, and says so ([`WayIn::SwitchedOff`]).
 
 use crate::network::server_identity::SmbServer;
+use crate::network::smb_direct_off::{AskedBy, DirectOffScope, switched_off};
 use cmdr_fs::volume::VolumeId;
-use crate::network::smb_direct_off::{DirectOffScope, switched_off};
 
 /// The scheme every in-app-only root carries. Distinct from `smb://`, which
 /// is the Servers list's own root (`share_list_volume`): a pane standing on
@@ -240,9 +240,15 @@ pub(crate) async fn register_smb_volume_in_app_only(
         Ok(volume) => {
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let served_root = volume.root().wire().into_owned();
-            crate::network::smb_upgrade::register_session_unless_switched_off(&volume_id, volume, &servers, share)
-                .await
-                .map_err(switched_off_now)?;
+            crate::network::smb_upgrade::register_session_unless_switched_off(
+                &volume_id,
+                volume,
+                AskedBy::Cmdr,
+                &servers,
+                share,
+            )
+            .await
+            .map_err(switched_off_now)?;
             log::info!(
                 "Registered in-app-only SmbVolume for share={} on server={} at {}",
                 LogPrivate::volume(share),

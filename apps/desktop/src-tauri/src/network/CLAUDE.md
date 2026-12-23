@@ -35,8 +35,9 @@ PLACE for S3 and NFS, a `*_volume_wiring.rs` that dials and registers), and thei
 - **Drop a place's session through `commands::servers::disconnect_place_inner`, ❌ never a wiring's own `disconnect`**:
   it emits the `VolumeUnmounted` that sends a pane standing on the place home. Eject routes here too.
 - **What a person switched off closes at once and stays off** (`smb_direct_off.rs`): both direct-connection switches,
-  read under `lock_volume_upgrade` before a dial and after. ❗ `note_session` every session. Auto upgrades dial through `register_smb_volume`, agents and the indexer through
-  `connect_directly_unless_switched_off`, ❌ never a click's `connect_directly` (`DETAILS.md`).
+  read under `lock_volume_upgrade` before a dial and after, a click's included (`AskedBy`). ❗ Every session lands
+  through `register_session_unless_switched_off`. Auto upgrades dial through `register_smb_volume`, agents and the
+  indexer through `connect_directly_unless_switched_off`, ❌ never a click's `connect_directly` (`DETAILS.md`).
 - **Build every SMB kernel-mount volume through `smb_mount_gate::{mount_volume, os_mount_volume}`**, ❌ never a bare
   `volumes::local_volume_on_mount(.., SmbShare)`: under "Always require SMB encryption" that bypass browses an
   unencrypted mount (`DETAILS.md` § "Requiring SMB encryption").

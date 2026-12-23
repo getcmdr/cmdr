@@ -24,7 +24,8 @@ use crate::network::smb_upgrade::{
 use crate::volumes::{SmbMountInfo, get_smb_mount_info};
 use cmdr_fs::deadline::blocking_with_timeout;
 use cmdr_fs::log_private::LogPrivate;
-use cmdr_fs::volume::{BackendKind, ConnectionState};
+use cmdr_fs::volume::ConnectionState;
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 /// What switching a share's direct connection on or off did.
@@ -44,7 +45,8 @@ pub enum DirectConnectionSwitch {
     /// No SMB share is mounted behind this volume (anymore), so there's nothing to
     /// switch. Nothing was saved.
     NotAnSmbShare,
-    /// The mount didn't answer a status read in time. Nothing was saved.
+    /// The mount didn't answer a status read in time, and no direct session says which share it
+    /// is. Nothing was saved.
     MountNotResponding,
 }
 
@@ -115,7 +117,9 @@ async fn direct_connection_enabled_within(
 ) -> Option<bool> {
     match read_share_within(volume_id, limit, read).await {
         ShareRead::Smb(info) => Some(known_shares::direct_connection_enabled(&[&info.server], &info.share)),
-        ShareRead::NotSmb | ShareRead::NotResponding => None,
+        ShareRead::NotSmb => None,
+        ShareRead::NotResponding => smb_direct_off::share_of_open_session(volume_id)
+            .map(|(server, share)| known_shares::direct_connection_enabled(&[&server], &share)),
     }
 }
 
@@ -139,13 +143,18 @@ async fn set_direct_connection_within(
     limit: Duration,
     read: impl FnOnce(&str) -> Option<SmbMountInfo> + Send + 'static,
 ) -> DirectConnectionSwitch {
-    let info = match read_share_within(volume_id, limit, read).await {
-        ShareRead::Smb(info) => info,
+    let (server, share) = match read_share_within(volume_id, limit, read).await {
+        ShareRead::Smb(info) => (info.server, info.share),
         ShareRead::NotSmb => return DirectConnectionSwitch::NotAnSmbShare,
-        ShareRead::NotResponding => return DirectConnectionSwitch::MountNotResponding,
+        // ❗ A mount that hangs says nothing about the direct connection beside it, which may
+        // be fine and is what the person wants gone. The session knows whose it is.
+        ShareRead::NotResponding => match smb_direct_off::share_of_open_session(volume_id) {
+            Some(names) if !enabled => names,
+            _ => return DirectConnectionSwitch::MountNotResponding,
+        },
     };
     // ❗ Saved BEFORE anything is closed, so nothing that dials from here on gets a session.
-    known_shares::set_direct_connection_enabled(&info.server, &info.share, enabled);
+    known_shares::set_direct_connection_enabled(&server, &share, enabled);
     if enabled {
         return DirectConnectionSwitch::Saved;
     }
@@ -155,10 +164,9 @@ async fn set_direct_connection_within(
     withdraw_os_mount_notice(volume_id);
     let mut volume_ids = smb_direct_off::close_sessions_of_switched_off_shares().await;
     volume_ids.remove(volume_id);
-    let is_off = || !known_shares::direct_connection_enabled(&[&info.server], &info.share);
-    let others = volume_ids.iter().map(|id| serve_without_direct_connection(id, is_off));
+    let others = volume_ids.iter().map(|id| serve_without_direct_connection(id));
     let (served, _) = futures_util::future::join(
-        serve_without_direct_connection(volume_id, is_off),
+        serve_without_direct_connection(volume_id),
         futures_util::future::join_all(others),
     )
     .await;
@@ -187,17 +195,19 @@ pub(crate) fn set_direct_connections_enabled(enabled: bool) {
     // setting off, and one that landed earlier is on the list.
     let was_enabled = crate::file_system::replace_direct_smb_enabled(enabled);
     if was_enabled && !enabled {
-        tauri::async_runtime::spawn(close_every_direct_connection());
+        tauri::async_runtime::spawn(serve_everything_without_direct_connections(
+            smb_direct_off::close_every_session(),
+        ));
     }
 }
 
-/// The flip of [`set_direct_connections_enabled`]. The sessions first, all of them, since
+/// The flip of [`set_direct_connections_enabled`]. `closing` first, all of the sessions, since
 /// what serves each share next waits for a dial in flight on it.
-async fn close_every_direct_connection() {
-    smb_direct_off::close_every_session().await;
+async fn serve_everything_without_direct_connections(closing: impl Future<Output = BTreeSet<String>>) {
+    closing.await;
     let shares = tried_volume_ids().into_iter().map(|volume_id| async move {
         withdraw_os_mount_notice(&volume_id);
-        serve_without_direct_connection(&volume_id, || !crate::file_system::is_direct_smb_enabled()).await;
+        serve_without_direct_connection(&volume_id).await;
     });
     futures_util::future::join_all(shares).await;
 }
@@ -216,24 +226,17 @@ pub(crate) enum ServedBy {
 /// Replaces the switched-off session under `volume_id` with the macOS mount it rides on, or
 /// disconnects the share when there's none.
 ///
-/// Under the per-volume upgrade lock, so it waits for a dial in flight and takes that
-/// session too: `is_off` says whether the switch still stands by then. ❗ A share switched
-/// back on meanwhile keeps a session that's live, and still loses one that was closed,
-/// which nothing can bring back.
-pub(crate) async fn serve_without_direct_connection(volume_id: &str, is_off: impl Fn() -> bool) -> ServedBy {
+/// Under the per-volume upgrade lock, so it waits for a dial in flight, which hears about
+/// the switch as it lands and closes its own session (`register_session_unless_switched_off`).
+/// ❗ So a session that's live by now is a newer choice of the person's, a click or the switch
+/// back on, and it stays. One that was closed goes either way: nothing can bring it back.
+pub(crate) async fn serve_without_direct_connection(volume_id: &str) -> ServedBy {
     let _upgrade_guard = lock_volume_upgrade(volume_id).await;
     let Some((registered_id, current)) = get_volume_manager().registered(volume_id) else {
         return ServedBy::AsBefore;
     };
-    if current.backend_kind() != BackendKind::Smb {
-        return ServedBy::AsBefore;
-    }
     if current.connection_state() != Some(ConnectionState::SwitchedOff) {
-        if !is_off() {
-            return ServedBy::AsBefore;
-        }
-        // A dial that was in flight at the flip landed since.
-        smb_direct_off::close_sessions_of(volume_id).await;
+        return ServedBy::AsBefore;
     }
     let mounted_at = os_mount_root_of(volume_id, current.as_ref());
     let Some(os_mount) = mounted_at.and_then(|root| os_mount_at(current.name(), &root)) else {

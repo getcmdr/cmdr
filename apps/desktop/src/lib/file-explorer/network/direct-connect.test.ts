@@ -175,6 +175,16 @@ describe('connectDirectly', () => {
     expect(toastsAt('error')[0]).toContain('archive')
   })
 
+  it('says calmly that direct connections are off when they were switched off since the press', async () => {
+    // Their own newer choice: nothing broke, and the share still opens over its mount.
+    upgradeToSmbVolume.mockResolvedValue({ status: 'switchedOff' })
+
+    await expect(connectDirectly(archive)).resolves.toBe('stillOnOsMount')
+    expect(errorToasts()).toHaveLength(0)
+    expect(toastsAt('warn')).toHaveLength(0)
+    expect(toastsAt('info')[0]).toBe('Direct connection switched off')
+  })
+
   it('still asks when the remembered-username lookup breaks down', async () => {
     // ❗ This runs BEFORE the sheet opens and nothing here can await it, so a
     // rejection would be an unhandled one AND a prompt that never appeared, over

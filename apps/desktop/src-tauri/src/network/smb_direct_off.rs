@@ -40,6 +40,41 @@ pub(crate) fn switched_off(servers: &[&str], share: &str) -> Option<DirectOffSco
     }
 }
 
+/// Who a direct connection is for, which decides what a switch that's off means for it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum AskedBy {
+    /// Nobody clicked for it (a mount, the indexer, an agent): either switch keeps it away.
+    Cmdr,
+    /// A person clicked "Connect directly", which goes past a switch that was off at the
+    /// click. ❗ Not past one flipped off since: the click waits for a name, a password, and
+    /// the dial, and what they switched off meanwhile is the newer choice.
+    Person {
+        /// "Connect directly to SMB shares" at the click. The share's own switch needs no
+        /// note, since the click turns it on.
+        setting_was_on: bool,
+    },
+}
+
+impl AskedBy {
+    /// A person's click, now. ❗ Once the click has turned the share's own switch on.
+    pub(crate) fn person() -> Self {
+        Self::Person {
+            setting_was_on: crate::file_system::is_direct_smb_enabled(),
+        }
+    }
+
+    /// Which switch, if any, keeps this connection off `share`.
+    pub(crate) fn refused(self, servers: &[&str], share: &str) -> Option<DirectOffScope> {
+        match self {
+            Self::Cmdr | Self::Person { setting_was_on: true } => switched_off(servers, share),
+            Self::Person { setting_was_on: false } => {
+                (!crate::network::known_shares::direct_connection_enabled(servers, share))
+                    .then_some(DirectOffScope::ThisShare)
+            }
+        }
+    }
+}
+
 /// A session the app opened, for as long as anyone holds it.
 #[derive(Clone)]
 struct OpenSession {
@@ -70,37 +105,45 @@ pub(crate) fn note_session(volume_id: &str, servers: &[&str], share: &str, switc
     });
 }
 
-/// Closes every direct session there is, and answers the volumes they served.
-pub(crate) async fn close_every_session() -> BTreeSet<String> {
-    close(|_| true).await
+/// The server and the share of a direct session that's open for `volume_id`, by the names it
+/// was dialed for. For when the mount beside it, which would say, isn't answering.
+pub(crate) fn share_of_open_session(volume_id: &str) -> Option<(String, String)> {
+    let open = OPEN_SESSIONS.lock_ignore_poison();
+    let session = open
+        .iter()
+        .rfind(|session| session.volume_id == volume_id && !session.switch.is_spent())?;
+    Some((session.servers.first()?.clone(), session.share.clone()))
+}
+
+/// Closes every direct session there is now. ❗ Which those are is settled by the call, ❌ not
+/// by the first poll: a person can click "Connect directly" right after the flip, and that
+/// session is theirs to keep.
+pub(crate) fn close_every_session() -> impl Future<Output = BTreeSet<String>> {
+    close(|_| true)
 }
 
 /// Closes every direct session to a share whose own switch is off now.
 ///
 /// ❗ Asks each session's share rather than one volume id: one share can be mounted under two
 /// ids (by name and by address), and the switch is about the share.
-pub(crate) async fn close_sessions_of_switched_off_shares() -> BTreeSet<String> {
+pub(crate) fn close_sessions_of_switched_off_shares() -> impl Future<Output = BTreeSet<String>> {
     close(|session| {
         let servers: Vec<&str> = session.servers.iter().map(String::as_str).collect();
         !crate::network::known_shares::direct_connection_enabled(&servers, &session.share)
     })
-    .await
-}
-
-/// Closes every direct session opened for `volume_id`.
-pub(crate) async fn close_sessions_of(volume_id: &str) {
-    close(|session| session.volume_id == volume_id).await;
 }
 
 /// All at once: the first poll of each cuts its session off, so one that's slow to hang up
 /// holds up no other.
-async fn close(covered: impl Fn(&OpenSession) -> bool) -> BTreeSet<String> {
+fn close<C: Fn(&OpenSession) -> bool>(covered: C) -> impl Future<Output = BTreeSet<String>> + use<C> {
     // Asked outside this lock: a share's switch is behind `known_shares`' own.
     let open = OPEN_SESSIONS.lock_ignore_poison().clone();
     let closing: Vec<_> = open
         .into_iter()
         .filter(|session| !session.switch.is_spent() && covered(session))
         .collect();
-    futures_util::future::join_all(closing.iter().map(|session| session.switch.switch_off())).await;
-    closing.into_iter().map(|session| session.volume_id).collect()
+    async move {
+        futures_util::future::join_all(closing.iter().map(|session| session.switch.switch_off())).await;
+        closing.into_iter().map(|session| session.volume_id).collect()
+    }
 }

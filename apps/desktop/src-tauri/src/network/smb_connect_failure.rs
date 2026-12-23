@@ -331,6 +331,8 @@ pub(crate) enum UpgradeError {
         reason: UpgradeFailure,
         display_name: String,
     },
+    /// A person switched direct connections off since this was asked for.
+    SwitchedOff,
 }
 
 impl UpgradeError {

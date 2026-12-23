@@ -13,14 +13,14 @@ use std::sync::Arc;
 
 use cmdr_fs::app_path::{AppPathBuf, PathFlavor};
 use cmdr_fs::ignore_poison::IgnorePoison;
-use cmdr_fs::volume::{Volume, VolumeError};
+use cmdr_fs::volume::{BackendKind, Volume, VolumeError};
 use cmdr_operation_log::types::{Initiator, OperationId};
 use cmdr_operations::testing::{CollectorEventSink, TestOperationLog, app_path_of, copy_between_volumes};
 use cmdr_operations::{OperationEventSink, Operations, VolumeCopyConfig, WriteOperationConfig, WriteOperationError};
 use cmdr_smb::volume::testing::memory_server::{HeldRequest, Hold, HoldAt, MemorySmbServer};
 use cmdr_smb::volume::{MountAnchor, SmbConnectionParams, connect_smb_volume};
 
-use crate::network::smb_direct_off::DirectOffScope;
+use crate::network::smb_direct_off::{AskedBy, DirectOffScope};
 use crate::network::smb_in_app_only::{WayIn, way_in};
 use crate::network::smb_upgrade::register_session_unless_switched_off;
 use crate::test_support::{TestDir, wait_until_async};
@@ -69,7 +69,7 @@ impl Share {
         )
         .await
         .expect("a guest gets in");
-        register_session_unless_switched_off(&volume_id, session, &[HOST], DOCS)
+        register_session_unless_switched_off(&volume_id, session, AskedBy::Cmdr, &[HOST], DOCS)
             .await
             .expect("both switches are on");
         let direct = get_volume_manager().get(&id).expect("it's registered");
@@ -428,6 +428,35 @@ async fn a_copy_off_the_share_keeps_what_it_copied_and_leaves_no_half_file() {
     }
 }
 
+/// The system mount beside the session can hang while the session is fine, and then nothing
+/// answers which share it is. The switch still does what it says.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_mount_that_hangs_keeps_no_direct_connection_open() {
+    let share = Share::mounted("off-hung-mount").await;
+    let opened = share.server.connections_opened();
+    let (answers, never_answers) = std::sync::mpsc::channel::<()>();
+    let never_answers = Arc::new(std::sync::Mutex::new(never_answers));
+    let hung = || {
+        let never_answers = Arc::clone(&never_answers);
+        move |_: &str| {
+            let _ = never_answers.lock_ignore_poison().recv();
+            None
+        }
+    };
+    let limit = Duration::from_millis(50);
+    assert_eq!(
+        direct_connection_enabled_within(&share.id, limit, hung()).await,
+        Some(true),
+        "there's a switch to flip"
+    );
+    let answer = set_direct_connection_within(&share.id, false, limit, hung()).await;
+    assert_eq!(answer, DirectConnectionSwitch::ReturnedToOsMount);
+    assert!(!known_shares::direct_connection_enabled(&[HOST], DOCS), "saved");
+    share.assert_over(opened).await;
+    drop(answers);
+    share.switch_on(Switch::ThisShare);
+}
+
 // ── A running move ───────────────────────────────────────────────────────────
 
 /// Wherever the switch cuts a move off, every file is whole on at least one side, and an
@@ -758,6 +787,64 @@ async fn a_dial_in_flight_at_the_flip_registers_nothing() {
         match switch {
             Switch::EveryShare => set_direct_connections_enabled(true),
             Switch::ThisShare => allow_direct_connection(HOST, DOCS),
+        }
+    }
+}
+
+/// A person's "Connect directly" goes past a switch that's off already, but not past one they
+/// flip after clicking: the click can wait seconds for a name, a password, or the server.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn a_click_still_on_its_way_at_the_flip_connects_nothing_and_one_after_it_does() {
+    use crate::network::smb_connect_failure::UpgradeError;
+    use crate::network::smb_upgrade::try_smb_upgrade;
+
+    for switch in BOTH {
+        for dialing in [false, true] {
+            let case = format!("{switch:?}, already dialing: {dialing}");
+            let server = MemorySmbServer::start(&[DOCS]).await;
+            let mount = TestDir::new("off-click");
+            let info = SmbMountInfo {
+                port: server.port(),
+                ..on_docs("").expect("a share")
+            };
+            let id = cmdr_fs::testing::test_volume_id(&format!("smb-off-click-{}", server.port()));
+            let click = |asked_by| {
+                let (info, id, mount) = (info.clone(), id.clone(), mount.to_string_lossy().into_owned());
+                async move { try_smb_upgrade(&info, asked_by, &mount, None, None, &id).await }
+            };
+
+            let clicked = AskedBy::person();
+            let hold = server.hold(HeldRequest::Open, "", 0, HoldAt::BeforeItHappens);
+            let flip = || match switch {
+                Switch::EveryShare => set_direct_connections_enabled(false),
+                Switch::ThisShare => known_shares::set_direct_connection_enabled(HOST, DOCS, false),
+            };
+            let answer = if dialing {
+                let dial = tokio::spawn(click(clicked));
+                hold.reached().await;
+                flip();
+                hold.release();
+                dial.await.expect("no panic")
+            } else {
+                flip();
+                hold.release();
+                click(clicked).await
+            };
+            assert!(matches!(answer, Err(UpgradeError::SwitchedOff)), "{case}: {answer:?}");
+            server.all_connections_closed().await;
+            assert!(
+                get_volume_manager().get(id.as_str()).is_none(),
+                "{case}: nothing registered"
+            );
+
+            // Clicking now is the newer choice (the click itself turns the share's own switch on).
+            allow_direct_connection(HOST, DOCS);
+            let answer = click(AskedBy::person()).await;
+            assert!(answer.is_ok(), "{case}: {answer:?}");
+            let direct = get_volume_manager().get(id.as_str()).expect("it's registered");
+            assert_eq!(direct.connection_state(), Some(ConnectionState::Direct), "{case}");
+            get_volume_manager().unregister(id.as_str());
+            set_direct_connections_enabled(true);
         }
     }
 }

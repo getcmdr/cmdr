@@ -132,6 +132,7 @@ impl VolumeProvider for AppVolumeProvider {
             };
             match answer {
                 UpgradeResult::Success => Ok(()),
+                UpgradeResult::SwitchedOff => Err(SmbUpgradeRefusal::DirectConnectionOff),
                 UpgradeResult::CredentialsNeeded { .. } => Err(SmbUpgradeRefusal::CredentialsNeeded),
                 UpgradeResult::NetworkError { reason, display_name } => Err(SmbUpgradeRefusal::Failed(
                     format!("couldn't reach {display_name} ({reason:?})").into(),

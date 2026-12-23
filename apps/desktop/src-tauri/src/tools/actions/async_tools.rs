@@ -489,18 +489,20 @@ pub async fn execute_upgrade_smb_to_direct<R: Runtime>(_app: &AppHandle<R>, para
     // call it. What it can't do is kick mDNS (that needs a concrete handle), so
     // hostname-keyed Keychain creds need mDNS already running; the
     // `CredentialsNeeded` answer below says so.
+    let switched_off = || {
+        ToolError::refused(
+            refusal_tokens::DIRECT_CONNECTION_OFF,
+            format!(
+                "Direct connections are switched off for {volume_id}, so it stays on its OS mount, which still \
+                 works. Only a person can change that: 'Connect directly' in the share's menu in Cmdr."
+            ),
+        )
+    };
     let answer = connect_directly_unless_switched_off(volume_id)
         .await
-        .map_err(|DirectConnectionOff| {
-            ToolError::refused(
-                refusal_tokens::DIRECT_CONNECTION_OFF,
-                format!(
-                    "Direct connections are switched off for {volume_id}, so it stays on its OS mount, which still \
-                     works. Only a person can change that: 'Connect directly' in the share's menu in Cmdr."
-                ),
-            )
-        })?;
+        .map_err(|DirectConnectionOff| switched_off())?;
     match answer {
+        UpgradeResult::SwitchedOff => Err(switched_off()),
         UpgradeResult::Success => Ok(json!(format!("OK: Upgraded {} to direct smb2", volume_id))),
         UpgradeResult::CredentialsNeeded {
             server,

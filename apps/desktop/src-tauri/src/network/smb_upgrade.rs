@@ -21,7 +21,7 @@ use crate::network::smb_connect_failure::{
     DirectConnectOutcome, FailedDial, MountEvidence, SecurityRecord, UpgradeError, UpgradeFailure, dial_detail,
     log_direct_connect_failure, record_security_refusal,
 };
-use crate::network::smb_direct_off::{DirectOffScope, note_session, switched_off};
+use crate::network::smb_direct_off::{AskedBy, DirectOffScope, note_session, switched_off};
 use crate::network::smb_server_address::{
     AutoSignIn, ServerAddress, auto_sign_in, dialable_name, discover_server, friendly_server_name,
     get_keychain_password, resolve_server_address,
@@ -328,12 +328,10 @@ pub(crate) async fn register_replacing_predecessor(
 /// Registers the direct session just dialed for `share`, unless a person switched direct
 /// connections off for it while the dial was out: then the session is closed, nothing is
 /// registered, and the switch that did it is the answer.
-///
-/// For every dial nobody clicked for. A person's own "Connect directly"
-/// ([`try_smb_upgrade`]) goes through whatever the switches say.
 pub(crate) async fn register_session_unless_switched_off(
     volume_id: &VolumeId,
     volume: cmdr_smb::volume::SmbVolume,
+    asked_by: AskedBy,
     servers: &[&str],
     share: &str,
 ) -> Result<(), DirectOffScope> {
@@ -341,7 +339,7 @@ pub(crate) async fn register_session_unless_switched_off(
 
     let switch = volume.off_switch();
     note_session(volume_id.as_str(), servers, share, switch.clone());
-    if let Some(off) = switched_off(servers, share) {
+    if let Some(off) = asked_by.refused(servers, share) {
         if let Some(switch) = switch {
             switch.switch_off().await;
         }
@@ -505,7 +503,7 @@ pub(crate) async fn register_smb_volume(
             // window, and any prior SmbVolume is retired (not torn down) before
             // we replace it.
             let servers = [server, resolved_server.as_str()];
-            if register_session_unless_switched_off(&volume_id, volume, &servers, share)
+            if register_session_unless_switched_off(&volume_id, volume, AskedBy::Cmdr, &servers, share)
                 .await
                 .is_err()
             {
@@ -541,6 +539,10 @@ pub(crate) async fn register_smb_volume(
                 DirectConnectOutcome::StaysOnKernelMount,
                 username,
             );
+            // Switched off while the dial was out: the slow connection is what they chose.
+            if switched_off(&[server, &resolved_server], share).is_some() {
+                return;
+            }
             // And tell the person, once per server, if the caller says someone is
             // watching: this is the only path that leaves someone on the slow
             // connection with nothing but a small yellow dot to notice it by. The
@@ -661,16 +663,18 @@ pub(crate) fn os_mount_at(
 /// `info` is the caller's read of the mount, anchor included, so this never reads
 /// it again: a second `statfs` would be one more unbounded wait on a mount that may
 /// have just stopped answering.
+///
+/// `asked_by` says what a switch that's off means for it, asked under the lock before the
+/// dial and again once it lands, like the auto path's.
 pub(crate) async fn try_smb_upgrade(
     info: &SmbMountInfo,
+    asked_by: AskedBy,
     mount_path: &str,
     username: Option<&str>,
     password: Option<&str>,
     volume_id: &VolumeId,
 ) -> Result<(), UpgradeError> {
-    use crate::file_system::volume::Volume as _;
     use cmdr_smb::volume::connect_smb_volume;
-    use std::sync::Arc;
 
     let (server, share, port) = (info.server.as_str(), info.share.as_str(), info.port);
 
@@ -700,6 +704,10 @@ pub(crate) async fn try_smb_upgrade(
     if is_already_direct(volume_id.as_str()) {
         log::debug!("{volume_id} is already a direct smb2 connection; nothing to upgrade");
         return Ok(());
+    }
+    if asked_by.refused(&[server, &resolved_server], share).is_some() {
+        log::info!("Direct connections were switched off before {volume_id} was dialed, so it isn't");
+        return Err(UpgradeError::SwitchedOff);
     }
     // Unreachable, like an undiscovered service name above (`NameNotFound` says why).
     let Ok(resolved_server) = dialable_name(&resolved_server).await else {
@@ -731,8 +739,9 @@ pub(crate) async fn try_smb_upgrade(
         Ok(volume) => {
             crate::network::smb_server_guid::record_session_guid(&volume, volume_id.as_str(), share, username).await;
             let servers = [server, resolved_server.as_str()];
-            note_session(volume_id.as_str(), &servers, share, volume.off_switch());
-            register_replacing_predecessor(volume_id, Arc::new(volume)).await;
+            register_session_unless_switched_off(volume_id, volume, asked_by, &servers, share)
+                .await
+                .map_err(|_| UpgradeError::SwitchedOff)?;
             log::info!(
                 "Registered SmbVolume for {} (id={})",
                 LogPrivate::dir_path(mount_path),
