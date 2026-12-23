@@ -26,6 +26,7 @@ pub(super) fn seed_rename(writer: &OperationLogWriter, op_id: &str, items: Vec<J
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire(op_id),
             kind: OpKind::Rename,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("v".to_string()),
             dest_volume_id: Some("v".to_string()),

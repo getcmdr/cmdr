@@ -32,6 +32,7 @@ fn header(op_id: &str) -> OpenOperation {
     OpenOperation {
         op_id: OperationId::from_wire(op_id),
         kind: OpKind::Copy,
+        archive_subkind: None,
         initiator: Initiator::User,
         source_volume_id: Some("root".to_string()),
         dest_volume_id: Some("root".to_string()),

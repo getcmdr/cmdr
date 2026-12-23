@@ -719,6 +719,7 @@ async fn a_canceled_original_op_rolls_back_exactly_its_completed_items() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
@@ -856,6 +857,7 @@ async fn a_folder_copy_and_its_rollback_report_the_same_item_count() {
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),
@@ -947,6 +949,7 @@ async fn a_housekeeping_directory_does_not_hide_a_skipped_file_in_the_inverse_he
         .open_operation(OpenOperation {
             op_id: OperationId::from_wire("op"),
             kind: OpKind::Copy,
+            archive_subkind: None,
             initiator: Initiator::User,
             source_volume_id: Some("src".into()),
             dest_volume_id: Some("dst".into()),

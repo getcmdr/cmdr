@@ -67,8 +67,8 @@ use cmdr_fs::volume::NodeIdentity;
 #[cfg(not(target_family = "wasm"))]
 const CHANNEL_CAPACITY: usize = 1024;
 
-/// The header of an operation, known when it opens. The subkind and terminal
-/// state arrive later at finalize: `open` stays generic.
+/// The header of an operation, known when it opens. The terminal state arrives
+/// later, at finalize.
 #[derive(Debug, Clone)]
 pub struct OpenOperation {
     /// The pipeline's `operation_id` UUID, reused as the journal PK so the row
@@ -76,6 +76,9 @@ pub struct OpenOperation {
     pub op_id: OperationId,
     /// What the operation does, in the journal's durable taxonomy.
     pub kind: OpKind,
+    /// Which archive edit it is, so its row reads right from the start and after a
+    /// crash, which never reaches finalize; `None` for every other kind.
+    pub archive_subkind: Option<ArchiveSubkind>,
     /// Who started it: the user, the agent, or both.
     pub initiator: Initiator,
     /// The volume the operation reads from, when it has one.

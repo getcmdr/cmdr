@@ -117,6 +117,7 @@ impl Rig {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some(src_vol.to_string()),
                 dest_volume_id: dst_vol.map(str::to_string),
@@ -177,6 +178,7 @@ impl Rig {
             .open_operation(OpenOperation {
                 op_id: OperationId::from_wire(op_id),
                 kind,
+                archive_subkind: None,
                 initiator: Initiator::User,
                 source_volume_id: Some(src_vol.to_string()),
                 dest_volume_id: dst_vol.map(str::to_string),

@@ -486,7 +486,13 @@ impl crate::Operations {
                 // Open the journal row when the op actually starts. Archive edits
                 // spawn directly (not through `start_write_operation`), so this is
                 // their own open/finalize bracket, mirroring the generic one.
-                super::super::journal::open_archive_op(state.scope(), &op_id, prov.initiator, &parent_volume_id);
+                super::super::journal::open_archive_op(
+                    state.scope(),
+                    &op_id,
+                    prov.subkind,
+                    prov.initiator,
+                    &parent_volume_id,
+                );
 
                 let hooks = Arc::new(MutatorHooks::new(
                     Arc::clone(&state),
