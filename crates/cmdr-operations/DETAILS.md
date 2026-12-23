@@ -2287,20 +2287,20 @@ sweep reverses nothing and only stops the sweep. The frontend names that window 
 
 `list_operations` (the thin snapshot), `cancel_operation(id)`, `cancel_operations(ids)` (the queue window's "Cancel
 selected"), `pause_operation(id)` / `resume_operation(id)`, and `pause_all` / `resume_all`. Cancel routes through
-`cancel_operation`: a Queued op is dropped from the registry without ever spawning (`cancel_if_queued`); a
-Running/Paused op falls through to the existing `cancel_write_operation(id, rollback=false)` keep-partials path.
-Pause/resume flip BOTH the live `WriteOperationState` pause gate (so the driver parks) AND the manager record's
-`LifecycleStatus` (so the UI shows Paused), via `set_paused`, and both RETURN a `PauseOutcome` (`Applied` /
-`AlreadyInState` / `NotApplicable`) that rides out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus
-`dismiss_failed_operation(id)` / `dismiss_all_failed_operations()`, which drop retained failures and re-emit, and
-`retry_failed_operation(id)`, which starts one again and answers a `RetryOutcome`
-([Retained failures](#retained-failures)). And `move_queued_operation(id, direction)`, which reorders the line and
-returns a `QueueMoveOutcome` ([Reordering the line](#reordering-the-line-move_queued)). And
-`latest_operation_progress()`, the newest `write-progress` tick of every live operation that has emitted one
-(`state/registry.rs`), its wait classified at read time: a queue window that opens while an operation is paused seeds
-its rows from it, since a parked operation emits nothing. Registered in the `ipc.rs` manifest; `OperationSnapshot` /
-`LifecycleStatus` / `OperationsChanged` ride into `bindings.ts`. No capability change: manager commands go through the
-invoke handler, not the ACL.
+`cancel_operation`: a Queued op is dropped from the registry without ever spawning (`cancel_if_queued`), and a queued
+reversal gives the operation it claimed back as it goes (`rollback.rs::UnrunReversal`); a Running/Paused op falls
+through to the existing `cancel_write_operation(id, rollback=false)` keep-partials path. Pause/resume flip BOTH the live
+`WriteOperationState` pause gate (so the driver parks) AND the manager record's `LifecycleStatus` (so the UI shows
+Paused), via `set_paused`, and both RETURN a `PauseOutcome` (`Applied` / `AlreadyInState` / `NotApplicable`) that rides
+out through `bindings.ts` ([Pause / resume](#pause--resume)). Plus `dismiss_failed_operation(id)` /
+`dismiss_all_failed_operations()`, which drop retained failures and re-emit, and `retry_failed_operation(id)`, which
+starts one again and answers a `RetryOutcome` ([Retained failures](#retained-failures)). And
+`move_queued_operation(id, direction)`, which reorders the line and returns a `QueueMoveOutcome`
+([Reordering the line](#reordering-the-line-move_queued)). And `latest_operation_progress()`, the newest
+`write-progress` tick of every live operation that has emitted one (`state/registry.rs`), its wait classified at read
+time: a queue window that opens while an operation is paused seeds its rows from it, since a parked operation emits
+nothing. Registered in the `ipc.rs` manifest; `OperationSnapshot` / `LifecycleStatus` / `OperationsChanged` ride into
+`bindings.ts`. No capability change: manager commands go through the invoke handler, not the ACL.
 
 `get_transfer_tree_view(id, request)` answers one window of a running copy's, move's, or compress's live tree
 (`tree_view.rs` over `transfer_tree/`; no new event: views pull it on each `write-progress` tick). Its typed refusal is

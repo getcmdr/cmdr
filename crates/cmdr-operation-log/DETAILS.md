@@ -1318,7 +1318,9 @@ narrowed dialog press and an agent's whole-op call) can't both run: the loser ge
 (`lifecycle_tests.rs`, `simultaneous_dispatches_spawn_exactly_one_reversal`). On a **synchronous spawn failure** (a
 volume dropped between the gate and the spawn, so the inverse never starts) it resets `rolling_back` back to the state
 the op held (`rollbackable`, or `partially_rolled_back` for "Roll back the rest") in the same call before returning the
-typed error, so a retry isn't wedged.
+typed error, so a retry isn't wedged. An inverse cancelled while it still waits in the queue never starts either, and
+`cmdr-operations` gives the claim back the same way (`rollback.rs::UnrunReversal`; pinned by
+`cancelling_an_undo_that_still_waits_gives_the_operation_back`).
 
 `rollback_operation` is `rollback_operation_with_selection` with `None`; a selection is refused typed here too, before
 `rolling_back` is set (§ "Streaming + ordering").

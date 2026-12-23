@@ -16,7 +16,7 @@ use cmdr_operation_log::types::{Initiator, OperationId};
 use super::analytics_tests::seed_rename;
 use super::test_support::*;
 use crate::Operations;
-use crate::host::testing::FakeVolumes;
+use crate::host::testing::{FakeVolumes, RecordingEngineEvents};
 use crate::host::{EngineEvents, InstantMutationFact, OperationErrorReport};
 use crate::testing::CollectorEventSink;
 use crate::types::{
@@ -24,6 +24,8 @@ use crate::types::{
     WriteProgressEvent,
 };
 use cmdr_operation_log::rollback::RollbackReport;
+use cmdr_operation_log::store::{open_read_connection, read_operation};
+use cmdr_operation_log::types::RollbackState;
 
 /// Holds the settling reversal at the moment the queue empties, until the test lets it go.
 struct HeldAtTheEmptyQueue {
@@ -99,4 +101,54 @@ async fn an_undo_reports_once_its_reversal_has_left_the_queue() {
 
     assert_eq!(undo.await.expect("the undo runs to its end").restored, 1);
     assert!(engine.list_operations().is_empty());
+}
+
+/// A reversal still waiting for its drive never ran, so cancelling it puts the operation
+/// back as it was. It stayed `rolling_back` until the next launch, with every new undo
+/// refused as already running.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cancelling_an_undo_that_still_waits_gives_the_operation_back() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let db = operation_log_db_path(dir.path());
+    let log = OperationLog::detached();
+    log.open(&db, &|_| None).expect("open the log");
+    let writer = log.writer().expect("an opened log has a writer");
+    let pacing = Arc::new(crate::host::testing::SettablePacing::default());
+    let volumes = Arc::new(FakeVolumes::default());
+    let engine = Operations::builder(volumes.clone(), Arc::new(RecordingEngineEvents::default()))
+        .operation_log(log)
+        .pacing(Arc::clone(&pacing) as _)
+        .build();
+    let v = Arc::new(InMemoryVolume::new("V"));
+    volumes.register("v", v.clone());
+    let state_of = |op: &str| {
+        let conn = open_read_connection(&db).expect("read conn");
+        let row = read_operation(&conn, op).expect("read").expect("the operation");
+        row.rollback_state
+    };
+    for (op, from, to) in [("first", "/a.txt", "/b.txt"), ("second", "/c.txt", "/d.txt")] {
+        put(&v, to, b"data").await;
+        seed_rename(&writer, op, vec![file_unit(0, "v", from, "v", to, 4)]);
+    }
+    // The first undo holds the drive, so the second waits in the queue.
+    pacing.set_rollback_pace(Some(Duration::from_secs(30)));
+    let undo = |op: &str| {
+        engine
+            .dispatch_rollback(
+                &OperationId::from_wire(op),
+                Initiator::User,
+                None,
+                Arc::new(CollectorEventSink::new()) as _,
+            )
+            .expect("dispatch the undo")
+            .inverse_op_id
+    };
+    let first = undo("first");
+    let second = undo("second");
+    assert_eq!(state_of("second"), RollbackState::RollingBack);
+
+    engine.cancel_operation(&OperationId::from_wire(second));
+
+    assert_eq!(state_of("second"), RollbackState::Rollbackable);
+    engine.cancel_operation(&OperationId::from_wire(first));
 }
