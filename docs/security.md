@@ -266,7 +266,8 @@ file activity (what was copied, moved, trashed, renamed, and where). Privacy pos
   Machine like any Application Support file (deliberately — restoring it restores undo-ability); retention (default 3
   GB) bounds that, and a future "exclude from backups" toggle is the identified escape hatch.
 - **File-activity metadata, not contents.** Rows hold operation kind, initiator, timestamps, per-item paths/names,
-  sizes, mtimes, and outcomes — never file contents.
+  sizes, mtimes, and outcomes — never file contents. An operation an outside agent started also names that agent: the
+  name the OS gives it, whether that's verified, and, kept apart, what the agent calls itself.
 - **The user can turn it off** (`operationLog.enabled`, Settings > Behavior > Navigation & file ops; the CRA's opt-out
   for recording internal activity). Off, new operations aren't journaled and so can't be undone; existing history stays
   readable, undoable, and pruned by retention. The decision is per operation, at its start, so a running one is never

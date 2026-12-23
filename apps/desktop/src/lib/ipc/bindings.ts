@@ -20270,6 +20270,24 @@ export type OpenWithUnlock = {
 }
 
 /**
+ *  Which outside agent an operation is credited to. Plain values: the log neither knows how
+ *  an agent is identified nor decides anything by it.
+ */
+export type OperationAgent = {
+  /** A hash of what the OS proves about the agent: the same agent, the same id. */
+  id: string
+  /** The name the OS gives it, never the one it gives itself. */
+  name: string
+  /**
+   *  Whether the OS vouches for who this is. `false` means any program could have run as
+   *  this one, so a surface marks the name unverified.
+   */
+  verified: boolean
+  /** What the agent calls itself, when it said. Its own claim: never shown as its name. */
+  clientName: string | null
+}
+
+/**
  *  An operation's header plus a page of its items, with dir prefixes resolved to
  *  full paths. Returned by [`get_operation`].
  */
@@ -20366,7 +20384,7 @@ export type OperationRow = {
    *
    *  Not a stored column: every reader resolves it through the partial
    *  `operations_rolls_back` index right after mapping (see
-   *  [`fill_from_inverses`]), so no reader can hand out a `None` that means
+   *  [`fill_beside_the_row`]), so no reader can hand out a `None` that means
    *  "I didn't look". While the row reads `rolling_back` this is the id of the
    *  live reversal, which is how the history dialog offers it Pause and Cancel.
    */
@@ -20388,6 +20406,12 @@ export type OperationRow = {
   bytesTotal: number
   searchCoverage: SearchCoverage
   searchCoverageReason: SearchCoverageReason | null
+  /**
+   *  Which outside agent started this, when one was credited. `None` for a person's
+   *  operation, Ask Cmdr's, and any from before the journal recorded agents. Resolved
+   *  like [`Self::inverse_op_id`], from a table of its own.
+   */
+  agent: OperationAgent | null
   devSummary: string | null
 }
 

@@ -662,13 +662,19 @@ var surfaceGuardedCrates = []struct {
 		// again. The in-flight reversals in `cmdr-operations` wait by it too, like they share
 		// `SkipTally`; a copy there would let a cancel and a Roll back give up at different
 		// points on the same file.
+		//
+		// Raised 99 -> 102 on 2026-12-23 for which agent did an operation (#1994, G5a1): in `types`,
+		// `OperationAgent`, a field of the wire row; on the writer, `attribute_operation` and
+		// `release_attributions`. The host credits an operation beside the engine's start, so the
+		// engine never hears of an agent, and no existing verb writes to an operation another caller
+		// opens, let alone one that isn't open yet.
 		Name:       "cmdr-operation-log",
 		HandleType: "OperationLog",
 		Ceilings: surfaceCeilings{
 			RootPromises:   11,
 			HandleMethods:  7,
 			PublicModules:  7,
-			SubsystemItems: 99,
+			SubsystemItems: 102,
 		},
 	},
 	{

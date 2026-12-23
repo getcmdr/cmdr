@@ -341,6 +341,26 @@ token_enum! {
     }
 }
 
+/// Which outside agent an operation is credited to. Plain values: the log neither knows how
+/// an agent is identified nor decides anything by it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, specta::Type)]
+#[serde(rename_all = "camelCase")]
+#[allow(
+    missing_docs,
+    reason = "a wire type: every `///` here reaches `bindings.ts` as JSDoc, so its fields and variants stay as they ship"
+)]
+pub struct OperationAgent {
+    /// A hash of what the OS proves about the agent: the same agent, the same id.
+    pub id: String,
+    /// The name the OS gives it, never the one it gives itself.
+    pub name: String,
+    /// Whether the OS vouches for who this is. `false` means any program could have run as
+    /// this one, so a surface marks the name unverified.
+    pub verified: bool,
+    /// What the agent calls itself, when it said. Its own claim: never shown as its name.
+    pub client_name: Option<String>,
+}
+
 /// One operation's id: the managed operation's UUIDv7
 /// ([`new_operation_id`](crate::new_operation_id)), reused as its journal row's
 /// key. The journal's API takes this, so an id can't be swapped with a volume

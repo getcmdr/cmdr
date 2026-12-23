@@ -83,6 +83,7 @@ function opRow(overrides: Partial<OperationRow>): OperationRow {
     bytesTotal: 0,
     searchCoverage: 'full',
     searchCoverageReason: null,
+    agent: null,
     devSummary: null,
     ...overrides,
   }

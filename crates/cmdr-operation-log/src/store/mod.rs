@@ -14,6 +14,7 @@
 //! lifecycle (migrate on open; set aside and recreate only a genuinely
 //! unparseable file) and offers direct reads for tests and the dump bin.
 
+pub(crate) mod agents;
 pub(crate) mod attributes_codec;
 mod brought_back;
 mod connection;
@@ -45,8 +46,8 @@ pub(crate) use rollback_unit::{UnitReader, UnitReading};
 pub(crate) use tree_indexes::{build_tree_item_indexes, tree_item_indexes_exist};
 
 use super::types::{
-    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationId,
-    RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
+    ArchiveSubkind, EntryType, ExecutionStatus, Initiator, ItemOutcome, NotRollbackableReason, OpKind, OperationAgent,
+    OperationId, RollbackState, RowRole, SearchCoverage, SearchCoverageReason, SkipReason,
 };
 
 /// The durable journal's filename in the app data dir. Single (not per-volume):
@@ -134,7 +135,7 @@ pub struct OperationRow {
     ///
     /// Not a stored column: every reader resolves it through the partial
     /// `operations_rolls_back` index right after mapping (see
-    /// [`fill_from_inverses`]), so no reader can hand out a `None` that means
+    /// [`fill_beside_the_row`]), so no reader can hand out a `None` that means
     /// "I didn't look". While the row reads `rolling_back` this is the id of the
     /// live reversal, which is how the history dialog offers it Pause and Cancel.
     pub inverse_op_id: Option<String>,
@@ -153,6 +154,10 @@ pub struct OperationRow {
     pub bytes_total: u64,
     pub search_coverage: SearchCoverage,
     pub search_coverage_reason: Option<SearchCoverageReason>,
+    /// Which outside agent started this, when one was credited. `None` for a person's
+    /// operation, Ask Cmdr's, and any from before the journal recorded agents. Resolved
+    /// like [`Self::inverse_op_id`], from a table of its own.
+    pub agent: Option<OperationAgent>,
     pub dev_summary: Option<String>,
 }
 
@@ -328,7 +333,7 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
             "not_rollbackable_reason",
         )?,
         rolls_back_op_id: row.get(7)?,
-        // Resolved by `fill_from_inverses` once the query has drained: the mapper
+        // Resolved by `fill_beside_the_row` once the query has drained: the mapper
         // holds a `Row`, not the connection it came from.
         inverse_op_id: None,
         nothing_rolled_back: false,
@@ -341,24 +346,25 @@ pub(super) fn map_operation_row(row: &rusqlite::Row<'_>) -> Result<OperationRow,
         bytes_total: row.get::<_, i64>(14)? as u64,
         search_coverage: decode(row.get(15)?, SearchCoverage::from_token, "search_coverage")?,
         search_coverage_reason: decode_opt(row.get(16)?, SearchCoverageReason::from_token, "search_coverage_reason")?,
+        agent: None,
         dev_summary: row.get(17)?,
     })
 }
 
-/// Fill [`OperationRow::inverse_op_id`] and [`OperationRow::nothing_rolled_back`] on rows
-/// that have already been mapped.
+/// Fill [`OperationRow::inverse_op_id`], [`OperationRow::nothing_rolled_back`], and
+/// [`OperationRow::agent`] on rows that have already been mapped.
 ///
-/// **Call this from every reader that hands an `OperationRow` out.** The two are the
+/// **Call this from every reader that hands an `OperationRow` out.** The three are the
 /// only fields the mapper can't populate (they need the connection, and the
 /// query it belongs to is still draining the one statement cache at that point),
 /// so leaving it out is how a caller would learn "nothing reverses this" from a
 /// reader that simply never asked.
 ///
-/// One prepared statement reused across the batch, each probe served by the
-/// partial `operations_rolls_back` index. Newest wins, matching
+/// One prepared statement per field reused across the batch, each probe index-served
+/// (the inverse's by the partial `operations_rolls_back` index, the agent's by its key). Newest wins, matching
 /// [`read_inverse_op`]: an operation reversed, stopped midway, and reversed again
 /// has several inverses, and the live one is the last.
-pub(super) fn fill_from_inverses(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
+pub(super) fn fill_beside_the_row(conn: &Connection, rows: &mut [OperationRow]) -> Result<(), OperationLogStoreError> {
     if rows.is_empty() {
         return Ok(());
     }
@@ -371,6 +377,7 @@ pub(super) fn fill_from_inverses(conn: &Connection, rows: &mut [OperationRow]) -
             .optional()?;
         row.nothing_rolled_back =
             row.rollback_state == RollbackState::PartiallyRolledBack && !brought_back::anything(conn, &row.op_id)?;
+        row.agent = agents::read(conn, &row.op_id)?;
     }
     Ok(())
 }
@@ -386,7 +393,7 @@ pub fn read_operation(conn: &Connection, op_id: &str) -> Result<Option<Operation
             None => return Ok(None),
         }
     };
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out.pop())
 }
 
@@ -402,7 +409,7 @@ pub fn recent_operations(conn: &Connection, limit: u32) -> Result<Vec<OperationR
             out.push(map_operation_row(row)?);
         }
     }
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -674,7 +681,7 @@ pub(crate) fn ops_in_rolling_back(conn: &Connection) -> Result<Vec<OperationRow>
             out.push(map_operation_row(row)?);
         }
     }
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out)
 }
 
@@ -726,10 +733,12 @@ pub fn read_inverse_op(
             None => return Ok(None),
         }
     };
-    fill_from_inverses(conn, &mut out)?;
+    fill_beside_the_row(conn, &mut out)?;
     Ok(out.pop())
 }
 
+#[cfg(test)]
+mod agents_tests;
 #[cfg(test)]
 mod migration_bench;
 #[cfg(test)]

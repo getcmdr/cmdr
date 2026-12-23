@@ -93,6 +93,11 @@ pub const MIGRATIONS: &[Migration] = &[
         description: "operation_items.source_mtime: the original's own date, for a copy's undo to check",
         up: migrate_v9_source_mtime,
     },
+    Migration {
+        version: 10,
+        description: "operation_agents: which outside agent an operation is credited to",
+        up: migrate_v10_operation_agents,
+    },
 ];
 
 /// The meta key holding the integer schema version (as text). Absent ⇒ 0 (a
@@ -422,4 +427,28 @@ fn migrate_v8_packed_originals(tx: &Transaction<'_>) -> rusqlite::Result<()> {
 /// row, never filtered on. Constant-time on any journal.
 fn migrate_v9_source_mtime(tx: &Transaction<'_>) -> rusqlite::Result<()> {
     tx.execute_batch("ALTER TABLE operation_items ADD COLUMN source_mtime INTEGER;")
+}
+
+/// Version 10: record WHICH outside agent an operation is credited to (#1994), beside its
+/// `initiator`, which says only that one did (`aiClient`).
+///
+/// A side table, so the write engine stays blind to agents: the host credits an operation
+/// through the writer, and only a credited one has a row. `agent_id` is a hash of what the OS
+/// proves; `agent_label` the name it proves, `verified` how far to trust that name; and
+/// `client_name` only what the agent calls itself.
+///
+/// The row goes with its operation (`ON DELETE CASCADE`: every connection enforces foreign
+/// keys). **No backfill**: an older operation never recorded its agent, so it reads as having
+/// none. Constant-time on any journal.
+fn migrate_v10_operation_agents(tx: &Transaction<'_>) -> rusqlite::Result<()> {
+    tx.execute_batch(
+        "CREATE TABLE operation_agents (
+             op_id       TEXT    PRIMARY KEY REFERENCES operations(op_id) ON DELETE CASCADE,
+             agent_id    TEXT    NOT NULL,
+             agent_label TEXT    NOT NULL,
+             verified    INTEGER NOT NULL,
+             client_name TEXT
+         ) WITHOUT ROWID;
+         CREATE INDEX operation_agents_agent ON operation_agents (agent_id);",
+    )
 }

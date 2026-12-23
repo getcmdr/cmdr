@@ -42,6 +42,8 @@ browser demo, where `std`'s clock and tokio's timer trap; natively each is the s
 - **The engine PLANS; an injected `RollbackRunner` acts** (this crate can't reach the executor). Pause parks BEFORE the
   item is verified (a stale verification must never authorize a destructive act), and a reversal's "should I stop?" is
   NOT `is_cancelled` (`StopMeans`). § "Planner here, executor injected".
+- **Which agent did it is a side table the host fills** (`operation_agents`), before or after the operation's row opens.
+  The engine never hears of an agent, and a self-declared name is stored only as `client_name`. § "Which agent did it".
 - **Op ids are UUIDv7 (`new_operation_id`), never v4**: same-second ops order by `op_id`, and only v7 sorts by time.
 - **The journal records what SURVIVES an operation, whatever its terminal state**: a canceled copy's files AND the dirs
   it created, never the mid-write partial (both terminal paths remove it).
@@ -179,9 +181,10 @@ two data-safety guards").
 
 ## Schema
 
-Five tables plus `meta` (the migration anchor). Full DDL: `store/migrations.rs` (`migrate_v1_initial`, then each
-appended step). The shape and its non-obvious choices (the fourth, `operation_tree_dirs`, has its own § "Tree summary",
-and the fifth, `operation_originals`, § "A compress's originals must still be there"):
+Six tables plus `meta` (the migration anchor). Full DDL: `store/migrations.rs` (`migrate_v1_initial`, then each appended
+step). The shape and its non-obvious choices (the fourth, `operation_tree_dirs`, has its own § "Tree summary", the
+fifth, `operation_originals`, § "A compress's originals must still be there", and the sixth, `operation_agents`, §
+"Which agent did it"):
 
 - **`dirs` — interned directory prefixes.** `dir_id`, `volume_id`, nullable `parent_dir_id`, `name`, `name_folded`. A
   1M-file operation under one tree shares a handful of directories; interning stores each hot dir once, forever (reused
@@ -605,6 +608,35 @@ threading) plus the volume commands (`copy_between_volumes`, `move_between_volum
 `run_instant` commands (`create`, `rename`). The FE `mcp-listeners.ts` tags MCP-originated write dispatches `ai_client`
 (threaded through the typed command bus alongside `onConflict`, mirroring navigation's `source: 'mcp'`). The one gap: an
 into-archive-edit via a volume command defaults to `user` (see the bypass boundary above).
+
+### Which agent did it
+
+`initiator` says an outside client started an operation (`ai_client`); `operation_agents` (v10) says which one: one row
+per credited operation, with `agent_id`, `agent_label`, `verified`, and the nullable `client_name`. `OperationRow.agent`
+carries it on every read, `OperationSearchFilters::agent_id` asks for one agent's operations, and `operations_get` and
+`operations_list` say it only of a credited one. The app's half (who the agent is, and `AgentOps`) is
+`apps/desktop/src-tauri/src/grants/DETAILS.md` § "Which agent did it".
+
+- **A side table, credited by the host** (Decision/Why): the write engine stays blind to callers. A column on
+  `operations` would have to come through every start, as `Initiator` does; here the engine opens the row as ever, and
+  the host tells the writer (`OperationLogWriter::attribute_operation`).
+- **A credit can come before the row** (Gotcha/Why): a queued operation opens its row only when it RUNS, minutes after
+  its start answered, or never. An insert right after the start would find no operation to belong to, and be lost for
+  every operation that waited in the queue. So the writer holds such a credit in memory and stores it in the open's own
+  transaction (`src/writer/attribution.rs`). `release_attributions` drops what's held for operations that are over, and
+  its `done` tells the host the rest is stored. Past 16,384 held the oldest goes, with a warning.
+- **No row, no credit**: with recording off, or for an operation cancelled in the queue, nothing is stored and nothing
+  is said. A credit that can't be stored logs and is dropped; the operation's row opens regardless.
+- **The first credit stands**, and the credit goes with its operation: `ON DELETE CASCADE`, so no prune path can forget
+  it (every connection sets `foreign_keys = ON`).
+- **`agent_label` is the name the OS gives the agent; `client_name` is what the agent calls itself**, ❌ never stored or
+  shown as its name. `verified` travels with the name because a record outlives the agent's key: an unsigned program's
+  name is its file name, which anyone picks, and nothing later could tell that from a proven one (an `agent_id` is a
+  hash).
+- **No backfill**: an operation from before v10 reads as having no agent, even an `ai_client` one.
+- **How the step is proven** (`src/store/agents_tests.rs`): from the version before with rows in it (every row of every
+  table compared), a second start, a cut-off with part of the step already in the WAL, and an older build, which refuses
+  the file and leaves every byte.
 
 ### Row-volume tradeoff
 
@@ -1880,7 +1912,7 @@ the write engine, whose `OperationVolumes` is its supertrait.
 
 ### The public surface is capped
 
-`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 99
+`index-crate-isolation` holds the surface to 11 root promises, 7 `OperationLog` methods, seven public modules, and 102
 items in them, with no headroom: measured at the extraction, re-measured when the journal API took `OperationId`,
 tightened when the test-only accessors went behind `cfg(test)`, raised for the item tree's backfill (`tree_backfills`,
 and in `query` the backfill job, its four wire types, `BackfillRegistry`, `BackfillProgress`, and `UnbuiltReason`; start
@@ -1892,10 +1924,11 @@ other read answers by an item's DESTINATION, and the rule that keeps the answer 
 it recorded) sits beside the schema that stores the node, where a host reading raw rows would have to re-derive it, and
 raised by one for the app's activity view (`query::operations_started_by`): a keyset feed over several initiators, which
 neither the offset-paged recent feed nor the single-initiator, end-ordered search answers, and raised by one for the
-waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds")
-(`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper only this crate's tests call stays `#[cfg(test)]`
-(`OperationLogStore::conn` and `schema_version`, `query::coverage_is_complete`), so the count promises nothing to no
-caller. By module:
+waits both reversal families share (`rollback::InUseWaits`; § "An item something else holds"), and raised by three for
+the credit a host gives an operation (`types::OperationAgent`, the writer's `attribute_operation` and
+`release_attributions`; § "Which agent did it") (`scripts/check/checks/index-crate-isolation-ceilings.go`). A helper
+only this crate's tests call stays `#[cfg(test)]` (`OperationLogStore::conn` and `schema_version`,
+`query::coverage_is_complete`), so the count promises nothing to no caller. By module:
 
 - **Root**: `OperationLog` (the handle), `OpJournal`, `OpenError`, `new_operation_id`, and the seven modules below. The
   handle's methods are `detached`, `open`, `set_recording`, `writer`, `spawn_retention`, `journal_open`, and
