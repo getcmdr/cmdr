@@ -277,8 +277,9 @@
     const showScanLine = $derived(isScanning && (isRunning || isPaused || isQueued))
 
     /** What the operation waits on: the session's word, which keeps the line about files in
-     *  use from blinking, and the row's own tick until the session has heard one. */
-    const activity = $derived(op?.activityDisplay ?? progress?.activity)
+     *  use from blinking and drops it on a pause, and the row's own tick until the session has
+     *  heard one. ❌ Never the tick once it has: `null` from the session is an answer. */
+    const activity = $derived(op === null || op.progress === null ? progress?.activity : op.activityDisplay)
     /** Non-null once the BACKEND reports this transfer has stopped moving for a
      *  reason that isn't deliberate. Same classifier the copy dialog uses, so
      *  the two windows can't disagree about whether something is stuck. */

@@ -229,6 +229,13 @@ export function createOperationSession(operationId: string, fanout: OperationEve
     inUseGapTimer = null
   }
 
+  /** Takes the line about files in use down at once: the operation was paused, or it's
+   *  over. The registry's word, since neither has to bring a tick of its own. */
+  function dropInUseLine(): void {
+    endInUseGap()
+    if (activityDisplay?.waitingOn === 'inUse') activityDisplay = null
+  }
+
   /** Whether the attach said where the operation stands: its registry row, or how
    *  it ended. ❗ A buffered tick says neither. A rollback emits no terminal event,
    *  so for one that was over before anybody claimed it, the tick is all there is.
@@ -344,6 +351,7 @@ export function createOperationSession(operationId: string, fanout: OperationEve
   function applySnapshot(row: OperationSnapshot): void {
     snapshot = row
     leftRegistry = false
+    if (row.status === 'paused') dropInUseLine()
     if (row.status === 'failed' && row.error) {
       settle({
         kind: 'error',
@@ -374,7 +382,10 @@ export function createOperationSession(operationId: string, fanout: OperationEve
         // Only a session that has HELD a row can read an absence as "it left".
         // Before that, absence is the ordinary state of an operation this window
         // has not been told about yet.
-        if (snapshot !== null) leftRegistry = true
+        if (snapshot !== null) {
+          leftRegistry = true
+          dropInUseLine()
+        }
         break
       case 'progress':
         applyProgress(delivery.event)
