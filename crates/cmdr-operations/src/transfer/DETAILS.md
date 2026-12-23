@@ -2568,7 +2568,9 @@ rename, a one-pass landing). Three limits, whichever comes first:
   and hung runs, and stops while bytes move. ❗ Only a byte the file never had before starts it over. Bytes sent again
   cost nothing and prove nothing, so a 20 GB upload that has to start over isn't charged for the hour that takes. ❌ A
   sibling's progress never counts: a file that itself breaks the connection would hold its place for as long as the
-  others move.
+  others move. ❗ Some work reports no bytes (a compress, a move's sweep of its originals, a whole-file compare), so a
+  run that moved none is charged three minutes at most (`LONGEST_HANG`, the longest any backend waits for an answer):
+  the rest of it was work. Charged whole, an hour of compressing between two short drops read as an hour's silence.
 - **Runs that gain nothing**: `MAX_FRUITLESS_RUNS` (20). Time alone can't end a loop that costs none: a server back at
   once every time, or a file sent over and over. The waits between them are 250 ms, then the reconnect cadence (2, 4, 8,
   15, and every 30 s), eight minutes in all; a server that came back gets its first run at once.

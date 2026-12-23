@@ -50,6 +50,16 @@ use cmdr_fs::volume::{TransportFault, VolumeError};
 /// runs out of time first, not of runs.
 pub(crate) const MAX_FRUITLESS_RUNS: u32 = 20;
 
+/// The most one run that moved no byte is charged as standing still.
+///
+/// Not everything reports its bytes: a compress makes its whole archive again, a
+/// move's sweep removes ten thousand originals, a landing compares a whole file.
+/// Such a run may work for an hour before the server drops it, and only the end of
+/// that hour was a hang. Every backend gives up on an answer within three minutes,
+/// so a run that took longer spent the rest of it working. [`MAX_FRUITLESS_RUNS`]
+/// still bounds how often that can happen.
+const LONGEST_HANG: Duration = Duration::from_secs(3 * 60);
+
 /// How often a write runs again on a volume with no server behind it: a phone,
 /// a local disk, a share the OS mounted.
 ///
@@ -85,10 +95,11 @@ fn server_backoff(policy: &OutagePolicy, run: u32) -> Duration {
 /// server that went away or stopped answering.
 ///
 /// **Per item, in time.** It holds how long the item has stood still: the waits,
-/// and the runs that hung. [`OutagePolicy::budget`] is the most it may. Only a
-/// byte this file never had before starts it over: sending bytes again costs
-/// nothing and proves nothing, and ❌ a sibling's progress never counts, or a
-/// file that breaks the connection by itself would hold its place forever.
+/// and the runs that hung (at most [`LONGEST_HANG`] apiece when no byte moved).
+/// [`OutagePolicy::budget`] is the most it may. Only a byte this file never had
+/// before starts it over: sending bytes again costs nothing and proves nothing, and
+/// ❌ a sibling's progress never counts, or a file that breaks the connection by
+/// itself would hold its place forever.
 ///
 /// **Capped in runs.** [`MAX_FRUITLESS_RUNS`].
 ///
@@ -106,6 +117,8 @@ struct StoodStill {
     since: Option<Instant>,
     /// The last time any byte moved, a new one or one sent again.
     moved_at: Option<Instant>,
+    /// When the current run again began, or begins once its wait is over.
+    ran_at: Option<Instant>,
     /// Runs again since the last new byte.
     fruitless_runs: u32,
     /// Quick runs since the volume was last back ([`QUICK_RUNS`]).
@@ -115,7 +128,7 @@ struct StoodStill {
     runs_again: u32,
     /// `HumanWaitClock::pauses_ended` when last asked.
     pauses_ended: u64,
-    /// Held from a failure on a server until the file moves a byte.
+    /// Held from a failure on a server until the item moves.
     ///
     /// ❗ Declared before `file`, so it drops first (`FileInFlight`).
     waiting: Option<OutageSlotGuard>,
@@ -142,6 +155,7 @@ impl WaitBudget {
                 so_far: Duration::ZERO,
                 since: None,
                 moved_at: None,
+                ran_at: None,
                 fruitless_runs: 0,
                 quick_runs: 0,
                 runs_again: 0,
@@ -175,6 +189,12 @@ impl WaitBudget {
         let pauses_ended = state.human_wait.pauses_ended();
         let now = crate::rt::time::now();
         let mut it = self.stood_still.lock_ignore_poison();
+        // Still running since before the run: no byte moved in it. What it took
+        // past the longest hang was work.
+        if let (Some(since), Some(ran_at)) = (it.since, it.ran_at.take()) {
+            let worked = now.saturating_duration_since(ran_at).saturating_sub(LONGEST_HANG);
+            it.since = Some(since + worked);
+        }
         if it.pauses_ended != pauses_ended {
             it.pauses_ended = pauses_ended;
             it.start_over(Some(now));
@@ -220,7 +240,9 @@ impl WaitBudget {
         if came_back {
             it.quick_runs = 0;
         }
-        server_backoff(policy, it.fruitless_runs - u32::from(came_back))
+        let delay = server_backoff(policy, it.fruitless_runs - u32::from(came_back));
+        it.ran_at = Some(crate::rt::time::now() + delay);
+        delay
     }
 
     /// The item runs again on a volume with no server behind it: how long to wait
@@ -232,7 +254,9 @@ impl WaitBudget {
         }
         it.quick_runs += 1;
         it.runs_again += 1;
-        Some(quick_backoff(it.quick_runs))
+        let delay = quick_backoff(it.quick_runs);
+        it.ran_at = Some(crate::rt::time::now() + delay);
+        Some(delay)
     }
 
     /// How often the item has run again.
@@ -241,7 +265,7 @@ impl WaitBudget {
     }
 
     /// The operation says it waits for `volume_name` until this item moves a
-    /// byte, runs through, or [`Self::stop_waiting`].
+    /// byte, runs through, or [`Self::stop_waiting_unless_a_file`].
     pub(super) fn say_waiting(&self, state: &WriteOperationState, volume_name: &str) {
         let mut it = self.stood_still.lock_ignore_poison();
         if it.waiting.is_none() {

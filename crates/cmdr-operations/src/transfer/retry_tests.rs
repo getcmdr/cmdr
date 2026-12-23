@@ -82,6 +82,35 @@ async fn a_run_that_hangs_after_old_bytes_is_charged_from_its_last_one() {
     assert_eq!(budget.stood_still_for(), 3 * MINUTE);
 }
 
+/// Some work reports no bytes: a compress makes its archive for an hour, a move
+/// removes ten thousand originals. A run that worked that long before the server
+/// dropped it wasn't standing still, so it costs no more than the longest hang.
+#[tokio::test(start_paused = true)]
+async fn a_long_run_that_reports_no_bytes_is_not_charged_as_a_hang() {
+    let engine = TestOperations::new();
+    let state = state(&engine);
+    let policy = OutagePolicy::default();
+    let budget = WaitBudget::new();
+    budget.failed(&state);
+    pass(2 * MINUTE).await;
+    budget.run_again(&policy, true);
+    pass(40 * MINUTE).await;
+
+    budget.failed(&state);
+
+    assert!(!budget.is_spent(&policy), "it worked for most of that time");
+    assert_eq!(budget.stood_still_for(), 2 * MINUTE + LONGEST_HANG);
+
+    // Runs that hang are charged in full, so they still run out of time.
+    for _ in 0..5 {
+        budget.run_again(&policy, true);
+        pass(2 * MINUTE).await;
+        budget.failed(&state);
+    }
+    assert_eq!(budget.stood_still_for(), 12 * MINUTE + LONGEST_HANG);
+    assert!(budget.is_spent(&policy));
+}
+
 /// Runs that gain nothing are capped even when they cost no time at all, and a
 /// new byte gives them back.
 #[tokio::test(start_paused = true)]
