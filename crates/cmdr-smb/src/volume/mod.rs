@@ -750,11 +750,15 @@ mod copy_xattrs_integration_test;
 #[cfg(test)]
 mod credit_cap_proxy;
 #[cfg(test)]
+mod cut_short_write_integration_test;
+#[cfg(test)]
 mod dfs_links_integration_test;
 #[cfg(test)]
 mod encryption_integration_test;
 #[cfg(test)]
 mod forbidden_chars_integration_test;
+#[cfg(test)]
+mod frame_proxy;
 #[cfg(test)]
 mod host_seam_test;
 #[cfg(test)]

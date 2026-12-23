@@ -1756,6 +1756,13 @@ exemption is scoped to single-shot writes and nothing wider. Under `CreateNew` t
 exclusive CREATE answer `AlreadyExists`, so the file fails with a clash rather than being written over: we can't prove
 the 0-byte file is ours, and that is the same call the landing makes.
 
+**Residual risk, accepted (a write the server cut short)**: a server may store only part of a WRITE and call it a
+success. smb2 fails that write (0.45.0 and later; it used to report the smaller count as done), so the file counts as
+failed and a move keeps its source, but the SHORT file stays at the real name: the error, `Error::InvalidData`, also
+stands for replies that prove nothing about whose file is there (`crates/cmdr-smb/DETAILS.md` § Decisions). ❌ Never
+delete on it. Nobody knows of a server that does this (smb2 0.45.0's changelog, 2026-12-23). Copying that file again
+meets the leftover as a clash.
+
 **The hard-abort tier IS armed for a single-shot write**, unlike the stall watchdog (which never is — `../DETAILS.md` §
 "The guards, each load-bearing"). The difference is when each fires. An abort only ever fires with the process seconds
 from exiting, so dropping the compound frame mid-send produces exactly what the process dying produces, which is the

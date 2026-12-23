@@ -120,6 +120,29 @@ mod tests {
         );
     }
 
+    /// ❌ `one_frame_small_writes` stays off, and nothing here may turn it on, a
+    /// single connection included: it's for a server you know, and people connect
+    /// Cmdr to any NAS (`DETAILS.md` § Decisions). No fixture would catch it, since
+    /// a current Samba takes it. Scans every source but this test's own file.
+    #[test]
+    fn nothing_turns_on_one_frame_small_writes() {
+        assert!(!session_config().one_frame_small_writes, "smb2's default must stay off");
+        let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let mut offenders = Vec::new();
+        let mut scanned = 0;
+        visit(&src, &mut |path, text| {
+            scanned += 1;
+            if path.file_name().is_some_and(|name| name != "encryption.rs") && text.contains("one_frame_small_writes") {
+                offenders.push(path.display().to_string());
+            }
+        });
+        assert!(scanned >= 50, "the scan saw too few sources ({scanned})");
+        assert!(
+            offenders.is_empty(),
+            "these name `one_frame_small_writes`: {offenders:?}"
+        );
+    }
+
     fn visit(dir: &std::path::Path, f: &mut dyn FnMut(&std::path::Path, &str)) {
         for entry in cmdr_fs::dir_read::read_dir(dir).expect("read src dir").flatten() {
             let path = entry.path();

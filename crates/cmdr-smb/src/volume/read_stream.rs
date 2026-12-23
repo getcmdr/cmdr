@@ -542,7 +542,9 @@ impl SmbVolume {
                             if last {
                                 closing = Some(share.closing_reads.begin(&smb_path_owned));
                             }
-                            if chunk_tx.send(Ok(bytes)).await.is_err() {
+                            // `Vec::from` takes over the response's buffer: this is its
+                            // only holder, so there's no second allocation.
+                            if chunk_tx.send(Ok(Vec::from(bytes))).await.is_err() {
                                 // Consumer dropped; stop pumping.
                                 break;
                             }

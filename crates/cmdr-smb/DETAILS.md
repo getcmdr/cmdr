@@ -1963,6 +1963,22 @@ with every upload and expires after 30 s), and the transfer layer skips its `.cm
 that answer. What the backend owes in return (short sources stay on the compound path, a post-CREATE failure cleans up
 after itself): `crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption".
 
+**Decision**: `one_frame_small_writes` stays off (smb2 0.45.0's option, off by default, on `ClientConfig` and
+`Connection`) **Why**: it puts the CLOSE in the small write's frame too, one round trip instead of two, which leaves the
+FLUSH mid-chain, exactly what the paragraph above says some servers can't take: Samba 4.4 through 4.15 (and early 4.16.x
+and 4.17.x) drops the connection within a file or two, and Windows refuses the write with the file already created. smb2
+offers it for a server you know, and people connect Cmdr to any NAS. (smb2 0.45.0's `ClientConfig` docs, 2026-12-23.)
+`encryption.rs::nothing_turns_on_one_frame_small_writes` scans for it, because no fixture would notice.
+
+**Decision**: a small upload the server cut short fails, and the short file stays **Why**: smb2 0.45.0 reports a WRITE
+the server only partly took as `Error::InvalidData` (it was a success with a smaller count), and that variant also
+stands for any reply smb2 couldn't read, a refused CREATE's included. Only the message tells them apart, and matching
+wording to decide on a delete is a delete on a guess, at what may be the user's real filename. So
+`create_succeeded_but_write_failed` leaves both alone; what that costs:
+`crates/cmdr-operations/src/transfer/volume/DETAILS.md` § "The single-shot exemption". A typed smb2 error is what would
+change this. The STREAMED write needs none of it: an open `FileWriter` is the proof that the file is ours, so its
+failures clean up whatever the error. Pinned both ways by `cut_short_write_integration_test.rs`.
+
 **Decision**: a streamed read (`open_smb_download_stream`) ends the consumer's stream at its last byte, before the
 CLOSE's answer **Why**: smb2's `FileDownload::next_chunk` puts the CLOSE on the wire before it hands out the last chunk,
 and only the call after it waits for the answer. Waiting for that `None` before dropping `chunk_tx` cost every streamed
@@ -2149,9 +2165,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
 - `src/connection_integration_test.rs` — the three answers `try_open_share` hears from the `both` fixture: a guest
   refused at TreeConnect, the allowed account let in, and a missing share's bad network name. What the app makes of them
   is `apps/desktop/src-tauri/src/network/os_mount/share_access_test.rs`.
-- **The byte path is three files split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds
-  itself to the matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives,
-  not where its setup does.
+- **The byte path is split by contract**, all declared from `volume/mod.rs`. A new byte-path cell adds itself to the
+  matching contract rather than growing one file; a cell that straddles goes where its ASSERTION lives, not where its
+  setup does.
   - `read_stream_integration_test.rs` — what `open_read_stream` / `open_read_stream_with_hint` hand back: a plain read,
     a multi-MB read across chunk boundaries, cancel-by-drop, and both size-drift arms of the hinted fast path (a file
     that grew, a file that shrank) serving the file as it is now.
@@ -2159,6 +2175,9 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
     shape (server-confirmed, never queued), cancel and mid-write cancel, multi-chunk sources, and the error /
     partial-cleanup path with the `ErroringReadStream` double. The cross-volume streaming copy is here because every
     assertion it makes is about what arrived on the share, even though its source is an `InMemoryVolume`.
+  - `cut_short_write_integration_test.rs` — a one-frame write the server takes only part of, through `frame_proxy.rs`:
+    it fails and the short file stays, and another writer's file survives an unreadable refusal, which smb2 reports as
+    the same error.
   - `checkpointed_write_integration_test.rs` — `continue_write_from_stream` (§ "Carrying an upload on"): a temp cut on
     the transport carries on from its checkpoint, or from an earlier one, byte for byte; a tail past the checkpoint is
     overwritten and trimmed; a temp past its checkpoint, truncated, replaced, reborn (same identity, another creation
@@ -2196,10 +2215,12 @@ Which side each one lives on, and why: § "Which side a test lives on" above.
   `STATUS_OBJECT_NAME_NOT_FOUND`. That last one is the conflict scan's: `scan_for_conflicts_impl` keeps its own
   cache-aware listing but reads a `NotFound` from it as an empty conflict list, which is the trait's contract for every
   backend (`Volume::scan_for_conflicts`), so pasting into a folder the transfer is about to create isn't refused.
-- `credit_cap_proxy.rs`: a test-only SMB-aware TCP proxy that rewrites response headers so a connection's credit window
-  (unspent plus in flight, as Samba's `smb2 max credits` bounds it) never exceeds a set number, the small-window server
-  no fixture plays (unsigned guest traffic only). ❌ Don't cap only the unspent balance: the window would swell with
-  every request in flight, and smb2 reads the server's ceiling off that window.
+- `frame_proxy.rs`: a test-only SMB-aware TCP proxy that hands each message to a rewriter, for playing a server no
+  fixture is (unsigned guest traffic only).
+- `credit_cap_proxy.rs`: a `frame_proxy.rs` that rewrites credit grants so a connection's credit window (unspent plus in
+  flight, as Samba's `smb2 max credits` bounds it) never exceeds a set number, the small-window server. ❌ Don't cap
+  only the unspent balance: the window would swell with every request in flight, and smb2 reads the server's ceiling off
+  that window.
 - `test_support.rs` — the session-free builders (a struct-literal `SmbVolumeInner` with no client and no tree), the
   vocabulary every suite globs, a re-export of `volume::testing` so one `use` covers all three, and `drain`, which lives
   here rather than in one suite because the read and wire-shape files both drain a hinted read.

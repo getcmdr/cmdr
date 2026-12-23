@@ -19,27 +19,26 @@ keychain, mounts, and human-facing words stay in the app's `network/`.
 - **`SmbVolume` is a per-mount-root instance over a shared `Arc<SmbVolumeInner>`**; share-scoped background work reads
   `SmbVolumeInner::self_handle()`, ❌ never the volume id (the SUCCESSOR's after a swap).
 - **A replaced volume is SUPERSEDED, never unmounted**: `on_superseded` retires the id-scoped parts and leaves the
-  session to transfers still holding an `Arc` (a teardown killed a live NAS copy). ❌ A promotion calls neither hook on
-  the replaced instance (both act on the SHARED session).
+  session to transfers still holding an `Arc`. ❌ A promotion calls neither hook on the replaced instance.
 - **`paths_are_os_visible()` tracks the MOUNT**. ❌ Never hardcode `true`: smb2 browses on past a dead mount, so a drag
   fails silently.
-- **The write path** (DETAILS § Decisions, § "Dates on copies", § "Carrying an upload on"): an OWNED `FileWriter` on a
-  cloned `Connection` (❌ never under the session mutex: the QNAP deadlock); dates on the writer's own handle before
-  `finish()`, ❌ never by path; a carry-on point is a FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame
-  write to a non-scratch name ❌ never streams; a forced rename is one `ReplaceIfExists` swap.
+- **The write path** (DETAILS § Decisions): an OWNED `FileWriter` on a cloned `Connection` (❌ never under the session
+  mutex: the QNAP deadlock); dates on the writer's own handle before `finish()`, ❌ never by path; a carry-on point is a
+  FLUSH checkpoint, ❌ never `bytes_written`; a refused one-frame write to a non-scratch name ❌ never streams, its
+  cleanup ❌ never deletes on `InvalidData`; a forced rename is one `ReplaceIfExists` swap.
+- ❌ **Never turn on `one_frame_small_writes`**: older Samba (NAS firmware) drops the connection, Windows refuses.
 - **Cross-share copychunk rides the DESTINATION's session** (`copy.rs`).
 - **A streamed read ends at its last byte**: ❌ don't wait for `None` to drop `chunk_tx`.
 - **`scan_recursive` asks its `ScanBoundary` per entry, `dir()` BEFORE the listing** (`DETAILS.md` § "Scanning").
-- **Bulk work rides EXTRA sessions** (scans: `scan_pool.rs`; bytes: `transfer_session.rs`; a shown DFS link's watch:
-  `link_watch.rs`); a loss there ❌ never moves the MAIN state.
+- **Bulk work rides EXTRA sessions** (`scan_pool.rs`, `transfer_session.rs`, `link_watch.rs`); a loss there ❌ never
+  moves the MAIN state.
 - **An error funnels with its lease's generation**, ❌ never a fresh read (DETAILS § "Which session a loss is about").
 - **A rebuilt session names only its OWN dead predecessor** (`retired_session_id`), ❌ never a live one.
 - **A held reader or download outlives its session** (`resume.rs`): smb2 proves the file unchanged. ❌ Never reopen
   unchecked.
 - **smb2 bounds every wait itself**: ❌ no timeout layer of ours.
 - **A path call follows a DFS link only via `or_through_link`**; ❌ a bare `Tree` call fails there.
-- **Every `ClientConfig` ends `..encryption::session_config()`** (encryption, link consent), ❌ never
-  `..Default::default()`.
+- **Every `ClientConfig` ends `..encryption::session_config()`**, ❌ never `..Default::default()`.
 - ❗ **A link to another host sends nothing until a person allows the pair** (`link_consent.rs`, DETAILS § "Signing in
   through a link"): ❌ never `FollowAll`.
 - **An xattr is a named stream** (`xattrs.rs`): ❌ never `remove_xattr` to clear a Finder tag (a QNAP keeps it). A copy
