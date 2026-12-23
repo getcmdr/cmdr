@@ -11,8 +11,8 @@
 //!
 //! ## What the caller reads before saying "that's all of them"
 //!
-//! [`SearchCoverage::complete`], and only that. It is the seven-way conjunction
-//! the model would otherwise have to get right every time, and the seven fields
+//! [`SearchCoverage::complete`], and only that. It is the ten-way conjunction
+//! the model would otherwise have to get right every time, and the fields
 //! stay beside it because each one is a different sentence to the user.
 
 use std::sync::Arc;
@@ -25,6 +25,7 @@ use cmdr_search::translate::LocalDays;
 use serde::Serialize;
 
 use crate::budget::fit_to_result_budget;
+use crate::read::missed::MissedChanges;
 
 /// The host's calendar, as a value a pure shaper reads dates through.
 #[derive(Clone)]
@@ -53,6 +54,9 @@ impl LocalDays for Calendar {
 pub(crate) struct Shaping {
     pub(crate) calendar: Calendar,
     pub(crate) offer_full_disk_access: bool,
+    /// Why the index's half of the answer may have missed changes; `None` when it missed nothing,
+    /// or the whole answer was read off the drive just now.
+    pub(crate) missed: Option<MissedChanges>,
 }
 
 /// One match, with the raw number beside the spoken one: the raw for filtering
@@ -101,7 +105,7 @@ pub(crate) struct SearchHit {
 pub(crate) struct SearchCoverage {
     /// The one field to read before saying "that's all of them": true only when
     /// the run settled, the walk finished (or had nothing to walk), and every
-    /// unreachable-ground field below is clear.
+    /// unreachable-ground field below is clear, and the index missed no changes there.
     ///
     /// Two fields deliberately DON'T clear it, because neither means Cmdr failed
     /// to cover its ground: [`capped`](Self::capped) (the rows stopped, the count
@@ -110,6 +114,14 @@ pub(crate) struct SearchCoverage {
     /// is why [`SearchResult::match_count_human`] wears its `≥` for the first and
     /// why the second always gets a note.
     pub complete: bool,
+    /// Why the index may have missed changes on this ground: the list can hold items that are gone
+    /// and lack new ones, however much of it was covered. Absent when it missed nothing.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub missed_changes: Option<MissedChanges>,
+    /// Present only beside [`missed_changes`](Self::missed_changes): whether everything else was
+    /// covered, so the count is off in either direction rather than a floor.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ground_covered: Option<bool>,
     /// The wait ran out with the walk still going: the list and the count are a
     /// lower bound, and running the same search again picks up from here.
     /// ❗ Never "no matches".
@@ -168,7 +180,8 @@ pub(crate) struct SearchResult {
     /// wrong. [`coverage.capped`](SearchCoverage::capped) says which.
     pub match_count: u32,
     /// The count as a sentence, wearing `≥` whenever it's a floor rather than a
-    /// total. The uncertainty rides INSIDE the string on purpose: a flag in a
+    /// total, and `~` when the index may have missed changes. The uncertainty rides INSIDE
+    /// the string on purpose: a flag in a
     /// sibling field is a flag the model sheds the moment it restates the number.
     pub match_count_human: String,
     /// How many rows `entries` carries.
@@ -210,9 +223,15 @@ pub(crate) fn shape_answer(
     shaping: &Shaping,
     budget: usize,
 ) -> SearchResult {
-    let notes = coverage_notes(&answer, system_dirs_excluded, shaping.offer_full_disk_access);
-    let coverage = shape_coverage(&answer);
-    let match_count_human = match_count_human(answer.match_count, !coverage.complete || coverage.capped);
+    let mut notes = coverage_notes(&answer, system_dirs_excluded, shaping.offer_full_disk_access);
+    notes.extend(shaping.missed.map(|missed| format!("Note: {}", missed.note())));
+    let coverage = shape_coverage(&answer, shaping.missed);
+    let qualifier = if !coverage.ground_covered.unwrap_or(coverage.complete) || coverage.capped {
+        Some("≥")
+    } else {
+        shaping.missed.map(|_| "~")
+    };
+    let match_count_human = match_count_human(answer.match_count, qualifier);
     // The row cap can't bound a payload: 200 rows of long paths still outgrow
     // what one tool result may carry, and an oversized result pushes the rest of
     // the caller's turn out of the prompt. ❌ Never a silent cut.
@@ -236,11 +255,15 @@ pub(crate) fn shape_answer(
     }
 }
 
-/// The count as a sentence. `lower_bound` is what puts the `≥` on it.
-fn match_count_human(count: u32, lower_bound: bool) -> String {
+/// The count as a sentence, led by its `qualifier`: `≥` for a floor, `~` for a count that missed
+/// changes can put off either way. A floor wins: ground nobody read can hold any number more.
+fn match_count_human(count: u32, qualifier: Option<&str>) -> String {
     let noun = if count == 1 { "match" } else { "matches" };
-    let floor = if lower_bound { "≥ " } else { "" };
-    format!("{floor}{} {noun}", grouped(u64::from(count)))
+    let count = grouped(u64::from(count));
+    match qualifier {
+        Some(qualifier) => format!("{qualifier} {count} {noun}"),
+        None => format!("{count} {noun}"),
+    }
 }
 
 fn to_hit(entry: SearchResultEntry, calendar: &Calendar) -> SearchHit {
@@ -258,7 +281,8 @@ fn to_hit(entry: SearchResultEntry, calendar: &Calendar) -> SearchHit {
 }
 
 /// The typed coverage, with `complete` derived once so no caller has to.
-fn shape_coverage(answer: &LiveAnswer) -> SearchCoverage {
+/// `missed` is why the index may be wrong on ground it covered.
+fn shape_coverage(answer: &LiveAnswer, missed: Option<MissedChanges>) -> SearchCoverage {
     let settled: Option<&SearchRunCoverage> = match &answer.ending {
         AnswerEnding::Settled(coverage) => Some(coverage),
         _ => None,
@@ -274,16 +298,19 @@ fn shape_coverage(answer: &LiveAnswer) -> SearchCoverage {
     let uncovered_scopes = settled.map(|c| c.uncovered_scopes.clone()).unwrap_or_default();
     let abandoned_ground = settled.is_some_and(|c| c.abandoned_ground);
     let failed_roots = settled.map(|c| c.failed_roots.clone()).unwrap_or_default();
+    let ground_covered = walk_finished
+        && permission_denied.is_empty()
+        && off_limits.is_empty()
+        && declined.is_empty()
+        && still_covering.is_empty()
+        && unresolved_scopes.is_empty()
+        && uncovered_scopes.is_empty()
+        && failed_roots.is_empty()
+        && !abandoned_ground;
     SearchCoverage {
-        complete: walk_finished
-            && permission_denied.is_empty()
-            && off_limits.is_empty()
-            && declined.is_empty()
-            && still_covering.is_empty()
-            && unresolved_scopes.is_empty()
-            && uncovered_scopes.is_empty()
-            && failed_roots.is_empty()
-            && !abandoned_ground,
+        complete: ground_covered && missed.is_none(),
+        missed_changes: missed,
+        ground_covered: missed.map(|_| ground_covered),
         still_walking: matches!(answer.ending, AnswerEnding::StillWalking),
         folders_found: answer.dirs_found,
         capped: settled.is_some_and(|c| c.capped),

@@ -513,7 +513,7 @@ impl Run<'_> {
             if self.skipped.iter().any(|(i, _)| *i == at) {
                 continue;
             }
-            self.standings[at].before_a_search(AppIndexReads.volume_status(&area.index_volume_id));
+            self.standings[at].before_a_search(area, AppIndexReads.volume_status(&area.index_volume_id));
             match search_area(original.size, area).await {
                 Found::Skipped(reason) => self.skipped.push((at, reason)),
                 Found::Rows {

@@ -57,6 +57,8 @@ impl IndexReads for NoIndex {
         IndexVolumeFact {
             enabled: false,
             freshness: None,
+            signals_lost: false,
+            rescans_due: Vec::new(),
         }
     }
 

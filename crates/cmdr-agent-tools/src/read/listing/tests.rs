@@ -26,7 +26,7 @@ fn dir_stats(size: u64, complete: bool, stale: bool, pending: bool) -> DirStats 
 
 #[test]
 fn fresh_index_is_authoritative_with_no_note() {
-    let cov = coverage(true, Some(Freshness::Fresh), true);
+    let cov = coverage(true, Some(Freshness::Fresh), true, None);
     assert_eq!(cov.index_status, "fresh");
     assert!(cov.authoritative);
     assert_eq!(cov.note, None);
@@ -34,7 +34,7 @@ fn fresh_index_is_authoritative_with_no_note() {
 
 #[test]
 fn stale_index_reads_stale_and_says_so() {
-    let cov = coverage(true, Some(Freshness::Stale), true);
+    let cov = coverage(true, Some(Freshness::Stale), true, None);
     assert_eq!(cov.index_status, "stale");
     assert!(!cov.authoritative);
     assert!(cov.note.is_some());
@@ -74,6 +74,7 @@ fn fresh_volume() -> VolumeView {
     VolumeView {
         enabled: true,
         freshness: Some(Freshness::Fresh),
+        missed: None,
         block: VolumeBlock::new("root".to_string(), None),
         walked_roots: Vec::new(),
         reach: IndexReach::Connected,

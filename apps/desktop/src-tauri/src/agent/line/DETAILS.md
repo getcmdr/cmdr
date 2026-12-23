@@ -96,7 +96,8 @@ Per-tool success shapes:
   count only when not `truncated`. `list_volumes` returns every volume, so `total = returned`. A capped live
   `list_dir` read sets `totalIsLowerBound`, which makes the count a `lowerBound`.
 - `search` → `Matches { returned, matchCount, lowerBound }`, or `NothingFound { lowerBound }` at zero. `lowerBound` is
-  `!coverage.complete || coverage.capped`, the same rule that puts the `≥` on `matchCountHuman`
+  the rule that puts the `≥` on `matchCountHuman`: the cap was hit, or ground went uncovered. An answer that's
+  incomplete only because the index may have missed changes (`groundCovered: true`) is no lower bound
   (`crates/cmdr-agent-tools/DETAILS.md` § The `search` tool). `countOnly` gives `returned: 0` with a real count.
 - `search_photos` → the same pair over its `total`, a lower bound when any volume is `incomplete` or `indexing`.
 - `imageIndexingOff` / `semanticModelNotInstalled` (both photo tools) → `IndexUnavailable { reason }`, which is ok:
