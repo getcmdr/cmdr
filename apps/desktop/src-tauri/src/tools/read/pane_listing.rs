@@ -159,6 +159,7 @@ pub async fn execute_list_pane_files<R: Runtime>(app: &AppHandle<R>, ctx: &ToolC
         "right" => store.get_right(),
         _ => return Err(ToolError::internal("The focused pane isn't available yet")),
     };
+    ctx.refuse_if_the_pane_moved(&state.path, &[])?;
     let volume_id = state
         .volume_id
         .as_deref()

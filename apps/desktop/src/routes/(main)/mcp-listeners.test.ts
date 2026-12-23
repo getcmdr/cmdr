@@ -1132,6 +1132,12 @@ describe('parseToolOpenGate', () => {
     expect(parseToolOpenGate({ gate: { expectedPath: '/a' } })).toEqual({ expectedPath: '/a' })
   })
 
+  it('one entry, for an agent working under a grant, and none when it is unreadable', () => {
+    const gate = { mayLaunch: false, onlyPath: '/a' }
+    expect(parseToolOpenGate({ gate })).toEqual(gate)
+    expect(parseToolOpenGate({ gate: { ...gate, onlyPath: null } })).toEqual({ mayLaunch: false, onlyPath: '' })
+  })
+
   it('anything else launches nothing, since it is no yes', () => {
     expect(parseToolOpenGate({ gate: { mayLaunch: false } })).toEqual({ mayLaunch: false })
     expect(parseToolOpenGate({ gate: {} })).toEqual({ mayLaunch: false })

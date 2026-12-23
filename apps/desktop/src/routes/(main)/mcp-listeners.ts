@@ -54,6 +54,7 @@ import {
   type PaneRest,
 } from './mcp-nav-landing'
 import { listenForFindResults } from './mcp-find-results'
+import { listenForPanesNow } from './mcp-panes-now'
 import { listenForOpenUnderCursor } from './mcp-open-under-cursor'
 import { mirrorUnchecked } from '#lib/file-explorer/pane/mcp/pane-flush.js'
 
@@ -598,6 +599,7 @@ export async function setupMcpListeners(ctx: McpListenerContext): Promise<void> 
   })
 
   await listenForFindResults(ctx)
+  await listenForPanesNow(ctx)
 
   await listenTauri('mcp-scroll-to', (event) => {
     answerCursorMove(event, cursorScrollToCommand)

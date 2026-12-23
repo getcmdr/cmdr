@@ -7,10 +7,12 @@ use std::path::PathBuf;
 use cmdr_agent_tools::place::VolumeKind;
 use cmdr_grants::{BroadPlaces, GrantPlaces, HomeRow, LentFolder};
 use serde_json::json;
+use tauri::Manager;
 
 use super::*;
 use crate::tools::ask::ToolAskResponse;
 use crate::tools::grant_rig::{Given, Rig, rig, rig_with, token};
+use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::{PaneFileEntry, TabHistory};
 
 fn journaled(rig: &Rig) -> i64 {
@@ -319,7 +321,7 @@ async fn a_dot_dot_past_the_edge_is_refused_and_nobody_is_asked() {
 
 // ── Panes ───────────────────────────────────────────────────────────────────
 
-fn row(path: &str) -> PaneFileEntry {
+pub(super) fn row(path: &str) -> PaneFileEntry {
     PaneFileEntry {
         name: leaf_of(path).to_string(),
         path: path.to_string(),
@@ -327,7 +329,7 @@ fn row(path: &str) -> PaneFileEntry {
     }
 }
 
-fn tab(id: &str, path: &str, active: bool) -> TabInfo {
+pub(super) fn tab(id: &str, path: &str, active: bool) -> TabInfo {
     TabInfo {
         id: id.into(),
         path: path.into(),
@@ -344,7 +346,7 @@ fn tab(id: &str, path: &str, active: bool) -> TabInfo {
 }
 
 /// Both panes in Work, the left one focused.
-fn stand(rig: &Rig, change: impl FnOnce(&mut PaneState, &mut PaneState)) {
+pub(super) fn stand(rig: &Rig, change: impl FnOnce(&mut PaneState, &mut PaneState)) {
     let work = rig.text("Work");
     let pane = PaneState {
         path: work.clone(),
@@ -361,20 +363,35 @@ fn stand(rig: &Rig, change: impl FnOnce(&mut PaneState, &mut PaneState)) {
 }
 
 async fn inside(rig: &Rig, tool: &str, params: Value) -> Option<bool> {
-    pane_inside(rig.app.handle(), &rig.ctx(), tool, &params).await
+    pane_facts(rig, tool, params).await.pane_inside
+}
+
+/// What the dispatch would ask `admit` about this call.
+pub(super) async fn pane_facts(rig: &Rig, tool: &str, params: Value) -> CallFacts {
+    use crate::tools::table::{tool_access, tool_reach};
+    let mut facts = CallFacts {
+        access: tool_access(tool).expect("in the table"),
+        reach: tool_reach(tool).expect("in the table"),
+        pane_inside: None,
+        write: None,
+    };
+    judge_the_pane(rig.app.handle(), &rig.ctx(), tool, &params, &mut facts)
+        .await
+        .expect("judged");
+    facts
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_pane_tool_needs_its_pane_inside_and_a_window_that_says_where_it_is() {
     let rig = rig("pane", Given::home(&[]));
-    let scroll = json!({ "pane": "left", "index": 0 });
+    let scroll = json!({ "pane": "left", "index": 0, "rowRevision": 7 });
     let unknown = rig.refusal("scroll_to", scroll.clone()).await;
     assert_eq!(token(&unknown), "paneUnknown", "the window hasn't said yet");
     stand(&rig, |_, _| {});
     rig.call("scroll_to", scroll.clone()).await.expect("inside");
     stand(&rig, |left, _| left.path = rig.text("Documents"));
     assert_eq!(token(&rig.refusal("scroll_to", scroll).await), "paneOutsideGrant");
-    rig.call("scroll_to", json!({ "pane": "right", "index": 0 }))
+    rig.call("scroll_to", json!({ "pane": "right", "index": 0, "rowRevision": 7 }))
         .await
         .expect("the other pane is inside");
 }

@@ -1,8 +1,8 @@
 //! What the dispatch does for a caller working under a grant, between `admit` and the handler: the
 //! facts `admit` asks for, and the door every place in the call passes (`agent_path/scoped.rs`).
 //!
-//! - **[`pane_inside`]**: whether a pane tool would act, land, or write only inside the grant, judged
-//!   before it moves anything.
+//! - **[`judge_the_pane`]**: whether a pane tool would act, land, or write only inside the grant, judged by
+//!   where the window is now (`granted/window.rs`), before it moves anything.
 //! - **[`clear`]**: the call with every place judged. A create or a tag is judged first
 //!   (`Verdict::PlanFirst`) and then runs, asks a person, or refuses, by `admit`'s own answer.
 //!
@@ -14,20 +14,23 @@ use cmdr_agent_tools::write::{LightWrite, plan_light_write};
 use cmdr_agent_tools::{Host, WalkedPlaces};
 use cmdr_fs::app_path::PathArithmetic;
 use cmdr_grants::Containment;
-use serde_json::Value;
-use tauri::{AppHandle, Manager, Runtime};
+use serde_json::{Value, json};
+use tauri::{AppHandle, Runtime};
 
 use super::agent_path::scoped::{Found, Judged, Passed, ScopedDoor, Writes, outside_grant};
 use super::ask::{
     AskFacts, AskPlan, LightWriteAction, PathWriteItem, PathWriteUndo, changed_while_asking, fact_text, gate,
 };
 use super::ask_plans::{NAMES_SHOWN, folder_of, is_dry_run, leaf_of};
-use super::policy::{CallFacts, Refusal, Reversibility, ToolCtx, Verdict, WriteJudgement, admit};
+use super::policy::{CallFacts, HeldPane, Refusal, Reversibility, ToolCtx, Verdict, WriteJudgement, admit};
 use super::registry::{Access, Reach};
 use super::sensitive::kind_token;
 use super::{ToolError, agent_path, hosted};
-use crate::ui_state::PaneStateStore;
 use crate::ui_state::pane_state::{PaneState, TabInfo};
+use window::Panes;
+pub(super) use window::pane_turn;
+
+mod window;
 
 /// A call whose places all passed, and what's left to do with it.
 pub(super) struct Cleared {
@@ -62,7 +65,8 @@ pub(super) async fn clear<R: Runtime>(
     let host = hosted::host(app);
     if verdict != Verdict::PlanFirst {
         let door = ScopedDoor::open(scope, &host).await?;
-        let params = with_the_cursors_file(app, name, params)?;
+        let params = with_the_cursors_file(app, name, params).await?;
+        let params = with_the_judged_volume(&door, name, params);
         let passed = door.pass(name, &params, Writes::Refuse).await?;
         return Ok(Cleared {
             walked: passed.walked(),
@@ -336,7 +340,7 @@ impl JudgedLight {
 
 /// `dialog open file-viewer` with no `path` shows the file under the cursor: named here, so the door
 /// judges it like one the agent named. Any other call as it is.
-fn with_the_cursors_file<R: Runtime>(app: &AppHandle<R>, name: &str, params: &Value) -> Result<Value, ToolError> {
+async fn with_the_cursors_file<R: Runtime>(app: &AppHandle<R>, name: &str, params: &Value) -> Result<Value, ToolError> {
     let text = |key: &str| params.get(key).and_then(Value::as_str);
     let mut params_out = params.clone();
     if name == "dialog"
@@ -345,35 +349,55 @@ fn with_the_cursors_file<R: Runtime>(app: &AppHandle<R>, name: &str, params: &Va
         && text("path").is_none_or(str::is_empty)
     {
         let unknown = || Refusal::PaneUnknown.into_error(name);
-        let store = app.try_state::<PaneStateStore>().ok_or_else(unknown)?;
-        let (_, pane) = target(&store, None).ok_or_else(unknown)?;
-        params_out["path"] = cursor_place(&pane).ok_or_else(unknown)?.into();
+        let panes = Panes::now(app).await.ok_or_else(unknown)?;
+        let (_, pane) = panes.target(None).ok_or_else(unknown)?;
+        params_out["path"] = cursor_place(pane).ok_or_else(unknown)?.into();
     }
     Ok(params_out)
 }
 
-/// Whether everything a pane tool would act on, land in, or write to is inside the grant. `None` when a
-/// fact is missing (no window yet, a cursor out of the loaded rows, a place that didn't answer), which
-/// refuses too. One place outside decides, whatever else is unknown.
-pub(super) async fn pane_inside<R: Runtime>(
+/// `select_volume` with the volume that was judged, by its id alone: the window looks a name up among its
+/// favorites too, and an empty id beside a name is an unknown volume to the handler, whose answer lists
+/// every one there is.
+fn with_the_judged_volume(door: &ScopedDoor<'_>, name: &str, params: Value) -> Value {
+    let text = |key: &str| params.get(key).and_then(Value::as_str).filter(|text| !text.is_empty());
+    match door.volume(text("volumeId"), text("name")) {
+        Some(volume) if name == "select_volume" => json!({ "pane": params["pane"], "volumeId": volume.id }),
+        _ => params,
+    }
+}
+
+/// Fills in what `admit` asks about a pane tool: whether everything it would act on, land in, or write to
+/// is inside the grant, and what undo can do for one that writes with nobody asked. `None` for the first
+/// when a fact is missing (no window, a cursor out of the loaded rows, a place that didn't answer), which
+/// refuses too. One place outside decides, whatever else is unknown. Answers what the judgement was about,
+/// for the handler to hold the window to.
+///
+/// # Errors
+///
+/// What a write in the pane would refuse anyway (a name that isn't one name).
+pub(super) async fn judge_the_pane<R: Runtime>(
     app: &AppHandle<R>,
     ctx: &ToolCtx,
     name: &str,
     params: &Value,
-) -> Option<bool> {
-    let scope = ctx.scope()?;
+    facts: &mut CallFacts,
+) -> Result<Option<HeldPane>, ToolError> {
+    let Some(scope) = ctx.scope() else { return Ok(None) };
     let host = hosted::host(app);
-    let door = ScopedDoor::open(scope, &host).await.ok()?;
-    let store = app.try_state::<PaneStateStore>()?;
-    let places = pane_places(&store, name, params)?;
+    let Ok(door) = ScopedDoor::open(scope, &host).await else {
+        return Ok(None);
+    };
+    let Some(panes) = Panes::now(app).await else {
+        return Ok(None);
+    };
+    let Some((places, held)) = pane_places(&panes, name, params) else {
+        return Ok(None);
+    };
     let mut known = Some(true);
     for place in places {
         let inside = match place {
             Touched::Place(path) => door.holds(&path).await,
-            Touched::Entry { folder, name } => match door.holds(&folder).await {
-                Some(true) => Some(matches!(door.entry(&folder, &name), Some(Containment::Inside(_)))),
-                other => other,
-            },
             // A volume's folder is the last one used there, which only the window knows: so all of it has
             // to be inside. One nobody has reads like one the grant leaves out.
             Touched::Volume { id, name } => match door.volume(id.as_deref(), name.as_deref()) {
@@ -384,22 +408,65 @@ pub(super) async fn pane_inside<R: Runtime>(
         };
         match inside {
             Some(true) => {}
-            Some(false) => return Some(false),
+            Some(false) => {
+                facts.pane_inside = Some(false);
+                return Ok(None);
+            }
             None => known = None,
         }
     }
-    known
+    if known == Some(true)
+        && let Some((tool, write, params)) = pane_write(name, params, &held)
+    {
+        // The same judgement the path tools get, over the folder and the entries the pane stands for.
+        let judged = LightCall {
+            door: &door,
+            host: &host,
+            name: tool,
+            params: &params,
+            write,
+        }
+        .judge()
+        .await?
+        .judgement;
+        if judged.outside || judged.never.is_some() {
+            known = Some(false);
+        } else {
+            facts.write = Some(judged);
+        }
+    }
+    facts.pane_inside = known;
+    Ok(Some(held))
+}
+
+/// The path tool's call a pane tool's own write amounts to: a create with a name, or a tag. `None` for a
+/// tool that writes nothing by itself (a create with no name opens a dialog for a person).
+fn pane_write(name: &str, params: &Value, held: &HeldPane) -> Option<(&'static str, LightWrite, Value)> {
+    let create = || {
+        let name = params.get("name").and_then(Value::as_str)?;
+        Some(json!({ "parent": held.folder(), "name": name }))
+    };
+    match name {
+        "mkdir" => Some(("create_folder", LightWrite::CreateFolder, create()?)),
+        "mkfile" => Some(("create_file", LightWrite::CreateFile, create()?)),
+        "tag" if !held.items().is_empty() => {
+            let folder = held.folder().trim_end_matches('/');
+            let paths: Vec<String> = held.items().iter().map(|item| format!("{folder}/{item}")).collect();
+            // What the change is says nothing about where it lands or whether undo reverses it.
+            Some((
+                "tag_items",
+                LightWrite::Tag,
+                json!({ "paths": paths, "action": "clear" }),
+            ))
+        }
+        _ => None,
+    }
 }
 
 /// One place a pane tool touches.
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Touched {
     Place(String),
-    /// An entry in a pane's folder, itself: made, or tagged.
-    Entry {
-        folder: String,
-        name: String,
-    },
     Volume {
         id: Option<String>,
         name: Option<String>,
@@ -408,32 +475,19 @@ enum Touched {
     Unknown,
 }
 
-/// The pane a tool names, else the focused one, and its id. `None` before the window has said where it
-/// stands.
-fn target(store: &PaneStateStore, pane: Option<&str>) -> Option<(&'static str, PaneState)> {
-    let focused = store.get_focused_pane();
-    let (id, state) = match pane.unwrap_or(&focused) {
-        "left" => ("left", store.get_left()),
-        "right" => ("right", store.get_right()),
-        _ => return None,
-    };
-    (!state.path.is_empty()).then_some((id, state))
-}
-
-/// Every place `name` would touch, read from the window's own mirror: nothing is looked at on disk.
-fn pane_places(store: &PaneStateStore, name: &str, params: &Value) -> Option<Vec<Touched>> {
+/// Every place `name` would touch, read from what the window said: nothing is looked at on disk. And the
+/// pane it acts on, with the entries it acts on there by name.
+fn pane_places(panes: &Panes, name: &str, params: &Value) -> Option<(Vec<Touched>, HeldPane)> {
     let text = |key: &str| params.get(key).and_then(Value::as_str).filter(|text| !text.is_empty());
-    let (id, pane) = target(store, text("pane"))?;
-    let here = || Touched::Place(pane.path.clone());
+    let (id, pane) = panes.target(text("pane"))?;
     let other = || {
         let other = if id == "left" { "right" } else { "left" };
-        target(store, Some(other)).map_or(Touched::Unknown, |(_, state)| Touched::Place(state.path))
+        panes
+            .target(Some(other))
+            .map_or(Touched::Unknown, |(_, state)| Touched::Place(state.path.clone()))
     };
-    let entry = |name: &str| Touched::Entry {
-        folder: pane.path.clone(),
-        name: name.to_string(),
-    };
-    let mut places = vec![here()];
+    let mut places = vec![Touched::Place(pane.path.clone())];
+    let mut items = Vec::new();
     match name {
         // Their dialog writes into the other pane's folder, and what it reports afterwards names it.
         "copy" | "move" | "compress" => places.push(other()),
@@ -450,7 +504,13 @@ fn pane_places(store: &PaneStateStore, name: &str, params: &Value) -> Option<Vec
                 (Some(history), _) => places.extend(history.forward.map(Touched::Place)),
             }
         }
-        "open_under_cursor" => places.push(cursor_place(&pane).map_or(Touched::Unknown, Touched::Place)),
+        "open_under_cursor" => match cursor_place(pane) {
+            Some(place) => {
+                items.push(place.clone());
+                places.push(Touched::Place(place));
+            }
+            None => places.push(Touched::Unknown),
+        },
         "tab" => places.extend(tab_lands_in(&pane.tabs, text("action")?, text("tabId"), || {
             (text("toPane").is_some_and(|to| to != id)).then(other)
         })),
@@ -463,12 +523,14 @@ fn pane_places(store: &PaneStateStore, name: &str, params: &Value) -> Option<Vec
                 .and_then(|dir| crate::app_text::of_native(&dir))
                 .map_or(Touched::Unknown, Touched::Place),
         ),
-        "mkdir" | "mkfile" => places.extend(text("name").map(entry)),
         // It writes with nobody asked, on the entries themselves.
-        "tag" => places.extend(tagged(&pane, params, entry)),
+        "tag" => match tagged(pane, params) {
+            Some(names) => items = names,
+            None => places.push(Touched::Unknown),
+        },
         _ => {}
     }
-    Some(places)
+    Some((places, HeldPane::new(pane.path.clone(), items)))
 }
 
 /// The folder above, by its text. `None` at a root, where there's nowhere to go.
@@ -516,25 +578,21 @@ fn tab_lands_in(
     }
 }
 
-/// The entries `tag` writes on: the names it was given, else the selection, else the cursor's. A rename
-/// goes through a whole folder, `spotlight` through the whole disk and a person's yes.
-fn tagged(pane: &PaneState, params: &Value, entry: impl Fn(&str) -> Touched) -> Vec<Touched> {
+/// The names of the entries `tag` writes on: the ones it was given, else the selection's, else the
+/// cursor's. A rename goes through a whole folder (`None`: nobody knows where), or with `spotlight`
+/// through the whole disk and a person's yes.
+fn tagged(pane: &PaneState, params: &Value) -> Option<Vec<String>> {
     if params.get("action").and_then(Value::as_str) == Some("rename") {
-        return match params.get("scope").and_then(Value::as_str) {
-            Some("spotlight") => Vec::new(),
-            _ => vec![Touched::Unknown],
-        };
+        return (params.get("scope").and_then(Value::as_str) == Some("spotlight")).then(Vec::new);
     }
     if let Some(names) = params.get("names").and_then(Value::as_array) {
-        return names.iter().filter_map(Value::as_str).map(entry).collect();
+        return Some(names.iter().filter_map(Value::as_str).map(str::to_string).collect());
     }
     if pane.selection.is_empty() {
-        return vec![cursor_place(pane).map_or(Touched::Unknown, |place| entry(leaf_of(&place)))];
+        return cursor_place(pane).map(|place| vec![leaf_of(&place).to_string()]);
     }
-    match pane.selected_window_rows() {
-        Some(rows) => rows.into_iter().map(|row| entry(leaf_of(&row.path))).collect(),
-        None => vec![Touched::Unknown],
-    }
+    let rows = pane.selected_window_rows()?;
+    Some(rows.into_iter().map(|row| leaf_of(&row.path).to_string()).collect())
 }
 
 /// Whether `admit` will ask where the pane is: the other rules refuse before it matters.

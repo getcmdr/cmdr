@@ -460,6 +460,10 @@ fn parse_open_response(payload: &str, expected_id: &str) -> Option<Result<OpenAc
 fn open_gate_payload(ctx: &ToolCtx) -> Value {
     match &ctx.asked {
         Some(AskFacts::OpenFile { path, .. }) => json!({ "gate": { "expectedPath": path } }),
+        // Under a grant, only the entry that was judged: the cursor can have moved onto one that leads outside.
+        _ if ctx.held().is_some() => {
+            json!({ "gate": { "mayLaunch": false, "onlyPath": ctx.held().and_then(|held| held.items().first()) } })
+        }
         _ if ctx.caller().guarded() => json!({ "gate": { "mayLaunch": false } }),
         _ => json!({}),
     }
@@ -692,6 +696,23 @@ mod open_gate_tests {
         assert_eq!(
             open_gate_payload(&ctx(GUARDED, None)),
             json!({ "gate": { "mayLaunch": false } })
+        );
+    }
+
+    #[test]
+    fn an_agent_under_a_grant_opens_only_the_entry_it_was_judged_by() {
+        use crate::tools::policy::HeldPane;
+        let held = |items: &[&str]| {
+            let items = items.iter().map(ToString::to_string).collect();
+            ctx(GUARDED, None).holding(Some(HeldPane::new("/a".into(), items)))
+        };
+        assert_eq!(
+            open_gate_payload(&held(&["/a/b"])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": "/a/b" } })
+        );
+        assert_eq!(
+            open_gate_payload(&held(&[])),
+            json!({ "gate": { "mayLaunch": false, "onlyPath": null } })
         );
     }
 

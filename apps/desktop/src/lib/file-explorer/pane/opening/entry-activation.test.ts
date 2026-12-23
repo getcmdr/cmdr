@@ -694,6 +694,17 @@ describe('what a tool has to ask about', () => {
       expect(deps.loadDirectory).toHaveBeenCalled()
     })
 
+    it('for one entry, opens that one and nothing the cursor moved to', async () => {
+      const { deps, activation } = activate()
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: '/dir/other' })).toBe(
+        'changedWhileAsking',
+      )
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: '' })).toBe('changedWhileAsking')
+      expect(deps.loadDirectory).not.toHaveBeenCalled()
+      expect(await activation.openForTool(folder, { mayLaunch: false, onlyPath: folder.path })).toBe('opened')
+      expect(deps.loadDirectory).toHaveBeenCalledOnce()
+    })
+
     it('with nobody asked, a cursor that moved onto a file launches nothing', async () => {
       const { activation } = activate()
       expect(await activation.openForTool(file, { mayLaunch: false })).toBe('changedWhileAsking')
