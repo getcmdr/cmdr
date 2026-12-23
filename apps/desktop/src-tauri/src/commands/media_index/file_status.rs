@@ -9,6 +9,7 @@ use std::sync::Arc;
 
 use tauri::{AppHandle, Manager};
 
+use cmdr_fs::cloud_files::{BytesPlace, DeviceFiles, SystemFiles};
 use cmdr_index::media_index::coverage;
 use cmdr_index::media_index::gate;
 use cmdr_index::media_index::network::config as network_config;
@@ -38,6 +39,10 @@ pub enum FileIndexState {
     /// so a file whose row was transiently GC'd during a re-enriching pass (a move/rename)
     /// reads "indexing now" rather than a false "never indexed."
     Indexing,
+    /// An indexable image the coverage gate would enrich, but whose bytes are only in the
+    /// cloud. The index leaves it out rather than download it, and picks it up once its bytes
+    /// are on the disk.
+    OnlineOnly,
     /// An indexable image the coverage gate would NOT enrich: out of scope, below the
     /// importance threshold, or under an excluded folder.
     Excluded,
@@ -154,6 +159,13 @@ fn classify_file_statuses(
     let scores = coverage_scores(data_dir, volume_id, scope, threshold);
     let config = network_config::snapshot();
 
+    // Metadata only, and asked only for the few images whose answer it changes. "Couldn't tell"
+    // is no cloud.
+    let is_online_only = |path: &str| {
+        crate::app_text::native_plain(path)
+            .is_some_and(|native| SystemFiles.place_of(&native) == BytesPlace::OnlineOnly)
+    };
+
     classify_all(
         &paths,
         &qualifying,
@@ -163,6 +175,7 @@ fn classify_file_statuses(
         &config,
         volume_id,
         is_enriching,
+        &is_online_only,
     )
 }
 
@@ -182,6 +195,7 @@ pub(super) fn classify_all(
     config: &network_config::NetworkEnrichConfig,
     volume_id: &str,
     is_enriching: bool,
+    is_online_only: &dyn Fn(&str) -> bool,
 ) -> Vec<FileIndexStatus> {
     paths
         .iter()
@@ -196,6 +210,7 @@ pub(super) fn classify_all(
                 config,
                 volume_id,
                 is_enriching,
+                is_online_only,
             ),
         })
         .collect()
@@ -204,8 +219,12 @@ pub(super) fn classify_all(
 /// Classify ONE path. Priority: a non-qualifying entry is `notApplicable`; otherwise a
 /// stored row decides `failed`/`stale`/`indexed` (an indexed image reads as such even if
 /// the current setting no longer covers it — forward-only); with no row, the coverage
-/// gate splits a covered image into `indexing` (a pass is running now) vs `pending` (none
-/// is), and an uncovered one into `excluded`.
+/// gate splits a covered image into `onlineOnly` (its bytes are in the cloud), `indexing` (a
+/// pass is running now), or `pending` (none is), and an uncovered one is `excluded`.
+///
+/// An indexed photo that's freed keeps its entry, so it stays `indexed`: freeing one can move
+/// its date, never its size, and no pass re-reads it while it's in the cloud. Only another size
+/// says the picture itself changed.
 #[allow(
     clippy::too_many_arguments,
     reason = "the classification inputs are all distinct and resolved once"
@@ -219,6 +238,7 @@ pub(super) fn classify_one(
     config: &network_config::NetworkEnrichConfig,
     volume_id: &str,
     is_enriching: bool,
+    is_online_only: &dyn Fn(&str) -> bool,
 ) -> FileIndexState {
     use cmdr_index::media_index::store::{EnrichmentState, needs_enrichment};
 
@@ -234,7 +254,9 @@ pub(super) fn classify_one(
                 // The engine stamp defaults to the row's own when the scheduler is
                 // unavailable, so a `None` stamp flags only `(mtime, size)` changes.
                 let engine = stamp.unwrap_or(&row.engine_version);
-                if needs_enrichment(Some(row), entry.mtime, entry.size, engine) {
+                if needs_enrichment(Some(row), entry.mtime, entry.size, engine)
+                    && !(row.size == entry.size && is_online_only(path))
+                {
                     FileIndexState::Stale
                 } else {
                     FileIndexState::Indexed
@@ -246,6 +268,8 @@ pub(super) fn classify_one(
             let covered = !config.is_excluded(path) && scheduler::local_should_enrich(path, scores, config, volume_id);
             if !covered {
                 FileIndexState::Excluded
+            } else if is_online_only(path) {
+                FileIndexState::OnlineOnly
             } else if is_enriching {
                 // A pass is running for the volume, so this covered-but-unrowed image is
                 // being worked on now (or its row was transiently GC'd mid-reenrich by a
@@ -270,6 +294,9 @@ pub struct FolderCoverage {
     pub eligible: u64,
     /// Of those, how many have a stored `done`/`failed` row (both count as accounted).
     pub accounted: u64,
+    /// Of the rest, how many are only in the cloud, so the index leaves them out. `None` until
+    /// a pass has asked: unknown, not zero.
+    pub online_only: Option<u64>,
 }
 
 /// The eligible + accounted subtree counts for each folder in `folder_paths` (in request
@@ -292,6 +319,7 @@ pub async fn media_index_folder_coverage(
                 path,
                 eligible: 0,
                 accounted: 0,
+                online_only: None,
             })
             .collect());
     }
@@ -308,6 +336,7 @@ pub async fn media_index_folder_coverage(
                     path,
                     eligible: c.eligible,
                     accounted: c.accounted,
+                    online_only: c.online_only,
                 })
                 .collect::<Vec<_>>()
         })

@@ -87,6 +87,7 @@ function volumeState(over: Record<string, unknown>): StubbedAnswer {
       waitingForImportance: false,
       coveredQualifyingCount: null,
       keptCount: null,
+      onlineOnlyCount: null,
       ...over,
     },
   }
@@ -151,8 +152,8 @@ function panelStates(chosenFolders: string[]): PanelState[] {
         media_index_reclaim_preview: NO_RECLAIM,
         media_index_folder_coverage: {
           ok: [
-            { path: wholeFolder, eligible: 1_240, accounted: 1_240 },
-            { path: partFolder, eligible: 3_800, accounted: 2_150 },
+            { path: wholeFolder, eligible: 1_240, accounted: 1_240, onlineOnly: null },
+            { path: partFolder, eligible: 3_800, accounted: 2_150, onlineOnly: null },
           ],
         },
         // The network drive's index can't count its photos yet, so its line gives a plain count.
@@ -183,6 +184,7 @@ function panelStates(chosenFolders: string[]): PanelState[] {
           qualifyingCount: 40_000,
           coveredQualifyingCount: 18_450,
           keptCount: 0,
+          onlineOnlyCount: null,
         }),
       },
       ready: [
@@ -207,6 +209,7 @@ function panelStates(chosenFolders: string[]): PanelState[] {
           qualifyingCount: 0,
           coveredQualifyingCount: 5_000,
           keptCount: 150,
+          onlineOnlyCount: null,
         }),
       },
       ready: [

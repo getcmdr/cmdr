@@ -74,6 +74,11 @@ pub struct MediaIndexVolumeState {
     /// composes with the reclaim line as one narrative. `None` when importance is
     /// unscored or image indexing is off.
     pub kept_count: Option<u64>,
+    /// How many of the covered images have no entry because their bytes are only in the cloud:
+    /// the index leaves them out rather than download them. Not work that's left, so progress
+    /// counts them out, and ❌ never "all indexed" while there are any. `None` until a pass has
+    /// asked where the bytes are, and while image indexing is off.
+    pub online_only_count: Option<u64>,
 }
 
 /// Report the honest per-volume enrichment state for `volume_id`: the master toggle,
@@ -174,6 +179,7 @@ pub(crate) async fn volume_state<R: tauri::Runtime>(
         waiting_for_importance,
         covered_qualifying_count: coverage_counts.as_ref().and_then(|c| c.covered_qualifying),
         kept_count: coverage_counts.as_ref().map(|c| c.doomed_stored),
+        online_only_count: coverage_counts.as_ref().and_then(|c| c.covered_online_only),
     })
 }
 

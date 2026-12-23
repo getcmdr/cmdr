@@ -1671,6 +1671,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Finns bara på molnet, så den är inte indexerad",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Ändrad sedan indexeringen; indexeras om",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1690,6 +1694,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} av {totalText} {total, plural, one {bild indexerad} other {bilder indexerade}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} bild finns bara på molnet, så den är inte indexerad.} other {{countText} bilder finns bara på molnet, så de är inte indexerade.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} av {totalText} {total, plural, one {bild indexerad} other {bilder indexerade}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Bildsökningsstatus för den här enheten",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

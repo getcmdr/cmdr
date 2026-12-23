@@ -1676,6 +1676,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Só está na nuvem, então não está indexada",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Modificada desde a indexação; será indexada de novo",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1695,6 +1699,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{doneText} de {total, plural, one {{totalText} imagem indexada} many {{totalText} imagens indexadas} other {{totalText} imagens indexadas}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} foto só está na nuvem, então não está indexada.} many {{countText} fotos só estão na nuvem, então não estão indexadas.} other {{countText} fotos só estão na nuvem, então não estão indexadas.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} de {total, plural, one {{totalText} imagem indexada} many {{totalText} imagens indexadas} other {{totalText} imagens indexadas}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Status da busca de imagens deste disco",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

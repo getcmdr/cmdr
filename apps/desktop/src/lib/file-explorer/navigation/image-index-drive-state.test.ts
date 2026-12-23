@@ -15,6 +15,7 @@ function volumeState(overrides: Partial<MediaIndexVolumeState> = {}): MediaIndex
     waitingForImportance: false,
     coveredQualifyingCount: 100,
     keptCount: 0,
+    onlineOnlyCount: null,
     ...overrides,
   }
 }
@@ -81,6 +82,24 @@ describe('imageIndexDriveState', () => {
   })
 })
 
+describe('photos only in the cloud', () => {
+  it('leave the drive done once everything else is indexed: they are not work that is left', () => {
+    const vs = volumeState({ enrichedCount: 60, onlineOnlyCount: 40 })
+    expect(imageIndexDriveState({ enabled: true, volumeState: vs, enrichActivity: undefined })).toBe('done')
+    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 60, total: 100, onlineOnly: 40 })
+  })
+
+  it('do not hide the work that is left', () => {
+    const vs = volumeState({ enrichedCount: 50, onlineOnlyCount: 40 })
+    expect(imageIndexDriveState({ enabled: true, volumeState: vs, enrichActivity: undefined })).toBe('indexing')
+  })
+
+  it('never count as done, however many rows an earlier, broader setting left', () => {
+    const vs = volumeState({ enrichedCount: 500, onlineOnlyCount: 40 })
+    expect(imageIndexDriveCoverage(vs)?.done).toBe(60)
+  })
+})
+
 describe('imageIndexDriveCoverage', () => {
   it('returns null when there is no honest total', () => {
     expect(imageIndexDriveCoverage(volumeState({ qualifyingCount: null, coveredQualifyingCount: null }))).toBeNull()
@@ -88,11 +107,11 @@ describe('imageIndexDriveCoverage', () => {
 
   it('prefers the covered denominator and clamps done to total', () => {
     const vs = volumeState({ enrichedCount: 250, qualifyingCount: 300, coveredQualifyingCount: 120 })
-    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 120, total: 120 })
+    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 120, total: 120, onlineOnly: 0 })
   })
 
   it('reports the enriched numerator when below the total', () => {
     const vs = volumeState({ enrichedCount: 42, coveredQualifyingCount: 120 })
-    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 42, total: 120 })
+    expect(imageIndexDriveCoverage(vs)).toEqual({ done: 42, total: 120, onlineOnly: 0 })
   })
 })

@@ -22,7 +22,7 @@ import {
 import type { FileEntry } from '../types'
 import type { FileIndexState, FolderCoverage } from '#lib/tauri-commands/index.js'
 import type { MessageKey } from '#lib/intl/keys.gen.js'
-import type { TranslationParams } from '#lib/intl/messages.svelte.js'
+import { tString, type TranslationParams } from '#lib/intl/messages.svelte.js'
 
 // Mock dependencies
 vi.mock('#lib/tauri-commands/index.js', () => ({
@@ -710,6 +710,10 @@ describe('getImageIndexBadge', () => {
       icon: 'circle-dashed',
       tooltipKey: 'fileExplorer.imageIndex.file.pending',
     })
+    expect(getImageIndexBadge('onlineOnly')).toEqual({
+      icon: 'circle-dashed',
+      tooltipKey: 'fileExplorer.imageIndex.file.onlineOnly',
+    })
     expect(getImageIndexBadge('indexing')).toEqual({
       icon: 'hourglass',
       tooltipKey: 'fileExplorer.imageIndex.file.indexing',
@@ -737,7 +741,16 @@ describe('getImageIndexBadge', () => {
   })
 
   it('covers every FileIndexState (no unmapped case slips through)', () => {
-    const states: FileIndexState[] = ['indexed', 'stale', 'failed', 'pending', 'indexing', 'excluded', 'notApplicable']
+    const states: FileIndexState[] = [
+      'indexed',
+      'stale',
+      'failed',
+      'pending',
+      'indexing',
+      'onlineOnly',
+      'excluded',
+      'notApplicable',
+    ]
     for (const state of states) {
       // Must not throw and must return either a badge or null explicitly.
       const badge = getImageIndexBadge(state)
@@ -757,12 +770,12 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('renders no badge when nothing here is eligible (eligible === 0)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 0, accounted: 0 }
+    const cov: FolderCoverage = { path: '/a', eligible: 0, accounted: 0, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)).toBeNull()
   })
 
   it('all-indexed (accounted === eligible) → circle-check with the allIndexed tooltip', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 50 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 50, onlineOnly: null }
     const badge = getFolderCoverageBadge(cov, t)
     expect(badge?.icon).toBe('circle-check')
     expect(badge?.tooltip).toBe('t:fileExplorer.imageIndex.folder.allIndexed')
@@ -770,7 +783,7 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('some-pending (accounted < eligible) → circle-dot with the someIndexed tooltip', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 12 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 12, onlineOnly: null }
     const badge = getFolderCoverageBadge(cov, t)
     expect(badge?.icon).toBe('circle-dot')
     expect(badge?.tooltip).toBe('t:fileExplorer.imageIndex.folder.someIndexed')
@@ -781,13 +794,31 @@ describe('getFolderCoverageBadge', () => {
   })
 
   it('zero accounted with some eligible is still some-pending (0/N)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 0 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 0, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)?.icon).toBe('circle-dot')
   })
 
   it('treats accounted >= eligible as all-indexed (a stray over-count never reads pending)', () => {
-    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 60 }
+    const cov: FolderCoverage = { path: '/a', eligible: 50, accounted: 60, onlineOnly: null }
     expect(getFolderCoverageBadge(cov, t)?.icon).toBe('circle-check')
+  })
+
+  it('names the photos only in the cloud, and never reads as all-indexed beside them', () => {
+    // The two counts come from different caches, so even an over-count claims nothing.
+    for (const accounted of [12, 50]) {
+      const badge = getFolderCoverageBadge({ path: '/a', eligible: 50, accounted, onlineOnly: 38 }, tString)
+      expect(badge?.icon).toBe('circle-dot')
+      expect(badge?.tooltip).toBe(
+        `${String(accounted)} of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.`,
+      )
+    }
+  })
+
+  it('says nothing about the cloud with no such photo, or before the backend knows', () => {
+    for (const onlineOnly of [0, null]) {
+      const badge = getFolderCoverageBadge({ path: '/a', eligible: 50, accounted: 50, onlineOnly }, tString)
+      expect(badge?.tooltip).toBe('All 50 images indexed')
+    }
   })
 })
 

@@ -1670,6 +1670,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Хранится только в облаке, поэтому не проиндексировано",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Изменено после индексации; будет переиндексировано",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1689,6 +1693,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Проиндексировано {doneText} из {totalText} {total, plural, one {изображения} few {изображений} many {изображений} other {изображения}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} фотография хранится только в облаке, поэтому не проиндексирована.} few {{countText} фотографии хранятся только в облаке, поэтому не проиндексированы.} many {{countText} фотографий хранятся только в облаке, поэтому не проиндексированы.} other {{countText} фотографии хранятся только в облаке, поэтому не проиндексированы.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Проиндексировано {doneText} из {totalText} {total, plural, one {изображения} few {изображений} many {изображений} other {изображения}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Состояние поиска изображений на этом диске",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

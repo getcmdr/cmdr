@@ -1667,6 +1667,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "只存放在云端，所以没有建立索引",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "索引后有改动，将重新索引",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1686,6 +1690,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{totalText} {total, plural, other {张图像}}中已索引 {doneText} 张",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, other {{countText} 张照片只存放在云端，所以没有建立索引。}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{totalText} {total, plural, other {张图像}}中已索引 {doneText} 张。",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "此驱动器的图像搜索状态",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

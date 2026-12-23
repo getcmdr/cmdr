@@ -120,7 +120,9 @@ export async function initMediaEnrichState(): Promise<void> {
   // progress tick. Skip if a progress event already seeded the entry.
   try {
     const state = await mediaIndexVolumeState(ROOT_VOLUME_ID)
-    const total = state.coveredQualifyingCount ?? state.qualifyingCount ?? 0
+    // A pass leaves out photos that are only in the cloud, so its bar doesn't wait for them.
+    const covered = state.coveredQualifyingCount ?? state.qualifyingCount ?? 0
+    const total = Math.max(0, covered - (state.onlineOnlyCount ?? 0))
     if (state.enabled && state.indexing && total > 0 && !activity.has(ROOT_VOLUME_ID)) {
       activity.set(ROOT_VOLUME_ID, {
         volumeId: ROOT_VOLUME_ID,

@@ -1674,6 +1674,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Chỉ có trên đám mây nên chưa được lập chỉ mục",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Đã thay đổi kể từ khi lập chỉ mục; sẽ được lập chỉ mục lại",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1693,6 +1697,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Đã lập chỉ mục {doneText} trên {totalText} {total, plural, other {hình ảnh}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, other {{countText} ảnh chỉ có trên đám mây nên chưa được lập chỉ mục.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Đã lập chỉ mục {doneText} trên {totalText} {total, plural, other {hình ảnh}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Trạng thái tìm kiếm hình ảnh của ổ đĩa này",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

@@ -2622,6 +2622,11 @@
     "visibility": "tooltip",
     "screenshot": "pane-image-index-badges.png"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Only in the cloud, so it isn’t indexed",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "description": "Hover tooltip on the badge over a photo’s icon, in the place of “Waiting to be indexed”. The photo’s contents are on a cloud provider’s servers (iCloud Drive, Dropbox, OneDrive, Google Drive) and not on this computer, and Cmdr never downloads a photo to index it. Once the photo is on the disk, it gets indexed by itself. Not a failure.",
+    "visibility": "tooltip"
+  },
   "fileExplorer.imageIndex.file.stale": "Changed since indexing; will be re-indexed",
   "@fileExplorer.imageIndex.file.stale": {
     "description": "Hover tooltip on the badge over an image file’s icon. Means the file changed after it was indexed, so it’s scheduled to be indexed again.",
@@ -2661,6 +2666,26 @@
     },
     "visibility": "tooltip",
     "screenshot": "settings-image-indexing-chosen-folders.png"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} photo is only in the cloud, so it isn’t indexed.} other {{countText} photos are only in the cloud, so they aren’t indexed.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "description": "How many photos on a drive or in a folder image search left out, because their contents are on a cloud provider’s servers (iCloud Drive, Dropbox, OneDrive, Google Drive) and not on this computer. Cmdr never downloads a photo to index it. A calm fact, not a problem. A line of its own in Settings and Search, and the last sentence of the tooltips on a folder’s and a drive’s image-search badge.",
+    "placeholders": {
+      "countText": "preformatted count of the photos left out, e.g. \"1,204\"",
+      "count": "the same count as a raw number, for singular/plural selection only"
+    },
+    "visibility": "tooltip"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{doneText} of {totalText} {total, plural, one {image} other {images}} indexed.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "description": "The first sentence of the tooltip on a folder’s or a drive’s image-search badge, when some of its photos were left out. The sentence after it is fileExplorer.imageIndex.onlineOnly, e.g. \"12 of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.\" {doneText}/{totalText} are the preformatted counts; {done}/{total} are the raw numbers, used only for singular/plural selection.",
+    "placeholders": {
+      "doneText": "preformatted count of images already indexed, e.g. \"12\"",
+      "totalText": "preformatted count of all the images there, e.g. \"50\"",
+      "done": "the indexed count as a raw number, for selection only",
+      "total": "the full count as a raw number, for singular/plural selection"
+    },
+    "visibility": "tooltip"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Image search status for this drive",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

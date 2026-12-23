@@ -174,6 +174,7 @@ fn state(indexing: bool, enriched: u64, qualifying: Option<u64>) -> MediaIndexVo
         waiting_for_importance: false,
         covered_qualifying_count: None,
         kept_count: None,
+        online_only_count: None,
     }
 }
 

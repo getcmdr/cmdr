@@ -14039,6 +14039,12 @@ export type FileIndexState =
    */
   | 'indexing'
   /**
+   *  An indexable image the coverage gate would enrich, but whose bytes are only in the
+   *  cloud. The index leaves it out rather than download it, and picks it up once its bytes
+   *  are on the disk.
+   */
+  | 'onlineOnly'
+  /**
    *  An indexable image the coverage gate would NOT enrich: out of scope, below the
    *  importance threshold, or under an excluded folder.
    */
@@ -14162,6 +14168,11 @@ export type FolderCoverage = {
   eligible: number
   // Of those, how many have a stored `done`/`failed` row (both count as accounted).
   accounted: number
+  /**
+   *  Of the rest, how many are only in the cloud, so the index leaves them out. `None` until
+   *  a pass has asked: unknown, not zero.
+   */
+  onlineOnly: number | null
 }
 
 // A folder's contents at a glance.
@@ -18149,6 +18160,13 @@ export type MediaIndexVolumeState = {
    *  unscored or image indexing is off.
    */
   keptCount: number | null
+  /**
+   *  How many of the covered images have no entry because their bytes are only in the cloud:
+   *  the index leaves them out rather than download them. Not work that's left, so progress
+   *  counts them out, and ❌ never "all indexed" while there are any. `None` until a pass has
+   *  asked where the bytes are, and while image indexing is off.
+   */
+  onlineOnlyCount: number | null
 }
 
 export type MediaLoadStage =

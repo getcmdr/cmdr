@@ -341,6 +341,7 @@ export const appAnswers = {
     waitingForImportance: false,
     coveredQualifyingCount: null,
     keptCount: null,
+    onlineOnlyCount: null,
   }),
   // The demo draws its own bar (`menu-bar.svelte.ts`), the page's one, so the app's in-page bars
   // get no rows: they draw nothing, and their windows fire no bar keys.

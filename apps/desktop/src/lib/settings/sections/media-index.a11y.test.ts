@@ -126,6 +126,7 @@ function vstate(overrides: Partial<MediaIndexVolumeState> = {}): MediaIndexVolum
     // below opt into the threshold-aware split explicitly.
     coveredQualifyingCount: null,
     keptCount: null,
+    onlineOnlyCount: null,
     ...overrides,
   }
 }
@@ -336,6 +337,19 @@ describe('MediaIndexImportanceSlider', () => {
     await expectNoA11yViolations(target)
   })
 
+  it('names the photos only in the cloud, and never rounds the progress up to done (#2421)', async () => {
+    // 900 rows stored, but 200 of the 1,000 covered photos can't be among them.
+    stubs.volumeState.mockResolvedValue(
+      vstate({ enrichedCount: 900, keptCount: 0, coveredQualifyingCount: 1000, onlineOnlyCount: 200 }),
+    )
+    const target = await mountAndSettle()
+    expect(target.querySelector('.mi-progress-line')?.textContent).toBe('800 of 1,000 images in your covered folders')
+    expect(target.querySelector('.mi-cloud')?.textContent).toBe(
+      '200 photos are only in the cloud, so they aren’t indexed.',
+    )
+    await expectNoA11yViolations(target)
+  })
+
   it('hides the kept line when the fuller reclaim offer would show instead (one narrative)', async () => {
     // 50,000 kept of 100,000 stored ⇒ over the reclaim floor ⇒ the reclaim component owns
     // the narrative, so the quiet kept line stays hidden (never two sentences in tension).
@@ -388,6 +402,7 @@ describe('MediaIndexNetworkVolumes', () => {
       waitingForImportance: false,
       coveredQualifyingCount: null,
       keptCount: null,
+      onlineOnlyCount: null,
       ...overrides,
     }
   }

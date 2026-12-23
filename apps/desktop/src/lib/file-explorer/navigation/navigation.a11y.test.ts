@@ -265,6 +265,7 @@ describe('ImageIndexDriveBadge a11y', () => {
       waitingForImportance: false,
       coveredQualifyingCount: 50,
       keptCount: null,
+      onlineOnlyCount: null,
       ...overrides,
     }
   }
@@ -302,6 +303,25 @@ describe('ImageIndexDriveBadge a11y', () => {
     const target = await mountBadge(makeState({ enrichedCount: 50 }))
     expect(target.querySelector('.image-index-drive-badge-done')).not.toBeNull()
     await expectNoA11yViolations(target)
+  })
+
+  /** The dot's whole name, which its tooltip repeats. */
+  const nameOf = (target: HTMLElement) =>
+    target.querySelector('.image-index-drive-badge')?.getAttribute('aria-label') ?? ''
+
+  it('says how many photos are only in the cloud rather than claim all of them', async () => {
+    const target = await mountBadge(makeState({ enrichedCount: 12, onlineOnlyCount: 38 }))
+    expect(target.querySelector('.image-index-drive-badge-done')).not.toBeNull()
+    expect(nameOf(target)).toBe(
+      'Image search status for this drive: 12 of 50 images indexed. 38 photos are only in the cloud, so they aren’t indexed.',
+    )
+    await expectNoA11yViolations(target)
+  })
+
+  it('says so beside the work that is left too', async () => {
+    const target = await mountBadge(makeState({ enrichedCount: 12, onlineOnlyCount: 1 }))
+    expect(target.querySelector('.image-index-drive-badge-indexing')).not.toBeNull()
+    expect(nameOf(target)).toContain('still working. 1 photo is only in the cloud, so it isn’t indexed.')
   })
 
   it('renders nothing when the drive has no qualifying images', async () => {

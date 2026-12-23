@@ -1673,6 +1673,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Solo está en la nube, así que no está indexada",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Ha cambiado desde que se indexó; se volverá a indexar",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1692,6 +1696,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "{total, plural, one {{doneText} de {totalText} imagen indexada} many {{doneText} de {totalText} imágenes indexadas} other {{doneText} de {totalText} imágenes indexadas}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} foto solo está en la nube, así que no está indexada.} many {{countText} fotos solo están en la nube, así que no están indexadas.} other {{countText} fotos solo están en la nube, así que no están indexadas.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "{total, plural, one {{doneText} de {totalText} imagen indexada} many {{doneText} de {totalText} imágenes indexadas} other {{doneText} de {totalText} imágenes indexadas}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Estado de la búsqueda de imágenes de esta unidad",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

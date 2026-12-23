@@ -213,9 +213,10 @@ sections compose).
   counts and never builds them (a cold build is a whole-index walk), making `qualifyingCount === null` also mean "nobody
   has counted yet" on a fully-scanned drive; `covered.pending` is what proves a volume genuinely isn't ready. This
   section's own `mediaIndexCoveredCount` on mount is what warms a cold volume's counts, so the "counting…" gap is one
-  poll long. (The slider hosts the reclaim line.) Then the reclaim-space line + prune confirm, and the
-  per-network-volume opt-in list. Each owns its own state and IPC; the section only renders and gates them on the live
-  `mediaIndex.enabled` toggle.
+  poll long. Photos only in the cloud get a line of their own under the progress, which then never rounds up to done.
+  (The slider hosts the reclaim line.) Then the reclaim-space line + prune confirm, and the per-network-volume opt-in
+  list. Each owns its own state and IPC; the section only renders and gates them on the live `mediaIndex.enabled`
+  toggle.
 - **`NetworkSection.svelte`**: `File systems > SMB/Network shares`: three `SectionCard` card groups — Connection
   (`network.enabled` master switch + the inline Local Network access info block + `network.directSmbConnection`),
   Behavior (`network.showShareParentRow`, the default for `..` in a share's top folder), and Performance and timeouts

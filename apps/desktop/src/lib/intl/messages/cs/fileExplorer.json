@@ -1671,6 +1671,10 @@
   "@fileExplorer.imageIndex.file.indexing": {
     "sourceHash": "44501db"
   },
+  "fileExplorer.imageIndex.file.onlineOnly": "Jen v cloudu, takže není zaindexováno",
+  "@fileExplorer.imageIndex.file.onlineOnly": {
+    "sourceHash": "5c93176"
+  },
   "fileExplorer.imageIndex.file.stale": "Od indexování změněno, bude znovu zaindexováno",
   "@fileExplorer.imageIndex.file.stale": {
     "sourceHash": "1766bc3"
@@ -1690,6 +1694,14 @@
   "fileExplorer.imageIndex.folder.someIndexed": "Zaindexováno {doneText} z {totalText} {total, plural, one {obrázku} few {obrázků} many {obrázku} other {obrázků}}",
   "@fileExplorer.imageIndex.folder.someIndexed": {
     "sourceHash": "c7fd5ca"
+  },
+  "fileExplorer.imageIndex.onlineOnly": "{count, plural, one {{countText} fotka je jen v cloudu, takže není zaindexovaná.} few {{countText} fotky jsou jen v cloudu, takže nejsou zaindexované.} many {{countText} fotky je jen v cloudu, takže nejsou zaindexované.} other {{countText} fotek je jen v cloudu, takže nejsou zaindexované.}}",
+  "@fileExplorer.imageIndex.onlineOnly": {
+    "sourceHash": "65486a2"
+  },
+  "fileExplorer.imageIndex.someIndexed": "Zaindexováno {doneText} z {totalText} {total, plural, one {obrázku} few {obrázků} many {obrázku} other {obrázků}}.",
+  "@fileExplorer.imageIndex.someIndexed": {
+    "sourceHash": "54cb60d"
   },
   "fileExplorer.imageIndex.drive.ariaLabel": "Stav hledání obrázků na tomto disku",
   "@fileExplorer.imageIndex.drive.ariaLabel": {

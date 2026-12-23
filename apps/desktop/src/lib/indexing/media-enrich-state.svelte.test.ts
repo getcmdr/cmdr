@@ -38,6 +38,7 @@ function notIndexing(): MediaIndexVolumeState {
     waitingForImportance: false,
     coveredQualifyingCount: 0,
     keptCount: 0,
+    onlineOnlyCount: null,
   }
 }
 
@@ -163,6 +164,18 @@ describe('media-enrich-state listen-first-then-query seeding', () => {
     await initMediaEnrichState()
     expect(getVolumeEnrichActivity('root')).toMatchObject({ done: 1_200, total: 5_000, paused: null })
     expect(isAnyVolumeEnriching()).toBe(true)
+  })
+
+  it('seeds a total without the photos only in the cloud, which the pass leaves out', async () => {
+    volumeStateSnapshot = {
+      ...notIndexing(),
+      indexing: true,
+      enrichedCount: 1_200,
+      coveredQualifyingCount: 5_000,
+      onlineOnlyCount: 3_000,
+    }
+    await initMediaEnrichState()
+    expect(getVolumeEnrichActivity('root')).toMatchObject({ done: 1_200, total: 2_000 })
   })
 
   it('does not seed a row when nothing is enriching at mount', async () => {

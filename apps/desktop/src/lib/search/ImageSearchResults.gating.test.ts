@@ -86,6 +86,7 @@ function state(overrides: Partial<MediaIndexVolumeState> = {}): MediaIndexVolume
     waitingForImportance: false,
     coveredQualifyingCount: null,
     keptCount: null,
+    onlineOnlyCount: null,
     ...overrides,
   }
 }
@@ -253,6 +254,32 @@ describe('ImageSearchResults show-in-Search gating', () => {
 describe('ImageSearchResults photos that are only in the cloud (#2157)', () => {
   beforeEach(seedDefaults)
   afterEach(resetAfterTest)
+
+  const CLOUD_LINE = '1,204 photos are only in the cloud, so they aren’t indexed.'
+
+  it('says how many the index left out, beside the results it has (#2421)', async () => {
+    h.volumeState.mockResolvedValue(state({ enrichedCount: 6, qualifyingCount: 1_210, onlineOnlyCount: 1_204 }))
+    const target = mountGrid()
+    await settle()
+    expect(target.querySelectorAll('.ir-tile')).toHaveLength(1)
+    expect(target.querySelector('.ir-notice')?.textContent).toBe(CLOUD_LINE)
+  })
+
+  it('promises no indexing run when only cloud photos are left (#2421)', async () => {
+    h.searchOcr.mockResolvedValue([])
+    const onlyCloud = { enrichedCount: 0, qualifyingCount: 1_204, onlineOnlyCount: 1_204 }
+    h.volumeState.mockResolvedValue(state(onlyCloud))
+    const target = mountGrid()
+    await settle()
+    expect([...target.querySelectorAll('.ir-notice, .ir-empty')].map((line) => line.textContent)).toEqual([CLOUD_LINE])
+
+    // With others the indexing hasn't reached, both are true.
+    document.body.innerHTML = ''
+    h.volumeState.mockResolvedValue(state({ ...onlyCloud, qualifyingCount: 2_000 }))
+    const both = mountGrid()
+    await settle()
+    expect(both.querySelectorAll('.ir-notice')).toHaveLength(2)
+  })
 
   it('shows the cloud badge and loads nothing', async () => {
     h.thumbnailToken.mockResolvedValue({ type: 'onlineOnly' })
