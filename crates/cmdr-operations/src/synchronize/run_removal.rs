@@ -16,7 +16,7 @@ use super::super::super::target_binding::TargetExpectation;
 use super::super::super::transfer::volume::copy_would_land_nothing;
 use super::super::super::types::{SourceItemOutcome, WriteOperationError, WriteOperationPhase};
 use super::super::part_sink::PartSink;
-use super::{DeleteItem, Ending, Plan, Runner};
+use super::{CopyBatch, DeleteItem, Ending, Plan, Runner};
 
 impl Runner {
     /// The replacements that would land nothing, each with why the old entry stays:
@@ -28,18 +28,22 @@ impl Runner {
         let units: HashSet<&AppPathBuf> = plan.all_deletes().filter_map(|d| d.replacement.as_ref()).collect();
         let mut held = HashMap::new();
         for unit in units {
-            if let Some(why) = self.why_it_lands_nothing(plan, unit).await? {
+            if let Some(why) = self.why_it_lands_nothing(plan.all_batches(), unit).await? {
                 held.insert(unit.clone(), why);
             }
         }
         Ok(held)
     }
 
-    /// Why none of the copies into the place `unit` held would land anything, or
+    /// Why none of the copies among `batches` into the place `unit` held would land anything, or
     /// `None` at the first that would.
-    async fn why_it_lands_nothing(&self, plan: &Plan, unit: &AppPathBuf) -> Result<Option<SkipReason>, Ending> {
+    pub(super) async fn why_it_lands_nothing(
+        &self,
+        batches: impl Iterator<Item = &CopyBatch>,
+        unit: &AppPathBuf,
+    ) -> Result<Option<SkipReason>, Ending> {
         let mut why = SkipReason::Drift;
-        for batch in plan.all_batches() {
+        for batch in batches {
             let (source, dest) = (self.volume(batch.from), self.volume(batch.from.other()));
             for item in batch.items.iter().filter(|i| i.replacement.as_ref() == Some(unit)) {
                 if self.state.stop_or_park_async().await {
