@@ -96,17 +96,20 @@
         }),
     )
 
+    /** Names this strip in the shared tooltip, which every strip in the list listens to. */
+    const uid = $props.id()
+
     /**
      * HTML for the `…` pill's tooltip. Hidden pills render as clickable buttons; a
-     * delegated `mousedown` handler routes the click back to `onPick`.
+     * delegated `mousedown` handler routes the click back to `onPick`. Each button names its
+     * strip and its place in it, ❌ never the path: a same-named twin's holds a NUL, which HTML can't carry.
      */
     const collapsedTooltipHtml = $derived.by(() => {
         if (layout.collapsed.length === 0) return ''
         const items = layout.collapsed
-            .map((seg) => {
+            .map((seg, i) => {
                 const safeLabel = escapeHtml(seg.label)
-                const safePath = escapeHtml(seg.fullPath)
-                return `<button type="button" class="hidden-pill" data-path="${safePath}" tabindex="-1">${safeLabel}</button>`
+                return `<button type="button" class="hidden-pill" data-strip="${uid}" data-index="${String(i)}" tabindex="-1">${safeLabel}</button>`
             })
             .join('<span class="hidden-sep type-fine-print" aria-hidden="true">/</span>')
         return `<div class="hidden-pills">${items}</div>`
@@ -131,17 +134,18 @@
 
     /**
      * Delegated mousedown handler for the tooltip's hidden-pill buttons. The tooltip
-     * body lives in a singleton container appended to `<body>`; we route any click
-     * inside a `.hidden-pill` to `onPick(path)`.
+     * body lives in a singleton container appended to `<body>`; we route a click inside
+     * one of THIS strip's `.hidden-pill`s to `onPick`. ❗ Every row's strip hears the press, so
+     * without the check one click opened the folder once per row on screen.
      */
     function handleTooltipMouseDown(e: MouseEvent): void {
         const target = (e.target as HTMLElement | null)?.closest('.hidden-pill') as HTMLElement | null
-        if (!target) return
-        const p = target.dataset.path
-        if (!p) return
+        if (!target || target.dataset.strip !== uid) return
+        const hidden = layout.collapsed.at(Number(target.dataset.index))
+        if (!hidden) return
         e.preventDefault()
         e.stopPropagation()
-        onPick(p)
+        onPick(hidden.fullPath)
     }
 
     let resizeObserver: ResizeObserver | undefined

@@ -1,11 +1,15 @@
-import { describe, it, expect, vi } from 'vitest'
+import { afterEach, describe, it, expect, vi } from 'vitest'
 import { mount, tick, unmount } from 'svelte'
 import PathPills from './PathPills.svelte'
-import { scheduleStableWidthMeasure } from './path-pills-layout'
+import { computePathPillsLayout, scheduleStableWidthMeasure } from './path-pills-layout'
 
 vi.mock('./path-pills-layout', async (importOriginal) => {
   const actual = await importOriginal<typeof import('./path-pills-layout')>()
-  return { ...actual, scheduleStableWidthMeasure: vi.fn(actual.scheduleStableWidthMeasure) }
+  return {
+    ...actual,
+    computePathPillsLayout: vi.fn(actual.computePathPillsLayout),
+    scheduleStableWidthMeasure: vi.fn(actual.scheduleStableWidthMeasure),
+  }
 })
 
 const { volumes } = vi.hoisted(() => ({ volumes: [] as { name: string; path: string; category: string }[] }))
@@ -28,6 +32,11 @@ function pillTooltip(pill: HTMLElement): string | null {
 }
 
 describe('PathPills', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.mocked(computePathPillsLayout).mockReset()
+  })
+
   it('splits an absolute POSIX path into one pill per segment', async () => {
     const target = renderPills('/Users/test_user_10/code')
     await tick()
@@ -113,6 +122,30 @@ describe('PathPills', () => {
     pills[2]?.click()
     expect(onPick.mock.calls).toEqual([['/Users'], ['/Users/test_user_10'], ['/Users/test_user_10/code']])
     target.remove()
+  })
+
+  it('opens a folder hidden behind the "…" once, however many rows show, at its exact path', async () => {
+    // Every strip listens for a press in the one shared tooltip, so each row used to open the folder
+    // too. The NUL is a phone's same-named twin's pick (`display-path.ts`): HTML can't carry one.
+    const twin = 'mtp://0-5/65537/\u00004242/DCIM'
+    vi.mocked(computePathPillsLayout).mockImplementation((segments) => ({
+      leading: segments.slice(0, 1),
+      collapsed: segments.slice(1, -1),
+      trailing: segments.slice(-1),
+    }))
+    const onPick = vi.fn()
+    const targets = [`${twin}/Camera/a`, '/w/x/y/z', '/w/q/y/z'].map((path) => renderPills(path, onPick))
+    await tick()
+    vi.useFakeTimers()
+
+    targets[0].querySelector('.pill-ellipsis')?.dispatchEvent(new MouseEvent('mouseenter'))
+    vi.advanceTimersByTime(500)
+    const hidden = [...document.querySelectorAll<HTMLElement>('.cmdr-tooltip.visible .hidden-pill')]
+    expect(hidden.map((pill) => pill.textContent)).toEqual(['DCIM', 'Camera'])
+    hidden[0].dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+
+    expect(onPick).toHaveBeenCalledExactlyOnceWith(twin)
+    for (const target of targets) target.remove()
   })
 
   it('does not split on backslashes (macOS + Linux only)', async () => {
