@@ -116,8 +116,7 @@
       "outsideSeam": 2
     },
     "apps/desktop/src-tauri/src/file_system/tags.rs": {
-      "negated": 1,
-      "outsideSeam": 16
+      "outsideSeam": 14
     },
     "apps/desktop/src-tauri/src/file_system/volume/drive_release/mod.rs": {
       "outsideSeam": 3
