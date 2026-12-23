@@ -709,6 +709,7 @@ exactly as many bytes as it reads, so the crate's offsets stay the file's.
   nowhere to complain.
 - **A symlink, device, folder, or pipe has no data**, whatever its size field says (`has_no_data`): old writers left a
   size there, and at its word the member after it is gone.
+- **A size field of nothing but NULs is 0**: GNU tar writes its label's so. Any other the crate can't read is damage.
 - **GNU tar's label (`V`) is no file, and the rest of a file from another volume (`M`) is unreadable**
   (`Unreadable::Continued`): bsdtar extracts that rest as the file.
 - **The magic doesn't matter**: a pax header or a long name counts in a header without the `ustar` magic, and so does

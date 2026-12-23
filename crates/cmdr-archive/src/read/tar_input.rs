@@ -307,8 +307,12 @@ fn has_no_data(kind: tar::EntryType) -> bool {
     kind.is_symlink() || kind.is_character_special() || kind.is_block_special() || kind.is_dir() || kind.is_fifo()
 }
 
-/// The size field of `header`.
+/// The size field of `header`. One of nothing but NULs is 0, as `tar -x` has it: GNU
+/// tar writes a label's so (`tar -V`).
 fn data_size(header: &tar::Header) -> io::Result<u64> {
+    if header.as_old().size == [0; 12] {
+        return Ok(0);
+    }
     let size = header.entry_size()?;
     field_number(&header.as_old().size, size).ok_or_else(|| damaged(Malformed))
 }

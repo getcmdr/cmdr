@@ -342,3 +342,38 @@ fn a_volume_label_is_no_file() {
         .collect();
     assert_eq!(names, ["a"]);
 }
+
+/// GNU tar 1.35 fills a label's size field with NULs (`tar -V`), and both it and
+/// bsdtar 3.5.3 read that as 0 on a file and a link too (run on 2026-12-23).
+#[tokio::test]
+async fn a_size_field_of_nothing_but_nuls_is_zero() {
+    let blank = |mut member: Member| {
+        member.size_field = Some([0; 12]);
+        member
+    };
+    let tar = tar_of(&[
+        blank(member(b'V', "my backup", "", "")),
+        file("a", "contents"),
+        blank(file("empty", "")),
+        blank(link("l", "a")),
+        file("next", "next"),
+    ]);
+    for codec in CODECS {
+        let archive = open(codec, &tar);
+        for (path, contents) in [("a", "contents"), ("empty", ""), ("l", "contents"), ("next", "next")] {
+            assert_eq!(
+                archive.read(path).await.as_deref(),
+                Ok(contents.as_bytes()),
+                "{codec:?} {path}"
+            );
+        }
+        assert_eq!(archive.index.list("").expect("the root lists").len(), 4);
+    }
+    // One with a number behind the NUL is damage: the tools read different sizes.
+    let mut odd = file("a", "contents");
+    odd.size_field = Some(*b"\x0000000000010");
+    assert!(matches!(
+        parse(TarCodec::Plain, &tar_of(&[odd])),
+        Err(ArchiveError::Corrupt(_))
+    ));
+}
