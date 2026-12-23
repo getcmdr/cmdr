@@ -16,6 +16,7 @@ mod packed_sweep;
 #[cfg(not(target_family = "wasm"))]
 pub(crate) mod trash;
 pub(crate) mod trash_routing;
+mod volume_loops;
 mod volume_scan;
 mod volume_start;
 mod volume_walker;

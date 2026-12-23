@@ -231,3 +231,60 @@ async fn a_selected_link_its_pane_listing_shows_as_a_folder_is_removed_and_its_t
     assert!(drive.photos_intact());
     assert!(drive.link_gone());
 }
+
+/// A pane on a share the OS mounted deletes through its volume, whose rows call a link back up
+/// the folder it leads to. Walked, the delete went round it lap after lap and removed the
+/// folder's files through it, and `up` below leads to what nobody selected (seen on a QNAP
+/// share, macOS 27.2, 2026-12-23: 40 laps, then "done", with the link still there).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_hidden_link_back_up_refuses_the_delete_before_anything_is_removed() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+    for ids in [FolderIds::Kept, FolderIds::MadeUpPerPath] {
+        let drive = Drive::new("link_delete_hidden_loop");
+        std::fs::create_dir(drive.path("project/sub")).unwrap();
+        cmdr_fs::testing::symlink("../..", drive.path("project/sub/up")).unwrap();
+        let _hidden = hide_links_under(&drive.dir, ids);
+
+        let result = delete(
+            &TestOperations::new(),
+            crate::hidden_loop_tests::MountedShare::at(&drive.dir),
+            "link-hidden-loop",
+            &[drive.path("project/notes.txt"), drive.path("project")],
+            WriteOperationConfig::default(),
+        )
+        .await;
+
+        assert!(
+            matches!(&result, Err(super::super::types::WriteOperationError::SymlinkLoop { path }) if path.ends_with("project/sub/up")),
+            "{ids:?}: names the link, on the first lap: {result:?}"
+        );
+        assert!(
+            drive.path("project/notes.txt").exists(),
+            "{ids:?}: nothing goes, not even what was selected beside it"
+        );
+        assert!(drive.photos_intact(), "{ids:?}: nor anything beside the selection");
+    }
+}
+
+/// Real folders of one name nested in each other can share one id, and are no loop.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn real_folders_that_share_one_id_on_a_mounted_share_are_deleted() {
+    use cmdr_fs::testing::{FolderIds, hide_links_under};
+    let dir = TestDir::new("link_delete_one_id");
+    std::fs::create_dir_all(dir.join("data/data")).unwrap();
+    std::fs::write(dir.join("data/data/deep.txt"), b"deep").unwrap();
+    let _hidden = hide_links_under(&dir, FolderIds::Repeated);
+    let share = crate::hidden_loop_tests::MountedShare::at(&dir);
+
+    let result = delete(
+        &TestOperations::new(),
+        share,
+        "link-one-id",
+        &[dir.join("data")],
+        WriteOperationConfig::default(),
+    )
+    .await;
+
+    assert!(result.is_ok(), "{result:?}");
+    assert!(!dir.join("data").exists());
+}

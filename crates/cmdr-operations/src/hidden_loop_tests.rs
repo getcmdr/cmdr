@@ -22,6 +22,8 @@ use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::testing::{FolderIds, TestDir, hide_links_under, skip_without_symlinks, symlink};
 #[cfg(unix)]
 use cmdr_fs::volume::{ListingProgress, Volume, VolumeError};
+#[cfg(unix)]
+use tokio_util::sync::CancellationToken;
 
 /// share/beside/other.txt, and share/album/{a.txt, sub/b.txt, up -> .., link -> ../beside}
 pub(crate) fn share(name: &str) -> TestDir {
@@ -72,6 +74,16 @@ crate::forward_volume_methods!(impl Volume for MountedShare, inner => every_othe
             rows.iter_mut().for_each(|row| row.is_symlink = false);
             Ok(rows)
         })
+    }
+
+    // What a delete lists through.
+    fn list_directory_with_cancel<'a>(
+        &'a self,
+        path: &'a AppPath,
+        on_progress: Option<&'a (dyn Fn(ListingProgress) + Sync)>,
+        _cancel: Option<&'a CancellationToken>,
+    ) -> Pin<Box<dyn Future<Output = Result<Vec<FileEntry>, VolumeError>> + Send + 'a>> {
+        self.list_directory(path, on_progress)
     }
 
     fn list_directory_as_source<'a>(
