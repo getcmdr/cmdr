@@ -10,10 +10,12 @@ use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
 
 use gix::bstr::{BStr, BString, ByteSlice as _};
+use gix::status::UntrackedFiles;
 
 use crate::fault_guard::GuardedRead;
 use crate::repo::RepoHandle;
 use crate::status::{EntryStatusCode, index_worktree_to_entry, tree_index_to_entry};
+use crate::untracked::{hides_untracked_files, looking_for_untracked};
 use cmdr_fs::volume::git_error::{FriendlyGitError, FriendlyGitErrorKind};
 
 /// What git says about one path in a worktree ([`path_status`]).
@@ -35,7 +37,8 @@ pub enum PathStatus {
     Ignored,
     /// Tracked, but git doesn't hold all of it: a folder whose tracked files match the last
     /// commit and that also holds ignored files, or a submodule, whose own worktree is another
-    /// repo's.
+    /// repo's. Also a folder whose tracked files match in a repo that hides untracked files
+    /// (`status.showUntrackedFiles=no`): nobody looked for any, so nobody can rule them out.
     TrackedInPart,
 }
 
@@ -71,11 +74,13 @@ fn classify(
         let dirty = crate::repo::dirty_submodule_paths(repo, stop)
             .iter()
             .any(|p| p == relative);
-        return Ok(if dirty || walk(repo, relative, stop)?.changed {
-            PathStatus::Changed
-        } else {
-            PathStatus::TrackedInPart
-        });
+        return Ok(
+            if dirty || walk(repo, relative, UntrackedFiles::Collapsed, stop)?.changed {
+                PathStatus::Changed
+            } else {
+                PathStatus::TrackedInPart
+            },
+        );
     }
     let tracked = if is_folder {
         relative.is_empty() && !index.entries().is_empty()
@@ -92,10 +97,18 @@ fn classify(
             PathStatus::Untracked
         });
     }
-    let seen = walk(repo, relative, stop)?;
+    // Only a folder can hold untracked files. ❗ Unlooked-for ones rule out `Clean`, which
+    // promises git holds all of it.
+    let hides_untracked = is_folder && hides_untracked_files(repo);
+    let untracked = if hides_untracked {
+        UntrackedFiles::None
+    } else {
+        UntrackedFiles::Collapsed
+    };
+    let seen = walk(repo, relative, untracked, stop)?;
     Ok(if seen.changed || (is_folder && seen.untracked) {
         PathStatus::Changed
-    } else if is_folder && seen.ignored {
+    } else if is_folder && (seen.ignored || hides_untracked) {
         PathStatus::TrackedInPart
     } else {
         PathStatus::Clean
@@ -145,8 +158,14 @@ struct Seen {
 }
 
 /// One status walk over `relative` alone (everything under it, for a folder), by a LITERAL
-/// pathspec, so a `*` or `?` in a name is a character, ❌ never a glob.
-fn walk(repo: &gix::Repository, relative: &str, stop: &Arc<AtomicBool>) -> Result<Seen, FriendlyGitError> {
+/// pathspec, so a `*` or `?` in a name is a character, ❌ never a glob. With `untracked` as
+/// `None` it reads tracked files only, and sees neither untracked nor ignored ones.
+fn walk(
+    repo: &gix::Repository,
+    relative: &str,
+    untracked: UntrackedFiles,
+    stop: &Arc<AtomicBool>,
+) -> Result<Seen, FriendlyGitError> {
     let work_dir = repo
         .workdir()
         .ok_or_else(|| FriendlyGitError::new(FriendlyGitErrorKind::BareRepo, ""))?;
@@ -154,8 +173,9 @@ fn walk(repo: &gix::Repository, relative: &str, stop: &Arc<AtomicBool>) -> Resul
         .status(gix::progress::Discard)
         .map_err(corrupt)?
         .should_interrupt_owned(Arc::clone(stop))
-        .untracked_files(gix::status::UntrackedFiles::Collapsed)
-        .index_worktree_submodules(crate::repo::submodule_status(false))
+        .index_worktree_submodules(crate::repo::submodule_status(false));
+    let platform = looking_for_untracked(platform, repo, untracked)
+        .map_err(corrupt)?
         .dirwalk_options(|options| options.emit_ignored(Some(gix::dir::walk::EmissionMode::CollapseDirectory)));
     let spec: Vec<BString> = if relative.is_empty() {
         Vec::new()

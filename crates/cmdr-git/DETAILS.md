@@ -611,11 +611,32 @@ the cache entry on every `.git/*` mutation it observes, BEFORE the report goes o
 asking for status can't be answered with the walk it just invalidated. The `unsubscribe`-on-last-pane path also drops
 the entry so an unwatched repo doesn't pin a full-repo-sized snapshot.
 
-**Decision**: Always run with `--untracked-files=normal`, no "skip untracked outside the worktree root" trick **Why**:
-Passing `--untracked-files=no` for sub-path listings would avoid the full untracked walk per call, but with the
-index-mtime cache above, the untracked walk runs once per index change anyway and the cost is amortized across every
-subsequent listing. The extra complexity (two code paths, mismatched cache keys for the same repo) buys nothing
-measurable. We always walk the full worktree with `--untracked-files=normal` and let the cache do the work.
+**Decision**: `list_status` always walks the whole worktree, no "skip untracked outside the listed folder" trick
+**Why**: Leaving untracked files out for sub-path listings would avoid the full untracked walk per call, but with the
+index-mtime cache above, that walk runs once per index change anyway and the cost is amortized across every subsequent
+listing. The extra complexity (two code paths, mismatched cache keys for the same repo) buys nothing measurable.
+
+**Decision**: `status.showUntrackedFiles=no` turns the search for untracked files off (`untracked.rs`) **Why**: a
+dotfiles repo has the home folder as its worktree, so everything in it that isn't a dotfile is untracked, and finding it
+all takes seconds. Its owner tells git not to look, and Cmdr follows (#1184): 20,000 untracked files cost 34 ms a walk
+shown and 0.9 ms hidden (p50, release build, Linux VM, 2026-12-23).
+
+- **Only `no` (and git's other spellings of it) changes anything.** Unset, `normal`, `all`, and a value git doesn't know
+  list each untracked file. `normal` is git's default, so writing it down reads like leaving it out, and git's collapsed
+  form would take the mark off every file inside an untracked folder.
+- **Read from disk beside each walk**, wherever git keeps settings: system, user, repo, and worktree config, with their
+  includes (`untracked_tests.rs` holds each place against `git status` itself). The cached handle's config is of when
+  the repo was opened, and a person turns this on while the slow pane is open. ~0.15 ms. A repo's `config` change drops
+  the cached status through the watcher; a change in `~/.gitconfig`, which nobody watches, shows at the next walk.
+- **❌ Never trust gix's `Platform::untracked_files` alone**: `Repository::status` applies the setting the handle was
+  opened with, and after `no` there's no folder walk left for a later call to set (gix 0.91).
+  `untracked::looking_for_untracked` puts one in place first.
+- **`path_status` never calls a folder `Clean` then**, but `TrackedInPart`: nobody looked for untracked files, and
+  `Clean` is what lets the host say git can restore the folder. One file, or an item git doesn't track, answers as ever:
+  the index and the ignore rules settle those with no search.
+- **Gap: the config a git installation ships or keeps under its own prefix** (Homebrew's `/opt/homebrew/etc/gitconfig`,
+  which its `git config --system` writes) isn't read. gix finds it by running `git`, which on a Mac without Apple's
+  command line tools pops up their installer.
 
 **Decision**: Typed `VolumeError::FriendlyGit(FriendlyGitError)` variant **Why**: The portal volume's methods return
 `Result<_, VolumeError>` and the streaming pipeline calls `listing_error_from_volume_error` to compute the `ErrorPane`
@@ -732,7 +753,8 @@ files it dominates the ~60 ms total. Don't add more work on the chip refresh pat
 **Gotcha**: `repo_info` reads `.git/config` from the cached repo, but refs from disk, so config changes don't reflect
 live while ref changes do **Why**: The process-global `RepoCache` hands out a long-lived `Arc<ThreadSafeRepository>`
 that loaded `.git/config` once at open. Config-derived fields (the upstream, hence `ahead`/`behind`) keep using that
-snapshot until the cache is dropped (app restart) — a live `git branch --unset-upstream` won't change the chip. But
-`repo_info` resolves the upstream _ref_ via `find_reference` on every call, so moving `refs/remotes/origin/main` (for
-example `git update-ref refs/remotes/origin/main main` to zero the ahead count) IS picked up on the next chip refresh.
-This is the lever the screenshot guide uses to force a clean `main` chip; see `docs/guides/screenshots.md`.
+snapshot until the cache is dropped (app restart) — a live `git branch --unset-upstream` won't change the chip
+(`status.showUntrackedFiles` is the exception, re-read beside each walk). But `repo_info` resolves the upstream _ref_
+via `find_reference` on every call, so moving `refs/remotes/origin/main` (for example
+`git update-ref refs/remotes/origin/main main` to zero the ahead count) IS picked up on the next chip refresh. This is
+the lever the screenshot guide uses to force a clean `main` chip; see `docs/guides/screenshots.md`.

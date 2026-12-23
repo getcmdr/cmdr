@@ -112,3 +112,37 @@ fn glob_characters_in_a_name_are_literal() {
     assert_eq!(status(&dir, "star[1-9].txt", false), PathStatus::Changed);
     cleanup(&dir);
 }
+
+/// `status.showUntrackedFiles=no` means nothing looked for untracked files, so a folder's
+/// tracked files matching the last commit says nothing about what sits beside them. A card
+/// tells a person git can bring a `Clean` folder back, which would be false here.
+#[test]
+fn a_folder_is_never_clean_while_the_repo_hides_untracked_files() {
+    let dir = repo("hides_untracked_folder");
+    git_cli(&dir, &["config", "status.showUntrackedFiles", "no"]);
+    write(&dir, "src/only-copy.rs", "x\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::TrackedInPart);
+    assert_eq!(status(&dir, "", true), PathStatus::TrackedInPart);
+    // What git does track still shows its changes.
+    write(&dir, "src/lib.rs", "fn b() {}\n");
+    assert_eq!(status(&dir, "src", true), PathStatus::Changed);
+    cleanup(&dir);
+}
+
+/// Asked about one item, git's index and ignore rules answer without looking for untracked
+/// files, so hiding those changes nothing.
+#[test]
+fn a_single_item_reads_the_same_while_the_repo_hides_untracked_files() {
+    let dir = repo("hides_untracked_item");
+    git_cli(&dir, &["config", "status.showUntrackedFiles", "no"]);
+    write(&dir, "notes.txt", "x\n");
+    write(&dir, "scratch/a.txt", "x\n");
+    write(&dir, "debug.log", "x\n");
+    assert_eq!(status(&dir, "README.md", false), PathStatus::Clean);
+    assert_eq!(status(&dir, "notes.txt", false), PathStatus::Untracked);
+    assert_eq!(status(&dir, "scratch", true), PathStatus::Untracked);
+    assert_eq!(status(&dir, "debug.log", false), PathStatus::Ignored);
+    write(&dir, "README.md", "edited\n");
+    assert_eq!(status(&dir, "README.md", false), PathStatus::Changed);
+    cleanup(&dir);
+}

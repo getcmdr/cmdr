@@ -239,8 +239,10 @@ item by a literal pathspec (a folder's subtree), never the whole repo.
 - **The card's word** (`status_from`): `Clean` is `Tracked(Clean)` ("Committed, with no changes", and the removal row's
   "Git can restore it from the last commit"); `Changed` is `Tracked(Modified)` (a staged add or delete, a rename, a
   conflict, or untracked files in a tracked folder: worded from the side that never understates a loss); `Untracked`
-  and `Ignored` say so. `TrackedInPart` (a tracked folder that also holds ignored files, or a submodule) is
-  `Unknown(NotInStatus)`, ❌ never clean: git can't restore the ignored part, so the removal row mustn't say it can.
+  and `Ignored` say so. `TrackedInPart` (a tracked folder that also holds ignored files, a submodule, or any
+  otherwise clean folder in a repo whose `status.showUntrackedFiles=no` kept git from looking) is
+  `Unknown(NotInStatus)`, ❌ never clean: git can't restore the part it doesn't hold, so the removal row mustn't say it
+  can.
   Most real repo roots and source folders land there (a build folder or a `.env` beside the tracked files).
 - **Decision: a per-path read in `cmdr-git`** (`path_status`, David's go on 2026-11-14, #1188). The status column's
   `list_status` lists changed entries only, so absence couldn't tell clean from ignored from outside the repo.
