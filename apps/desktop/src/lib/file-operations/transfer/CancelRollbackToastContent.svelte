@@ -87,7 +87,9 @@
         display: flex;
         flex-direction: column;
         gap: var(--spacing-xs);
-        padding-left: var(--spacing-md);
+        /* Outside, so a reason that wraps lines up under its own text, not under the bullet. */
+        padding-left: var(--spacing-lg);
+        list-style-position: outside;
     }
 
     /* A leftover's own name can be long and unbreakable, and it must not push the
