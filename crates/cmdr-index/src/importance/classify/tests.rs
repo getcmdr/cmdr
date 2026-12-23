@@ -557,10 +557,12 @@ fn the_windows_rules_re_arm_windows_stores_only() {
         crate::fingerprint::fingerprint_of(&posix),
         crate::fingerprint::fingerprint_of(&scoring_policy_parts(Disk::WindowsBoot)),
     );
-    for name in ["/ProgramData", "AppData"] {
-        assert!(
-            !posix.contains(&name),
-            "{name} is no part of the macOS and Linux policy"
-        );
-    }
+    // Every other part is shared and in the same order, so a Windows list can grow without a
+    // Mac's or a Linux machine's stamp moving.
+    assert_eq!(posix[..3], ["rules", SCORING_RULES_VERSION, "temp_roots"]);
+    let windows = scoring_policy_parts(Disk::WindowsBoot);
+    let own = 2 + WINDOWS_SYSTEM_ROOTS.len() + WINDOWS_HOME_CACHE_FOLDERS.len();
+    assert_eq!(windows.len(), posix.len() + own);
+    assert_eq!(windows[..2], posix[..2]);
+    assert_eq!(windows[2 + own..], posix[2..]);
 }
