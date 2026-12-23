@@ -333,7 +333,8 @@ pub(crate) fn gate_key_for(volume_id: &str, routed: Option<RoutedKind>, volume: 
 /// on an archive's contents ([`VolumeError::is_archive_verdict`]); a prompt transient
 /// refusal is retried with backoff; a prompt lasting refusal is the answer. On a
 /// volume whose reads block in the kernel, one fresh probe runs beside the stuck
-/// read, since the stuck one can stay stuck after the server is back.
+/// read, since the stuck one can stay stuck after the server is back. A read that moved
+/// clears the stall, and a refusal after that reports it again while the retries wait.
 ///
 /// ❌ Never aborts a read: a cancel or a winning sibling detaches it, and it runs
 /// to its own end (an MTP transaction dropped mid-flight wedges the phone).
@@ -374,6 +375,17 @@ pub(crate) async fn read_until_answered(read: ListingRead<'_>, watch: &StallWatc
     spawn_attempt(&mut in_flight, &mut attempts);
 
     loop {
+        // The volume moved after a stall, which took the notice off the pane, and then the
+        // last read was refused: nothing reads until the next retry, and a refused retry
+        // never goes quiet for `stall_after`, so without this the pane kept the last
+        // progress it heard for as long as the volume was gone.
+        if let Some(on) = stalled_on
+            && !stalled
+            && attempts.is_empty()
+        {
+            stalled = true;
+            (read.on_stalled)(on, read.cloud_file.as_ref());
+        }
         let last_moved = beat.last_moved();
         let stall_check = attempts
             .values()
