@@ -153,6 +153,29 @@ fn a_folder_the_target_lacks_copies_as_one_step() {
     assert_eq!(drafts.copies[0].seen.kind, NodeKind::Dir);
 }
 
+/// The run adds these up before its first delete to see whether everything fits, and a folder's own
+/// row has no size.
+#[test]
+fn a_folder_copied_as_one_step_counts_what_is_in_it() {
+    let new = || {
+        dir_spec(
+            "new",
+            vec![
+                file_spec("a", 5, 1),
+                dir_spec("deep", vec![file_spec("b", 7, 1), dir_spec("empty", vec![])]),
+            ],
+        )
+    };
+    for (right, what) in [
+        (vec![], "a new folder"),
+        (vec![file_spec("new", 3, 1)], "one for a file"),
+    ] {
+        let drafts = planned(vec![new()], right, SyncMode::MirrorRight).drafts();
+        assert_eq!(copies(&drafts), [("new", false)], "{what}");
+        assert_eq!(drafts.copies[0].size_hint, Some(12), "{what}");
+    }
+}
+
 #[test]
 fn a_skipped_child_breaks_a_folder_into_its_rows() {
     let mut p = planned(
