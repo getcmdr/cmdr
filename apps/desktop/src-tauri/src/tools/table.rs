@@ -812,7 +812,7 @@ mcp_tools! {
         access: Access::Read,
         reach: Reach::Pane,
         load: Load::Core,
-        run: app_params crate::tools::read::pane_listing::execute_list_pane_files
+        run: ctx_params crate::tools::read::pane_listing::execute_list_pane_files
     },
     "important_folders" => {
         id: ImportantFolders,

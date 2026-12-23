@@ -494,6 +494,37 @@ mod media {
         app_multi_rename().close(&sheet);
     }
 
+    /// An agent working under a grant can put a link to anywhere in its own folder: what's behind one, a file's
+    /// tags or a folder, never reaches a preview, though the listing still shows the file it replaced.
+    #[cfg(unix)] // places a real link
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_link_gives_nothing_to_a_caller_that_doesnt_read_through_links() {
+        let (dir, entries, _listing) = folder("mcp-rename-media-links", &FILES);
+        let photo = dir.join("photo.jpg");
+        std::fs::remove_file(&photo).expect("the photo");
+        std::os::unix::fs::symlink(dir.join("song.mp3"), &photo).expect("a link in its place");
+        for (reads_through_links, read) in [(true, true), (false, false)] {
+            let (calls, refused) = (Calls::default(), RefusedReads::default());
+            let media = read_media(
+                &as_app(&dir),
+                &["photo.jpg".to_string()],
+                &entries,
+                &[],
+                gated(loader(&calls, facts), &refused, reads_through_links),
+                MAX_MEDIA_READS,
+            )
+            .await
+            .expect("read");
+            assert_eq!(!calls.is_empty(), read, "through links: {reads_through_links}");
+            assert_eq!(media.progress().read, media.progress().total, "answered either way");
+        }
+        let link = |to_folder: bool| FileEntry::test_row("link", format!("{DIR}/link"), to_folder, true);
+        assert!(!without_what_links_lead_to(vec![link(true)])[0].is_directory);
+        assert!(
+            without_what_links_lead_to(vec![FileEntry::test_row("d", format!("{DIR}/d"), true, false)])[0].is_directory
+        );
+    }
+
     /// An open sheet already read the folder: the tool takes its values and reads nothing.
     #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
     async fn an_open_sheets_reads_are_reused_rather_than_read_again() {
@@ -599,7 +630,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -637,7 +668,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&Calls::default(), keyed_title), &refused),
+            gated(loader(&Calls::default(), keyed_title), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -695,7 +726,7 @@ mod media {
             &names(&entries),
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -738,7 +769,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -765,7 +796,7 @@ mod media {
             &names(&entries),
             &entries,
             &open,
-            gated(loader(&calls, facts), &refused),
+            gated(loader(&calls, facts), &refused, true),
             MAX_MEDIA_READS,
         )
         .await
@@ -822,7 +853,7 @@ mod media {
             &wanted,
             &entries,
             &[],
-            gated(serial, &refused),
+            gated(serial, &refused, true),
             MAX_MEDIA_READS,
         )
         .await

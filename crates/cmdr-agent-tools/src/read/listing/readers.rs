@@ -17,8 +17,8 @@ use tokio_util::sync::CancellationToken;
 
 use super::live::LiveReadConfig;
 use super::{
-    IndexReach, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock, VolumeView,
-    answer_from_index, answer_live,
+    IndexReach, LinkRows, ListDirAnswer, ListDirRefusal, ListOptions, LiveAsk, Reading, Shaping, VolumeBlock,
+    VolumeView, answer_from_index, answer_live,
 };
 use crate::ctx::WalkedPlaces;
 use crate::host::{Host, IndexReads};
@@ -31,6 +31,8 @@ pub(crate) struct LiveDeps<'a> {
     pub cancel: &'a CancellationToken,
     /// The places the host's door already walked.
     pub walked: &'a WalkedPlaces,
+    /// What the caller may read off a link's row, whichever source answers.
+    pub links: LinkRows,
     pub cfg: LiveReadConfig,
 }
 
@@ -47,7 +49,7 @@ pub(crate) async fn answer_read(
         return Err(Failure::Unavailable("drive index"));
     };
     let index = index.as_ref();
-    let shaping = Shaping::of(host);
+    let shaping = Shaping::of(host, deps.links);
     let readers = facts.readers(resolved);
 
     for reader in readers.iter().filter(|r| r.live) {
@@ -77,6 +79,7 @@ pub(crate) async fn answer_read(
             view: &view,
             cancel: deps.cancel,
             walked: deps.walked,
+            links: deps.links,
             cfg: deps.cfg,
         })
         .await;

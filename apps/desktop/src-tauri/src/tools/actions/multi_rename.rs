@@ -411,11 +411,17 @@ fn media_fields_admitted(caller: Caller) -> Result<(), ToolError> {
 /// file-derived text (`tag.comment`, `tag.title`, EXIF) and `Propose` runs on wakes too.
 /// It runs here, on the read's own blocking thread, never on the dispatch task. A refusal is
 /// `NotSupported` so that a folder of refused files isn't read as a dying volume.
-fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
+///
+/// A caller that doesn't read through links (`ToolCtx::reads_through_links`) gets nothing off one, asked at
+/// the read itself: the listing may still show the file a link has replaced since.
+fn gated(loader: Loader, refused: &RefusedReads, reads_through_links: bool) -> Loader {
     let inner = loader.reader;
     let refused = refused.clone();
     Loader {
         reader: Arc::new(move |job: &FileJob| {
+            if !reads_through_links && is_a_link(&job.path) {
+                return Err(ReadError::NotSupported);
+            }
             // The file's app path, joined typed under the session folder by the media engine.
             match path_gate_within(&job.path.to_text(), GATE_BUDGET) {
                 Ok(()) => match inner(job) {
@@ -435,6 +441,21 @@ fn gated(loader: Loader, refused: &RefusedReads) -> Loader {
         }),
         ..loader
     }
+}
+
+/// Whether `path` is a link on this computer's disks. A server's links are its own.
+fn is_a_link(path: &AppPath) -> bool {
+    crate::app_text::native(&path.to_text())
+        .is_some_and(|native| cmdr_fs::disk::symlink_metadata(native).is_ok_and(|meta| meta.file_type().is_symlink()))
+}
+
+/// The folder's entries as a caller that doesn't read through links may know them: a link is a link, whether
+/// a folder is behind it or nothing.
+fn without_what_links_lead_to(mut siblings: Vec<FileEntry>) -> Vec<FileEntry> {
+    for entry in siblings.iter_mut().filter(|entry| entry.is_symlink) {
+        entry.is_directory = false;
+    }
+    siblings
 }
 
 /// Whether any text a file's media facts carry holds a private key's armor. Every text field: a
@@ -574,14 +595,26 @@ pub async fn execute_multi_rename<R: Runtime>(app: &AppHandle<R>, ctx: &ToolCtx,
     let siblings = crate::listing_host::listings()
         .cached_entries(&VolumeId::from_wire(volume_id.as_str()), &folder)
         .ok_or_else(|| ToolError::internal("The pane's listing isn't available yet"))?;
+    let siblings = match ctx.reads_through_links() {
+        true => siblings,
+        false => without_what_links_lead_to(siblings),
+    };
     let compiled = compile(&request.spec)?;
     let refused = RefusedReads::default();
     let media = if compiled.uses_media() {
         media_fields_admitted(ctx.caller())?;
-        let open = app_multi_rename().media_over(&volume_id, &folder);
+        // What a person's open sheet read went through links.
+        let open = match ctx.reads_through_links() {
+            true => app_multi_rename().media_over(&volume_id, &folder),
+            false => Vec::new(),
+        };
         // No one watches this read's progress: the call's answer is its end.
         let runtime = tokio::runtime::Handle::current();
-        let loader = gated(volume_loader(volume_id.clone(), Arc::new(|_| {}), &runtime), &refused);
+        let loader = gated(
+            volume_loader(volume_id.clone(), Arc::new(|_| {}), &runtime),
+            &refused,
+            ctx.reads_through_links(),
+        );
         let media = read_media(&folder, &names, &siblings, &open, loader, MAX_MEDIA_READS).await?;
         note_content_read(ctx.caller(), "multi_rename", Access::ReadContents);
         Some(media)
