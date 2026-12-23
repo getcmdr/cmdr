@@ -24,6 +24,7 @@ use super::super::scan::scan_sources;
 use super::super::scan_dry_run::handle_dry_run;
 use super::super::scan_source_tracker::{FileVerdict, SourceItemTracker, top_level_source_path};
 use super::super::state::{OperationIntent, WindDown, WriteOperationState};
+use super::super::transfer::recovered_name::take_kept_originals;
 use super::super::transfer_sides::transfer_stop_event;
 use super::super::transfer_tree::{TreeLanding, TreeOrder};
 use super::super::types::{
@@ -109,15 +110,18 @@ fn commit_journaling_created_dirs(transaction: CopyTransaction, scope: &OpScope)
 /// same journaling, and the folder→file asides are kept the way a failure keeps
 /// them. A stop halfway through a folder that's replacing one of the user's files
 /// leaves that folder at the name with part of its subtree, so discarding the
-/// aside would delete the user's only copy for a folder they stopped. Returns
+/// aside would delete the user's only copy for a folder they stopped. A Rollback
+/// ends here too: one the person stopped partway left the same half folder, and one
+/// that ran whole may have met an original something else held. Returns
 /// each fallback name for the cancellation event the user reads.
 fn stop_keeping_displaced_aside(
     transaction: CopyTransaction,
-    scope: &OpScope,
+    state: &WriteOperationState,
     operation_id: &str,
 ) -> Vec<super::super::types::RecoveredOriginal> {
-    crate::journal::record_created_dirs(scope, &transaction.created_dirs);
-    let recovered = transaction.commit_keeping_displaced_aside();
+    crate::journal::record_created_dirs(state.scope(), &transaction.created_dirs);
+    let mut recovered = transaction.commit_keeping_displaced_aside();
+    recovered.extend(take_kept_originals(state));
     for kept in &recovered {
         log::warn!(
             "copy_files_with_progress: op={} stopped, so the original at {} is kept at {}",
@@ -639,13 +643,13 @@ pub(crate) fn copy_files_with_progress_inner(
                     file_count,
                     total_bytes,
                 );
-                commit_journaling_created_dirs(transaction, state.scope());
+                let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
 
                 events.emit_cancelled(WriteCancelledEvent {
                     operation_id: operation_id.to_string(),
                     operation_type: WriteOperationType::Copy,
                     files_processed: files_done,
-                    rollback: reversal.into_cancel_rollback(),
+                    rollback: reversal.into_cancel_rollback().with_recovered(recovered),
                 });
                 return Ok(());
             }
@@ -666,7 +670,7 @@ pub(crate) fn copy_files_with_progress_inner(
                 &dir_remap,
             ) {
                 if matches!(e, WriteOperationError::Cancelled { .. }) {
-                    let recovered = stop_keeping_displaced_aside(transaction, state.scope(), operation_id);
+                    let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,
@@ -774,12 +778,12 @@ pub(crate) fn copy_files_with_progress_inner(
                         file_count,
                         total_bytes,
                     );
-                    commit_journaling_created_dirs(transaction, state.scope());
+                    let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,
                         files_processed: files_done,
-                        rollback: reversal.into_cancel_rollback(),
+                        rollback: reversal.into_cancel_rollback().with_recovered(recovered),
                     });
                 }
                 _ => {
@@ -791,7 +795,7 @@ pub(crate) fn copy_files_with_progress_inner(
                         operation_id,
                         transaction.created_files().len()
                     );
-                    let recovered = stop_keeping_displaced_aside(transaction, state.scope(), operation_id);
+                    let recovered = stop_keeping_displaced_aside(transaction, state, operation_id);
                     events.emit_cancelled(WriteCancelledEvent {
                         operation_id: operation_id.to_string(),
                         operation_type: WriteOperationType::Copy,

@@ -173,6 +173,8 @@ mod create_numbered;
 mod golden_trace_tests;
 mod locked_sources;
 mod locked_sources_slot;
+mod put_back;
+mod put_back_waits;
 mod queued_sources;
 mod raised_totals;
 mod refused_destination;

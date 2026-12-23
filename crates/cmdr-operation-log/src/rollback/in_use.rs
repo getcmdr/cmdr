@@ -84,6 +84,16 @@ impl InUseWaits {
         Some(wait)
     }
 
+    /// How long to wait before trying again to put back what Cmdr itself set aside, which
+    /// something still holds after `retries` retries. It has no later turn at the end of a
+    /// run, so the last wait of an item is the long one. `None` once it had its tries, or the
+    /// operation its waiting.
+    pub fn before_put_back(&mut self, retries: usize) -> Option<Duration> {
+        let wait = *WAITS.iter().chain([&SETTLE]).nth(retries)?;
+        self.left = self.left.checked_sub(wait)?;
+        Some(wait)
+    }
+
     /// Wait `wait` out, or until `stop` answers `true`. Whether it was waited out.
     ///
     /// ❗ By the clock, ❌ never by adding up the naps: the OS stretches a short sleep in a
@@ -270,6 +280,19 @@ mod tests {
             }
         }
         assert!(waited > Duration::ZERO && waited <= WAIT_ALLOWANCE, "waited {waited:?}");
+    }
+
+    /// One file gets about 1.5 seconds, and a whole operation's files share one allowance.
+    #[test]
+    fn a_put_back_gets_a_longer_last_wait_and_shares_the_allowance() {
+        let mut waits = InUseWaits::default();
+        let one: Duration = (0..).map_while(|retries| waits.before_put_back(retries)).sum();
+        assert_eq!(one, WAITS.iter().sum::<Duration>() + SETTLE);
+        let rest: Duration = (0..10_000)
+            .flat_map(|_| 0..4)
+            .filter_map(|retries| waits.before_put_back(retries))
+            .sum();
+        assert!(one + rest <= WAIT_ALLOWANCE, "waited {:?}", one + rest);
     }
 
     #[test]

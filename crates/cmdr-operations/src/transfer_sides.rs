@@ -16,6 +16,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use super::state::WriteOperationState;
+use super::transfer::recovered_name::{take_kept_originals, with_originals_kept};
 use super::types::{
     DisconnectedSide, ProgressAtStop, TransferRole, WriteErrorEvent, WriteOperationError, WriteOperationType,
 };
@@ -158,7 +159,7 @@ pub(crate) struct MoveSourceCounts {
 }
 
 /// The `write-error` event for a transfer that stopped: the typed error with the
-/// vanished drive named, plus how far the operation had got. Marks the failed
+/// vanished drive and any original something else still holds named, plus how far the operation had got. Marks the failed
 /// row in the transfer tree on the way.
 ///
 /// ❗ Called while the operation is still registered, so the status cache still
@@ -170,7 +171,10 @@ pub(crate) fn transfer_stop_event(
     error: WriteOperationError,
     sources: Option<MoveSourceCounts>,
 ) -> WriteErrorEvent {
-    let error = name_the_vanished_drive(error, state.sides.as_ref());
+    let error = with_originals_kept(
+        name_the_vanished_drive(error, state.sides.as_ref()),
+        take_kept_originals(state),
+    );
     // The row the failure names shows it, while the error is on screen.
     state.transfer_tree.note_failure(&error);
     WriteErrorEvent::new(operation_id.to_string(), operation_type, error).with_progress_at_stop(progress_at_stop(

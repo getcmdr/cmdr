@@ -33,8 +33,10 @@ use super::error_classification::classify_io_error;
 use super::host::{Announced, AsideAttempt, OperationErrorReport};
 use super::in_flight_temps::{self, ItemKind, TrackedRecord};
 use super::mount_boundary::refuse_a_mount_inside;
+use super::put_back::{is_in_use, put_back_local};
 use super::state::WriteOperationState;
-use super::types::WriteOperationError;
+use super::types::{KeptAsideReason, RecoveredOriginal, WriteOperationError};
+use cmdr_fs::ignore_poison::IgnorePoison;
 use cmdr_fs::staging::StagingTemp;
 
 pub(super) use super::displaced_entry::{displace_with_directory, rename_no_replace};
@@ -252,15 +254,17 @@ where
         // itself destroy something that took the name while this write was in
         // flight. That refusal lands in the `Err` arm below, which is already
         // the right answer: the original keeps its record and the sweep gives
-        // it a real name.
+        // it a real name. One something else holds is tried again first
+        // (`put_back.rs`), and the person hears where it waits if it stays held.
         if let Some(aside) = &aside {
-            match rename_no_replace(aside.path(), dest) {
+            match put_back_local(state, aside.path(), dest) {
                 Ok(()) => {
                     if let Some(record) = &aside_record {
                         in_flight_temps::retire(state, record);
                     }
                 }
                 Err(restore_err) => {
+                    name_if_held(state, &restore_err, dest, aside.path());
                     state
                         .scope()
                         .host()
@@ -579,8 +583,10 @@ where
         Err(e) => {
             // Failure or cancellation: clean up whatever materialize created at
             // dest and rename the aside back.
-            let restored = restore_after_materialize_failure(aside_path, dest, |path| fs::symlink_metadata(path));
+            let restored =
+                restore_after_materialize_failure(state, aside_path, dest, |path| fs::symlink_metadata(path));
             if let Err(restore_err) = &restored {
+                name_if_held(state, restore_err, dest, aside_path);
                 state
                     .scope()
                     .host()
@@ -610,6 +616,7 @@ where
 /// entry the filesystem would not describe. The exclusive rename closes the
 /// separate race in which something takes the name after cleanup.
 fn restore_after_materialize_failure(
+    state: &WriteOperationState,
     aside: &Path,
     dest: &Path,
     metadata: impl FnOnce(&Path) -> std::io::Result<fs::Metadata>,
@@ -620,7 +627,16 @@ fn restore_after_materialize_failure(
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
         Err(e) => return Err(e),
     }
-    rename_no_replace(aside, dest)
+    put_back_local(state, aside, dest)
+}
+
+/// Notes an original that stays at `aside` because something else holds it, for the
+/// failure to name (`transfer_sides::transfer_stop_event`).
+fn name_if_held(state: &WriteOperationState, refused: &std::io::Error, original: &Path, aside: &Path) {
+    if is_in_use(refused) {
+        let kept = RecoveredOriginal::new(original, aside, KeptAsideReason::InUse);
+        state.kept_originals.lock_ignore_poison().push(kept);
+    }
 }
 
 /// Retires an aside's record when the thing that was meant to happen to it

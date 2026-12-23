@@ -13,13 +13,6 @@
 //! overwrite gives up on its own after [`PARK_CAP`] so a test that dies can't
 //! wedge the suite.
 
-// Only the macOS real-detach lane arms the park; elsewhere the engine's own hook is
-// all that's read, and `-D unused` is fatal on the Linux build.
-#![cfg_attr(
-    any(target_os = "linux", target_os = "windows", target_family = "wasm"),
-    expect(dead_code, reason = "only the macOS real-detach lane arms the park")
-)]
-
 use crate::rt::Instant;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;

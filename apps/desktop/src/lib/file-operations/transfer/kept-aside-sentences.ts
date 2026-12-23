@@ -4,12 +4,14 @@
  * own message and suggestion.
  *
  * The typed `reason` on each original picks the set (❌ never the cause's words):
- * a folder that took the name needs the person to rename it back, while a replace
- * the share interrupted is put back by Cmdr's own sweep (the in-flight ledger, on
- * the share's next arrival, a listing of its folder, or the next launch). A mixed
- * list takes the folder set, whose advice (rename them back) is safe for both.
+ * a folder that took the name needs the person to rename it back, while one the
+ * share interrupted, or something else still held, is put back by Cmdr's own sweep
+ * (the in-flight ledger, on the share's next arrival, a listing of its folder, or the
+ * next launch). A list with several reasons says each one's sentences in turn.
  */
 
+import { joinSentences } from '#lib/intl/sentence-join.js'
+import type { KeptAsideReason } from '#lib/ipc/bindings.js'
 import type { RecoveredOriginal } from '#lib/file-explorer/types.js'
 import { pathHtml } from './path-html.js'
 import { w } from './transfer-error-catalog'
@@ -21,40 +23,35 @@ export interface KeptAsideSentences {
   next: string
 }
 
-/** Picks the sentence set by the originals' typed reasons. */
+/** The key each reason's sentences hang off, in the order a mixed list says them: the one the
+ *  person has to act on first. */
+const REASON_FAMILIES: Record<KeptAsideReason, string> = {
+  folderTookName: 'originalsKeptAside',
+  inUse: 'originalsKeptAside.inUse',
+  replaceInterrupted: 'originalsKeptAside.replaceInterrupted',
+}
+
+/** The sentences for every reason among `recovered`. */
 export function keptAsideSentences(recovered: RecoveredOriginal[]): KeptAsideSentences {
-  return recovered.every((original) => original.reason === 'replaceInterrupted')
-    ? replaceInterruptedSentences(recovered)
-    : folderTookNameSentences(recovered)
+  const groups = (Object.keys(REASON_FAMILIES) as KeptAsideReason[])
+    .map((reason) => ({ family: REASON_FAMILIES[reason], kept: recovered.filter((one) => one.reason === reason) }))
+    .filter((group) => group.kept.length > 0)
+    .map((group) => sentencesOf(group.family, group.kept))
+  return {
+    moved: joinSentences(groups.map((group) => group.moved)),
+    next: joinSentences(groups.map((group) => group.next)),
+  }
 }
 
-/** Where each original went and what to do next, for a folder that took its name. */
-function folderTookNameSentences(recovered: RecoveredOriginal[]): KeptAsideSentences {
-  const one = recovered.length === 1 ? recovered[0] : undefined
-  return one
-    ? {
-        moved: w('originalsKeptAside.message.one', { path: pathHtml(one.path), keptAt: pathHtml(one.keptAt) }),
-        next: w('originalsKeptAside.suggestion.one', { keptAt: pathHtml(one.keptAt) }),
-      }
-    : {
-        moved: w('originalsKeptAside.message.many', { count: recovered.length }),
-        next: w('originalsKeptAside.suggestion.many'),
-      }
-}
-
-/** Where each original waits and that Cmdr puts it back, for a replace the share interrupted. */
-function replaceInterruptedSentences(recovered: RecoveredOriginal[]): KeptAsideSentences {
-  const one = recovered.length === 1 ? recovered[0] : undefined
-  return one
-    ? {
-        moved: w('originalsKeptAside.replaceInterrupted.message.one', {
-          path: pathHtml(one.path),
-          keptAt: pathHtml(one.keptAt),
-        }),
-        next: w('originalsKeptAside.replaceInterrupted.suggestion.one', { keptAt: pathHtml(one.keptAt) }),
-      }
-    : {
-        moved: w('originalsKeptAside.replaceInterrupted.message.many', { count: recovered.length }),
-        next: w('originalsKeptAside.replaceInterrupted.suggestion.many'),
-      }
+/** One reason's sentences: they name the one original, and count several. */
+function sentencesOf(family: string, kept: RecoveredOriginal[]): KeptAsideSentences {
+  const one = kept.length === 1 ? kept[0] : undefined
+  if (one === undefined) {
+    return { moved: w(`${family}.message.many`, { count: kept.length }), next: w(`${family}.suggestion.many`) }
+  }
+  const keptAt = pathHtml(one.keptAt)
+  return {
+    moved: w(`${family}.message.one`, { path: pathHtml(one.path), keptAt }),
+    next: w(`${family}.suggestion.one`, { keptAt }),
+  }
 }
