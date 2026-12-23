@@ -115,7 +115,7 @@ pub(crate) fn rgba_to_png(rgba: &[u8], width: u32, height: u32) -> Option<Vec<u8
 pub fn get_icon_for_path(path: &str) -> Option<String> {
     // The volumes module's mount rows: a mount point or a place the OS spelled. A favorite's
     // folder is app text and comes through `get_icon_for_native`.
-    get_icon_for_native(crate::volumes::os_mount_path(path))
+    get_icon_for_native(cmdr_fs::app_path::mount_text::os_mount_path(path))
 }
 
 /// [`get_icon_for_path`] for a native path, one already crossed from app text included (a

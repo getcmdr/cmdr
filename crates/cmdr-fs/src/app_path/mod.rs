@@ -34,6 +34,9 @@ mod edit;
 mod escape;
 mod lenient;
 mod listed_folder;
+// Host-only: the browser has no mount table.
+#[cfg(cmdr_host)]
+pub mod mount_text;
 mod native;
 mod parse;
 mod platform;

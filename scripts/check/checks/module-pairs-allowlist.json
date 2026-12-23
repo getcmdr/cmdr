@@ -33,7 +33,6 @@
     "file_system <-> server_volumes",
     "file_system <-> volume_host",
     "file_system <-> volumes",
-    "icons <-> volumes",
     "intl <-> menu",
     "listing_host <-> listing_index_sizes",
     "listing_host <-> network",

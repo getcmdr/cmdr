@@ -5,8 +5,8 @@
 //! ❌ Never app text (a row's path, a pane's location, anything the frontend sent): that reads
 //! through `crate::app_text` (or `crate::wire_path` for what the frontend sent), so a name holding an
 //! escape crosses once, typed. Mount points the mount table hands over have their own door,
-//! `crate::volumes::os_mount_path`. One named crossing per kind keeps every native reading of
-//! text greppable, so the escape gate (`crates/cmdr-fs/DETAILS.md` § "Keeping it that way")
+//! `cmdr_fs::app_path::mount_text::os_mount_path`. One named crossing per kind keeps every native
+//! reading of text greppable, so the escape gate (`crates/cmdr-fs/DETAILS.md` § "Keeping it that way")
 //! can tell them from app text turned into a `std::path` value.
 
 use std::ffi::OsString;

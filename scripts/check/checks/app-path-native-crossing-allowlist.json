@@ -54,7 +54,6 @@
     "apps/desktop/src-tauri/src/tools/propose/rename/preflight.rs": 2,
     "apps/desktop/src-tauri/src/tools/read/inspect/archive.rs": 1,
     "apps/desktop/src-tauri/src/volumes/mod.rs": 1,
-    "apps/desktop/src-tauri/src/volumes/mount_text.rs": 1,
     "apps/desktop/src-tauri/src/volumes/platform/lifecycle.rs": 1,
     "apps/desktop/src-tauri/src/volumes/platform/macos/unmount_approver/mod.rs": 1,
     "apps/desktop/src-tauri/src/volumes/platform/windows/mod.rs": 1,
