@@ -107,3 +107,17 @@ Developer Mode off (`AllowDevelopmentWithoutDevLicense` absent).
 - FAT32: the stick wasn't reformatted (4 GiB file limit, FAT32's own name and time rules). It stays as it was: GPT, an
   APFS-type partition plus `CMDRX (D:)` exFAT, with the test files under `D:\t1` (not `CMDRTEST`).
 - A copy from the stick to `C:` (only moves went that way), and delete on the stick (no Recycle Bin there).
+
+## To recheck on a stick, since #1841 and #1842
+
+CI's Windows lane covers both on NTFS. It has no FAT32 or exFAT drive, no desktop, and no share, so these are open:
+
+- A file with a named stream, and a downloaded one (`Zone.Identifier` only), to a real FAT32 and a real exFAT stick: the
+  dialog's yellow line names the first and stays away for the second; the completion note does the same. Then a move:
+  the line says that moving loses the extra data.
+- `notes.` beside `notes`, `spaced ` (trailing space), and `aux.txt`, made through `\\?\`: copy, move, rename, delete,
+  and undo in the running app, on `C:` and on an SMB share. To a stick, Cmdr asks (Skip, Skip all, or Stop).
+- The Recycle Bin on `notes.`: it stays, `notes` stays, and the dialog offers renaming or a permanent delete.
+- "Move into the archive" with `notes.` picked, saved again before saying yes: it stays.
+- An item whose path is past 259 characters, picked itself: copy, move, rename, and delete.
+- The same on ReFS (a Dev Drive), where nothing has run yet.
