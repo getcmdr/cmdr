@@ -451,7 +451,7 @@
   "@ui.toolAsk.lightWrite.createFolder.title": {
     "sourceHash": "34ece49"
   },
-  "ui.toolAsk.lightWrite.createFolder.body": "这会在“{folder}”中创建一个新文件夹“{name}”。",
+  "ui.toolAsk.lightWrite.createFolder.body": "这会在“{folder}”中创建文件夹“{name}”。",
   "@ui.toolAsk.lightWrite.createFolder.body": {
     "sourceHash": "30752bb"
   },

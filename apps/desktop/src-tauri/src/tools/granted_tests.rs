@@ -15,7 +15,7 @@ use crate::ui_state::pane_state::{PaneFileEntry, TabHistory};
 
 fn journaled(rig: &Rig) -> i64 {
     rig.log.writer().flush_blocking().expect("the journal's writer");
-    rusqlite::Connection::open(rig.log.db())
+    cmdr_fs::sqlite_util::open_read_only(rig.log.db())
         .expect("the journal")
         .query_row("SELECT COUNT(*) FROM operations", [], |row| row.get(0))
         .expect("a count")

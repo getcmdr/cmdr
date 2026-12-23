@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use cmdr_agent_tools::place::{RequestSteps, VolumeFacts, VolumeKind};
-use cmdr_fs::app_path::{AppPath, AppPathBuf};
+use cmdr_fs::app_path::AppPath;
 use cmdr_fs::name_fold::{Folding, strip_folded, without_data_volume};
 use cmdr_fs::physical_walk::{Step, root_of, steps_of};
 use cmdr_fs::volume::app_paths::path_under;
@@ -22,6 +22,8 @@ use cmdr_grants::{
     BootVolume, Containment, HostPlaces, LentAnchors, LentFolder, MountedClass, MountedVolume, PhysicalPath,
     PlaceFacts, ResolvedScope,
 };
+
+use super::platform::this_os;
 
 /// One granted call's scope, and the ground it's judged on.
 #[derive(Debug, Clone)]
@@ -330,18 +332,18 @@ fn class_of(kind: VolumeKind) -> Option<MountedClass> {
 /// How the volume home is on compares names. Where a disk can be either, folded: the excludes are all
 /// here, and one that misses a spelling would let it through.
 fn boot_folding() -> Folding {
-    match cfg!(target_os = "linux") {
-        true => Folding::Exact,
-        false => Folding::Folded,
+    match this_os() {
+        Os::Linux => Folding::Exact,
+        Os::Macos | Os::Windows => Folding::Folded,
     }
 }
 
 /// `path` in the one spelling places are compared in: on Windows, without the `\\?\` that
 /// `canonicalize` and the mount table answer with. `None` for a place no app path names.
 pub(crate) fn plain(path: &Path) -> Option<PathBuf> {
-    match cfg!(windows) {
-        true => AppPathBuf::from_native(path).ok()?.to_native_reported().ok(),
-        false => Some(path.to_path_buf()),
+    match this_os() {
+        Os::Windows => crate::app_text::native_plain(&crate::app_text::of_native(path)?),
+        Os::Macos | Os::Linux => Some(path.to_path_buf()),
     }
 }
 
@@ -413,11 +415,7 @@ pub(crate) fn read_this_computer(
     if crate::fda_gate::is_fda_pending_runtime() {
         return None;
     }
-    let os = match () {
-        () if cfg!(target_os = "macos") => Os::Macos,
-        () if cfg!(windows) => Os::Windows,
-        () => Os::Linux,
-    };
+    let os = this_os();
     let home = dirs::home_dir()?;
     let known = KnownFolders {
         desktop: dirs::desktop_dir(),
