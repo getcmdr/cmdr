@@ -44,10 +44,10 @@ use cmdr_fs::volume::RoutedKind;
 use cmdr_fs::volume::Volume;
 use cmdr_operation_log::types::Initiator;
 use destination::ResolvedDestination;
-use destination::no_such_destination;
 pub use destination::resolve_dest_path;
 #[cfg(test)]
 use destination::resolve_dest_path_as;
+use destination::{destination_undecided, no_such_destination};
 
 /// The folder a transfer's sources land in, as its engine takes it: a zip's
 /// inner path as anchored on its drive (the archive driver splits it at the
@@ -748,7 +748,14 @@ impl crate::Operations {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
         let anchored = resolve_dest_path(&drive, &dest_zip_path).map_err(|_| no_such_destination(&dest_zip_path))?;
-        let Some(dest_volume) = volumes.resolve(&dest_volume_id, &anchored).await.volume else {
+        let resolved = volumes.resolve(&dest_volume_id, &anchored).await;
+        // The archive's own path is the drive's, whatever holds it now: this replaces it.
+        if let Some(kind) = resolved.unconfirmed
+            && volumes.routes_over_its_parent(&anchored)
+        {
+            return Err(destination_undecided(kind, &anchored));
+        }
+        let Some(dest_volume) = resolved.volume else {
             return Err(dest_volume_missing(self.host(), &dest_volume_id, &dest_zip_path).await);
         };
 
