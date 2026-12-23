@@ -16,7 +16,8 @@ it's live.
   misses the entry finds the row. The engine's `operations-changed` drives it (`operations_host/events.rs`), and the
   call checks once itself when it's done starting, for one that ended before anyone looked. While the call is still
   starting it (`Stage::Starting`), an operation's absence from the queue means nothing. A failed operation the queue
-  keeps listing is over.
+  keeps listing is over. The event runs inside the queue's announcement, so letting go never waits for the journal: when
+  its writer is too far behind to be asked, the entry stays and the next change asks again.
 - **Bounded at 1,024** (`MAX_LIVE`): past it an operation is credited in the history alone, and `agent_of` answers
   `None`, which a reader takes as "ask the journal", ❌ never as "nobody's".
 - **`AgentRef.verified`** is a `Strong` identity. Anything else is stored as unverified, also a signed app started from

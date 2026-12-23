@@ -267,6 +267,38 @@ fn a_disk_too_full_for_the_credit_still_takes_the_operation() {
     assert_eq!(credited(store.conn(), "full"), None);
 }
 
+/// The host releases from the queue's own announcement, which a person's Cancel stands behind. A
+/// writer that's far behind (another program holds the file) says so at once.
+#[test]
+fn a_release_never_waits_for_a_writer_that_is_behind() {
+    let (_store, writer, _dir) = fresh();
+    let (busy, is_busy) = mpsc::channel();
+    let (go, wait) = mpsc::channel::<()>();
+    let block = Box::new(move || {
+        let _ = busy.send(());
+        let _ = wait.recv();
+    });
+    assert!(
+        writer
+            .release_attributions(Vec::new(), block)
+            .expect("the writer is up")
+    );
+    is_busy.recv().expect("the writer is at it");
+    let release = || {
+        writer
+            .release_attributions(vec![op("over")], Box::new(|| ()))
+            .expect("the writer is up")
+    };
+
+    // One that waited would never come back: nothing moves until `go`.
+    let taken = std::iter::repeat_with(release).take_while(|taken| *taken).count();
+
+    assert_eq!(taken, CHANNEL_CAPACITY);
+    go.send(()).expect("let the writer go on");
+    writer.flush_blocking().expect("flush");
+    assert!(release(), "asked again later, it's taken");
+}
+
 #[test]
 fn held_credits_stay_within_their_bound_and_the_oldest_goes_first() {
     let mut held = HeldAttributions::new();

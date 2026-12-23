@@ -66,9 +66,7 @@ impl AgentOps {
         is_live: impl FnOnce(&OperationId) -> bool,
     ) {
         // Marked BEFORE the look, so an end that comes between the two is the sweep's.
-        if let Some((_, stage)) = self.0.lock_ignore_poison().get_mut(operation_id) {
-            *stage = Stage::Started;
-        }
+        self.mark(std::slice::from_ref(operation_id), Stage::Started);
         if !is_live(operation_id) {
             // Also for an operation past the bound: the journal may hold a credit for it.
             self.close(vec![operation_id.clone()], log);
@@ -99,24 +97,28 @@ impl AgentOps {
     }
 
     /// These are over: their entries go once the journal stored their credits, at once when it keeps none.
+    ///
+    /// ❌ Never waits: [`Self::sweep`] runs inside the queue's own announcement, which a person's Cancel stands
+    /// behind. A writer too far behind to be asked is asked again at the queue's next change.
     fn close(self: &Arc<Self>, over: Vec<OperationId>, log: &OperationLog) {
-        {
-            let mut entries = self.0.lock_ignore_poison();
-            for id in &over {
-                if let Some((_, stage)) = entries.get_mut(id) {
-                    *stage = Stage::Closing;
-                }
-            }
-        }
+        self.mark(&over, Stage::Closing);
         let Some(writer) = log.writer() else {
             return self.remove(&over);
         };
         let (ops, stored) = (Arc::clone(self), over.clone());
-        if writer
-            .release_attributions(over.clone(), Box::new(move || ops.remove(&stored)))
-            .is_err()
-        {
-            self.remove(&over);
+        match writer.release_attributions(over.clone(), Box::new(move || ops.remove(&stored))) {
+            Ok(true) => {}
+            Ok(false) => self.mark(&over, Stage::Started),
+            Err(_) => self.remove(&over),
+        }
+    }
+
+    fn mark(&self, operation_ids: &[OperationId], to: Stage) {
+        let mut entries = self.0.lock_ignore_poison();
+        for id in operation_ids {
+            if let Some((_, stage)) = entries.get_mut(id) {
+                *stage = to;
+            }
         }
     }
 
