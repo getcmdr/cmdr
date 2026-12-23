@@ -6,9 +6,10 @@ import (
 	"strings"
 )
 
-// Color tier coverage: the size tiers (`appearance.sizeColors`).
+// Color tier coverage: the size tiers (`appearance.sizeColors`) and the date
+// tiers (`appearance.dateColors`).
 //
-// The size-tier utility classes (`.size-bytes`, `.size-kb`, ...) are pure text
+// The tier utility classes (`.size-bytes`, ..., `.age-fresh`, ...) are pure text
 // utilities defined globally in `app.css`; they only declare `color:` and
 // inherit the background of whatever container they're rendered in. The Svelte
 // rule walker can't see this pairing because the global rules don't set a
@@ -107,7 +108,30 @@ var sizeFamily = tierFamily{
 	rowMeasured: map[string]bool{"rainbow": true},
 }
 
-var tierFamilies = []tierFamily{sizeFamily}
+// Tier order is newest to oldest, as in app.css.
+var ageTiers = []sizeTier{
+	{"color-age-fresh", "age-fresh"},
+	{"color-age-recent", "age-recent"},
+	{"color-age-aging", "age-aging"},
+	{"color-age-old", "age-old"},
+}
+
+// dateFamily is `appearance.dateColors`. A date takes the row's text under the
+// focused cursor.
+var dateFamily = tierFamily{
+	tiers:    ageTiers,
+	palettes: datePalettes,
+	look: func(palette string) Look {
+		l := HouseLook
+		l.DateColors = palette
+		return l
+	},
+	// Wilting's fixed hues were tuned for the page alone, so its greenish
+	// yellow falls under AA on cards and tinted panes (3.3:1 at worst).
+	measured: map[string]bool{"wilting": true},
+}
+
+var tierFamilies = []tierFamily{sizeFamily, dateFamily}
 
 // appPalette is the palette that mixes the accent in, in every family: its
 // mixes stop at the runtime floors (`withTierFloors`), and it sweeps the

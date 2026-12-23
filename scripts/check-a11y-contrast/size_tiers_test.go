@@ -96,6 +96,20 @@ func TestColorTiersGateTheRawAccent(t *testing.T) {
 	}
 }
 
+// TestColorTiersGateTheRawAccentOnDates is the regression anchor for #454:
+// the App palette's newest dates were the accent itself, 2.4:1 with gold.
+func TestColorTiersGateTheRawAccentOnDates(t *testing.T) {
+	failing := tierViolations(t, readAppCSS(t)+":root { --color-age-fresh: var(--color-accent); }\n")
+	for _, want := range []string{
+		"light .age-fresh on --color-bg-primary (page bg (file list, query results well, viewer))",
+		"light .file-entry .age-fresh (tint=none, plain)",
+	} {
+		if failing[want] != "yellow" {
+			t.Errorf("%s: want the raw accent caught at Apple Yellow, got %q", want, failing[want])
+		}
+	}
+}
+
 // TestColorTiersMissingVarWarns covers the safety path: if a background var is
 // removed from app.css without updating sizeBackgrounds, we warn rather than
 // silently drop the check.

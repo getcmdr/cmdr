@@ -247,15 +247,16 @@ name, size, and date. The None palette flattens every selected tier to `--color-
 
 ### App tiers
 
-The App palette's text must clear AA with any accent. So each tier's muted share is at least a floor, the smallest share
-that clears 4.5:1 (and the contrast check's Lc 45) on every surface it's drawn on:
+The App palettes of the size tiers and of the date tiers (`--color-age-fresh` … `--color-age-old`,
+`appearance.dateColors`) must clear AA with any accent. So each tier's muted share is at least a floor, the smallest
+share that clears 4.5:1 (and the contrast check's Lc 45) on every surface it's drawn on:
 `color-mix(in srgb, var(--color-tier-muted) max(<the tier's share>, var(--tier-floor)), var(--color-accent))`. A tier
 that already reads keeps its color.
 
 - **One floor per place**, since the surfaces differ: `--tier-floor-window` (toward `--color-text-secondary`), and three
   in the file list (toward `--color-pane-text-muted`): `-pane`, `-pane-tinted`, and `-cursor` (the focused cursor row).
   `app.css` points `--tier-floor` and `--color-tier-muted` at the right pair and re-declares the tiers in each place,
-  because a custom property resolves where it's declared.
+  because a custom property resolves where it's declared. Dates have no cursor tier: there they take the row's own text.
 - **Computed at runtime** per accent, scheme, theme, and Increase contrast: `accent-color.ts`, through `tierFloor`
   (`apps/desktop/src/lib/utils/accent-contrast.ts`) over the surfaces `apps/desktop/src/lib/accent-surfaces.ts`
   measures. Gated for every accent and built-in theme by `scripts/check-a11y-contrast/README.md` § Color tiers.

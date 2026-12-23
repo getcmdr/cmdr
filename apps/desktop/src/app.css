@@ -568,20 +568,11 @@
   /* === Date age tier colors ===
      * Three palettes selectable via the `appearance.dateColors` setting,
      * applied as a `data-date-colors` attribute on `<html>` by the settings
-     * applier. The tokens declared here are the App palette; the setting
-     * defaults to None, applied by the `[data-date-colors='none']` block below.
+     * applier: § Date age palette: App (the base declaration), Wilting, and
+     * None, the setting's default, below.
      * Four tiers (fresh / recent / aging / old) applied per date component
      * (year, month, day, time) by the formatter in
-     * `lib/settings/format-utils.ts`.
-     *
-     * The App palette fades from the active app color (newest) toward the
-     * secondary text color (oldest); since both source vars are scheme-aware,
-     * one declaration covers both light and dark. The Wilting palette below
-     * uses explicit per-scheme hex values. */
-  --color-age-fresh: var(--color-accent);
-  --color-age-recent: color-mix(in srgb, var(--color-text-secondary) 45%, var(--color-accent));
-  --color-age-aging: color-mix(in srgb, var(--color-text-secondary) 70%, var(--color-accent));
-  --color-age-old: color-mix(in srgb, var(--color-text-secondary) 90%, var(--color-accent));
+     * `lib/settings/format-utils.ts`. */
   /* No per-tier selection token: selected rows route through the existing
      `.is-selected .col-date` (and equivalent) rules in each view, which
      collapse the whole cell to `--color-selection-fg`. */
@@ -831,6 +822,18 @@
   --color-size-tb: color-mix(in srgb, var(--color-tier-muted) var(--tier-floor), var(--color-accent));
 }
 
+/* === Date age palette: App ===
+   Fades from the active app color (newest) toward the muted text (oldest), stepped and
+   re-declared in the file list like the App size tiers above. The base declaration, so
+   Wilting and None override it. No cursor row: a date takes the row's own text there. */
+:root,
+:root[data-date-colors='app'] .full-list-container {
+  --color-age-fresh: color-mix(in srgb, var(--color-tier-muted) var(--tier-floor), var(--color-accent));
+  --color-age-recent: color-mix(in srgb, var(--color-tier-muted) max(45%, var(--tier-floor)), var(--color-accent));
+  --color-age-aging: color-mix(in srgb, var(--color-tier-muted) max(70%, var(--tier-floor)), var(--color-accent));
+  --color-age-old: color-mix(in srgb, var(--color-tier-muted) max(90%, var(--tier-floor)), var(--color-accent));
+}
+
 /* === App tiers in the file list ===
    The list steps toward its own muted text (a pane can have its own colors under a custom
    theme), on its own rows: a plain pane, a volume-tinted one, and the focused cursor row,
@@ -958,9 +961,10 @@
     --color-size-kb-selected: #b09337;
     --color-size-mb-selected: #ba9930;
     --color-size-gb-selected: #c49f2a;
-    --color-age-recent: #a38631;
-    --color-age-aging: #877749;
-    --color-age-old: #716c5c;
+    --color-age-fresh: #696863;
+    --color-age-recent: #696863;
+    --color-age-aging: #696863;
+    --color-age-old: #696863;
   }
 }
 
@@ -991,9 +995,10 @@
   --color-size-kb-selected: #b09337;
   --color-size-mb-selected: #ba9930;
   --color-size-gb-selected: #c49f2a;
-  --color-age-recent: #a38631;
-  --color-age-aging: #877749;
-  --color-age-old: #716c5c;
+  --color-age-fresh: #696863;
+  --color-age-recent: #696863;
+  --color-age-aging: #696863;
+  --color-age-old: #696863;
 }
 
 /* Dark Mode - automatically applied when user's system prefers dark mode */
@@ -1281,6 +1286,10 @@
       --color-size-mb: #c8a57b;
       --color-size-gb: #c89090;
       --color-size-tb: #b598c8;
+      --color-age-fresh: #ffc206;
+      --color-age-recent: #e4c35b;
+      --color-age-aging: #d6c38b;
+      --color-age-old: #cac4b1;
     }
   }
 
@@ -1308,6 +1317,10 @@
     --color-size-mb: #c8a57b;
     --color-size-gb: #c89090;
     --color-size-tb: #b598c8;
+    --color-age-fresh: #ffc206;
+    --color-age-recent: #e4c35b;
+    --color-age-aging: #d6c38b;
+    --color-age-old: #cac4b1;
   }
 }
 

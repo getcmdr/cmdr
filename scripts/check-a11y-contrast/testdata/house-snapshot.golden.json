@@ -121,10 +121,10 @@
         "dark+increase-contrast": "#e4d29aff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#dcc24aff",
-        "light": "#877749ff",
+        "light": "#696863ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#8a5a00ff",
-        "light+increase-contrast": "#776739ff",
+        "light+increase-contrast": "#53514dff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#8a5a00ff"
       }
@@ -137,9 +137,10 @@
         "dark+date-colors=wilting": "#5fd16aff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#5fd16aff",
-        "light": "#d4a006ff",
+        "light": "#696863ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#097309ff",
+        "light+increase-contrast": "#53514dff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#097309ff"
       }
@@ -153,10 +154,10 @@
         "dark+increase-contrast": "#ddd7c4ff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#d49858ff",
-        "light": "#716c5cff",
+        "light": "#696863ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#6e2a08ff",
-        "light+increase-contrast": "#5c5748ff",
+        "light+increase-contrast": "#53514dff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#6e2a08ff"
       }
@@ -170,10 +171,10 @@
         "dark+increase-contrast": "#eecc65ff",
         "dark+increase-contrast+date-colors=none": "#d9d9d9ff",
         "dark+increase-contrast+date-colors=wilting": "#a8d040ff",
-        "light": "#a38631ff",
+        "light": "#696863ff",
         "light+date-colors=none": "#666666ff",
         "light+date-colors=wilting": "#7e7800ff",
-        "light+increase-contrast": "#987c27ff",
+        "light+increase-contrast": "#53514dff",
         "light+increase-contrast+date-colors=none": "#4f4f4fff",
         "light+increase-contrast+date-colors=wilting": "#7e7800ff"
       }

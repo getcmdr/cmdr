@@ -341,8 +341,8 @@ reproduce it.
 
 ## Color tiers
 
-The `.size-*` utility classes set only a `color`, so `size_tiers.go` pairs each tier with everything it's drawn on, in
-both modes, under every palette:
+The `.size-*` and `.age-*` utility classes set only a `color`, so `size_tiers.go` pairs each tier with everything it's
+drawn on, in both modes, under every palette of `appearance.sizeColors` and `appearance.dateColors`:
 
 - **The window's surfaces** (`sizeBackgrounds`: page, cards, raised fills, dialogs, danger and warning rows, a column
   list's cursor row), on macOS and under the Windows look, which re-points the dialog surface.
@@ -350,15 +350,17 @@ both modes, under every palette:
   None palette is the row matrix's muted role there. A tier's color depends on where it's declared, so `withTierScope`
   mirrors the `.full-list-container` rules in `app.css` (`TestTierScopesMatchAppCSS` holds the two together).
 
-A non-default look tags the line (`[size-colors=none, look=windows]`).
+A non-default look tags the line (`[size-colors=none, look=windows]`); an untagged `.size-*` line is Rainbow and an
+untagged `.age-*` line App, the base declarations.
 
 **App** mixes the accent in, so it sweeps the accent matrix. The app steps its tiers toward the muted text at runtime
 until they read, one floor per place (`--tier-floor-*`); `withTierFloors` computes the same floors
 (`accent_contrast.go`, twin of `accent-contrast.ts`), and `TestTierFloorsMatchTheAppsValues` pins them to the app's.
 
-**Measured, not gated** (every run prints the count, `-verbose` lists the pairs): Rainbow on the file list's rows
-(`rowMeasured`). Its hues are fixed and tuned for the window's surfaces, where it's gated; on a tinted pane or under the
-focused cursor some fall short (3.5:1 at worst, verified 2026-12-23 with this checker).
+**Measured, not gated** (every run prints the count, `-verbose` lists the pairs; verified 2026-12-23): Rainbow on the
+file list's rows (`rowMeasured`). Its hues are fixed and tuned for the window's surfaces, where it's gated; on a tinted
+pane or under the focused cursor some fall short (3.5:1 at worst). Wilting everywhere (`measured`): its greenish yellow
+was tuned for the plain page, and falls to 3.3:1 on a tinted striped row and 3.8:1 on a raised fill.
 
 ## APCA floor (perceptual second opinion)
 
