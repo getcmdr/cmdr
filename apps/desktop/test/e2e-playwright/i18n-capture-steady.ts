@@ -1,7 +1,7 @@
 /**
  * Keeps the machine and the moment out of a containerized capture's pictures, so two runs write the
  * same bytes: what no container flag can hide (the host disk's size) and what moves on its own (a
- * caret, a spinner, a clock). Every function does nothing in a macOS run (`capturePlatform`).
+ * caret, a spinner). Every function does nothing in a macOS run (`capturePlatform`).
  */
 
 import type { TauriPage } from '@srsholmes/tauri-playwright'
@@ -65,16 +65,4 @@ export async function showsHostDisk(page: TauriPage): Promise<boolean> {
   return page.evaluate<boolean>(
     `Array.from(document.querySelectorAll('.disk-space-text')).some(function(el) { return !el.textContent.includes('512 GB'); })`,
   )
-}
-
-/**
- * Stops a window's clock, so a time estimate that counts from "now" reads the same on every run. For
- * a window the capture opened itself: the next one starts afresh.
- */
-export async function stopClock(page: TauriPage): Promise<void> {
-  if (capturePlatform === '') return
-  await page.evaluate(`(function() {
-    var now = Date.now();
-    Date.now = function() { return now; };
-  })()`)
 }

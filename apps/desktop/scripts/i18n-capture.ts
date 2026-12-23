@@ -68,7 +68,8 @@ import { captureHost } from './capture-host.ts'
 import { mergeOcrText, readWithTesseract, refreshOcrText } from './screenshot-ocr.ts'
 import { publishScreenshots, screenshotStoreDir } from './screenshot-store.ts'
 import { keepPlaced, placeSupplementKeys, trimToOwnText } from './supplement-coupling.ts'
-import { mergeCatalogFiles, readLocaleFiles, BASE_LOCALE } from './i18n-catalog-lib.ts'
+import { readCatalogs } from './couple-screenshots.ts'
+import { BASE_LOCALE, resolveMessagesRoot } from './i18n-catalog-lib.ts'
 import type { CaptureReport } from './screenshot-placement.ts'
 import type { SupplementPlatform } from './capture-platforms.ts'
 import type { CaptureKind } from './capture-countdown.ts'
@@ -175,12 +176,11 @@ function cleanupCaptureDataDir() {
 }
 process.on('exit', cleanupCaptureDataDir)
 
-/** The files a coupling run rewrites that git tracks. A supplement reads its own images, so its text is one. */
-const TRACKED_ARTIFACTS = [
-  'capture-report.json',
-  'capture-skipped.json',
-  ...(host.supplement === null ? [] : ['ocr-text.json']),
-]
+/**
+ * The files a coupling run rewrites that git tracks. A supplement reads its own images, so its text
+ * is one; its skip list isn't (`screenshots/.gitignore`), since it repeats the macOS one.
+ */
+const TRACKED_ARTIFACTS = ['capture-report.json', host.supplement === null ? 'capture-skipped.json' : 'ocr-text.json']
 
 /**
  * Only a run that finishes green keeps its rewrite of the files in
@@ -444,8 +444,8 @@ function publishToStore(): void {
  */
 function keepOwnTextOnly(platform: SupplementPlatform): void {
   const report = JSON.parse(readFileSync(reportPath, 'utf8')) as CaptureReport
-  const { messages } = mergeCatalogFiles(readLocaleFiles(BASE_LOCALE))
-  const candidates = trimToOwnText(report, messages, platform)
+  const catalog = readCatalogs(join(resolveMessagesRoot(), BASE_LOCALE))
+  const candidates = trimToOwnText(report, catalog.english, platform)
   const imagesOf = (surfaces: CaptureReport): string[] => [
     ...new Set(Object.values(surfaces).map(({ screenshot }) => screenshot)),
   ]
@@ -453,7 +453,7 @@ function keepOwnTextOnly(platform: SupplementPlatform): void {
     console.log(`[ocr] ${line}`)
   }
   const read = refreshOcrText(screenshotsBaseDir, imagesOf(candidates), {}, log, readWithTesseract)
-  const kept = keepPlaced(candidates, placeSupplementKeys(candidates, read, messages, platform), platform)
+  const kept = keepPlaced(candidates, placeSupplementKeys(candidates, read, catalog, platform), platform)
   const images = imagesOf(kept)
   for (const name of readdirSync(screenshotsBaseDir)) {
     if (name.endsWith('.png') && !images.includes(name)) rmSync(join(screenshotsBaseDir, name))

@@ -101,8 +101,8 @@ export interface MainPassStep {
    * step out, when it does. The capture itself runs every step regardless.
    */
   notStagedInLane?: string
-  /** Why no other system has these surfaces, when only macOS does. The list leaves the step out there. */
-  macosOnly?: string
+  /** The systems whose app has none of these surfaces, and why. The list leaves the step out there. */
+  absentOn?: Partial<Record<NodeJS.Platform, string>>
 }
 
 /**
@@ -126,11 +126,11 @@ async function switchToOverflowLocaleIfNeeded(page: TauriPage): Promise<void> {
 function isolatedStep(step: {
   name: string
   capture: (main: TauriPage, report: PassLedger['report'], failed: string[]) => Promise<void>
-  macosOnly?: string
+  absentOn?: MainPassStep['absentOn']
 }): MainPassStep {
   return {
     name: step.name,
-    macosOnly: step.macosOnly,
+    absentOn: step.absentOn,
     run: async (main, { report, failed }) => {
       try {
         await step.capture(main, report, failed)
@@ -141,6 +141,9 @@ function isolatedStep(step: {
     },
   }
 }
+
+const NO_IMAGE_ENGINE =
+  'a shipped Linux app has no image engine, so no one meets these there (`imageIndexing` capability); the E2E build runs a fake'
 
 const STEPS: readonly MainPassStep[] = [
   // The main dual-pane window. The overflow pass switches the whole app to the
@@ -199,9 +202,12 @@ const STEPS: readonly MainPassStep[] = [
     },
   },
 
-  // The main window's own menus, where the page draws them. Stages nothing on macOS, whose bar is
-  // the OS's.
-  isolatedStep({ name: 'main-menus', capture: captureMainMenus }),
+  // The main window's own menus, where the page draws them.
+  isolatedStep({
+    name: 'main-menus',
+    capture: captureMainMenus,
+    absentOn: { darwin: 'the menu bar is the OS’s, outside every webview' },
+  }),
 
   // The Ask Cmdr rail (off gate → empty → one exchange → a tool-running turn → threads). Also a
   // main-window panel, and early for one reason: the off gate shows only until
@@ -240,7 +246,7 @@ const STEPS: readonly MainPassStep[] = [
   ...[
     { name: 'image-index-settings', capture: captureImageIndexSettings },
     { name: 'image-index-pane', capture: captureImageIndexPane },
-  ].map(isolatedStep),
+  ].map((step) => isolatedStep({ ...step, absentOn: { linux: NO_IMAGE_ENGINE } })),
 
   // Viewer subsurfaces (search, context menu, pickers). Each opens its own viewer
   // window (own webview context and sink) on a fixture file.
@@ -393,7 +399,7 @@ const STEPS: readonly MainPassStep[] = [
     run: async (main, { report, failed }) => {
       await captureQuickLookHint(main, report, failed)
     },
-    macosOnly: 'Quick Look is part of macOS (`quickLook` capability)',
+    absentOn: { linux: 'Quick Look is part of macOS (`quickLook` capability)' },
   },
   {
     name: 'mtp-browse',
@@ -424,7 +430,7 @@ const STEPS: readonly MainPassStep[] = [
     {
       name: 'get-info-toasts',
       capture: captureGetInfoToasts,
-      macosOnly: 'the Get info window is Finder’s (`getInfo` capability)',
+      absentOn: { linux: 'the Get info window is Finder’s (`getInfo` capability)' },
     },
     { name: 'share-link-toast', capture: captureShareLinkToast },
     { name: 'quick-filter', capture: captureQuickFilterSurfaces },
@@ -434,7 +440,11 @@ const STEPS: readonly MainPassStep[] = [
     { name: 's3-cost-line', capture: captureS3CostLine },
     { name: 'network-surfaces', capture: captureNetworkSurfaces },
     { name: 'server-sheet-refusals', capture: captureServerSheetRefusals },
-    { name: 'managed-surfaces', capture: captureManagedSurfaces },
+    {
+      name: 'managed-surfaces',
+      capture: captureManagedSurfaces,
+      absentOn: { linux: 'Cmdr reads no organization policy there (`src-tauri/src/managed_policy/`)' },
+    },
   ].map(isolatedStep),
 
   // One real friendly-error pane, the representative image for the whole `errors.*`
@@ -517,7 +527,7 @@ const STEPS: readonly MainPassStep[] = [
   },
 ]
 
-/** The steps this system has surfaces for, in coupling order. On macOS, all of them. */
+/** The steps this system has surfaces for, in coupling order. */
 export const MAIN_PASS_STEPS: readonly MainPassStep[] = STEPS.filter(
-  ({ macosOnly }) => macosOnly === undefined || process.platform === 'darwin',
+  ({ absentOn }) => absentOn?.[process.platform] === undefined,
 )

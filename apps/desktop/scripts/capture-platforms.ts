@@ -8,7 +8,7 @@
  * keeps a Linux run from ever moving a macOS coupling, and the other way round.
  *
  * Adding a system (Windows) is a row in `SUPPLEMENT_PLATFORMS` plus its launch in
- * `i18n-capture.ts`'s `captureHost`; the report, the OCR text, the coupler, the coverage report,
+ * `capture-host.ts`; the report, the OCR text, the coupler, the coverage report,
  * and the store read the row. `src/lib/intl/messages/DETAILS.md` § Another system's pictures.
  *
  * Pure: no filesystem.

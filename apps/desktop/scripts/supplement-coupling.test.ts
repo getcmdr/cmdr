@@ -23,6 +23,8 @@ const ENGLISH = {
   'x.ok': 'OK',
 }
 
+const CATALOG_FACTS = { english: ENGLISH, visibility: new Map() }
+
 const image = (lines: string[]) => ({ sha256: 'x', lines })
 
 describe('hasOwnText', () => {
@@ -60,14 +62,27 @@ describe('placeSupplementKeys', () => {
 
   it('takes the first surface whose picture shows this system’s words', () => {
     const ocr = { 'menu.png': image(['Copy path']), 'dialog.png': image(['Show in Files', 'Saved in your keyring']) }
-    expect([...placeSupplementKeys(report, ocr, ENGLISH, linux)]).toEqual([
+    expect([...placeSupplementKeys(report, ocr, CATALOG_FACTS, linux)]).toEqual([
       ['x.reveal', 'linux/dialog.png'],
       ['x.secret', 'linux/dialog.png'],
     ])
   })
 
   it('refuses a picture of the macOS words, and one nobody read', () => {
-    expect(placeSupplementKeys(report, { 'menu.png': image(['Show in Finder']) }, ENGLISH, linux).size).toBe(0)
+    expect(placeSupplementKeys(report, { 'menu.png': image(['Show in Finder']) }, CATALOG_FACTS, linux).size).toBe(0)
+  })
+})
+
+describe('placeSupplementKeys, for a text no picture can show', () => {
+  // Regression: the OS draws the window title, but “Preferences” also stands inside a command's
+  // name, so the title was coupled to the shortcut list.
+  it('never takes a look-alike as proof', () => {
+    const surfaces = { list: { screenshot: 'list.png', keys: ['x.title'] } }
+    const ocr = { 'list.png': image(['Open preferences']) }
+    const english = { 'x.title': '{platform, select, macos {Settings} other {Preferences}}' }
+    expect(placeSupplementKeys(surfaces, ocr, { english, visibility: new Map() }, linux).size).toBe(1)
+    const visibility = new Map([['x.title', 'screenReader' as const]])
+    expect(placeSupplementKeys(surfaces, ocr, { english, visibility }, linux).size).toBe(0)
   })
 })
 
@@ -78,10 +93,10 @@ describe('keepPlaced', () => {
       dialog: { screenshot: 'dialog.png', keys: ['x.reveal', 'x.secret'] },
     }
     const ocr = { 'menu.png': image(['Copy path']), 'dialog.png': image(['Show in Files']) }
-    const placed = placeSupplementKeys(report, ocr, ENGLISH, linux)
+    const placed = placeSupplementKeys(report, ocr, CATALOG_FACTS, linux)
     const kept = keepPlaced(report, placed, linux)
     expect(Object.keys(kept)).toEqual(['dialog'])
-    expect(placeSupplementKeys(kept, ocr, ENGLISH, linux)).toEqual(placed)
+    expect(placeSupplementKeys(kept, ocr, CATALOG_FACTS, linux)).toEqual(placed)
   })
 })
 
@@ -124,11 +139,9 @@ describe('coupleSupplement', () => {
 })
 
 describe('supplementCoverage', () => {
-  it('counts only the keys with their own text, and names the ones without a picture', () => {
+  it('counts only the keys with their own text', () => {
     const areas = supplementCoverage(ENGLISH, new Map([['x.reveal', 'linux/a.png']]), linux)
-    expect(areas).toEqual([{ area: 'x', total: 2, missing: ['x.secret'] }])
-    const text = renderSupplementCoverage(areas, linux)
-    expect(text).toContain('**1 / 2 keys have a Linux picture.**')
-    expect(text).toContain('- `x.secret`')
+    expect(areas).toEqual([{ area: 'x', total: 2, pictured: 1 }])
+    expect(renderSupplementCoverage(areas, linux)).toContain('**1 / 2 keys have a Linux picture.**')
   })
 })

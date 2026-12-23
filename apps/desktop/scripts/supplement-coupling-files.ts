@@ -4,11 +4,12 @@
  * `supplement-coupling.ts`; `couple-screenshots.ts` runs this once per system, after the macOS pass.
  */
 
-import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import type { SupplementPlatform } from './capture-platforms.ts'
 import type { OcrText } from './screenshot-ocr.ts'
 import type { CaptureReport } from './screenshot-placement.ts'
+import type { SupplementCatalog } from './supplement-coupling.ts'
 import {
   coupleSupplement,
   placeSupplementKeys,
@@ -27,24 +28,21 @@ export interface SupplementOutcome {
 }
 
 /**
- * Couples one system's own pictures. With `checkOnly`, reports instead of writing. A system nobody
- * captured yet has nothing to couple.
+ * Couples one system's own pictures. With `checkOnly`, reports instead of writing.
  * @param messagesRoot absolute path to `messages/`
- * @param english every catalog key's English
+ * @param catalog the English of every catalog key, and which keys no picture can show
  */
 export function coupleSupplementPlatform(
   platform: SupplementPlatform,
   messagesRoot: string,
-  english: Record<string, string>,
+  catalog: SupplementCatalog,
   checkOnly: boolean,
 ): SupplementOutcome {
   const outcome: SupplementOutcome = { unknownScreenshots: [], stale: [], changedFiles: [] }
   const dir = join(messagesRoot, 'screenshots', platform.id)
-  const reportPath = join(dir, 'capture-report.json')
-  if (!existsSync(reportPath)) return outcome
-  const report = JSON.parse(readFileSync(reportPath, 'utf8')) as CaptureReport
+  const report = JSON.parse(readFileSync(join(dir, 'capture-report.json'), 'utf8')) as CaptureReport
   const ocrText = JSON.parse(readFileSync(join(dir, 'ocr-text.json'), 'utf8')) as OcrText
-  const images = placeSupplementKeys(report, ocrText, english, platform)
+  const images = placeSupplementKeys(report, ocrText, catalog, platform)
   const captured = new Set(Object.values(report).map(({ screenshot }) => supplementImage(platform, screenshot)))
 
   const messagesDir = join(messagesRoot, 'en')
@@ -66,7 +64,7 @@ export function coupleSupplementPlatform(
   if (checkOnly) return outcome
 
   const coveragePath = join(dir, 'coverage-report.md')
-  writeFileSync(coveragePath, renderSupplementCoverage(supplementCoverage(english, images, platform), platform))
+  writeFileSync(coveragePath, renderSupplementCoverage(supplementCoverage(catalog.english, images, platform), platform))
   outcome.changedFiles.push(coveragePath)
   console.log(
     `${platform.name}: ${String(images.size)} key(s) have a picture of their own ` +

@@ -13,11 +13,17 @@
 
 import type { SupplementPlatform } from './capture-platforms.ts'
 import type { OcrText } from './screenshot-ocr.ts'
-import type { CaptureReport } from './screenshot-placement.ts'
-import type { OcrDoc } from './screenshot-text-match.ts'
+import type { CaptureReport, Visibility } from './screenshot-placement.ts'
 import { hasOwnText } from './capture-platforms.ts'
 import { setTwinField } from './catalog-twin-field.ts'
-import { ocrDoc, showsText } from './screenshot-text-match.ts'
+import { ocrVerdict, placeKeys } from './screenshot-placement.ts'
+
+/** What the English catalogs say about every key. */
+export interface SupplementCatalog {
+  english: Readonly<Record<string, string>>
+  /** Each key's declared `@key.visibility`, for the keys that carry one. */
+  visibility: ReadonlyMap<string, Visibility>
+}
 
 /** The value a twin's field takes for one of this system's images: relative to `screenshots/`, so it names its folder. */
 export function supplementImage({ id }: Pick<SupplementPlatform, 'id'>, screenshot: string): string {
@@ -44,28 +50,22 @@ export function trimToOwnText(
 
 /**
  * Key → the first of this system's surfaces (report order, narrow to broad) whose image shows the
- * key's text there. A key whose words OCR can't judge (a tooltip, an accessible name, an image
- * nobody read) isn't in the map: unlike on macOS, unproven means uncoupled.
+ * key's text there. A key whose words OCR can't judge (an image nobody read, a text whose
+ * `@key.visibility` says no picture shows it) isn't in the map: unlike on macOS, unproven means
+ * uncoupled.
  */
 export function placeSupplementKeys(
   report: CaptureReport,
   ocrText: OcrText,
-  english: Readonly<Record<string, string>>,
+  { english, visibility }: SupplementCatalog,
   platform: SupplementPlatform,
 ): Map<string, string> {
-  const docs = new Map<string, OcrDoc>(Object.entries(ocrText).map(([file, { lines }]) => [file, ocrDoc(lines)]))
-  const placed = new Map<string, string>()
-  for (const { screenshot, keys } of Object.values(report)) {
-    const doc = docs.get(screenshot)
-    if (doc === undefined) continue
-    for (const key of keys) {
-      if (placed.has(key) || !Object.hasOwn(english, key) || !hasOwnText(english[key], platform)) continue
-      if (showsText(key, english[key], doc, platform.reader) === true) {
-        placed.set(key, supplementImage(platform, screenshot))
-      }
-    }
-  }
-  return placed
+  const shows = ocrVerdict(ocrText, english, visibility, platform.reader)
+  const { shown } = placeKeys(
+    trimToOwnText(report, english, platform),
+    (key, screenshot) => shows(key, screenshot) === true,
+  )
+  return new Map([...shown].map(([key, screenshot]) => [key, supplementImage(platform, screenshot)]))
 }
 
 /** The surfaces whose picture is some key's own (`placeSupplementKeys`): the ones worth keeping. */
@@ -122,11 +122,11 @@ export interface SupplementArea {
   area: string
   /** How many of its keys read differently there. */
   total: number
-  /** The ones no picture shows yet, sorted. */
-  missing: string[]
+  /** How many of those a picture shows. */
+  pictured: number
 }
 
-/** Per area, which keys with their own text have a picture. Areas with no such key are left out. */
+/** Per area, how many keys with their own text have a picture. Areas with no such key are left out. */
 export function supplementCoverage(
   english: Readonly<Record<string, string>>,
   images: ReadonlyMap<string, string>,
@@ -136,9 +136,9 @@ export function supplementCoverage(
   for (const key of Object.keys(english).sort()) {
     if (!hasOwnText(english[key], platform)) continue
     const area = key.split('.')[0]
-    const row = areas.get(area) ?? { area, total: 0, missing: [] }
+    const row = areas.get(area) ?? { area, total: 0, pictured: 0 }
     row.total++
-    if (!images.has(key)) row.missing.push(key)
+    if (images.has(key)) row.pictured++
     areas.set(area, row)
   }
   return [...areas.values()]
@@ -147,7 +147,7 @@ export function supplementCoverage(
 /** Renders the coverage as the tracked `<id>/coverage-report.md`. */
 export function renderSupplementCoverage(areas: readonly SupplementArea[], platform: SupplementPlatform): string {
   const total = areas.reduce((sum, area) => sum + area.total, 0)
-  const missing = areas.reduce((sum, area) => sum + area.missing.length, 0)
+  const pictured = areas.reduce((sum, area) => sum + area.pictured, 0)
   const lines = [
     `# ${platform.name} screenshot coverage`,
     '',
@@ -155,23 +155,14 @@ export function renderSupplementCoverage(areas: readonly SupplementArea[], platf
     '',
     `Only the texts that read differently on ${platform.name} than on macOS count here; for every other text, the macOS ` +
       `screenshot shows the same words. A key has a picture when OCR found its ${platform.name} text in one, and its ` +
-      `\`@key.${platform.twinField}\` names it.`,
+      `\`@key.${platform.twinField}\` names it. The rest are mostly states no capture stages (a refusal, a failed ` +
+      'operation, a tooltip); their descriptions carry the context.',
     '',
-    `**${String(total - missing)} / ${String(total)} keys have a ${platform.name} picture.**`,
+    `**${String(pictured)} / ${String(total)} keys have a ${platform.name} picture.**`,
     '',
-    '| Area | With a picture | Without | Total |',
-    '| --- | ---: | ---: | ---: |',
-    ...areas.map(
-      ({ area, total: all, missing: none }) =>
-        `| ${area} | ${String(all - none.length)} | ${String(none.length)} | ${String(all)} |`,
-    ),
-    '',
-    '## Keys without a picture',
-    '',
-    'Mostly states no capture stages: a refusal, a failed operation, a menu or a tooltip nobody opened. Their ' +
-      'descriptions carry the context.',
-    '',
-    ...areas.flatMap(({ missing: none }) => none.map((key) => `- \`${key}\``)),
+    '| Area | With a picture | Total |',
+    '| --- | ---: | ---: |',
+    ...areas.map((area) => `| ${area.area} | ${String(area.pictured)} | ${String(area.total)} |`),
   ]
   return lines.join('\n') + '\n'
 }

@@ -401,15 +401,17 @@ machine with Docker. It runs the same orchestrator, the same spec, and the same 
 container (`e2e-linux.sh --i18n-shots`, `apps/desktop/test/e2e-linux/DETAILS.md` § "The translator screenshots").
 
 - **It only adds what macOS can't show.** A finished run keeps a picture only when it shows a text of its own there and
-  some key takes it (`trimToOwnText`, `keepPlaced`), so the folder holds only pictures a translator needs: about 45 of
-  the 400 it takes.
-- **A folder and a field of its own**: `screenshots/linux/` (PNGs gitignored; `capture-report.json`,
-  `capture-skipped.json`, `ocr-text.json`, and `coverage-report.md` tracked) and `@key.screenshotLinux`. Neither run can
-  move the other's couplings; one `pnpm i18n:couple` writes both from their tracked inputs, on any OS.
+  some key takes it (`trimToOwnText`, `keepPlaced`), so the folder holds only pictures a translator needs: about 40 of
+  the 390 it takes.
+- **A folder and a field of its own**: `screenshots/linux/` (`capture-report.json`, `ocr-text.json`, and
+  `coverage-report.md` tracked, the rest gitignored) and `@key.screenshotLinux`. Neither run can move the other's
+  couplings; one `pnpm i18n:couple` writes both from their tracked inputs, on any OS.
 - **Coupled only when proven.** OCR (Tesseract, in the container) has to find the Linux text in the picture. No
   stand-in, no `NOT_SHOWN_NOTE`: the macOS `screenshot` already gives the surroundings, and a Linux picture that shows
-  other words is the thing this set exists to end. `screenshots/linux/coverage-report.md` lists every key still without
-  one.
+  other words is the thing this set exists to end. ❗ Give a text only the OS draws, like a window title, its
+  `visibility`: its words can stand inside another row's (“Preferences” in “Open preferences”).
+- **Only what a Linux person can meet.** A step whose surfaces the shipped Linux app doesn't have says so in `absentOn`
+  (`i18n-capture-main-pass.ts`), even where the E2E build could stage them, like image indexing's states.
 - **It shows GNOME.** Linux splits by desktop (`linuxGnome`, `linuxKde`, `other`), one run photographs one desktop, and
   GNOME is the default of the largest distributions. `reader` in the platform's row says so.
 - **Another system plugs in as a row** in `SUPPLEMENT_PLATFORMS` (`apps/desktop/scripts/capture-platforms.ts`: folder,

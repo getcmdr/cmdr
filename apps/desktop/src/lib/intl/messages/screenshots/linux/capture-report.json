@@ -33,7 +33,12 @@
   },
   "settings-indexing-image-indexing": {
     "screenshot": "settings-indexing-image-indexing.png",
-    "keys": ["settings.mediaIndex.enabled.summary", "settings.sidebar.sections", "settings.window.title"]
+    "keys": [
+      "settings.mediaIndex.enabled.summary",
+      "settings.mediaIndex.privacyNote",
+      "settings.sidebar.sections",
+      "settings.window.title"
+    ]
   },
   "settings-ai-mcp-server": {
     "screenshot": "settings-ai-mcp-server.png",
@@ -91,25 +96,6 @@
     "screenshot": "settings-license.png",
     "keys": ["licensing.section.includedMacs", "settings.sidebar.sections", "settings.window.title"]
   },
-  "settings-image-indexing-on": {
-    "screenshot": "settings-image-indexing-on.png",
-    "keys": [
-      "settings.mediaIndex.enabled.summary",
-      "settings.mediaIndex.networkVolumes.optInHelp",
-      "settings.sidebar.sections",
-      "settings.window.title"
-    ]
-  },
-  "settings-image-indexing-importance": {
-    "screenshot": "settings-image-indexing-importance.png",
-    "keys": [
-      "settings.mediaIndex.enabled.summary",
-      "settings.mediaIndex.networkVolumes.optInHelp",
-      "settings.mediaIndex.progress.local",
-      "settings.sidebar.sections",
-      "settings.window.title"
-    ]
-  },
   "onboarding-ai": {
     "screenshot": "onboarding-ai.png",
     "keys": ["onboarding.stepAi.cloudConsentOffNote", "onboarding.stepAi.off.help"]
@@ -125,10 +111,6 @@
   "network-sign-in-sheet": {
     "screenshot": "network-sign-in-sheet.png",
     "keys": ["servers.sheet.remember"]
-  },
-  "settings-ai-provider-managed": {
-    "screenshot": "settings-ai-provider-managed.png",
-    "keys": ["ai.managed.localOnlyUnsupported", "settings.sidebar.sections", "settings.window.title"]
   },
   "error-message-example": {
     "screenshot": "error-message-example.png",

@@ -31,7 +31,6 @@ import {
   openSettingsWindowViaProd,
 } from './helpers.js'
 import { initMcpClient, mcpCall } from '../e2e-shared/mcp-client.js'
-import { stopClock } from './i18n-capture-steady.js'
 import type { TauriPage } from '@srsholmes/tauri-playwright'
 import {
   type SurfaceEntry,
@@ -343,7 +342,6 @@ export async function captureImageIndexSettings(main: TauriPage, report: Report,
     await focusWindow(window, 'settings')
     await window.waitForSelector('.settings-window .section-item', 10000)
     await hideSettingsFlash(window)
-    await stopClock(window)
     await captureCall(window, 'reset')
     await captureCall<boolean>(window, 'enable')
     for (const state of states) {

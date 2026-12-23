@@ -351,7 +351,7 @@ export async function shoot(
 interface ShotAttempt {
   /** The verified full-window PNG, or null when this attempt didn't earn one. */
   bytes: Buffer | null
-  /** The cropped replacement to write, or null to keep the staged full-window file. */
+  /** The cropped bytes to write instead, or null to write the full window. */
   cropped: Buffer | null
   /** Why this attempt failed; empty when it succeeded. */
   problem: string

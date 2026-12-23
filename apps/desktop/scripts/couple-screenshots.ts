@@ -459,7 +459,7 @@ function clearUncoupledTwins(
  * key → the `@key.screenshot` its twin carries now, for the structural findings.
  * @param messagesDir absolute path to `messages/en`
  */
-function readCatalogs(messagesDir: string): {
+export function readCatalogs(messagesDir: string): {
   keysByArea: Map<string, string[]>
   screenshotByKey: Map<string, string>
   english: Record<string, string>
@@ -677,7 +677,7 @@ function main() {
 
   // The other systems' own pictures, after the macOS pass wrote its twins.
   const supplements = SUPPLEMENT_PLATFORMS.map((platform) =>
-    coupleSupplementPlatform(platform, messagesRoot, english, checkOnly),
+    coupleSupplementPlatform(platform, messagesRoot, { english, visibility }, checkOnly),
   )
 
   if (checkOnly) {

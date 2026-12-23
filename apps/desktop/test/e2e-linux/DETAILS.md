@@ -39,8 +39,8 @@ the pictures into the store and write the couplings. What the pictures are for, 
   `/target`, and Docker's `/etc/hosts` as drives. So the app can't write into the checkout either, and its raw shots go
   through the temp folder (`stagingDir` in `i18n-capture-config.ts`).
 - **What no flag can hide, the harness pins**, for these runs only (`i18n-capture-steady.ts`): the host disk's size, and
-  a caret, a spinner, or a clock mid-move. ❌ Don't mount a tmpfs on `/tmp` for a fixed disk size instead: the panes
-  then sit on no volume the app lists, and the drive badges and the staged error pane never show.
+  a caret or a spinner mid-move. ❌ Don't mount a tmpfs on `/tmp` for a fixed disk size instead: the panes then sit on
+  no volume the app lists, and the drive badges and the staged error pane never show.
 - **Two runs write the same pictures**, byte for byte, unless the UI changed.
 - **The webview photographs itself** (WebKitGTK's `snapshot()`, through the Playwright plugin), so nothing on the
   display, covered or not, reaches a picture, and the front-position rules of the Mac capture don't apply.
