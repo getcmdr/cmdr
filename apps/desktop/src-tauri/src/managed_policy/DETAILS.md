@@ -304,7 +304,7 @@ two hand their work to another thread, so in test builds they log the hand-off (
   `get_managed_policy` end to end through `CMDR_MANAGED_PREFS_FILE`.
 - Dev and E2E: `CMDR_MANAGED_PREFS_FILE=/path/to/policy.plist pnpm dev` (debug and `playwright-e2e` builds only). The
   file is a plain plist dictionary of keys; every key in it counts as forced. `override_watch.rs` watches the file's
-  folder and re-reads on any event naming the file, so an edit applies live; write it atomically (temp + rename) or a
+  folder and re-reads on any event naming the file (❌ never on an open: the re-read opens it), so an edit applies live; write it atomically (temp + rename) or a
   read can catch half a plist (it reads as no policy, with a warning, until the next event). A missing file is no
   policy, quietly: the macOS E2E lane points every shard at one that doesn't exist, and `managed-policy.spec.ts` writes
   and removes it.

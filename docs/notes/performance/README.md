@@ -148,7 +148,8 @@ Rules canonical elsewhere are one line here plus the pointer; the rest are canon
 - **Idle debounced watches**: `notify-debouncer-full`'s thread and notify's Windows server thread wait with no timeout
   while nothing is pending, so an idle watch (pane listings off macOS, Downloads, `.git`, the viewer) wakes nothing,
   where each woke 20 times a second (30 on Windows). Eight idle watches: 142 context switches a second before, 1 after
-  (macOS, debug build, 2026-12-07): `vendor/notify-debouncer-full/CMDR-PATCH.md`, `vendor/notify/CMDR-PATCH.md`.
+  (macOS, debug build, 2026-12-07; `notify` 9 and `notify-debouncer-full` 0.8 ship it). Pinned by `cmdr-viewer`'s
+  `idle_debounced_watches_do_not_wake_and_still_deliver`.
 - **The index writer's longest holds on a first index**: a subtree past 2,000 folders aggregates in steps between
   messages, and an index that started empty pays its ledger without a full rebuild, where a Windows `C:` held the writer
   42 s and 51 s in one message each (#1499). A 200,212-folder subtree: 2.49 s in one go before, 0.64 s in steps of at

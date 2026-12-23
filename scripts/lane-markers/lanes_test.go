@@ -309,7 +309,7 @@ func TestRealDocsOnlyClass(t *testing.T) {
 		".github/pull_request_template.md":                      false,
 		".github/workflows/ci.yml":                              false,
 		".claude/skills/cmdr-incident/SKILL.md":                 false,
-		"vendor/notify/README.md":                               false,
+		"vendor/rfd/README.md":                                  false,
 		"scripts/release-assets/testdata/v0.61.0/CHANGELOG.md":  false,
 		"apps/desktop/src-tauri/src/ai/about_verdict/rubric.md": false,
 	} {

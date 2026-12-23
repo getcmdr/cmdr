@@ -36,6 +36,8 @@
 //! [`hide_links_under`] makes a folder play an OS-mounted Samba share, whose listings call a
 //! link the folder it points to. [`mount_showing_links_under`] plays a mount that shows them.
 //!
+//! [`watch_answers`] reads what a live watch said about each change, up to a marker file.
+//!
 //! [`alloc_count`] counts heap allocations, for the cells that pin an allocation ceiling.
 #![allow(
     clippy::disallowed_methods,
@@ -54,6 +56,7 @@ pub(crate) mod played_twin;
 mod pretend_listing;
 pub mod scan_recording;
 pub mod tcp_proxy;
+pub mod watch_answers;
 mod wedged_volume;
 
 pub use crate::dir_read::hidden_loops::played::{

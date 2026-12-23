@@ -6,6 +6,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 
 use cmdr_fs::ignore_poison::IgnorePoison;
+use cmdr_fs::log_private::LogPrivate;
 use tokio::sync::mpsc;
 
 use super::super::super::FsChangeEvent;
@@ -13,12 +14,12 @@ use super::{OS_API, WatchedRoots, translate_notify_event};
 
 /// Whether a watch the OS reports lost is GONE, so the watcher has to say so and stop.
 ///
-/// - **Windows: yes.** The vendored `notify` emits an `Err` only as a watch ends (a
-///   pulled drive, a dropped `subst` target, a re-arm that failed) and unwatches right
-///   after, and a watched root that goes away arrives as a `Remove` naming the root
-///   before the same unwatch (`vendor/notify/CMDR-PATCH.md`). One recursive watch over
-///   the volume root is all there is (`WATCHES_VOLUME_ROOT`), so either one means
-///   nothing watches the volume any more (#1363).
+/// - **Windows: yes.** `notify` emits an `Err` as a watch ends (a pulled drive, a dropped
+///   `subst` target, a re-arm that failed) and unwatches right after, and a watched root
+///   that goes away arrives as a `Remove` naming the root before the same unwatch. One
+///   recursive watch over the volume root is all there is (`WATCHES_VOLUME_ROOT`), so
+///   either one means nothing watches the volume any more (#1363). The one error that
+///   leaves the watch running: [`is_a_garbled_record`].
 /// - **Linux: no.** inotify's errors name a subdirectory it couldn't add a watch for
 ///   (the rest keep watching), and a removed BRANCH root is an ordinary removal the
 ///   reconciler applies.
@@ -44,12 +45,22 @@ fn deliver(
     end_on_root_loss: bool,
 ) -> Delivery {
     match result {
-        Err(e) if end_on_root_loss => {
+        Err(e) if end_on_root_loss && !is_a_garbled_record(&e) => {
             log::warn!("Watcher: the {OS_API} watch ended on a read error ({e}), so it will be re-armed");
             Delivery::Ended
         }
         Err(e) => {
-            log::debug!("DriveWatcher: notify error: {e}");
+            // The paths apart from the cause: `notify` would print them unmarked.
+            log::debug!(
+                "DriveWatcher: {OS_API} reported a problem about {}: {}",
+                std::fmt::from_fn(|f| {
+                    for path in &e.paths {
+                        write!(f, "{} ", LogPrivate::dir_path(path))?;
+                    }
+                    Ok(())
+                }),
+                std::fmt::from_fn(|f| write!(f, "{:?}", e.kind)),
+            );
             Delivery::Noise
         }
         Ok(event) if end_on_root_loss && removes_a_watched_root(&event, &watched_roots.lock_ignore_poison()) => {
@@ -58,6 +69,14 @@ fn deliver(
         }
         Ok(event) => Delivery::Changes(translate_notify_event(event, counter, watched_roots)),
     }
+}
+
+/// Whether `error` is `notify` failing to read a change record the OS handed it, rather than
+/// the OS ending the watch. A rescan event follows, and the watch stays armed. The OS's own
+/// errors carry a code, this one doesn't.
+fn is_a_garbled_record(error: &notify::Error) -> bool {
+    matches!(&error.kind, notify::ErrorKind::Io(io)
+        if io.kind() == std::io::ErrorKind::InvalidData && io.raw_os_error().is_none())
 }
 
 /// Whether `event` reports a watched ROOT itself removed. ❌ Never forward it as a
@@ -181,7 +200,7 @@ mod tests {
         Ok(notify::Event::new(notify::EventKind::Remove(notify::event::RemoveKind::Folder)).add_path(path))
     }
 
-    /// What the vendored `notify` sends as a `ReadDirectoryChangesW` watch dies (a
+    /// What `notify` sends as a `ReadDirectoryChangesW` watch dies (a
     /// pulled drive: `ERROR_NOT_READY`), just before it unwatches.
     fn fatal_read_error() -> notify::Result<notify::Event> {
         Err(notify::Error::io(std::io::Error::other("the device is not ready")).add_path(PathBuf::from("/vol")))
@@ -212,6 +231,31 @@ mod tests {
             "the loop learns the watch ended, not that it was stopped"
         );
         assert!(!forwarded.running, "and the watcher reports itself not running");
+    }
+
+    /// `notify` 9 says when it can't read a change record, then asks for a rescan and goes on
+    /// watching. Ending the watch over it would rescan the whole drive for one lost record.
+    #[test]
+    fn a_record_notify_cannot_read_rescans_and_the_watch_goes_on() {
+        let garbled = std::io::Error::new(std::io::ErrorKind::InvalidData, "invalid directory notification record");
+        let rescan = notify::Event::new(notify::EventKind::Other).set_flag(notify::event::Flag::Rescan);
+
+        let forwarded = forward(
+            vec![
+                Err(notify::Error::io(garbled).add_path(PathBuf::from("/vol"))),
+                Ok(rescan),
+                created(PathBuf::from("/vol/b.txt")),
+            ],
+            true,
+        );
+
+        assert_eq!(
+            forwarded.paths,
+            ["/vol", "/vol/b.txt"],
+            "the root's anchor, then the change"
+        );
+        assert!(!forwarded.ended);
+        assert!(forwarded.running);
     }
 
     /// A watched root that goes away is the watch's end too, ❌ never a removal of the
@@ -262,7 +306,7 @@ mod tests {
         assert_eq!(ROOT_LOSS_ENDS_THE_WATCH, cfg!(target_os = "windows"));
     }
 
-    /// The real OS path, end to end through the vendored `notify` (#1363): a watched
+    /// The real OS path, end to end through `notify` (#1363): a watched
     /// folder deleted under a live `ReadDirectoryChangesW` watch completes its read with
     /// `ERROR_ACCESS_DENIED` on a delete-pending handle, `notify` reports the root
     /// removed and unwatches, and the backend says the watch ended and closes the

@@ -18,7 +18,7 @@ event loop that turns its stream into index writes.
 - **A loop needing a rescan SAYS so** (`LiveLoopEnd`, `fallback_tx`); its lifecycle spawner runs it. ❌ No
   `lifecycle::manager` / `state` import here: it welds `watch` into the lifecycle's cycle.
 - **A watch the OS ENDED is `WatchLost`, not a stop** (`ended_flag`, up before the channel closes). ❌ Never forward a
-  watched ROOT's removal. `DETAILS.md` § "When the OS ends the watch".
+  watched ROOT's removal there, nor inotify's UNMOUNT (`RemoveKind::Other`): an unplugged drive keeps its rows.
 - **The watcher→loop channel is UNBOUNDED.** ❌ Don't re-bound it (backpressure forced full scans); the LOOP bounds
   memory (`INGESTION_HARD_CAP`).
 - **A replay commits in CHUNKS, ❌ never one transaction** (that filled a nearly full disk with WAL). The position moves

@@ -8,8 +8,9 @@ use std::sync::{Mutex, OnceLock};
 
 use crate::ignore_poison::IgnorePoison;
 use cmdr_fs::log_private::LogPrivate;
+use notify::{Config, EventKindMask, RecommendedWatcher, RecursiveMode, Watcher};
 
-static WATCHER: OnceLock<Mutex<Option<notify::RecommendedWatcher>>> = OnceLock::new();
+static WATCHER: OnceLock<Mutex<Option<RecommendedWatcher>>> = OnceLock::new();
 
 /// Starts the watch on `file`'s folder. A failure only costs the live refresh, so it warns.
 pub(super) fn start(file: PathBuf) {
@@ -17,8 +18,9 @@ pub(super) fn start(file: PathBuf) {
         return;
     };
     let watched = file.clone();
-    let watcher = notify::recommended_watcher(move |result: Result<notify::Event, notify::Error>| match result {
-        Ok(event) if names_file(&event.paths, &watched) => {
+    let watcher = watcher_on(&dir, move |result: notify::Result<notify::Event>| match result {
+        // Lost events (a rescan) name nothing, so any of them may have been the file's.
+        Ok(event) if event.need_rescan() || names_file(&event.paths, &watched) => {
             // The read is a small file, but keep it off the watcher's own thread all the same.
             tauri::async_runtime::spawn_blocking(|| {
                 if super::refresh() {
@@ -29,19 +31,27 @@ pub(super) fn start(file: PathBuf) {
         Ok(_) => {}
         Err(e) => log::warn!(target: "managed_policy", "Override-file watch error: {e}"),
     });
-    let mut watcher = match watcher {
+    let watcher = match watcher {
         Ok(watcher) => watcher,
         Err(e) => {
-            log::warn!(target: "managed_policy", "Couldn't create the override-file watcher: {e}");
+            log::warn!(target: "managed_policy", "Couldn't watch {}: {e}", LogPrivate::dir_path(&dir));
             return;
         }
     };
-    if let Err(e) = notify::Watcher::watch(&mut watcher, &dir, notify::RecursiveMode::NonRecursive) {
-        log::warn!(target: "managed_policy", "Couldn't watch {}: {e}", LogPrivate::dir_path(&dir));
-        return;
-    }
     *WATCHER.get_or_init(|| Mutex::new(None)).lock_ignore_poison() = Some(watcher);
     log::debug!(target: "managed_policy", "Watching {} for policy changes", LogPrivate::file_path(&file));
+}
+
+/// The OS stream on `dir`, handing `on_event` everything that happens to its children.
+fn watcher_on(
+    dir: &Path,
+    on_event: impl FnMut(notify::Result<notify::Event>) + Send + 'static,
+) -> notify::Result<RecommendedWatcher> {
+    // ❌ Never `Open`: every refresh reads the file, so each one would ask for the next.
+    let config = Config::default().with_event_kinds(EventKindMask::CORE | EventKindMask::ACCESS_CLOSE);
+    let mut watcher = RecommendedWatcher::new(on_event, config)?;
+    watcher.watch(dir, RecursiveMode::NonRecursive)?;
+    Ok(watcher)
 }
 
 /// Whether an event in the folder concerns the override file. Compared by filename: the folder is
@@ -53,6 +63,9 @@ fn names_file(paths: &[PathBuf], file: &Path) -> bool {
     };
     paths.iter().any(|path| path.file_name() == Some(name))
 }
+
+#[cfg(test)]
+mod watch_answers;
 
 #[cfg(test)]
 mod tests {
